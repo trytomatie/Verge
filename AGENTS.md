@@ -27,7 +27,11 @@ Working rules:
 - Keep `README.md` (the manual) and `HANDOFF.md` (current state, not a diary) in sync with features.
 - Small commits, one change each, the why in the message.
 - Art (sprites, UI frames, icons): the ChatGPT pixel-art pipeline in
-  `C:\Users\Chris\RiderProjects\ClaudeVsDemonKing\share\pixel-art-pipeline\README.md`. UI style: being
-  re-decided (the user wants it more modern, not SNES; mockups made in ChatGPT, the user picks). The pixel
+  `C:\Users\Chris\RiderProjects\ClaudeVsDemonKing\share\pixel-art-pipeline\README.md` (UI elements like
+  `share\backpack-ui`: grid sheets -> 9-slice PNGs, integer scaling, nearest-neighbour).
+- UI style (decided 2026-11-22): the layout and dark-fantasy mood of the ChatGPT mockup A (BG3-like:
+  near-black panels, muted gold trim), drawn as TRUE PIXEL ART: pixel frames, slots, buttons, bars and a
+  pixel font, never smooth vector UI. Square icons in a grid and square portrait frames (not negotiable).
+  UI VFX (glow, sparkles) and post-processing (bloom, vignette, colour grading) are a priority. The pixel
   sprites and maps on the table stay.
 - Porting reference: `C:\Users\Chris\RiderProjects\MithosPlayerBridge` (the Mithos patcher; stays as it is).
