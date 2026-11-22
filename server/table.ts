@@ -4,6 +4,7 @@ import type { Action, GameEvent } from '../shared/protocol.ts';
 import type { Actor, Character, GameState, Id, LogEntry, Token } from '../shared/types.ts';
 import { cryptoRng, roll, type Rng } from './dice.ts';
 import { rulesHandlers } from './rules/index.ts';
+import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
 
 export interface Ctx {
   state: GameState;
@@ -13,9 +14,13 @@ export interface Ctx {
   log(kind: LogEntry['kind'], text: string, extra?: Partial<LogEntry>): LogEntry;
 }
 
-/** A handler returns nothing (ok), an error message, or { data } to hand back to the caller. */
+/** A handler returns nothing (ok), an error message, or { data } to hand back to the caller. Refusals people
+ *  see are keyed: return refuse(key, params) (English comes from shared/i18n/en.ts). */
 export type Result = void | string | { data: unknown };
 export type Handler = (ctx: Ctx, a: any) => Result;
+/** A keyed refusal: still a string (so every `typeof r === 'string'` check holds), unpacked by act(). */
+export const refuse = (key: string, params?: Params) => msg(key, params);
+export type ActResult = { ok: boolean; error?: string; errorKey?: string; errorParams?: Params; data?: unknown };
 
 const LOG_KEEP = 300;
 const UNDO_KEEP = 40;
@@ -63,21 +68,21 @@ const core: Record<string, Handler> = {
   move(ctx, a: { token: Id; x: number; y: number }) {
     const s = ctx.state;
     const t = tokenOf(s, a.token);
-    if (!t) return 'No such token';
+    if (!t) return refuse('err.noToken');
     const ch = t.charId ? s.characters[t.charId] : undefined;
-    if (!controls(ctx, t.charId)) return 'Not your token';
+    if (!controls(ctx, t.charId)) return refuse('err.notYourToken');
     const g = scene(s).grid;
     const x = Math.round(a.x), y = Math.round(a.y);
-    if (!(x >= 0 && y >= 0 && x + t.size <= g.cols && y + t.size <= g.rows)) return 'Off the map';
+    if (!(x >= 0 && y >= 0 && x + t.size <= g.cols && y + t.size <= g.rows)) return refuse('err.offMap');
     if (x === t.x && y === t.y) return;
-    if (ch && (ch.conditions.includes('down') || ch.conditions.includes('dead')) && !isDmSide(ctx.actor)) return `${ch.sheet.name} is down`;
+    if (ch && (ch.conditions.includes('down') || ch.conditions.includes('dead')) && !isDmSide(ctx.actor)) return refuse('err.isDown', { name: ch.sheet.name });
     const dist = feet(s, t.x, t.y, x, y);
     // In combat players move on their own turn, within their speed (the rules may add Dash etc.).
     if (s.combat && ch && ctx.actor.role === 'player') {
-      if (turnChar(s)?.id !== ch.id) return 'Not your turn';
+      if (turnChar(s)?.id !== ch.id) return refuse('err.notYourTurn');
       const eco = s.combat.economy[ch.id];
       const speed = ch.sheet.speed * (ch.conditions.includes('dashing') ? 2 : 1);
-      if (eco && eco.moved + dist > speed) return `Too far: ${speed - eco.moved} ft left`;
+      if (eco && eco.moved + dist > speed) return refuse('err.tooFarLeft', { ft: speed - eco.moved });
       if (eco) eco.moved += dist;
     }
     const facing = Math.abs(x - t.x) >= Math.abs(y - t.y) ? (x > t.x ? 'right' : 'left') : y > t.y ? 'down' : 'up';
@@ -87,7 +92,7 @@ const core: Record<string, Handler> = {
 
   say(ctx, a: { text: string; token?: Id; as?: string }) {
     const text = String(a.text || '').trim().slice(0, 500);
-    if (!text) return 'Nothing to say';
+    if (!text) return refuse('err.nothingToSay');
     const s = ctx.state;
     let token = a.token;
     if (ctx.actor.role === 'player') {
@@ -112,14 +117,14 @@ const core: Record<string, Handler> = {
 
   roll(ctx, a: { expr: string; label?: string; secret?: boolean; adv?: number; as?: string }) {
     const r = roll(String(a.expr || ''), ctx.rng, { adv: a.adv });
-    if (!r) return `Can't roll "${a.expr}"`;
+    if (!r) return refuse('err.cantRoll', { expr: String(a.expr) });
     const secret = !!a.secret && isDmSide(ctx.actor);
     // players always roll as themselves (their PC); only the DM side may roll for others
     const pl = ctx.actor.role === 'player' ? ctx.state.players[ctx.actor.id] : undefined;
     const who = pl ? (pl.charId && ctx.state.characters[pl.charId]?.sheet.name) || pl.name : a.as || (ctx.actor.role === 'ai' ? 'AI DM' : 'DM');
     const label = String(a.label || r.expr).slice(0, 80);
     ctx.emit({ type: 'roll', who, label, expr: r.expr, dice: r.dice, total: r.total, secret });
-    ctx.log('roll', `${label}: ${r.total} (${r.dice.join(', ')})`, { who, secret });
+    ctx.log('roll', msg('log.roll', { label, total: r.total, dice: r.dice.join(', ') }), { who, secret });
     return { data: r };
   },
 
@@ -143,20 +148,20 @@ const core: Record<string, Handler> = {
   },
 
   claim(ctx, a: { char: Id }) {
-    if (ctx.actor.role !== 'player') return 'Only players claim characters';
+    if (ctx.actor.role !== 'player') return refuse('err.onlyPlayersClaim');
     const s = ctx.state;
     const c = s.characters[a.char];
-    if (!c || c.kind !== 'pc') return 'No such character';
+    if (!c || c.kind !== 'pc') return refuse('err.noChar');
     // a PC held by someone who's offline can be taken over (stale claims must not lock a character)
-    if (c.player && c.player !== ctx.actor.id && s.players[c.player]?.online) return `${c.sheet.name} is taken`;
+    if (c.player && c.player !== ctx.actor.id && s.players[c.player]?.online) return refuse('err.taken', { name: c.sheet.name });
     bind(s, ctx.actor.id, c.id);
-    ctx.log('sys', `${s.players[ctx.actor.id].name} plays ${c.sheet.name}`);
+    ctx.log('sys', msg('log.plays', { player: s.players[ctx.actor.id].name, name: c.sheet.name }));
   },
 
   /** A player lets go of their character (to pick another; the AI plays it meanwhile). */
   release(ctx) {
-    if (ctx.actor.role !== 'player') return 'Only players release characters';
-    if (!ctx.state.players[ctx.actor.id]?.charId) return 'You have no character';
+    if (ctx.actor.role !== 'player') return refuse('err.onlyPlayersRelease');
+    if (!ctx.state.players[ctx.actor.id]?.charId) return refuse('err.noCharacter');
     bind(ctx.state, ctx.actor.id, undefined);
   },
 
@@ -216,7 +221,7 @@ const core: Record<string, Handler> = {
     if (!ctx.state.scenes[a.id]) return 'No such scene';
     if (ctx.state.combat) return 'End the fight first';
     ctx.state.activeScene = a.id;
-    ctx.log('sys', `Scene: ${ctx.state.scenes[a.id].name}`);
+    ctx.log('sys', msg('log.scene', { scene: ctx.state.scenes[a.id].name }));
   },
 
   setSheet(ctx, a: { char: Id; patch: Record<string, unknown> }) {
@@ -224,7 +229,7 @@ const core: Record<string, Handler> = {
     if (!c) return 'No such character';
     // Players may edit their own notes and inventory; everything else is the DM's.
     const own = ['notes', 'inventory', 'gold'];
-    if (!isDmSide(ctx.actor) && !(controls(ctx, c.id) && Object.keys(a.patch).every(k => own.includes(k)))) return 'Not allowed';
+    if (!isDmSide(ctx.actor) && !(controls(ctx, c.id) && Object.keys(a.patch).every(k => own.includes(k)))) return refuse('err.notAllowed');
     for (const [k, v] of Object.entries(a.patch)) if (k !== 'hp') (c.sheet as any)[k] = v;
   },
 
@@ -269,10 +274,10 @@ export function markDown(ctx: Ctx, c: Character) {
   c.conditions = c.conditions.filter(x => x !== 'down' && x !== 'dead');
   if (c.sheet.hp.cur <= 0) {
     c.conditions.push(c.kind === 'pc' ? 'down' : 'dead');
-    if (!was) ctx.log('act', `${c.sheet.name} ${c.kind === 'pc' ? 'goes down' : 'dies'}`);
+    if (!was) ctx.log('act', msg(c.kind === 'pc' ? 'log.goesDown' : 'log.dies', { name: c.sheet.name }));
   } else if (was) {
     c.deathSaves = undefined;
-    ctx.log('act', `${c.sheet.name} is back up`);
+    ctx.log('act', msg('log.backUp', { name: c.sheet.name }));
   }
 }
 
@@ -298,7 +303,8 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       rng: opts.rng || cryptoRng,
       emit: e => opts.onEvent?.(e),
       log(kind, text, extra = {}) {
-        const e: LogEntry = { n: ++state.logN, t: Date.now(), kind, text, ...extra };
+        const m = parseMsg(text);
+        const e: LogEntry = { n: ++state.logN, t: Date.now(), kind, text: m ? english(text) : text, ...(m ? { key: m.key, ...(m.params ? { params: m.params } : {}) } : {}), ...extra };
         if (actor.role === 'ai') e.ai = true;
         state.log.push(e);
         if (state.log.length > LOG_KEEP) state.log.splice(0, state.log.length - LOG_KEEP);
@@ -307,7 +313,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
     };
   }
 
-  function act(actor: Actor, action: Action): { ok: boolean; error?: string; data?: unknown } {
+  function act(actor: Actor, action: Action): ActResult {
     if (action.type === 'undo') {
       if (actor.role !== 'dm') return { ok: false, error: 'Only the DM can undo' };
       const prev = undoStack.pop();
@@ -329,7 +335,8 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
     }
     if (typeof r === 'string') {
       state = JSON.parse(before); // refused actions change nothing
-      return { ok: false, error: r };
+      const m = parseMsg(r);
+      return m ? { ok: false, error: english(r), errorKey: m.key, ...(m.params ? { errorParams: m.params } : {}) } : { ok: false, error: r };
     }
     if (!NO_UNDO.has(action.type)) {
       undoStack.push(before);

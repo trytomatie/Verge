@@ -28,4 +28,4 @@ export type ServerMsg =
   | { t: 'hello'; you: { role: 'dm' | 'player'; id?: Id; name?: string } }
   | { t: 'state'; s: GameState }
   | { t: 'ev'; e: GameEvent }
-  | { t: 'res'; id: number; ok: boolean; error?: string; data?: unknown };
+  | { t: 'res'; id: number; ok: boolean; error?: string; errorKey?: string; errorParams?: Record<string, string | number>; data?: unknown };

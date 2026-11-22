@@ -102,11 +102,11 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/login' && req.method === 'POST') {
       const ip = clientIp(req);
-      if (loginBlocked(ip)) return json(res, 429, { error: 'Too many tries, wait a few minutes' });
+      if (loginBlocked(ip)) return json(res, 429, { error: 'Too many tries, wait a few minutes', errorKey: 'err.tooManyTries' });
       const b = await body(req, 10_000);
       if (!auth.checkPassword(String(b.password || ''))) {
         recordFailure(ip);
-        return json(res, 401, { error: 'Wrong password' });
+        return json(res, 401, { error: 'Wrong password', errorKey: 'err.wrongPassword' });
       }
       const name = String(b.name || '').trim().slice(0, 30) || 'Player';
       const s = table.state;

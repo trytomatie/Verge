@@ -21,6 +21,11 @@ import type { Ability, Economy, Id } from './types.ts';
 export interface HotbarEntry {
   id: string; // passed back as `action` in { type: 'use' }
   name: string;
+  // nameMsg / textMsg / disabledMsg: the same as name / text / disabled as a shared/i18n message (the
+  // client shows tm(x)); name, text and disabled stay English for the AI.
+  nameMsg?: string;
+  textMsg?: string;
+  disabledMsg?: string;
   kind: 'weapon' | 'spell' | 'action' | 'feature';
   cost: 'action' | 'bonus' | 'reaction' | 'free';
   target: 'none' | 'self' | 'token' | 'area';

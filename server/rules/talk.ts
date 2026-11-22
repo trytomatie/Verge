@@ -2,8 +2,9 @@
 // locked when the line is sent. The AI/DM sends the next line after reading the result.
 import type { Character, Id, Talk } from '../../shared/types.ts';
 import { checkBonus, skillKey, skillLabel } from '../../shared/spells.ts';
-import { controls, isDmSide, newId, sayMs, tokenOf, tokenOfChar, type Ctx, type Handler } from '../table.ts';
-import { bodies, gap, name, rollEv, signed } from './core.ts';
+import { msg } from '../../shared/i18n/index.ts';
+import { controls, isDmSide, newId, refuse, sayMs, tokenOf, tokenOfChar, type Ctx, type Handler } from '../table.ts';
+import { bodies, gap, name, rollEv, signed, skillMsg } from './core.ts';
 
 function say(ctx: Ctx, who: string, text: string, token?: Id) {
   ctx.emit({ type: 'say', token, who, text, ms: sayMs(text) });
@@ -43,32 +44,33 @@ export const talkHandlers: Record<string, Handler> = {
 
   talkReply(ctx, a: { choice?: number; text?: string; char?: Id }) {
     const s = ctx.state, t = s.talk;
-    if (!t) return 'Nobody is talking';
+    if (!t) return refuse('err.nobodyTalking');
     const c: Character | undefined = a.char
       ? s.characters[a.char]
       : ctx.actor.role === 'player'
         ? Object.values(s.characters).find(x => x.player === (ctx.actor as { id: Id }).id)
         : t.to ? s.characters[t.to] : undefined;
-    if (!c) return 'You have no character';
-    if (!controls(ctx, c.id)) return 'Not your character';
+    if (!c) return refuse('err.noCharacter');
+    if (!controls(ctx, c.id)) return refuse('err.notYourChar');
     const token = tokenOfChar(s, c.id)?.id;
     if (a.choice !== undefined && a.choice !== null) {
-      if (t.to && t.to !== c.id) return `It is ${s.characters[t.to]?.sheet.name}'s turn to answer`;
+      if (t.to && t.to !== c.id) return refuse('err.notYourAnswer', { name: String(s.characters[t.to]?.sheet.name) });
       const o = t.options[Number(a.choice)];
-      if (!o) return 'No such answer';
+      if (!o) return refuse('err.noAnswer');
       say(ctx, name(c), o.text, token);
       const result: Record<string, unknown> = { npc: t.npc, who: name(c), text: o.text, choice: Number(a.choice) };
       if (o.skill) {
         const total = rollEv(ctx, name(c), `${skillLabel(o.skill)}${o.dc ? ` (DC ${o.dc})` : ''}`, `1d20${signed(checkBonus(c.sheet, o.skill))}`).total;
         Object.assign(result, { skill: skillLabel(o.skill), total });
         if (o.dc) result.success = total >= o.dc;
-        ctx.log('roll', `${skillLabel(o.skill)} ${total}${o.dc ? ` vs DC ${o.dc}: ${result.success ? 'success' : 'failure'}` : ''}`, { who: name(c) });
+        const p = { total, _skill: skillMsg(o.skill) };
+        ctx.log('roll', o.dc ? msg('log.checkDc', { ...p, dc: o.dc, _res: result.success ? 'frag.success' : 'frag.failure' }) : msg('log.check', p), { who: name(c) });
       }
       t.options = []; // answered: the line stays up until the next one
       return { data: result };
     }
     const text = String(a.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
-    if (!text) return 'Say something';
+    if (!text) return refuse('err.saySomething');
     say(ctx, name(c), text, token);
     // own words from the one asked close the options; anyone else just chimes in
     if (!t.to || t.to === c.id) t.options = [];

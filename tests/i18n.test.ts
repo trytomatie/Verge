@@ -74,7 +74,7 @@ test('i18n: t() interpolates, nests "_" keys, falls back to English and to the k
   setLang('en');
 });
 
-test.skip('i18n: log lines carry key + params next to the English text; refusals carry errorKey', () => {
+test('i18n: log lines carry key + params next to the English text; refusals carry errorKey', () => {
   const table = createTable(makeState(), { rng: fixedRng([10]) });
   const P1 = { role: 'player', id: 'p1' } as const;
   const r = table.act(P1, { type: 'move', token: 'tz', x: 3, y: 3 });

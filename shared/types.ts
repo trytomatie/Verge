@@ -111,7 +111,9 @@ export interface LogEntry {
   n: number;
   t: number; // ms epoch
   kind: 'say' | 'narr' | 'roll' | 'act' | 'sys';
-  text: string;
+  text: string; // English (the AI reads this; clients fall back to it)
+  key?: string; // translation key (shared/i18n): clients render t(key, params) in their own language
+  params?: Record<string, string | number>;
   who?: string; // speaker / actor name
   secret?: boolean; // DM-only
   ai?: boolean; // made by the AI (labelled)

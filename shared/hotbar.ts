@@ -1,5 +1,6 @@
 // The action bar of a character, computed from the sheet and the game state. Pure: the client renders
 // it, the engine (server/rules) resolves `use` through the same entries, so both agree on what exists.
+import { english, msg } from './i18n/index.ts';
 import type { Hotbar, HotbarEntry } from './rules-api.ts';
 import type { Attack, Character, Economy, GameState, Id } from './types.ts';
 import { SPELLS, cantripScale, mod, scaleDice, spellKey, splitDmg, statsOf, title, weaponInfo, type SpellDef } from './spells.ts';
@@ -15,28 +16,30 @@ export interface Feature {
   max?: (level: number, c: Character) => number; // uses (Lay on Hands: the pool)
   rest?: 'short' | 'long';
   passive?: boolean;
-  text: (level: number) => string;
+  text: (level: number) => string; // a shared/i18n message; its English is in en.ts
 }
 
+// Names and texts are translated: the name key is `hb.<id>`, the texts are keys in shared/i18n/en.ts.
 export const FEATURES: Feature[] = [
-  { id: 'second-wind', name: 'Second Wind', cls: 'fighter', min: 1, cost: 'bonus', target: 'self', max: () => 1, rest: 'short', text: L => `Heal 1d10+${L}` },
-  { id: 'action-surge', name: 'Action Surge', cls: 'fighter', min: 2, cost: 'free', target: 'self', max: () => 1, rest: 'short', text: () => 'One more action this turn' },
-  { id: 'rage', name: 'Rage', cls: 'barbarian', min: 1, cost: 'bonus', target: 'self', max: L => (L < 3 ? 2 : L < 6 ? 3 : L < 12 ? 4 : 5), rest: 'long', text: L => `+${L < 9 ? 2 : 3} melee damage, half damage from weapons` },
-  { id: 'reckless-attack', name: 'Reckless Attack', cls: 'barbarian', min: 2, cost: 'free', target: 'self', text: () => 'Advantage on melee attacks until your next turn; attacks against you too' },
-  { id: 'sneak-attack', name: 'Sneak Attack', cls: 'rogue', min: 1, cost: 'free', target: 'none', passive: true, text: L => `+${Math.ceil(L / 2)}d6 once a turn: finesse or ranged hit with advantage or an ally next to the target` },
-  ...['Dash', 'Disengage', 'Hide'].map((a): Feature => ({ id: `cunning-${a.toLowerCase()}`, name: `Cunning: ${a}`, cls: 'rogue', min: 2, cost: 'bonus', target: 'self', text: () => `${a} as a bonus action` })),
-  { id: 'lay-on-hands', name: 'Lay on Hands', cls: 'paladin', min: 1, cost: 'action', target: 'token', ally: true, max: L => 5 * L, rest: 'long', text: L => `Heal from a pool of ${5 * L} HP (touch)` },
-  { id: 'martial-arts', name: 'Martial Arts', cls: 'monk', min: 1, cost: 'bonus', target: 'token', text: () => 'Unarmed strike as a bonus action' },
-  { id: 'bardic-inspiration', name: 'Bardic Inspiration', cls: 'bard', min: 1, cost: 'bonus', target: 'token', ally: true, max: (_L, c) => Math.max(1, mod(c.sheet.abilities.cha)), rest: 'long', text: L => `An ally gets a d${L < 5 ? 6 : L < 10 ? 8 : 10} for one roll` },
+  { id: 'second-wind', name: 'Second Wind', cls: 'fighter', min: 1, cost: 'bonus', target: 'self', max: () => 1, rest: 'short', text: L => msg('hb.second-wind.text', { lvl: L }) },
+  { id: 'action-surge', name: 'Action Surge', cls: 'fighter', min: 2, cost: 'free', target: 'self', max: () => 1, rest: 'short', text: () => msg('hb.action-surge.text') },
+  { id: 'rage', name: 'Rage', cls: 'barbarian', min: 1, cost: 'bonus', target: 'self', max: L => (L < 3 ? 2 : L < 6 ? 3 : L < 12 ? 4 : 5), rest: 'long', text: L => msg('hb.rage.text', { bonus: L < 9 ? 2 : 3 }) },
+  { id: 'reckless-attack', name: 'Reckless Attack', cls: 'barbarian', min: 2, cost: 'free', target: 'self', text: () => msg('hb.reckless-attack.text') },
+  { id: 'sneak-attack', name: 'Sneak Attack', cls: 'rogue', min: 1, cost: 'free', target: 'none', passive: true, text: L => msg('hb.sneak-attack.text', { dice: Math.ceil(L / 2) }) },
+  ...['Dash', 'Disengage', 'Hide'].map((a): Feature => ({ id: `cunning-${a.toLowerCase()}`, name: `Cunning: ${a}`, cls: 'rogue', min: 2, cost: 'bonus', target: 'self', text: () => msg('hb.cunning.text', { _act: `hb.${a.toLowerCase()}` }) })),
+  { id: 'lay-on-hands', name: 'Lay on Hands', cls: 'paladin', min: 1, cost: 'action', target: 'token', ally: true, max: L => 5 * L, rest: 'long', text: L => msg('hb.lay-on-hands.text', { pool: 5 * L }) },
+  { id: 'martial-arts', name: 'Martial Arts', cls: 'monk', min: 1, cost: 'bonus', target: 'token', text: () => msg('hb.martial-arts.text') },
+  { id: 'bardic-inspiration', name: 'Bardic Inspiration', cls: 'bard', min: 1, cost: 'bonus', target: 'token', ally: true, max: (_L, c) => Math.max(1, mod(c.sheet.abilities.cha)), rest: 'long', text: L => msg('hb.bardic-inspiration.text', { die: L < 5 ? 6 : L < 10 ? 8 : 10 }) },
 ];
 
-export const COMMON: { id: string; name: string; target: HotbarEntry['target']; ally?: boolean; text: string }[] = [
-  { id: 'dash', name: 'Dash', target: 'self', text: 'Double movement this turn' },
-  { id: 'dodge', name: 'Dodge', target: 'self', text: 'Attacks against you have disadvantage until your next turn' },
-  { id: 'disengage', name: 'Disengage', target: 'self', text: 'Move without opportunity attacks' },
-  { id: 'hide', name: 'Hide', target: 'self', text: 'Stealth against the enemies\' passive Perception' },
-  { id: 'help', name: 'Help', target: 'token', ally: true, text: 'An ally gets advantage on their next attack (an enemy within 5 ft of you)' },
-  { id: 'shove', name: 'Shove', target: 'token', text: 'Athletics contest: push 5 ft (prone when blocked)' },
+// name key `hb.<id>`, text key `hb.<id>.text`
+export const COMMON: { id: string; name: string; target: HotbarEntry['target']; ally?: boolean }[] = [
+  { id: 'dash', name: 'Dash', target: 'self' },
+  { id: 'dodge', name: 'Dodge', target: 'self' },
+  { id: 'disengage', name: 'Disengage', target: 'self' },
+  { id: 'hide', name: 'Hide', target: 'self' },
+  { id: 'help', name: 'Help', target: 'token', ally: true },
+  { id: 'shove', name: 'Shove', target: 'token' },
 ];
 
 /** Weapons from the sheet (spells listed as attacks are left out), plus an unarmed strike. */
@@ -81,13 +84,17 @@ export function turnInfo(s: GameState): { charId?: Id; stamp: number } {
 /** Why the turn or the economy forbids this cost right now (in combat), else undefined. */
 export function turnBlock(s: GameState, c: Character, cost: HotbarEntry['cost']): string | undefined {
   if (!s.combat) return;
-  if (turnInfo(s).charId !== c.id) return 'Not your turn';
+  if (turnInfo(s).charId !== c.id) return msg('err.notYourTurn');
   const e: Economy | undefined = s.combat.economy[c.id];
   if (!e) return;
-  if (cost === 'action' && !e.action) return 'Action already used';
-  if (cost === 'bonus' && !e.bonus) return 'Bonus action already used';
-  if (cost === 'reaction' && !e.reaction) return 'Reaction already used';
+  if (cost === 'action' && !e.action) return msg('err.actionUsed');
+  if (cost === 'bonus' && !e.bonus) return msg('err.bonusUsed');
+  if (cost === 'reaction' && !e.reaction) return msg('err.reactionUsed');
 }
+
+// An entry's text / why-disabled: English for the AI and tests, the message for the client.
+const text = (m: string) => ({ text: english(m), textMsg: m });
+const block = (m: string) => ({ disabled: english(m), disabledMsg: m });
 
 function spellEntry(c: Character, key: string, sp: SpellDef): HotbarEntry {
   const st = statsOf(c);
@@ -109,7 +116,7 @@ function spellEntry(c: Character, key: string, sp: SpellDef): HotbarEntry {
       e.target = sp.self ? 'self' : 'token';
       break;
     case 'heal':
-      Object.assign(e, { target: 'token', ally: true, text: `Heal ${dmg}+${st.castMod + (st.life ? 2 + sp.lvl : 0)}` });
+      Object.assign(e, { target: 'token', ally: true, ...text(msg('hb.heal.text', { dice: `${dmg}+${st.castMod + (st.life ? 2 + sp.lvl : 0)}` })) });
       break;
     case 'buff':
       Object.assign(e, { target: 'token', ally: true });
@@ -134,24 +141,25 @@ export function buildEntries(c: Character): HotbarEntry[] {
     return {
       id: `w:${i}`, name: w.name, kind: 'weapon', cost: 'action', target: 'token', hit: w.bonus,
       rangeFt: wi.range ? wi.range[1] : wi.reach, damage: `${expr}${type ? ' ' + type : ''}`,
-      text: wi.range && !wi.reach ? `Ranged ${wi.range[0]}/${wi.range[1]} ft` : `Melee, reach ${wi.reach} ft${wi.thrown && wi.range ? `, thrown ${wi.range[0]}/${wi.range[1]} ft` : ''}`,
+      ...text(wi.range && !wi.reach ? msg('hb.ranged', { near: wi.range[0], far: wi.range[1] })
+        : wi.thrown && wi.range ? msg('hb.meleeThrown', { reach: wi.reach, near: wi.range[0], far: wi.range[1] }) : msg('hb.melee', { reach: wi.reach })),
     };
   });
   const spells = [...new Set(c.sheet.spells.map(spellKey))].filter(k => SPELLS[k]).sort((a, b) => SPELLS[a].lvl - SPELLS[b].lvl || a.localeCompare(b));
   for (const k of spells) {
     const e = spellEntry(c, k, SPELLS[k]);
-    if (SPELLS[k].lvl && !slotFor(c, SPELLS[k].lvl)) e.disabled = 'No spell slot left';
+    if (SPELLS[k].lvl && !slotFor(c, SPELLS[k].lvl)) Object.assign(e, block(msg('err.noSlot')));
     out.push(e);
   }
-  for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, kind: 'action', cost: 'action', target: a.target, ally: a.ally, text: a.text, ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : {}) });
+  for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : {}) });
   for (const f of featuresOf(c)) {
-    const e: HotbarEntry = { id: `feat:${f.id}`, name: f.name, kind: 'feature', cost: f.cost, target: f.target, ally: f.ally, text: f.text(st.level) };
+    const e: HotbarEntry = { id: `feat:${f.id}`, name: f.name, nameMsg: msg(`hb.${f.id}`), kind: 'feature', cost: f.cost, target: f.target, ally: f.ally, ...text(f.text(st.level)) };
     if (f.target === 'token') e.rangeFt = 5;
     if (f.max) {
       e.uses = { left: usesLeft(c, f), max: f.max(st.level, c) };
-      if (!e.uses.left) e.disabled = 'None left (rest to get it back)';
+      if (!e.uses.left) Object.assign(e, block(msg('err.noneLeft')));
     }
-    if (f.passive) e.disabled = 'Added by itself';
+    if (f.passive) Object.assign(e, block(msg('err.passive')));
     out.push(e);
   }
   return out;
@@ -169,7 +177,7 @@ export function hotbarOf(s: GameState, charId: Id): Hotbar {
   if (c.conditions.includes('down')) return { ...base, entries: [], down: c.deathSaves || { ok: 0, fail: 0 } };
   const entries = buildEntries(c).map(e => {
     const why = turnBlock(s, c, e.cost);
-    return why && !e.disabled ? { ...e, disabled: why } : e;
+    return why && !e.disabled ? { ...e, ...block(why) } : e;
   });
   return { ...base, entries };
 }

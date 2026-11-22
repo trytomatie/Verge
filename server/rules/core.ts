@@ -4,6 +4,7 @@ import type { GameEvent } from '../../shared/protocol.ts';
 import type { Ability, Character, Economy, GameState, Id, Token } from '../../shared/types.ts';
 import { turnInfo } from '../../shared/hotbar.ts';
 import { acOf, saveBonus, statsOf } from '../../shared/spells.ts';
+import { msg } from '../../shared/i18n/index.ts';
 import { roll, type RollResult } from '../dice.ts';
 import { markDown, newId, sayMs, scene, tokenOfChar, type Ctx, type Handler } from '../table.ts';
 
@@ -53,6 +54,8 @@ export function rollEv(ctx: Ctx, who: string, label: string, expr: string, opts:
 }
 export const natOf = (r: RollResult) => r.kept ?? r.dice[0];
 export const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+/** The translation key of a skill or ability key ("stealth" -> "skill.stealth", "dex" -> "ab.dex"). */
+export const skillMsg = (k: string) => (k.length === 3 ? `ab.${k}` : `skill.${k}`);
 
 /** An NPC line from its library template ("taunt", "hurt", "death"). */
 export function bark(ctx: Ctx, c: Character, kind: string) {
@@ -66,7 +69,7 @@ export function bark(ctx: Ctx, c: Character, kind: string) {
 export function setDead(ctx: Ctx, c: Character) {
   dropConds(c, x => x === 'down' || x === 'stable');
   addCond(c, 'dead');
-  ctx.log('act', `${name(c)} dies`);
+  ctx.log('act', msg('log.dies', { name: name(c) }));
 }
 
 /** Damage after resistances and temp HP; at 0 HP a PC fails death saves instead (two on a crit). */
@@ -76,13 +79,13 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   const tok = tokenOfChar(ctx.state, c.id);
   let n = Math.max(0, Math.round(amount));
   if (has(c, 'raging') && (!o.type || /bludg|pierc|slash/.test(o.type))) n = Math.floor(n / 2);
-  const type = o.type ? ` ${o.type}` : '';
+  const type = o.type ? ` ${o.type}` : ''; // shortcut: damage types stay English in every language, translate when it bothers anyone
   if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: n, crit: o.crit || undefined });
   if (c.kind === 'pc' && hp.cur <= 0) {
     const ds = (c.deathSaves ??= { ok: 0, fail: 0 });
     ds.fail = Math.min(3, ds.fail + (o.crit ? 2 : 1));
     dropConds(c, x => x === 'stable');
-    ctx.log('act', `${name(c)} is hit while down: ${o.crit ? 'two failed death saves' : 'a failed death save'}`);
+    ctx.log('act', msg(o.crit ? 'log.hitDownCrit' : 'log.hitDown', { name: name(c) }));
     if (ds.fail >= 3) setDead(ctx, c);
     return;
   }
@@ -93,9 +96,10 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   dropConds(c, x => x === 'asleep');
   const bloodied = hp.cur > 0 && hp.cur <= hp.max / 2 && before > hp.max / 2;
   // players see party HP; a monster's stays secret (only "bloodied")
-  ctx.log('act', `${name(c)} takes ${n}${type} damage${c.kind === 'pc' ? ` (${hp.cur}/${hp.max} HP)` : bloodied ? ', bloodied' : ''}`);
+  const p = { name: name(c), n, type };
+  ctx.log('act', c.kind === 'pc' ? msg('log.takesPc', { ...p, cur: hp.cur, max: hp.max }) : msg(bloodied ? 'log.takesBloodied' : 'log.takes', p));
   if (c.kind === 'pc' && hp.cur === 0 && left - before >= hp.max) {
-    ctx.log('act', `Massive damage: ${name(c)} is killed outright`);
+    ctx.log('act', msg('log.massive', { name: name(c) }));
     setDead(ctx, c);
     return;
   }
@@ -111,7 +115,7 @@ export function heal(ctx: Ctx, c: Character, amount: number, why: string) {
   dropConds(c, x => x === 'stable');
   const tok = tokenOfChar(ctx.state, c.id);
   if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: n, heal: true });
-  ctx.log('act', `${name(c)} heals ${n} (${why})${c.kind === 'pc' ? `: ${hp.cur}/${hp.max} HP` : ''}`);
+  ctx.log('act', c.kind === 'pc' ? msg('log.healsPc', { name: name(c), n, why, cur: hp.cur, max: hp.max }) : msg('log.heals', { name: name(c), n, why }));
   markDown(ctx, c);
 }
 
@@ -137,7 +141,7 @@ export function applyHit(ctx: Ctx, h: Hit, override?: number) {
   if (dmg > 0) damage(ctx, c, dmg, h);
   if (h.cond && !has(c, 'dead')) {
     addCond(c, h.cond);
-    ctx.log('act', `${name(c)} is ${h.cond}`);
+    ctx.log('act', msg('log.isCond', { name: name(c), _cond: `cond.${h.cond}` }));
   }
 }
 
@@ -219,10 +223,13 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
     }
   }
   const total = hit ? Math.max(0, rollEv(ctx, name(att), `${a.name} damage`, expr, { crit }).total) : 0;
-  const advText = adv ? ` (${adv > 0 ? 'advantage' : 'disadvantage'}: ${why.join(', ')})` : '';
-  // a PC's AC is public, a monster's is not
-  const acText = tgt.kind === 'pc' ? ` vs AC ${ac}` : '';
-  ctx.log('roll', `${a.name} -> ${name(tgt)}: ${r.total}${advText}${acText}, ${crit ? 'CRIT' : hit ? 'hit' : 'miss'}${hit ? ` for ${total}${a.type ? ' ' + a.type : ''}` : ''}${extras.length ? ` (+${extras.join(', ')})` : ''}`, { who: name(att) });
+  // one line of translatable pieces ("_" params name keys, see shared/i18n); a PC's AC is public, a monster's is not
+  ctx.log('roll', msg('log.attack', {
+    atk: a.name, target: name(tgt), total: r.total, ac, dmg: total, type: a.type ? ' ' + a.type : '',
+    _adv: adv ? (adv > 0 ? 'frag.adv' : 'frag.dis') : '', _why: why.map(w => `why.${w}`).join(','),
+    _ac: tgt.kind === 'pc' ? 'frag.vsAc' : '', _res: crit ? 'frag.crit' : hit ? 'frag.hit' : 'frag.miss', _dmg: hit ? 'frag.for' : '',
+    _extra: extras.length ? 'frag.extras' : '', _extras: extras.map(x => `extra.${x}`).join(','),
+  }), { who: name(att) });
   return { char: tgt.id, damage: total, crit: crit || undefined, miss: !hit || undefined, type: a.type || undefined };
 }
 

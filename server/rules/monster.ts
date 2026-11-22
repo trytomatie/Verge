@@ -5,6 +5,7 @@
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
 import { weaponsOf } from '../../shared/hotbar.ts';
 import { avgDice, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
+import { msg } from '../../shared/i18n/index.ts';
 import { charOfToken, isDmSide, tokenOf, type Ctx, type Handler } from '../table.ts';
 import { advance, weaponAttack } from './combat.ts';
 import { bark, bodies, freeAt, ftPer, gap, has, hostile, isOut, name, walk } from './core.ts';
@@ -69,14 +70,14 @@ export const monsterHandlers: Record<string, Handler> = {
     const finish = (r: Record<string, unknown>) => ({ data: { ...r, ...(a.next && cb ? { next: advance(ctx) } : {}) } });
     const stuck = ['asleep', 'paralyzed'].find(x => has(c, x));
     if (stuck) {
-      ctx.log('act', `${name(c)} is ${stuck}`);
+      ctx.log('act', msg('log.isCond', { name: name(c), _cond: `cond.${stuck}` }));
       return finish({ ...out, stuck });
     }
 
     const foes = bodies(s).filter(b => hostile(c, b.c) && !has(b.c, 'dead') && (tac.finish || !isOut(b.c)) && (!has(b.c, 'hidden') || gap(s, tok, b.t) <= ftPer(s)));
     const foeToks = foes.filter(b => !isOut(b.c)).map(b => b.t);
     if (!foes.length) {
-      ctx.log('act', `${name(c)} waits`);
+      ctx.log('act', msg('log.waits', { name: name(c) }));
       return finish({ ...out, waited: true });
     }
     const step = ftPer(s);
@@ -89,7 +90,7 @@ export const monsterHandlers: Record<string, Handler> = {
       const to = squares(ctx, tok, budget * 2).sort((p, q) => far(q) - far(p))[0];
       walk(ctx, tok, to.x, to.y);
       if (eco) eco.action = false;
-      ctx.log('act', `${name(c)} flees`);
+      ctx.log('act', msg('log.flees', { name: name(c) }));
       return finish({ ...out, fled: true, at: [tok.x, tok.y] });
     }
 
@@ -126,11 +127,11 @@ export const monsterHandlers: Record<string, Handler> = {
     walk(ctx, tok, pick.p.x, pick.p.y);
     if (dashed) {
       if (eco) eco.action = false;
-      ctx.log('act', `${name(c)} dashes towards ${name(target.c)}`);
+      ctx.log('act', msg('log.dashesTo', { name: name(c), target: name(target.c) }));
       return finish({ ...out, dashed: true, at: [tok.x, tok.y] });
     }
     if (!pick.atk || (eco && !eco.action)) {
-      ctx.log('act', eco && !eco.action ? `${name(c)} has already acted this turn` : `${name(c)} can't reach anyone`);
+      ctx.log('act', msg(eco && !eco.action ? 'log.alreadyActed' : 'log.cantReach', { name: name(c) }));
       return finish(out);
     }
     if (cb?.round === 1) bark(ctx, c, 'taunt');
