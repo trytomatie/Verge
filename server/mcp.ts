@@ -481,9 +481,18 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
         allow: z.boolean(),
         check: z.object({ skill: z.string().optional(), ability: z.string().optional(), dc: z.number().int() }).optional(),
         damage: z.string().optional(),
+        targets: z.array(z.string()).optional().describe('tokens the damage hits (names or ids)'),
         text: z.string().optional(),
       },
-      fn: a => run('rule', a),
+      fn: a => {
+        const targets: string[] = [];
+        for (const q of a.targets || []) {
+          const t = findToken(q);
+          if (err(t)) return t;
+          targets.push(t.id);
+        }
+        return run('rule', { ...a, targets: targets.length ? targets : undefined });
+      },
     },
     {
       name: 'death_save',
