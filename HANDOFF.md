@@ -35,8 +35,12 @@ other PCs and runs the table).
 - **Client** (`client/`): React + Vite; `net.ts` (websocket store, `act`), `ui.tsx` (shared pieces, the
   info card), `dm/DmView.tsx` (GM screen with pinnable cards), `player/PlayerView.tsx` (BG3 bar, sheet
   drawer, talk panel, claim screen), `map/` (PixiJS renderer: `MapView` + stage/tokens/effects/sprites;
-  contract in `map/api.ts`). Theme: `theme.css` (CSS-drawn SNES windows; fonts DotGothic16 + Silkscreen,
-  "plain font" option in settings).
+  contract in `map/api.ts`; `map/post.ts` = post-processing: bloom, colour grade, vignette, off with
+  localStorage `verge.fx=off`). Theme: `theme.css` = the pixel-art UI kit (`assets/ui/1x`, made in
+  `art/ui`, see its README) shown with CSS `border-image` 9-slicing at 2x (`--s`), pixelated; font
+  DotGothic16; "plain font" option in settings. Player screen: status plaque under the turn order, a
+  3-row grid of square icon slots (24 art px) with our 40 px pixel icons at 1:1 (`client/src/icons.ts`
+  maps hotbar names to icons, falling back to borrowed item icons), gem pips, tooltip, hover log tab.
 - **Languages** (`shared/i18n/`): `t(key, params)` with flat dictionaries, `en.ts` the source of truth,
   `de.ts` German (5e terms of the German books); `tests/i18n.test.ts` checks both match and that every key
   used in the code exists. The server stays English for the AI but sends keys: log entries carry
@@ -69,7 +73,9 @@ Known gaps: no fog drawing or editing; no reactions/opportunity attacks; no conc
 lowest slot (no upcasting); monsters have no multiattack/spells; walls ignored; Scorching Ray is one roll;
 neutral NPCs on the map join initiative (DM can remove them); the walk animation loop runs every frame;
 the DM can't place a token at a clicked square yet (Place puts it near the middle; drag it); monster
-tokens without a sprite show initials; the UI art is CSS, not pixel frames yet.
+tokens without a sprite show initials (kobold concept art exists in ChatGPT; sprite sheets not made yet);
+a few spells/features still use borrowed icons (Spare the Dying, Hex, Misty Step...): draw them with the
+same icon sheet prompt; the DM screen uses the kit but isn't redesigned to the mockup yet.
 
 ## 4. Testing (do it yourself)
 
