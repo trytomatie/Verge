@@ -10,6 +10,7 @@ import { areaSquares, boxSquares, cheb, facingTo, gapFeet, key, reachable, type 
 import { Effects } from './effects.ts';
 import { spriteKit } from './sprites.ts';
 import { isDown, TokenView, VEC, type Grid } from './tokens.ts';
+import { addPostFx } from './post.ts';
 
 type Drag =
   | { kind: 'maybe'; target: Id | null; sx: number; sy: number }
@@ -91,7 +92,8 @@ export class MapStage {
     this.world.addChild(this.mapSprite, this.gridG, this.groundG, this.aimG, this.tokenLayer, this.effects.world);
     this.overlay.addChild(this.effects.screen, this.label);
     app.stage.addChild(this.world, this.overlay);
-    app.ticker.add(() => this.tick());
+    const post = addPostFx(app);
+    app.ticker.add(() => (this.tick(), post()));
     this.ro = new ResizeObserver(() => {
       app.resize();
       if (!this.fitted) this.fit(); // laid out after the first fit
