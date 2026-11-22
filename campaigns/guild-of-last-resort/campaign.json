@@ -1,0 +1,2058 @@
+{
+ "v": 1,
+ "campaign": {
+  "id": "guild-of-last-resort",
+  "name": "Guild of Last Resort"
+ },
+ "settings": {
+  "creativeCharges": 2,
+  "aiRole": "off",
+  "dmCalcs": false,
+  "animMs": 150
+ },
+ "activeScene": "hobbs-rat-cellar",
+ "scenes": {
+  "hobbs-rat-cellar": {
+   "id": "hobbs-rat-cellar",
+   "name": "3 - Hobb's Rat Cellar",
+   "map": {
+    "url": "/c/maps/3-Hobb-s-Rat-Cellar-82d5c889.jpg",
+    "w": 2400,
+    "h": 1800
+   },
+   "grid": {
+    "size": 120,
+    "offsetX": 0,
+    "offsetY": 0,
+    "feet": 5,
+    "cols": 20,
+    "rows": 15
+   },
+   "tokens": {
+    "t-b41794ce": {
+     "id": "t-b41794ce",
+     "charId": "wen",
+     "x": 5,
+     "y": 12,
+     "size": 1
+    },
+    "t-e0616358": {
+     "id": "t-e0616358",
+     "charId": "mop",
+     "x": 3,
+     "y": 7,
+     "size": 1
+    },
+    "t-9c49bd8e": {
+     "id": "t-9c49bd8e",
+     "charId": "ostric",
+     "x": 3,
+     "y": 6,
+     "size": 1
+    },
+    "t-564a0473": {
+     "id": "t-564a0473",
+     "charId": "zib",
+     "x": 2,
+     "y": 6,
+     "size": 1
+    },
+    "t-b8bdddc5": {
+     "id": "t-b8bdddc5",
+     "charId": "grunda",
+     "x": 4,
+     "y": 8,
+     "size": 1
+    },
+    "t-ce94e606": {
+     "id": "t-ce94e606",
+     "charId": "snikkle",
+     "x": 15,
+     "y": 3,
+     "size": 1
+    },
+    "t-2b7a4417": {
+     "id": "t-2b7a4417",
+     "charId": "apprentice-pip",
+     "x": 17,
+     "y": 2,
+     "size": 1
+    },
+    "t-8883a6fd": {
+     "id": "t-8883a6fd",
+     "charId": "kobold-crumb-thief",
+     "x": 13,
+     "y": 4,
+     "size": 1
+    },
+    "t-eb087445": {
+     "id": "t-eb087445",
+     "charId": "kobold-crumb-thief-2",
+     "x": 16,
+     "y": 5,
+     "size": 1
+    },
+    "t-2fa2ef3f": {
+     "id": "t-2fa2ef3f",
+     "charId": "doughling",
+     "x": 9,
+     "y": 5,
+     "size": 1
+    },
+    "t-490db63b": {
+     "id": "t-490db63b",
+     "charId": "doughling-2",
+     "x": 10,
+     "y": 9,
+     "size": 1
+    }
+   }
+  },
+  "guild-hall": {
+   "id": "guild-hall",
+   "name": "2 - Guild Hall",
+   "map": {
+    "url": "/c/maps/2-Guild-Hall-0d2dbcdf.jpg",
+    "w": 2400,
+    "h": 1800
+   },
+   "grid": {
+    "size": 100,
+    "offsetX": 0,
+    "offsetY": 0,
+    "feet": 5,
+    "cols": 24,
+    "rows": 18
+   },
+   "tokens": {
+    "t-980cca03": {
+     "id": "t-980cca03",
+     "charId": "wen",
+     "x": 14,
+     "y": 2,
+     "size": 1
+    },
+    "t-0b6bb602": {
+     "id": "t-0b6bb602",
+     "charId": "mop",
+     "x": 11,
+     "y": 3,
+     "size": 1
+    },
+    "t-562e9a39": {
+     "id": "t-562e9a39",
+     "charId": "ostric",
+     "x": 12,
+     "y": 5,
+     "size": 1
+    },
+    "t-b7cb985b": {
+     "id": "t-b7cb985b",
+     "charId": "zib",
+     "x": 4,
+     "y": 15,
+     "size": 1
+    },
+    "t-08b64c9e": {
+     "id": "t-08b64c9e",
+     "charId": "grunda",
+     "x": 13,
+     "y": 5,
+     "size": 1
+    },
+    "t-74b925b0": {
+     "id": "t-74b925b0",
+     "charId": "pip",
+     "x": 9,
+     "y": 2,
+     "size": 1
+    },
+    "t-af9291cb": {
+     "id": "t-af9291cb",
+     "charId": "old-mags",
+     "x": 13,
+     "y": 2,
+     "size": 1
+    },
+    "t-6d6023b9": {
+     "id": "t-6d6023b9",
+     "charId": "sir-gilbert",
+     "x": 17,
+     "y": 9,
+     "size": 1
+    }
+   }
+  },
+  "the-cell": {
+   "id": "the-cell",
+   "name": "1 - The Cell",
+   "map": {
+    "url": "/c/maps/1-The-Cell-e91a8ab9.jpg",
+    "w": 2240,
+    "h": 1680
+   },
+   "grid": {
+    "size": 140,
+    "offsetX": 0,
+    "offsetY": 0,
+    "feet": 5,
+    "cols": 16,
+    "rows": 12
+   },
+   "tokens": {
+    "t-56861a20": {
+     "id": "t-56861a20",
+     "charId": "wen",
+     "x": 6,
+     "y": 10,
+     "size": 1
+    },
+    "t-f629ca9f": {
+     "id": "t-f629ca9f",
+     "charId": "mop",
+     "x": 9,
+     "y": 10,
+     "size": 1
+    },
+    "t-c3b37a3f": {
+     "id": "t-c3b37a3f",
+     "charId": "ostric",
+     "x": 8,
+     "y": 11,
+     "size": 1
+    },
+    "t-1a9d600c": {
+     "id": "t-1a9d600c",
+     "charId": "zib",
+     "x": 6,
+     "y": 4,
+     "size": 1
+    },
+    "t-0f29c44e": {
+     "id": "t-0f29c44e",
+     "charId": "grunda",
+     "x": 8,
+     "y": 10,
+     "size": 1
+    },
+    "t-886ebdd2": {
+     "id": "t-886ebdd2",
+     "charId": "sergeant-brunk",
+     "x": 7,
+     "y": 5,
+     "size": 1
+    },
+    "t-8bf6431d": {
+     "id": "t-8bf6431d",
+     "charId": "town-guard",
+     "x": 9,
+     "y": 5,
+     "size": 1
+    }
+   }
+  },
+  "crumbsworth-bakery": {
+   "id": "crumbsworth-bakery",
+   "name": "4 - Crumbsworth Bakery",
+   "map": {
+    "url": "/c/maps/4-Crumbsworth-Bakery-a1b6cb20.jpg",
+    "w": 2400,
+    "h": 1800
+   },
+   "grid": {
+    "size": 120,
+    "offsetX": 0,
+    "offsetY": 0,
+    "feet": 5,
+    "cols": 20,
+    "rows": 15
+   },
+   "tokens": {
+    "t-1ff4073e": {
+     "id": "t-1ff4073e",
+     "charId": "wen",
+     "x": 19,
+     "y": 1,
+     "size": 1
+    },
+    "t-fa6e1db0": {
+     "id": "t-fa6e1db0",
+     "charId": "ostric",
+     "x": 17,
+     "y": 3,
+     "size": 1
+    },
+    "t-c1c9f1a4": {
+     "id": "t-c1c9f1a4",
+     "charId": "zib",
+     "x": 18,
+     "y": 4,
+     "size": 1
+    },
+    "t-e5f46617": {
+     "id": "t-e5f46617",
+     "charId": "grunda",
+     "x": 19,
+     "y": 3,
+     "size": 1
+    },
+    "t-f7b53ea6": {
+     "id": "t-f7b53ea6",
+     "charId": "mop",
+     "x": 18,
+     "y": 2,
+     "size": 1
+    },
+    "t-8563b1da": {
+     "id": "t-8563b1da",
+     "charId": "baker-crumbsworth",
+     "x": 9,
+     "y": 7,
+     "size": 1
+    }
+   }
+  }
+ },
+ "characters": {
+  "wen": {
+   "id": "wen",
+   "kind": "pc",
+   "side": "party",
+   "sheet": {
+    "name": "Wen Thistlewick",
+    "race": "Lightfoot halfling",
+    "cls": "Rogue 1",
+    "level": 1,
+    "background": "Urchin (the city's worst pickpocket)",
+    "role": "Rogue 1, lightfoot halfling, the city's worst pickpocket",
+    "portrait": "/c/portraits/Wen-Thistlewick.png",
+    "sprite": "shaina",
+    "abilities": {
+     "str": 8,
+     "dex": 16,
+     "con": 12,
+     "int": 13,
+     "wis": 10,
+     "cha": 14
+    },
+    "ac": 14,
+    "speed": 25,
+    "initBonus": 3,
+    "hp": {
+     "cur": 9,
+     "max": 9,
+     "temp": 0
+    },
+    "saves": {
+     "dex": 5,
+     "int": 3
+    },
+    "saveProf": [
+     "dex",
+     "int"
+    ],
+    "skills": {
+     "acrobatics": 5,
+     "animal_handling": 0,
+     "arcana": 1,
+     "athletics": -1,
+     "deception": 6,
+     "history": 1,
+     "insight": 0,
+     "intimidation": 2,
+     "investigation": 3,
+     "medicine": 0,
+     "nature": 1,
+     "perception": 2,
+     "performance": 2,
+     "persuasion": 2,
+     "religion": 1,
+     "sleight_of_hand": 7,
+     "stealth": 5,
+     "survival": 0
+    },
+    "attacks": [
+     {
+      "name": "Shortsword",
+      "bonus": 5,
+      "damage": "1d6+3 piercing"
+     },
+     {
+      "name": "Shortbow",
+      "bonus": 5,
+      "damage": "1d6+3 piercing",
+      "range": "80/320 ft"
+     }
+    ],
+    "spells": [],
+    "features": [
+     "Sneak Attack 1d6",
+     "Expertise: Sleight of Hand, Deception",
+     "Thieves' Cant",
+     "Lucky (reroll a 1 on d20)",
+     "Brave (advantage vs. frightened)",
+     "Halfling Nimbleness",
+     "Naturally Stealthy"
+    ],
+    "inventory": [
+     "Leather armor",
+     "Shortsword",
+     "Shortbow and 15 arrows",
+     "Thieves' tools (two picks missing)",
+     "Someone else's purse (empty)"
+    ],
+    "gold": 0,
+    "notes": "Quick hands, quicker mouth, caught 14 times (and counting).\nCan talk her way out of anything except the trouble she talked herself into.\nSneak Attack 1d6, Expertise (Sleight of Hand, Deception), Thieves' Cant, Lucky."
+   },
+   "conditions": []
+  },
+  "ostric": {
+   "id": "ostric",
+   "kind": "pc",
+   "side": "party",
+   "sheet": {
+    "name": "Brother Ostric",
+    "race": "Human",
+    "cls": "Cleric 1 (Life)",
+    "level": 1,
+    "background": "Charlatan (defrocked for selling tap water as holy water)",
+    "role": "Cleric 1 (Life domain), human, defrocked for selling tap water as holy water",
+    "portrait": "/c/portraits/Brother-Ostric.png",
+    "sprite": "chris",
+    "abilities": {
+     "str": 12,
+     "dex": 10,
+     "con": 13,
+     "int": 10,
+     "wis": 16,
+     "cha": 13
+    },
+    "ac": 16,
+    "speed": 30,
+    "initBonus": 0,
+    "hp": {
+     "cur": 7,
+     "max": 10,
+     "temp": 0
+    },
+    "saves": {
+     "wis": 5,
+     "cha": 3
+    },
+    "saveProf": [
+     "wis",
+     "cha"
+    ],
+    "skills": {
+     "acrobatics": 0,
+     "animal_handling": 3,
+     "arcana": 0,
+     "athletics": 1,
+     "deception": 3,
+     "history": 0,
+     "insight": 5,
+     "intimidation": 1,
+     "investigation": 0,
+     "medicine": 5,
+     "nature": 0,
+     "perception": 3,
+     "performance": 1,
+     "persuasion": 3,
+     "religion": 0,
+     "sleight_of_hand": 0,
+     "stealth": 0,
+     "survival": 3
+    },
+    "attacks": [
+     {
+      "name": "Mace",
+      "bonus": 3,
+      "damage": "1d6+1 bludgeoning"
+     }
+    ],
+    "spells": [
+     "Sacred Flame",
+     "Guidance",
+     "Spare the Dying",
+     "Cure Wounds",
+     "Bless"
+    ],
+    "slots": [
+     2
+    ],
+    "features": [
+     "Disciple of Life (healing spells +2 + spell level)",
+     "Heavy armor proficiency"
+    ],
+    "inventory": [
+     "Scale mail",
+     "Shield with a badly painted holy symbol",
+     "Mace",
+     "3 vials of \"holy\" water",
+     "Prayer book (half of it is a cookbook)"
+    ],
+    "gold": 2,
+    "notes": "Pious when it pays, genuinely kind when nobody is looking.\nBlesses everything, including bread, doors and suspicious stew.\nSpells: Sacred Flame, Guidance, Spare the Dying; Cure Wounds, Bless (2 slots)."
+   },
+   "conditions": []
+  },
+  "zib": {
+   "id": "zib",
+   "kind": "pc",
+   "side": "party",
+   "sheet": {
+    "name": "Zib",
+    "race": "Rock gnome",
+    "cls": "Wizard 1",
+    "level": 1,
+    "background": "Sage (burned down his master's tower)",
+    "role": "Wizard 1, rock gnome, burned down his master's tower",
+    "portrait": "/c/portraits/Zib.png",
+    "sprite": "doodle",
+    "abilities": {
+     "str": 8,
+     "dex": 14,
+     "con": 13,
+     "int": 16,
+     "wis": 12,
+     "cha": 10
+    },
+    "ac": 12,
+    "speed": 25,
+    "initBonus": 2,
+    "hp": {
+     "cur": 7,
+     "max": 7,
+     "temp": 0
+    },
+    "saves": {
+     "int": 5,
+     "wis": 3
+    },
+    "saveProf": [
+     "int",
+     "wis"
+    ],
+    "skills": {
+     "acrobatics": 2,
+     "animal_handling": 1,
+     "arcana": 5,
+     "athletics": -1,
+     "deception": 0,
+     "history": 5,
+     "insight": 3,
+     "intimidation": 0,
+     "investigation": 5,
+     "medicine": 1,
+     "nature": 3,
+     "perception": 1,
+     "performance": 0,
+     "persuasion": 0,
+     "religion": 3,
+     "sleight_of_hand": 2,
+     "stealth": 2,
+     "survival": 1
+    },
+    "attacks": [
+     {
+      "name": "Fire Bolt",
+      "bonus": 5,
+      "damage": "1d10 fire",
+      "range": "120 ft"
+     },
+     {
+      "name": "Quarterstaff",
+      "bonus": 1,
+      "damage": "1d6-1 bludgeoning"
+     }
+    ],
+    "spells": [
+     "Fire Bolt",
+     "Prestidigitation",
+     "Mage Hand",
+     "Magic Missile",
+     "Burning Hands",
+     "Shield"
+    ],
+    "slots": [
+     2
+    ],
+    "features": [
+     "Arcane Recovery",
+     "Gnome Cunning (advantage on INT/WIS/CHA saves vs. magic)",
+     "Tinker",
+     "Darkvision 60 ft"
+    ],
+    "inventory": [
+     "Scorched spellbook",
+     "Quarterstaff (slightly charred)",
+     "Component pouch",
+     "Tinderbox (he does not need it)"
+    ],
+    "gold": 1,
+    "notes": "Brilliant in theory, flammable in practice.\nTalks to his spellbook; it does not talk back (yet).\nSpells: Fire Bolt, Prestidigitation, Mage Hand; Magic Missile, Burning Hands, Shield (2 slots)."
+   },
+   "conditions": []
+  },
+  "grunda": {
+   "id": "grunda",
+   "kind": "pc",
+   "side": "party",
+   "sheet": {
+    "name": "Grunda Halfbread",
+    "race": "Half-orc",
+    "cls": "Barbarian 1",
+    "level": 1,
+    "background": "Former baker",
+    "role": "Barbarian 1, half-orc, former baker",
+    "portrait": "/c/portraits/Grunda-Halfbread.png",
+    "sprite": "david",
+    "abilities": {
+     "str": 16,
+     "dex": 12,
+     "con": 15,
+     "int": 8,
+     "wis": 11,
+     "cha": 9
+    },
+    "ac": 13,
+    "speed": 30,
+    "initBonus": 1,
+    "hp": {
+     "cur": 14,
+     "max": 14,
+     "temp": 0
+    },
+    "saves": {
+     "str": 5,
+     "con": 4
+    },
+    "saveProf": [
+     "str",
+     "con"
+    ],
+    "skills": {
+     "acrobatics": 1,
+     "animal_handling": 0,
+     "arcana": -1,
+     "athletics": 5,
+     "deception": -1,
+     "history": -1,
+     "insight": 0,
+     "intimidation": 1,
+     "investigation": -1,
+     "medicine": 0,
+     "nature": -1,
+     "perception": 0,
+     "performance": -1,
+     "persuasion": -1,
+     "religion": -1,
+     "sleight_of_hand": 1,
+     "stealth": 1,
+     "survival": 2
+    },
+    "attacks": [
+     {
+      "name": "Greataxe",
+      "bonus": 5,
+      "damage": "1d12+3 slashing"
+     },
+     {
+      "name": "Rolling pin",
+      "bonus": 5,
+      "damage": "1d4+3 bludgeoning"
+     }
+    ],
+    "spells": [],
+    "features": [
+     "Rage (2/day)",
+     "Unarmored Defense (10 + DEX + CON)",
+     "Relentless Endurance (drop to 1 HP instead of 0, once per rest)",
+     "Savage Attacks",
+     "Darkvision 60 ft"
+    ],
+    "inventory": [
+     "Greataxe",
+     "Rolling pin",
+     "Apron (floury)",
+     "A loaf of emergency bread"
+    ],
+    "gold": 0,
+    "notes": "Gentle giant until someone wastes bread.\nRages twice per day (+2 damage, resistance to physical damage); Unarmored Defense.\nRelentless Endurance: once per rest, drop to 1 HP instead of 0."
+   },
+   "conditions": []
+  },
+  "mop": {
+   "id": "mop",
+   "kind": "pc",
+   "side": "party",
+   "sheet": {
+    "name": "Mop Grubb",
+    "race": "Human",
+    "cls": "Fighter 1",
+    "level": 1,
+    "background": "Former latrine digger",
+    "role": "Fighter 1, human, former latrine digger",
+    "portrait": "/c/portraits/Mop-Grubb.png",
+    "sprite": "john",
+    "abilities": {
+     "str": 16,
+     "dex": 12,
+     "con": 14,
+     "int": 8,
+     "wis": 10,
+     "cha": 11
+    },
+    "ac": 17,
+    "speed": 30,
+    "initBonus": 1,
+    "hp": {
+     "cur": 12,
+     "max": 12,
+     "temp": 0
+    },
+    "saves": {
+     "str": 5,
+     "con": 4
+    },
+    "saveProf": [
+     "str",
+     "con"
+    ],
+    "skills": {
+     "acrobatics": 1,
+     "animal_handling": 0,
+     "arcana": -1,
+     "athletics": 5,
+     "deception": 0,
+     "history": -1,
+     "insight": 0,
+     "intimidation": 2,
+     "investigation": -1,
+     "medicine": 0,
+     "nature": -1,
+     "perception": 0,
+     "performance": 0,
+     "persuasion": 0,
+     "religion": -1,
+     "sleight_of_hand": 1,
+     "stealth": 1,
+     "survival": 2
+    },
+    "attacks": [
+     {
+      "name": "Rusty longsword",
+      "bonus": 5,
+      "damage": "1d8+3 slashing"
+     },
+     {
+      "name": "Light crossbow",
+      "bonus": 3,
+      "damage": "1d8+1 piercing",
+      "range": "80/320 ft"
+     }
+    ],
+    "spells": [],
+    "features": [
+     "Fighting Style: Defense (+1 AC, included)"
+    ],
+    "inventory": [
+     "Chain mail (dented)",
+     "Rusty longsword",
+     "Light crossbow and 12 bolts",
+     "Shovel (sentimental)",
+     "3 copper pieces"
+    ],
+    "gold": 0,
+    "notes": "Brave, loyal and as sharp as a sack of wet sand.\nSolves every problem by hitting it, then asks if that was the plan.\nSecond Wind (1d10+1, once per rest). Fighting Style: Defense."
+   },
+   "conditions": []
+  },
+  "snikkle": {
+   "id": "snikkle",
+   "kind": "npc",
+   "side": "enemy",
+   "sheet": {
+    "name": "Snikkle",
+    "level": 1,
+    "role": "Snikkle the Dough-Priest: Kobold leader, high priest of the Mother",
+    "portrait": "/c/portraits/Snikkle-c63f6a6f.png",
+    "abilities": {
+     "str": 8,
+     "dex": 15,
+     "con": 12,
+     "int": 10,
+     "wis": 13,
+     "cha": 12
+    },
+    "ac": 13,
+    "speed": 30,
+    "initBonus": 2,
+    "hp": {
+     "cur": 13,
+     "max": 13,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Rolling-pin scepter",
+      "bonus": 4,
+      "damage": "1d6+2 bludgeoning"
+     }
+    ],
+    "spells": [],
+    "features": [
+     "Yeast Blessing (recharge 5-6): one kobold within 30 ft gains 4 temp HP and advantage on its next attack.",
+     "Flour Bomb (1/day): 10-ft cube within 30 ft, DC 11 CON save or blinded until the end of its next turn.",
+     "Pack Tactics; Sunlight Sensitivity. Surrenders at 4 HP or if the Mother is threatened."
+    ],
+    "inventory": [
+     "Rolling-pin scepter",
+     "Colander helmet",
+     "Pouch of flour bombs (1)",
+     "Stolen cellar-door key copy (badly carved from a baguette crust)"
+    ],
+    "gold": 0
+   },
+   "libraryId": "snikkle",
+   "conditions": []
+  },
+  "apprentice-pip": {
+   "id": "apprentice-pip",
+   "kind": "npc",
+   "side": "neutral",
+   "sheet": {
+    "name": "Apprentice Pip",
+    "level": 1,
+    "role": "Baker's apprentice (captive)",
+    "portrait": "/c/portraits/Apprentice-Pip-64434b06.png",
+    "abilities": {
+     "str": 8,
+     "dex": 13,
+     "con": 10,
+     "int": 12,
+     "wis": 9,
+     "cha": 13
+    },
+    "ac": 10,
+    "speed": 30,
+    "initBonus": 1,
+    "hp": {
+     "cur": 4,
+     "max": 4,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Cellar key (lost in the sewer channel, DC 12 Perception or Investigation to fish out)",
+     "Dough-crusted paper crown",
+     "Half a pretzel"
+    ],
+    "gold": 0,
+    "sprite": "villager"
+   },
+   "libraryId": "apprentice-pip",
+   "conditions": []
+  },
+  "kobold-crumb-thief": {
+   "id": "kobold-crumb-thief",
+   "kind": "npc",
+   "side": "enemy",
+   "sheet": {
+    "name": "Kobold Crumb-Thief",
+    "level": 1,
+    "role": "Kobold bread thief",
+    "portrait": "/c/portraits/Kobold-Crumb-Thief-c1eb143c.png",
+    "abilities": {
+     "str": 7,
+     "dex": 15,
+     "con": 9,
+     "int": 8,
+     "wis": 7,
+     "cha": 8
+    },
+    "ac": 12,
+    "speed": 30,
+    "initBonus": 2,
+    "hp": {
+     "cur": 5,
+     "max": 5,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Dagger",
+      "bonus": 4,
+      "damage": "1d4+2 piercing"
+     },
+     {
+      "name": "Sling",
+      "bonus": 4,
+      "damage": "1d4+2 bludgeoning",
+      "range": "30/120 ft"
+     }
+    ],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Dagger",
+     "Sling and stale bread rolls (ammo)",
+     "Stolen croissant"
+    ],
+    "gold": 0
+   },
+   "libraryId": "kobold-crumb-thief",
+   "conditions": []
+  },
+  "kobold-crumb-thief-2": {
+   "id": "kobold-crumb-thief-2",
+   "kind": "npc",
+   "side": "enemy",
+   "sheet": {
+    "name": "Kobold Crumb-Thief 2",
+    "level": 1,
+    "role": "Kobold bread thief",
+    "portrait": "/c/portraits/Kobold-Crumb-Thief-c1eb143c.png",
+    "abilities": {
+     "str": 7,
+     "dex": 15,
+     "con": 9,
+     "int": 8,
+     "wis": 7,
+     "cha": 8
+    },
+    "ac": 12,
+    "speed": 30,
+    "initBonus": 2,
+    "hp": {
+     "cur": 5,
+     "max": 5,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Dagger",
+      "bonus": 4,
+      "damage": "1d4+2 piercing"
+     },
+     {
+      "name": "Sling",
+      "bonus": 4,
+      "damage": "1d4+2 bludgeoning",
+      "range": "30/120 ft"
+     }
+    ],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Dagger",
+     "Sling and stale bread rolls (ammo)",
+     "Stolen croissant"
+    ],
+    "gold": 0
+   },
+   "libraryId": "kobold-crumb-thief",
+   "conditions": []
+  },
+  "doughling": {
+   "id": "doughling",
+   "kind": "npc",
+   "side": "enemy",
+   "sheet": {
+    "name": "Doughling",
+    "level": 1,
+    "role": "Sourdough blob spawned by the Mother",
+    "portrait": "/c/portraits/Doughling-19a7e16c.png",
+    "abilities": {
+     "str": 10,
+     "dex": 6,
+     "con": 12,
+     "int": 1,
+     "wis": 5,
+     "cha": 1
+    },
+    "ac": 7,
+    "speed": 15,
+    "initBonus": -2,
+    "hp": {
+     "cur": 5,
+     "max": 5,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Sticky Slap",
+      "bonus": 2,
+      "damage": "1d4 bludgeoning"
+     }
+    ],
+    "spells": [],
+    "features": [
+     "Sticky Slap: target's speed -10 ft until the end of its next turn",
+     "Vulnerable to fire. Immune to blinded, charmed, prone.",
+     "Rises: if adjacent to the Mother at the start of its turn, regains 2 HP."
+    ],
+    "inventory": [],
+    "gold": 0
+   },
+   "libraryId": "doughling",
+   "conditions": []
+  },
+  "doughling-2": {
+   "id": "doughling-2",
+   "kind": "npc",
+   "side": "enemy",
+   "sheet": {
+    "name": "Doughling 2",
+    "level": 1,
+    "role": "Sourdough blob spawned by the Mother",
+    "portrait": "/c/portraits/Doughling-19a7e16c.png",
+    "abilities": {
+     "str": 10,
+     "dex": 6,
+     "con": 12,
+     "int": 1,
+     "wis": 5,
+     "cha": 1
+    },
+    "ac": 7,
+    "speed": 15,
+    "initBonus": -2,
+    "hp": {
+     "cur": 5,
+     "max": 5,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Sticky Slap",
+      "bonus": 2,
+      "damage": "1d4 bludgeoning"
+     }
+    ],
+    "spells": [],
+    "features": [
+     "Sticky Slap: target's speed -10 ft until the end of its next turn",
+     "Vulnerable to fire. Immune to blinded, charmed, prone.",
+     "Rises: if adjacent to the Mother at the start of its turn, regains 2 HP."
+    ],
+    "inventory": [],
+    "gold": 0
+   },
+   "libraryId": "doughling",
+   "conditions": []
+  },
+  "pip": {
+   "id": "pip",
+   "kind": "npc",
+   "side": "neutral",
+   "sheet": {
+    "name": "Pip",
+    "level": 1,
+    "role": "Overworked guild clerk",
+    "portrait": "/c/portraits/Pip-551d544f.png",
+    "abilities": {
+     "str": 8,
+     "dex": 12,
+     "con": 10,
+     "int": 14,
+     "wis": 11,
+     "cha": 10
+    },
+    "ac": 10,
+    "speed": 30,
+    "initBonus": 1,
+    "hp": {
+     "cur": 6,
+     "max": 6,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Quill and ink",
+     "Stack of job notices",
+     "Guild membership forms (triplicate)"
+    ],
+    "gold": 0,
+    "sprite": "villager"
+   },
+   "libraryId": "pip",
+   "conditions": []
+  },
+  "old-mags": {
+   "id": "old-mags",
+   "kind": "npc",
+   "side": "neutral",
+   "sheet": {
+    "name": "Old Mags",
+    "level": 1,
+    "role": "Old Mags the Unimpressed: Guildmaster of the Guild of Last Resort",
+    "portrait": "/c/portraits/Old-Mags-93ffadc6.png",
+    "abilities": {
+     "str": 12,
+     "dex": 10,
+     "con": 14,
+     "int": 13,
+     "wis": 16,
+     "cha": 14
+    },
+    "ac": 12,
+    "speed": 20,
+    "initBonus": 0,
+    "hp": {
+     "cur": 30,
+     "max": 30,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Cane",
+      "bonus": 3,
+      "damage": "1d6+1 bludgeoning"
+     }
+    ],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Guild ledger",
+     "Walking cane",
+     "Pipe",
+     "Ladle"
+    ],
+    "gold": 0,
+    "sprite": "innkeeper"
+   },
+   "libraryId": "old-mags",
+   "conditions": []
+  },
+  "sir-gilbert": {
+   "id": "sir-gilbert",
+   "kind": "npc",
+   "side": "neutral",
+   "sheet": {
+    "name": "Sir Gilbert",
+    "level": 1,
+    "role": "Sir Gilbert of the Golden Blades: Leader of the Golden Blades, rival adventuring party",
+    "portrait": "/c/portraits/Sir-Gilbert-3ad909a5.png",
+    "abilities": {
+     "str": 16,
+     "dex": 12,
+     "con": 14,
+     "int": 10,
+     "wis": 9,
+     "cha": 15
+    },
+    "ac": 18,
+    "speed": 30,
+    "initBonus": 1,
+    "hp": {
+     "cur": 28,
+     "max": 28,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Longsword",
+      "bonus": 5,
+      "damage": "1d8+3 slashing"
+     }
+    ],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Polished plate armor",
+     "Longsword",
+     "Hand mirror",
+     "Signed portraits of himself"
+    ],
+    "gold": 0,
+    "sprite": "spoon-knight"
+   },
+   "libraryId": "sir-gilbert",
+   "conditions": []
+  },
+  "sergeant-brunk": {
+   "id": "sergeant-brunk",
+   "kind": "npc",
+   "side": "neutral",
+   "sheet": {
+    "name": "Sergeant Brunk",
+    "level": 1,
+    "role": "Guard sergeant of the city watch",
+    "portrait": "/c/portraits/Sergeant-Brunk-8c9128ba.png",
+    "abilities": {
+     "str": 15,
+     "dex": 11,
+     "con": 14,
+     "int": 9,
+     "wis": 11,
+     "cha": 10
+    },
+    "ac": 16,
+    "speed": 30,
+    "initBonus": 0,
+    "hp": {
+     "cur": 22,
+     "max": 22,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Spear",
+      "bonus": 4,
+      "damage": "1d8+2 piercing"
+     },
+     {
+      "name": "Truncheon",
+      "bonus": 4,
+      "damage": "1d4+2 bludgeoning"
+     }
+    ],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Chain shirt",
+     "Spear",
+     "Truncheon",
+     "Ring of cell keys",
+     "Half-eaten sausage"
+    ],
+    "gold": 0,
+    "sprite": "guard"
+   },
+   "libraryId": "sergeant-brunk",
+   "conditions": []
+  },
+  "town-guard": {
+   "id": "town-guard",
+   "kind": "npc",
+   "side": "neutral",
+   "sheet": {
+    "name": "Town Guard",
+    "level": 1,
+    "role": "City watch guard",
+    "portrait": "/c/portraits/Town-Guard-8cdfefab.png",
+    "abilities": {
+     "str": 13,
+     "dex": 12,
+     "con": 12,
+     "int": 10,
+     "wis": 11,
+     "cha": 10
+    },
+    "ac": 16,
+    "speed": 30,
+    "initBonus": 1,
+    "hp": {
+     "cur": 11,
+     "max": 11,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Spear",
+      "bonus": 3,
+      "damage": "1d6+1 piercing"
+     }
+    ],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Chain shirt",
+     "Shield",
+     "Spear",
+     "Watch whistle"
+    ],
+    "gold": 0,
+    "sprite": "guard"
+   },
+   "libraryId": "town-guard",
+   "conditions": []
+  },
+  "baker-crumbsworth": {
+   "id": "baker-crumbsworth",
+   "kind": "npc",
+   "side": "neutral",
+   "sheet": {
+    "name": "Baker Crumbsworth",
+    "level": 1,
+    "role": "Baker, the client",
+    "portrait": "/c/portraits/Baker-Crumbsworth-d82e56f4.png",
+    "abilities": {
+     "str": 12,
+     "dex": 9,
+     "con": 12,
+     "int": 10,
+     "wis": 11,
+     "cha": 12
+    },
+    "ac": 10,
+    "speed": 30,
+    "initBonus": -1,
+    "hp": {
+     "cur": 2,
+     "max": 6,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Baguette (club)",
+     "Apron",
+     "2 silver per adventurer (the reward)"
+    ],
+    "gold": 0,
+    "sprite": "ignatius"
+   },
+   "libraryId": "baker-crumbsworth",
+   "conditions": []
+  }
+ },
+ "library": {
+  "sergeant-brunk": {
+   "id": "sergeant-brunk",
+   "sheet": {
+    "name": "Sergeant Brunk",
+    "level": 1,
+    "role": "Guard sergeant of the city watch",
+    "portrait": "/c/portraits/Sergeant-Brunk-8c9128ba.png",
+    "abilities": {
+     "str": 15,
+     "dex": 11,
+     "con": 14,
+     "int": 9,
+     "wis": 11,
+     "cha": 10
+    },
+    "ac": 16,
+    "speed": 30,
+    "initBonus": 0,
+    "hp": {
+     "cur": 22,
+     "max": 22,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Spear",
+      "bonus": 4,
+      "damage": "1d8+2 piercing"
+     },
+     {
+      "name": "Truncheon",
+      "bonus": 4,
+      "damage": "1d4+2 bludgeoning"
+     }
+    ],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Chain shirt",
+     "Spear",
+     "Truncheon",
+     "Ring of cell keys",
+     "Half-eaten sausage"
+    ],
+    "gold": 0,
+    "sprite": "guard"
+   },
+   "side": "neutral",
+   "description": "Gruff, tired, secretly kind-hearted. Has seen \"a hundred losers like you\".\nWants the cell emptied before his shift ends; sends nobodies to the guild because it is cheaper than feeding them.\nCalls everyone \"lad\", including the guards' horse.",
+   "secrets": "Gruff, tired, secretly kind-hearted. Has seen \"a hundred losers like you\".",
+   "voice": "Calls everyone \"lad\", including the guards' horse."
+  },
+  "town-guard": {
+   "id": "town-guard",
+   "sheet": {
+    "name": "Town Guard",
+    "level": 1,
+    "role": "City watch guard",
+    "portrait": "/c/portraits/Town-Guard-8cdfefab.png",
+    "abilities": {
+     "str": 13,
+     "dex": 12,
+     "con": 12,
+     "int": 10,
+     "wis": 11,
+     "cha": 10
+    },
+    "ac": 16,
+    "speed": 30,
+    "initBonus": 1,
+    "hp": {
+     "cur": 11,
+     "max": 11,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Spear",
+      "bonus": 3,
+      "damage": "1d6+1 piercing"
+     }
+    ],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Chain shirt",
+     "Shield",
+     "Spear",
+     "Watch whistle"
+    ],
+    "gold": 0,
+    "sprite": "guard"
+   },
+   "side": "neutral",
+   "description": "Bored, underpaid, follows Brunk's orders to the letter.\nMocks the prisoners but won't hurt anyone who behaves."
+  },
+  "old-mags": {
+   "id": "old-mags",
+   "sheet": {
+    "name": "Old Mags",
+    "level": 1,
+    "role": "Old Mags the Unimpressed: Guildmaster of the Guild of Last Resort",
+    "portrait": "/c/portraits/Old-Mags-93ffadc6.png",
+    "abilities": {
+     "str": 12,
+     "dex": 10,
+     "con": 14,
+     "int": 13,
+     "wis": 16,
+     "cha": 14
+    },
+    "ac": 12,
+    "speed": 20,
+    "initBonus": 0,
+    "hp": {
+     "cur": 30,
+     "max": 30,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Cane",
+      "bonus": 3,
+      "damage": "1d6+1 bludgeoning"
+     }
+    ],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Guild ledger",
+     "Walking cane",
+     "Pipe",
+     "Ladle"
+    ],
+    "gold": 0,
+    "sprite": "innkeeper"
+   },
+   "side": "neutral",
+   "description": "Retired adventurer with one eye, a wooden leg and zero patience.\nSigns up anyone who can hold a pen (\"or a crayon\").\nPays in soup when the guild is broke, which is always.\nSecretly hopes this sorry lot will turn out to be something.",
+   "secrets": "Secretly hopes this sorry lot will turn out to be something."
+  },
+  "pip": {
+   "id": "pip",
+   "sheet": {
+    "name": "Pip",
+    "level": 1,
+    "role": "Overworked guild clerk",
+    "portrait": "/c/portraits/Pip-551d544f.png",
+    "abilities": {
+     "str": 8,
+     "dex": 12,
+     "con": 10,
+     "int": 14,
+     "wis": 11,
+     "cha": 10
+    },
+    "ac": 10,
+    "speed": 30,
+    "initBonus": 1,
+    "hp": {
+     "cur": 6,
+     "max": 6,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Quill and ink",
+     "Stack of job notices",
+     "Guild membership forms (triplicate)"
+    ],
+    "gold": 0,
+    "sprite": "villager"
+   },
+   "side": "neutral",
+   "description": "Nervous, ink-stained, buried in paperwork.\nExplains every rule twice and every form three times.\nKeeps a betting pool on how long new members survive.",
+   "voice": "Explains every rule twice and every form three times."
+  },
+  "sir-gilbert": {
+   "id": "sir-gilbert",
+   "sheet": {
+    "name": "Sir Gilbert",
+    "level": 1,
+    "role": "Sir Gilbert of the Golden Blades: Leader of the Golden Blades, rival adventuring party",
+    "portrait": "/c/portraits/Sir-Gilbert-3ad909a5.png",
+    "abilities": {
+     "str": 16,
+     "dex": 12,
+     "con": 14,
+     "int": 10,
+     "wis": 9,
+     "cha": 15
+    },
+    "ac": 18,
+    "speed": 30,
+    "initBonus": 1,
+    "hp": {
+     "cur": 28,
+     "max": 28,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Longsword",
+      "bonus": 5,
+      "damage": "1d8+3 slashing"
+     }
+    ],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Polished plate armor",
+     "Longsword",
+     "Hand mirror",
+     "Signed portraits of himself"
+    ],
+    "gold": 0,
+    "sprite": "spoon-knight"
+   },
+   "side": "neutral",
+   "description": "Shiny armor, shinier teeth, a laugh like a donkey with a cold.\nTakes all the good jobs and leaves the rat cellars to \"the help\".\nActually competent, which makes it worse."
+  },
+  "farmer-hobb": {
+   "id": "farmer-hobb",
+   "sheet": {
+    "name": "Farmer Hobb",
+    "level": 1,
+    "role": "Turnip farmer with a rat problem",
+    "portrait": "/c/portraits/Farmer-Hobb-306f48d2.png",
+    "abilities": {
+     "str": 12,
+     "dex": 9,
+     "con": 12,
+     "int": 9,
+     "wis": 12,
+     "cha": 8
+    },
+    "ac": 10,
+    "speed": 30,
+    "initBonus": -1,
+    "hp": {
+     "cur": 9,
+     "max": 9,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Pitchfork",
+      "bonus": 3,
+      "damage": "1d6+1 piercing"
+     }
+    ],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Pitchfork",
+     "Sack of turnips",
+     "5 copper pieces (reluctantly)"
+    ],
+    "gold": 0,
+    "sprite": "villager"
+   },
+   "side": "neutral",
+   "description": "Old, stubborn, deeply suspicious of adventurers (\"you lot ate my last pie\").\nOffers 5 copper and a turnip each for clearing his cellar.\nHas a pitchfork and isn't afraid to wave it."
+  },
+  "giant-rat": {
+   "id": "giant-rat",
+   "sheet": {
+    "name": "Giant Rat",
+    "level": 1,
+    "role": "Cellar vermin",
+    "portrait": "/c/portraits/Giant-Rat-b0e5adf6.png",
+    "abilities": {
+     "str": 7,
+     "dex": 15,
+     "con": 11,
+     "int": 2,
+     "wis": 10,
+     "cha": 4
+    },
+    "ac": 12,
+    "speed": 30,
+    "initBonus": 2,
+    "hp": {
+     "cur": 7,
+     "max": 7,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Bite",
+      "bonus": 4,
+      "damage": "1d4+2 piercing"
+     }
+    ],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Nothing (except fleas)"
+    ],
+    "gold": 0
+   },
+   "side": "enemy",
+   "description": "Fat from turnips, bold in packs, flees at half HP.\nPack Tactics: advantage on attacks if an ally rat is next to the target."
+  },
+  "big-gerald": {
+   "id": "big-gerald",
+   "sheet": {
+    "name": "Big Gerald",
+    "level": 1,
+    "role": "Big Gerald the Unreasonably Large: Rat king of Hobb's cellar",
+    "portrait": "/c/portraits/Big-Gerald-cfc05f4e.png",
+    "abilities": {
+     "str": 14,
+     "dex": 14,
+     "con": 13,
+     "int": 4,
+     "wis": 10,
+     "cha": 6
+    },
+    "ac": 13,
+    "speed": 30,
+    "initBonus": 2,
+    "hp": {
+     "cur": 22,
+     "max": 22,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Bite",
+      "bonus": 4,
+      "damage": "1d8+2 piercing"
+     },
+     {
+      "name": "Tail Swipe",
+      "bonus": 4,
+      "damage": "1d4+2 bludgeoning"
+     }
+    ],
+    "spells": [],
+    "features": [
+     "Tail Swipe: target knocked prone on a hit vs. Small creatures"
+    ],
+    "inventory": [
+     "Thimble crown",
+     "Nest of shiny junk (12 copper, a brass key, a single silver spoon)"
+    ],
+    "gold": 0
+   },
+   "side": "enemy",
+   "description": "A rat the size of a pony, wearing a thimble like a crown.\nHoards shiny junk in his nest; fights dirty, squeaks commands to his rats.\nDisease: on a bite crit the target must make a DC 11 CON save or be poisoned until a long rest (\"cellar fever\")."
+  },
+  "wolf": {
+   "id": "wolf",
+   "sheet": {
+    "name": "Wolf",
+    "level": 1,
+    "role": "Hungry wolf from the pack near Hobb's farm",
+    "portrait": "/c/portraits/Wolf-c2811a8c.png",
+    "abilities": {
+     "str": 12,
+     "dex": 15,
+     "con": 12,
+     "int": 3,
+     "wis": 12,
+     "cha": 6
+    },
+    "ac": 13,
+    "speed": 40,
+    "initBonus": 2,
+    "hp": {
+     "cur": 11,
+     "max": 11,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Bite",
+      "bonus": 4,
+      "damage": "2d4+2 piercing"
+     }
+    ],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Nothing (except bad breath)"
+    ],
+    "gold": 0
+   },
+   "side": "enemy",
+   "description": "Hunts in packs, circles before striking, flees when the pack leader falls.\nPack Tactics: advantage on attacks if an ally wolf is next to the target.\nBite: target must make a DC 11 STR save or be knocked prone."
+  },
+  "baker-crumbsworth": {
+   "id": "baker-crumbsworth",
+   "sheet": {
+    "name": "Baker Crumbsworth",
+    "level": 1,
+    "role": "Baker, the client",
+    "portrait": "/c/portraits/Baker-Crumbsworth-d82e56f4.png",
+    "abilities": {
+     "str": 12,
+     "dex": 9,
+     "con": 12,
+     "int": 10,
+     "wis": 11,
+     "cha": 12
+    },
+    "ac": 10,
+    "speed": 30,
+    "initBonus": -1,
+    "hp": {
+     "cur": 6,
+     "max": 6,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Baguette (club)",
+     "Apron",
+     "2 silver per adventurer (the reward)"
+    ],
+    "gold": 0,
+    "sprite": "ignatius"
+   },
+   "side": "neutral",
+   "description": "Round, floury, weeps easily, especially about dough.\nHasn't slept in a week; sleeps with a baguette as a club.",
+   "secrets": "Secret: he fed his 40-year-old sourdough starter \"Mother\" a wizard's discarded potion to make it rise faster."
+  },
+  "kobold-crumb-thief": {
+   "id": "kobold-crumb-thief",
+   "sheet": {
+    "name": "Kobold Crumb-Thief",
+    "level": 1,
+    "role": "Kobold bread thief",
+    "portrait": "/c/portraits/Kobold-Crumb-Thief-c1eb143c.png",
+    "abilities": {
+     "str": 7,
+     "dex": 15,
+     "con": 9,
+     "int": 8,
+     "wis": 7,
+     "cha": 8
+    },
+    "ac": 12,
+    "speed": 30,
+    "initBonus": 2,
+    "hp": {
+     "cur": 5,
+     "max": 5,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Dagger",
+      "bonus": 4,
+      "damage": "1d4+2 piercing"
+     },
+     {
+      "name": "Sling",
+      "bonus": 4,
+      "damage": "1d4+2 bludgeoning",
+      "range": "30/120 ft"
+     }
+    ],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Dagger",
+     "Sling and stale bread rolls (ammo)",
+     "Stolen croissant"
+    ],
+    "gold": 0
+   },
+   "side": "enemy",
+   "description": "Small, sneaky, covered head to tail in flour; climbs walls with sticky dough on its claws.\nWorships \"The Mother\" (the sentient sourdough) and steals bread to feed it.\nPack Tactics; Sunlight Sensitivity. Flees at half HP, squeaking."
+  },
+  "the-mother": {
+   "id": "the-mother",
+   "sheet": {
+    "name": "The Mother",
+    "level": 1,
+    "role": "Sentient sourdough starter (ooze)",
+    "portrait": "/c/portraits/The-Mother-1e6d118d.png",
+    "abilities": {
+     "str": 14,
+     "dex": 6,
+     "con": 14,
+     "int": 4,
+     "wis": 6,
+     "cha": 3
+    },
+    "ac": 8,
+    "speed": 15,
+    "initBonus": -2,
+    "hp": {
+     "cur": 26,
+     "max": 26,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Pseudopod",
+      "bonus": 4,
+      "damage": "1d8+2 bludgeoning"
+     }
+    ],
+    "spells": [],
+    "features": [
+     "Pseudopod: target is stuck: DC 12 STR to pull free",
+     "Vulnerable to fire. Immune to blinded, charmed, prone."
+    ],
+    "inventory": [
+     "A swallowed gold ring (Crumbsworth's late wife's)",
+     "Half a wedding cake"
+    ],
+    "gold": 0
+   },
+   "side": "enemy",
+   "description": "A bubbling, yeasty blob the size of a wine barrel, living in the bakery cellar. Smells amazing.\nGrew sentient after a wizard's potion; wants MORE flour, MORE bread, to rise forever.\nAmorphous; vulnerable to fire (Zib!); a crit with fire makes it bake into a giant loaf."
+  },
+  "apprentice-pip": {
+   "id": "apprentice-pip",
+   "sheet": {
+    "name": "Apprentice Pip",
+    "level": 1,
+    "role": "Baker's apprentice (captive)",
+    "portrait": "/c/portraits/Apprentice-Pip-64434b06.png",
+    "abilities": {
+     "str": 8,
+     "dex": 13,
+     "con": 10,
+     "int": 12,
+     "wis": 9,
+     "cha": 13
+    },
+    "ac": 10,
+    "speed": 30,
+    "initBonus": 1,
+    "hp": {
+     "cur": 4,
+     "max": 4,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [],
+    "spells": [],
+    "features": [],
+    "inventory": [
+     "Cellar key (lost in the sewer channel, DC 12 Perception or Investigation to fish out)",
+     "Dough-crusted paper crown",
+     "Half a pretzel"
+    ],
+    "gold": 0,
+    "sprite": "villager"
+   },
+   "side": "neutral",
+   "description": "Gangly 14-year-old, flour in his hair, terrified of the dark, brave about everything else.\nFollowed the kobolds down with the cellar key to \"get the croissants back\" and got caught.\nThe kobolds think he is the Mother's chosen \"Kneader\" and make him knead dough day and night; they treat him like royalty, but won't let him leave.\nKnows the kobolds' leader Snikkle is scared of the Mother too, and that the Mother grows when fed.",
+   "secrets": "Secret: he dropped the cellar key into the sewer channel and is terrified the baker will fire him."
+  },
+  "snikkle": {
+   "id": "snikkle",
+   "sheet": {
+    "name": "Snikkle",
+    "level": 1,
+    "role": "Snikkle the Dough-Priest: Kobold leader, high priest of the Mother",
+    "portrait": "/c/portraits/Snikkle-c63f6a6f.png",
+    "abilities": {
+     "str": 8,
+     "dex": 15,
+     "con": 12,
+     "int": 10,
+     "wis": 13,
+     "cha": 12
+    },
+    "ac": 13,
+    "speed": 30,
+    "initBonus": 2,
+    "hp": {
+     "cur": 13,
+     "max": 13,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Rolling-pin scepter",
+      "bonus": 4,
+      "damage": "1d6+2 bludgeoning"
+     }
+    ],
+    "spells": [],
+    "features": [
+     "Yeast Blessing (recharge 5-6): one kobold within 30 ft gains 4 temp HP and advantage on its next attack.",
+     "Flour Bomb (1/day): 10-ft cube within 30 ft, DC 11 CON save or blinded until the end of its next turn.",
+     "Pack Tactics; Sunlight Sensitivity. Surrenders at 4 HP or if the Mother is threatened."
+    ],
+    "inventory": [
+     "Rolling-pin scepter",
+     "Colander helmet",
+     "Pouch of flour bombs (1)",
+     "Stolen cellar-door key copy (badly carved from a baguette crust)"
+    ],
+    "gold": 0
+   },
+   "side": "enemy",
+   "description": "Wears a tea-towel robe and a colander helmet; speaks in grand, wrong words (\"Behold, the yeastful glory!\").\nTruly believes the Mother will rise and feed all kobolds forever; secretly fears she is growing too big to control (she ate two kobolds' tails).\nWants: more bread for the Mother, and to keep the \"Chosen Kneader\" Pip.\nCan be bargained with: a fresh loaf counts as holy, and a convincing \"sign from the Mother\" makes him obey.",
+   "secrets": "Truly believes the Mother will rise and feed all kobolds forever; secretly fears she is growing too big to control (she ate two kobolds' tails).",
+   "voice": "Wears a tea-towel robe and a colander helmet; speaks in grand, wrong words (\"Behold, the yeastful glory!\")."
+  },
+  "doughling": {
+   "id": "doughling",
+   "sheet": {
+    "name": "Doughling",
+    "level": 1,
+    "role": "Sourdough blob spawned by the Mother",
+    "portrait": "/c/portraits/Doughling-19a7e16c.png",
+    "abilities": {
+     "str": 10,
+     "dex": 6,
+     "con": 12,
+     "int": 1,
+     "wis": 5,
+     "cha": 1
+    },
+    "ac": 7,
+    "speed": 15,
+    "initBonus": -2,
+    "hp": {
+     "cur": 5,
+     "max": 5,
+     "temp": 0
+    },
+    "saves": {},
+    "saveProf": [],
+    "skills": {},
+    "attacks": [
+     {
+      "name": "Sticky Slap",
+      "bonus": 2,
+      "damage": "1d4 bludgeoning"
+     }
+    ],
+    "spells": [],
+    "features": [
+     "Sticky Slap: target's speed -10 ft until the end of its next turn",
+     "Vulnerable to fire. Immune to blinded, charmed, prone.",
+     "Rises: if adjacent to the Mother at the start of its turn, regains 2 HP."
+    ],
+    "inventory": [],
+    "gold": 0
+   },
+   "side": "enemy",
+   "description": "A football-sized bubbling lump of dough that wobbles toward warmth and flour.\nMindless; goes for whoever carries bread (Grunda's emergency loaf!).\nA Doughling hit by fire bakes into a bread roll instead of dying messily (edible, heals 1 HP)."
+  }
+ },
+ "players": {},
+ "combat": null,
+ "log": [],
+ "queue": [],
+ "notes": "Story so far (from the Mithos handouts, oldest first):\n\nCold stone. Wet straw. A headache like a horse kicked you. Five strangers wake in a guardhouse cell with no memory of last night and no idea how they got here. A thin shaft of grey light falls from a barred window. Beyond the iron door, keys jingle.\n\nBrunk leans on the bars and fumbles a huge ring of keys at his belt, half a sausage in his other hand. The keys dangle just within reach of small, clever fingers... if anyone were foolish enough to try.\n\nWith a groan of rusty hinges, Brunk unlocks the cell door. \"Out. Single file. Anyone tries anything clever, the guard here gets to try his new spear.\" The guard looks far too excited about that.\n\nWen slips up to the bars while Brunk wrestles with the door and his sausage. The key ring dangles from his belt, inches from her fingers... Wen, roll Sleight of Hand!\n\nClick. With a flick of the wrist, the heavy key ring vanishes into Wen's sleeve. Brunk doesn't notice a thing. He does notice, a moment later, that the door he just unlocked is now... locked again, because his keys are no longer in it.\n\nWen turns the stolen key. The cell door swings open with a screech, and Brunk spins around, sausage in hand, eyes wide. \"You little—!\" Roll for initiative! Wen: d20 +3.\n\nOrder: Zib, Ostric, Grunda, Wen, Mop, then the guard and Brunk. Zib raises a trembling finger at Brunk. \"I know exactly one spell. Behold!\"\n\nThe fire bolt sails past Brunk's ear and sets the straw pile behind Zib on fire. \"...That was a warning shot,\" Zib announces. Brother Ostric's turn: he steps toward Wen and calls on the gods.\n\nSMACK! Grunda's fist meets Brunk's jaw; the sausage flies across the corridor. Brunk staggers (6 damage). Your turn, Wen! You're next to the open door with Brunk's keys. Tell me what you do (Say box), roll a d20 for an attack (+5, +1d4 Bless), then write \"done\".\n\nWen has no mace... but the guard's spare truncheon hangs right by the door! She snatches it and swings for Brunk's face. Roll a d20 for the attack (I add +5 and your Bless die).\n\nWen swings the truncheon with everything she's got... and hits the iron door frame. CLANG. Her whole arm buzzes. Mop's turn: he charges the guard with his best weapon, his face.\n\nBrunk's truncheon cracks against Grunda's shoulder, but her rage soaks half of it (3 damage, 11/14). Round 2! Zib, Ostric and Grunda act first, then you, Wen. Brunk is hurt (6 damage taken), the guard is untouched.\n\nZib's bolt scorches the ceiling, Ostric's holy flame fizzles past the guard, but Grunda lands another haymaker: Brunk wobbles, badly hurt (12 damage so far). Wen, your turn! Brunk is right in front of you and looks ready to fall. Attack roll (d20), or something sneakier?\n\nAn uppercut and a takedown! First the uppercut: roll a d20 (I add +5 and your Bless die). If it lands, we'll see if you can pin him.\n\nCRACK! The truncheon catches Brunk under the chin; his helmet spins off (4 damage, he's barely standing). Now the takedown: roll a d20 for Athletics to pin him (you're tiny, he's not: you're at -1, he gets +2, but he's dazed).\n\nWen leaps onto Brunk to pin him... and ends up clinging to his back like a very angry backpack. Brunk spins in circles trying to reach her. Mop's turn: he tries the guard again.\n\nThe guard's spear finds the gap in Mop's ragged shirt: a brutal hit, and Mop drops to the floor, out cold (0 HP, dying). Brunk flails at the halfling on his back and smacks himself in the ear instead. Round 3! Brunk is nearly done, the guard is untouched, Mop needs help fast.\n\nZib's third fire bolt hits... the torch, which is now very bright. Ostric kneels and slaps Mop awake with holy light (7 HP back). Grunda swings at Brunk but he ducks, because there's a halfling on his back steering him. Wen, your turn! You're still clinging to Brunk's back; he has about 6 HP left.\n\nFrom his back you have the perfect angle on his ear. Roll a d20 for the bite (+5, plus your Bless die, and advantage: he can't see you, so roll twice if you like and take the higher).\n\nCHOMP. Brunk howls, spins twice, and crashes to the floor, out cold, with Wen riding him down like a sled. The guard Jorrin looks at his sergeant. Then at the five escaped prisoners. Then at his spear. He drops it.\n\nThe fight is over. Brunk snores on the floor, Jorrin sits in the corner with his hands up. In Brunk's pocket: a crumpled letter of referral, \"To the Guild on Mudgate Lane: please take these idiots off my hands. -B.\" What now, Wen? Tie them up, raid the evidence locker for your gear, or head straight out?\n\nFive nobodies lock the city watch in their own cell, grab their confiscated gear from a crate in the corridor (Wen gets her shortsword and bow back), and stroll out of the Watch House into the morning drizzle. Brunk's letter points the way: the Guild of Last Resort, Mudgate Lane.\n\nThe Guild on Mudgate Lane smells of wet dog, old beer and burnt stew. A moth-eaten owlbear head glares from the wall. At the counter, a nervous clerk drowns in paperwork; behind him, a one-eyed old woman with a wooden leg stirs a pot of something grey. In the corner, a party in shiny golden armor laughs at you before you've even said anything.\n\nOld Mags slides the mug across the counter. It's warm, flat, and has a fly in it. It's the best beer Wen has ever had. Pip clears his throat and holds up five membership forms and a quill, trembling slightly.\n\nMost notices are torn down, the good ones already claimed by the Golden Blades. Three are left: \"RATS in my cellar. Big ones. 5 copper + turnips. -Farmer Hobb\". \"Find Mrs. Pell's cat (note: the cat is a tiger)\". \"Wanted: someone to taste-test potions. No questions. Bring a bucket.\"\n\nAn hour's muddy walk later: a crooked farmhouse, a field of sad turnips, and an old man with a pitchfork who looks at you the way you'd look at a rat. Far off in the trees, something howls. Farmer Hobb points at a trapdoor. \"Cellar's down there. Don't touch my hams.\"\n\nThe stairs creak. The cellar is dim, damp and smells of rotten turnips. Smashed jars crunch underfoot, sacks are gnawed open, and in the far corner something has built a nest of rags and shiny junk. From the dark tunnel in the east wall comes a scratching... lots of scratching. Something is watching you.\n\nSomething drips from the ceiling onto Wen's head. In the shadows by the shelves, a pair of small red eyes blinks... then another pair... then a third. Wen, want to sneak ahead and scout (Stealth, d20), or stay with the group?\n\nWen slips silently between the shelves. She counts three giant rats, each the size of a small dog, gnawing on a ham. And on the nest in the far corner sits a rat the size of a pony, wearing a thimble like a crown: Big Gerald. None of them has noticed her. You'd get the first strike. Attack now, sneak back to the others, or something else?\n\nWen creeps up behind the nearest rat, shortsword drawn. It's busy with the ham and has no idea. Sneak attack, with advantage (it can't see you)! Roll a d20 twice in the Dice tab, or the \"adv\" roll; I take the higher and add +5.\n\nSHHK. Wen's blade finds the rat before it even squeaks; it keels over into the ham, very dead. Then the whole cellar hears the thud. Two more rats spin around, hissing. On the nest, Big Gerald rises to his full, horrible height, adjusts his thimble crown, and lets out a squeak like a rusty gate. Roll for initiative!\n\nOrder: Wen 23 (natural 20!), Zib 16, Mop 16, Grunda 13, Ostric 8, then the rats and Big Gerald (5). Wen, you go first! Two rats (7 HP each) and Big Gerald (22 HP, the big one with the crown). Tip: tap the attack button on your page and aim at a token, then write \"done\". I'll roll your dice.\n\nZib's fire bolt finally finds a target: a maximum-power blast turns the rat into a smoking crisp. Mop and Grunda charge across the cellar, swing wildly... and are still four squares short. Ostric follows, praying loudly. Now the rats' turn: the last giant rat and Big Gerald come for you.\n\nThe last rat snaps at Grunda and bites a mouthful of apron. Big Gerald lumbers off his nest and stops right between Grunda and Wen, tail lashing, eyes fixed on the halfling who killed his friends. Round 2, Wen's turn! Gerald is next to you and Grunda is right there too: an ally next to him means SNEAK ATTACK is back on.\n\nWen darts in, but Big Gerald is faster than he looks: the blade scrapes off his thimble crown with a \"ting\". He glares. Wen is done. Next: Zib's turn.\n\nZib singes Gerald's whiskers (3 damage, 19/22). Gerald smells like burnt hair and is now very angry. Next: Mop's turn.\n\nNext: Grunda's turn. She's right next to Big Gerald.\n\nTHWACK! Grunda's greataxe bites deep into Big Gerald (13 damage, 6/22 left). He staggers, squealing, his thimble crown askew. Next: Brother Ostric's turn.\n\nHoly fire washes over the last rat; it yelps and smokes (5 damage, 2/7 left). Now the rats' turn. First: the giant rat.\n\nThe singed rat takes one look at its burning tail and bolts into the tunnel in the east wall, squeaking all the way. Next: Big Gerald's turn. Bleeding and furious, he turns on Wen.\n\nBig Gerald lunges at Wen, jaws snapping... and bites a sack of turnips instead. He spits turnip everywhere. Round 3! Wen's turn: Gerald has 6 HP left, and Grunda is next to him, so you get Sneak Attack. Finish him?\n\nWen plants a foot on a barrel, vaults clean over the giant rat, and drives her shortsword down into his back as she slides off the other side. Big Gerald freezes, lets out one last tiny \"skrk\"... and topples over. His thimble crown rolls across the floor and stops at Wen's feet. The cellar is silent, except for Zib clapping.\n\nIn Big Gerald's nest: 12 copper, a brass key, a single silver spoon... and a strip of grey fur too big for any rat. From outside, faintly, a howl. Then another, closer. Farmer Hobb's voice drifts down the stairs: \"Er... adventurers? There's dogs in my turnips. BIG dogs.\"\n\nYes: Big Gerald is dead. Wen's strike did 11 damage, he had 6 left. Wen pockets the thimble crown, the 12 copper, the brass key and the spoon, and Mop proudly cuts off the tail for Hobb.\n\nHobb crashes down the stairs, pitchfork first. Behind him, two grey shapes pad into the cellar, lips curled back, eyes gleaming in the lantern light. Wolves, lean and hungry, and they've smelled blood. The Golden Blades' bounty is right here. Roll for initiative! (I'll roll for everyone.)\n\nOrder: Mop, Wen, Grunda, Ostric, the wolves, then Zib. First: Mop's turn.\n\nMop sprints across the cellar and plants himself in front of Hobb, sword up, not quite in reach of the wolves yet. Wen's turn! The wolves are at the foot of the stairs (west), about 10 squares from you. Bow shot, run in, or something clever?\n\nWen fumbles the bow, nocks an arrow upside down, flips it, and lets fly. THWIP. The arrow takes the wolf beside Zib right through the neck; it drops without a sound. Exactly enough. Next: Grunda's turn.\n\nGrunda charges, but the cellar is long and her legs are not: she stops three squares short of the last wolf. Next: Brother Ostric's turn.\n\nThe wolf leaps clear of Ostric's holy flame. Next: the wolf's turn. It eyes the smallest, squishiest target nearby... Zib.\n\nThe wolf slams into Zib, knocks him flat and clamps down on his arm: 7 damage, and Zib (7 HP) is out cold, dying. On his turn he can only make a death save.\n\nZib's first death save fails (1 of 3). Round 2, Mop's turn: the wolf is standing over Zib, right next to Mop.\n\nMop finally lands a real hit: the rusty sword cuts across the wolf's flank (6 damage, about 5 HP left). It yelps and lets go of Zib. Wen's turn! The wolf is next to Mop and Grunda, so Sneak Attack is on. Bow from where you are, or run in?\n\nPerched on Ostric's shoulders like a hat with opinions, Wen draws, aims and fires. The arrow hits the second wolf square between the eyes. It drops on the spot. Silence. Then Farmer Hobb, still clutching his pitchfork, whispers: \"...You lot are actually good at this?\"\n\nOstric heals Zib back on his feet (6 HP). The cellar is clear: Big Gerald dead, two rats dead, one fled, two wolves dead. Hobb pays up: 5 copper and a turnip each, plus a ham \"for the little one who bit... er, shot things\". And two wolf pelts mean the Golden Blades' bounty is yours. Back to the guild?\n\nThat evening, five nobodies march into the Guild of Last Resort, dragging two wolf pelts and a rat tail. Sir Gilbert chokes on his ale. Old Mags counts out the wolf bounty, slowly, enjoying every coin, and says the words nobody has said to them before: \"Not bad.\" They are bruised, broke and smell of turnip. But they survived. To be continued...\n\nSomewhere above the cellar, the guild bell clangs twice. The Guild of Last Resort is, against all odds, still in business.\n\nMorning at the Guild of Last Resort. Your heads hurt from last night's victory ale. Old Mags pins a single crumpled job to the board and taps it: \"Crumbsworth Bakery, Mill Lane. Something's been stealing bread every night and leaving flour footprints that go up the walls. Pays 2 silver each. Nobody else wants it.\"\n\nA frothy mug sits on the counter, right behind Old Mags' elbow. She is busy counting coins with the focus of a hawk. Wen, roll Sleight of Hand (DC 12): the button on your sheet, or /r d20+7 Sleight of Hand.\n\n25. Wen's hand flows over the counter like a ghost with a drinking problem. The mug is gone, and in its place sits... a turnip. Old Mags keeps counting, none the wiser. Pip the pot-boy saw it all, and stares at Wen with open-mouthed hero worship.\n\nZib freezes. His ears go red, then purple. A small pop: his eyebrows briefly catch fire, which he pats out with great dignity. A nervous Prestidigitation spell sputters out of his fingers, and a little cloud of pink sparkles drifts up between them, shaped vaguely like a heart. Or a turnip. Hard to say.\n\nThe afternoon passes in a pleasant, slightly singed blur. Zib is still smiling at nothing when dusk falls. Mop has eaten two turnips, Ostric has blessed the stairs, and Grunda has her axe in one hand and a rolling pin in the other. Time to catch a bread thief. Mill Lane awaits.\n\nThe door upstairs shuts. What follows is between Wen, Zib and the guild's very thin walls. Downstairs, Mop asks why the ceiling is smoking. Ostric quietly blesses the building's foundations. Old Mags adds \"fire damage\" to the bill. An hour later, two very pleased adventurers come down the stairs, Zib's hair standing straight up.\n\nNight has fallen over Mill Lane. Crumbsworth Bakery is the only lit window on the street. Through the glass you see a round, floury man pacing behind the counter, clutching a baguette like a club. A trail of tiny white footprints runs up the outside wall to the roof. He spots you and flings the door open: \"Oh thank the gods. Adventurers! ...Are you adventurers? Why is the gnome smoking?\"\n\nThe bell over the door hasn't even stopped ringing before Wen spins around and lunges at Old Mags, shortsword out. Every head in the guild hall turns. Mags doesn't even put down her coin purse. Wen, roll your Shortsword attack and tap Mags as the target.\n\n24. The blade actually connects: a neat slice across Mags' forearm (8 damage). The hall goes dead silent. Mags slowly puts down her coins, looks at the cut, then at Wen. In one blur she snatches the shortsword out of Wen's hand, flips it, and hangs Wen by her belt on the coat hook behind the counter. Thirty years retired. Still got it.\n\n16 against Mags' 14. Wen wriggles out of her coat, drops like a cat, and sweeps both legs out from under the old woman. Old Mags goes down with a crash, coins everywhere. For one terrible second nobody breathes. Then, from the floor, a wheezing sound: Mags is laughing.\n\nInside, the bakery smells like heaven and looks like a crime scene. Empty shelves. Flour everywhere. Tiny white footprints run across the floor, up the back wall and into the dark rafters. From somewhere below, under the floorboards, comes a slow, wet, contented bubbling sound.\n\nCreak. Something shifts up in the dark rafters above the ovens. A single bread roll drops out of the darkness and bounces across the floor, with a tiny bite taken out of it. Anyone looking up can roll Perception.\n\n\"FOR THE MOTHER!\" Three small, scaly shapes, white with flour from snout to tail, drop out of the rafters and from behind the flour sacks, slings whirling. Kobolds! Stale bread rolls whistle through the air. Everyone: roll Initiative (/r d20+DEX, e.g. Wen /r d20+3 Initiative).\n\nGrunda's greataxe meets the first kobold in an explosion of flour (15 damage). When the white cloud settles, there is only a very surprised kobold-shaped dent in a sack. One down!\n\nTwo stale rolls fly like cannonballs. One cracks Wen right on the forehead (6 damage, Wen is at 3/9 HP). The other bounces off Zib's nose (5 damage, Zib at 2/7). These are VERY stale rolls. Wen, change your HP on your sheet.\n\nWen's turn! The kobold in the rafters is reloading its sling, giggling. Shoot it with your shortbow (attack roll from your sheet, then tap the kobold), sneak behind the ovens, or anything else you can think of. Tap End turn when you're done.\n\nFlour still hangs in the air of Crumbsworth Bakery. Three kobolds clutch stolen loaves and hiss at you. Wen, it's your move!\n\nThe kobold darts in and drives its dagger home. Wen crumples into the flour, unconscious! (Wen: death saves on your turn.)\n\nGrunda bellows, flour flying from her apron as she rages. The greataxe splits the kobold that felled Wen clean off its feet!\n\nOstric's holy flame misses the dodging kobold, but Mop's rusty longsword doesn't. Only one kobold is left by the oven, and the Baker is cowering behind a table.\n\nMagic missiles hammer the last kobold into the oven wall. Brother Ostric kneels beside Wen and golden light knits the wound shut. Wen gasps awake (8 HP). The bakery falls quiet.\n\nThe bakery smells of smoke and scorched bread. One kobold still clutches a sack of crumbs by the oven, eyes darting for the door. Wen, rejoin the table from your phone - the fight isn't over yet!\n\nMop Grubb's turn.\n\nThe kobold's dagger finds a gap in Ostric's mail. Wen, it's your turn: the last crumb-thief is cornered by the oven. Attack it from your phone's battle hotbar!\n\nWen, the kobold at your feet is already out cold. The live one is by the oven next to Ostric, too far to grab with 10 ft of move left. But Ostric's beside it, so a Shortbow shot gets your Sneak Attack. Fire away from the hotbar!\n\nWen's arrow thunks into a flour sack an inch from the kobold's ear. It shrieks and clutches its loot tighter. Grunda Halfbread's turn.\n\nThree glowing darts streak from Zib's fingers and the last kobold tumbles into a basket of rolls, out cold. The bakery falls quiet but for the crackling oven. Baker Crumbsworth creeps out from behind his counter, wiping flour from his apron.\n\nThe Baker wants a word with Wen. On your phone, try tapping one of the answers - and later, type your own words instead.\n\nA trail of crumbs and clawed prints leads to the cellar grate, and a cold sewer draft breathes up through it. Somewhere below, Pip is waiting. That's the end of tonight's test - thanks, Wen!\n\nThe bakery goes quiet. Crumbsworth bustles out with tea and yesterday's buns, Brother Ostric mutters a blessing over them, and bandages are wound while the ovens tick as they cool. Ten minutes later, everyone feels almost whole again.\n\nThe cellar stairs creak, and a warm, sour smell hits you like the inside of a fresh loaf. Behind you, the Baker's huge cracked crock bubbles in its corner; ahead, a ragged hole opens into an old dug-out storeroom, where pale dough-blobs ooze over the floor. From a nest of crusts in the far corner, a boy's voice sings a kneading song through his tears.",
+ "logN": 0
+}
