@@ -193,6 +193,54 @@
    "w": 32,
    "h": 34
   },
+  "icon_skill_performance": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_skill_persuasion": {
+   "w": 35,
+   "h": 40
+  },
+  "icon_skill_religion": {
+   "w": 33,
+   "h": 38
+  },
+  "icon_skill_sleight_of_hand": {
+   "w": 30,
+   "h": 38
+  },
+  "icon_skill_stealth": {
+   "w": 36,
+   "h": 35
+  },
+  "icon_skill_survival": {
+   "w": 36,
+   "h": 37
+  },
+  "icon_ability_str": {
+   "w": 33,
+   "h": 35
+  },
+  "icon_ability_dex": {
+   "w": 31,
+   "h": 36
+  },
+  "icon_ability_con": {
+   "w": 39,
+   "h": 30
+  },
+  "icon_ability_int": {
+   "w": 37,
+   "h": 33
+  },
+  "icon_ability_wis": {
+   "w": 33,
+   "h": 33
+  },
+  "icon_ability_cha": {
+   "w": 31,
+   "h": 33
+  },
   "panel_main": {
    "w": 46,
    "h": 39,
