@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
+import { errorText, t } from '../../shared/i18n/index.ts';
 import { DmView } from './dm/DmView.tsx';
 import { connect, useGame } from './net.ts';
 import { PlayerView } from './player/PlayerView.tsx';
+import { useLang } from './ui.tsx';
 
 type Session = { role?: 'dm' | 'player'; campaign: string } | null;
 
 export function App() {
   const [session, setSession] = useState<Session>(null);
   const [loaded, setLoaded] = useState(false);
+  useLang(); // the whole tree re-renders in the new language
 
   useEffect(() => {
     fetch('/api/session')
@@ -30,13 +33,13 @@ function Table() {
   if (!state || !me)
     return (
       <div className="row" style={{ height: '100%', justifyContent: 'center' }}>
-        <div className="win ttl">{connected ? 'Loading...' : 'Connecting...'}</div>
+        <div className="win ttl">{connected ? t('app.loading') : t('app.connecting')}</div>
       </div>
     );
   return (
     <>
       {me.role === 'dm' ? <DmView state={state} me={me} /> : <PlayerView state={state} me={me} />}
-      {!connected && <div className="toast win ttl">Reconnecting...</div>}
+      {!connected && <div className="toast win ttl">{t('app.reconnecting')}</div>}
     </>
   );
 }
@@ -50,7 +53,7 @@ function Login({ campaign }: { campaign?: string }) {
     e.preventDefault();
     setError('');
     const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, password }) });
-    if (!r.ok) return setError((await r.json().catch(() => ({}))).error || 'Login failed');
+    if (!r.ok) return setError(errorText(await r.json().catch(() => ({}))) || t('login.failed'));
     try {
       localStorage.setItem('verge.name', name);
     } catch {}
@@ -63,15 +66,15 @@ function Login({ campaign }: { campaign?: string }) {
         <div className="ttl" style={{ fontSize: 16 }}>Verge</div>
         {campaign && <div className="dim">{campaign}</div>}
         <label className="col" style={{ gap: 3 }}>
-          <span className="ttl">Your name</span>
+          <span className="ttl">{t('login.name')}</span>
           <input className="field" value={name} onChange={e => setName(e.target.value)} autoFocus required maxLength={30} />
         </label>
         <label className="col" style={{ gap: 3 }}>
-          <span className="ttl">Table password</span>
+          <span className="ttl">{t('login.password')}</span>
           <input className="field" type="password" value={password} onChange={e => setPassword(e.target.value)} required />
         </label>
         {error && <div style={{ color: '#ff9a8a' }}>{error}</div>}
-        <button className="btn gold cursor">Join the table</button>
+        <button className="btn gold cursor">{t('login.join')}</button>
       </form>
     </div>
   );

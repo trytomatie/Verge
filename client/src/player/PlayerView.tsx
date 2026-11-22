@@ -3,13 +3,17 @@
 // right that opens on hover; the sheet is a slide-in drawer (C).
 import { useEffect, useMemo, useState } from 'react';
 import { hotbarOf } from '../../../shared/hotbar.ts';
+import { t, tm } from '../../../shared/i18n/index.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
 import type { Aim, AimResult } from '../map/api.ts';
 import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { iconFor } from '../icons.ts';
-import { charOfToken, CharCard, currentTokenId, HpBar, LogList, Portrait, send, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
+import { charOfToken, CharCard, condName, currentTokenId, HpBar, LangPicker, LogList, Portrait, send, skillLabel, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
+
+/** A hotbar entry's name in the player's language (spell and weapon names stay as they are). */
+const nameOf = (e: HotbarEntry) => (e.nameMsg ? tm(e.nameMsg) : e.name);
 
 export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const mine = Object.values(state.characters).find(c => c.kind === 'pc' && c.player === me.id);
@@ -31,8 +35,8 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
 
   const startAim = (e: HotbarEntry) => {
     if (!myToken) return;
-    if (e.target === 'token') setAim({ kind: 'token', from: myToken.id, count: e.count || 1, rangeFt: e.rangeFt, label: e.name, entry: e });
-    else if (e.target === 'area' && e.area) setAim({ kind: 'area', from: myToken.id, shape: e.area.shape, sizeFt: e.area.sizeFt, rangeFt: e.rangeFt || 0, label: e.name, entry: e });
+    if (e.target === 'token') setAim({ kind: 'token', from: myToken.id, count: e.count || 1, rangeFt: e.rangeFt, label: nameOf(e), entry: e });
+    else if (e.target === 'area' && e.area) setAim({ kind: 'area', from: myToken.id, shape: e.area.shape, sizeFt: e.area.sizeFt, rangeFt: e.rangeFt || 0, label: nameOf(e), entry: e });
     else send({ type: 'use', char: mine.id, action: e.id });
   };
   const onAim = (r: AimResult) => {
@@ -53,13 +57,14 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
 
       {sheetOpen && (
         <div className="win col scroll" style={{ position: 'absolute', left: 8, top: 8, bottom: 150, width: 'min(340px, calc(100vw - 16px))', zIndex: 5 }}>
-          <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">Character</span><span className="row" style={{ gap: 0 }}><button className="icon-btn" onClick={() => send({ type: 'release' })}>Switch character</button><button className="icon-btn" onClick={() => setSheetOpen(false)}>Close (C)</button></span></div>
+          <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">{t('pl.character')}</span><span className="row" style={{ gap: 0 }}><button className="icon-btn" onClick={() => send({ type: 'release' })}>{t('pl.switch')}</button><button className="icon-btn" onClick={() => setSheetOpen(false)}>{t('pl.closeC')}</button></span></div>
           <CharCard state={state} c={mine} />
+          <LangPicker />
         </div>
       )}
       {selected && selected !== myToken?.id && charOfToken(state, selected) && (
         <div className="win col" style={{ position: 'absolute', right: 8, top: 8, width: 260, zIndex: 4 }}>
-          <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">Look</span><button className="icon-btn" onClick={() => setSelected(null)}>✕</button></div>
+          <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">{t('pl.look')}</span><button className="icon-btn" onClick={() => setSelected(null)} aria-label={t('ui.close')}>✕</button></div>
           <CharCard state={state} c={charOfToken(state, selected)!} readOnly />
         </div>
       )}
@@ -68,7 +73,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       <ActionBar state={state} mine={mine} aim={aim?.entry.id} onPick={startAim} onCancel={() => setAim(null)} onSheet={() => setSheetOpen(o => !o)} />
 
       <div className="logtab">
-        <span className="win ttl logtab-handle">Log</span>
+        <span className="win ttl logtab-handle">{t('dm.log')}</span>
         <div className="win col logtab-panel">
           <LogList entries={state.log.slice(-60)} />
           <SayBox />
@@ -85,9 +90,9 @@ function hitHint(state: GameState, e: HotbarEntry, tokenId: Id) {
   if (e.hit !== undefined && c.sheet.ac) {
     const need = c.sheet.ac - e.hit; // d20 roll needed
     const pct = Math.max(5, Math.min(95, (21 - need) * 5));
-    return `${c.sheet.name}: ${pct}% to hit`;
+    return t('pl.toHit', { name: c.sheet.name, pct });
   }
-  return e.save ? `${c.sheet.name}: ${e.save.ability.toUpperCase()} save DC ${e.save.dc}` : c.sheet.name;
+  return e.save ? t('pl.saveHint', { name: c.sheet.name, _ab: `ab.${e.save.ability}`, dc: e.save.dc }) : c.sheet.name;
 }
 
 /** Name, HP and conditions of the character whose turn it is (or yours); click opens your sheet. */
@@ -95,12 +100,12 @@ function StatusBar({ state, c, onClick }: { state: GameState; c: Character; onCl
   const hp = c.sheet.hp;
   const enemy = c.kind === 'npc';
   return (
-    <button className="win row statusbar" onClick={onClick} title="Your sheet (C)">
+    <button className="win row statusbar" onClick={onClick} title={t('pl.sheetTip')}>
       <b>{c.sheet.name}</b>
       <HpBar c={c} width={110} />
       <span className="dim">{enemy ? `${hp.cur}%` : `${hp.cur}/${hp.max}`}</span>
-      {c.conditions.map(x => <span key={x} className="pip" style={{ background: '#5a3a8a' }}>{x}</span>)}
-      {state.combat && !enemy && c.sheet.ac > 0 && <span className="dim">AC {c.sheet.ac}</span>}
+      {c.conditions.map(x => <span key={x} className="pip" style={{ background: '#5a3a8a' }}>{condName(x)}</span>)}
+      {state.combat && !enemy && c.sheet.ac > 0 && <span className="dim">{t('pl.ac', { ac: c.sheet.ac })}</span>}
     </button>
   );
 }
@@ -118,25 +123,25 @@ function ActionBar({ state, mine, aim, onPick, onCancel }: { state: GameState; m
       {tip && <Tooltip e={tip} />}
       {hb.down ? (
         <div className="col" style={{ gap: 6 }}>
-          <span className="ttl">You are down · saves {hb.down.ok} ✓ {hb.down.fail} ✗</span>
-          <button className="btn gold" disabled={!hb.myTurn} onClick={() => send({ type: 'deathSave', char: mine.id })}>Roll death save</button>
+          <span className="ttl">{t('pl.down', { ok: hb.down.ok, fail: hb.down.fail })}</span>
+          <button className="btn gold" disabled={!hb.myTurn} onClick={() => send({ type: 'deathSave', char: mine.id })}>{t('pl.deathSave')}</button>
         </div>
       ) : (
         <div className="col grow" style={{ gap: 6 }}>
           {eco && (
             <div className="row wrap" style={{ gap: 6 }}>
-              <span className={`pip ${eco.action ? '' : 'off'}`} style={{ background: 'var(--ok)' }}>● Action</span>
-              <span className={`pip ${eco.bonus ? '' : 'off'}`} style={{ background: 'var(--warn)' }}>▲ Bonus</span>
-              <span className={`pip ${eco.reaction ? '' : 'off'}`} style={{ background: '#7a5ad8' }}>◆ Reaction</span>
-              <span className="dim">{Math.max(0, s.speed * (mine.conditions.includes('dashing') ? 2 : 1) - eco.moved)} ft left</span>
-              {hb.slots.map(sl => <span key={sl.level} className="dim">L{sl.level} {'◆'.repeat(sl.left)}{'◇'.repeat(Math.max(0, sl.max - sl.left))}</span>)}
-              {!hb.myTurn && <span className="dim">(not your turn)</span>}
+              <span className={`pip ${eco.action ? '' : 'off'}`} style={{ background: 'var(--ok)' }}>{t('pl.action')}</span>
+              <span className={`pip ${eco.bonus ? '' : 'off'}`} style={{ background: 'var(--warn)' }}>{t('pl.bonus')}</span>
+              <span className={`pip ${eco.reaction ? '' : 'off'}`} style={{ background: '#7a5ad8' }}>{t('pl.reaction')}</span>
+              <span className="dim">{t('pl.ftLeft', { ft: Math.max(0, s.speed * (mine.conditions.includes('dashing') ? 2 : 1) - eco.moved) })}</span>
+              {hb.slots.map(sl => <span key={sl.level} className="dim">{t('pl.slotLevel', { level: sl.level })} {'◆'.repeat(sl.left)}{'◇'.repeat(Math.max(0, sl.max - sl.left))}</span>)}
+              {!hb.myTurn && <span className="dim">{t('pl.notYourTurn')}</span>}
             </div>
           )}
           <div className="icongrid">
             {hb.entries.map((e, i) => (
-              <button key={e.id} className={`islot ${aim === e.id ? 'on' : ''} ${e.disabled ? 'off' : ''}`} aria-label={e.name}
-                onMouseEnter={() => setTip(e)} onMouseLeave={() => setTip(t => (t === e ? null : t))}
+              <button key={e.id} className={`islot ${aim === e.id ? 'on' : ''} ${e.disabled ? 'off' : ''}`} aria-label={nameOf(e)}
+                onMouseEnter={() => setTip(e)} onMouseLeave={() => setTip(x => (x === e ? null : x))}
                 onPointerUp={ev => {
                   // touch: the first tap shows the tooltip, the second uses it; mouse: a click uses it
                   if (ev.pointerType === 'touch' && tip?.id !== e.id) return setTip(e);
@@ -153,8 +158,8 @@ function ActionBar({ state, mine, aim, onPick, onCancel }: { state: GameState; m
         </div>
       )}
       <div className="col" style={{ gap: 6, flex: 'none' }}>
-        <button className="btn gold" disabled={!state.combat || !eco?.creative} onClick={() => setAskCreative(true)} title="Gambit: try anything that isn't on the bar; the DM rules on it">Gambit · {eco?.creative ?? state.settings.creativeCharges}</button>
-        <button className="btn" disabled={!state.combat || !hb.myTurn} onClick={() => send({ type: 'nextTurn' })}>End turn</button>
+        <button className="btn gold" disabled={!state.combat || !eco?.creative} onClick={() => setAskCreative(true)} title={t('pl.gambitTip')}>{t('pl.gambitN', { count: eco?.creative ?? state.settings.creativeCharges })}</button>
+        <button className="btn" disabled={!state.combat || !hb.myTurn} onClick={() => send({ type: 'nextTurn' })}>{t('pl.endTurn')}</button>
       </div>
       {askCreative && (
         <form className="win col" style={{ position: 'absolute', bottom: '100%', right: 0, marginBottom: 10, width: 320 }} onSubmit={e => {
@@ -163,9 +168,9 @@ function ActionBar({ state, mine, aim, onPick, onCancel }: { state: GameState; m
           setCreative('');
           setAskCreative(false);
         }}>
-          <span className="ttl">Gambit</span>
-          <input className="field" autoFocus placeholder="Throw flour in the kobold's eyes" value={creative} onChange={e => setCreative(e.target.value)} />
-          <div className="row"><button className="btn gold grow">Ask the DM</button><button type="button" className="btn" onClick={() => setAskCreative(false)}>Cancel</button></div>
+          <span className="ttl">{t('pl.gambit')}</span>
+          <input className="field" autoFocus placeholder={t('pl.gambitPh')} value={creative} onChange={e => setCreative(e.target.value)} />
+          <div className="row"><button className="btn gold grow">{t('pl.askDm')}</button><button type="button" className="btn" onClick={() => setAskCreative(false)}>{t('pl.cancel')}</button></div>
         </form>
       )}
       <HotkeyBar entries={hb.entries} onPick={onPick} />
@@ -174,22 +179,23 @@ function ActionBar({ state, mine, aim, onPick, onCancel }: { state: GameState; m
 }
 
 function Tooltip({ e }: { e: HotbarEntry }) {
-  const cost = { action: 'Action', bonus: 'Bonus action', reaction: 'Reaction', free: 'Free' }[e.cost];
   const lines = [
-    e.rangeFt ? (e.rangeFt <= 5 ? 'Melee' : `Range ${e.rangeFt} ft`) : undefined,
-    e.area ? `${e.area.sizeFt} ft ${e.area.shape}` : undefined,
-    e.hit !== undefined ? `+${e.hit} to hit` : undefined,
-    e.save ? `${e.save.ability.toUpperCase()} save DC ${e.save.dc}` : undefined,
+    e.rangeFt ? (e.rangeFt <= 5 ? t('tip.melee') : t('tip.range', { ft: e.rangeFt })) : undefined,
+    e.area ? t('tip.area', { size: e.area.sizeFt, _shape: `shape.${e.area.shape}` }) : undefined,
+    e.hit !== undefined ? t('tip.toHit', { hit: e.hit }) : undefined,
+    e.save ? t('tip.save', { _ab: `ab.${e.save.ability}`, dc: e.save.dc }) : undefined,
     e.damage,
-    e.count && e.count > 1 ? `${e.count} targets` : undefined,
-    e.uses ? `${e.uses.left}/${e.uses.max} left` : undefined,
+    e.count && e.count > 1 ? t('tip.targets', { count: e.count }) : undefined,
+    e.uses ? t('tip.uses', { left: e.uses.left, max: e.uses.max }) : undefined,
   ].filter(Boolean);
+  const text = e.textMsg ? tm(e.textMsg) : e.text; // shortcut: spell descriptions (shared/spells.ts) stay English for now
+  const why = e.disabledMsg ? tm(e.disabledMsg) : e.disabled;
   return (
     <div className="win col tip">
-      <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}><b>{e.name}</b><span className="dim">{cost}{e.slot ? ` · level ${e.slot}` : ''}</span></div>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}><b>{nameOf(e)}</b><span className="dim">{t(`tip.cost.${e.cost}`)}{e.slot ? t('tip.level', { level: e.slot }) : ''}</span></div>
       {lines.length > 0 && <span className="dim">{lines.join(' · ')}</span>}
-      {e.text && <span className="dim">{e.text}</span>}
-      {e.disabled && <span style={{ color: '#ff9a8a' }}>{e.disabled}</span>}
+      {text && <span className="dim">{text}</span>}
+      {why && <span style={{ color: '#ff9a8a' }}>{why}</span>}
     </div>
   );
 }
@@ -213,34 +219,34 @@ function SayBox() {
   return (
     <form className="row" style={{ gap: 4 }} onSubmit={e => {
       e.preventDefault();
-      const t = text.trim();
-      if (!t) return;
-      const m = /^\/r(?:oll)?\s+(.+)$/i.exec(t); // "/r 1d20+5" rolls
-      send(m ? { type: 'roll', expr: m[1] } : { type: 'say', text: t });
+      const s = text.trim();
+      if (!s) return;
+      const m = /^\/r(?:oll)?\s+(.+)$/i.exec(s); // "/r 1d20+5" rolls
+      send(m ? { type: 'roll', expr: m[1] } : { type: 'say', text: s });
       setText('');
     }}>
-      <input className="field grow" placeholder="Say… (/r 1d20+3 rolls)" value={text} onChange={e => setText(e.target.value)} aria-label="Say something" />
+      <input className="field grow" placeholder={t('pl.sayPh')} value={text} onChange={e => setText(e.target.value)} aria-label={t('pl.sayLabel')} />
     </form>
   );
 }
 
 function TalkPanel({ state, mine }: { state: GameState; mine: Character }) {
-  const t = state.talk!;
+  const tk = state.talk!;
   const [own, setOwn] = useState('');
-  const forMe = !t.to || t.to === mine.id;
+  const forMe = !tk.to || tk.to === mine.id;
   return (
     <div className="win col" style={{ position: 'absolute', left: '50%', bottom: 150, transform: 'translateX(-50%)', width: 'min(560px, calc(100vw - 16px))', zIndex: 6 }}>
-      <span className="ttl">{t.npc}</span>
-      <span style={{ fontSize: 17 }}>"{t.line}"</span>
-      {forMe && t.options.map((o, i) => (
+      <span className="ttl">{tk.npc}</span>
+      <span style={{ fontSize: 17 }}>"{tk.line}"</span>
+      {forMe && tk.options.map((o, i) => (
         <button key={i} className="chip cursor" style={{ textAlign: 'left' }} onClick={() => send({ type: 'talkReply', choice: i })}>
-          {o.skill && <span className="ttl" style={{ fontSize: 10 }}>[{o.skill}{o.dc ? ` DC ${o.dc}` : ''}] </span>}{o.text}
+          {o.skill && <span className="ttl" style={{ fontSize: 10 }}>[{skillLabel(o.skill)}{o.dc ? ` ${t('dm.dc')} ${o.dc}` : ''}] </span>}{o.text}
         </button>
       ))}
-      {!forMe && <span className="dim">{state.characters[t.to!]?.sheet.name} is answering…</span>}
+      {!forMe && <span className="dim">{t('pl.answering', { name: String(state.characters[tk.to!]?.sheet.name) })}</span>}
       <form className="row" onSubmit={e => (e.preventDefault(), own.trim() && send({ type: 'talkReply', text: own.trim() }), setOwn(''))}>
-        <input className="field grow" placeholder="Or say it in your own words…" value={own} onChange={e => setOwn(e.target.value)} />
-        <button className="chip">Say</button>
+        <input className="field grow" placeholder={t('pl.ownWords')} value={own} onChange={e => setOwn(e.target.value)} />
+        <button className="chip">{t('ui.say')}</button>
       </form>
     </div>
   );
@@ -251,15 +257,16 @@ function Claim({ state }: { state: GameState }) {
   return (
     <div className="row" style={{ height: '100%', justifyContent: 'center', padding: 16 }}>
       <div className="win col" style={{ width: 'min(520px, 100%)', gap: 10 }}>
-        <span className="ttl" style={{ fontSize: 15 }}>Pick your character</span>
+        <span className="ttl" style={{ fontSize: 15 }}>{t('pl.pick')}</span>
         {pcs.map(c => (
           <button key={c.id} className="row chip" disabled={!!c.player && !!state.players[c.player]?.online} onClick={() => send({ type: 'claim', char: c.id })} style={{ textAlign: 'left', padding: 6 }}>
             <Portrait c={c} size={40} />
             <div className="col grow" style={{ gap: 1 }}><b>{c.sheet.name}</b><span className="dim">{[c.sheet.race, c.sheet.cls].filter(Boolean).join(' ')}</span></div>
-            {c.player && <span className="dim">{state.players[c.player]?.online ? `played by ${state.players[c.player]?.name}` : `${state.players[c.player]?.name} (offline): take over`}</span>}
-            {!c.player && <span className="dim">{c.ai ? 'the AI plays it now' : 'free'}</span>}
+            {c.player && <span className="dim">{state.players[c.player]?.online ? t('pl.playedBy', { name: String(state.players[c.player]?.name) }) : t('pl.takeOver', { name: String(state.players[c.player]?.name) })}</span>}
+            {!c.player && <span className="dim">{c.ai ? t('pl.aiPlays') : t('pl.free')}</span>}
           </button>
         ))}
+        <LangPicker />
         <Toasts />
       </div>
     </div>

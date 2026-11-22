@@ -1,8 +1,52 @@
-// Shared pieces of both views: portraits, bars, the turn strip, the log, dice, toasts, the info card.
-import { useEffect, useState, type ReactNode } from 'react';
+// Shared pieces of both views: portraits, bars, the turn strip, the log, dice, toasts, the info card,
+// and the language (picker, hook, start-up choice).
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { errorText, getLang, hasKey, isLang, LANGS, onLang, setLang, t, type Lang } from '../../shared/i18n/index.ts';
 import type { Action } from '../../shared/protocol.ts';
 import { ABILITIES, type Ability, type Character, type GameState, type Id, type LogEntry } from '../../shared/types.ts';
 import { act } from './net.ts';
+
+/* ------------------------------------------------------------------ language */
+
+/** The start-up language: ?lang=, else the saved choice, else the browser's, else English. */
+export function initLang() {
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem('verge.lang');
+  } catch {}
+  const q = new URLSearchParams(location.search).get('lang');
+  const nav = (navigator.language || 'en').slice(0, 2).toLowerCase();
+  setLang([q, saved, nav].find(isLang) || 'en');
+  document.documentElement.lang = getLang();
+}
+
+/** Re-renders the component when the language changes (use it near the top of the tree). */
+export const useLang = () => useSyncExternalStore(onLang, getLang);
+
+export function LangPicker() {
+  const lang = useLang();
+  const pick = (l: Lang) => {
+    setLang(l);
+    document.documentElement.lang = l;
+    try {
+      localStorage.setItem('verge.lang', l);
+    } catch {}
+  };
+  return (
+    <label className="row">
+      {t('lang.label')}
+      <select className="field" value={lang} onChange={e => pick(e.target.value as Lang)}>
+        {(Object.keys(LANGS) as Lang[]).map(l => <option key={l} value={l}>{LANGS[l]}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/** A condition, skill or ability by its key in the current language (unknown ones as they are). */
+export const condName = (x: string) => (hasKey(`cond.${x}`) ? t(`cond.${x}`) : x);
+export const skillLabel = (k: string) => (hasKey(`skill.${k}`) ? t(`skill.${k}`) : skillName(k));
+export const abbr = (a: string) => (hasKey(`ab.${a}`) ? t(`ab.${a}`) : a.toUpperCase());
+export const logText = (e: LogEntry) => (e.key ? t(e.key, e.params) : e.text);
 
 /* ------------------------------------------------------------------ toasts + send */
 
@@ -13,21 +57,21 @@ export function toast(m: string) {
 export function Toasts() {
   const [msg, setMsg] = useState('');
   useEffect(() => {
-    let t: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout>;
     toastSet = m => {
       setMsg(m);
-      clearTimeout(t);
-      t = setTimeout(() => setMsg(''), 3500);
+      clearTimeout(timer);
+      timer = setTimeout(() => setMsg(''), 3500);
     };
     return () => void (toastSet = null);
   }, []);
   return msg ? <div className="toast win">{msg}</div> : null;
 }
 
-/** act() that shows a refusal as a toast. */
+/** act() that shows a refusal as a toast (in the player's language when the server sent a key). */
 export async function send(a: Action) {
   const r = await act(a);
-  if (!r.ok && r.error) toast(r.error);
+  if (!r.ok && (r.error || r.errorKey)) toast(errorText(r));
   return r;
 }
 
@@ -35,6 +79,7 @@ export async function send(a: Action) {
 
 export const mod = (score: number) => Math.floor((score - 10) / 2);
 export const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+/** English abbreviations: roll labels go to the log and the AI in English. */
 export const ABBR: Record<Ability, string> = { str: 'STR', dex: 'DEX', con: 'CON', int: 'INT', wis: 'WIS', cha: 'CHA' };
 export const skillName = (k: string) => k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 export const isDown = (c?: Character) => !!c && (c.conditions.includes('down') || c.conditions.includes('dead'));
@@ -79,7 +124,7 @@ export function TurnStrip({ state, onPick, size = 44 }: { state: GameState; onPi
   const ids = state.combat ? state.combat.order.map(o => o.tokenId) : tokensOf(state).filter(t => t.charId && state.characters[t.charId]?.kind === 'pc').map(t => t.id);
   return (
     <div className="row" style={{ gap: 10, justifyContent: 'center' }}>
-      {state.combat && <span className="ttl" style={{ color: '#fff' }}>Rd {state.combat.round}</span>}
+      {state.combat && <span className="ttl" style={{ color: '#fff' }}>{t('ui.round', { round: state.combat.round })}</span>}
       {ids.map(id => {
         const c = charOfToken(state, id);
         if (!c) return null;
@@ -103,9 +148,9 @@ export function LogList({ entries, onPick }: { entries: LogEntry[]; onPick?: (e:
     <div className="col scroll grow" ref={setEl} style={{ gap: 1 }}>
       {entries.map(e => (
         <div key={e.n} className={`log-line ${e.ai ? 'ai' : ''}`} onClick={() => onPick?.(e)}>
-          {e.secret && <span className="ttl" style={{ fontSize: 9 }}>secret </span>}
+          {e.secret && <span className="ttl" style={{ fontSize: 9 }}>{t('ui.secret')} </span>}
           {e.who && <b>{e.who}{e.kind === 'say' ? ': ' : ' '}</b>}
-          {e.kind === 'say' ? `"${e.text}"` : e.text}
+          {e.kind === 'say' ? `"${e.text}"` : logText(e)}
         </div>
       ))}
     </div>
@@ -123,11 +168,11 @@ export function Dice({ secretable = true, as }: { secretable?: boolean; as?: str
       {['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'].map(d => (
         <button key={d} className="chip" onClick={() => go(`1${d}`)}>{d}</button>
       ))}
-      <button className={`chip ${adv > 0 ? 'on' : ''}`} onClick={() => setAdv(adv > 0 ? 0 : 1)}>Adv</button>
-      <button className={`chip ${adv < 0 ? 'on' : ''}`} onClick={() => setAdv(adv < 0 ? 0 : -1)}>Dis</button>
-      {secretable && <button className={`chip ${secret ? 'on' : ''}`} onClick={() => setSecret(!secret)}>Secret</button>}
+      <button className={`chip ${adv > 0 ? 'on' : ''}`} onClick={() => setAdv(adv > 0 ? 0 : 1)}>{t('dice.adv')}</button>
+      <button className={`chip ${adv < 0 ? 'on' : ''}`} onClick={() => setAdv(adv < 0 ? 0 : -1)}>{t('dice.dis')}</button>
+      {secretable && <button className={`chip ${secret ? 'on' : ''}`} onClick={() => setSecret(!secret)}>{t('dice.secret')}</button>}
       <form className="row" style={{ gap: 4 }} onSubmit={e => (e.preventDefault(), expr && go(expr), setExpr(''))}>
-        <input className="field" style={{ width: 90 }} placeholder="2d6+3" value={expr} onChange={e => setExpr(e.target.value)} aria-label="Dice expression" />
+        <input className="field" style={{ width: 90 }} placeholder="2d6+3" value={expr} onChange={e => setExpr(e.target.value)} aria-label={t('dice.expr')} />
       </form>
     </div>
   );
@@ -145,7 +190,8 @@ export function Section({ title, children, right }: { title: string; children: R
 /* --------------------------------------------------------------- the info card */
 
 /** A character's sheet or stat block. Every number that can be rolled is a button (rolled in the open,
- *  or secretly for the DM when `secret`). `dm` adds HP and condition edits. */
+ *  or secretly for the DM when `secret`). `dm` adds HP and condition edits. Roll labels stay English
+ *  (they go to the log and the AI); what's shown is translated. */
 export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState; c: Character; dm?: boolean; secret?: boolean; readOnly?: boolean }) {
   const s = c.sheet;
   const [hpDelta, setHpDelta] = useState('');
@@ -162,16 +208,16 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
         <div className="col grow" style={{ gap: 2 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <b>{s.name}</b>
-            {dm && <span className="dim">{c.kind === 'pc' ? (player ? `played by ${player}` : c.ai ? 'AI plays' : 'unclaimed') : c.side}</span>}
+            {dm && <span className="dim">{c.kind === 'pc' ? (player ? t('card.playedBy', { name: player }) : c.ai ? t('card.aiPlays') : t('card.unclaimed')) : t(`side.${c.side}`)}</span>}
           </div>
           {!isNpcView && <span className="dim">{[s.race, s.cls].filter(Boolean).join(' ') || s.role}</span>}
           <HpBar c={c} />
           <span className="dim">
-            {isNpcView ? `${s.hp.cur}%` : `HP ${s.hp.cur}/${s.hp.max}${s.hp.temp ? ` (+${s.hp.temp})` : ''} · AC ${s.ac} · ${s.speed} ft · Init ${sign(s.initBonus)}`}
+            {isNpcView ? `${s.hp.cur}%` : t('card.stats', { cur: s.hp.cur, max: s.hp.max, temp: s.hp.temp ? ` (+${s.hp.temp})` : '', ac: s.ac, speed: s.speed, init: sign(s.initBonus) })}
           </span>
         </div>
       </div>
-      {c.conditions.length > 0 && <div className="row wrap" style={{ gap: 4 }}>{c.conditions.map(x => <span key={x} className="pip" style={{ background: '#5a3a8a' }}>{x}</span>)}</div>}
+      {c.conditions.length > 0 && <div className="row wrap" style={{ gap: 4 }}>{c.conditions.map(x => <span key={x} className="pip" style={{ background: '#5a3a8a' }}>{condName(x)}</span>)}</div>}
       {dm && (
         <form className="row" style={{ gap: 4 }} onSubmit={e => {
           e.preventDefault();
@@ -179,9 +225,9 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
           if (n) send({ type: 'setHp', char: c.id, delta: n });
           setHpDelta('');
         }}>
-          <input className="field" style={{ width: 70 }} placeholder="-5 / +3" value={hpDelta} onChange={e => setHpDelta(e.target.value)} aria-label="Change HP by" />
-          <button className="chip">HP</button>
-          {tok && <button type="button" className="chip" onClick={() => send({ type: 'updateToken', token: tok.id, hidden: !tok.hidden })}>{tok.hidden ? 'Reveal' : 'Hide'}</button>}
+          <input className="field" style={{ width: 70 }} placeholder="-5 / +3" value={hpDelta} onChange={e => setHpDelta(e.target.value)} aria-label={t('card.hpBy')} />
+          <button className="chip">{t('card.hp')}</button>
+          {tok && <button type="button" className="chip" onClick={() => send({ type: 'updateToken', token: tok.id, hidden: !tok.hidden })}>{tok.hidden ? t('card.reveal') : t('card.hide')}</button>}
           <ConditionAdd c={c} />
         </form>
       )}
@@ -189,32 +235,32 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 4 }}>
             {ABILITIES.map(a => (
-              <button key={a} className="chip col" style={{ alignItems: 'center', gap: 0, padding: '2px 0' }} onClick={() => rollD20(`${ABBR[a]} check`, mod(s.abilities[a]))} title={`${ABBR[a]} ${s.abilities[a]}`}>
-                <span className="ttl" style={{ fontSize: 9 }}>{ABBR[a]}</span>
+              <button key={a} className="chip col" style={{ alignItems: 'center', gap: 0, padding: '2px 0' }} onClick={() => rollD20(`${ABBR[a]} check`, mod(s.abilities[a]))} title={`${abbr(a)} ${s.abilities[a]}`}>
+                <span className="ttl" style={{ fontSize: 9 }}>{abbr(a)}</span>
                 <span>{sign(mod(s.abilities[a]))}</span>
               </button>
             ))}
           </div>
-          <Section title="Saves">
+          <Section title={t('card.saves')}>
             <div className="row wrap" style={{ gap: 4 }}>
               {ABILITIES.map(a => {
                 const b = s.saves[a] ?? mod(s.abilities[a]);
-                return <button key={a} className={`chip ${s.saveProf.includes(a) ? 'on' : ''}`} onClick={() => rollD20(`${ABBR[a]} save`, b)}>{ABBR[a]} {sign(b)}</button>;
+                return <button key={a} className={`chip ${s.saveProf.includes(a) ? 'on' : ''}`} onClick={() => rollD20(`${ABBR[a]} save`, b)}>{abbr(a)} {sign(b)}</button>;
               })}
             </div>
           </Section>
           {Object.keys(s.skills).length > 0 && (
-            <Section title="Skills">
+            <Section title={t('card.skills')}>
               <div className="row wrap" style={{ gap: 4 }}>
-                {Object.entries(s.skills).map(([k, b]) => <button key={k} className="chip" onClick={() => rollD20(skillName(k), b)}>{skillName(k)} {sign(b)}</button>)}
+                {Object.entries(s.skills).map(([k, b]) => <button key={k} className="chip" onClick={() => rollD20(skillName(k), b)}>{skillLabel(k)} {sign(b)}</button>)}
               </div>
             </Section>
           )}
           {s.attacks.length > 0 && (
-            <Section title="Attacks">
+            <Section title={t('card.attacks')}>
               <div className="row wrap" style={{ gap: 4 }}>
                 {s.attacks.map(at => (
-                  <button key={at.name} className="chip" title={at.range || 'melee'} onClick={() => {
+                  <button key={at.name} className="chip" title={at.range || t('card.melee')} onClick={() => {
                     if (readOnly) return;
                     rollD20(`${at.name} to hit`, at.bonus);
                     const dmg = at.damage.match(/^[\dd+\- ]+/)?.[0];
@@ -224,10 +270,10 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
               </div>
             </Section>
           )}
-          {s.spells.length > 0 && <Section title="Spells"><span className="dim">{s.spells.join(' · ')}</span></Section>}
-          {s.features.length > 0 && <Section title="Features"><span className="dim">{s.features.join(' · ')}</span></Section>}
-          {s.inventory.length > 0 && <Section title="Bag"><span className="dim">{s.inventory.join(' · ')}{s.gold ? ` · ${s.gold} gp` : ''}</span></Section>}
-          {s.notes && <Section title="Notes"><span className="dim" style={{ whiteSpace: 'pre-line' }}>{s.notes}</span></Section>}
+          {s.spells.length > 0 && <Section title={t('card.spells')}><span className="dim">{s.spells.join(' · ')}</span></Section>}
+          {s.features.length > 0 && <Section title={t('card.features')}><span className="dim">{s.features.join(' · ')}</span></Section>}
+          {s.inventory.length > 0 && <Section title={t('card.bag')}><span className="dim">{s.inventory.join(' · ')}{s.gold ? ` · ${t('card.gold', { gold: s.gold })}` : ''}</span></Section>}
+          {s.notes && <Section title={t('card.notes')}><span className="dim" style={{ whiteSpace: 'pre-line' }}>{s.notes}</span></Section>}
         </>
       )}
     </div>
@@ -237,12 +283,12 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
 const CONDITIONS = ['prone', 'poisoned', 'restrained', 'frightened', 'charmed', 'blinded', 'stunned', 'invisible', 'concentrating'];
 function ConditionAdd({ c }: { c: Character }) {
   return (
-    <select className="field" style={{ width: 110 }} value="" aria-label="Toggle condition" onChange={e => {
+    <select className="field" style={{ width: 110 }} value="" aria-label={t('card.toggleCond')} onChange={e => {
       const v = e.target.value;
       if (v) send({ type: 'setConditions', char: c.id, conditions: c.conditions.includes(v) ? c.conditions.filter(x => x !== v) : [...c.conditions, v] });
     }}>
-      <option value="">Condition…</option>
-      {CONDITIONS.map(x => <option key={x} value={x}>{c.conditions.includes(x) ? `✓ ${x}` : x}</option>)}
+      <option value="">{t('card.condition')}</option>
+      {CONDITIONS.map(x => <option key={x} value={x}>{c.conditions.includes(x) ? `✓ ${condName(x)}` : condName(x)}</option>)}
     </select>
   );
 }

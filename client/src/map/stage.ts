@@ -1,6 +1,7 @@
 // The map renderer behind <MapView>: one Pixi application, a camera (pan/zoom), the map image and grid,
 // tokens (diffed by id), movement range, dragging and WASD, aiming, and animations from game events.
 import { Application, Assets, CanvasSource, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import { errorText, t } from '../../../shared/i18n/index.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
 import type { Character, GameState, Id, Scene, Token } from '../../../shared/types.ts';
 import type { MapViewProps } from './api.ts';
@@ -365,7 +366,7 @@ export class MapStage {
     const x = Math.floor((w.x - g.offsetX) / g.size), y = Math.floor((w.y - g.offsetY) / g.size);
     if (x < 0 || y < 0 || x + v.size > g.cols || y + v.size > g.rows || (x === v.x && y === v.y)) return;
     const r = await this.p.send({ type: 'move', token: id, x, y });
-    if (!this.dead && !r.ok) this.error(id, r.error || 'Refused');
+    if (!this.dead && !r.ok) this.error(id, errorText(r) || t('err.refused'));
   }
 
   private cancelDrag() {
@@ -400,7 +401,7 @@ export class MapStage {
     if (this.dead) return;
     d.ghost.destroy({ children: true });
     this.pending = null;
-    if (!r.ok) this.error(d.id, r.error || 'Refused');
+    if (!r.ok) this.error(d.id, errorText(r) || t('err.refused'));
     this.drawPointer();
   }
 
@@ -430,14 +431,14 @@ export class MapStage {
     const v = dirs[e.key.toLowerCase()];
     const id = this.p.myToken;
     if (!v || !id || aim || e.ctrlKey || e.metaKey || e.altKey) return;
-    const t = this.scene?.tokens[id];
-    if (!t) return;
+    const tok = this.scene?.tokens[id];
+    if (!tok) return;
     e.preventDefault();
     if (this.keyBusy) return;
     this.keyBusy = true;
-    void this.p.send({ type: 'move', token: id, x: t.x + v[0], y: t.y + v[1] }).then(r => {
+    void this.p.send({ type: 'move', token: id, x: tok.x + v[0], y: tok.y + v[1] }).then(r => {
       this.keyBusy = false;
-      if (!r.ok && !this.dead) this.error(id, r.error || 'Refused');
+      if (!r.ok && !this.dead) this.error(id, errorText(r) || t('err.refused'));
     });
   }
 
@@ -526,7 +527,8 @@ export class MapStage {
         const ok = this.aimTokenOk(v.id);
         reticle(v, ok ? 0xfde047 : 0xef4444, Math.max(2, g.size * 0.045));
         const hint = this.p.hint?.(v.id);
-        text = `${aim.label}: ${v.name}${aim.count > 1 ? ` (${this.picked.length}/${aim.count})` : ''}${ok ? '' : ' - out of range'}${hint ? `\n${hint}` : ''}`;
+        const head = `${aim.label}: ${v.name}${aim.count > 1 ? ` (${this.picked.length}/${aim.count})` : ''}`;
+        text = `${ok ? head : t('map.outOfRange', { label: head })}${hint ? `\n${hint}` : ''}`;
       } else text = `${aim.label}${aim.count > 1 ? ` (${this.picked.length}/${aim.count})` : ''}`;
       this.app.canvas.style.cursor = v ? 'crosshair' : 'default';
     } else if (aim?.kind === 'area') {
@@ -549,7 +551,7 @@ export class MapStage {
           this.aimG.poly([sx - uy * s0, sy + ux * s0, ex - uy * half, ey + ux * half, ex + uy * half, ey - ux * half, sx + uy * s0, sy - ux * s0]);
         }
         this.aimG.stroke({ width: 2, color: col, pixelLine: true });
-        text = a.ok ? aim.label : `${aim.label} - out of range`;
+        text = a.ok ? aim.label : t('map.outOfRange', { label: aim.label });
       }
       this.app.canvas.style.cursor = 'crosshair';
     } else this.app.canvas.style.cursor = this.drag?.kind === 'pan' ? 'grabbing' : 'default';
@@ -561,14 +563,14 @@ export class MapStage {
         if (v) {
           const ft = cheb(v.x, v.y, d.sq[0], d.sq[1]) * g.feet;
           const over = d.id === this.p.myToken && this.reachSig && !this.reach.has(key(d.sq[0], d.sq[1])) && ft > 0;
-          text = `${ft} ft${over ? ' - too far' : ''}`;
+          text = t(over ? 'map.tooFar' : 'map.ft', { ft });
           this.label.style.fill = over ? 0xfca5a5 : 0xffffff;
         }
       } else if (this.ptr.inside && this.reach.size) {
         const sq = this.sqAt(this.ptr.sx, this.ptr.sy);
         const ft = this.reach.get(key(sq[0], sq[1]));
         if (ft !== undefined) {
-          text = `${ft} ft`;
+          text = t('map.ft', { ft });
           square(sq[0], sq[1]);
           this.aimG.fill({ color: 0x93c5fd, alpha: 0.25 });
         }
@@ -632,7 +634,7 @@ export class MapStage {
         const v = view(e.token);
         if (!v) return;
         const h = v.head(g, this.kit), c = v.centre(g);
-        if (e.miss) this.effects.float('Miss', 0xe5e7eb, h.x, h.y, now, 18, 1200);
+        if (e.miss) this.effects.float(t('map.miss'), 0xe5e7eb, h.x, h.y, now, 18, 1200);
         else if (e.heal) this.effects.float(`+${e.amount}`, 0x4ade80, h.x, h.y, now, 22);
         else {
           this.effects.float(e.crit ? `${e.amount}!` : `${e.amount}`, e.crit ? 0xff4d4d : 0xf87171, h.x, h.y, now, e.crit ? 32 : 22, e.crit ? 1700 : 1400);
@@ -674,7 +676,7 @@ export class MapStage {
         return;
       }
       case 'turn':
-        this.effects.flash(`${e.name}'s turn`, now);
+        this.effects.flash(t('map.turn', { name: e.name }), now);
         return;
     }
   }

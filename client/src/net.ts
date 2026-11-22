@@ -4,7 +4,8 @@ import type { Action, GameEvent, ServerMsg } from '../../shared/protocol.ts';
 import type { GameState, Id } from '../../shared/types.ts';
 
 export type Me = { role: 'dm' | 'player'; id?: Id; name?: string };
-type Res = { ok: boolean; error?: string; data?: unknown };
+/** errorKey/errorParams: the refusal as a translation key (render with errorText from shared/i18n). */
+export type Res = { ok: boolean; error?: string; errorKey?: string; errorParams?: Record<string, string | number>; data?: unknown };
 
 let ws: WebSocket | null = null;
 let state: GameState | null = null;
@@ -39,7 +40,7 @@ export function connect() {
   ws.onclose = () => {
     connected = false;
     notify();
-    for (const f of pending.values()) f({ ok: false, error: 'Disconnected' });
+    for (const f of pending.values()) f({ ok: false, error: 'Disconnected', errorKey: 'err.disconnected' });
     pending.clear();
     setTimeout(connect, 1500); // the server restarts or the tunnel blips: reconnect
   };
@@ -47,7 +48,7 @@ export function connect() {
 
 /** Sends an action; resolves with the server's answer (ok / error / data). */
 export function act(a: Action): Promise<Res> {
-  if (!ws || ws.readyState !== WebSocket.OPEN) return Promise.resolve({ ok: false, error: 'Not connected' });
+  if (!ws || ws.readyState !== WebSocket.OPEN) return Promise.resolve({ ok: false, error: 'Not connected', errorKey: 'err.notConnected' });
   const id = ++reqN;
   ws.send(JSON.stringify({ t: 'act', id, a }));
   return new Promise(res => pending.set(id, res));

@@ -15,7 +15,7 @@ export interface MapViewProps {
   me: Me;
   /** The player's own token (for WASD and the movement range); undefined for the DM. */
   myToken?: Id;
-  send: (a: Action) => Promise<{ ok: boolean; error?: string }>;
+  send: (a: Action) => Promise<{ ok: boolean; error?: string; errorKey?: string; errorParams?: Record<string, string | number> }>;
   selected?: Id | null;
   onSelect?: (tokenId: Id | null) => void; // click on a token / empty ground
   aim?: Aim | null;

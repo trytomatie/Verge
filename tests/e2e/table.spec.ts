@@ -69,3 +69,18 @@ test('the DM sees the table, opens an NPC card and starts a fight', async ({ pag
   await expect(page.getByRole('button', { name: /Next turn/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('the language picker switches the DM screen to German at once; ?lang=de works too', async ({ page }) => {
+  await page.goto(`/dm?key=${cfg.dmKey}`);
+  await page.getByRole('button', { name: 'settings' }).click();
+  await page.getByLabel('Language').selectOption('de');
+  await expect(page.getByRole('button', { name: /Nächster Zug/ })).toBeVisible(); // the fight from the test before
+  await expect(page.getByRole('button', { name: 'Einstellungen' })).toBeVisible();
+  await page.reload(); // the choice is remembered
+  await expect(page.getByRole('button', { name: 'Kampf beenden' })).toBeVisible();
+  // the login page in a fresh browser (no DM cookie), English browser, ?lang=de wins
+  const fresh = await page.context().browser()!.newPage({ locale: 'en-US' });
+  await fresh.goto('/?lang=de');
+  await expect(fresh.getByLabel('Dein Name')).toBeVisible();
+  await fresh.close();
+});

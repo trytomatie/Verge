@@ -2,6 +2,8 @@
 // Verge's MCP endpoint, and the prompt that makes it a good DM. `url` is the MCP endpoint
 // (e.g. https://xyz.trycloudflare.com/mcp), `token` the bearer token from verge.config.json.
 
+import { t } from './i18n/index.ts';
+
 export type AiRole = 'full' | 'codm' | 'npcs';
 
 export interface ConnectStep {
@@ -13,31 +15,25 @@ export interface ConnectStep {
 export function connectSteps(url: string, token: string): ConnectStep[] {
   const local = /^https?:\/\/(localhost|127\.|\[::1\])/.test(url);
   return [
+    // the steps are for the DM: in their language (shared/i18n); the prompt below is for the AI and stays English
     {
       title: 'Claude Code',
-      text: 'Run this once in a terminal, then start Claude Code and paste the prompt below. Check with /mcp that "verge" is connected.',
+      text: t('connect.cc.text'),
       copy: `claude mcp add --transport http verge ${url} --header "Authorization: Bearer ${token}"`,
     },
     {
-      title: 'Claude app (custom connector)',
-      text:
-        'Settings > Connectors > Add custom connector. Name it Verge and paste this URL (the token is part of it, so keep it private). ' +
-        'Then start a chat, enable the Verge connector and paste the prompt below.' +
-        (local ? ' The app connects from the internet: start Verge with --tunnel and use the internet link, localhost will not work.' : ''),
+      title: t('connect.app.title'),
+      text: t('connect.app.text') + (local ? t('connect.app.local') : ''),
       copy: `${url.replace(/\/$/, '')}/${encodeURIComponent(token)}`,
     },
     {
       title: 'Codex',
-      text:
-        'Add this to ~/.codex/config.toml (or .codex/config.toml in a trusted project), restart Codex, check with `codex mcp list`, then paste the prompt below. ' +
-        'To keep the token out of the file use bearer_token_env_var = "VERGE_MCP_TOKEN" instead of http_headers.',
+      text: t('connect.codex.text'),
       copy: `[mcp_servers.verge]\nurl = "${url}"\nhttp_headers = { "Authorization" = "Bearer ${token}" }`,
     },
     {
-      title: 'Fast settings',
-      text:
-        'Players should rarely wait on the AI. Use a fast setup for live play: Claude Code fast mode or a small model (Haiku / Sonnet) with extended thinking off; ' +
-        'Codex with low reasoning effort. Switch to a strong model for prep between sessions.',
+      title: t('connect.fast.title'),
+      text: t('connect.fast.text'),
     },
   ];
 }

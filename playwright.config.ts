@@ -8,7 +8,8 @@ export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 30_000,
   workers: 1, // one shared table
-  use: { baseURL: `http://localhost:${E2E_PORT}`, channel: 'chrome', viewport: { width: 1440, height: 900 }, screenshot: 'only-on-failure' },
+  // locale en-US: the client picks its language from the browser, and the tests look for English labels
+  use: { baseURL: `http://localhost:${E2E_PORT}`, channel: 'chrome', locale: 'en-US', viewport: { width: 1440, height: 900 }, screenshot: 'only-on-failure' },
   webServer: {
     command: `node server/main.ts --dev --config tests/e2e/test-config.json --saves tests/e2e/.saves --fresh --port ${E2E_PORT}`,
     url: `http://localhost:${E2E_PORT}/api/session`,
