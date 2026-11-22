@@ -49,6 +49,54 @@
    "w": 39,
    "h": 38
   },
+  "icon_cond_hidden": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_cond_inspired": {
+   "w": 36,
+   "h": 36
+  },
+  "icon_cond_invisible": {
+   "w": 31,
+   "h": 28
+  },
+  "icon_cond_outlined": {
+   "w": 36,
+   "h": 36
+  },
+  "icon_cond_paralyzed": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_cond_poisoned": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_cond_prone": {
+   "w": 40,
+   "h": 34
+  },
+  "icon_cond_raging": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_cond_reckless": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_cond_restrained": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_cond_stable": {
+   "w": 37,
+   "h": 35
+  },
+  "icon_cond_stunned": {
+   "w": 38,
+   "h": 34
+  },
   "icon_dmg_piercing": {
    "w": 33,
    "h": 33
