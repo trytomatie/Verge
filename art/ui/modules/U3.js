@@ -1,0 +1,22 @@
+/**
+ * Grid-template sheet read back cell by cell (grid-extract.py): one ChatGPT pixel per grid cell, shared palette.
+ */
+export default Object.freeze({
+  source: "ChatGPT pixel grid fill",
+  description: "verge ui 3",
+  colors: Object.freeze({"a": "#e5b03f", "b": "#241e1f", "c": "#984e05", "d": "#fbdb69", "e": "#544e4c", "f": "#fcfabb", "g": "#fcdd3c", "h": "#9f37e7", "i": "#a19c99", "j": "#6eeb06", "k": "#3d2813", "l": "#0c080c", "m": "#2c7a17", "n": "#744104", "o": "#cd6904", "p": "#7809d4", "q": "#f4f9a3", "r": "#2d2426", "s": "#8e8076", "t": "#f38704", "u": "#56360e", "v": "#625e5c", "w": "#b36203", "x": "#b88d24", "y": "#907131", "z": "#1a1416", "B": "#fd6b6e", "C": "#f9ca15", "D": "#d69df3", "E": "#716d6a", "F": "#36a621"}),
+  frames: Object.freeze({
+    slot: ["..rbrrrrrrrrrrrbr.", ".rddddddddddddddyr", "rdabbbbbbbbbbbbaaa", "babbbrrrrrrrrrrraa", "bubbrbbrbrrrrrrrba", "bubbbbrrrrrrrrrbba", "bubbbbrrrrrrrrrrba", "bubrbrrrrrrrrrrrba", "bubrrrrrrrrrrrrrba", "bubrrrbrrrrrrrrrba", "bubrrbrrrrrrrrrrba", "bkbrrrrrrrrrrrrrba", "bubbrrrbrrrrrrrrba", "burrbrrrrrrrrrrrra", "burrbrrrrrrrrrrrra", "rurbrrrrrrrrrrrrba", "rarbrrrrrrrrrrrbaa", "rrayyyyyyyyyyyyaak", ".rrrrrrrrrrrrrrrb."],
+    slot_hover: ["..kuuuuuuuuuuuukk.", ".nqqqqqqqqqqqfqdck", "nqgnnnnnnnnnnnngdd", "ngnuuuuuuuuuuuungg", "ncukrrrrrrrrrrkung", "nnukrrrrrrrrrrrung", "ncukrrrrrrrrrrrung", "ncurrrrrrrrrrrrung", "nnukrrrrrrrrrrrung", "nnukrrrrrrrrrrrung", "ncukrrrrrrrrrrrung", "nnukrrrrrrrrrrrung", "nnukrrrrrrrrrrrung", "nnukrrrrrrrrrrrung", "nnukrrrrrrrrrrkung", "nnnukrrkrrrrrkuung", "ndnnuuuuuuuuuuunqg", "kcdxxxxxxxxxxxxgCn", ".nccccccccccccccn."],
+    slot_selected: ["..g.................", ".Btwwwcccccccccwnn..", "agfCqffffffffffqdtk.", "tofCoccccccccccwddqu", "ggqwcnuuuuuuuuunwdgn", "ofocukrrrrrrrrrkncfn", "cfcnkrrrrrrrrrrknnfn", "cfcnkrrrrrrrrrrrunfn", "cfcnkrrrrrrrrrrrunfn", "cfcnkrrrrrrrrrrrunfn", "cfcnkrrrrrrrrrrrunfn", "cfcnkrrrrrrrrrrrunfn", "cfcnkrrrrrrrrrrrncfn", "cfcnkrrrrrrrrrrrunfc", "cfwnkrrrrrrrrrrrncfn", "cfwnkrrrrrrrrrrkncfC", "cfwcukkkkkkkkkkucwCo", "ndfwnnnnnnnnnnnwtfgo", ".cCdwwwwwwwwwwwwCqgo", "..caaaaaaaaaaaaatoo.", "..................B."],
+    slot_disabled: [".rbrbbbbbbbbbbbbb.", ".rsssssssssssssseb", "rssbzzzzzzzzzzbssE", "rsbbbbbbbbbbbbbbss", "bbbbbbbbbbbbbbbbbs", "bbbbbbbbbbbbbbbbbs", "bzbbbbbbbbbbbbbbbs", "bbbbbbbbbbbbbbbbbs", "bbbbbbbbbbbbbbbbbs", "bbbbbbbbbbbbbbbbbs", "bbbbbbbbbbbbbbbbbs", "bbbbbbbbbbbbbbbbbs", "bbbbbbbbbbbbbbbbbs", "bbbbbbbbbbbbbbbbbs", "bbbbbbbbbbbbbbbbbs", "bbbbbbbbbbbbbbbbbs", "bsbbbbbbbbbbbbbbss", "brsveeeeeeeeeeesEr", ".rbbbbbbbbbbbbbbz."],
+    portrait_frame: [".rrrrrrrrrrrrrrrrrr.", "rddgddddddddddddddar", "rgzgbzzzzzzzzzzzgzab", "radaz...........ugar", "rdrz.............zar", "rdr..............lar", "rdb..............lar", "rdb..............lar", "rdb..............lar", "rdb..............lar", "rdb..............lar", "rdb..............lar", "rdb..............lar", "rdb..............lar", "rdr..............lar", "rdr..............zdr", "radaz...........edar", "razgblllllllllllgzxr", "rCgCdddddddddddddaar", "rbrrrrrrrrrrrrrrrrrr"],
+    portrait_frame_active: [".......cc..cc.......", ".......wfoofo.......", ".cwccwccwfftwwcwcwc.", "wgfgffffCtCtffffgfCo", "wquqcnnnuuunnnncqugw", "ogfCk...........CfCo", "wfwz............knfo", "wfu..............kfw", "wfu..............kfo", "wfu..............kfw", "wfu..............kfo", "wfu..............kfo", "wfu..............kfw", "wfu..............kfw", "wfn..............kfw", "wfu..............kfw", "wfn..............ufw", "wfcr.............uqw", "ogfCz...........Cfgo", "wqnfnkzzkzkkkkkkqudw", "wCfgfqqqqqqqqqqfgqCo", ".wowoooooooooooooow."],
+    pip_action: ["...llll...", "..zmFFml..", ".lFqqFFjl.", "lFqqqFFFjz", ".jqqFFFFjz", "ljFFFFFFjz", ".mjFFFFjmz", ".lFjFFjjz.", "..lmjjml.."],
+    pip_action_off: ["...llll...", "..zreeez..", ".leiieevz.", ".eiiieeeez", "zviieeeeEz", ".veeeeeeEz", ".eveeeeErz", ".leEeeEEz.", "..zeEEel.."],
+    pip_bonus: ["....bl....", "....ktb...", "...ldtc...", "..ztdttr..", "..kdttttz.", ".ldattttu.", "rudttttttk", "zzbbbbbbzb"],
+    pip_bonus_off: ["....ll....", "....EE....", "...livb...", "..leivvz..", "..sivvvvz.", ".ziEvvvvz.", "zvivvvvvEr", "lzbbzbbbzz"],
+    pip_reaction: ["....r.....", "...lDhl...", "..lDDphl..", ".lDDpphhl.", "rDDpppphhr", "rhhpppppp.", ".zhhppppz.", "..lhhppl..", "...zDpl...", "....zl...."],
+    pip_reaction_off: ["....lE....", "...liEl...", "..ziivEl..", ".liivvEEl.", "riivvvvEsr", ".sEvvvvvve", ".lssvvvvl.", "..zEsvvl..", "...zsvl...", ".....z...."]
+  })
+});

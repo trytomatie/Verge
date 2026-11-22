@@ -1,0 +1,167 @@
+{
+ "scale_note": "1 art px = 4 screen px on a 1080x1920 portrait phone (reference screen 270x480 art px); integer scales, nearest-neighbour",
+ "elements": {
+  "panel_main": {
+   "w": 46,
+   "h": 39,
+   "nine_slice": {
+    "left": 7,
+    "top": 7,
+    "right": 7,
+    "bottom": 7
+   }
+  },
+  "panel_inset": {
+   "w": 44,
+   "h": 36,
+   "nine_slice": {
+    "left": 5,
+    "top": 5,
+    "right": 5,
+    "bottom": 5
+   }
+  },
+  "panel_tooltip": {
+   "w": 48,
+   "h": 38,
+   "nine_slice": {
+    "left": 8,
+    "top": 8,
+    "right": 8,
+    "bottom": 8
+   }
+  },
+  "tooltip_pointer": {
+   "w": 10,
+   "h": 10
+  },
+  "tab_log": {
+   "w": 17,
+   "h": 37,
+   "nine_slice": {
+    "left": 6,
+    "top": 8,
+    "right": 0,
+    "bottom": 8
+   }
+  },
+  "divider": {
+   "w": 44,
+   "h": 6,
+   "nine_slice": {
+    "left": 10,
+    "top": 0,
+    "right": 10,
+    "bottom": 0
+   }
+  },
+  "button": {
+   "w": 62,
+   "h": 24,
+   "nine_slice": {
+    "left": 7,
+    "top": 6,
+    "right": 7,
+    "bottom": 6
+   }
+  },
+  "button_hover": {
+   "w": 62,
+   "h": 24,
+   "nine_slice": {
+    "left": 7,
+    "top": 6,
+    "right": 7,
+    "bottom": 6
+   }
+  },
+  "button_pressed": {
+   "w": 62,
+   "h": 24,
+   "nine_slice": {
+    "left": 7,
+    "top": 6,
+    "right": 7,
+    "bottom": 6
+   }
+  },
+  "button_gold": {
+   "w": 62,
+   "h": 24,
+   "nine_slice": {
+    "left": 7,
+    "top": 6,
+    "right": 7,
+    "bottom": 6
+   }
+  },
+  "plaque_status": {
+   "w": 63,
+   "h": 13,
+   "nine_slice": {
+    "left": 7,
+    "top": 5,
+    "right": 7,
+    "bottom": 5
+   }
+  },
+  "bar_frame": {
+   "w": 62,
+   "h": 8,
+   "nine_slice": {
+    "left": 4,
+    "top": 3,
+    "right": 4,
+    "bottom": 3
+   }
+  },
+  "slot": {
+   "w": 18,
+   "h": 19
+  },
+  "slot_hover": {
+   "w": 18,
+   "h": 19
+  },
+  "slot_selected": {
+   "w": 20,
+   "h": 21
+  },
+  "slot_disabled": {
+   "w": 18,
+   "h": 19
+  },
+  "portrait_frame": {
+   "w": 20,
+   "h": 20
+  },
+  "portrait_frame_active": {
+   "w": 20,
+   "h": 22
+  },
+  "pip_action": {
+   "w": 10,
+   "h": 9
+  },
+  "pip_action_off": {
+   "w": 10,
+   "h": 9
+  },
+  "pip_bonus": {
+   "w": 10,
+   "h": 8
+  },
+  "pip_bonus_off": {
+   "w": 10,
+   "h": 8
+  },
+  "pip_reaction": {
+   "w": 10,
+   "h": 10
+  },
+  "pip_reaction_off": {
+   "w": 10,
+   "h": 10
+  }
+ }
+}
