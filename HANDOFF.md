@@ -5,36 +5,87 @@ edit the section a change belongs to.
 
 ## 1. What this is
 
-Our own web VTT replacing the Mithos setup (`C:\Users\Chris\RiderProjects\MithosPlayerBridge`). Plan and
-settled decisions: `docs/plan.md`. Milestone 1 = shared table + AI + combat, aimed at the next real
-session (campaign "Guild of Last Resort"; the user plays Wen, the AI the other PCs).
+Our own web VTT replacing the Mithos setup (`C:\Users\Chris\RiderProjects\MithosPlayerBridge`, which stays
+as the porting reference). Plan and settled decisions: `docs/plan.md`. Milestone 1 = shared table + AI +
+combat, aimed at the next real session of "Guild of Last Resort" (the user plays Wen; the AI plays the
+other PCs and runs the table).
 
-## 2. Layout
+## 2. How it fits together
 
-| Path | What |
-|---|---|
-| `shared/types.ts` | The game state (`GameState`): scenes, tokens, characters with sheets, NPC library, combat, log, queue |
-| `shared/protocol.ts` | WebSocket messages, actions, animation events |
-| `server/main.ts` | HTTP (login, DM link, assets, web app), WebSocket, MCP mount, tunnel |
-| `server/table.ts` | `createTable`: every change goes through `act(actor, action)`; core handlers; undo; rollback of refused actions |
-| `server/rules/` | Rules engine handlers (combat, hotbar, ...), merged into the table |
-| `server/view.ts` | `viewFor`: what a player may see |
-| `server/auth.ts` | `verge.config.json`, login cookies, rate limit (ported from the bridge) |
-| `server/store.ts` | Loads `saves/<id>/state.json` or the seed `campaigns/<id>/campaign.json`; atomic saves + history |
-| `server/events.ts` | Event ring the AI long-polls |
-| `server/tunnel.ts` | cloudflared quick tunnel |
-| `server/mcp.ts` | The AI's MCP endpoint |
-| `client/` | React + Vite + PixiJS web app (DM and player views) |
-| `tests/` | `npm test` |
+- **The engine owns the game.** Every change is an action through `table.act(actor, action)`
+  (`server/table.ts`): clients over the websocket, the DM, and the AI over MCP all call the same handlers.
+  A handler validates, then changes state; returning a string refuses. Refused or crashing actions are
+  rolled back (state is snapshotted as JSON first); rules handlers also buffer their events until they
+  succeed. DM/AI actions get an undo step (`NO_UNDO` lists the frequent harmless ones).
+- **State** (`shared/types.ts`): scenes (map image + grid in squares, tokens), characters (PCs and every
+  placed NPC copy, each with its own sheet/HP), NPC library, players, combat (order, turn, economy per
+  character, tactics), log, queue, talk. Positions are grid squares.
+- **Clients** get `viewFor(state, who)` (`server/view.ts`) on every change (whole filtered state,
+  coalesced per tick) and animation events filtered by `eventFor`. Players never get: hidden or fogged NPC
+  tokens or events about them, NPC stats except name/looks/AC/HP %, DM notes, secrets, the library, secret
+  rolls, combat tactics.
+- **Rules** (`server/rules/`, contract in `shared/rules-api.ts`): automatic judging (attack vs AC, saves,
+  damage applied), spells and slots, action economy, initiative, death saves, rests, creative charges +
+  `rule`, `monsterTurn` from tactics keywords, dialogue. `shared/hotbar.ts` `hotbarOf()` builds the action
+  bar on both sides; `shared/spells.ts` holds spell/weapon/class data.
+- **AI** (`server/mcp.ts`): stateless streamable-HTTP MCP at `/mcp` (Bearer token, or `/mcp/<token>` for
+  app connectors). Tools act as `{role:'ai'}`, gated by `settings.aiRole`; names are matched loosely
+  (`pick`: id, name, prefix or a word inside; case/punctuation ignored). `wait_for_events` long-polls the
+  hub (`server/events.ts`). Connect texts: `shared/connect.ts`; DM skill: `.claude/skills/dm/SKILL.md`.
+- **Client** (`client/`): React + Vite; `net.ts` (websocket store, `act`), `ui.tsx` (shared pieces, the
+  info card), `dm/DmView.tsx` (GM screen with pinnable cards), `player/PlayerView.tsx` (BG3 bar, sheet
+  drawer, talk panel, claim screen), `map/` (PixiJS renderer: `MapView` + stage/tokens/effects/sprites;
+  contract in `map/api.ts`). Theme: `theme.css` (CSS-drawn SNES windows; fonts DotGothic16 + Silkscreen,
+  "plain font" option in settings).
+- **Server** (`server/main.ts`): login (password + name -> player, cookie), `/dm?key=`, `/c/*` campaign
+  files, `/assets/*` sprites, websocket `/ws`, MCP, Vite middleware in `--dev`, cloudflared with `--tunnel`.
+  Saves: `saves/<campaign>/state.json` (atomic) + history; seed `campaigns/<id>/campaign.json`.
+- **Data:** `campaigns/guild-of-last-resort/` ported from the Mithos export by `tools/port-mithos.ts`
+  (5 PCs, 15 library NPCs, 4 scenes with maps and placed tokens, story so far in DM notes). Sprites:
+  `assets/sprites/` from MithosPlayerBridge via `tools/port-sprites.ts`.
 
 ## 3. Status
 
 | Feature | Status |
 |---|---|
-| Server core: state, actions, undo, saves, login, player view filter | unit-tested |
-| Everything else | not built yet |
+| Server core: actions, rollback, undo, saves, login, view filter, event filter | unit-tested |
+| Rules engine (combat, spells, monsters, death saves, rests, creative, talk) | unit-tested; one live round played via MCP + bot |
+| MCP tools, roles, loose names, latency metrics | unit-tested (real MCP client); used live from `tools/ai.ts` |
+| Campaign seed | tested (sheets, tokens in grid, files exist) |
+| Map renderer | seen in Chrome (harness and real app screenshots); animations seen in the harness only |
+| DM screen, player screen | e2e: join, claim, WASD, sheet, NPC card, start fight; screenshots checked |
+| Tunnel, real AI (Claude Code) session, phone layout | not tried yet |
 
-## 4. Next steps
+Known gaps: no fog drawing or editing; no reactions/opportunity attacks; no concentration; spells use the
+lowest slot (no upcasting); monsters have no multiattack/spells; walls ignored; Scorching Ray is one roll;
+neutral NPCs on the map join initiative (DM can remove them); the walk animation loop runs every frame;
+the DM can't place a token at a clicked square yet (Place puts it near the middle; drag it); monster
+tokens without a sprite show initials; the UI art is CSS, not pixel frames yet.
 
-Milestone 1 work in progress: client (map, sprites, walking, DM and player layouts), rules engine port,
-MCP endpoint, data port of the bakery campaign.
+## 4. Testing (do it yourself)
+
+- `npm test`: unit tests (`tests/*.test.ts`, node:test). `npm run typecheck`.
+- `npm run e2e`: Playwright with the installed Chrome against a throwaway server
+  (`tests/e2e/test-config.json`, saves in `tests/e2e/.saves`, fresh seed).
+- **A throwaway table:** `node server/main.ts --dev --config <cfg.json> --saves <dir> [--fresh]
+  [--port N]` (a config like `tests/e2e/test-config.json` with another port).
+- `node tools/scenario.ts <name> --saves <dir>` writes a ready save built from real actions
+  (`--list`: seed, wen-joined, cellar-fight, wen-down).
+- `node tools/bot.ts --config <cfg> --name Chris "claim char=Wen" "move token=Wen x=5 y=5" "use char=Wen
+  action=w:1 targets=Doughling" state` plays as a player (or `--dm`); names resolve to ids; no commands =
+  read lines from stdin; `hotbar [char]` lists entries.
+- `node tools/ai.ts --config <cfg> look_at_table -- use_action char=Zib "action=magic missile"
+  'targets=["Snikkle"]'` calls the MCP tools like a connected AI (`--list` for all tools).
+- `node tools/shot.ts --config <cfg> (--dm | --name Chris) --out x.png [--keys c] [--click sel]
+  [--clip x,y,w,h --scale 3]` screenshots a view (read the PNG to check it).
+- `client/map-dev.html` (via `npm run dev`, `/map-dev.html`) is the map renderer's own harness.
+
+## 5. Next steps
+
+1. Run a real AI session end to end with Claude Code connected (VERGE_MCP_TOKEN, `/dm`), the user as Wen
+   in a browser, over the tunnel; fix what shows up.
+2. Animations by eye (walk, attacks, projectiles, damage numbers) in the real app; user feedback.
+3. DM comfort for the session: place NPCs by clicking the map, remove neutrals from a fight, fog
+   (reveal by painting), a "curtain".
+4. Art: pixel UI frames, icons, monster sprites (kobold, doughling, ...) with the ChatGPT pipeline.
+5. Plan milestones 4-5 (`docs/plan.md`).

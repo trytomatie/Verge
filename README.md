@@ -3,25 +3,66 @@
 A web virtual tabletop for D&D 5e that plays like Baldur's Gate 3, with a pixel-art SNES-style look and
 an optional AI dungeon master. Players join with a link and a password; nothing to install.
 
-Status: early work on milestone 1 (see `HANDOFF.md`).
-
 ## Start
 
 Needs Node.js 24 or newer.
 
 ```
 npm install
-npm run dev            # development: one server with live reload, http://localhost:8090
+npm run dev                  # development: one server with live reload, http://localhost:8090
 npm run build && npm start   # normal use
-npm start -- --tunnel  # also opens a Cloudflare link for players over the internet
+npm start -- --tunnel        # also opens a Cloudflare link for players over the internet
 ```
 
 The first start writes `verge.config.json` with the table password, the DM key and the AI token, and
-prints the links:
+prints the links. For the tunnel, install cloudflared once: `winget install --id Cloudflare.cloudflared`.
 
-- **Players** open the server link, type the password and their name, and pick their character.
-- **The DM** opens `/dm?key=<dmKey>` once; the browser remembers it.
+`verge.config.json` holds passwords: never share or commit it. The game saves itself to `saves/` (a copy
+goes to `saves/<campaign>/history/` every few minutes). Delete `saves/<campaign>` to start over from the
+campaign as ported.
 
-For the tunnel, install cloudflared once: `winget install --id Cloudflare.cloudflared`.
+## Players
 
-`verge.config.json` holds passwords: never share or commit it. The game saves itself to `saves/`.
+Open the link, type your name and the table password, pick your character.
+
+- **Move:** drag your token, or WASD / arrow keys (one square per press). In a fight you move on your
+  turn, within your speed; the squares you can still reach are shown, with the cost in feet.
+- **Action bar** (bottom): your attacks, spells and actions; keys 1-9. Pick one, then click the target
+  (the hit chance shows on hover) or place the area template; Esc or right click cancels. Action, bonus
+  action and reaction light up while they're free. The engine rolls and applies everything.
+- **Creative** (gold button): anything not on the bar ("throw flour in the kobold's eyes"). The DM rules
+  on it; you have 2 per fight unless the DM changes that.
+- **End turn** when you're done. At 0 HP the bar turns into death saves.
+- **Sheet:** click your portrait or press C. Every number can be rolled with a click.
+- **Say** (bottom right): talk in character; `/r 1d20+3` rolls dice. Conversations with NPCs pop up
+  with answer options (some with a skill check) or your own words.
+- Click any token to look at it.
+
+## The DM
+
+Open `/dm?key=<dmKey>` once; the browser remembers it.
+
+- **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Engine plays" runs a
+  monster's turn) and **Needs attention** (creative actions to rule on: allow, optionally with a check
+  and DC, or no).
+- **Centre:** the map (drag any token), the log, dice (Adv / Dis / Secret, or type `2d6+3`), narration
+  (Banner shows it over the map; Say speaks as the selected token).
+- **Right:** cards. Clicking a token, an initiative row, a log line or an NPC opens its card (HP change,
+  conditions, hide/reveal, rollable stat block). **Pin** keeps a card on the side. Below: NPC library (Place
+  on map), scenes, party (who plays which PC), campaign notes, the AI, settings.
+- **Undo** (top) takes back the last change.
+
+## The AI DM
+
+The AI runs on your own Claude or Codex and connects to the table over MCP. In the DM screen open
+**AI**, choose its role (Full DM, Co-DM, NPC voices only, Off) and follow the steps shown (Claude Code,
+the Claude app, Codex), then paste the DM prompt. Everything the AI does is marked "AI" in the log and can
+be undone. With Claude Code in this folder: set `VERGE_MCP_TOKEN` to `mcpToken` from `verge.config.json`,
+start Claude Code here and use `/dm` (see `.claude/skills/dm/SKILL.md`).
+
+PCs nobody has claimed are played by the AI.
+
+## For developers
+
+`npm test` (unit), `npm run e2e` (browser), `npm run typecheck`. Testing tools for running a table
+without people: see `HANDOFF.md` section 4.
