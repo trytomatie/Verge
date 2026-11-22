@@ -111,13 +111,22 @@ test('the log shows the newest line, also when its tab opens later', async ({ pa
   await page.getByLabel('Table password').fill(cfg.password);
   await page.getByRole('button', { name: /join/i }).click();
   await page.locator('canvas').click({ position: { x: 5, y: 5 } });
+  const say = page.locator('#say-box');
   for (let i = 0; i < 25; i++) {
+    // wait for the focus hand-over each way: typed too early, "2" or "4" would pick a hotbar slot instead
     await page.keyboard.press('Enter');
+    await expect(say).toBeFocused();
     await page.keyboard.type(`line ${i}`);
     await page.keyboard.press('Enter');
+    await expect(say).not.toBeFocused();
   }
+  await expect.poll(async () => (await dmState()).log.some(e => e.text === 'line 24')).toBe(true);
   await page.mouse.move(1430, 330); // hover the log tab open
-  const atBottom = await page.locator('.logtab-panel .scroll').evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight < 4);
-  expect(atBottom).toBe(true);
-  await expect(page.locator('.logtab-panel').getByText('"line 24"')).toBeVisible();
+  const log = page.locator('.logtab-panel .scroll');
+  await expect(log.getByText('"line 24"')).toBeVisible();
+  await expect.poll(() => log.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight < 4)).toBe(true);
+  await expect(log.getByText('"line 24"')).toBeInViewport();
+  // the DM's log opens at the newest line too
+  await page.goto(`/dm?key=${cfg.dmKey}`);
+  await expect(page.locator('.log-line', { hasText: '"line 24"' })).toBeInViewport();
 });

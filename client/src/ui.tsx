@@ -4,7 +4,13 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { errorText, getLang, hasKey, isLang, LANGS, onLang, setLang, t, type Lang } from '../../shared/i18n/index.ts';
 import type { Action } from '../../shared/protocol.ts';
 import { ABILITIES, type Ability, type Character, type GameState, type Id, type LogEntry } from '../../shared/types.ts';
+import type { HotbarEntry } from '../../shared/rules-api.ts';
+import { SKILLS } from '../../shared/spells.ts';
+import items from '../../assets/icons/index.json';
+import uiElements from '../../assets/ui/elements.json';
+import { iconFor } from './icons.ts';
 import { act } from './net.ts';
+import './sheet.css';
 
 /* ------------------------------------------------------------------ language */
 
@@ -147,22 +153,26 @@ export function LogList({ entries, onPick }: { entries: LogEntry[]; onPick?: (e:
   useEffect(() => {
     if (el) el.scrollTop = el.scrollHeight;
   }, [el, last]);
-  // ... and when a hidden log (the player's tab) opens: it gets a size again
+  // ... and whenever the box or its lines change size: a hidden log (the player's tab) opening, the pixel
+  // font arriving after the first render (taller lines), a window resize re-wrapping them
   useEffect(() => {
     if (!el) return;
     const ro = new ResizeObserver(() => (el.scrollTop = el.scrollHeight));
     ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
     return () => ro.disconnect();
   }, [el]);
   return (
-    <div className="col scroll grow" ref={setEl} style={{ gap: 1 }}>
-      {entries.map(e => (
-        <div key={e.n} className={`log-line ${e.ai ? 'ai' : ''}`} onClick={() => onPick?.(e)}>
-          {e.secret && <span className="ttl" style={{ fontSize: 9 }}>{t('ui.secret')} </span>}
-          {e.who && <b>{e.who}{e.kind === 'say' ? ': ' : ' '}</b>}
-          {e.kind === 'say' ? `"${e.text}"` : logText(e)}
-        </div>
-      ))}
+    <div className="scroll grow" ref={setEl}>
+      <div className="col" style={{ gap: 1 }}>
+        {entries.map(e => (
+          <div key={e.n} className={`log-line ${e.ai ? 'ai' : ''}`} onClick={() => onPick?.(e)}>
+            {e.secret && <span className="ttl" style={{ fontSize: 9 }}>{t('ui.secret')} </span>}
+            {e.who && <b>{e.who}{e.kind === 'say' ? ': ' : ' '}</b>}
+            {e.kind === 'say' ? `"${e.text}"` : logText(e)}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -211,25 +221,43 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
   const tok = tokenOfChar(state, c.id);
   const player = c.player ? state.players[c.player]?.name : undefined;
 
+  const prof = 2 + Math.floor((Math.max(1, s.level || 1) - 1) / 4);
+  const skillKeys = c.kind === 'pc' ? Object.keys(SKILLS) : Object.keys(s.skills); // stat blocks list only theirs
+
   return (
-    <div className="col" style={{ gap: 6 }}>
-      <div className="row">
+    <div className={`sheet ${readOnly ? 'ro' : ''}`}>
+      <div className="sh-head">
         <Portrait c={c} size={48} />
         <div className="col grow" style={{ gap: 2 }}>
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <b>{s.name}</b>
-            {dm && <span className="dim">{c.kind === 'pc' ? (player ? t('card.playedBy', { name: player }) : c.ai ? t('card.aiPlays') : t('card.unclaimed')) : t(`side.${c.side}`)}</span>}
+          <span className="sh-name" title={s.name}>{s.name}</span>
+          {!isNpcView && <span className="sh-sub">{[s.race, s.cls].filter(Boolean).join(' ') || s.role}</span>}
+          {dm && <span className="sh-tag">{c.kind === 'pc' ? (player ? t('card.playedBy', { name: player }) : c.ai ? t('card.aiPlays') : t('card.unclaimed')) : t(`side.${c.side}`)}</span>}
+          <div className="sh-hp" title={t('card.hp')} aria-label={t('card.hp')}>
+            <Ico id="icon_stat_hp" alt={t('card.hp')} fallback={<span className="ttl">{t('card.hp')}</span>} />
+            <span>{isNpcView ? `${s.hp.cur}%` : `${s.hp.cur}/${s.hp.max}${s.hp.temp ? ` +${s.hp.temp}` : ''}`}</span>
+            <HpBar c={c} width="100%" />
           </div>
-          {!isNpcView && <span className="dim">{[s.race, s.cls].filter(Boolean).join(' ') || s.role}</span>}
-          <HpBar c={c} />
-          <span className="dim">
-            {isNpcView ? `${s.hp.cur}%` : t('card.stats', { cur: s.hp.cur, max: s.hp.max, temp: s.hp.temp ? ` (+${s.hp.temp})` : '', ac: s.ac, speed: s.speed, init: sign(s.initBonus) })}
-          </span>
         </div>
       </div>
-      {c.conditions.length > 0 && <div className="row wrap" style={{ gap: 4 }}>{c.conditions.map(x => <span key={x} className="pip" style={{ background: '#5a3a8a' }}>{condName(x)}</span>)}</div>}
+      {c.conditions.length > 0 && (
+        <div className="sh-conds">
+          {c.conditions.map(x => {
+            const [k, what] = x.split(':'); // "concentrating:Hex"
+            const name = condName(k) + (what ? `: ${what}` : '');
+            return <Ico key={x} id={`icon_cond_${k}`} alt={name} title={name} fallback={<span className="pip" style={{ background: '#5a3a8a' }}>{name}</span>} />;
+          })}
+        </div>
+      )}
+      {!isNpcView && (
+        <div className="sh-stats">
+          <Stat icon="icon_stat_ac" label={t('card.ac')} value={s.ac} />
+          <Stat icon="icon_stat_speed" label={t('card.speed')} value={s.speed} tip={t('card.ft', { n: s.speed })} />
+          <Stat icon="icon_stat_init" label={t('card.init')} value={sign(s.initBonus)} />
+          {c.kind === 'pc' && <Stat icon="icon_stat_prof" label={t('card.prof')} value={sign(prof)} />}
+        </div>
+      )}
       {dm && (
-        <form className="row" style={{ gap: 4 }} onSubmit={e => {
+        <form className="sh-dm" onSubmit={e => {
           e.preventDefault();
           const n = Number(hpDelta);
           if (n) send({ type: 'setHp', char: c.id, delta: n });
@@ -243,49 +271,149 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
       )}
       {!isNpcView && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 4 }}>
+          <div className="sh-abils">
             {ABILITIES.map(a => (
-              <button key={a} className="chip col" style={{ alignItems: 'center', gap: 0, padding: '2px 0' }} onClick={() => rollD20(`${ABBR[a]} check`, mod(s.abilities[a]))} title={`${abbr(a)} ${s.abilities[a]}`}>
-                <span className="ttl" style={{ fontSize: 9 }}>{abbr(a)}</span>
-                <span>{sign(mod(s.abilities[a]))}</span>
+              <button key={a} className="sh-box sh-abil" onClick={() => rollD20(`${ABBR[a]} check`, mod(s.abilities[a]))} title={t('card.check', { name: abbr(a) })}>
+                <span className="k"><Ico id={`icon_ability_${a}`} />{abbr(a)}</span>
+                <span className="m">{sign(mod(s.abilities[a]))}</span>
+                <span className="s">{s.abilities[a]}</span>
+                <Roll expr={`1d20${sign(mod(s.abilities[a]))}`} />
               </button>
             ))}
           </div>
-          <Section title={t('card.saves')}>
-            <div className="row wrap" style={{ gap: 4 }}>
+          <SheetSection title={t('card.saves')}>
+            <div className="sh-saves">
               {ABILITIES.map(a => {
                 const b = s.saves[a] ?? mod(s.abilities[a]);
-                return <button key={a} className={`chip ${s.saveProf.includes(a) ? 'on' : ''}`} onClick={() => rollD20(`${ABBR[a]} save`, b)}>{abbr(a)} {sign(b)}</button>;
+                const p = s.saveProf.includes(a);
+                return (
+                  <button key={a} className={`sh-box ${p ? 'prof' : ''}`} onClick={() => rollD20(`${ABBR[a]} save`, b)} title={t('card.save', { name: abbr(a) }) + (p ? ` (${t('card.proficient')})` : '')}>
+                    <Ico id={`icon_ability_${a}`} /><span className="sh-pm" /><span>{abbr(a)}</span><span className="b">{sign(b)}</span><Roll expr={`1d20${sign(b)}`} />
+                  </button>
+                );
               })}
             </div>
-          </Section>
-          {Object.keys(s.skills).length > 0 && (
-            <Section title={t('card.skills')}>
-              <div className="row wrap" style={{ gap: 4 }}>
-                {Object.entries(s.skills).map(([k, b]) => <button key={k} className="chip" onClick={() => rollD20(skillName(k), b)}>{skillLabel(k)} {sign(b)}</button>)}
+          </SheetSection>
+          {skillKeys.length > 0 && (
+            <SheetSection title={t('card.skills')}>
+              <div className="sh-list">
+                {skillKeys.map(k => {
+                  const ab = SKILLS[k];
+                  const base = ab ? mod(s.abilities[ab]) : 0;
+                  const b = s.skills[k] ?? base;
+                  const p = s.skills[k] !== undefined && s.skills[k] > base;
+                  return (
+                    <button key={k} className={`sh-row ${p ? 'prof' : ''}`} onClick={() => rollD20(skillName(k), b)} title={p ? `${skillLabel(k)} (${t('card.proficient')})` : skillLabel(k)}>
+                      <Ico id={`icon_skill_${k}`} /><span className="sh-pm" /><span className="n">{skillLabel(k)}</span>{ab && <span className="a">{abbr(ab)}</span>}<span className="b">{sign(b)}</span><Roll expr={`1d20${sign(b)}`} />
+                    </button>
+                  );
+                })}
               </div>
-            </Section>
+            </SheetSection>
           )}
           {s.attacks.length > 0 && (
-            <Section title={t('card.attacks')}>
-              <div className="row wrap" style={{ gap: 4 }}>
-                {s.attacks.map(at => (
-                  <button key={at.name} className="chip" title={at.range || t('card.melee')} onClick={() => {
-                    if (readOnly) return;
-                    rollD20(`${at.name} to hit`, at.bonus);
-                    const dmg = at.damage.match(/^[\dd+\- ]+/)?.[0];
-                    if (dmg) send({ type: 'roll', expr: dmg, label: `${at.name} damage`, as, secret: dm && secret });
-                  }}>{at.name} {sign(at.bonus)} · {at.damage}</button>
-                ))}
+            <SheetSection title={t('card.attacks')}>
+              <div className="sh-list">
+                {s.attacks.map(at => {
+                  const dmg = at.damage.match(/^[\dd+\- ]+/)?.[0].trim(); // "1d6+2 piercing" -> "1d6+2"
+                  return (
+                    <button key={at.name} className="sh-row" title={`${at.name} · ${at.range || t('card.melee')}`} onClick={() => {
+                      if (readOnly) return;
+                      rollD20(`${at.name} to hit`, at.bonus);
+                      if (dmg) send({ type: 'roll', expr: dmg, label: `${at.name} damage`, as, secret: dm && secret });
+                    }}>
+                      <EntryIcon name={at.name} kind="weapon" /><span className="n">{at.name}</span><span className="b">{sign(at.bonus)}</span><span className="d">{at.damage}</span>
+                      <Roll expr={`1d20${sign(at.bonus)}${dmg ? ` · ${dmg}` : ''}`} />
+                    </button>
+                  );
+                })}
               </div>
-            </Section>
+            </SheetSection>
           )}
-          {s.spells.length > 0 && <Section title={t('card.spells')}><span className="dim">{s.spells.join(' · ')}</span></Section>}
-          {s.features.length > 0 && <Section title={t('card.features')}><span className="dim">{s.features.join(' · ')}</span></Section>}
-          {s.inventory.length > 0 && <Section title={t('card.bag')}><span className="dim">{s.inventory.join(' · ')}{s.gold ? ` · ${t('card.gold', { gold: s.gold })}` : ''}</span></Section>}
-          {s.notes && <Section title={t('card.notes')}><span className="dim" style={{ whiteSpace: 'pre-line' }}>{s.notes}</span></Section>}
+          {s.spells.length > 0 && (
+            <SheetSection title={t('card.spells')}>
+              <div className="sh-grid2">
+                {s.spells.map(sp => <div key={sp} className="sh-row" title={sp}><EntryIcon name={sp} kind="spell" /><span className="n">{sp}</span></div>)}
+              </div>
+            </SheetSection>
+          )}
+          {s.features.length > 0 && <SheetSection title={t('card.features')}><ul className="sh-feats">{s.features.map((f, i) => <li key={i}>{f}</li>)}</ul></SheetSection>}
+          {s.notes && <SheetSection title={t('card.notes')}><span className="sh-text" style={{ whiteSpace: 'pre-line' }}>{s.notes}</span></SheetSection>}
         </>
       )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- sheet pieces */
+
+const UI_HAVE = new Set(Object.keys((uiElements as { elements: Record<string, unknown> }).elements));
+/** A kit icon (assets/ui/1x/<id>.png) when it is drawn already, else the fallback (nothing by default). */
+function Ico({ id, alt = '', title, fallback = null }: { id: string; alt?: string; title?: string; fallback?: ReactNode }) {
+  return UI_HAVE.has(id) ? <img className="sh-ico" src={`/assets/ui/1x/${id}.png`} alt={alt} title={title} /> : <>{fallback}</>;
+}
+
+/** Shown on hover/focus of a rollable button: the die and what a click rolls. */
+const Roll = ({ expr }: { expr: string }) => <span className="sh-roll"><Ico id="icon_stat_dice" />{expr}</span>;
+
+/** The 20 px icon of an attack or spell (same pick as the action bar). */
+function EntryIcon({ name, kind }: { name: string; kind: 'weapon' | 'spell' }) {
+  const ic = iconFor({ name, kind } as HotbarEntry);
+  return <img className="sh-ico" src={ic.src} alt="" style={ic.big ? undefined : { width: 24, height: 24, margin: -2 }} />;
+}
+
+/** A small framed stat box: the icon (word until it is drawn) and the value; the word stays as tooltip. */
+function Stat({ icon, label, value, tip }: { icon: string; label: string; value: ReactNode; tip?: string }) {
+  const full = `${label} ${tip ?? value}`;
+  return (
+    <div className="sh-box sh-stat" title={full} aria-label={full}>
+      <Ico id={icon} alt={label} fallback={<span className="k">{label}</span>} />
+      <span>{value}</span>
+    </div>
+  );
+}
+
+function SheetSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="sh-sec">
+      <span className="ttl">{title}</span>
+      <div className="sh-div" />
+      {children}
+    </div>
+  );
+}
+
+const ITEMS = items as { id: string; keywords: string[] }[];
+/** The borrowed 24 px item icon whose keyword appears in the name (longest keyword wins), else a generic one. */
+export function itemIcon(name: string) {
+  const n = name.toLowerCase();
+  let best = { id: 'generic_item', len: 0 };
+  for (const i of ITEMS) for (const k of i.keywords) if (k.length > best.len && n.includes(k)) best = { id: i.id, len: k.length };
+  return `/assets/icons/${best.id}.png`;
+}
+
+/** The character's bag: a grid of framed item slots, gold underneath. Items are campaign content (not
+ *  translated). `readOnly` is for other people's bags (no item actions exist yet). */
+export function Inventory({ state, c, readOnly }: { state: GameState; c: Character; readOnly?: boolean }) {
+  const s = c.sheet;
+  return (
+    <div className="inv">
+      {s.inventory.length ? (
+        <div className="inv-grid">
+          {s.inventory.map((it, i) => (
+            <div key={i} className="sh-box inv-item" title={it}>
+              <span className="inv-slot"><img src={itemIcon(it)} alt="" /></span>
+              <span className="n">{it}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <span className="dim">{t('card.empty')}</span>
+      )}
+      <div className="inv-gold" title={t('card.gold', { gold: s.gold || 0 })}>
+        {UI_HAVE.has('icon_stat_gold') ? <img className="sh-ico" src="/assets/ui/1x/icon_stat_gold.png" alt="" /> : <img src={itemIcon('gold coins')} alt="" />}
+        <span>{t('card.gold', { gold: s.gold || 0 })}</span>
+      </div>
     </div>
   );
 }

@@ -1,0 +1,99 @@
+/* The character sheet / stat block (CharCard) and the inventory, drawn with the pixel kit at 1:1.
+   Everything here is 16 px DotGothic16 (its native size) except the big ability modifiers (32 px = 2x).
+   Works from the 260 px "Look" card up to the 340 px sheet drawer and the DM's rail. */
+.sheet { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sheet button { font: inherit; }
+.sh-ico { width: 20px; height: 20px; flex: none; image-rendering: pixelated; }
+
+/* header: framed portrait, name, race/class, HP line + bar */
+.sh-head { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+.sh-head .por { margin: 2px; }
+.sh-name { color: var(--gold); font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-sub { color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-hp { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sh-hp .bar { flex: 1 1 auto; min-width: 30px; }
+.sh-tag { color: var(--ink-dim); white-space: nowrap; }
+.sh-conds { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* framed boxes: stats (AC, speed, ...), abilities, saves */
+.sh-box {
+  border-style: solid; border-width: 5px;
+  border-image: url('/assets/ui/1x/panel_inset.png') 5 fill / 5px stretch;
+  image-rendering: pixelated; background: none; color: var(--ink); padding: 0 2px; min-width: 0;
+}
+button.sh-box, button.sh-row { cursor: pointer; }
+button.sh-box:hover, button.sh-row:hover { color: #fff; filter: brightness(1.25) drop-shadow(0 0 3px rgba(242, 192, 88, .45)); }
+.sheet.ro button.sh-box, .sheet.ro button.sh-row { cursor: default; }
+.sheet.ro button.sh-box:hover, .sheet.ro button.sh-row:hover { filter: none; }
+
+.sh-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); gap: 4px; }
+.sh-stat { display: flex; align-items: center; justify-content: center; gap: 4px; height: 32px; white-space: nowrap; }
+.sh-stat .k { color: var(--gold); }
+
+.sh-abils { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.sh-abil { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 2px 2px 3px; }
+.sh-abil .k { display: flex; align-items: center; gap: 4px; color: var(--gold); }
+.sh-abil .m { font-size: 32px; line-height: 32px; color: #fff; }
+.sh-abil .s { color: var(--ink-dim); }
+
+/* what a click rolls: on hover/focus a dark badge with the (wiggling) die and the expression */
+.sheet button.sh-box, .sheet button.sh-row { position: relative; }
+.sh-roll {
+  display: none; position: absolute; top: 0; bottom: 0; right: 0; z-index: 1; align-items: center; justify-content: center; gap: 4px;
+  padding: 0 6px; background: #15111b; box-shadow: 0 0 0 1px var(--gold-dim); color: var(--gold); white-space: nowrap; overflow: hidden; pointer-events: none;
+}
+.sh-box > .sh-roll { left: 0; }
+.sh-abil > .sh-roll { top: auto; height: 22px; }
+.sheet:not(.ro) button:hover > .sh-roll, .sheet:not(.ro) button:focus-visible > .sh-roll { display: flex; }
+.sh-roll .sh-ico { animation: sh-wiggle .6s steps(4) infinite; }
+@keyframes sh-wiggle { 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+@media (prefers-reduced-motion: reduce) { .sh-roll .sh-ico { animation: none; } }
+
+/* aligned lists: icon, name left, proficiency mark, bonus right */
+.sh-saves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.sheet { container-type: inline-size; }
+@container (max-width: 290px) { .sh-saves { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sh-list { display: flex; flex-direction: column; gap: 0; }
+.sh-row {
+  display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%; text-align: left;
+  background: none; border: 0; color: var(--ink); padding: 1px 4px; min-height: 24px;
+}
+.sh-list > .sh-row:nth-child(odd) { background: rgba(255, 255, 255, .035); }
+.sh-row .n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-row .a { color: var(--ink-dim); flex: none; }
+.sh-row .b { flex: none; min-width: 26px; text-align: right; color: #fff; }
+.sh-row .d { flex: none; color: var(--ink-dim); white-space: nowrap; }
+.sh-saves .sh-box { display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px; }
+.sh-saves .sh-box .b { margin-left: auto; color: #fff; }
+.sh-row.prof .n, .sh-saves .prof { color: var(--gold); }
+/* the proficiency mark: a small gold pixel diamond (an empty slot when not proficient) */
+.sh-pm { flex: none; width: 6px; height: 6px; transform: rotate(45deg); box-shadow: inset 0 0 0 1px var(--gold-dim); }
+.prof > .sh-pm { background: var(--gold); box-shadow: 0 0 4px var(--gold); }
+
+/* sections: gold title over the pixel divider */
+.sh-sec { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sh-sec > .ttl { display: flex; align-items: center; gap: 6px; }
+.sh-div {
+  height: 6px; border-style: solid; border-width: 0 8px;
+  border-image: url('/assets/ui/1x/divider.png') 0 8 fill / 0 8px stretch; image-rendering: pixelated;
+}
+.sh-text { color: var(--ink-dim); overflow-wrap: anywhere; }
+.sh-feats { margin: 0; padding: 0; list-style: none; color: var(--ink-dim); }
+.sh-feats li { padding: 1px 4px; overflow-wrap: anywhere; }
+.sh-feats li::before { content: ''; display: inline-block; width: 4px; height: 4px; background: var(--gold-dim); margin-right: 8px; vertical-align: middle; }
+.sh-grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0 6px; }
+.sh-dm { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+
+/* inventory: framed item slots in a grid, gold at the bottom */
+.inv { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; }
+.inv-item { display: flex; align-items: center; gap: 6px; min-width: 0; height: 42px; padding: 0 4px 0 0; }
+.inv-item .n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inv-slot {
+  width: 32px; height: 32px; flex: none; display: grid; place-items: center;
+  border-style: solid; border-width: 4px;
+  border-image: url('/assets/ui/1x/slot.png') 4 fill / 4px stretch; image-rendering: pixelated;
+}
+.inv-slot img { width: 24px; height: 24px; image-rendering: pixelated; }
+.inv-gold { display: flex; align-items: center; gap: 6px; color: var(--gold); }
+.inv-gold img { width: 24px; height: 24px; image-rendering: pixelated; }
