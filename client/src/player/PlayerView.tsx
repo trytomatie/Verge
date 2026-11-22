@@ -50,7 +50,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
 
       {sheetOpen && (
         <div className="win col scroll" style={{ position: 'absolute', left: 8, top: 8, bottom: 150, width: 'min(340px, calc(100vw - 16px))', zIndex: 5 }}>
-          <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">Character</span><button className="icon-btn" onClick={() => setSheetOpen(false)}>Close (C)</button></div>
+          <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">Character</span><span className="row" style={{ gap: 0 }}><button className="icon-btn" onClick={() => send({ type: 'release' })}>Switch character</button><button className="icon-btn" onClick={() => setSheetOpen(false)}>Close (C)</button></span></div>
           <CharCard state={state} c={mine} />
         </div>
       )}
@@ -206,10 +206,11 @@ function Claim({ state }: { state: GameState }) {
       <div className="win col" style={{ width: 'min(520px, 100%)', gap: 10 }}>
         <span className="ttl" style={{ fontSize: 15 }}>Pick your character</span>
         {pcs.map(c => (
-          <button key={c.id} className="row chip" disabled={!!c.player} onClick={() => send({ type: 'claim', char: c.id })} style={{ textAlign: 'left', padding: 6 }}>
+          <button key={c.id} className="row chip" disabled={!!c.player && !!state.players[c.player]?.online} onClick={() => send({ type: 'claim', char: c.id })} style={{ textAlign: 'left', padding: 6 }}>
             <Portrait c={c} size={40} />
             <div className="col grow" style={{ gap: 1 }}><b>{c.sheet.name}</b><span className="dim">{[c.sheet.race, c.sheet.cls].filter(Boolean).join(' ')}</span></div>
-            {c.player && <span className="dim">taken by {state.players[c.player]?.name}</span>}
+            {c.player && <span className="dim">{state.players[c.player]?.online ? `played by ${state.players[c.player]?.name}` : `${state.players[c.player]?.name} (offline): take over`}</span>}
+            {!c.player && <span className="dim">{c.ai ? 'the AI plays it now' : 'free'}</span>}
           </button>
         ))}
         <Toasts />

@@ -102,3 +102,20 @@ test('players get no events about unseen tokens, and no secret rolls', async () 
   assert.equal(eventFor(s, { type: 'roll', who: 'DM', label: 'x', expr: '1d20', dice: [3], total: 3, secret: true }), null);
   assert.ok(eventFor(s, { type: 'damage', token: 'tw', amount: 3 }));
 });
+
+test('claims: switch characters, take over an offline claim, never an online one; assign keeps both sides in sync', () => {
+  const { table } = setup();
+  const s = () => table.state;
+  s().players.p2 = { id: 'p2', name: 'Mia', online: true };
+  const P2 = { role: 'player', id: 'p2' } as const;
+  table.act(P2, { type: 'claim', char: 'wen' });
+  assert.equal(table.act(P1, { type: 'claim', char: 'wen' }).error, 'Wen is taken'); // Mia is online
+  s().players.p2.online = false;
+  assert.equal(table.act(P1, { type: 'claim', char: 'wen' }).ok, true); // stale claim taken over
+  assert.deepEqual([s().characters.wen.player, s().players.p2.charId, s().players.p1.charId], ['p1', undefined, 'wen']);
+  table.act(P1, { type: 'release' });
+  assert.deepEqual([s().characters.wen.player, s().players.p1.charId], [undefined, undefined]);
+  table.act(DM, { type: 'assign', player: 'p2', char: 'zib' });
+  table.act(DM, { type: 'assign', player: 'p1', char: 'zib' });
+  assert.deepEqual([s().characters.zib.player, s().players.p2.charId, s().players.p1.charId], ['p1', undefined, 'zib']);
+});

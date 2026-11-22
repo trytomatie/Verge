@@ -142,22 +142,27 @@ const core: Record<string, Handler> = {
 
   claim(ctx, a: { char: Id }) {
     if (ctx.actor.role !== 'player') return 'Only players claim characters';
-    const c = ctx.state.characters[a.char];
+    const s = ctx.state;
+    const c = s.characters[a.char];
     if (!c || c.kind !== 'pc') return 'No such character';
-    if (c.player && c.player !== ctx.actor.id) return `${c.sheet.name} is taken`;
-    for (const o of Object.values(ctx.state.characters)) if (o.player === ctx.actor.id) delete o.player;
-    c.player = ctx.actor.id;
-    ctx.state.players[ctx.actor.id].charId = c.id;
-    ctx.log('sys', `${ctx.state.players[ctx.actor.id].name} plays ${c.sheet.name}`);
+    // a PC held by someone who's offline can be taken over (stale claims must not lock a character)
+    if (c.player && c.player !== ctx.actor.id && s.players[c.player]?.online) return `${c.sheet.name} is taken`;
+    bind(s, ctx.actor.id, c.id);
+    ctx.log('sys', `${s.players[ctx.actor.id].name} plays ${c.sheet.name}`);
+  },
+
+  /** A player lets go of their character (to pick another; the AI plays it meanwhile). */
+  release(ctx) {
+    if (ctx.actor.role !== 'player') return 'Only players release characters';
+    if (!ctx.state.players[ctx.actor.id]?.charId) return 'You have no character';
+    bind(ctx.state, ctx.actor.id, undefined);
   },
 
   assign(ctx, a: { player: Id; char?: Id }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM assigns characters';
-    const p = ctx.state.players[a.player];
-    if (!p) return 'No such player';
-    for (const o of Object.values(ctx.state.characters)) if (o.player === p.id) delete o.player;
-    p.charId = a.char;
-    if (a.char && ctx.state.characters[a.char]) ctx.state.characters[a.char].player = p.id;
+    if (!ctx.state.players[a.player]) return 'No such player';
+    if (a.char && ctx.state.characters[a.char]?.kind !== 'pc') return 'No such character';
+    bind(ctx.state, a.player, a.char);
   },
 
   placeToken(ctx, a: { charId?: Id; libraryId?: Id; name?: string; x: number; y: number; hidden?: boolean; size?: number }) {
@@ -246,6 +251,15 @@ const core: Record<string, Handler> = {
     } else ctx.state.notes = String(a.text);
   },
 };
+
+/** Player <-> PC, both directions kept consistent: the player's old PC and the PC's old player are let go. */
+function bind(s: GameState, playerId: Id, charId: Id | undefined) {
+  for (const c of Object.values(s.characters)) if (c.player === playerId) delete c.player;
+  const prev = charId ? s.characters[charId]?.player : undefined;
+  if (prev && s.players[prev]) s.players[prev].charId = undefined;
+  s.players[playerId].charId = charId;
+  if (charId) s.characters[charId].player = playerId;
+}
 
 /** 0 HP: PCs go down (death saves), NPCs die. Healing clears it. */
 export function markDown(ctx: Ctx, c: Character) {
