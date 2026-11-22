@@ -193,6 +193,10 @@ export class MapStage {
         tex = new Texture({ source: new CanvasSource({ resource: cv, scaleMode: 'linear' }) });
       }
       tex.source.scaleMode = 'linear'; // a painting: smooth is fine
+      // mipmaps: without them a big map shimmers (aliasing) when zoomed out
+      tex.source.autoGenerateMipmaps = true;
+      tex.source.mipmapFilter = 'linear';
+      tex.source.updateMipmaps();
       this.mapSprite.texture = tex;
       this.mapSprite.width = sc.map!.w;
       this.mapSprite.height = sc.map!.h;
@@ -661,6 +665,10 @@ export class MapStage {
     if (this.dead) return;
     const now = performance.now(), g = this.grid;
     this.world.scale.set(this.zoom);
+    // zoomed out: pixel sprites drawn smaller than 1:1 go smooth (nearest drops pixels and flickers),
+    // and the grid fades out before its lines turn into moire
+    this.kit.smooth((this.zoom * g.size) / 40 < 1);
+    this.gridG.alpha = Math.max(0, Math.min(1, (this.zoom * g.size - 14) / 26));
     this.world.position.set(Math.round(this.panX), Math.round(this.panY));
     for (const v of this.tokens.values()) v.tick(now, g, this.kit);
     if (this.p.aim?.kind === 'token' && this.ptr.inside) this.drawPointer(); // targets may be walking

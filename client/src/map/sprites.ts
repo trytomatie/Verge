@@ -12,6 +12,14 @@ export class SpriteKit {
   fxSheet = new Map<string, SpriteInfo>(); // effect name -> its sheet
   private imgs = new Map<string, HTMLImageElement>();
   private frames = new Map<string, Texture>();
+  private smoothOn = false;
+
+  /** Linear filtering + mipmaps while sprites are drawn below 1:1 (zoomed out), crisp nearest otherwise. */
+  smooth(on: boolean) {
+    if (on === this.smoothOn) return;
+    this.smoothOn = on;
+    for (const t of this.frames.values()) setSmooth(t, on);
+  }
   private heads = new Map<string, number>();
   ready: Promise<void>;
 
@@ -58,6 +66,7 @@ export class SpriteKit {
     g.imageSmoothingEnabled = false;
     g.drawImage(im, c[0], c[1], s.w, s.h, 1, 1, s.w, s.h);
     const tex = new Texture({ source: new CanvasSource({ resource: cv, scaleMode: 'nearest' }) });
+    if (this.smoothOn) setSmooth(tex, true);
     this.frames.set(k, tex);
     return tex;
   }
@@ -103,3 +112,12 @@ export class SpriteKit {
 
 let kit: SpriteKit | null = null;
 export const spriteKit = () => (kit ||= new SpriteKit());
+
+function setSmooth(t: Texture, on: boolean) {
+  t.source.scaleMode = on ? 'linear' : 'nearest';
+  if (on && !t.source.autoGenerateMipmaps) {
+    t.source.autoGenerateMipmaps = true;
+    t.source.mipmapFilter = 'linear';
+    t.source.updateMipmaps();
+  }
+}
