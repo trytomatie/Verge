@@ -1,7 +1,7 @@
 // The player's screen: the map fills the screen; on top the turn order and under it the status bar
 // (name, HP, conditions); at the bottom a small icon grid (3 rows) with tooltips; the log is a tab on the
 // right that opens on hover; the sheet is a slide-in drawer (C).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { hotbarOf } from '../../../shared/hotbar.ts';
 import { t, tm } from '../../../shared/i18n/index.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
@@ -20,12 +20,21 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [selected, setSelected] = useState<Id | null>(null);
   const [aim, setAim] = useState<(Aim & { entry: HotbarEntry }) | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const aimRef = useRef(aim);
+  aimRef.current = aim;
   const myToken = mine && tokenOfChar(state, mine.id);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest('input, textarea, select')) return;
       if (e.key === 'c' || e.key === 'C') setSheetOpen(o => !o);
+      // Enter opens the chat (unless aiming: then the map uses Enter to confirm the targets)
+      if (e.key === 'Enter' && !aimRef.current) {
+        e.preventDefault();
+        setChatOpen(true); // the Say box lives in the log tab, hidden until it opens
+        setTimeout(() => document.getElementById('say-box')?.focus());
+      }
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
@@ -72,7 +81,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       {state.talk && <TalkPanel state={state} mine={mine} />}
       <ActionBar state={state} mine={mine} aim={aim?.entry.id} onPick={startAim} onCancel={() => setAim(null)} onSheet={() => setSheetOpen(o => !o)} />
 
-      <div className="logtab">
+      <div className={`logtab ${chatOpen ? 'open' : ''}`} onBlur={e => !e.currentTarget.contains(e.relatedTarget as Node) && setChatOpen(false)}>
         <span className="win ttl logtab-handle">{t('dm.log')}</span>
         <div className="win col logtab-panel">
           <LogList entries={state.log.slice(-60)} />
@@ -158,7 +167,8 @@ function ActionBar({ state, mine, aim, onPick, onCancel }: { state: GameState; m
         </div>
       )}
       <div className="col" style={{ gap: 6, flex: 'none' }}>
-        <button className="btn gold" disabled={!state.combat || !eco?.creative} onClick={() => setAskCreative(true)} title={t('pl.gambitTip')}>{t('pl.gambitN', { count: eco?.creative ?? state.settings.creativeCharges })}</button>
+        {/* out of a fight a gambit is free: always there, no charges */}
+        <button className="btn gold" disabled={!!state.combat && !eco?.creative} onClick={() => setAskCreative(true)} title={t('pl.gambitTip')}>{state.combat ? t('pl.gambitN', { count: eco?.creative ?? state.settings.creativeCharges }) : t('pl.gambit')}</button>
         <button className="btn" disabled={!state.combat || !hb.myTurn} onClick={() => send({ type: 'nextTurn' })}>{t('pl.endTurn')}</button>
       </div>
       {askCreative && (
@@ -220,12 +230,13 @@ function SayBox() {
     <form className="row" style={{ gap: 4 }} onSubmit={e => {
       e.preventDefault();
       const s = text.trim();
+      (e.currentTarget.elements.namedItem('say') as HTMLInputElement | null)?.blur(); // back to the game keys (WASD)
       if (!s) return;
       const m = /^\/r(?:oll)?\s+(.+)$/i.exec(s); // "/r 1d20+5" rolls
       send(m ? { type: 'roll', expr: m[1] } : { type: 'say', text: s });
       setText('');
     }}>
-      <input className="field grow" placeholder={t('pl.sayPh')} value={text} onChange={e => setText(e.target.value)} aria-label={t('pl.sayLabel')} />
+      <input id="say-box" name="say" className="field grow" placeholder={t('pl.sayPh')} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Escape' && e.currentTarget.blur()} aria-label={t('pl.sayLabel')} />
     </form>
   );
 }

@@ -88,3 +88,19 @@ test('the language picker switches the DM screen to German at once; ?lang=de wor
   await expect(fresh.getByLabel('Dein Name')).toBeVisible();
   await fresh.close();
 });
+
+test('Enter opens the chat, Enter sends and hands the keys back; a gambit out of combat is free', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Your name').fill('Chris');
+  await page.getByLabel('Table password').fill(cfg.password);
+  await page.getByRole('button', { name: /join/i }).click();
+  await page.locator('canvas').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#say-box')).toBeFocused();
+  await page.keyboard.type('Flour everywhere!');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#say-box')).not.toBeFocused();
+  await expect.poll(async () => (await dmState()).log.some(e => e.text === 'Flour everywhere!')).toBe(true);
+  // out of a fight it is just "Gambit"; an earlier test may have started one ("Gambit · 2")
+  await expect(page.getByRole('button', { name: /^Gambit/ })).toBeEnabled();
+});
