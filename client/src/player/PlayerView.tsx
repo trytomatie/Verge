@@ -1,5 +1,6 @@
-// The player's screen (wireframe A): the map fills the screen, the turn strip on top, the BG3-style
-// action bar at the bottom, the sheet as a slide-in drawer (C), the log and Say box bottom right.
+// The player's screen: the map fills the screen; on top the turn order and under it the status bar
+// (name, HP, conditions); at the bottom a small icon grid (3 rows) with tooltips; the log is a tab on the
+// right that opens on hover; the sheet is a slide-in drawer (C).
 import { useEffect, useMemo, useState } from 'react';
 import { hotbarOf } from '../../../shared/hotbar.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
@@ -7,7 +8,8 @@ import type { Character, GameState, Id } from '../../../shared/types.ts';
 import type { Aim, AimResult } from '../map/api.ts';
 import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
-import { charOfToken, CharCard, HpBar, LogList, Portrait, send, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
+import { iconFor } from '../icons.ts';
+import { charOfToken, CharCard, currentTokenId, HpBar, LogList, Portrait, send, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
 
 export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const mine = Object.values(state.characters).find(c => c.kind === 'pc' && c.player === me.id);
@@ -44,8 +46,9 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       <MapView state={state} me={me} myToken={myToken?.id} send={send} selected={selected} onSelect={setSelected}
         aim={aim} onAim={onAim} hint={aim ? id => hitHint(state, aim.entry, id) : undefined} />
 
-      <div className="win" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', padding: '6px 12px' }}>
-        <TurnStrip state={state} size={40} onPick={setSelected} />
+      <div className="col" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', alignItems: 'center', gap: 6 }}>
+        <div className="win" style={{ padding: '5px 10px' }}><TurnStrip state={state} size={34} onPick={setSelected} /></div>
+        <StatusBar state={state} c={charOfToken(state, currentTokenId(state)) || mine} onClick={() => setSheetOpen(o => !o)} />
       </div>
 
       {sheetOpen && (
@@ -64,10 +67,12 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       {state.talk && <TalkPanel state={state} mine={mine} />}
       <ActionBar state={state} mine={mine} aim={aim?.entry.id} onPick={startAim} onCancel={() => setAim(null)} onSheet={() => setSheetOpen(o => !o)} />
 
-      <div className="win col" style={{ position: 'absolute', right: 8, bottom: 8, width: 'min(300px, 30vw)', height: 150 }}>
-        <span className="ttl">Log</span>
-        <LogList entries={state.log.slice(-40)} />
-        <SayBox />
+      <div className="logtab">
+        <span className="win ttl logtab-handle">Log</span>
+        <div className="win col logtab-panel">
+          <LogList entries={state.log.slice(-60)} />
+          <SayBox />
+        </div>
       </div>
       <Toasts />
     </div>
@@ -85,19 +90,32 @@ function hitHint(state: GameState, e: HotbarEntry, tokenId: Id) {
   return e.save ? `${c.sheet.name}: ${e.save.ability.toUpperCase()} save DC ${e.save.dc}` : c.sheet.name;
 }
 
-function ActionBar({ state, mine, aim, onPick, onCancel, onSheet }: { state: GameState; mine: Character; aim?: string; onPick: (e: HotbarEntry) => void; onCancel: () => void; onSheet: () => void }) {
+/** Name, HP and conditions of the character whose turn it is (or yours); click opens your sheet. */
+function StatusBar({ state, c, onClick }: { state: GameState; c: Character; onClick: () => void }) {
+  const hp = c.sheet.hp;
+  const enemy = c.kind === 'npc';
+  return (
+    <button className="win row statusbar" onClick={onClick} title="Your sheet (C)">
+      <b>{c.sheet.name}</b>
+      <HpBar c={c} width={110} />
+      <span className="dim">{enemy ? `${hp.cur}%` : `${hp.cur}/${hp.max}`}</span>
+      {c.conditions.map(x => <span key={x} className="pip" style={{ background: '#5a3a8a' }}>{x}</span>)}
+      {state.combat && !enemy && c.sheet.ac > 0 && <span className="dim">AC {c.sheet.ac}</span>}
+    </button>
+  );
+}
+
+function ActionBar({ state, mine, aim, onPick, onCancel }: { state: GameState; mine: Character; aim?: string; onPick: (e: HotbarEntry) => void; onCancel: () => void; onSheet: () => void }) {
   const hb = useMemo(() => hotbarOf(state, mine.id), [state, mine.id]);
   const eco = hb.economy;
   const s = mine.sheet;
   const [creative, setCreative] = useState('');
   const [askCreative, setAskCreative] = useState(false);
+  const [tip, setTip] = useState<HotbarEntry | null>(null);
 
   return (
-    <div className="win row" style={{ position: 'absolute', left: '50%', bottom: 8, transform: 'translateX(-50%)', gap: 12, maxWidth: 'calc(100vw - 340px)', alignItems: 'center' }}>
-      <div className="col" style={{ gap: 3, width: 120, flex: 'none' }}>
-        <div className="row"><Portrait c={mine} size={44} onClick={onSheet} /><div className="col" style={{ gap: 1 }}><b>{s.hp.cur} / {s.hp.max}</b><span className="dim">AC {s.ac}</span></div></div>
-        <HpBar c={mine} />
-      </div>
+    <div className="win row" style={{ position: 'absolute', left: '50%', bottom: 8, transform: 'translateX(-50%)', gap: 10, maxWidth: 'calc(100vw - 16px)', alignItems: 'center', padding: '6px 8px' }}>
+      {tip && <Tooltip e={tip} />}
       {hb.down ? (
         <div className="col" style={{ gap: 6 }}>
           <span className="ttl">You are down · saves {hb.down.ok} ✓ {hb.down.fail} ✗</span>
@@ -115,11 +133,19 @@ function ActionBar({ state, mine, aim, onPick, onCancel, onSheet }: { state: Gam
               {!hb.myTurn && <span className="dim">(not your turn)</span>}
             </div>
           )}
-          <div className="row wrap" style={{ gap: 6 }}>
+          <div className="icongrid">
             {hb.entries.map((e, i) => (
-              <button key={e.id} className={`slot ${aim === e.id ? 'on' : ''}`} disabled={!!e.disabled} title={[e.name, e.text, e.disabled].filter(Boolean).join(' · ')} onClick={() => (aim === e.id ? onCancel() : onPick(e))}>
+              <button key={e.id} className={`islot ${aim === e.id ? 'on' : ''} ${e.disabled ? 'off' : ''}`} aria-label={e.name}
+                onMouseEnter={() => setTip(e)} onMouseLeave={() => setTip(t => (t === e ? null : t))}
+                onPointerUp={ev => {
+                  // touch: the first tap shows the tooltip, the second uses it; mouse: a click uses it
+                  if (ev.pointerType === 'touch' && tip?.id !== e.id) return setTip(e);
+                  setTip(null);
+                  if (e.disabled) return;
+                  aim === e.id ? onCancel() : onPick(e);
+                }}>
+                <img src={iconFor(e)} alt="" draggable={false} />
                 {i < 9 && <span className="k">{i + 1}</span>}
-                {e.name}
                 {e.uses && <span className="n">{e.uses.left}</span>}
               </button>
             ))}
@@ -143,6 +169,27 @@ function ActionBar({ state, mine, aim, onPick, onCancel, onSheet }: { state: Gam
         </form>
       )}
       <HotkeyBar entries={hb.entries} onPick={onPick} />
+    </div>
+  );
+}
+
+function Tooltip({ e }: { e: HotbarEntry }) {
+  const cost = { action: 'Action', bonus: 'Bonus action', reaction: 'Reaction', free: 'Free' }[e.cost];
+  const lines = [
+    e.rangeFt ? (e.rangeFt <= 5 ? 'Melee' : `Range ${e.rangeFt} ft`) : undefined,
+    e.area ? `${e.area.sizeFt} ft ${e.area.shape}` : undefined,
+    e.hit !== undefined ? `+${e.hit} to hit` : undefined,
+    e.save ? `${e.save.ability.toUpperCase()} save DC ${e.save.dc}` : undefined,
+    e.damage,
+    e.count && e.count > 1 ? `${e.count} targets` : undefined,
+    e.uses ? `${e.uses.left}/${e.uses.max} left` : undefined,
+  ].filter(Boolean);
+  return (
+    <div className="win col tip">
+      <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}><b>{e.name}</b><span className="dim">{cost}{e.slot ? ` · level ${e.slot}` : ''}</span></div>
+      {lines.length > 0 && <span className="dim">{lines.join(' · ')}</span>}
+      {e.text && <span className="dim">{e.text}</span>}
+      {e.disabled && <span style={{ color: '#ff9a8a' }}>{e.disabled}</span>}
     </div>
   );
 }
