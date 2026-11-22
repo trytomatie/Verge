@@ -1,0 +1,360 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { GameEvent } from '../shared/protocol.ts';
+import type { GameState } from '../shared/types.ts';
+import { createTable } from '../server/table.ts';
+import { fixedRng } from '../server/dice.ts';
+import { hotbarOf } from '../shared/hotbar.ts';
+import { makeState, sheet } from './fixture.ts';
+
+const DM = { role: 'dm' } as const;
+const P1 = { role: 'player', id: 'p1' } as const;
+
+/** Wen (rogue, played by p1) at 1,1 and Zib (wizard) at 2,1; tougher kobolds; a kobold slinger. Dice come
+ *  from `q` in order (10 / the middle of the die when empty). */
+function setup(mut?: (s: GameState) => void) {
+  const s = makeState();
+  Object.assign(s.characters.wen.sheet, { cls: 'Rogue 1' });
+  s.characters.wen.player = 'p1';
+  s.players.p1.charId = 'wen';
+  Object.assign(s.characters.zib.sheet, { cls: 'Wizard 1', abilities: { ...s.characters.zib.sheet.abilities, int: 16 }, spells: ['Fire Bolt', 'Magic Missile', 'Burning Hands', 'Misty Step'] });
+  s.library.kob.sheet.hp = { cur: 20, max: 20, temp: 0 };
+  s.library.sling = { id: 'sling', side: 'enemy', sheet: sheet('Slinger', { ac: 12, hp: { cur: 20, max: 20, temp: 0 }, attacks: [{ name: 'Sling', bonus: 4, damage: '1d4+2 bludgeoning', range: '30/120 ft' }, { name: 'Dagger', bonus: 4, damage: '1d4+2 piercing' }] }), barks: { taunt: ['You die now!'] } };
+  mut?.(s);
+  const q: number[] = [];
+  const events: GameEvent[] = [];
+  const table = createTable(s, { rng: sides => (q.length ? q.shift()! : Math.ceil(sides / 2)), onEvent: e => events.push(e) });
+  const place = (lib: string, x: number, y: number) => table.act(DM, { type: 'placeToken', libraryId: lib, x, y }).data as { token: string; char: string };
+  const ch = (id: string) => table.state.characters[id];
+  const fight = (...inits: number[]) => {
+    q.push(...inits);
+    return table.act(DM, { type: 'startCombat' });
+  };
+  return { table, q, events, place, ch, fight };
+}
+
+test('hotbar: weapons, spells with slots, common actions, features, turn and economy', () => {
+  const { table, place, fight } = setup();
+  place('kob', 5, 5);
+  let hb = hotbarOf(table.state, 'wen');
+  assert.deepEqual(hb.entries.filter(e => e.kind === 'weapon').map(e => [e.id, e.name, e.hit, e.damage]), [['w:0', 'Shortsword', 5, '1d6+3 piercing'], ['w:1', 'Unarmed strike', 2, '1 bludgeoning']]);
+  assert.equal(hb.entries.find(e => e.id === 'feat:sneak-attack')?.disabled, 'Added by itself');
+  assert.ok(hb.entries.some(e => e.id === 'act:dash') && hb.myTurn && !hb.economy);
+  const zb = hotbarOf(table.state, 'zib');
+  assert.deepEqual(zb.slots, [{ level: 1, max: 2, left: 2 }]);
+  const fb = zb.entries.find(e => e.id === 'spell:fire bolt')!;
+  assert.deepEqual([fb.hit, fb.damage, fb.rangeFt, fb.target], [5, '1d10 fire', 120, 'token']);
+  const bh = zb.entries.find(e => e.id === 'spell:burning hands')!;
+  assert.deepEqual([bh.area, bh.save, bh.target], [{ shape: 'cone', sizeFt: 15 }, { ability: 'dex', dc: 13 }, 'area']);
+  assert.equal(zb.entries.find(e => e.id === 'spell:misty step')?.disabled, 'No spell slot left');
+  assert.equal(zb.entries.find(e => e.id === 'spell:magic missile')?.count, 3);
+  fight(5, 15, 1); // Zib first
+  hb = hotbarOf(table.state, 'wen');
+  assert.equal(hb.myTurn, false);
+  assert.equal(hb.entries.find(e => e.id === 'w:0')?.disabled, 'Not your turn');
+  assert.equal(hb.economy?.creative, 2);
+});
+
+test('weapon attacks: hit, economy refusal, DM override, miss, crit doubles dice, natural 1', () => {
+  const { table, q, events, place, ch, fight } = setup();
+  const k = place('kob', 0, 2); // next to Wen, no ally next to it: no Sneak Attack
+  fight(15, 10, 5);
+  q.push(10, 4); // 15 vs AC 12, 4+3
+  const r = table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
+  assert.deepEqual(r.data, { target: 'Kobold', hit: true, crit: false, damage: 7 });
+  assert.equal(ch(k.char).sheet.hp.cur, 13);
+  assert.deepEqual(events.filter(e => e.type === 'anim' || e.type === 'damage').map(e => e.type), ['anim', 'damage']);
+  assert.match(table.state.log.at(-1)!.text, /^Kobold takes 7 piercing damage$/);
+  assert.equal(table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] }).error, 'Action already used');
+  q.push(2);
+  table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
+  assert.equal(ch(k.char).sheet.hp.cur, 13);
+  assert.deepEqual(events.at(-1), { type: 'damage', token: k.token, amount: 0, miss: true });
+  q.push(20, 3, 5); // crit: 2d6+3
+  assert.equal((table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] }).data as { damage: number }).damage, 11);
+  assert.equal(ch(k.char).sheet.hp.cur, 2);
+  q.push(1);
+  assert.equal((table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] }).data as { hit: boolean }).hit, false);
+});
+
+test('refused actions: out of reach, not your turn, nothing emitted or changed', () => {
+  const { table, events, place, fight } = setup();
+  const k = place('kob', 6, 6);
+  fight(5, 15, 1);
+  const before = JSON.stringify(table.state), n = events.length;
+  assert.equal(table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] }).error, 'Not your turn');
+  assert.match(table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] }).error!, /Kobold is 25 ft away \(Shortsword: reach 5 ft\)/);
+  assert.equal(table.act(P1, { type: 'use', char: 'zib', action: 'spell:fire bolt', targets: [k.token] }).error, 'Not your character');
+  assert.equal(JSON.stringify(table.state), before);
+  assert.equal(events.length, n);
+});
+
+test('Sneak Attack: an ally next to the target, once a turn', () => {
+  const { table, q, place, ch, fight } = setup();
+  const k = place('kob', 2, 2); // next to Wen and Zib
+  fight(15, 10, 5);
+  q.push(10, 4, 6);
+  assert.equal((table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] }).data as { damage: number }).damage, 13);
+  assert.match(table.state.log.find(e => e.kind === 'roll')!.text, /Sneak Attack/);
+  q.push(10, 4);
+  table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
+  assert.equal(ch(k.char).sheet.hp.cur, 0);
+  assert.ok(ch(k.char).conditions.includes('dead'));
+});
+
+test('spells: attack spell, magic missile spends a slot, refusals refund it, no slot left', () => {
+  const { table, q, events, place, ch, fight } = setup();
+  const k = place('kob', 6, 1);
+  const k2 = place('kob', 7, 1);
+  fight(5, 15, 1, 1);
+  q.push(12, 7);
+  table.act(DM, { type: 'use', char: 'zib', action: 'spell:fire bolt', targets: [k.token] });
+  assert.equal(ch(k.char).sheet.hp.cur, 13);
+  assert.ok(events.some(e => e.type === 'fx' && e.fx === 'fire bolt'));
+  assert.equal(ch('zib').resources?.slot1, undefined); // cantrip
+  q.push(3); // each dart 1d4+1 = 4
+  table.act(DM, { type: 'use', char: 'zib', action: 'spell:magic missile', targets: [k.token] });
+  assert.equal(ch(k.char).sheet.hp.cur, 1);
+  assert.equal(ch('zib').resources?.slot1, 1);
+  table.act(DM, { type: 'setHp', char: k2.char, hp: 0 });
+  assert.equal(table.act(DM, { type: 'use', char: 'zib', action: 'spell:magic missile', targets: [k2.token] }).error, 'Pick living creatures');
+  assert.equal(ch('zib').resources?.slot1, 1);
+  table.act(DM, { type: 'use', char: 'zib', action: 'spell:magic missile', targets: [k.token] });
+  assert.equal(ch('zib').resources?.slot1, 2);
+  assert.equal(table.act(DM, { type: 'use', char: 'zib', action: 'spell:magic missile', targets: [k.token] }).error, 'No spell slot left');
+  assert.deepEqual(hotbarOf(table.state, 'zib').slots, [{ level: 1, max: 2, left: 0 }]);
+});
+
+test('area spells: everyone inside the cone saves, half on a save, nobody outside is touched', () => {
+  const { table, q, place, ch } = setup();
+  const a = place('kob', 3, 1), b = place('kob', 4, 2), c = place('kob', 2, 4);
+  q.push(3, 3, 3, 5, 15); // 9 fire; A saves 7 (fails), B 17 (saves) vs DC 13
+  const r = table.act(DM, { type: 'use', char: 'zib', action: 'spell:burning hands', at: [5, 1] });
+  assert.deepEqual(r.data, { saves: { Kobold: 'failed', 'Kobold 2': 'saved' }, damage: 9 });
+  assert.deepEqual([a, b, c].map(x => ch(x.char).sheet.hp.cur), [11, 16, 20]);
+  assert.equal(ch('wen').sheet.hp.cur, 10); // behind Zib
+  assert.equal(ch('zib').resources?.slot1, 1);
+  assert.equal(table.act(DM, { type: 'use', char: 'zib', action: 'spell:burning hands' }).error, 'Aim the spell (at a square)');
+  assert.equal(ch('zib').resources?.slot1, 1);
+});
+
+test('DM-based calcs: the roll becomes a ruling, applied only when the DM allows it', () => {
+  const { table, q, place, ch } = setup(s => (s.settings.dmCalcs = true));
+  const k = place('kob', 0, 2);
+  q.push(15, 4);
+  table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
+  assert.equal(ch(k.char).sheet.hp.cur, 20);
+  const item = table.state.queue.at(-1)!;
+  assert.equal(item.kind, 'ruling');
+  assert.match(item.text, /Kobold: 7 piercing/);
+  table.act(DM, { type: 'rule', queue: item.id, allow: true });
+  assert.equal(ch(k.char).sheet.hp.cur, 13);
+  assert.equal(table.state.queue.length, 0);
+  q.push(15, 4);
+  table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
+  table.act(DM, { type: 'rule', queue: table.state.queue[0].id, allow: false });
+  assert.equal(ch(k.char).sheet.hp.cur, 13);
+});
+
+test('initiative: order with DEX ties, skipping the dead, rounds, economy and Dash/Dodge timing', () => {
+  const { table, events, place, ch, fight } = setup(s => (s.characters.zib.sheet.abilities.dex = 16));
+  const k1 = place('kob', 6, 6), k2 = place('kob', 7, 6);
+  const r = fight(10, 10, 18, 3);
+  assert.deepEqual((r.data as { order: { name: string }[] }).order.map(o => o.name), ['Kobold', 'Zib', 'Wen', 'Kobold 2']);
+  assert.deepEqual(events.at(-1), { type: 'turn', token: k1.token, name: 'Kobold' });
+  assert.equal(table.act(P1, { type: 'nextTurn' }).error, 'Not your turn');
+  table.act(DM, { type: 'setHp', char: k2.char, hp: 0 });
+  table.act(DM, { type: 'nextTurn' });
+  table.act(DM, { type: 'nextTurn' }); // Wen
+  table.act(P1, { type: 'use', char: 'wen', action: 'act:dash' });
+  assert.ok(ch('wen').conditions.includes('dashing'));
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 9, y: 1 }).ok, true); // 40 ft: only with Dash (speed 25)
+  assert.equal(hotbarOf(table.state, 'wen').entries.find(e => e.id === 'act:dodge')?.disabled, 'Action already used');
+  const n = table.act(P1, { type: 'nextTurn' }).data as { name: string; round: number };
+  assert.deepEqual([n.name, n.round], ['Kobold', 2]); // Kobold 2 is dead: skipped
+  assert.ok(!ch('wen').conditions.includes('dashing'));
+  assert.ok(table.state.log.some(e => e.text === 'Round 2'));
+  table.act(DM, { type: 'nextTurn' });
+  table.act(DM, { type: 'nextTurn' }); // Wen again: fresh economy
+  assert.deepEqual(table.state.combat!.economy.wen, { action: true, bonus: true, reaction: true, moved: 0, creative: 2 });
+  table.act(P1, { type: 'use', char: 'wen', action: 'act:dodge' });
+  table.act(DM, { type: 'nextTurn' });
+  assert.ok(ch('wen').conditions.includes('dodging')); // lasts through the others' turns
+  table.act(DM, { type: 'nextTurn' });
+  table.act(DM, { type: 'nextTurn' });
+  assert.ok(!ch('wen').conditions.includes('dodging')); // ends when Wen's turn starts
+  table.act(DM, { type: 'endCombat' });
+  assert.equal(table.state.combat, null);
+});
+
+test('death saves: down at 0 HP, success/failure, natural 1 and 20, once a turn, hits while down', () => {
+  const { table, q, ch, fight, place } = setup();
+  table.act(DM, { type: 'setHp', char: 'wen', hp: 0 });
+  assert.ok(ch('wen').conditions.includes('down'));
+  assert.deepEqual(hotbarOf(table.state, 'wen').down, { ok: 0, fail: 0 });
+  assert.equal(table.act(P1, { type: 'use', char: 'wen', action: 'act:dash' }).error, 'Wen is down: roll a death save');
+  q.push(12, 5);
+  table.act(P1, { type: 'deathSave' });
+  table.act(P1, { type: 'deathSave' });
+  assert.deepEqual(ch('wen').deathSaves, { ok: 1, fail: 1 });
+  q.push(1);
+  table.act(P1, { type: 'deathSave' });
+  assert.ok(ch('wen').conditions.includes('dead') && !ch('wen').conditions.includes('down'));
+  assert.equal(table.act(P1, { type: 'deathSave' }).error, 'Wen is dead');
+  // Zib: a natural 20 gets back up
+  table.act(DM, { type: 'setHp', char: 'zib', hp: 0 });
+  q.push(20);
+  table.act(DM, { type: 'deathSave', char: 'zib' });
+  assert.deepEqual([ch('zib').sheet.hp.cur, ch('zib').conditions], [1, []]);
+  // in a fight: once a turn; a monster's hit from 5 ft on a downed PC is a crit (two failures)
+  const k = place('kob', 3, 1);
+  fight(15, 1); // Wen is dead: Zib and the kobold
+  table.act(DM, { type: 'setHp', char: 'zib', hp: 0 });
+  q.push(15);
+  table.act(DM, { type: 'deathSave', char: 'zib' });
+  assert.equal(table.act(DM, { type: 'deathSave', char: 'zib' }).error, 'Already rolled this turn');
+  table.act(DM, { type: 'tactics', text: 'finish the downed' });
+  q.push(10, 10, 2, 2); // advantage (two d20s), 14 vs AC 13, crit 2d4+2
+  const r = table.act(DM, { type: 'monsterTurn', token: k.token }).data as { attack: { crit: boolean } };
+  assert.equal(r.attack.crit, true);
+  assert.deepEqual(ch('zib').deathSaves, { ok: 1, fail: 2 });
+});
+
+test('monster turn: approaches the nearest enemy within speed and attacks; events for the client', () => {
+  const { table, q, events, place, ch, fight } = setup();
+  const k = place('kob', 8, 1);
+  fight(1, 1, 20);
+  q.push(10, 3); // 14 vs Zib's AC 13, 1d4+2 = 5
+  const r = table.act(DM, { type: 'monsterTurn' }).data as { at: number[]; attack: { target: string; damage: number } };
+  assert.deepEqual(r.at, [3, 1]);
+  assert.deepEqual([r.attack.target, r.attack.damage], ['Zib', 5]);
+  assert.equal(ch('zib').sheet.hp.cur, 2);
+  assert.deepEqual(events.slice(-5).map(e => e.type), ['walk', 'anim', 'roll', 'roll', 'damage']);
+  assert.equal(table.state.combat!.economy[k.char].moved, 25);
+  assert.equal(table.act(P1, { type: 'monsterTurn' }).error, 'Only the DM runs monster turns');
+  assert.equal(table.act(DM, { type: 'monsterTurn', token: 'tw' }).error, 'Wen is played by a player');
+});
+
+test('monster turn: ranged monsters keep distance and shoot; taunt bark; next turn', () => {
+  const { table, q, events, place, fight } = setup();
+  const sl = place('sling', 7, 1);
+  fight(1, 1, 20);
+  q.push(10, 3);
+  const r = table.act(DM, { type: 'monsterTurn', next: true }).data as { at?: number[]; attack: { name: string; target: string }; next: { name: string } };
+  assert.equal(r.at, undefined);
+  assert.deepEqual([r.attack.name, r.attack.target, r.next.name], ['Sling', 'Zib', 'Wen']);
+  assert.ok(events.some(e => e.type === 'say' && e.text === 'You die now!'));
+  // next to an enemy: steps away first
+  table.act(DM, { type: 'move', token: sl.token, x: 3, y: 1 });
+  Object.assign(table.state.combat!.economy[sl.char], { moved: 0, action: true });
+  const r2 = table.act(DM, { type: 'monsterTurn', token: sl.token }).data as { at: number[]; attack: { name: string } };
+  assert.ok(r2.at && r2.at[0] >= 4);
+  assert.equal(r2.attack.name, 'Sling');
+});
+
+test('monster turn tactics: weakest first, flee at half', () => {
+  const { table, place, fight } = setup(s => (s.characters.wen.sheet.hp.cur = 3));
+  const k = place('kob', 4, 1);
+  fight(1, 1, 20);
+  table.act(DM, { type: 'tactics', text: 'Go for the weakest, flee at half HP' });
+  const r = table.act(DM, { type: 'monsterTurn' }).data as { attack: { target: string } };
+  assert.equal(r.attack.target, 'Wen');
+  table.act(DM, { type: 'setHp', char: k.char, hp: 8 });
+  table.act(DM, { type: 'nextTurn' });
+  table.act(DM, { type: 'nextTurn' });
+  table.act(DM, { type: 'nextTurn' });
+  const before = { ...table.state.scenes.s1.tokens[k.token] };
+  const f = table.act(DM, { type: 'monsterTurn' }).data as { fled: boolean };
+  assert.equal(f.fled, true);
+  assert.ok(table.state.scenes.s1.tokens[k.token].x > before.x);
+});
+
+test('creative actions: charges per fight, the DM allows with a check and damage or refuses (refund)', () => {
+  const { table, q, place, ch, fight } = setup();
+  const k = place('kob', 5, 5);
+  fight(15, 10, 5);
+  const c1 = table.act(P1, { type: 'creative', text: 'Swing on the chandelier into the kobold' }).data as { queue: string; left: number };
+  assert.equal(c1.left, 1);
+  const item = table.state.queue.find(x => x.id === c1.queue)!;
+  assert.deepEqual([item.kind, item.from], ['creative', 'p1']);
+  q.push(14, 4, 4); // Acrobatics 14+2 = 16 vs DC 12; 2d6 = 8
+  const r = table.act(DM, { type: 'rule', queue: c1.queue, allow: true, check: { skill: 'Acrobatics', dc: 12 }, damage: '2d6 bludgeoning', targets: [k.token], text: 'Wen crashes into the kobold!' });
+  assert.deepEqual(r.data, { allowed: true, success: true, total: 16, damage: { Kobold: 8 } });
+  assert.equal(ch(k.char).sheet.hp.cur, 12);
+  const c2 = table.act(P1, { type: 'creative', text: 'Throw flour in its eyes' }).data as { queue: string };
+  assert.equal(table.act(P1, { type: 'creative', text: 'One more' }).error, 'No creative actions left this fight');
+  table.act(DM, { type: 'rule', queue: c2.queue, allow: false });
+  assert.equal(table.state.combat!.economy.wen.creative, 1);
+  assert.equal(table.act(P1, { type: 'rule', queue: 'x', allow: true }).error, 'Only the DM rules');
+});
+
+test('features and rests: Second Wind, Rage halves weapon damage, short and long rests restore', () => {
+  const { table, q, place, ch } = setup(s => {
+    Object.assign(s.characters.zib.sheet, { cls: 'Fighter 1', features: [] });
+    s.characters.wen.sheet.features = ['Rage'];
+  });
+  table.act(DM, { type: 'setHp', char: 'zib', hp: 2 });
+  q.push(6);
+  table.act(DM, { type: 'use', char: 'zib', action: 'feat:second-wind' });
+  assert.equal(ch('zib').sheet.hp.cur, 7);
+  assert.equal(table.act(DM, { type: 'use', char: 'zib', action: 'feat:second-wind' }).error, 'None left (rest to get it back)');
+  table.act(DM, { type: 'use', char: 'wen', action: 'feat:rage' });
+  const k = place('kob', 0, 2);
+  q.push(15, 4); // 6 piercing -> 3
+  table.act(DM, { type: 'monsterTurn', token: k.token });
+  assert.equal(ch('wen').sheet.hp.cur, 7);
+  table.act(DM, { type: 'use', char: 'wen', action: 'act:dodge' });
+  table.act(DM, { type: 'rest', kind: 'short' });
+  assert.equal(ch('zib').resources?.['second-wind'], undefined);
+  assert.equal(ch('wen').resources?.rage, 1); // Rage comes back on a long rest
+  assert.deepEqual(ch('wen').conditions, []);
+  table.act(DM, { type: 'rest', kind: 'long' });
+  assert.deepEqual([ch('wen').sheet.hp.cur, ch('wen').resources], [10, {}]);
+  assert.equal(table.act(P1, { type: 'rest', kind: 'long' }).error, 'Only the DM calls a rest');
+});
+
+test('common actions: Help gives advantage, Dodge gives disadvantage, Shove pushes', () => {
+  const { table, q, events, place, ch } = setup();
+  const k = place('kob', 2, 2); // next to both
+  table.act(DM, { type: 'use', char: 'zib', action: 'act:help', targets: ['tw'] });
+  assert.ok(ch('wen').conditions.includes('helped'));
+  q.push(3, 15, 4, 4); // advantage: 3 and 15, keeps 15
+  table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
+  assert.ok(!ch('wen').conditions.includes('helped'));
+  assert.match(table.state.log.find(e => e.kind === 'roll')!.text, /advantage: helped/);
+  table.act(DM, { type: 'use', char: 'wen', action: 'act:dodge' }); // the DM may override the spent action
+  q.push(18, 5); // disadvantage: 5 + 4 = 9 misses
+  const r = table.act(DM, { type: 'monsterTurn', token: k.token }).data as { attack: { target: string; hit: boolean } };
+  assert.deepEqual(r.attack, { name: 'Dagger', target: 'Wen', hit: false, crit: false, damage: 0 });
+  q.push(15, 2);
+  table.act(DM, { type: 'use', char: 'zib', action: 'act:shove', targets: [k.token] });
+  assert.deepEqual([table.state.scenes.s1.tokens[k.token].x, table.state.scenes.s1.tokens[k.token].y], [2, 3]);
+  assert.ok(events.some(e => e.type === 'walk' && e.token === k.token));
+});
+
+test('dialogue: options with a locked DC, only the one asked picks, own words from anyone', () => {
+  const { table, q, events, place } = setup(s => (s.characters.wen.sheet.skills = { persuasion: 4 }));
+  const b = place('kob', 4, 1);
+  const r = table.act(DM, { type: 'talk', npc: 'Grik', token: b.token, line: 'Who goes there?', options: [{ text: 'A friend.', skill: 'Persuasion', dc: 12 }, { text: 'Leave.' }] });
+  assert.equal((r.data as { answers: string }).answers, 'Wen'); // the player-run PC
+  assert.deepEqual(table.state.talk?.options[0], { text: 'A friend.', skill: 'persuasion', dc: 12 });
+  assert.ok(events.some(e => e.type === 'say' && e.who === 'Grik'));
+  assert.match(table.act(DM, { type: 'talk', npc: 'Grik', line: 'Hm', options: [{ text: 'x', skill: 'Juggling' }] }).error!, /unknown skill/);
+  assert.equal(table.act(DM, { type: 'talkReply', char: 'zib', choice: 0 }).error, 'It is Wen\'s turn to answer');
+  assert.equal((table.act(DM, { type: 'talkReply', char: 'zib', text: 'Just travellers!' }).data as { own: boolean }).own, true);
+  assert.equal(table.state.talk?.options.length, 2);
+  q.push(9); // 9 + 4 = 13 vs DC 12
+  const a = table.act(P1, { type: 'talkReply', choice: 0 }).data;
+  assert.deepEqual(a, { npc: 'Grik', who: 'Wen', text: 'A friend.', choice: 0, skill: 'Persuasion', total: 13, success: true });
+  assert.equal(table.state.talk?.options.length, 0);
+  assert.equal(table.act(P1, { type: 'talkReply', choice: 1 }).error, 'No such answer');
+  table.act(DM, { type: 'talkEnd' });
+  assert.equal(table.state.talk, null);
+});
+
+test('fixedRng works as the table rng too (initiative with crypto-free dice)', () => {
+  const s = makeState();
+  const table = createTable(s, { rng: fixedRng([7, 12]) });
+  const r = table.act(DM, { type: 'startCombat' }).data as { order: { name: string; init: number }[] };
+  assert.deepEqual(r.order.map(o => [o.name, o.init]), [['Zib', 14], ['Wen', 9]]);
+});
