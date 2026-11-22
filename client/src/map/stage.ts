@@ -345,7 +345,19 @@ export class MapStage {
     if (d.kind !== 'maybe' || e.button !== 0) return;
     const { aim } = this.p;
     if (aim) return this.aimClick();
+    // click on an empty square: walk there (players: their token; the DM: the selected token)
+    const mover = this.p.myToken ?? this.p.selected ?? undefined;
+    if (!d.target && mover && this.canControl(mover) && !this.pending) return void this.clickMove(mover, d.sx, d.sy);
     this.p.onSelect?.(d.target);
+  }
+
+  private async clickMove(id: Id, sx: number, sy: number) {
+    const v = this.tokens.get(id), g = this.grid, w = this.toWorld(sx, sy);
+    if (!v) return;
+    const x = Math.floor((w.x - g.offsetX) / g.size), y = Math.floor((w.y - g.offsetY) / g.size);
+    if (x < 0 || y < 0 || x + v.size > g.cols || y + v.size > g.rows || (x === v.x && y === v.y)) return;
+    const r = await this.p.send({ type: 'move', token: id, x, y });
+    if (!this.dead && !r.ok) this.error(id, r.error || 'Refused');
   }
 
   private cancelDrag() {

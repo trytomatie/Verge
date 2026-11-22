@@ -25,12 +25,12 @@ campaign as ported.
 
 Open the link, type your name and the table password, pick your character.
 
-- **Move:** drag your token, or WASD / arrow keys (one square per press). In a fight you move on your
+- **Move:** click the square to walk to (or drag your token, or WASD / arrow keys). In a fight you move on your
   turn, within your speed; the squares you can still reach are shown, with the cost in feet.
 - **Action bar** (bottom): your attacks, spells and actions; keys 1-9. Pick one, then click the target
   (the hit chance shows on hover) or place the area template; Esc or right click cancels. Action, bonus
   action and reaction light up while they're free. The engine rolls and applies everything.
-- **Creative** (gold button): anything not on the bar ("throw flour in the kobold's eyes"). The DM rules
+- **Gambit** (gold button): anything not on the bar ("throw flour in the kobold's eyes"). The DM rules
   on it; you have 2 per fight unless the DM changes that.
 - **End turn** when you're done. At 0 HP the bar turns into death saves.
 - **Sheet:** click your portrait or press C. Every number can be rolled with a click.
@@ -43,7 +43,7 @@ Open the link, type your name and the table password, pick your character.
 Open `/dm?key=<dmKey>` once; the browser remembers it.
 
 - **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Engine plays" runs a
-  monster's turn) and **Needs attention** (creative actions to rule on: allow, optionally with a check
+  monster's turn) and **Needs attention** (gambits to rule on: allow, optionally with a check
   and DC, or no).
 - **Centre:** the map (drag any token), the log, dice (Adv / Dis / Secret, or type `2d6+3`), narration
   (Banner shows it over the map; Say speaks as the selected token).
