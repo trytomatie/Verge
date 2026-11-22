@@ -47,6 +47,11 @@ export class TokenView {
   facing: Dir = 'down';
   private stateFacing?: Dir;
   private walk: { path: Sq[]; t0: number; dur: number; stepMs: number } | null = null;
+  // one walk clock across back-to-back segments (WASD sends ~8 a second): the legs keep their rhythm
+  private walkClock0 = 0;
+  private walkEnd = -1e9;
+  // the local player's own WASD walk: drawn where the keys say, server echoes ignored meanwhile
+  private steer: { x: number; y: number; until: number } | null = null;
   act: { a: string; d?: Dir; t0: number } | null = null;
   private shakeT0 = -1e9;
   private downT0: number | null = null;
@@ -74,7 +79,7 @@ export class TokenView {
     if (t.facing && t.facing !== this.stateFacing) (this.stateFacing = t.facing), !this.walk && (this.facing = t.facing);
     if (t.x !== this.x || t.y !== this.y) {
       const end = this.walk?.path[this.walk.path.length - 1];
-      if (!end || end[0] !== t.x || end[1] !== t.y) this.walkPath([[this.dx, this.dy], [t.x, t.y]], d.animMs, now);
+      if (!this.steer && (!end || end[0] !== t.x || end[1] !== t.y)) this.walkPath([[this.dx, this.dy], [t.x, t.y]], d.animMs, now);
       this.x = t.x;
       this.y = t.y;
     }
@@ -96,8 +101,28 @@ export class TokenView {
     if (path.length) path = [[this.dx, this.dy], ...path.slice(1)];
     const dur = walkDur(path, perSq);
     if (!dur) return void (this.walk = null);
-    this.walk = { path, t0: now, dur, stepMs: Math.max(60, Math.min(125, dur / Math.max(1, path.length - 1) / 2)) };
+    if (!this.walk && now - this.walkEnd > 200) this.walkClock0 = now; // a fresh walk; else keep the rhythm
+    this.walk = { path, t0: now, dur, stepMs: Math.max(90, Math.min(150, perSq * 0.45)) };
     if (this.act && this.act.a !== 'atk' && this.act.a !== 'hurt') this.act = null; // moving stops emotes and casting
+  }
+
+  /** The local player's WASD walk: draw the token at (x, y) walking toward (vx, vy) this frame. */
+  steerTo(x: number, y: number, vx: number, vy: number, now: number) {
+    if (!this.steer && !this.walk && now - this.walkEnd > 200) this.walkClock0 = now;
+    this.steer = { x, y, until: now + 150 };
+    this.walk = null;
+    this.facing = Math.abs(vx) >= Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : vy > 0 ? 'down' : 'up';
+  }
+
+  /** Keys released: from here the server position counts again (a short walk if it differs). */
+  steerEnd(perSq: number, now: number) {
+    if (!this.steer) return;
+    const { x, y } = this.steer;
+    this.steer = null;
+    this.dx = x;
+    this.dy = y;
+    this.walkEnd = now;
+    if (Math.abs(this.x - x) > 0.01 || Math.abs(this.y - y) > 0.01) this.walkPath([[x, y], [this.x, this.y]], perSq, now);
   }
 
   walkingTo(): Sq | null {
@@ -181,9 +206,13 @@ export class TokenView {
   /** Per frame: walking, actions, death pose, position. */
   tick(now: number, g: Grid, kit: SpriteKit) {
     let walking = false;
-    if (this.walk) {
+    if (this.steer && now < this.steer.until) {
+      this.dx = this.steer.x;
+      this.dy = this.steer.y;
+      walking = true;
+    } else if (this.walk) {
       const k = (now - this.walk.t0) / this.walk.dur;
-      if (k >= 1) this.walk = null;
+      if (k >= 1) (this.walk = null), (this.walkEnd = now);
       else {
         const p = along(this.walk.path, k, this.facing);
         this.dx = p.x;
@@ -192,7 +221,7 @@ export class TokenView {
         walking = true;
       }
     }
-    if (!walking) (this.dx = this.x), (this.dy = this.y);
+    if (!walking && !this.steer) (this.dx = this.x), (this.dy = this.y);
     let ox = 0, oy = 0;
     // running action
     let act: { a: string; t: number; d?: Dir } | null = null;
@@ -213,7 +242,7 @@ export class TokenView {
     if (downT !== null && this.hasAnim('death')) act = { a: 'death', t: downT };
     // the picture
     if (this.spr && this.info) {
-      const c = cellFor(this.info.anims, walking, this.facing, walking && this.walk ? now - this.walk.t0 : now + this.idleOff, act, this.walk?.stepMs);
+      const c = cellFor(this.info.anims, walking, this.facing, walking ? now - this.walkClock0 : now + this.idleOff, act, this.walk?.stepMs ?? Math.max(90, Math.min(150, this.data.animMs * 0.45)));
       const tex = c && kit.frame(this.info, c);
       if (tex && this.spr.texture !== tex) this.spr.texture = tex;
       this.spr.visible = !!tex;

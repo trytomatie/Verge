@@ -462,6 +462,7 @@ export class MapStage {
     w.last = now;
     w.x = Math.max(0, Math.min(g.cols - size, w.x + (vx / len) * (dt / per)));
     w.y = Math.max(0, Math.min(g.rows - size, w.y + (vy / len) * (dt / per)));
+    this.tokens.get(id)?.steerTo(w.x, w.y, vx, vy, now); // our own token follows the keys at once
     if (now - w.sent >= WASD_SEND_MS && !this.keyBusy) this.wasdSend(id);
   }
 
@@ -478,6 +479,7 @@ export class MapStage {
       this.error(id, errorText(r) || t('err.refused'));
       this.held.clear(); // refused (out of movement, not your turn): stop and snap back to the truth
       this.wasd = null;
+      this.tokens.get(id)?.steerEnd(this.state.settings.animMs || 280, performance.now());
     });
   }
 
@@ -489,6 +491,8 @@ export class MapStage {
       else {
         this.wasdSend(id);
         this.wasd = null;
+        // let the last position arrive before the server's position counts again
+        setTimeout(() => this.tokens.get(id)?.steerEnd(this.state.settings.animMs || 280, performance.now()), 250);
       }
     }
   }

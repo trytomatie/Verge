@@ -104,3 +104,20 @@ test('Enter opens the chat, Enter sends and hands the keys back; a gambit out of
   // out of a fight it is just "Gambit"; an earlier test may have started one ("Gambit · 2")
   await expect(page.getByRole('button', { name: /^Gambit/ })).toBeEnabled();
 });
+
+test('the log shows the newest line, also when its tab opens later', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Your name').fill('Chris');
+  await page.getByLabel('Table password').fill(cfg.password);
+  await page.getByRole('button', { name: /join/i }).click();
+  await page.locator('canvas').click({ position: { x: 5, y: 5 } });
+  for (let i = 0; i < 25; i++) {
+    await page.keyboard.press('Enter');
+    await page.keyboard.type(`line ${i}`);
+    await page.keyboard.press('Enter');
+  }
+  await page.mouse.move(1430, 330); // hover the log tab open
+  const atBottom = await page.locator('.logtab-panel .scroll').evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight < 4);
+  expect(atBottom).toBe(true);
+  await expect(page.locator('.logtab-panel').getByText('"line 24"')).toBeVisible();
+});

@@ -142,9 +142,18 @@ export function TurnStrip({ state, onPick, size = 44 }: { state: GameState; onPi
 
 export function LogList({ entries, onPick }: { entries: LogEntry[]; onPick?: (e: LogEntry) => void }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const last = entries.at(-1)?.n;
+  // newest line in view: on every new entry (the list is capped, so its length stops changing) ...
   useEffect(() => {
     if (el) el.scrollTop = el.scrollHeight;
-  }, [el, entries.length]);
+  }, [el, last]);
+  // ... and when a hidden log (the player's tab) opens: it gets a size again
+  useEffect(() => {
+    if (!el) return;
+    const ro = new ResizeObserver(() => (el.scrollTop = el.scrollHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
   return (
     <div className="col scroll grow" ref={setEl} style={{ gap: 1 }}>
       {entries.map(e => (
