@@ -12,6 +12,7 @@ test('the AI names things loosely: ids, names, dashes, prefixes, words inside', 
   assert.equal(p('fire bolt'), 'spell:fire bolt');
   assert.equal(p('longsword'), 'w:0');
   assert.equal(p('DASH'), 'act:dash');
-  assert.match(p('l'), /several/);
+  assert.equal(p('l'), 'w:1'); // the only name starting with l
+  assert.match(p('bo'), /several/); // inside Fire Bolt and Light crossbow
   assert.match(p('greataxe'), /No entry/);
 });
