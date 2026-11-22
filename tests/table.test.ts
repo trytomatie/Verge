@@ -119,3 +119,12 @@ test('claims: switch characters, take over an offline claim, never an online one
   table.act(DM, { type: 'assign', player: 'p1', char: 'zib' });
   assert.deepEqual([s().characters.zib.player, s().players.p2.charId, s().players.p1.charId], ['p1', undefined, 'zib']);
 });
+
+test('players roll only as their own character', () => {
+  const { table } = setup();
+  table.act(P1, { type: 'claim', char: 'zib' });
+  table.act(P1, { type: 'roll', expr: '1d20', as: 'Wen' });
+  assert.equal(table.state.log.at(-1)?.who, 'Zib');
+  table.act(DM, { type: 'roll', expr: '1d20', as: 'Kobold' });
+  assert.equal(table.state.log.at(-1)?.who, 'Kobold');
+});

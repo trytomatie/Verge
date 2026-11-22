@@ -146,11 +146,11 @@ export function Section({ title, children, right }: { title: string; children: R
 
 /** A character's sheet or stat block. Every number that can be rolled is a button (rolled in the open,
  *  or secretly for the DM when `secret`). `dm` adds HP and condition edits. */
-export function CharCard({ state, c, dm, secret }: { state: GameState; c: Character; dm?: boolean; secret?: boolean }) {
+export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState; c: Character; dm?: boolean; secret?: boolean; readOnly?: boolean }) {
   const s = c.sheet;
   const [hpDelta, setHpDelta] = useState('');
   const as = s.name;
-  const rollD20 = (label: string, bonus: number) => send({ type: 'roll', expr: `1d20${sign(bonus)}`, label: `${label}`, as, secret: dm && secret });
+  const rollD20 = (label: string, bonus: number) => !readOnly && send({ type: 'roll', expr: `1d20${sign(bonus)}`, label: `${label}`, as, secret: dm && secret });
   const isNpcView = !dm && c.kind === 'npc'; // players see NPCs as name + rough HP only
   const tok = tokenOfChar(state, c.id);
   const player = c.player ? state.players[c.player]?.name : undefined;
@@ -215,6 +215,7 @@ export function CharCard({ state, c, dm, secret }: { state: GameState; c: Charac
               <div className="row wrap" style={{ gap: 4 }}>
                 {s.attacks.map(at => (
                   <button key={at.name} className="chip" title={at.range || 'melee'} onClick={() => {
+                    if (readOnly) return;
                     rollD20(`${at.name} to hit`, at.bonus);
                     const dmg = at.damage.match(/^[\dd+\- ]+/)?.[0];
                     if (dmg) send({ type: 'roll', expr: dmg, label: `${at.name} damage`, as, secret: dm && secret });

@@ -57,7 +57,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       {selected && selected !== myToken?.id && charOfToken(state, selected) && (
         <div className="win col" style={{ position: 'absolute', right: 8, top: 8, width: 260, zIndex: 4 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">Look</span><button className="icon-btn" onClick={() => setSelected(null)}>✕</button></div>
-          <CharCard state={state} c={charOfToken(state, selected)!} />
+          <CharCard state={state} c={charOfToken(state, selected)!} readOnly />
         </div>
       )}
 

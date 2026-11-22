@@ -114,7 +114,9 @@ const core: Record<string, Handler> = {
     const r = roll(String(a.expr || ''), ctx.rng, { adv: a.adv });
     if (!r) return `Can't roll "${a.expr}"`;
     const secret = !!a.secret && isDmSide(ctx.actor);
-    const who = a.as || (ctx.actor.role === 'player' ? ctx.state.players[ctx.actor.id]?.name || 'Player' : ctx.actor.role === 'ai' ? 'AI DM' : 'DM');
+    // players always roll as themselves (their PC); only the DM side may roll for others
+    const pl = ctx.actor.role === 'player' ? ctx.state.players[ctx.actor.id] : undefined;
+    const who = pl ? (pl.charId && ctx.state.characters[pl.charId]?.sheet.name) || pl.name : a.as || (ctx.actor.role === 'ai' ? 'AI DM' : 'DM');
     const label = String(a.label || r.expr).slice(0, 80);
     ctx.emit({ type: 'roll', who, label, expr: r.expr, dice: r.dice, total: r.total, secret });
     ctx.log('roll', `${label}: ${r.total} (${r.dice.join(', ')})`, { who, secret });
