@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "verge": {
+      "type": "http",
+      "url": "${VERGE_MCP_URL:-http://localhost:8090/mcp}",
+      "headers": {
+        "Authorization": "Bearer ${VERGE_MCP_TOKEN}"
+      }
+    }
+  }
+}

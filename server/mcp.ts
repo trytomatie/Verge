@@ -1,11 +1,612 @@
-// The AI's remote MCP endpoint (streamable HTTP + bearer token). Placeholder until the tools land.
+// The AI's remote MCP endpoint (streamable HTTP + bearer token). The AI (the user's own Claude Code,
+// Claude app or Codex) runs the table through these tools; every change goes through table.act as
+// { role: 'ai' }, so the engine keeps owning state and dice.
+//
+// Stateless transport: each POST gets a fresh McpServer + transport (no session map to leak or expire);
+// cross-call state (latency metrics) lives in createMcp's closure. Token: `Authorization: Bearer <t>`,
+// or in the path (`/mcp/<t>`) for clients that can't send headers (Claude app custom connectors).
 import type http from 'node:http';
-import type { makeAuth } from './auth.ts';
-import type { Hub } from './events.ts';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { z } from 'zod';
+import type { GameEvent } from '../shared/protocol.ts';
+import type { Hotbar } from '../shared/rules-api.ts';
+import type { Character, GameState, LogEntry, Token } from '../shared/types.ts';
+import type { Hub, HubEvent } from './events.ts';
 import type { Table } from './table.ts';
 
-export function createMcp(_deps: { table: Table; hub: Hub; auth: ReturnType<typeof makeAuth> }) {
-  return async (_req: http.IncomingMessage, res: http.ServerResponse) => {
-    res.writeHead(501, { 'content-type': 'text/plain' }).end('MCP not built yet');
+const AI = { role: 'ai' } as const;
+type Auth = { checkMcp(token: string): boolean };
+type ToolFn = (a: any) => string | Promise<string>;
+interface ToolDef {
+  name: string;
+  description: string;
+  shape: z.ZodRawShape;
+  fn: ToolFn;
+}
+
+// Tools each AI role may use ('codm' and 'full' get everything).
+const NPC_TOOLS = new Set(['look_at_table', 'wait_for_events', 'say', 'talk', 'talk_end', 'roll_dice']);
+const QUIET = new Set(['look_at_table', 'wait_for_events']); // not counted as a reaction
+
+/* ------------------------------------------------------------------------- helpers */
+
+const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 3) + '...' : s);
+const tokensOf = (s: GameState): Token[] => Object.values(s.scenes[s.activeScene]?.tokens || {});
+const charOf = (s: GameState, t?: Token): Character | undefined => (t?.charId ? s.characters[t.charId] : undefined);
+const tokName = (s: GameState, t: Token) => charOf(s, t)?.sheet.name || t.name || t.id;
+const nameById = (s: GameState, id: string) => {
+  const t = s.scenes[s.activeScene]?.tokens[id];
+  return t ? tokName(s, t) : s.characters[id]?.sheet.name || id;
+};
+
+/** Finds one item by id, exact name or unique name prefix (case-insensitive). Returns it or an error. */
+export function pick<T>(items: T[], query: string, id: (x: T) => string, name: (x: T) => string, what: string): T | string {
+  const q = String(query ?? '').trim().toLowerCase();
+  if (!q) return `No ${what} given`;
+  const byId = items.find(x => id(x).toLowerCase() === q);
+  if (byId) return byId;
+  const exact = items.filter(x => name(x).toLowerCase() === q);
+  if (exact.length === 1) return exact[0];
+  const pre = exact.length ? exact : items.filter(x => name(x).toLowerCase().startsWith(q));
+  if (pre.length === 1) return pre[0];
+  if (pre.length > 1) return `"${query}" matches several ${what}s: ${pre.map(name).join(', ')}`;
+  return `No ${what} "${query}" (have: ${items.map(name).join(', ') || 'none'})`;
+}
+
+const fmtLog = (e: LogEntry) => {
+  const sec = e.secret ? ' [secret]' : '';
+  const ai = e.ai ? ' (AI)' : '';
+  if (e.kind === 'say') return `${e.who}${ai}: "${e.text}"`;
+  if (e.kind === 'narr') return `narration${ai}: ${e.text}`;
+  if (e.kind === 'roll') return `${e.who} rolled ${e.text}${sec}`;
+  return `${e.text}${ai}${sec}`;
+};
+
+function fmtEvent(s: GameState, e: GameEvent): string | null {
+  switch (e.type) {
+    case 'say':
+      return `${e.who}: "${e.text}"`;
+    case 'narrate':
+      return `narration: ${e.text}`;
+    case 'roll':
+      return `${e.who} rolled ${e.label}: ${e.total} (${e.dice.join(', ')})${e.secret ? ' [secret]' : ''}`;
+    case 'damage':
+      return e.miss ? `${nameById(s, e.token)}: miss` : `${nameById(s, e.token)} ${e.heal ? 'heals' : 'takes'} ${e.amount}${e.crit ? ' (crit)' : ''}`;
+    case 'ping':
+      return `${e.who} pings (${e.x},${e.y})`;
+    case 'turn':
+      return `Turn: ${e.name}`;
+    default:
+      return null; // walk is summarised separately; anim/fx are visuals only
+  }
+}
+
+// Player actions that already show up as events.
+const ACTION_SEEN = new Set(['move', 'say', 'roll', 'ping', 'narrate']);
+
+/** Hub entries -> short lines; walks collapse to the final square per token. */
+function compact(s: GameState, evs: HubEvent[]): string[] {
+  const out: string[] = [];
+  const lastWalk = new Map<string, number>();
+  for (const h of evs) {
+    if (h.kind === 'event') {
+      const e = h.event as GameEvent;
+      if (e.type === 'walk') {
+        const [x, y] = e.path[e.path.length - 1];
+        const prev = lastWalk.get(e.token);
+        if (prev !== undefined) out[prev] = '';
+        lastWalk.set(e.token, out.length);
+        out.push(`${nameById(s, e.token)} moved to (${x},${y})`);
+      } else {
+        const l = fmtEvent(s, e);
+        if (l) out.push(l);
+      }
+    } else if (h.kind === 'action') {
+      const a = (h.action || {}) as Record<string, unknown>;
+      if (ACTION_SEEN.has(String(a.type))) continue;
+      const { type, ...rest } = a;
+      const args = Object.keys(rest).length ? ' ' + cut(JSON.stringify(rest), 160) : '';
+      out.push(`${h.who || '?'}: ${type}${args}`);
+    } else out.push(cut(`${h.kind}: ${JSON.stringify({ ...h, n: undefined, t: undefined, kind: undefined })}`, 200));
+  }
+  return out.filter(l => l !== '');
+}
+
+/* ------------------------------------------------------------------------ the tools */
+
+export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: Auth }) {
+  // Latency metrics: server time per tool, and "react" = time from wait_for_events handing over
+  // events to the AI's next action (that's the model thinking).
+  const metrics = new Map<string, { n: number; ms: number }>();
+  const own = new Set<number>(); // hub numbers the AI caused itself
+  let eventsAt = 0;
+  const record = (k: string, ms: number) => {
+    const m = metrics.get(k) || { n: 0, ms: 0 };
+    m.n++;
+    m.ms += ms;
+    metrics.set(k, m);
   };
+
+  const st = () => table.state;
+  const findToken = (q: string) => pick(tokensOf(st()), q, t => t.id, t => tokName(st(), t), 'token');
+  /** A character by id, name, or one of its tokens. */
+  const findChar = (q: string): Character | string => {
+    const s = st();
+    const r = pick(Object.values(s.characters), q, c => c.id, c => c.sheet.name, 'character');
+    if (typeof r !== 'string') return r;
+    const t = findToken(q);
+    return typeof t !== 'string' && t.charId && s.characters[t.charId] ? s.characters[t.charId] : r;
+  };
+  const err = (r: unknown): r is string => typeof r === 'string';
+  const SHOW = new Set(['walk', 'damage', 'turn']); // events worth listing in an action's result
+
+  /** Runs one table action as the AI; returns what happened (new log lines, moves, data). */
+  function run(type: string, args: Record<string, unknown> = {}): string {
+    const logN = st().logN;
+    const hubN = hub.last;
+    const r = table.act(AI, { type, ...args });
+    if (!r.ok) {
+      if (r.error?.startsWith('Unknown action')) return `Refused: "${type}" is not available (rules engine not built yet?)`;
+      return `Refused: ${r.error}`;
+    }
+    const caused = hub.since(hubN);
+    for (const h of caused) own.add(h.n);
+    if (own.size > 2000) for (const n of [...own].slice(0, 1000)) own.delete(n);
+    const lines = st().log.filter(e => e.n > logN).map(fmtLog);
+    lines.push(...compact(st(), caused.filter(h => SHOW.has((h.event as GameEvent | undefined)?.type || ''))));
+    const data = r.data === undefined ? '' : cut(JSON.stringify(r.data), 600);
+    return [...lines, data].filter(Boolean).join('\n') || 'ok';
+  }
+
+  /** look_at_table: everything the AI needs at a glance, kept small. */
+  function look(): string {
+    const s = st();
+    const sc = s.scenes[s.activeScene];
+    const L: string[] = [];
+    L.push(`AI role: ${s.settings.aiRole}${s.settings.dmCalcs ? ' | DM-based calcs on' : ''} | creative charges/fight: ${s.settings.creativeCharges}`);
+    if (!sc) L.push('No scene open.');
+    else {
+      L.push(`Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} squares, ${sc.grid.feet} ft each; x right, y down, 0-based`);
+      for (const t of tokensOf(s)) {
+        const c = charOf(s, t);
+        const hp = c ? ` ${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}hp AC${c.sheet.ac}` : '';
+        const side = c ? ` ${c.kind === 'pc' ? 'PC' : c.side}` : ' marker';
+        const cond = c?.conditions.length ? ` [${c.conditions.join(', ')}]` : '';
+        L.push(`- ${tokName(s, t)} (${t.id}) at (${t.x},${t.y})${side}${hp}${cond}${t.hidden ? ' HIDDEN' : ''}`);
+      }
+      if (sc.notes) L.push(`Scene notes: ${cut(sc.notes, 500)}`);
+    }
+    if (s.combat) {
+      const cb = s.combat;
+      const cur = cb.order[cb.turn];
+      L.push(`Combat round ${cb.round}, turn: ${cur ? nameById(s, cur.tokenId) : '?'} | order: ${cb.order.map(o => `${nameById(s, o.tokenId)} ${o.init}`).join(', ')}`);
+      if (cb.tactics) L.push(`Tactics: ${cut(cb.tactics, 200)}`);
+    }
+    const pcs = Object.values(s.characters).filter(c => c.kind === 'pc');
+    if (pcs.length)
+      L.push(
+        'Party: ' +
+          pcs
+            .map(c => {
+              const p = c.player ? s.players[c.player] : undefined;
+              return `${c.sheet.name} (${c.id}, ${c.sheet.cls || 'lvl ' + c.sheet.level}) - ${p ? `${p.name}${p.online ? '' : ' (offline)'}` : 'unclaimed -> you play it'}`;
+            })
+            .join('; '),
+      );
+    const idle = Object.values(s.players).filter(p => !p.charId);
+    if (idle.length) L.push(`Players without a PC: ${idle.map(p => p.name).join(', ')}`);
+    if (s.queue.length) L.push('Queue: ' + s.queue.map(q => `[${q.id}] ${q.kind}${q.from ? ` from ${s.players[q.from]?.name || q.from}` : ''}: ${cut(q.text, 120)}`).join(' | '));
+    if (s.talk) L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open`);
+    if (s.notes) L.push(`DM notes: ${cut(s.notes, 600)}`);
+    const recent = s.log.slice(-8);
+    if (recent.length) L.push('Recent log:', ...recent.map(e => '  ' + fmtLog(e)));
+    const react = metrics.get('react');
+    const slow = [...metrics].filter(([k]) => k !== 'react').map(([k, m]) => [k, Math.round(m.ms / m.n)] as const).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    if (react || slow.length)
+      L.push(`AI speed: ${react ? `reacts in avg ${Math.round(react.ms / react.n)} ms (n=${react.n})` : 'no reactions yet'}${slow.length ? `; slowest tools: ${slow.map(([k, ms]) => `${k} ${ms}ms`).join(', ')}` : ''}`);
+    L.push(`since (for wait_for_events): ${hub.last}:${s.logN}`);
+    return L.join('\n');
+  }
+
+  async function waitEvents(a: { since?: string | number; timeout_s?: number; include_own?: boolean }): Promise<string> {
+    const s0 = st();
+    if (a.since === undefined || a.since === '') {
+      const recent = s0.log.slice(-8).map(e => '  ' + fmtLog(e));
+      return [`since: ${hub.last}:${s0.logN}`, 'First call: nothing waited for. Recent log:', ...recent].join('\n');
+    }
+    const [hs, ls] = String(a.since).split(':');
+    let h = Number(hs) || 0;
+    const l0 = ls === undefined ? s0.logN : Number(ls) || 0;
+    const deadline = Date.now() + Math.max(1, Math.min(50, a.timeout_s ?? 25)) * 1000;
+    const got: HubEvent[] = [];
+    let logs: LogEntry[] = [];
+    // Wait until something not caused by the AI itself arrives (or the time is up).
+    for (;;) {
+      const evs = await hub.wait(h, Math.max(0, deadline - Date.now()));
+      if (evs.length) h = evs[evs.length - 1].n;
+      got.push(...evs.filter(e => a.include_own || !own.has(e.n)));
+      // Rules results that only went to the log (not the AI's own; say/narr/roll come as events).
+      logs = st().log.filter(e => e.n > l0 && !e.ai && (e.kind === 'act' || e.kind === 'sys'));
+      if (got.length || logs.length || Date.now() >= deadline) break;
+    }
+    const lines = [...compact(st(), got), ...logs.map(fmtLog)];
+    if (lines.length) eventsAt = Date.now();
+    return [`since: ${h}:${st().logN}`, ...(lines.length ? lines : ['(nothing happened)'])].join('\n');
+  }
+
+  async function hotbarOf(charId: string): Promise<Hotbar | null> {
+    try {
+      const m = await import(new URL('../shared/hotbar.ts', import.meta.url).href);
+      return typeof m.hotbarOf === 'function' ? (m.hotbarOf(st(), charId) as Hotbar) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  const tokArg = z.string().describe('Token id or name (unique prefix ok)');
+  const charArg = z.string().describe('Character id or name, or its token');
+  /** Resolves a list of token names/ids; the first unknown one is the error. */
+  const tokenIds = (qs: string[] | undefined): string[] | string | undefined => {
+    if (!qs?.length) return undefined;
+    const ids: string[] = [];
+    for (const q of qs) {
+      const t = findToken(q);
+      if (err(t)) return t;
+      ids.push(t.id);
+    }
+    return ids;
+  };
+
+  const tools: ToolDef[] = [
+    {
+      name: 'look_at_table',
+      description: 'Compact table summary: scene + grid, tokens (square, side, HP, conditions), combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, DM notes, recent log, AI role. Start here.',
+      shape: {},
+      fn: look,
+    },
+    {
+      name: 'wait_for_events',
+      description: 'Long-poll what players and the DM do (speech, moves, rolls, hotbar uses, creative actions, talk replies, turns, damage, rules results). Pass the `since` from the previous answer; returns as soon as something happens or after timeout_s. Your own actions are left out. Loop on it between your actions.',
+      shape: {
+        since: z.union([z.string(), z.number()]).optional().describe('Cursor "hub:log" from the last answer or look_at_table; omit on the first call'),
+        timeout_s: z.number().optional().describe('1-50, default 25'),
+        include_own: z.boolean().optional().describe('Also list events your own actions caused'),
+      },
+      fn: waitEvents,
+    },
+    {
+      name: 'say',
+      description: 'Speech bubble: an NPC/monster (or a PC you play) talks. token = who speaks; as = a speaker name without a token. Keep it short (one or two sentences).',
+      shape: { token: tokArg.optional(), as: z.string().optional(), text: z.string() },
+      fn: a => {
+        let token: string | undefined;
+        if (a.token) {
+          const t = findToken(a.token);
+          if (err(t)) return t;
+          token = t.id;
+        }
+        return run('say', { token, as: a.as, text: a.text });
+      },
+    },
+    {
+      name: 'narrate',
+      description: 'Narration for the whole table (banner + log). Big moments only: scene openings, reveals, a boss falling. 1-3 sentences. banner:false = log only.',
+      shape: { text: z.string(), banner: z.boolean().optional() },
+      fn: a => run('narrate', { text: a.text, banner: a.banner }),
+    },
+    {
+      name: 'move_token',
+      description: 'Move a token to square x,y (players see it walk). NPCs, monsters and PCs you play; human PCs only when the story forces it.',
+      shape: { token: tokArg, x: z.number().int(), y: z.number().int() },
+      fn: a => {
+        const t = findToken(a.token);
+        return err(t) ? t : run('move', { token: t.id, x: a.x, y: a.y });
+      },
+    },
+    {
+      name: 'roll_dice',
+      description: 'Roll dice on the server ("1d20+5", "2d6+3"). Shown to everyone unless secret. as = who rolls (shown name). Never invent rolls.',
+      shape: { expr: z.string(), label: z.string().optional(), secret: z.boolean().optional(), as: z.string().optional(), adv: z.number().int().optional().describe('1 advantage, -1 disadvantage') },
+      fn: a => run('roll', a),
+    },
+    {
+      name: 'set_hp',
+      description: 'Set HP (hp) or change it (delta: -5 damage, +4 healing; potions, traps, effects you resolved). Hotbar and monster_turn already apply their own damage.',
+      shape: { token: tokArg.optional(), char: charArg.optional(), hp: z.number().int().optional(), delta: z.number().int().optional(), temp: z.number().int().optional() },
+      fn: a => {
+        const c = findChar(a.char || a.token);
+        if (err(c)) return c;
+        if (a.hp === undefined && a.delta === undefined && a.temp === undefined) return 'Give hp, delta or temp';
+        const r = run('setHp', { char: c.id, hp: a.hp, delta: a.delta, temp: a.temp });
+        const hp = st().characters[c.id]?.sheet.hp;
+        return r.startsWith('Refused') || !hp ? r : `${r === 'ok' ? '' : r + '\n'}${c.sheet.name}: ${hp.cur}/${hp.max} hp`;
+      },
+    },
+    {
+      name: 'place_token',
+      description: 'Put an NPC library entry (copies are numbered, each with own HP) or an existing character (PC) on the map at x,y. hidden = only the DM sees it. See list_npcs.',
+      shape: { libraryId: z.string().optional().describe('Library id or name'), charId: z.string().optional().describe('Character id or name'), x: z.number().int(), y: z.number().int(), hidden: z.boolean().optional() },
+      fn: a => {
+        const s = st();
+        if (a.libraryId) {
+          const tpl = pick(Object.values(s.library), a.libraryId, t => t.id, t => t.sheet.name, 'NPC');
+          return err(tpl) ? tpl : run('placeToken', { libraryId: tpl.id, x: a.x, y: a.y, hidden: a.hidden });
+        }
+        if (!a.charId) return 'Give libraryId or charId';
+        const c = findChar(a.charId);
+        return err(c) ? c : run('placeToken', { charId: c.id, x: a.x, y: a.y, hidden: a.hidden });
+      },
+    },
+    {
+      name: 'remove_token',
+      description: 'Take a token off the map (and out of the initiative order).',
+      shape: { token: tokArg },
+      fn: a => {
+        const t = findToken(a.token);
+        return err(t) ? t : run('removeToken', { token: t.id });
+      },
+    },
+    {
+      name: 'reveal',
+      description: 'Show a hidden token to the players (hidden:true hides it again).',
+      shape: { token: tokArg, hidden: z.boolean().optional() },
+      fn: a => {
+        const t = findToken(a.token);
+        return err(t) ? t : run('updateToken', { token: t.id, hidden: !!a.hidden });
+      },
+    },
+    {
+      name: 'scene',
+      description: 'Switch everyone to another scene (id or name; see list_scenes). Not during a fight.',
+      shape: { id: z.string() },
+      fn: a => {
+        const sc = pick(Object.values(st().scenes), a.id, x => x.id, x => x.name, 'scene');
+        return err(sc) ? sc : run('scene', { id: sc.id });
+      },
+    },
+    {
+      name: 'list_npcs',
+      description: 'NPC library (id, name, side, AC/HP, attacks, voice, secrets) and PCs not on the map.',
+      shape: {},
+      fn: () => {
+        const s = st();
+        const L = Object.values(s.library).map(t => {
+          const sh = t.sheet;
+          const atk = sh.attacks.map(x => `${x.name} +${x.bonus} ${x.damage}`).join(', ');
+          return `- ${sh.name} (${t.id}) ${t.side} AC${sh.ac} HP${sh.hp.max}${atk ? ` | ${atk}` : ''}${t.voice ? ` | voice: ${cut(t.voice, 80)}` : ''}${t.secrets ? ` | secret: ${cut(t.secrets, 120)}` : ''}`;
+        });
+        const on = new Set(tokensOf(s).map(t => t.charId));
+        const off = Object.values(s.characters).filter(c => c.kind === 'pc' && !on.has(c.id));
+        return [`Library (${L.length}):`, ...L, off.length ? `PCs not on the map: ${off.map(c => `${c.sheet.name} (${c.id})`).join(', ')}` : 'All PCs are on the map.'].join('\n');
+      },
+    },
+    {
+      name: 'list_scenes',
+      description: 'Scenes of the campaign (id, name, size, tokens) and which is active.',
+      shape: {},
+      fn: () => {
+        const s = st();
+        return Object.values(s.scenes).map(sc => `- ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows}, ${Object.keys(sc.tokens).length} tokens${sc.id === s.activeScene ? ' ACTIVE' : ''}${sc.notes ? ` | ${cut(sc.notes, 100)}` : ''}`).join('\n') || 'No scenes';
+      },
+    },
+    {
+      name: 'note',
+      description: 'Append a line to the DM notes (campaign, or a scene with scene=id/name): quest flags, what the party learned, a running summary. DM-only.',
+      shape: { text: z.string(), scene: z.string().optional() },
+      fn: a => {
+        const s = st();
+        if (a.scene) {
+          const sc = pick(Object.values(s.scenes), a.scene, x => x.id, x => x.name, 'scene');
+          if (err(sc)) return sc;
+          return run('notes', { scene: sc.id, text: [sc.notes, a.text].filter(Boolean).join('\n') });
+        }
+        return run('notes', { text: [s.notes, a.text].filter(Boolean).join('\n') });
+      },
+    },
+    // ---- combat (server/rules, see shared/rules-api.ts)
+    {
+      name: 'start_combat',
+      description: 'Start a fight: the engine rolls initiative for the listed tokens (default: every visible one) and starts round 1. Then set_tactics once.',
+      shape: { tokens: z.array(tokArg).optional() },
+      fn: a => {
+        const ids = tokenIds(a.tokens);
+        return err(ids) ? ids : run('startCombat', { tokens: ids });
+      },
+    },
+    { name: 'next_turn', description: 'End the current turn and move to the next combatant.', shape: {}, fn: () => run('nextTurn') },
+    { name: 'end_combat', description: 'End the fight (clears initiative and turns).', shape: {}, fn: () => run('endCombat') },
+    {
+      name: 'hotbar',
+      description: "A character's action bar: entries (id, cost, target, range, damage, why disabled), slots, economy. Use before use_action.",
+      shape: { char: charArg },
+      fn: async a => {
+        const c = findChar(a.char);
+        if (err(c)) return c;
+        const hb = await hotbarOf(c.id);
+        if (!hb) return 'Hotbar not available (rules engine not built yet)';
+        const e = hb.entries.map(x => `${x.id}: ${x.name} [${x.cost}, ${x.target}${x.count ? ' x' + x.count : ''}${x.rangeFt ? ` ${x.rangeFt}ft` : ''}${x.hit !== undefined ? ` +${x.hit}` : ''}${x.save ? ` ${x.save.ability} DC${x.save.dc}` : ''}${x.damage ? ` ${x.damage}` : ''}${x.uses ? ` ${x.uses.left}/${x.uses.max}` : ''}]${x.disabled ? ` (no: ${x.disabled})` : ''}`);
+        const sl = hb.slots.map(x => `L${x.level} ${x.left}/${x.max}`).join(' ');
+        const eco = hb.economy ? `action ${hb.economy.action ? 'yes' : 'no'}, bonus ${hb.economy.bonus ? 'yes' : 'no'}, moved ${hb.economy.moved}ft, creative ${hb.economy.creative}` : '';
+        return [`${c.sheet.name}${hb.myTurn ? ' (their turn)' : ''}${hb.down ? ` DOWN saves ${hb.down.ok}/${hb.down.fail}` : ''}`, eco, sl && `Slots: ${sl}`, ...e].filter(Boolean).join('\n');
+      },
+    },
+    {
+      name: 'use_action',
+      description: 'Play a PC you control (unclaimed) or an NPC through its hotbar, like a player: slots, uses and economy count, the engine rolls and applies the result. action = hotbar entry id or name; targets = tokens; at = [x,y] for areas. Move first with move_token. Returns what happened.',
+      shape: { char: charArg, action: z.string(), targets: z.array(tokArg).optional(), at: z.tuple([z.number().int(), z.number().int()]).optional() },
+      fn: async a => {
+        const c = findChar(a.char);
+        if (err(c)) return c;
+        const s = st();
+        if (c.player && s.players[c.player]) return `${c.sheet.name} is played by ${s.players[c.player].name}: never act for them`;
+        let action = a.action;
+        const hb = await hotbarOf(c.id);
+        if (hb) {
+          const e = pick(hb.entries, a.action, x => x.id, x => x.name, 'hotbar entry');
+          if (err(e)) return e;
+          action = e.id;
+        }
+        const targets = tokenIds(a.targets);
+        if (err(targets)) return targets;
+        return run('use', { char: c.id, action, targets, at: a.at });
+      },
+    },
+    {
+      name: 'monster_turn',
+      description: "The engine plays the current (or given) NPC's whole turn from the fight's tactics: moves, attacks, applies damage. Returns what happened; add a short say taunt if it fits, then next_turn if the turn did not advance.",
+      shape: { token: tokArg.optional() },
+      fn: a => {
+        if (!a.token) return run('monsterTurn');
+        const t = findToken(a.token);
+        return err(t) ? t : run('monsterTurn', { token: t.id });
+      },
+    },
+    {
+      name: 'set_tactics',
+      description: 'Monster tactics for this fight, once at the start ("kobolds swarm the weakest, flee at half HP; the shaman stays back and casts"). The engine plays monster turns from it.',
+      shape: { text: z.string() },
+      fn: a => run('tactics', { text: a.text }),
+    },
+    {
+      name: 'rule',
+      description: 'Rule on a queued creative action (queue id from look_at_table/events). allow:false refuses (say why in text). check = {skill or ability, dc} the engine rolls; damage = dice on success. Decide fast; lock the DC before any roll.',
+      shape: {
+        queue: z.string(),
+        allow: z.boolean(),
+        check: z.object({ skill: z.string().optional(), ability: z.string().optional(), dc: z.number().int() }).optional(),
+        damage: z.string().optional(),
+        text: z.string().optional(),
+      },
+      fn: a => run('rule', a),
+    },
+    {
+      name: 'death_save',
+      description: 'Roll a death save for a downed PC you play.',
+      shape: { char: charArg },
+      fn: a => {
+        const c = findChar(a.char);
+        return err(c) ? c : run('deathSave', { char: c.id });
+      },
+    },
+    {
+      name: 'rest',
+      description: 'Short or long rest: slots, feature uses, HP (long) come back. chars default: the whole party.',
+      shape: { kind: z.enum(['short', 'long']), chars: z.array(charArg).optional() },
+      fn: a => {
+        let chars: string[] | undefined;
+        if (a.chars?.length) {
+          chars = [];
+          for (const q of a.chars) {
+            const c = findChar(q);
+            if (err(c)) return c;
+            chars.push(c.id);
+          }
+        }
+        return run('rest', { kind: a.kind, chars });
+      },
+    },
+    // ---- dialogue
+    {
+      name: 'talk',
+      description: 'BG3-style conversation line: the NPC says `line`, the answering PC (`to`, default nearest player) gets 2-4 options (short, different tones; a skill + dc where the outcome is uncertain, DC locked now). The reply comes in wait_for_events; answer with the next talk, close with talk_end.',
+      shape: {
+        npc: z.string().describe('Speaker name'),
+        token: tokArg.optional(),
+        line: z.string(),
+        to: charArg.optional(),
+        options: z.array(z.object({ text: z.string(), skill: z.string().optional(), dc: z.number().int().optional() })).max(5),
+      },
+      fn: a => {
+        let token: string | undefined;
+        let to: string | undefined;
+        if (a.token) {
+          const t = findToken(a.token);
+          if (err(t)) return t;
+          token = t.id;
+        }
+        if (a.to) {
+          const c = findChar(a.to);
+          if (err(c)) return c;
+          to = c.id;
+        }
+        return run('talk', { npc: a.npc, token, line: a.line, to, options: a.options });
+      },
+    },
+    { name: 'talk_end', description: 'Close the conversation panel.', shape: {}, fn: () => run('talkEnd') },
+    {
+      name: 'act',
+      description: 'Escape hatch: run any table action by type with its args (see shared/rules-api.ts), e.g. {type:"setConditions", args:{char, conditions}}. Ids, not names.',
+      shape: { type: z.string(), args: z.record(z.string(), z.unknown()).optional() },
+      fn: a => {
+        const names = table.handlerNames();
+        if (!names.includes(a.type)) return `Unknown action "${a.type}". Available: ${names.join(', ')}`;
+        return run(a.type, a.args || {});
+      },
+    },
+  ];
+
+  /** Wraps a tool with the AI-role gate, metrics and error handling. */
+  async function call(def: ToolDef, args: any): Promise<string> {
+    const role = st().settings.aiRole;
+    if (def.name !== 'look_at_table') {
+      if (role === 'off') return 'AI is switched off by the DM';
+      if (role === 'npcs' && !NPC_TOOLS.has(def.name)) return `AI role is "npcs": only ${[...NPC_TOOLS].join(', ')}`;
+    }
+    if (!QUIET.has(def.name) && eventsAt) {
+      record('react', Date.now() - eventsAt);
+      eventsAt = 0;
+    }
+    const t0 = Date.now();
+    try {
+      return await def.fn(args || {});
+    } catch (e) {
+      console.error(`[mcp] ${def.name} failed:`, e);
+      return `Error in ${def.name}: ${(e as Error).message}`;
+    } finally {
+      if (def.name !== 'wait_for_events') record(def.name, Date.now() - t0);
+    }
+  }
+
+  function makeServer() {
+    const server = new McpServer(
+      { name: 'verge', version: '0.1.0' },
+      { instructions: 'Run the Verge D&D table. Start with look_at_table, then loop on wait_for_events and react. Never act for PCs that humans play.' },
+    );
+    for (const def of tools) {
+      // shortcut: loose typing; the SDK's generic tool types are heavy for 30 tools and zod validates anyway.
+      (server.registerTool as any).call(server, def.name, { description: def.description, inputSchema: def.shape }, async (args: unknown) => ({
+        content: [{ type: 'text', text: await call(def, args) }],
+      }));
+    }
+    return server;
+  }
+
+  function tokenOf(req: http.IncomingMessage) {
+    const h = String(req.headers.authorization || '');
+    if (/^bearer\s+/i.test(h)) return h.replace(/^bearer\s+/i, '').trim();
+    const m = /^\/mcp\/([^/?]+)/.exec(req.url || '');
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  const handler = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+    if (!auth.checkMcp(tokenOf(req))) {
+      res.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' }).end(JSON.stringify({ error: 'Bad or missing token' }));
+      return;
+    }
+    if (req.method !== 'POST') {
+      // Stateless: no standalone SSE stream and no sessions to delete.
+      res.writeHead(405, { allow: 'POST' }).end();
+      return;
+    }
+    const server = makeServer();
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    res.on('close', () => {
+      transport.close();
+      server.close();
+    });
+    await server.connect(transport);
+    await transport.handleRequest(req, res);
+  };
+  return Object.assign(handler, { metrics, tools: tools.map(t => t.name) });
 }
