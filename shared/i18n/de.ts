@@ -379,6 +379,7 @@ export const de: Record<string, string> = {
   'err.noToken': 'Diese Spielfigur gibt es nicht',
   'err.notYourToken': 'Nicht deine Spielfigur',
   'err.offMap': 'Außerhalb der Karte',
+  'err.blocked': 'Da kommst du nicht hin: etwas ist im Weg',
   'err.isDown': '{name} ist am Boden',
   'err.notYourTurn': 'Nicht dein Zug',
   'err.tooFarLeft': 'Zu weit: noch {ft} ft',

@@ -5,6 +5,7 @@ import type { GameState } from '../shared/types.ts';
 import { createTable } from '../server/table.ts';
 import { fixedRng } from '../server/dice.ts';
 import { hotbarOf } from '../shared/hotbar.ts';
+import { segmentClear } from '../shared/collision.ts';
 import { makeState, sheet } from './fixture.ts';
 
 const DM = { role: 'dm' } as const;
@@ -100,6 +101,42 @@ test('out of range: you walk into range first (BG3), using your movement', () =>
   assert.deepEqual([wen.x, wen.y], [4, 1]); // next to the kobold
   assert.equal(table.state.combat!.economy.wen.moved, 15);
   assert.ok(events.some(e => e.type === 'walk' && e.token === 'tw'));
+});
+
+test('out of range behind a wall: you walk around it into range, not through it', () => {
+  const { table, q, place, fight, events } = setup(s => (s.scenes.s1.walls = ['3,0', '3,1']));
+  const k = place('kob', 4, 1);
+  fight(15, 10, 5);
+  q.push(15, 4);
+  const r = table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
+  assert.equal(r.ok, true, r.error ?? '');
+  const wen = table.state.scenes.s1.tokens.tw;
+  assert.deepEqual([wen.x, wen.y], [3, 2]); // round the end of the wall, diagonal to the kobold
+  assert.equal(table.state.combat!.economy.wen.moved, 10);
+  const walk = events.find(e => e.type === 'walk' && e.token === 'tw') as { path: [number, number][] };
+  assert.deepEqual(walk.path, [[1, 1], [2, 2], [3, 2]]);
+});
+
+test('monster turn: walks around walls, never through them', () => {
+  const walls = [0, 1, 2, 3, 4, 5, 6].map(y => `5,${y}`); // the way round is y=7
+  const { table, place, fight, events } = setup(s => {
+    s.scenes.s1.walls = walls;
+    s.library.kob.sheet.attacks = [{ name: 'Claw', bonus: 4, damage: '1d4+2 slashing' }]; // no throwing over the wall
+  });
+  const k = place('kob', 8, 1);
+  fight(1, 1, 20);
+  const r = table.act(DM, { type: 'monsterTurn' }).data as { attack?: unknown; dashed?: boolean };
+  assert.equal(r.attack, undefined); // too far round the wall to attack this turn
+  const walk = events.find(e => e.type === 'walk' && e.token === k.token) as { path: [number, number][] };
+  const sc = table.state.scenes.s1;
+  for (let i = 1; i < walk.path.length; i++) {
+    const [a, b] = [walk.path[i - 1], walk.path[i]];
+    assert.ok(segmentClear(sc, { x: a[0], y: a[1] }, { x: b[0], y: b[1] }), `${a} -> ${b}`);
+  }
+  assert.equal(r.dashed, true);
+  assert.ok(walk.path.some(([x, y]) => x === 5 && y === 7)); // through the gap
+  assert.equal(walk.path.length - 1, 12); // a 12-square Dash
+  assert.equal(table.state.combat!.economy[k.char].moved, 60);
 });
 
 test('Sneak Attack: an ally next to the target, once a turn', () => {

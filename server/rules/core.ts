@@ -5,6 +5,7 @@ import type { Ability, Character, Economy, GameState, Id, Token } from '../../sh
 import { turnInfo } from '../../shared/hotbar.ts';
 import { acOf, saveBonus, statsOf } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
+import { findPath, isBlocked, pathFeet, segmentClear, type Sq } from '../../shared/collision.ts';
 import { roll, type RollResult } from '../dice.ts';
 import { markDown, newId, sayMs, scene, tokenOfChar, type Ctx, type Handler } from '../table.ts';
 
@@ -262,22 +263,30 @@ export function inArea(s: GameState, shape: string, sizeFt: number, origin: 'sel
   return false;
 }
 
-/** Can a token of this size stand at x, y? On the map, not on a living creature. */
+/** Can a token of this size stand at x, y? On the map, not on a wall or a living creature. */
 export function freeAt(s: GameState, x: number, y: number, size: number, self?: Id) {
-  const g = scene(s).grid;
-  if (x < 0 || y < 0 || x + size > g.cols || y + size > g.rows) return false;
+  if (isBlocked(scene(s), x, y, size)) return false;
   return !bodies(s).some(({ t, c }) => t.id !== self && !has(c, 'dead') && x < t.x + t.size && t.x < x + size && y < t.y + t.size && t.y < y + size);
 }
 
-/** Moves a token (walking animation) and counts the feet against the turn's movement. */
-export function walk(ctx: Ctx, t: Token, x: number, y: number, count = true) {
+/** The way from a token to (x, y): a straight line when nothing is in the way, else the shortest path
+ *  around the walls; null if there is none. */
+export function route(s: GameState, t: Token, x: number, y: number): Sq[] | null {
+  const sc = scene(s);
+  return segmentClear(sc, t, { x, y }, t.size) ? [[t.x, t.y], [x, y]] : findPath(sc, t, { x, y }, t.size);
+}
+
+/** Moves a token (walking animation) along `path` (default: straight) and counts the feet against the
+ *  turn's movement. */
+export function walk(ctx: Ctx, t: Token, x: number, y: number, count = true, path: Sq[] = [[t.x, t.y], [x, y]]) {
   if (x === t.x && y === t.y) return;
   const s = ctx.state;
   const c = t.charId ? s.characters[t.charId] : undefined;
   const eco = c && s.combat?.economy[c.id];
-  if (eco && count) eco.moved += Math.max(Math.abs(x - t.x), Math.abs(y - t.y)) * ftPer(s);
-  ctx.emit({ type: 'walk', token: t.id, path: [[t.x, t.y], [x, y]] });
-  t.facing = Math.abs(x - t.x) >= Math.abs(y - t.y) ? (x > t.x ? 'right' : 'left') : y > t.y ? 'down' : 'up';
+  if (eco && count) eco.moved += pathFeet(path, ftPer(s));
+  ctx.emit({ type: 'walk', token: t.id, path });
+  const [lx, ly] = path.at(-2)!;
+  t.facing = Math.abs(x - lx) >= Math.abs(y - ly) ? (x > lx ? 'right' : 'left') : y > ly ? 'down' : 'up';
   t.x = x;
   t.y = y;
 }

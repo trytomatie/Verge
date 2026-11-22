@@ -172,6 +172,7 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
     if (!sc) L.push('No scene open.');
     else {
       L.push(`Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} squares, ${sc.grid.feet} ft each; x right, y down, 0-based`);
+      L.push(sc.walls?.length ? `Walls: ${sc.walls.length} blocked squares (set_walls edits them)` : 'Walls: none yet (set_walls marks blocked squares)');
       for (const t of tokensOf(s)) {
         const c = charOf(s, t);
         const hp = c ? ` ${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}hp AC${c.sheet.ac}` : '';
@@ -406,6 +407,30 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
           return run('notes', { scene: sc.id, text: [sc.notes, a.text].filter(Boolean).join('\n') });
         }
         return run('notes', { text: [s.notes, a.text].filter(Boolean).join('\n') });
+      },
+    },
+    {
+      name: 'set_walls',
+      description: 'Mark blocked squares (walls, pillars, deep water) on a scene (default: the active one) so tokens path around them and never walk through. Squares as "x,y" or rectangles {x,y,w,h}. set replaces all walls, then add, then remove. After generating or opening a map, wall off what the picture shows.',
+      shape: (() => {
+        const sq = z.array(z.union([z.string(), z.object({ x: z.number().int(), y: z.number().int(), w: z.number().int().optional(), h: z.number().int().optional() })]));
+        return { scene: z.string().optional(), set: sq.optional(), add: sq.optional(), remove: sq.optional() };
+      })(),
+      fn: a => {
+        let id: string | undefined;
+        if (a.scene) {
+          const sc = pick(Object.values(st().scenes), a.scene, x => x.id, x => x.name, 'scene');
+          if (err(sc)) return sc;
+          id = sc.id;
+        }
+        type Sq = string | { x: number; y: number; w?: number; h?: number };
+        const expand = (l?: Sq[]) => l?.flatMap(q => {
+          if (typeof q === 'string') return [q];
+          const out: string[] = [];
+          for (let j = 0; j < Math.min(200, q.h ?? 1); j++) for (let i = 0; i < Math.min(200, q.w ?? 1); i++) out.push(`${q.x + i},${q.y + j}`);
+          return out;
+        });
+        return run('walls', { scene: id, set: expand(a.set), add: expand(a.add), remove: expand(a.remove) });
       },
     },
     // ---- combat (server/rules, see shared/rules-api.ts)

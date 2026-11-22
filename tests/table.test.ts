@@ -143,3 +143,51 @@ test('free (WASD) moves: positions between squares, true distance in feet agains
   assert.ok(Math.abs(table.state.combat!.economy.wen.moved - 21.21) < 0.05);
   assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 6, y: 4, free: true }).ok, false); // 5 ft more: too far
 });
+
+// a wall down column 3 from y=0 to y=5; the way round is through y=6..7
+const WALL = ['3,0', '3,1', '3,2', '3,3', '3,4', '3,5'];
+
+test('walls: clicks walk around them (full path, counted in feet); sealed or walled targets are refused', () => {
+  const { table, events } = setup();
+  table.act(P1, { type: 'claim', char: 'wen' });
+  table.state.scenes.s1.walls = [...WALL];
+  const s = table.state;
+  s.combat = { round: 1, turn: 0, order: [{ tokenId: 'tw', init: 15 }], economy: { wen: { action: true, bonus: true, reaction: true, moved: 0, creative: 2 } } };
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 5, y: 1 }).errorKey, 'err.tooFarLeft'); // 60 ft round the wall
+  table.state.combat = null;
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 5, y: 1 }).ok, true);
+  const walk = events.at(-1) as { type: 'walk'; path: [number, number][] };
+  assert.equal(walk.type, 'walk');
+  assert.deepEqual([walk.path[0], walk.path.at(-1)], [[1, 1], [5, 1]]);
+  assert.ok(walk.path.length > 2 && walk.path.every(([x, y]) => !WALL.includes(`${x},${y}`)));
+  assert.ok(walk.path.some(([, y]) => y >= 6));
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 3, y: 2 }).errorKey, 'err.blocked');
+  table.state.scenes.s1.walls!.push('3,6', '3,7');
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 1, y: 1 }).errorKey, 'err.blocked');
+  assert.deepEqual([table.state.scenes.s1.tokens.tw.x, table.state.scenes.s1.tokens.tw.y], [5, 1]);
+  assert.equal(table.act(DM, { type: 'move', token: 'tw', x: 1, y: 1 }).ok, true); // the DM may still drag it anywhere
+});
+
+test('walls: a free (WASD) move into a wall is refused, sliding along it is fine', () => {
+  const { table } = setup();
+  table.act(P1, { type: 'claim', char: 'wen' });
+  table.state.scenes.s1.walls = [...WALL];
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 1.9, y: 1, free: true }).ok, true);
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 2.3, y: 1, free: true }).errorKey, 'err.blocked');
+  assert.equal(table.state.scenes.s1.tokens.tw.x, 1.9);
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 1.9, y: 1.4, free: true }).ok, true);
+});
+
+test('walls action: DM side only, set/add/remove, junk rolls back', () => {
+  const { table } = setup();
+  assert.equal(table.act(P1, { type: 'walls', add: ['3,3'] }).errorKey, 'err.notAllowed');
+  assert.equal(table.act(DM, { type: 'walls', set: WALL, add: ['5, 5'], remove: ['3,0'] }).ok, true);
+  assert.equal(table.state.scenes.s1.walls!.length, 6);
+  assert.ok(table.state.scenes.s1.walls!.includes('5,5') && !table.state.scenes.s1.walls!.includes('3,0'));
+  const before = JSON.stringify(table.state);
+  assert.equal(table.act({ role: 'ai' }, { type: 'walls', add: ['4,4', '99,1'] }).ok, false);
+  assert.equal(table.act(DM, { type: 'walls', scene: 'nope', add: ['4,4'] }).ok, false);
+  assert.equal(JSON.stringify(table.state), before);
+  assert.equal(table.act({ role: 'ai' }, { type: 'walls', set: [] }).ok, true);
+  assert.equal(table.state.scenes.s1.walls, undefined);
+});

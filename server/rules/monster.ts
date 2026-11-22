@@ -6,9 +6,10 @@ import type { Attack, Character, Id, Token } from '../../shared/types.ts';
 import { weaponsOf } from '../../shared/hotbar.ts';
 import { avgDice, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
-import { charOfToken, isDmSide, tokenOf, type Ctx, type Handler } from '../table.ts';
+import { reachable } from '../../shared/collision.ts';
+import { charOfToken, isDmSide, scene, tokenOf, type Ctx, type Handler } from '../table.ts';
 import { advance, weaponAttack } from './combat.ts';
-import { bark, bodies, freeAt, ftPer, gap, has, hostile, isOut, name, walk } from './core.ts';
+import { bark, bodies, freeAt, ftPer, gap, has, hostile, isOut, name, route, walk } from './core.ts';
 
 type Pos = { x: number; y: number; size: number };
 
@@ -41,17 +42,16 @@ function bestAttack(ctx: Ctx, c: Character, attacks: Attack[], from: Pos, foe: T
   return best;
 }
 
-/** Squares the token can reach with `budget` squares of movement (no walls in our maps yet). */
-function squares(ctx: Ctx, t: Token, budget: number): Pos[] {
-  const out: Pos[] = [];
-  for (let dy = -budget; dy <= budget; dy++)
-    for (let dx = -budget; dx <= budget; dx++) {
-      const x = t.x + dx, y = t.y + dy;
-      if ((dx || dy) && !freeAt(ctx.state, x, y, t.size, t.id)) continue;
-      out.push({ x, y, size: t.size });
-    }
-  return out;
+/** Squares the token can walk to (around walls) with `budget` squares of movement and stand on. */
+function squares(ctx: Ctx, t: Token, budget: number): (Pos & { steps: number })[] {
+  const s = ctx.state;
+  return [{ x: t.x, y: t.y, size: t.size, steps: 0 }, ...reachable(scene(s), t, t.size, budget * ftPer(s))
+    .filter(p => (p.x !== t.x || p.y !== t.y) && freeAt(s, p.x, p.y, t.size, t.id))
+    .map(p => ({ x: p.x, y: p.y, size: t.size, steps: p.steps }))];
 }
+
+/** Walks there on the straight line, or around the walls when one is in the way. */
+const walkTo = (ctx: Ctx, t: Token, p: Pos) => walk(ctx, t, p.x, p.y, true, route(ctx.state, t, p.x, p.y) ?? undefined);
 
 export const monsterHandlers: Record<string, Handler> = {
   monsterTurn(ctx, a: { token?: Id; next?: boolean }) {
@@ -88,7 +88,7 @@ export const monsterHandlers: Record<string, Handler> = {
     if (tac.flee && (tac.flee.pct !== undefined ? hp.cur <= (hp.max * tac.flee.pct) / 100 : hp.cur <= tac.flee.hp!)) {
       const far = (p: Pos) => Math.min(...foeToks.map(f => gap(s, p, f)));
       const to = squares(ctx, tok, budget * 2).sort((p, q) => far(q) - far(p))[0];
-      walk(ctx, tok, to.x, to.y);
+      walkTo(ctx, tok, to);
       if (eco) eco.action = false;
       ctx.log('act', msg('log.flees', { name: name(c) }));
       return finish({ ...out, fled: true, at: [tok.x, tok.y] });
@@ -107,7 +107,7 @@ export const monsterHandlers: Record<string, Handler> = {
       for (const p of squares(ctx, tok, b)) {
         const atk = bestAttack(ctx, c, attacks, p, target.t, foeToks);
         // a straight line wins ties between squares that cost the same
-        const travel = Math.max(Math.abs(p.x - tok.x), Math.abs(p.y - tok.y)) + Math.hypot(p.x - tok.x, p.y - tok.y) / 1000;
+        const travel = p.steps + Math.hypot(p.x - tok.x, p.y - tok.y) / 1000;
         const adjacent = foeToks.some(f => gap(s, p, f) <= step);
         const score = !atk ? 1000 + gap(s, p, target.t) * 10 + travel
           : ranged ? (atk.melee ? 300 : 0) + (adjacent ? 100 : 0) - atk.value + travel
@@ -124,7 +124,7 @@ export const monsterHandlers: Record<string, Handler> = {
       dashed = true;
     }
     if (pick.p.x !== tok.x || pick.p.y !== tok.y) out.at = [pick.p.x, pick.p.y];
-    walk(ctx, tok, pick.p.x, pick.p.y);
+    walkTo(ctx, tok, pick.p);
     if (dashed) {
       if (eco) eco.action = false;
       ctx.log('act', msg('log.dashesTo', { name: name(c), target: name(target.c) }));

@@ -5,7 +5,8 @@ import type { Attack, Character, Id, Token } from '../../shared/types.ts';
 import { buildEntries, FEATURES, slotFor, turnBlock, turnInfo, used, usesLeft, weaponsOf } from '../../shared/hotbar.ts';
 import { SPELLS, cantripScale, checkBonus, skillKey, skillLabel, splitDmg, statsOf, title, weaponInfo, scaleDice } from '../../shared/spells.ts';
 import { msg, nest } from '../../shared/i18n/index.ts';
-import { charOfToken, controls, isDmSide, markDown, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
+import { charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
+import { pathFeet, reachable, segmentClear } from '../../shared/collision.ts';
 import {
   addCond, attackRoll, bodies, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, heal, hostile, inArea, isFightCond, isOut,
   name, natOf, rollEv, saveRoll, setDead, settle, signed, skillMsg, stamp, walk, applyHit, type Hit,
@@ -74,8 +75,9 @@ const tooFar = (ctx: Ctx, me: Token, t: Token, ft: number, what: string) => {
 };
 const nameOfTok = (ctx: Ctx, t: Token) => charOfToken(ctx.state, t.id)?.sheet.name || t.name || '?';
 
-/** BG3-style: a target out of range makes you walk straight toward it until it is in range, within the
- *  movement you have left (in a fight; out of one, up to twice your speed). Refuses if that's not enough;
+/** BG3-style: a target out of range makes you walk straight toward it (around walls on the shortest square
+ *  path) until it is in range, within the movement you have left (in a fight; out of one, up to twice your
+ *  speed). Refuses if that's not enough;
  *  the table rolls the walk back with the refusal. */
 function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number): Result {
   const s = ctx.state;
@@ -93,10 +95,23 @@ function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number):
     p.y = Math.round((me.y + (dy / len) * k) * 100) / 100;
     if (gap(s, p, t) <= rangeFt) break;
   }
-  if (gap(s, p, t) > rangeFt) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: Math.floor(budget) });
-  const { x, y } = p;
-  if (eco) eco.moved += Math.hypot(x - me.x, y - me.y) * fp;
-  walk(ctx, me, x, y, false);
+  if (gap(s, p, t) <= rangeFt && segmentClear(scene(s), me, p, me.size)) {
+    const { x, y } = p;
+    if (eco) eco.moved += Math.hypot(x - me.x, y - me.y) * fp;
+    walk(ctx, me, x, y, false);
+    return;
+  }
+  // a wall in the way (or the grid's diagonals reach further): the shortest square path into range
+  const to = reachable(scene(s), me, me.size, budget)
+    .filter(q => gap(s, { ...q, size: me.size }, t) <= rangeFt)
+    .sort((a, b) => a.steps - b.steps)[0];
+  if (!to) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: Math.floor(budget) });
+  const path = to.path();
+  if (path[0][0] !== me.x || path[0][1] !== me.y) path.unshift([me.x, me.y]);
+  const feet = pathFeet(path, fp);
+  if (feet > budget + 0.01) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: Math.floor(budget) });
+  if (eco) eco.moved += feet;
+  walk(ctx, me, to.x, to.y, false, path);
 }
 
 /** A weapon attack (players' bar and monsters alike): reach, range, long range, then the roll. */

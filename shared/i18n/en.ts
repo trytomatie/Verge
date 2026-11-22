@@ -379,6 +379,7 @@ export const en: Record<string, string> = {
   'err.noToken': 'No such token',
   'err.notYourToken': 'Not your token',
   'err.offMap': 'Off the map',
+  'err.blocked': "Can't get there: something is in the way",
   'err.isDown': '{name} is down',
   'err.notYourTurn': 'Not your turn',
   'err.tooFarLeft': 'Too far: {ft} ft left',

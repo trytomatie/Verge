@@ -5,6 +5,7 @@ import type { Actor, Character, GameState, Id, LogEntry, Token } from '../shared
 import { cryptoRng, roll, type Rng } from './dice.ts';
 import { rulesHandlers } from './rules/index.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
+import { findPath, pathFeet, segmentClear } from '../shared/collision.ts';
 
 export interface Ctx {
   state: GameState;
@@ -78,7 +79,16 @@ const core: Record<string, Handler> = {
     if (!(x >= 0 && y >= 0 && x + t.size <= g.cols && y + t.size <= g.rows)) return refuse('err.offMap');
     if (x === t.x && y === t.y) return;
     if (ch && (ch.conditions.includes('down') || ch.conditions.includes('dead')) && !isDmSide(ctx.actor)) return refuse('err.isDown', { name: ch.sheet.name });
-    const dist = a.free ? Math.hypot(x - t.x, y - t.y) * (g.feet || 5) : feet(s, t.x, t.y, x, y);
+    // walls: WASD slides in a straight line and stops at one (the client tries another key); clicks walk
+    // around them on the shortest path. The DM may still drag a token anywhere.
+    const sc = scene(s), from = { x: t.x, y: t.y };
+    let path: [number, number][] = [[t.x, t.y], [x, y]];
+    if (!segmentClear(sc, from, { x, y }, t.size)) {
+      const p = a.free ? null : findPath(sc, from, { x, y }, t.size);
+      if (p) path = p;
+      else if (ctx.actor.role !== 'dm') return refuse('err.blocked');
+    }
+    const dist = a.free ? Math.hypot(x - t.x, y - t.y) * (g.feet || 5) : pathFeet(path, g.feet || 5);
     // In combat players move on their own turn, within their speed (the rules may add Dash etc.).
     if (s.combat && ch && ctx.actor.role === 'player') {
       if (turnChar(s)?.id !== ch.id) return refuse('err.notYourTurn');
@@ -87,8 +97,9 @@ const core: Record<string, Handler> = {
       if (eco && eco.moved + dist > speed + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, Math.floor(speed - eco.moved)) });
       if (eco) eco.moved += dist;
     }
-    const facing = Math.abs(x - t.x) >= Math.abs(y - t.y) ? (x > t.x ? 'right' : 'left') : y > t.y ? 'down' : 'up';
-    ctx.emit({ type: 'walk', token: t.id, path: [[t.x, t.y], [x, y]] });
+    const [lx, ly] = path.at(-2)!; // face the way the last step goes
+    const facing = Math.abs(x - lx) >= Math.abs(y - ly) ? (x > lx ? 'right' : 'left') : y > ly ? 'down' : 'up';
+    ctx.emit({ type: 'walk', token: t.id, path });
     Object.assign(t, { x, y, facing });
   },
 
@@ -258,6 +269,31 @@ const core: Record<string, Handler> = {
       if (!ctx.state.scenes[a.scene]) return 'No such scene';
       ctx.state.scenes[a.scene].notes = String(a.text);
     } else ctx.state.notes = String(a.text);
+  },
+
+  /** Blocked squares of a scene (the active one by default): `set` replaces them, then `add`, then `remove`. */
+  walls(ctx, a: { scene?: Id; add?: string[]; remove?: string[]; set?: string[] }) {
+    if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
+    const sc = a.scene ? ctx.state.scenes[a.scene] : scene(ctx.state);
+    if (!sc) return 'No such scene';
+    const norm = (list: unknown) => {
+      if (list === undefined) return [];
+      if (!Array.isArray(list)) return null;
+      const out: string[] = [];
+      for (const k of list) {
+        const m = /^\s*(-?\d+)\s*,\s*(-?\d+)\s*$/.exec(String(k));
+        if (!m || +m[1] < 0 || +m[2] < 0 || +m[1] >= sc.grid.cols || +m[2] >= sc.grid.rows) return null;
+        out.push(`${+m[1]},${+m[2]}`);
+      }
+      return out;
+    };
+    const set = norm(a.set), add = norm(a.add), remove = norm(a.remove);
+    if (!set || !add || !remove) return `Squares are "x,y" inside the ${sc.grid.cols}x${sc.grid.rows} grid`;
+    const walls = new Set(a.set !== undefined ? set : sc.walls || []);
+    for (const k of add) walls.add(k);
+    for (const k of remove) walls.delete(k);
+    sc.walls = walls.size ? [...walls] : undefined;
+    return { data: { walls: walls.size } };
   },
 };
 

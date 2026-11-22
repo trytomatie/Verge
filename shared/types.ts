@@ -83,6 +83,9 @@ export interface Scene {
   grid: { size: number; offsetX: number; offsetY: number; feet: number; cols: number; rows: number };
   tokens: Record<Id, Token>;
   fog?: { revealed: string[] }; // revealed squares "x,y"; undefined = no fog
+  // Blocked squares "x,y" (walls, pillars, deep water): tokens can't stand on or walk through them; every
+  // other square is walkable. Part of the map, so players see them too. Rules: shared/collision.ts.
+  walls?: string[];
   notes?: string; // DM-only
 }
 

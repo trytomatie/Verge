@@ -161,3 +161,17 @@ test('connect page: prompt and steps', () => {
   assert.ok(steps.some(s => s.copy?.includes('claude mcp add --transport http verge https://x.example/mcp --header "Authorization: Bearer abc"')));
   assert.ok(steps.some(s => s.copy?.includes('[mcp_servers.verge]')));
 });
+
+test('set_walls: squares and rectangles, look_at_table counts them, junk refused', async () => {
+  table.act(DM, { type: 'settings', patch: { aiRole: 'full' } });
+  assert.match(await call('look_at_table'), /Walls: none yet/);
+  await call('set_walls', { add: ['0,7', { x: 7, y: 2, w: 2, h: 3 }] });
+  assert.equal(table.state.scenes.s1.walls!.length, 7);
+  assert.ok(table.state.scenes.s1.walls!.includes('8,4'));
+  assert.match(await call('look_at_table'), /Walls: 7 blocked squares/);
+  assert.match(await call('set_walls', { scene: 'Cellar', remove: ['0,7'] }), /"walls":6/);
+  assert.match(await call('set_walls', { add: ['50,50'] }), /inside the 10x8 grid/);
+  assert.equal(table.state.scenes.s1.walls!.length, 6);
+  await call('set_walls', { set: [] });
+  assert.equal(table.state.scenes.s1.walls, undefined);
+});
