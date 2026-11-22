@@ -40,6 +40,7 @@ export const COMMON: { id: string; name: string; target: HotbarEntry['target']; 
   { id: 'hide', name: 'Hide', target: 'self' },
   { id: 'help', name: 'Help', target: 'token', ally: true },
   { id: 'shove', name: 'Shove', target: 'token' },
+  { id: 'talk', name: 'Talk', target: 'token' }, // a free action: address one creature (the AI DM answers)
 ];
 
 /** Weapons from the sheet (spells listed as attacks are left out), plus an unarmed strike. */
@@ -151,7 +152,7 @@ export function buildEntries(c: Character): HotbarEntry[] {
     if (SPELLS[k].lvl && !slotFor(c, SPELLS[k].lvl)) Object.assign(e, block(msg('err.noSlot')));
     out.push(e);
   }
-  for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : {}) });
+  for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
   for (const f of featuresOf(c)) {
     const e: HotbarEntry = { id: `feat:${f.id}`, name: f.name, nameMsg: msg(`hb.${f.id}`), kind: 'feature', cost: f.cost, target: f.target, ally: f.ally, ...text(f.text(st.level)) };
     if (f.target === 'token') e.rangeFt = 5;

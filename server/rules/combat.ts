@@ -311,6 +311,13 @@ function saves(ctx: Ctx, c: Character, nm: string, sp: (typeof SPELLS)[string], 
 function common(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[]): Result {
   const s = ctx.state, who = name(c);
   switch (id) {
+    case 'talk': {
+      const t = targets[0];
+      if (!t || t.id === me.id) return refuse('err.pickTarget');
+      const to = nameOfTok(ctx, t);
+      ctx.log('act', msg('log.talksTo', { target: to }), { who });
+      return { data: { talkTo: t.id, name: to } };
+    }
     case 'dash':
     case 'dodge':
     case 'disengage':

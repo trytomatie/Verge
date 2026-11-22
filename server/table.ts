@@ -103,7 +103,7 @@ const core: Record<string, Handler> = {
     Object.assign(t, { x, y, facing });
   },
 
-  say(ctx, a: { text: string; token?: Id; as?: string }) {
+  say(ctx, a: { text: string; token?: Id; as?: string; to?: Id }) {
     const text = String(a.text || '').trim().slice(0, 500);
     if (!text) return refuse('err.nothingToSay');
     const s = ctx.state;
@@ -113,7 +113,9 @@ const core: Record<string, Handler> = {
       const mine = Object.values(s.characters).find(c => c.player === pid);
       token = mine && tokenOfChar(s, mine.id)?.id;
     }
-    const who = a.as || (token ? nameOf(s, token) : ctx.actor.role === 'player' ? s.players[ctx.actor.id]?.name || 'Player' : 'DM');
+    let who = a.as || (token ? nameOf(s, token) : ctx.actor.role === 'player' ? s.players[ctx.actor.id]?.name || 'Player' : 'DM');
+    // spoken to someone (the Talk action): "Wen → Snikkle", so the AI DM knows who should answer
+    if (a.to && tokenOf(s, a.to)) who = `${who} → ${nameOf(s, a.to)}`;
     ctx.emit({ type: 'say', token, who, text, ms: sayMs(text) });
     ctx.log('say', text, { who });
   },
