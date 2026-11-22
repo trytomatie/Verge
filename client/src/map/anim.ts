@@ -93,8 +93,9 @@ export function fxFrame(name: string, n: number, t: number) {
 
 /* ---- walking ---- */
 
-/** Duration of a walk: `perSq` ms per square, at most `cap` ms; 0 = no animation. */
-export function walkDur(path: Sq[], perSq: number, cap = 300) {
+/** Duration of a walk: `perSq` ms per square, at most `cap` ms; 0 = no animation. A real walking pace: the
+ *  user found a 0.3 s cap far too fast (tokens looked like they teleported). */
+export function walkDur(path: Sq[], perSq: number, cap = 2500) {
   if (!(perSq > 0) || path.length < 2) return 0;
   let len = 0;
   for (let i = 1; i < path.length; i++) len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);

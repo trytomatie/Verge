@@ -8,7 +8,7 @@
   "creativeCharges": 2,
   "aiRole": "off",
   "dmCalcs": false,
-  "animMs": 150
+  "animMs": 280
  },
  "activeScene": "hobbs-rat-cellar",
  "scenes": {

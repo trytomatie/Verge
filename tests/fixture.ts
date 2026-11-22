@@ -28,7 +28,7 @@ export function makeState(): GameState {
   return {
     v: 1,
     campaign: { id: 'test', name: 'Test' },
-    settings: { creativeCharges: 2, aiRole: 'off', dmCalcs: false, animMs: 150 },
+    settings: { creativeCharges: 2, aiRole: 'off', dmCalcs: false, animMs: 280 },
     activeScene: 's1',
     scenes: {
       s1: {

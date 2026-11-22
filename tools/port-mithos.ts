@@ -265,7 +265,7 @@ const notes = `Story so far (from the Mithos handouts, oldest first):\n\n${hando
 const state: GameState = {
   v: 1,
   campaign: { id: 'guild-of-last-resort', name: 'Guild of Last Resort' },
-  settings: { creativeCharges: 2, aiRole: 'off', dmCalcs: false, animMs: 150 },
+  settings: { creativeCharges: 2, aiRole: 'off', dmCalcs: false, animMs: 280 },
   activeScene,
   scenes,
   characters,

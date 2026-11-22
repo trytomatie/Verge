@@ -39,7 +39,8 @@ test('effects: one-shots stop on the last frame, loops wrap', () => {
 });
 
 test('walking: capped duration and position along the path', () => {
-  assert.equal(walkDur([[0, 0], [4, 0]], 150), 300);
+  assert.equal(walkDur([[0, 0], [4, 0]], 280), 1120);
+  assert.equal(walkDur([[0, 0], [20, 0]], 280), 2500); // long paths are capped
   assert.equal(walkDur([[0, 0], [1, 0]], 150), 150);
   assert.equal(walkDur([[0, 0], [1, 0]], 0), 0);
   const p = along([[0, 0], [2, 0], [2, 2]], 0.75, 'down');
