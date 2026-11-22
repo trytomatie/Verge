@@ -17,11 +17,17 @@ Working rules:
   NPC stats, secret rolls) to a player. Add a test when you add a field that may be secret.
 - TypeScript runs natively in Node 24 (type stripping): only erasable syntax (no enums, namespaces or
   constructor parameter properties) and imports with the `.ts` extension.
+- Localization from the start: every text a player or the DM sees goes through translation keys
+  (`shared/i18n`, `t(key, params)`), never a hard-coded English string in a component. Server messages
+  shown to people (log lines, refusals) carry a key + params (with English as a fallback) so each client
+  renders its own language. Campaign content (names, notes, what the DM types) is not translated; the AI
+  gets English.
 - Write code with file tools, not shell heredocs or Python (backslashes get mangled on Windows).
 - Never commit `verge.config.json` (passwords, tokens) or `saves/`.
 - Keep `README.md` (the manual) and `HANDOFF.md` (current state, not a diary) in sync with features.
 - Small commits, one change each, the why in the message.
 - Art (sprites, UI frames, icons): the ChatGPT pixel-art pipeline in
-  `C:\Users\Chris\RiderProjects\ClaudeVsDemonKing\share\pixel-art-pipeline\README.md`. Style: SNES-era
-  UI in the spirit of Seiken Densetsu 3, all drawn by us; nothing copied from that game.
+  `C:\Users\Chris\RiderProjects\ClaudeVsDemonKing\share\pixel-art-pipeline\README.md`. UI style: being
+  re-decided (the user wants it more modern, not SNES; mockups made in ChatGPT, the user picks). The pixel
+  sprites and maps on the table stay.
 - Porting reference: `C:\Users\Chris\RiderProjects\MithosPlayerBridge` (the Mithos patcher; stays as it is).
