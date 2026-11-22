@@ -1,0 +1,334 @@
+// The table: applies actions to the game state and reports changes and events.
+// Every change goes through act(): clients, the DM and the AI (MCP) all use the same handlers.
+import type { Action, GameEvent } from '../shared/protocol.ts';
+import type { Actor, Character, GameState, Id, LogEntry, Token } from '../shared/types.ts';
+import { cryptoRng, roll, type Rng } from './dice.ts';
+import { rulesHandlers } from './rules/index.ts';
+
+export interface Ctx {
+  state: GameState;
+  actor: Actor;
+  rng: Rng;
+  emit(e: GameEvent): void;
+  log(kind: LogEntry['kind'], text: string, extra?: Partial<LogEntry>): LogEntry;
+}
+
+/** A handler returns nothing (ok), an error message, or { data } to hand back to the caller. */
+export type Result = void | string | { data: unknown };
+export type Handler = (ctx: Ctx, a: any) => Result;
+
+const LOG_KEEP = 300;
+const UNDO_KEEP = 40;
+// Frequent, harmless actions don't get an undo step each.
+const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo']);
+
+/* ------------------------------------------------------------ helpers (used by rules too) */
+
+export const isDmSide = (a: Actor) => a.role === 'dm' || a.role === 'ai';
+export const scene = (s: GameState) => s.scenes[s.activeScene];
+export const tokenOf = (s: GameState, id: Id): Token | undefined => scene(s)?.tokens[id];
+export const charOfToken = (s: GameState, id: Id): Character | undefined => {
+  const t = tokenOf(s, id);
+  return t?.charId ? s.characters[t.charId] : undefined;
+};
+export const tokenOfChar = (s: GameState, charId: Id): Token | undefined =>
+  Object.values(scene(s)?.tokens || {}).find(t => t.charId === charId);
+export const nameOf = (s: GameState, tokenId: Id) => charOfToken(s, tokenId)?.sheet.name || tokenOf(s, tokenId)?.name || '?';
+/** Distance in feet between squares (5e default: diagonals cost the same as straight moves). */
+export const feet = (s: GameState, ax: number, ay: number, bx: number, by: number) =>
+  Math.max(Math.abs(ax - bx), Math.abs(ay - by)) * (scene(s)?.grid.feet || 5);
+
+/** May this actor control this character? DM and AI: always; players: their own PC. */
+export function controls(ctx: Ctx, charId: Id | undefined) {
+  if (isDmSide(ctx.actor)) return true;
+  if (!charId || ctx.actor.role !== 'player') return false;
+  return ctx.state.characters[charId]?.player === ctx.actor.id;
+}
+
+/** The character the current combat turn belongs to. */
+export function turnChar(s: GameState): Character | undefined {
+  const c = s.combat?.order[s.combat.turn];
+  return c ? charOfToken(s, c.tokenId) : undefined;
+}
+
+/** Speech bubble time, same as the Mithos kit: 6.5 to 20 s by length. */
+export const sayMs = (text: string) => Math.max(6500, Math.min(20000, 2500 + text.length * 70));
+
+let idN = 0;
+export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(idN++).toString(36)}`;
+
+/* ------------------------------------------------------------------- core handlers */
+
+const core: Record<string, Handler> = {
+  move(ctx, a: { token: Id; x: number; y: number }) {
+    const s = ctx.state;
+    const t = tokenOf(s, a.token);
+    if (!t) return 'No such token';
+    const ch = t.charId ? s.characters[t.charId] : undefined;
+    if (!controls(ctx, t.charId)) return 'Not your token';
+    const g = scene(s).grid;
+    const x = Math.round(a.x), y = Math.round(a.y);
+    if (!(x >= 0 && y >= 0 && x + t.size <= g.cols && y + t.size <= g.rows)) return 'Off the map';
+    if (x === t.x && y === t.y) return;
+    if (ch && (ch.conditions.includes('down') || ch.conditions.includes('dead')) && !isDmSide(ctx.actor)) return `${ch.sheet.name} is down`;
+    const dist = feet(s, t.x, t.y, x, y);
+    // In combat players move on their own turn, within their speed (the rules may add Dash etc.).
+    if (s.combat && ch && ctx.actor.role === 'player') {
+      if (turnChar(s)?.id !== ch.id) return 'Not your turn';
+      const eco = s.combat.economy[ch.id];
+      const speed = ch.sheet.speed * (ch.conditions.includes('dashing') ? 2 : 1);
+      if (eco && eco.moved + dist > speed) return `Too far: ${speed - eco.moved} ft left`;
+      if (eco) eco.moved += dist;
+    }
+    const facing = Math.abs(x - t.x) >= Math.abs(y - t.y) ? (x > t.x ? 'right' : 'left') : y > t.y ? 'down' : 'up';
+    ctx.emit({ type: 'walk', token: t.id, path: [[t.x, t.y], [x, y]] });
+    Object.assign(t, { x, y, facing });
+  },
+
+  say(ctx, a: { text: string; token?: Id; as?: string }) {
+    const text = String(a.text || '').trim().slice(0, 500);
+    if (!text) return 'Nothing to say';
+    const s = ctx.state;
+    let token = a.token;
+    if (ctx.actor.role === 'player') {
+      const pid = ctx.actor.id;
+      const mine = Object.values(s.characters).find(c => c.player === pid);
+      token = mine && tokenOfChar(s, mine.id)?.id;
+    }
+    const who = a.as || (token ? nameOf(s, token) : ctx.actor.role === 'player' ? s.players[ctx.actor.id]?.name || 'Player' : 'DM');
+    ctx.emit({ type: 'say', token, who, text, ms: sayMs(text) });
+    ctx.log('say', text, { who });
+  },
+
+  narrate(ctx, a: { text: string; banner?: boolean }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM narrates';
+    const text = String(a.text || '').trim();
+    if (!text) return 'Nothing to narrate';
+    const banner = a.banner !== false;
+    if (banner) ctx.state.narration = { text, n: (ctx.state.narration?.n || 0) + 1 };
+    ctx.emit({ type: 'narrate', text, banner });
+    ctx.log('narr', text);
+  },
+
+  roll(ctx, a: { expr: string; label?: string; secret?: boolean; adv?: number; as?: string }) {
+    const r = roll(String(a.expr || ''), ctx.rng, { adv: a.adv });
+    if (!r) return `Can't roll "${a.expr}"`;
+    const secret = !!a.secret && isDmSide(ctx.actor);
+    const who = a.as || (ctx.actor.role === 'player' ? ctx.state.players[ctx.actor.id]?.name || 'Player' : ctx.actor.role === 'ai' ? 'AI DM' : 'DM');
+    const label = String(a.label || r.expr).slice(0, 80);
+    ctx.emit({ type: 'roll', who, label, expr: r.expr, dice: r.dice, total: r.total, secret });
+    ctx.log('roll', `${label}: ${r.total} (${r.dice.join(', ')})`, { who, secret });
+    return { data: r };
+  },
+
+  ping(ctx, a: { x: number; y: number }) {
+    const who = ctx.actor.role === 'player' ? ctx.state.players[ctx.actor.id]?.name || 'Player' : 'DM';
+    ctx.emit({ type: 'ping', x: Number(a.x), y: Number(a.y), who });
+  },
+
+  setHp(ctx, a: { char: Id; hp?: number; delta?: number; temp?: number }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM sets HP';
+    const c = ctx.state.characters[a.char];
+    if (!c) return 'No such character';
+    const hp = c.sheet.hp;
+    const next = a.hp ?? hp.cur + Number(a.delta || 0);
+    const before = hp.cur;
+    hp.cur = Math.max(0, Math.min(hp.max, Math.round(next)));
+    if (a.temp !== undefined) hp.temp = Math.max(0, a.temp);
+    const tok = tokenOfChar(ctx.state, c.id);
+    if (tok && hp.cur !== before) ctx.emit({ type: 'damage', token: tok.id, amount: Math.abs(hp.cur - before), heal: hp.cur > before });
+    markDown(ctx, c);
+  },
+
+  claim(ctx, a: { char: Id }) {
+    if (ctx.actor.role !== 'player') return 'Only players claim characters';
+    const c = ctx.state.characters[a.char];
+    if (!c || c.kind !== 'pc') return 'No such character';
+    if (c.player && c.player !== ctx.actor.id) return `${c.sheet.name} is taken`;
+    for (const o of Object.values(ctx.state.characters)) if (o.player === ctx.actor.id) delete o.player;
+    c.player = ctx.actor.id;
+    ctx.state.players[ctx.actor.id].charId = c.id;
+    ctx.log('sys', `${ctx.state.players[ctx.actor.id].name} plays ${c.sheet.name}`);
+  },
+
+  assign(ctx, a: { player: Id; char?: Id }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM assigns characters';
+    const p = ctx.state.players[a.player];
+    if (!p) return 'No such player';
+    for (const o of Object.values(ctx.state.characters)) if (o.player === p.id) delete o.player;
+    p.charId = a.char;
+    if (a.char && ctx.state.characters[a.char]) ctx.state.characters[a.char].player = p.id;
+  },
+
+  placeToken(ctx, a: { charId?: Id; libraryId?: Id; name?: string; x: number; y: number; hidden?: boolean; size?: number }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM places tokens';
+    const s = ctx.state;
+    let charId = a.charId;
+    if (a.libraryId) {
+      const tpl = s.library[a.libraryId];
+      if (!tpl) return 'No such NPC';
+      const same = Object.values(s.characters).filter(c => c.libraryId === tpl.id).length;
+      charId = newId('c');
+      const sheet = structuredClone(tpl.sheet);
+      if (same) sheet.name = `${tpl.sheet.name} ${same + 1}`;
+      s.characters[charId] = { id: charId, kind: 'npc', side: tpl.side, sheet, libraryId: tpl.id, conditions: [] };
+    } else if (charId && !s.characters[charId]) return 'No such character';
+    if (charId) {
+      const old = tokenOfChar(s, charId);
+      if (old) delete scene(s).tokens[old.id];
+    }
+    const id = newId('t');
+    scene(s).tokens[id] = { id, charId, name: a.name, x: Math.round(a.x), y: Math.round(a.y), size: a.size || 1, hidden: a.hidden };
+    return { data: { token: id, char: charId } };
+  },
+
+  removeToken(ctx, a: { token: Id }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM removes tokens';
+    const s = ctx.state;
+    if (!tokenOf(s, a.token)) return 'No such token';
+    delete scene(s).tokens[a.token];
+    if (s.combat) {
+      const cur = s.combat.order[s.combat.turn]?.tokenId;
+      s.combat.order = s.combat.order.filter(c => c.tokenId !== a.token);
+      const i = s.combat.order.findIndex(c => c.tokenId === cur);
+      s.combat.turn = i >= 0 ? i : Math.min(s.combat.turn, Math.max(0, s.combat.order.length - 1));
+    }
+  },
+
+  updateToken(ctx, a: { token: Id; hidden?: boolean; size?: number; name?: string }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM edits tokens';
+    const t = tokenOf(ctx.state, a.token);
+    if (!t) return 'No such token';
+    if (a.hidden !== undefined) t.hidden = !!a.hidden;
+    if (a.size) t.size = Math.max(1, Math.min(6, Math.round(a.size)));
+    if (a.name !== undefined) t.name = String(a.name);
+  },
+
+  scene(ctx, a: { id: Id }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM switches scenes';
+    if (!ctx.state.scenes[a.id]) return 'No such scene';
+    if (ctx.state.combat) return 'End the fight first';
+    ctx.state.activeScene = a.id;
+    ctx.log('sys', `Scene: ${ctx.state.scenes[a.id].name}`);
+  },
+
+  setSheet(ctx, a: { char: Id; patch: Record<string, unknown> }) {
+    const c = ctx.state.characters[a.char];
+    if (!c) return 'No such character';
+    // Players may edit their own notes and inventory; everything else is the DM's.
+    const own = ['notes', 'inventory', 'gold'];
+    if (!isDmSide(ctx.actor) && !(controls(ctx, c.id) && Object.keys(a.patch).every(k => own.includes(k)))) return 'Not allowed';
+    for (const [k, v] of Object.entries(a.patch)) if (k !== 'hp') (c.sheet as any)[k] = v;
+  },
+
+  setConditions(ctx, a: { char: Id; conditions: string[] }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM sets conditions';
+    const c = ctx.state.characters[a.char];
+    if (!c) return 'No such character';
+    c.conditions = a.conditions.map(String);
+  },
+
+  settings(ctx, a: { patch: Partial<GameState['settings']> }) {
+    if (ctx.actor.role !== 'dm') return 'Only the DM changes settings';
+    Object.assign(ctx.state.settings, a.patch);
+  },
+
+  queueDone(ctx, a: { id: Id }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM clears the queue';
+    ctx.state.queue = ctx.state.queue.filter(q => q.id !== a.id);
+  },
+
+  notes(ctx, a: { scene?: Id; text: string }) {
+    if (!isDmSide(ctx.actor)) return 'DM only';
+    if (a.scene) {
+      if (!ctx.state.scenes[a.scene]) return 'No such scene';
+      ctx.state.scenes[a.scene].notes = String(a.text);
+    } else ctx.state.notes = String(a.text);
+  },
+};
+
+/** 0 HP: PCs go down (death saves), NPCs die. Healing clears it. */
+export function markDown(ctx: Ctx, c: Character) {
+  const was = c.conditions.includes('down') || c.conditions.includes('dead');
+  c.conditions = c.conditions.filter(x => x !== 'down' && x !== 'dead');
+  if (c.sheet.hp.cur <= 0) {
+    c.conditions.push(c.kind === 'pc' ? 'down' : 'dead');
+    if (!was) ctx.log('act', `${c.sheet.name} ${c.kind === 'pc' ? 'goes down' : 'dies'}`);
+  } else if (was) {
+    c.deathSaves = undefined;
+    ctx.log('act', `${c.sheet.name} is back up`);
+  }
+}
+
+/* ----------------------------------------------------------------------- the table */
+
+export interface TableOpts {
+  rng?: Rng;
+  onChange?: (s: GameState) => void;
+  onEvent?: (e: GameEvent) => void;
+}
+
+export function createTable(initial: GameState, opts: TableOpts = {}) {
+  let state = initial;
+  const undoStack: string[] = [];
+  const handlers: Record<string, Handler> = { ...core, ...rulesHandlers };
+
+  function makeCtx(actor: Actor): Ctx {
+    return {
+      get state() {
+        return state;
+      },
+      actor,
+      rng: opts.rng || cryptoRng,
+      emit: e => opts.onEvent?.(e),
+      log(kind, text, extra = {}) {
+        const e: LogEntry = { n: ++state.logN, t: Date.now(), kind, text, ...extra };
+        if (actor.role === 'ai') e.ai = true;
+        state.log.push(e);
+        if (state.log.length > LOG_KEEP) state.log.splice(0, state.log.length - LOG_KEEP);
+        return e;
+      },
+    };
+  }
+
+  function act(actor: Actor, action: Action): { ok: boolean; error?: string; data?: unknown } {
+    if (action.type === 'undo') {
+      if (actor.role !== 'dm') return { ok: false, error: 'Only the DM can undo' };
+      const prev = undoStack.pop();
+      if (!prev) return { ok: false, error: 'Nothing to undo' };
+      state = JSON.parse(prev);
+      opts.onChange?.(state);
+      return { ok: true };
+    }
+    const h = Object.hasOwn(handlers, action.type) ? handlers[action.type] : undefined;
+    if (!h) return { ok: false, error: `Unknown action "${action.type}"` };
+    const before = JSON.stringify(state);
+    let r: Result;
+    try {
+      r = h(makeCtx(actor), action);
+    } catch (err) {
+      state = JSON.parse(before); // a crash mid-action must not leave half a change
+      console.error(`[table] ${action.type} failed:`, err);
+      return { ok: false, error: `Internal error in ${action.type}` };
+    }
+    if (typeof r === 'string') {
+      state = JSON.parse(before); // refused actions change nothing
+      return { ok: false, error: r };
+    }
+    if (!NO_UNDO.has(action.type)) {
+      undoStack.push(before);
+      if (undoStack.length > UNDO_KEEP) undoStack.shift();
+    }
+    opts.onChange?.(state);
+    return { ok: true, data: r && typeof r === 'object' ? r.data : undefined };
+  }
+
+  return {
+    get state() {
+      return state;
+    },
+    act,
+    handlerNames: () => Object.keys(handlers),
+  };
+}
+export type Table = ReturnType<typeof createTable>;

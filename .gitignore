@@ -1,0 +1,7 @@
+node_modules/
+dist/
+saves/
+verge.config.json
+cloudflared.exe
+*.log
+.claude/settings.local.json

@@ -1,0 +1,66 @@
+// What each client may see. The DM gets everything; players get the active scene without hidden
+// tokens or fogged NPCs, no DM notes, no NPC stat details (only a rough HP bar), no secret rolls.
+import type { GameState, Id, Sheet } from '../shared/types.ts';
+import type { Who } from './auth.ts';
+
+const fogged = (s: GameState, x: number, y: number) => {
+  const fog = s.scenes[s.activeScene]?.fog;
+  return !!fog && !fog.revealed.includes(`${x},${y}`);
+};
+
+/** NPC sheet as players see it: name and looks, HP as a percentage, nothing else. */
+function publicSheet(sh: Sheet): Sheet {
+  return {
+    name: sh.name,
+    portrait: sh.portrait,
+    sprite: sh.sprite,
+    level: 0,
+    abilities: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    ac: 0,
+    speed: 0,
+    initBonus: 0,
+    hp: { cur: sh.hp.max ? Math.ceil((100 * sh.hp.cur) / sh.hp.max) : 0, max: 100, temp: 0 },
+    saves: {},
+    saveProf: [],
+    skills: {},
+    attacks: [],
+    spells: [],
+    features: [],
+    inventory: [],
+    gold: 0,
+  };
+}
+
+export function viewFor(s: GameState, who: Who): GameState {
+  if (who.role === 'dm') return s;
+  const sc = s.scenes[s.activeScene];
+  const tokens = Object.fromEntries(
+    Object.entries(sc?.tokens || {}).filter(([, t]) => {
+      if (t.hidden) return false;
+      const c = t.charId ? s.characters[t.charId] : undefined;
+      return c?.kind === 'pc' || !fogged(s, t.x, t.y);
+    }),
+  );
+  const visibleChars = new Set(Object.values(tokens).map(t => t.charId).filter(Boolean) as Id[]);
+  const characters = Object.fromEntries(
+    Object.values(s.characters)
+      .filter(c => c.kind === 'pc' || visibleChars.has(c.id))
+      .map(c => [c.id, c.kind === 'pc' ? c : { ...c, sheet: publicSheet(c.sheet), resources: undefined }]),
+  );
+  return {
+    ...s,
+    scenes: sc ? { [sc.id]: { ...sc, tokens, notes: undefined } } : {},
+    characters,
+    library: {},
+    log: s.log.filter(e => !e.secret),
+    queue: s.queue.filter(q => q.from === who.id),
+    combat: s.combat && {
+      ...s.combat,
+      tactics: undefined,
+      order: s.combat.order.filter(c => tokens[c.tokenId]),
+      // index into the filtered order; -1 while a hidden creature has its turn
+      turn: s.combat.order.filter(c => tokens[c.tokenId]).findIndex(c => c.tokenId === s.combat!.order[s.combat!.turn]?.tokenId),
+    },
+    notes: undefined,
+  };
+}

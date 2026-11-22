@@ -1,0 +1,31 @@
+// WebSocket messages between the server and clients. JSON, one object per message.
+import type { GameState, Id } from './types.ts';
+
+/** An action a client (or the AI through MCP) asks the server to do. `type` picks the handler
+ *  (server/table.ts + server/rules); the rest are its arguments. */
+export interface Action {
+  type: string;
+  [k: string]: unknown;
+}
+
+/** One-off things that happened, for animations and sounds. State changes come separately as state. */
+export type GameEvent =
+  | { type: 'walk'; token: Id; path: [number, number][] }
+  | { type: 'say'; token?: Id; who: string; text: string; ms: number }
+  | { type: 'narrate'; text: string; banner: boolean }
+  | { type: 'roll'; who: string; label: string; expr: string; dice: number[]; total: number; secret?: boolean }
+  | { type: 'anim'; token: Id; anim: string; target?: Id; at?: [number, number] }
+  | { type: 'damage'; token: Id; amount: number; heal?: boolean; crit?: boolean; miss?: boolean }
+  | { type: 'fx'; fx: string; from?: Id; to?: Id; at?: [number, number] }
+  | { type: 'ping'; x: number; y: number; who: string }
+  | { type: 'turn'; token: Id; name: string };
+
+export type ClientMsg =
+  | { t: 'act'; id?: number; a: Action }
+  | { t: 'ping' };
+
+export type ServerMsg =
+  | { t: 'hello'; you: { role: 'dm' | 'player'; id?: Id; name?: string } }
+  | { t: 'state'; s: GameState }
+  | { t: 'ev'; e: GameEvent }
+  | { t: 'res'; id: number; ok: boolean; error?: string; data?: unknown };

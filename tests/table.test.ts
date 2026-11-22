@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { GameEvent } from '../shared/protocol.ts';
+import { fixedRng, roll } from '../server/dice.ts';
+import { createTable } from '../server/table.ts';
+import { viewFor } from '../server/view.ts';
+import { makeState } from './fixture.ts';
+
+const DM = { role: 'dm' } as const;
+const P1 = { role: 'player', id: 'p1' } as const;
+
+function setup() {
+  const events: GameEvent[] = [];
+  let changes = 0;
+  const table = createTable(makeState(), { rng: fixedRng([4, 17, 3]), onEvent: e => events.push(e), onChange: () => changes++ });
+  return { table, events, changes: () => changes };
+}
+
+test('dice: expressions, advantage, crits, junk', () => {
+  assert.deepEqual(roll('2d6+3', fixedRng([2, 5]))?.total, 10);
+  assert.equal(roll('d20-1', fixedRng([12]))?.total, 11);
+  const adv = roll('1d20+5', fixedRng([4, 17]), { adv: 1 })!;
+  assert.deepEqual([adv.dice, adv.kept, adv.total], [[4, 17], 17, 22]);
+  assert.equal(roll('1d20', fixedRng([4, 17]), { adv: -1 })?.total, 4);
+  assert.equal(roll('1d6+2', fixedRng([3, 4]), { crit: true })?.total, 9);
+  assert.equal(roll('rm -rf'), null);
+  assert.equal(roll('1000d6'), null);
+});
+
+test('players move only their own token, within the map', () => {
+  const { table, events } = setup();
+  table.act(DM, { type: 'claim', char: 'wen' }); // DM can't claim
+  assert.equal(table.act(P1, { type: 'claim', char: 'wen' }).ok, true);
+  assert.equal(table.state.characters.wen.player, 'p1');
+  assert.equal(table.act(P1, { type: 'move', token: 'tz', x: 3, y: 3 }).error, 'Not your token');
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 99, y: 0 }).error, 'Off the map');
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 3, y: 2 }).ok, true);
+  assert.deepEqual([table.state.scenes.s1.tokens.tw.x, table.state.scenes.s1.tokens.tw.facing], [3, 'right']);
+  assert.deepEqual(events.at(-1), { type: 'walk', token: 'tw', path: [[1, 1], [3, 2]] });
+});
+
+test('refused actions change nothing; unknown actions are refused', () => {
+  const { table, changes } = setup();
+  const before = JSON.stringify(table.state);
+  assert.equal(table.act(P1, { type: 'narrate', text: 'hi' }).ok, false);
+  assert.equal(table.act(P1, { type: '__proto__' }).ok, false);
+  assert.equal(table.act(DM, { type: 'nope' }).error, 'Unknown action "nope"');
+  assert.equal(JSON.stringify(table.state), before);
+  assert.equal(changes(), 0);
+});
+
+test('placing library NPCs makes numbered copies with their own HP; undo restores', () => {
+  const { table } = setup();
+  const a = table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 5, y: 5 }).data as { char: string; token: string };
+  const b = table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 6, y: 5 }).data as { char: string };
+  assert.equal(table.state.characters[b.char].sheet.name, 'Kobold 2');
+  table.act(DM, { type: 'setHp', char: a.char, delta: -5 });
+  assert.equal(table.state.characters[a.char].sheet.hp.cur, 0);
+  assert.ok(table.state.characters[a.char].conditions.includes('dead'));
+  assert.equal(table.state.characters[b.char].sheet.hp.cur, 5);
+  assert.equal(table.act(P1, { type: 'undo' }).ok, false);
+  table.act(DM, { type: 'undo' });
+  assert.equal(table.state.characters[a.char].sheet.hp.cur, 5);
+});
+
+test('rolls: crypto-free with a fixed rng, secret only for the DM side, logged', () => {
+  const { table, events } = setup();
+  const r = table.act(DM, { type: 'roll', expr: '1d20+2', label: 'Perception', secret: true });
+  assert.equal((r.data as { total: number }).total, 6);
+  assert.equal(table.state.log.at(-1)?.secret, true);
+  assert.equal(events.at(-1)?.type === 'roll' && events.at(-1)?.type, 'roll');
+  table.act(P1, { type: 'roll', expr: '1d20', secret: true });
+  assert.equal(table.state.log.at(-1)?.secret, false);
+});
+
+test('player view hides DM things', () => {
+  const { table } = setup();
+  table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 5, y: 5 });
+  table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 6, y: 5, hidden: true });
+  table.act(DM, { type: 'roll', expr: '1d20', secret: true });
+  table.act(DM, { type: 'notes', text: 'the baker did it' });
+  const v = viewFor(table.state, { role: 'player', id: 'p1' });
+  assert.equal(Object.keys(v.scenes).length, 1);
+  assert.equal(Object.keys(v.scenes.s1.tokens).length, 3); // 2 PCs + the visible kobold
+  assert.deepEqual(v.library, {});
+  assert.equal(v.notes, undefined);
+  assert.equal(v.log.some(e => e.secret), false);
+  const kob = Object.values(v.characters).find(c => c.kind === 'npc')!;
+  assert.deepEqual([kob.sheet.ac, kob.sheet.attacks.length, kob.sheet.hp.max], [0, 0, 100]);
+  // the DM still sees everything
+  assert.equal(Object.keys(viewFor(table.state, { role: 'dm' }).scenes).length, 2);
+});
