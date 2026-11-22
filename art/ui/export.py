@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 EXPORT = r'C:\Users\Chris\RiderProjects\ClaudeVsDemonKing\share\backpack-ui\source\scripts\ui_export.py'
 OUTLINE = '#1d1622'
-KEEP = ('pip_reaction',)  # purple by design
+KEEP = ('pip_reaction', 'icon_magic_missile', 'icon_sleep')  # purple by design
 
 
 def spill(hexc):
@@ -40,7 +40,9 @@ for f in sorted(os.listdir(os.path.join(HERE, 'modules'))):
             h, w = len(rows), len(rows[0])
             edge = lambda y, x: any(not (0 <= y + dy < h and 0 <= x + dx < w) or rows[y + dy][x + dx] == '.'
                                     for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-            rows = [''.join(out_key if ch in bad and edge(y, x) else ch for x, ch in enumerate(r)) for y, r in enumerate(rows)]
+            # icons have their own outline, so their edge spill (incl. stray template box lines) just goes away
+            to = '.' if name.startswith('icon_') else out_key
+            rows = [''.join(to if ch in bad and edge(y, x) else ch for x, ch in enumerate(r)) for y, r in enumerate(rows)]
         return f'    {name}: {json.dumps(rows)},'
     s = re.sub(r'^\s{4}(\w+): (\[.*\])\s*,?$', fix, s, flags=re.M)
     p = os.path.join(tmp, f)

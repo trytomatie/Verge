@@ -97,6 +97,54 @@
    "w": 39,
    "h": 35
   },
+  "icon_fire_bolt": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_magic_missile": {
+   "w": 31,
+   "h": 32
+  },
+  "icon_burning_hands": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_cure_wounds": {
+   "w": 28,
+   "h": 38
+  },
+  "icon_healing_word": {
+   "w": 37,
+   "h": 36
+  },
+  "icon_bless": {
+   "w": 36,
+   "h": 36
+  },
+  "icon_sacred_flame": {
+   "w": 32,
+   "h": 38
+  },
+  "icon_guidance": {
+   "w": 29,
+   "h": 38
+  },
+  "icon_shield_spell": {
+   "w": 40,
+   "h": 33
+  },
+  "icon_sleep": {
+   "w": 36,
+   "h": 31
+  },
+  "icon_thunderwave": {
+   "w": 33,
+   "h": 34
+  },
+  "icon_mage_hand": {
+   "w": 29,
+   "h": 32
+  },
   "panel_main": {
    "w": 46,
    "h": 39,
