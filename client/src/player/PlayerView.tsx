@@ -130,9 +130,9 @@ function ActionBar({ state, mine, aim, onPick, onCancel }: { state: GameState; m
         <div className="col grow" style={{ gap: 6 }}>
           {eco && (
             <div className="row wrap" style={{ gap: 6 }}>
-              <span className={`pip ${eco.action ? '' : 'off'}`} style={{ background: 'var(--ok)' }}>{t('pl.action')}</span>
-              <span className={`pip ${eco.bonus ? '' : 'off'}`} style={{ background: 'var(--warn)' }}>{t('pl.bonus')}</span>
-              <span className={`pip ${eco.reaction ? '' : 'off'}`} style={{ background: '#7a5ad8' }}>{t('pl.reaction')}</span>
+              <img className="gem" src={`/assets/ui/1x/pip_action${eco.action ? '' : '_off'}.png`} alt={t('pl.action')} title={t('pl.action')} />
+              <img className="gem" src={`/assets/ui/1x/pip_bonus${eco.bonus ? '' : '_off'}.png`} alt={t('pl.bonus')} title={t('pl.bonus')} />
+              <img className="gem" src={`/assets/ui/1x/pip_reaction${eco.reaction ? '' : '_off'}.png`} alt={t('pl.reaction')} title={t('pl.reaction')} />
               <span className="dim">{t('pl.ftLeft', { ft: Math.max(0, s.speed * (mine.conditions.includes('dashing') ? 2 : 1) - eco.moved) })}</span>
               {hb.slots.map(sl => <span key={sl.level} className="dim">{t('pl.slotLevel', { level: sl.level })} {'◆'.repeat(sl.left)}{'◇'.repeat(Math.max(0, sl.max - sl.left))}</span>)}
               {!hb.myTurn && <span className="dim">{t('pl.notYourTurn')}</span>}
@@ -149,7 +149,7 @@ function ActionBar({ state, mine, aim, onPick, onCancel }: { state: GameState; m
                   if (e.disabled) return;
                   aim === e.id ? onCancel() : onPick(e);
                 }}>
-                <img src={iconFor(e)} alt="" draggable={false} />
+                {(ic => <img src={ic.src} className={ic.big ? 'big' : ''} alt="" draggable={false} />)(iconFor(e))}
                 {i < 9 && <span className="k">{i + 1}</span>}
                 {e.uses && <span className="n">{e.uses.left}</span>}
               </button>

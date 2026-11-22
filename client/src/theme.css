@@ -139,14 +139,16 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
   padding: 0 6px; gap: 10px; cursor: pointer; color: var(--ink);
 }
 .statusbar b { font-weight: normal; color: var(--ink); }
-.icongrid { display: grid; grid-template-rows: repeat(3, calc(18 * var(--s))); grid-auto-flow: column; grid-auto-columns: calc(18 * var(--s)); gap: calc(2 * var(--s)); }
+.icongrid { display: grid; grid-template-rows: repeat(3, calc(24 * var(--s))); grid-auto-flow: column; grid-auto-columns: calc(24 * var(--s)); gap: calc(2 * var(--s)); }
 .islot {
-  position: relative; width: calc(18 * var(--s)); height: calc(18 * var(--s)); padding: 0; cursor: pointer; display: grid; place-items: center;
+  position: relative; width: calc(24 * var(--s)); height: calc(24 * var(--s)); padding: 0; cursor: pointer; display: grid; place-items: center;
   border-style: solid; border-width: calc(4 * var(--s));
   border-image: url('/assets/ui/1x/slot.png') 4 fill / calc(4 * var(--s)) stretch;
   image-rendering: pixelated; background: none;
 }
 .islot img { width: calc(12 * var(--s)); height: calc(12 * var(--s)); image-rendering: pixelated; pointer-events: none; }
+.islot img.big { width: 40px; height: 40px; position: absolute; left: -4px; top: -4px; } /* our 40 px icons at 1:1, centred over the 32 px inside */
+.gem { width: calc(10 * var(--s)); height: auto; image-rendering: pixelated; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .25)); }
 .islot:hover { border-image-source: url('/assets/ui/1x/slot_hover.png'); filter: drop-shadow(0 0 4px rgba(242, 192, 88, .7)); z-index: 1; }
 .islot.on { border-image-source: url('/assets/ui/1x/slot_selected.png'); filter: drop-shadow(0 0 6px rgba(242, 192, 88, .9)); z-index: 1; }
 .islot.off { border-image-source: url('/assets/ui/1x/slot_disabled.png'); cursor: default; }

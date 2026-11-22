@@ -1,22 +1,31 @@
-// Picks a pixel icon (assets/icons, 24x24) for a hotbar entry: weapons by the icon keywords, actions,
-// spells and features by a small table. shortcut: borrowed item icons stand in for actions and spells
-// until we draw proper ones with the art pipeline.
-import index from '../../assets/icons/index.json';
+// Picks the pixel icon for a hotbar entry. Our own icons (art/ui -> assets/ui/1x/icon_<id>.png, 40x40) come
+// first; anything not drawn yet falls back to the borrowed 24 px item icons (assets/icons).
+import items from '../../assets/icons/index.json';
+import ui from '../../assets/ui/elements.json';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
 
-const BY: Record<string, string> = {
-  dash: 'boots', dodge: 'shield', disengage: 'rope', hide: 'cloak', help: 'gloves', shove: 'gloves', grapple: 'rope',
-  'unarmed strike': 'gloves', 'sneak attack': 'dagger', rage: 'greataxe', 'second wind': 'healing_potion', 'action surge': 'boots',
-  fire: 'torch', burning: 'torch', flame: 'candle', missile: 'wand', ray: 'wand', cure: 'healing_potion', heal: 'healing_potion',
-  bless: 'holy_symbol', guidance: 'holy_symbol', bane: 'poison_vial', sleep: 'bedroll', shield: 'shield', 'mage hand': 'gloves',
-  light: 'lantern', 'spare the dying': 'healers_kit', thunder: 'crystal_ball', misty: 'cloak', hex: 'amulet', mark: 'amulet',
-};
+// name fragment -> icon id (ours), first match wins; weapons are matched by name too
+const OURS: [string, string][] = [
+  ['longsword', 'longsword'], ['greatsword', 'longsword'], ['rapier', 'shortsword'], ['scimitar', 'shortsword'], ['shortsword', 'shortsword'], ['short sword', 'shortsword'],
+  ['sword', 'longsword'], ['dagger', 'dagger'], ['knife', 'dagger'], ['greataxe', 'greataxe'], ['battleaxe', 'greataxe'], ['handaxe', 'handaxe'], ['axe', 'handaxe'],
+  ['mace', 'mace'], ['club', 'mace'], ['hammer', 'mace'], ['staff', 'quarterstaff'], ['spear', 'spear'], ['javelin', 'spear'], ['trident', 'spear'],
+  ['crossbow', 'crossbow'], ['bow', 'shortbow'], ['sling', 'sling'], ['unarmed', 'fist'], ['fist', 'fist'],
+  ['dash', 'dash'], ['dodge', 'dodge'], ['disengage', 'disengage'], ['hide', 'hide'], ['help', 'help'], ['shove', 'shove'], ['grapple', 'grapple'],
+  ['rage', 'rage'], ['second wind', 'second_wind'], ['sneak attack', 'sneak_attack'], ['action surge', 'action_surge'], ['death save', 'death_save'],
+  ['fire bolt', 'fire_bolt'], ['magic missile', 'magic_missile'], ['burning hands', 'burning_hands'], ['cure wounds', 'cure_wounds'], ['healing word', 'healing_word'],
+  ['bless', 'bless'], ['sacred flame', 'sacred_flame'], ['guidance', 'guidance'], ['shield', 'shield_spell'], ['sleep', 'sleep'], ['thunderwave', 'thunderwave'], ['mage hand', 'mage_hand'],
+];
 
-export function iconFor(e: HotbarEntry): string {
+const have = new Set(Object.keys((ui as { elements: Record<string, unknown> }).elements));
+const BORROWED: Record<string, string> = { dash: 'boots', dodge: 'shield', hide: 'cloak', help: 'gloves', shove: 'gloves', fire: 'torch', cure: 'healing_potion', bless: 'holy_symbol' };
+
+export function iconFor(e: HotbarEntry): { src: string; big: boolean } {
   const n = e.name.toLowerCase();
-  let id: string | undefined;
-  if (e.kind === 'weapon') id = (index as { id: string; keywords: string[] }[]).find(i => i.keywords.some(k => n.includes(k)))?.id;
-  id ??= Object.entries(BY).find(([k]) => n.includes(k))?.[1];
-  id ??= e.kind === 'spell' ? 'spellbook' : e.kind === 'weapon' ? 'shortsword' : 'generic_item';
-  return `/assets/icons/${id}.png`;
+  const id = OURS.find(([k]) => n.includes(k))?.[1];
+  if (id && have.has(`icon_${id}`)) return { src: `/assets/ui/1x/icon_${id}.png`, big: true };
+  let old: string | undefined;
+  if (e.kind === 'weapon') old = (items as { id: string; keywords: string[] }[]).find(i => i.keywords.some(k => n.includes(k)))?.id;
+  old ??= Object.entries(BORROWED).find(([k]) => n.includes(k))?.[1];
+  old ??= e.kind === 'spell' ? 'spellbook' : 'generic_item';
+  return { src: `/assets/icons/${old}.png`, big: false };
 }

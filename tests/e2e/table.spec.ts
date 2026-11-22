@@ -51,9 +51,9 @@ test('a player clicks a square and their token walks there', async ({ page }) =>
   await page.getByRole('button', { name: /join/i }).click();
   await page.waitForFunction(() => !!(window as any).__vergeMap);
   const before = wen(await dmState());
-  const to = await page.evaluate(([x, y]) => (window as any).__vergeMap.square(x, y), [before.x + 2, before.y]);
+  const to = await page.evaluate(([x, y]) => (window as any).__vergeMap.square(x, y), [before.x + 2, before.y - 2]); // up and right: the action bar covers the bottom of the screen
   await page.mouse.click(to.x, to.y);
-  await expect.poll(async () => wen(await dmState()).x).toBe(before.x + 2);
+  await expect.poll(async () => { const w = wen(await dmState()); return [w.x, w.y]; }).toEqual([before.x + 2, before.y - 2]);
 });
 
 test('the DM sees the table, opens an NPC card and starts a fight', async ({ page }) => {

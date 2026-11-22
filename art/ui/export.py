@@ -36,7 +36,11 @@ for f in sorted(os.listdir(os.path.join(HERE, 'modules'))):
     def fix(mm):
         name, rows = mm.group(1), json.loads(mm.group(2))
         if not name.startswith(KEEP):
-            rows = [''.join(out_key if ch in bad else ch for ch in r) for r in rows]
+            # spill sits on the outer edge (next to transparent); purple inside an object is real colour
+            h, w = len(rows), len(rows[0])
+            edge = lambda y, x: any(not (0 <= y + dy < h and 0 <= x + dx < w) or rows[y + dy][x + dx] == '.'
+                                    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            rows = [''.join(out_key if ch in bad and edge(y, x) else ch for x, ch in enumerate(r)) for y, r in enumerate(rows)]
         return f'    {name}: {json.dumps(rows)},'
     s = re.sub(r'^\s{4}(\w+): (\[.*\])\s*,?$', fix, s, flags=re.M)
     p = os.path.join(tmp, f)

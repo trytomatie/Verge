@@ -1,6 +1,54 @@
 {
  "scale_note": "1 art px = 4 screen px on a 1080x1920 portrait phone (reference screen 270x480 art px); integer scales, nearest-neighbour",
  "elements": {
+  "icon_longsword": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_shortsword": {
+   "w": 29,
+   "h": 30
+  },
+  "icon_dagger": {
+   "w": 24,
+   "h": 26
+  },
+  "icon_greataxe": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_handaxe": {
+   "w": 33,
+   "h": 33
+  },
+  "icon_mace": {
+   "w": 35,
+   "h": 35
+  },
+  "icon_quarterstaff": {
+   "w": 35,
+   "h": 37
+  },
+  "icon_spear": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_shortbow": {
+   "w": 36,
+   "h": 35
+  },
+  "icon_crossbow": {
+   "w": 37,
+   "h": 34
+  },
+  "icon_sling": {
+   "w": 33,
+   "h": 33
+  },
+  "icon_fist": {
+   "w": 30,
+   "h": 33
+  },
   "panel_main": {
    "w": 46,
    "h": 39,
