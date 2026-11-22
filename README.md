@@ -27,13 +27,18 @@ Open the link, type your name and the table password, pick your character.
 
 - **Move:** click the square to walk to (or drag your token, or WASD / arrow keys). In a fight you move on your
   turn, within your speed; the squares you can still reach are shown, with the cost in feet.
-- **Action bar** (bottom): your attacks, spells and actions; keys 1-9. Pick one, then click the target
-  (the hit chance shows on hover) or place the area template; Esc or right click cancels. Action, bonus
-  action and reaction light up while they're free. The engine rolls and applies everything.
+- **Action bar** (bottom): your portrait with HP on the left (click: sheet), then tabs over a 3 x 10 grid:
+  **Custom** is your own page (drag icons to rearrange; drop icons from the other tabs on its tab to add
+  them; drag one off the bar or right-click it to remove it; remembered in this browser), **Actions /
+  Bonus actions / Free actions / Reactions** list that kind. Keys 1-9, 0 use the first row of the open tab.
+  Pick one, then click the target (the hit chance shows on hover) or place the area template; Esc or right
+  click cancels. The gems on the tabs light up while action, bonus action and reaction are free. The engine
+  rolls and applies everything.
 - **Gambit** (gold button): anything not on the bar ("throw flour in the kobold's eyes"). The DM rules
   on it; you have 2 per fight unless the DM changes that.
 - **End turn** when you're done. At 0 HP the bar turns into death saves.
-- **Sheet:** click your portrait or press C. Every number can be rolled with a click.
+- **Sheet:** click your portrait or press C. Every number can be rolled with a click. **Inventory:** the
+  button on the bar or I. **Menu** (top right, or Esc): language and switching characters.
 - **Say** (bottom right): talk in character; `/r 1d20+3` rolls dice. Conversations with NPCs pop up
   with answer options (some with a skill check) or your own words.
 - Click any token to look at it.
