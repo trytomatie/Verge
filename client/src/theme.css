@@ -126,7 +126,14 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 .pip { font-size: 14px; padding: 1px 6px; color: #111; box-shadow: 0 0 0 var(--s) #0a080d; }
 .pip.off { background: #3a3a3a !important; color: #8a8a8a; }
 /* system messages sit just above the action bar, where the player is looking, never over the turn order */
-.toast { position: fixed; left: 50%; bottom: 200px; transform: translateX(-50%); z-index: 50; max-width: min(520px, 90vw); text-align: center; }
+.toast { position: fixed; left: 50%; bottom: 200px; transform: translateX(-50%); z-index: 50; max-width: min(520px, 90vw); text-align: center; overflow: hidden;
+  animation: toast-in .32s cubic-bezier(.2, 1.7, .45, 1) both, toast-shake .3s .3s steps(6) both, toast-out .35s ease-in 3.12s forwards; }
+.toast::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(255, 228, 150, .45) 50%, transparent 65%); transform: translateX(-120%); animation: toast-glint .7s .15s ease-out both; pointer-events: none; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 18px) scale(.85); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@keyframes toast-shake { 0%, 100% { margin-left: 0; } 20% { margin-left: -4px; } 40% { margin-left: 4px; } 60% { margin-left: -2px; } 80% { margin-left: 2px; } }
+@keyframes toast-out { to { opacity: 0; transform: translate(-50%, 8px); } }
+@keyframes toast-glint { to { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .toast, .toast::after { animation: none; } }
 .log-line { cursor: pointer; padding: 1px 3px; font-size: 16px; color: var(--ink-dim); }
 .log-line:hover { background: rgba(242, 192, 88, .08); color: var(--ink); }
 .log-line b { color: var(--ink); font-weight: normal; }

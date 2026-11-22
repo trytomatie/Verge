@@ -55,17 +55,18 @@ export function toast(m: string) {
   toastSet?.(m);
 }
 export function Toasts() {
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState({ text: '', n: 0 });
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     toastSet = m => {
-      setMsg(m);
+      setMsg(p => ({ text: m, n: p.n + 1 }));
       clearTimeout(timer);
-      timer = setTimeout(() => setMsg(''), 3500);
+      timer = setTimeout(() => setMsg(p => ({ ...p, text: '' })), 3500);
     };
     return () => void (toastSet = null);
   }, []);
-  return msg ? <div className="toast win">{msg}</div> : null;
+  // a new key per message restarts the pop-in animation even when the same text comes twice
+  return msg.text ? <div key={msg.n} className="toast win" role="status">{msg.text}</div> : null;
 }
 
 /** act() that shows a refusal as a toast (in the player's language when the server sent a key). */
