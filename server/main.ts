@@ -14,7 +14,7 @@ import { createMcp } from './mcp.ts';
 import { campaignDir, load, makeSaver, ROOT } from './store.ts';
 import { createTable, newId } from './table.ts';
 import { startTunnel } from './tunnel.ts';
-import { viewFor } from './view.ts';
+import { eventFor, viewFor } from './view.ts';
 
 const argv = process.argv.slice(2);
 const arg = (f: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : undefined);
@@ -49,8 +49,11 @@ const table = createTable(load(cfg.campaign, savesDir), {
     broadcastState();
   },
   onEvent(e) {
-    const hidden = 'secret' in e && e.secret;
-    for (const [ws, who] of clients) if (!hidden || who.role === 'dm') send(ws, { t: 'ev', e });
+    const pe = eventFor(table.state, e);
+    for (const [ws, who] of clients) {
+      const out = who.role === 'dm' ? e : pe;
+      if (out) send(ws, { t: 'ev', e: out });
+    }
     hub.push('event', { event: e });
   },
 });

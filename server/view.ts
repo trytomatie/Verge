@@ -1,5 +1,6 @@
 // What each client may see. The DM gets everything; players get the active scene without hidden
 // tokens or fogged NPCs, no DM notes, no NPC stat details (only a rough HP bar), no secret rolls.
+import type { GameEvent } from '../shared/protocol.ts';
 import type { GameState, Id, Sheet } from '../shared/types.ts';
 import type { Who } from './auth.ts';
 
@@ -7,6 +8,22 @@ const fogged = (s: GameState, x: number, y: number) => {
   const fog = s.scenes[s.activeScene]?.fog;
   return !!fog && !fog.revealed.includes(`${x},${y}`);
 };
+
+/** Can players see this token? Not hidden, and PCs always, NPCs only outside the fog. */
+export function tokenVisible(s: GameState, tokenId: Id) {
+  const t = s.scenes[s.activeScene]?.tokens[tokenId];
+  if (!t || t.hidden) return false;
+  return (t.charId && s.characters[t.charId]?.kind === 'pc') || !fogged(s, t.x, t.y);
+}
+
+/** The event as a player may see it, or null: secret rolls and anything done by or to an unseen token
+ *  are dropped; an unseen NPC's speech keeps its words but loses its token (no bubble gives it away). */
+export function eventFor(s: GameState, e: GameEvent): GameEvent | null {
+  if ('secret' in e && e.secret) return null;
+  if (e.type === 'say') return e.token && !tokenVisible(s, e.token) ? { ...e, token: undefined } : e;
+  const ids = [(e as { token?: Id }).token, (e as { from?: Id }).from, (e as { to?: Id }).to, (e as { target?: Id }).target];
+  return ids.every(id => !id || tokenVisible(s, id)) ? e : null;
+}
 
 /** NPC sheet as players see it: name, looks, HP as a percentage and AC (for the BG3-style hit chance). */
 function publicSheet(sh: Sheet): Sheet {
@@ -34,13 +51,7 @@ function publicSheet(sh: Sheet): Sheet {
 export function viewFor(s: GameState, who: Who): GameState {
   if (who.role === 'dm') return s;
   const sc = s.scenes[s.activeScene];
-  const tokens = Object.fromEntries(
-    Object.entries(sc?.tokens || {}).filter(([, t]) => {
-      if (t.hidden) return false;
-      const c = t.charId ? s.characters[t.charId] : undefined;
-      return c?.kind === 'pc' || !fogged(s, t.x, t.y);
-    }),
-  );
+  const tokens = Object.fromEntries(Object.entries(sc?.tokens || {}).filter(([id]) => tokenVisible(s, id)));
   const visibleChars = new Set(Object.values(tokens).map(t => t.charId).filter(Boolean) as Id[]);
   const characters = Object.fromEntries(
     Object.values(s.characters)

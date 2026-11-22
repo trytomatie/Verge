@@ -90,3 +90,15 @@ test('player view hides DM things', () => {
   // the DM still sees everything
   assert.equal(Object.keys(viewFor(table.state, { role: 'dm' }).scenes).length, 2);
 });
+
+test('players get no events about unseen tokens, and no secret rolls', async () => {
+  const { eventFor } = await import('../server/view.ts');
+  const { table } = setup();
+  const hid = table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 6, y: 5, hidden: true }).data as { token: string };
+  const s = table.state;
+  assert.equal(eventFor(s, { type: 'walk', token: hid.token, path: [[6, 5], [5, 5]] }), null);
+  assert.equal(eventFor(s, { type: 'fx', fx: 'arrow', from: hid.token, to: 'tw' }), null);
+  assert.deepEqual(eventFor(s, { type: 'say', token: hid.token, who: 'Kobold', text: 'hss', ms: 1 }), { type: 'say', token: undefined, who: 'Kobold', text: 'hss', ms: 1 });
+  assert.equal(eventFor(s, { type: 'roll', who: 'DM', label: 'x', expr: '1d20', dice: [3], total: 3, secret: true }), null);
+  assert.ok(eventFor(s, { type: 'damage', token: 'tw', amount: 3 }));
+});
