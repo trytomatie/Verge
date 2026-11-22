@@ -1,0 +1,47 @@
+// The contract between the rules engine (server/rules, shared/hotbar.ts), the action bar (client) and
+// the AI tools (server/mcp.ts).
+//
+// Rules actions (send with table.act / the websocket, `type` = the name):
+//   startCombat  { tokens?: Id[] }             roll initiative (sheet bonus) for the listed tokens or every visible one; round 1
+//   setInitiative{ order: {token, init}[] }    DM edits the order
+//   nextTurn     {}                             end the current turn (players: only their own); skips the dead
+//   endCombat    {}
+//   use          { char, action, targets?, at?, dir? }  run a hotbar entry (HotbarEntry.id); targets = token ids
+//   creative     { char, text }                 a creative action: spends a charge, queues a ruling for the DM
+//   rule         { queue, allow, check?: {skill|ability, dc}, damage?, text? }  DM/AI rules on a queued creative action
+//   deathSave    { char }
+//   rest         { kind: 'short' | 'long', chars?: Id[] }
+//   tactics      { text }                       AI/DM sets this fight's monster tactics
+//   monsterTurn  { token? }                     the engine plays the current (or given) NPC's turn from the tactics
+//   talk         { npc, token?, line, to?, options: {text, skill?, dc?}[] }   start/continue a conversation line
+//   talkReply    { choice?: number, text?: string }   a player answers (option index or own words)
+//   talkEnd      {}
+import type { Ability, Economy, Id } from './types.ts';
+
+export interface HotbarEntry {
+  id: string; // passed back as `action` in { type: 'use' }
+  name: string;
+  kind: 'weapon' | 'spell' | 'action' | 'feature';
+  cost: 'action' | 'bonus' | 'reaction' | 'free';
+  target: 'none' | 'self' | 'token' | 'area';
+  count?: number; // tokens to pick (Magic Missile 3, Bless 3)
+  ally?: boolean; // meant for allies (healing, Bless)
+  rangeFt?: number;
+  area?: { shape: 'circle' | 'cone' | 'line' | 'cube'; sizeFt: number };
+  hit?: number; // attack bonus, for the hit chance shown while aiming
+  save?: { ability: Ability; dc: number };
+  damage?: string; // "1d6+3 piercing"
+  slot?: number; // spell level it uses (0 = cantrip)
+  uses?: { left: number; max: number }; // feature uses (Rage 2/2)
+  disabled?: string; // why it can't be used right now (no slot left, action spent, not your turn)
+  text?: string; // one-line description for the tooltip
+}
+
+export interface Hotbar {
+  char: Id;
+  entries: HotbarEntry[];
+  slots: { level: number; left: number; max: number }[];
+  economy?: Economy; // only in combat
+  myTurn: boolean;
+  down?: { ok: number; fail: number }; // at 0 HP: only death saves
+}

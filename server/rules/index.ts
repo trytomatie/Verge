@@ -1,4 +1,11 @@
 // Rules engine handlers (combat, hotbar, judging, death saves, rests, dialogue), merged into the table.
+// The action names and arguments are the contract in shared/rules-api.ts.
 import type { Handler } from '../table.ts';
+import { combatHandlers } from './combat.ts';
+import { buffered } from './core.ts';
+import { monsterHandlers } from './monster.ts';
+import { talkHandlers } from './talk.ts';
 
-export const rulesHandlers: Record<string, Handler> = {};
+export const rulesHandlers: Record<string, Handler> = Object.fromEntries(
+  Object.entries({ ...combatHandlers, ...monsterHandlers, ...talkHandlers }).map(([k, h]) => [k, buffered(h)]),
+);
