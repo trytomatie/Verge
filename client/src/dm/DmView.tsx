@@ -94,7 +94,7 @@ function Initiative({ state, open }: { state: GameState; open: (c: CardRef) => v
           if (!c) return null;
           return (
             <button key={r.tokenId} className="row" onClick={() => open({ kind: 'token', id: r.tokenId })}
-              style={{ background: r.tokenId === cur ? '#2a3aa8' : 'transparent', border: 0, borderRadius: 3, padding: 4, cursor: 'pointer', textAlign: 'left' }}>
+              style={{ background: r.tokenId === cur ? 'rgba(214, 178, 106, .14)' : 'transparent', border: 0, borderRadius: 3, padding: 4, cursor: 'pointer', textAlign: 'left' }}>
               <span className="ttl" style={{ width: 22 }}>{r.init}</span>
               <Portrait c={c} size={30} />
               <div className="col grow" style={{ gap: 2 }}>
