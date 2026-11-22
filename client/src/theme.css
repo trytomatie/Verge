@@ -17,7 +17,7 @@
   --warn: #d88a2a;
   --hp-a: #ff8a6a;
   --hp-b: #c8282a;
-  --font: 'Pixelify Sans', ui-monospace, monospace;
+  --font: 'DotGothic16', ui-monospace, monospace;
   --font-label: 'Silkscreen', ui-monospace, monospace;
   color-scheme: dark;
 }
@@ -106,7 +106,7 @@ input.field:focus, textarea.field:focus { outline: none; border-color: var(--gol
   width: 58px; height: 58px; flex: none;
   background: linear-gradient(180deg, #26307a, #121a4a);
   border: 2px solid #9aa6ff; border-radius: 4px; box-shadow: 0 0 0 2px var(--night);
-  font-family: var(--font-label); font-size: 9px; line-height: 1.15; color: #fff; text-align: center;
+  font-family: var(--font); font-size: 11px; line-height: 1.1; color: #fff; text-align: center; overflow-wrap: anywhere; hyphens: auto;
   display: flex; align-items: center; justify-content: center; padding: 2px; cursor: pointer; position: relative;
 }
 .slot:hover:not(:disabled) { border-color: var(--gold); }

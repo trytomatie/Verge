@@ -50,13 +50,13 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
         <div className="win grow" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>
           <MapView state={state} me={me} send={send} selected={selected} onSelect={id => (setSelected(id), id && open({ kind: 'token', id }))} />
         </div>
-        <div className="win row" style={{ height: 150, alignItems: 'stretch', gap: 12 }}>
+        <div className="win row" style={{ height: 176, alignItems: 'stretch', gap: 12 }}>
           <div className="col grow">
             <span className="ttl">Log</span>
             <LogList entries={state.log.slice(-80)} onPick={e => open({ kind: 'log', n: e.n })} />
           </div>
           <div style={{ width: 2, background: 'var(--edge-in)' }} />
-          <div className="col" style={{ width: 430, gap: 6 }}>
+          <div className="col" style={{ width: 470, gap: 6 }}>
             <span className="ttl">Dice</span>
             <Dice />
             <Narrate state={state} selected={selected} />

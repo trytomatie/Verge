@@ -130,7 +130,7 @@ export const monsterHandlers: Record<string, Handler> = {
       return finish({ ...out, dashed: true, at: [tok.x, tok.y] });
     }
     if (!pick.atk || (eco && !eco.action)) {
-      ctx.log('act', `${name(c)} can't reach anyone`);
+      ctx.log('act', eco && !eco.action ? `${name(c)} has already acted this turn` : `${name(c)} can't reach anyone`);
       return finish(out);
     }
     if (cb?.round === 1) bark(ctx, c, 'taunt');

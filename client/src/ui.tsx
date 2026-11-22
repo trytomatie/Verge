@@ -52,17 +52,15 @@ export function Portrait({ c, name, on, size = 44, onClick }: { c?: Character; n
   const n = c?.sheet.name || name || '?';
   const bg = c?.sheet.portrait ? `url("${c.sheet.portrait}")` : undefined;
   const ring = c?.side === 'enemy' ? 'var(--enemy)' : c?.side === 'party' ? 'var(--party)' : '#666';
-  return (
-    <button
-      className={`por ${on ? 'on' : ''} ${isDown(c) ? 'down' : ''}`}
-      style={{ width: size, height: size, backgroundImage: bg, backgroundColor: ring, cursor: onClick ? 'pointer' : 'default', padding: 0 }}
-      onClick={onClick}
-      title={n}
-      aria-label={n}
-    >
-      <span className="lbl">{n.split(' ')[0].slice(0, 7)}</span>
-    </button>
-  );
+  const props = {
+    className: `por ${on ? 'on' : ''} ${isDown(c) ? 'down' : ''}`,
+    style: { width: size, height: size, backgroundImage: bg, backgroundColor: ring, cursor: onClick ? 'pointer' : 'default', padding: 0, display: 'block' },
+    title: n,
+    // no picture: initials in the middle (the ported portraits already show initials themselves)
+    children: !bg && <span className="lbl" style={{ top: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', fontSize: size > 36 ? 12 : 9 }}>{n.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()}</span>,
+  };
+  // a button only when it does something itself (portraits often sit inside a bigger button)
+  return onClick ? <button {...props} onClick={onClick} aria-label={n} /> : <span {...props} aria-hidden="true" />;
 }
 
 export function HpBar({ c, width }: { c: Character; width?: number | string }) {

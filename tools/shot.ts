@@ -1,6 +1,7 @@
 // Screenshot of the running table as the DM or a player, for checking layouts by eye.
 //   node tools/shot.ts [--url http://localhost:8090] [--config verge.config.json] (--dm | --name Chris [--char Wen])
 //                      [--size 1440x900] [--out shot.png] [--wait 1500] [--keys "c"] [--click "text=Start fight"]
+//                      [--clip x,y,w,h] [--scale 3]   (a zoomed close-up of part of the page, for small text)
 // Uses the installed Chrome (Playwright channel "chrome"); prints the PNG path.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,7 +23,7 @@ const [name, value] = cookie.split('=');
 
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: Number(opt('--scale') || 1) });
   await ctx.addCookies([{ name, value, url: base }]);
   const page = await ctx.newPage();
   const errors: string[] = [];
@@ -34,7 +35,8 @@ try {
   if (opt('--click')) await page.locator(opt('--click')!).first().click();
   for (const k of (opt('--keys') || '').split('')) if (k) await page.keyboard.press(k);
   if (opt('--click') || opt('--keys')) await page.waitForTimeout(700);
-  await page.screenshot({ path: out });
+  const c = opt('--clip')?.split(',').map(Number);
+  await page.screenshot({ path: out, clip: c && { x: c[0], y: c[1], width: c[2], height: c[3] } });
   console.log(out);
   if (errors.length) console.log('page errors:\n  ' + errors.join('\n  '));
 } finally {

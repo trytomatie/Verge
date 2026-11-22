@@ -40,15 +40,19 @@ const nameById = (s: GameState, id: string) => {
   return t ? tokName(s, t) : s.characters[id]?.sheet.name || id;
 };
 
-/** Finds one item by id, exact name or unique name prefix (case-insensitive). Returns it or an error. */
+// Case, spaces and punctuation don't matter: "spell:fire-bolt", "Fire Bolt" and "firebolt" all match.
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** Finds one item by id, exact name or unique name prefix (see norm). Returns it or an error. */
 export function pick<T>(items: T[], query: string, id: (x: T) => string, name: (x: T) => string, what: string): T | string {
-  const q = String(query ?? '').trim().toLowerCase();
+  const q = norm(String(query ?? ''));
   if (!q) return `No ${what} given`;
-  const byId = items.find(x => id(x).toLowerCase() === q);
+  const byId = items.find(x => norm(id(x)) === q);
   if (byId) return byId;
-  const exact = items.filter(x => name(x).toLowerCase() === q);
+  const exact = items.filter(x => norm(name(x)) === q);
   if (exact.length === 1) return exact[0];
-  const pre = exact.length ? exact : items.filter(x => name(x).toLowerCase().startsWith(q));
+  let pre = exact.length ? exact : items.filter(x => norm(name(x)).startsWith(q));
+  if (!pre.length) pre = items.filter(x => norm(name(x)).includes(q)); // "longsword" finds "Rusty longsword"
   if (pre.length === 1) return pre[0];
   if (pre.length > 1) return `"${query}" matches several ${what}s: ${pre.map(name).join(', ')}`;
   return `No ${what} "${query}" (have: ${items.map(name).join(', ') || 'none'})`;
@@ -60,7 +64,7 @@ const fmtLog = (e: LogEntry) => {
   if (e.kind === 'say') return `${e.who}${ai}: "${e.text}"`;
   if (e.kind === 'narr') return `narration${ai}: ${e.text}`;
   if (e.kind === 'roll') return `${e.who} rolled ${e.text}${sec}`;
-  return `${e.text}${ai}${sec}`;
+  return `${e.who ? e.who + ' ' : ''}${e.text}${ai}${sec}`;
 };
 
 function fmtEvent(s: GameState, e: GameEvent): string | null {
@@ -454,12 +458,13 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
     },
     {
       name: 'monster_turn',
-      description: "The engine plays the current (or given) NPC's whole turn from the fight's tactics: moves, attacks, applies damage. Returns what happened; add a short say taunt if it fits, then next_turn if the turn did not advance.",
-      shape: { token: tokArg.optional() },
+      description: "The engine plays the current (or given) NPC's whole turn from the fight's tactics: moves, attacks, applies damage, then ends the turn (next=false keeps it open, e.g. to add a say). Returns what happened and whose turn it is now.",
+      shape: { token: tokArg.optional(), next: z.boolean().optional() },
       fn: a => {
-        if (!a.token) return run('monsterTurn');
+        const next = a.next !== false; // one round trip per monster turn
+        if (!a.token) return run('monsterTurn', { next });
         const t = findToken(a.token);
-        return err(t) ? t : run('monsterTurn', { token: t.id });
+        return err(t) ? t : run('monsterTurn', { token: t.id, next });
       },
     },
     {
