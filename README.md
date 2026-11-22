@@ -37,6 +37,9 @@ Open the link, type your name and the table password, pick your character.
 - **Say** (bottom right): talk in character; `/r 1d20+3` rolls dice. Conversations with NPCs pop up
   with answer options (some with a skill check) or your own words.
 - Click any token to look at it.
+- **Language:** English or Deutsch, in the sheet (or on the character pick screen). Verge starts in your
+  browser's language; `?lang=de` / `?lang=en` in the link picks one. Each player sees the table in their
+  own language; names and what people type stay as they are.
 
 ## The DM
 
@@ -49,7 +52,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   (Banner shows it over the map; Say speaks as the selected token).
 - **Right:** cards. Clicking a token, an initiative row, a log line or an NPC opens its card (HP change,
   conditions, hide/reveal, rollable stat block). **Pin** keeps a card on the side. Below: NPC library (Place
-  on map), scenes, party (who plays which PC), campaign notes, the AI, settings.
+  on map), scenes, party (who plays which PC), campaign notes, the AI, settings (language English /
+  Deutsch, gambits per fight, DM rulings, walk speed, plain font).
 - **Undo** (top) takes back the last change.
 
 ## The AI DM

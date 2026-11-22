@@ -37,6 +37,15 @@ other PCs and runs the table).
   drawer, talk panel, claim screen), `map/` (PixiJS renderer: `MapView` + stage/tokens/effects/sprites;
   contract in `map/api.ts`). Theme: `theme.css` (CSS-drawn SNES windows; fonts DotGothic16 + Silkscreen,
   "plain font" option in settings).
+- **Languages** (`shared/i18n/`): `t(key, params)` with flat dictionaries, `en.ts` the source of truth,
+  `de.ts` German (5e terms of the German books); `tests/i18n.test.ts` checks both match and that every key
+  used in the code exists. The server stays English for the AI but sends keys: log entries carry
+  `key`/`params` next to `text`, refusals are `refuse(key, params)` (a packed string, see `msg()`) and reach
+  the client as `errorKey`/`errorParams`; hotbar entries carry `nameMsg`/`textMsg`/`disabledMsg`. A "_"
+  param holds keys, so one line can be built from translated pieces (attack and save lines). The client
+  picks `?lang=`, then localStorage `verge.lang`, then the browser; pickers in DM Settings and the sheet
+  drawer. Still English: DM-only refusals (fight/initiative/rest/rule/scene/token admin), DM queue texts,
+  spell descriptions and damage types, roll labels, the AI prompt, the map dev harness.
 - **Server** (`server/main.ts`): login (password + name -> player, cookie), `/dm?key=`, `/c/*` campaign
   files, `/assets/*` sprites, websocket `/ws`, MCP, Vite middleware in `--dev`, cloudflared with `--tunnel`.
   Saves: `saves/<campaign>/state.json` (atomic) + history; seed `campaigns/<id>/campaign.json`.
