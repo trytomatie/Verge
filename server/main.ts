@@ -1,5 +1,7 @@
 // Verge server: one process holds the game, serves the web app, talks WebSocket to every client and
-// offers the AI an MCP endpoint. `node server/main.ts [--dev] [--tunnel] [--port N]`.
+// offers the AI an MCP endpoint.
+// `node server/main.ts [--dev] [--tunnel] [--port N] [--config file] [--saves dir] [--fresh] [--campaign id]`
+// --config/--saves/--fresh let tests and tools run a throwaway table (--fresh starts from the campaign seed).
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -15,13 +17,17 @@ import { startTunnel } from './tunnel.ts';
 import { viewFor } from './view.ts';
 
 const argv = process.argv.slice(2);
+const arg = (f: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : undefined);
 const dev = argv.includes('--dev');
-const cfg = loadConfig();
-if (argv.includes('--port')) cfg.port = Number(argv[argv.indexOf('--port') + 1]);
+const cfg = loadConfig(arg('--config') && path.resolve(arg('--config')!));
+if (arg('--port')) cfg.port = Number(arg('--port'));
+if (arg('--campaign')) cfg.campaign = arg('--campaign')!;
 if (argv.includes('--tunnel')) cfg.tunnel = true;
 const auth = makeAuth(cfg);
+const savesDir = path.resolve(arg('--saves') || path.join(ROOT, 'saves'));
+if (argv.includes('--fresh')) fs.rmSync(path.join(savesDir, cfg.campaign), { recursive: true, force: true });
 
-const saver = makeSaver(cfg.campaign);
+const saver = makeSaver(cfg.campaign, savesDir);
 const hub = createHub();
 const clients = new Map<WebSocket, Who>();
 
@@ -37,7 +43,7 @@ function broadcastState() {
   });
 }
 
-const table = createTable(load(cfg.campaign), {
+const table = createTable(load(cfg.campaign, savesDir), {
   onChange(s) {
     saver.save(s);
     broadcastState();

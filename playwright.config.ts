@@ -1,0 +1,18 @@
+// Browser tests (npm run e2e): a throwaway Verge server (test config, own saves, fresh seed) driven
+// through the installed Chrome. Screenshots of failures land in test-results/.
+import { defineConfig } from '@playwright/test';
+
+export const E2E_PORT = 18290;
+
+export default defineConfig({
+  testDir: 'tests/e2e',
+  timeout: 30_000,
+  workers: 1, // one shared table
+  use: { baseURL: `http://localhost:${E2E_PORT}`, channel: 'chrome', viewport: { width: 1440, height: 900 }, screenshot: 'only-on-failure' },
+  webServer: {
+    command: `node server/main.ts --dev --config tests/e2e/test-config.json --saves tests/e2e/.saves --fresh --port ${E2E_PORT}`,
+    url: `http://localhost:${E2E_PORT}/api/session`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+  },
+});

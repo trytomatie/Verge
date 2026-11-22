@@ -1,0 +1,59 @@
+// End to end: a player joins and claims Wen, walks with WASD; the DM sees it, opens cards, starts a fight.
+import { expect, test, type Page } from '@playwright/test';
+import WebSocket from 'ws';
+import cfg from './test-config.json' with { type: 'json' };
+import type { GameState } from '../../shared/types.ts';
+
+const base = `http://localhost:${cfg.port}`;
+
+/** The DM's view of the state, straight from the server (like the bot does). */
+async function dmState(): Promise<GameState> {
+  const r = await fetch(`${base}/dm?key=${cfg.dmKey}`, { redirect: 'manual' });
+  const cookie = r.headers.get('set-cookie')!.split(';')[0];
+  return new Promise((res, rej) => {
+    const ws = new WebSocket(`ws://localhost:${cfg.port}/ws`, { headers: { cookie } });
+    ws.on('message', raw => {
+      const m = JSON.parse(String(raw));
+      if (m.t === 'state') (ws.close(), res(m.s));
+    });
+    ws.on('error', rej);
+  });
+}
+
+const wen = (s: GameState) => Object.values(s.scenes[s.activeScene].tokens).find(t => s.characters[t.charId!]?.sheet.name.startsWith('Wen'))!;
+
+async function joinAsWen(page: Page) {
+  await page.goto('/');
+  await page.getByLabel('Your name').fill('Chris');
+  await page.getByLabel('Table password').fill(cfg.password);
+  await page.getByRole('button', { name: /join/i }).click();
+  await page.getByRole('button', { name: /Wen Thistlewick/ }).click();
+  await expect(page.locator('canvas')).toBeVisible();
+}
+
+test('a player joins, claims Wen and walks with WASD', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await joinAsWen(page);
+  const before = wen(await dmState());
+  await page.locator('canvas').click({ position: { x: 5, y: 5 } }); // focus the page, not an input
+  await page.keyboard.press('d');
+  await expect.poll(async () => wen(await dmState()).x).toBe(before.x + 1);
+  await page.keyboard.press('c'); // the sheet drawer
+  await expect(page.getByText('Sleight Of Hand').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the DM sees the table, opens an NPC card and starts a fight', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(`/dm?key=${cfg.dmKey}`);
+  await expect(page.getByText('Needs attention')).toBeVisible();
+  await page.getByRole('button', { name: 'npcs' }).click();
+  await page.getByRole('button', { name: /Snikkle/ }).first().click();
+  await expect(page.getByRole('button', { name: 'Place on map' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start fight' }).click();
+  await expect.poll(async () => (await dmState()).combat?.order.length || 0).toBeGreaterThan(5);
+  await expect(page.getByRole('button', { name: /Next turn/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});

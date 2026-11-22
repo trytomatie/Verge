@@ -5,3 +5,7 @@ verge.config.json
 cloudflared.exe
 *.log
 .claude/settings.local.json
+tests/e2e/.saves/
+test-results/
+playwright-report/
+shot*.png
