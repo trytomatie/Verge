@@ -127,7 +127,7 @@ function ActionBar({ state, mine, aim, onPick, onCancel, onSheet }: { state: Gam
         </div>
       )}
       <div className="col" style={{ gap: 6, flex: 'none' }}>
-        <button className="btn gold" disabled={!state.combat || !eco?.creative} onClick={() => setAskCreative(true)} title="Something not on the bar: the DM rules on it">Creative · {eco?.creative ?? state.settings.creativeCharges}</button>
+        <button className="btn gold" disabled={!state.combat || !eco?.creative} onClick={() => setAskCreative(true)} title="Gambit: try anything that isn't on the bar; the DM rules on it">Gambit · {eco?.creative ?? state.settings.creativeCharges}</button>
         <button className="btn" disabled={!state.combat || !hb.myTurn} onClick={() => send({ type: 'nextTurn' })}>End turn</button>
       </div>
       {askCreative && (
@@ -137,7 +137,7 @@ function ActionBar({ state, mine, aim, onPick, onCancel, onSheet }: { state: Gam
           setCreative('');
           setAskCreative(false);
         }}>
-          <span className="ttl">Creative action</span>
+          <span className="ttl">Gambit</span>
           <input className="field" autoFocus placeholder="Throw flour in the kobold's eyes" value={creative} onChange={e => setCreative(e.target.value)} />
           <div className="row"><button className="btn gold grow">Ask the DM</button><button type="button" className="btn" onClick={() => setAskCreative(false)}>Cancel</button></div>
         </form>

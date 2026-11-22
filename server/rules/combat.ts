@@ -577,7 +577,7 @@ export const combatHandlers: Record<string, Handler> = {
     const eco = s.combat?.economy[c.id];
     if (s.combat) {
       if (ctx.actor.role === 'player' && turnInfo(s).charId !== c.id) return 'Not your turn';
-      if (eco && eco.creative <= 0) return 'No creative actions left this fight';
+      if (eco && eco.creative <= 0) return 'No gambits left this fight';
       if (eco) eco.creative--;
     }
     const id = newId('q');

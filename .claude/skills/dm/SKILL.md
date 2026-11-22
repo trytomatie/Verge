@@ -42,7 +42,7 @@ call without it), react to everything it returned, wait again. Never end the loo
 - Speech (`Name: "..."`): answer as the NPC addressed, `say` on its token (one or two sentences), or
   start a `talk`.
 - Moves: react if they walk into something (trap, ambush, door, an NPC's attention).
-- Creative actions (a queue item, `creative` in events): rule fast with `rule` (allow, a check with a
+- Gambits (creative actions: a queue item, `creative` in events): rule fast with `rule` (allow, a check with a
   locked DC, damage). Say yes to clever ideas; a short reason when you refuse.
 - Talk replies: play the NPC's reaction with the next `talk`, or `talk_end`.
 - Turns: on an NPC's turn `monster_turn`; on an unclaimed PC's turn play it (below).

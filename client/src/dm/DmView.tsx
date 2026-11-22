@@ -139,7 +139,7 @@ function QueueCard({ state, q, onOpen }: { state: GameState; q: QueueItem; onOpe
   return (
     <div className="card">
       <span onClick={onOpen} style={{ cursor: onOpen ? 'pointer' : 'default' }}>
-        {q.from && <b>{q.from}: </b>}{q.kind === 'creative' ? 'creative action' : q.kind}
+        {q.from && <b>{q.from}: </b>}{q.kind === 'creative' ? 'gambit' : q.kind}
       </span>
       <span className="dim">{q.text}</span>
       {q.kind === 'creative' || q.kind === 'ruling' ? (
@@ -345,7 +345,7 @@ function SettingsPanel({ state }: { state: GameState }) {
   const [plain, setPlain] = useState(() => document.documentElement.classList.contains('plain-font'));
   return (
     <div className="col">
-      <label className="row">Creative actions per fight <input className="field" type="number" min={0} max={9} style={{ width: 56 }} value={st.creativeCharges} onChange={e => set({ creativeCharges: Number(e.target.value) })} /></label>
+      <label className="row">Gambits per fight <input className="field" type="number" min={0} max={9} style={{ width: 56 }} value={st.creativeCharges} onChange={e => set({ creativeCharges: Number(e.target.value) })} /></label>
       <label className="row"><input type="checkbox" checked={st.dmCalcs} onChange={e => set({ dmCalcs: e.target.checked })} /> DM rules on hits and saves (instead of the engine)</label>
       <label className="row">Walk animation per square (ms) <input className="field" type="number" min={0} max={300} step={10} style={{ width: 64 }} value={st.animMs} onChange={e => set({ animMs: Number(e.target.value) })} /></label>
       <label className="row"><input type="checkbox" checked={plain} onChange={e => (document.documentElement.classList.toggle('plain-font', e.target.checked), setPlain(e.target.checked))} /> Plain font (easier to read)</label>

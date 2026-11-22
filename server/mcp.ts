@@ -168,7 +168,7 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
     const s = st();
     const sc = s.scenes[s.activeScene];
     const L: string[] = [];
-    L.push(`AI role: ${s.settings.aiRole}${s.settings.dmCalcs ? ' | DM-based calcs on' : ''} | creative charges/fight: ${s.settings.creativeCharges}`);
+    L.push(`AI role: ${s.settings.aiRole}${s.settings.dmCalcs ? ' | DM-based calcs on' : ''} | gambits (creative actions)/fight: ${s.settings.creativeCharges}`);
     if (!sc) L.push('No scene open.');
     else {
       L.push(`Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} squares, ${sc.grid.feet} ft each; x right, y down, 0-based`);
@@ -271,7 +271,7 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
     },
     {
       name: 'wait_for_events',
-      description: 'Long-poll what players and the DM do (speech, moves, rolls, hotbar uses, creative actions, talk replies, turns, damage, rules results). Pass the `since` from the previous answer; returns as soon as something happens or after timeout_s. Your own actions are left out. Loop on it between your actions.',
+      description: 'Long-poll what players and the DM do (speech, moves, rolls, hotbar uses, gambits (creative actions), talk replies, turns, damage, rules results). Pass the `since` from the previous answer; returns as soon as something happens or after timeout_s. Your own actions are left out. Loop on it between your actions.',
       shape: {
         since: z.union([z.string(), z.number()]).optional().describe('Cursor "hub:log" from the last answer or look_at_table; omit on the first call'),
         timeout_s: z.number().optional().describe('1-50, default 25'),
@@ -475,7 +475,7 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
     },
     {
       name: 'rule',
-      description: 'Rule on a queued creative action (queue id from look_at_table/events). allow:false refuses (say why in text). check = {skill or ability, dc} the engine rolls; damage = dice on success. Decide fast; lock the DC before any roll.',
+      description: 'Rule on a queued gambit (a creative action) (queue id from look_at_table/events). allow:false refuses (say why in text). check = {skill or ability, dc} the engine rolls; damage = dice on success. Decide fast; lock the DC before any roll.',
       shape: {
         queue: z.string(),
         allow: z.boolean(),
