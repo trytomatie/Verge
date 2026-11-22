@@ -8,7 +8,7 @@ const fogged = (s: GameState, x: number, y: number) => {
   return !!fog && !fog.revealed.includes(`${x},${y}`);
 };
 
-/** NPC sheet as players see it: name and looks, HP as a percentage, nothing else. */
+/** NPC sheet as players see it: name, looks, HP as a percentage and AC (for the BG3-style hit chance). */
 function publicSheet(sh: Sheet): Sheet {
   return {
     name: sh.name,
@@ -16,7 +16,7 @@ function publicSheet(sh: Sheet): Sheet {
     sprite: sh.sprite,
     level: 0,
     abilities: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
-    ac: 0,
+    ac: sh.ac,
     speed: 0,
     initBonus: 0,
     hp: { cur: sh.hp.max ? Math.ceil((100 * sh.hp.cur) / sh.hp.max) : 0, max: 100, temp: 0 },

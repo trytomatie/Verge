@@ -1,0 +1,73 @@
+// The connection to the server: the latest state, animation events, and act() to send actions.
+import { useSyncExternalStore } from 'react';
+import type { Action, GameEvent, ServerMsg } from '../../shared/protocol.ts';
+import type { GameState, Id } from '../../shared/types.ts';
+
+export type Me = { role: 'dm' | 'player'; id?: Id; name?: string };
+type Res = { ok: boolean; error?: string; data?: unknown };
+
+let ws: WebSocket | null = null;
+let state: GameState | null = null;
+let me: Me | null = null;
+let connected = false;
+let reqN = 0;
+const pending = new Map<number, (r: Res) => void>();
+const stateSubs = new Set<() => void>();
+const eventSubs = new Set<(e: GameEvent) => void>();
+
+const notify = () => stateSubs.forEach(f => f());
+
+export function connect() {
+  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+  ws = new WebSocket(url);
+  ws.onopen = () => {
+    connected = true;
+    notify();
+  };
+  ws.onmessage = ev => {
+    const m: ServerMsg = JSON.parse(ev.data);
+    if (m.t === 'hello') me = m.you;
+    else if (m.t === 'state') state = m.s;
+    else if (m.t === 'ev') return eventSubs.forEach(f => f(m.e));
+    else if (m.t === 'res') {
+      pending.get(m.id)?.(m);
+      pending.delete(m.id);
+      return;
+    }
+    notify();
+  };
+  ws.onclose = () => {
+    connected = false;
+    notify();
+    for (const f of pending.values()) f({ ok: false, error: 'Disconnected' });
+    pending.clear();
+    setTimeout(connect, 1500); // the server restarts or the tunnel blips: reconnect
+  };
+}
+
+/** Sends an action; resolves with the server's answer (ok / error / data). */
+export function act(a: Action): Promise<Res> {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return Promise.resolve({ ok: false, error: 'Not connected' });
+  const id = ++reqN;
+  ws.send(JSON.stringify({ t: 'act', id, a }));
+  return new Promise(res => pending.set(id, res));
+}
+
+/** Subscribes to animation events; returns the unsubscribe function. */
+export function onEvent(f: (e: GameEvent) => void) {
+  eventSubs.add(f);
+  return () => void eventSubs.delete(f);
+}
+
+const subscribe = (f: () => void) => {
+  stateSubs.add(f);
+  return () => void stateSubs.delete(f);
+};
+let snap: { state: GameState | null; me: Me | null; connected: boolean } = { state, me, connected };
+const getSnap = () => {
+  if (snap.state !== state || snap.me !== me || snap.connected !== connected) snap = { state, me, connected };
+  return snap;
+};
+
+/** React hook: { state, me, connected }, re-rendering on every state message. */
+export const useGame = () => useSyncExternalStore(subscribe, getSnap);

@@ -86,7 +86,7 @@ test('player view hides DM things', () => {
   assert.equal(v.notes, undefined);
   assert.equal(v.log.some(e => e.secret), false);
   const kob = Object.values(v.characters).find(c => c.kind === 'npc')!;
-  assert.deepEqual([kob.sheet.ac, kob.sheet.attacks.length, kob.sheet.hp.max], [0, 0, 100]);
+  assert.deepEqual([kob.sheet.ac, kob.sheet.attacks.length, kob.sheet.hp.max, kob.sheet.abilities.dex], [12, 0, 100, 0]);
   // the DM still sees everything
   assert.equal(Object.keys(viewFor(table.state, { role: 'dm' }).scenes).length, 2);
 });

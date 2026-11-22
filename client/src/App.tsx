@@ -1,0 +1,78 @@
+import { useEffect, useState } from 'react';
+import { DmView } from './dm/DmView.tsx';
+import { connect, useGame } from './net.ts';
+import { PlayerView } from './player/PlayerView.tsx';
+
+type Session = { role?: 'dm' | 'player'; campaign: string } | null;
+
+export function App() {
+  const [session, setSession] = useState<Session>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/session')
+      .then(r => r.json().then(j => (r.ok ? j : { campaign: j.campaign })))
+      .then(j => {
+        setSession(j);
+        setLoaded(true);
+        if (j.role) connect();
+      })
+      .catch(() => setLoaded(true));
+  }, []);
+
+  if (!loaded) return null;
+  if (!session?.role) return <Login campaign={session?.campaign} />;
+  return <Table />;
+}
+
+function Table() {
+  const { state, me, connected } = useGame();
+  if (!state || !me)
+    return (
+      <div className="row" style={{ height: '100%', justifyContent: 'center' }}>
+        <div className="win ttl">{connected ? 'Loading...' : 'Connecting...'}</div>
+      </div>
+    );
+  return (
+    <>
+      {me.role === 'dm' ? <DmView state={state} me={me} /> : <PlayerView state={state} me={me} />}
+      {!connected && <div className="toast win ttl">Reconnecting...</div>}
+    </>
+  );
+}
+
+function Login({ campaign }: { campaign?: string }) {
+  const [name, setName] = useState(() => localStorage.getItem('verge.name') || '');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, password }) });
+    if (!r.ok) return setError((await r.json().catch(() => ({}))).error || 'Login failed');
+    try {
+      localStorage.setItem('verge.name', name);
+    } catch {}
+    location.reload();
+  }
+
+  return (
+    <div className="row" style={{ height: '100%', justifyContent: 'center', padding: 16 }}>
+      <form className="win col" style={{ width: 340, gap: 10, padding: 18 }} onSubmit={submit}>
+        <div className="ttl" style={{ fontSize: 16 }}>Verge</div>
+        {campaign && <div className="dim">{campaign}</div>}
+        <label className="col" style={{ gap: 3 }}>
+          <span className="ttl">Your name</span>
+          <input className="field" value={name} onChange={e => setName(e.target.value)} autoFocus required maxLength={30} />
+        </label>
+        <label className="col" style={{ gap: 3 }}>
+          <span className="ttl">Table password</span>
+          <input className="field" type="password" value={password} onChange={e => setPassword(e.target.value)} required />
+        </label>
+        {error && <div style={{ color: '#ff9a8a' }}>{error}</div>}
+        <button className="btn gold cursor">Join the table</button>
+      </form>
+    </div>
+  );
+}
