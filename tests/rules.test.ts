@@ -282,7 +282,7 @@ test('creative actions: charges per fight, the DM allows with a check and damage
   assert.deepEqual(r.data, { allowed: true, success: true, total: 16, damage: { Kobold: 8 } });
   assert.equal(ch(k.char).sheet.hp.cur, 12);
   const c2 = table.act(P1, { type: 'creative', text: 'Throw flour in its eyes' }).data as { queue: string };
-  assert.equal(table.act(P1, { type: 'creative', text: 'One more' }).error, 'No creative actions left this fight');
+  assert.equal(table.act(P1, { type: 'creative', text: 'One more' }).error, 'No gambits left this fight');
   table.act(DM, { type: 'rule', queue: c2.queue, allow: false });
   assert.equal(table.state.combat!.economy.wen.creative, 1);
   assert.equal(table.act(P1, { type: 'rule', queue: 'x', allow: true }).error, 'Only the DM rules');
