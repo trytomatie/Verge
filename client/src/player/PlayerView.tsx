@@ -51,7 +51,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
         aim={aim} onAim={onAim} hint={aim ? id => hitHint(state, aim.entry, id) : undefined} />
 
       <div className="col" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', alignItems: 'center', gap: 6 }}>
-        <div className="win" style={{ padding: '5px 10px' }}><TurnStrip state={state} size={34} onPick={setSelected} /></div>
+        {state.combat && <div className="win" style={{ padding: '5px 10px' }}><TurnStrip state={state} size={34} onPick={setSelected} /></div>}
         <StatusBar state={state} c={charOfToken(state, currentTokenId(state)) || mine} onClick={() => setSheetOpen(o => !o)} />
       </div>
 

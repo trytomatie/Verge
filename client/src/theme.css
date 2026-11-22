@@ -125,7 +125,8 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 }
 .pip { font-size: 14px; padding: 1px 6px; color: #111; box-shadow: 0 0 0 var(--s) #0a080d; }
 .pip.off { background: #3a3a3a !important; color: #8a8a8a; }
-.toast { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 50; }
+/* system messages sit just above the action bar, where the player is looking, never over the turn order */
+.toast { position: fixed; left: 50%; bottom: 200px; transform: translateX(-50%); z-index: 50; max-width: min(520px, 90vw); text-align: center; }
 .log-line { cursor: pointer; padding: 1px 3px; font-size: 16px; color: var(--ink-dim); }
 .log-line:hover { background: rgba(242, 192, 88, .08); color: var(--ink); }
 .log-line b { color: var(--ink); font-weight: normal; }
