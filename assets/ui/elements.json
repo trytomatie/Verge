@@ -49,6 +49,54 @@
    "w": 30,
    "h": 33
   },
+  "icon_dash": {
+   "w": 36,
+   "h": 35
+  },
+  "icon_dodge": {
+   "w": 37,
+   "h": 35
+  },
+  "icon_disengage": {
+   "w": 35,
+   "h": 36
+  },
+  "icon_hide": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_help": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_shove": {
+   "w": 38,
+   "h": 35
+  },
+  "icon_grapple": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_rage": {
+   "w": 39,
+   "h": 36
+  },
+  "icon_second_wind": {
+   "w": 36,
+   "h": 36
+  },
+  "icon_sneak_attack": {
+   "w": 39,
+   "h": 36
+  },
+  "icon_action_surge": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_death_save": {
+   "w": 39,
+   "h": 35
+  },
   "panel_main": {
    "w": 46,
    "h": 39,
