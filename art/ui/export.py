@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 EXPORT = r'C:\Users\Chris\RiderProjects\ClaudeVsDemonKing\share\backpack-ui\source\scripts\ui_export.py'
 OUTLINE = '#1d1622'
-KEEP = ('pip_reaction', 'icon_magic_missile', 'icon_sleep', 'icon_skill_arcana')  # purple by design
+KEEP = ('pip_reaction', 'icon_magic_missile', 'icon_sleep', 'icon_skill_arcana', 'icon_dmg_thunder', 'icon_dmg_psychic')  # purple by design
 
 
 def spill(hexc):

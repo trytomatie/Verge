@@ -1,6 +1,54 @@
 {
  "scale_note": "1 art px = 4 screen px on a 1080x1920 portrait phone (reference screen 270x480 art px); integer scales, nearest-neighbour",
  "elements": {
+  "icon_dmg_piercing": {
+   "w": 33,
+   "h": 33
+  },
+  "icon_dmg_slashing": {
+   "w": 36,
+   "h": 36
+  },
+  "icon_dmg_bludgeoning": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_dmg_fire": {
+   "w": 33,
+   "h": 38
+  },
+  "icon_dmg_cold": {
+   "w": 33,
+   "h": 37
+  },
+  "icon_dmg_lightning": {
+   "w": 35,
+   "h": 37
+  },
+  "icon_dmg_thunder": {
+   "w": 33,
+   "h": 37
+  },
+  "icon_dmg_radiant": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_dmg_necrotic": {
+   "w": 36,
+   "h": 37
+  },
+  "icon_dmg_poison": {
+   "w": 36,
+   "h": 37
+  },
+  "icon_dmg_psychic": {
+   "w": 34,
+   "h": 33
+  },
+  "icon_talk": {
+   "w": 36,
+   "h": 35
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
