@@ -145,6 +145,54 @@
    "w": 29,
    "h": 32
   },
+  "icon_skill_acrobatics": {
+   "w": 36,
+   "h": 37
+  },
+  "icon_skill_animal_handling": {
+   "w": 35,
+   "h": 38
+  },
+  "icon_skill_arcana": {
+   "w": 32,
+   "h": 38
+  },
+  "icon_skill_athletics": {
+   "w": 27,
+   "h": 38
+  },
+  "icon_skill_deception": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_skill_history": {
+   "w": 35,
+   "h": 37
+  },
+  "icon_skill_insight": {
+   "w": 31,
+   "h": 37
+  },
+  "icon_skill_intimidation": {
+   "w": 29,
+   "h": 37
+  },
+  "icon_skill_investigation": {
+   "w": 40,
+   "h": 35
+  },
+  "icon_skill_medicine": {
+   "w": 38,
+   "h": 34
+  },
+  "icon_skill_nature": {
+   "w": 35,
+   "h": 34
+  },
+  "icon_skill_perception": {
+   "w": 32,
+   "h": 34
+  },
   "panel_main": {
    "w": 46,
    "h": 39,
