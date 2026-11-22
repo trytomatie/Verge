@@ -1,6 +1,54 @@
 {
  "scale_note": "1 art px = 4 screen px on a 1080x1920 portrait phone (reference screen 270x480 art px); integer scales, nearest-neighbour",
  "elements": {
+  "icon_cond_asleep": {
+   "w": 37,
+   "h": 35
+  },
+  "icon_cond_baned": {
+   "w": 33,
+   "h": 34
+  },
+  "icon_cond_blessed": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_cond_blinded": {
+   "w": 37,
+   "h": 25
+  },
+  "icon_cond_charmed": {
+   "w": 38,
+   "h": 32
+  },
+  "icon_cond_concentrating": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_cond_dashing": {
+   "w": 36,
+   "h": 34
+  },
+  "icon_cond_disengaged": {
+   "w": 32,
+   "h": 37
+  },
+  "icon_cond_dodging": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_cond_down": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_cond_frightened": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_cond_helped": {
+   "w": 39,
+   "h": 38
+  },
   "icon_dmg_piercing": {
    "w": 33,
    "h": 33
