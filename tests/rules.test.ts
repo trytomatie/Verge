@@ -79,14 +79,27 @@ test('weapon attacks: hit, economy refusal, DM override, miss, crit doubles dice
 
 test('refused actions: out of reach, not your turn, nothing emitted or changed', () => {
   const { table, events, place, fight } = setup();
-  const k = place('kob', 6, 6);
+  const k = place('kob', 9, 7); // 40 ft: too far even after walking Wen's 25 ft
   fight(5, 15, 1);
   const before = JSON.stringify(table.state), n = events.length;
   assert.equal(table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] }).error, 'Not your turn');
-  assert.match(table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] }).error!, /Kobold is 25 ft away \(Shortsword: reach 5 ft\)/);
+  assert.equal(table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] }).error, "Can't get in range of Kobold (25 ft of movement left)");
   assert.equal(table.act(P1, { type: 'use', char: 'zib', action: 'spell:fire bolt', targets: [k.token] }).error, 'Not your character');
   assert.equal(JSON.stringify(table.state), before);
   assert.equal(events.length, n);
+});
+
+test('out of range: you walk into range first (BG3), using your movement', () => {
+  const { table, q, place, fight, events } = setup();
+  const k = place('kob', 5, 1); // 15 ft away from Wen at (1,1)
+  fight(15, 10, 5);
+  q.push(15, 4);
+  const r = table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
+  assert.equal(r.ok, true, r.error ?? '');
+  const wen = table.state.scenes[table.state.activeScene].tokens.tw;
+  assert.deepEqual([wen.x, wen.y], [4, 1]); // next to the kobold
+  assert.equal(table.state.combat!.economy.wen.moved, 15);
+  assert.ok(events.some(e => e.type === 'walk' && e.token === 'tw'));
 });
 
 test('Sneak Attack: an ally next to the target, once a turn', () => {

@@ -401,6 +401,7 @@ export const en: Record<string, string> = {
   'err.notCreature': 'That is not a creature',
   'err.alreadyDead': '{name} is already dead',
   'err.tooFarTo': '{name} is {d} ft away ({what}: {ft} ft)',
+  'err.cantReach': "Can't get in range of {name} ({ft} ft of movement left)",
   'err.attackSelf': "You can't attack yourself",
   'err.outOfReach': '{name} is {d} ft away ({what}: reach {reach} ft)',
   'err.outOfRange': '{name} is {d} ft away ({what}: range {near}/{far} ft)',

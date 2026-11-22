@@ -74,6 +74,31 @@ const tooFar = (ctx: Ctx, me: Token, t: Token, ft: number, what: string) => {
 };
 const nameOfTok = (ctx: Ctx, t: Token) => charOfToken(ctx.state, t.id)?.sheet.name || t.name || '?';
 
+/** BG3-style: a target out of range makes you walk straight toward it until it is in range, within the
+ *  movement you have left (in a fight; out of one, up to twice your speed). Refuses if that's not enough;
+ *  the table rolls the walk back with the refusal. */
+function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number): Result {
+  const s = ctx.state;
+  if (gap(s, me, t) <= rangeFt) return;
+  const fp = ftPer(s);
+  const eco = s.combat?.economy[c.id];
+  const speed = c.sheet.speed * (has(c, 'dashing') ? 2 : 1);
+  const budget = s.combat ? Math.max(0, speed - (eco?.moved || 0)) : speed * 2; // feet
+  const dx = t.x + (t.size - 1) / 2 - (me.x + (me.size - 1) / 2), dy = t.y + (t.size - 1) / 2 - (me.y + (me.size - 1) / 2);
+  const len = Math.hypot(dx, dy) || 1;
+  const p = { x: me.x, y: me.y, size: me.size };
+  for (let i = 0; i * 0.05 <= budget / fp + 1e-9; i++) {
+    const k = i / 20; // integer steps: no floating drift past the stopping point
+    p.x = Math.round((me.x + (dx / len) * k) * 100) / 100;
+    p.y = Math.round((me.y + (dy / len) * k) * 100) / 100;
+    if (gap(s, p, t) <= rangeFt) break;
+  }
+  if (gap(s, p, t) > rangeFt) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: Math.floor(budget) });
+  const { x, y } = p;
+  if (eco) eco.moved += Math.hypot(x - me.x, y - me.y) * fp;
+  walk(ctx, me, x, y, false);
+}
+
 /** A weapon attack (players' bar and monsters alike): reach, range, long range, then the roll. */
 export function weaponAttack(ctx: Ctx, c: Character, me: Token, w: Attack, t: Token): Result {
   const tc = charOfToken(ctx.state, t.id);
@@ -487,6 +512,11 @@ export const combatHandlers: Record<string, Handler> = {
     const targets = (a.targets || []).map(id => tokenOf(s, id));
     if (targets.some(t => !t)) return refuse('err.noToken');
     const tl = targets as Token[];
+    // out of range: walk into range first (one target; area spells aim at a square instead)
+    if (entry.target === 'token' && tl.length === 1 && entry.rangeFt && tl[0].id !== me.id) {
+      const moved = approach(ctx, c, me, tl[0], entry.rangeFt);
+      if (isRefusal(moved)) return moved;
+    }
     const [kind, id] = [a.action.slice(0, a.action.indexOf(':')), a.action.slice(a.action.indexOf(':') + 1)];
     let r: Result;
     if (kind === 'w') {

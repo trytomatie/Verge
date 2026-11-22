@@ -500,7 +500,13 @@ export class MapStage {
     if (aim?.kind !== 'token' || !aim.rangeFt) return true;
     const sc = this.scene, a = sc?.tokens[aim.from], b = sc?.tokens[id];
     if (!a || !b) return false;
-    return gapFeet({ x: a.x, y: a.y, size: a.size || 1 }, { x: b.x, y: b.y, size: b.size || 1 }, this.grid.feet) <= aim.rangeFt;
+    // reachable counts too: the engine walks into range first (as in the server's approach()), so allow
+    // the action's range plus the movement left (a fight) or twice the speed (out of one)
+    const c = a.charId ? this.state.characters[a.charId] : undefined;
+    const eco = c && this.state.combat?.economy[c.id];
+    const speed = (c?.sheet.speed || 30) * (c?.conditions.includes('dashing') ? 2 : 1);
+    const walk = this.state.combat ? Math.max(0, speed - (eco?.moved || 0)) : speed * 2;
+    return gapFeet({ x: a.x, y: a.y, size: a.size || 1 }, { x: b.x, y: b.y, size: b.size || 1 }, this.grid.feet) <= aim.rangeFt + walk;
   }
 
   /** The area under the pointer: squares, whether it may be placed, and the result to send. */
