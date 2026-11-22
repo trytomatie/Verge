@@ -1,0 +1,25 @@
+// The contract between the app shell (layouts, action bar) and the map renderer (MapView).
+import type { Action } from '../../../shared/protocol.ts';
+import type { GameState, Id } from '../../../shared/types.ts';
+import type { Me } from '../net.ts';
+
+/** Targeting mode, set by the action bar while the player picks targets for an action. */
+export type Aim =
+  | { kind: 'token'; from: Id; count: number; rangeFt?: number; label: string } // pick `count` tokens (click; Enter/right-click finishes early)
+  | { kind: 'area'; from: Id; shape: 'circle' | 'cone' | 'line' | 'cube'; sizeFt: number; rangeFt: number; label: string }; // place a template
+
+export type AimResult = { targets?: Id[]; at?: [number, number]; dir?: [number, number] } | null; // null = cancelled
+
+export interface MapViewProps {
+  state: GameState;
+  me: Me;
+  /** The player's own token (for WASD and the movement range); undefined for the DM. */
+  myToken?: Id;
+  send: (a: Action) => Promise<{ ok: boolean; error?: string }>;
+  selected?: Id | null;
+  onSelect?: (tokenId: Id | null) => void; // click on a token / empty ground
+  aim?: Aim | null;
+  onAim?: (r: AimResult) => void;
+  /** Hit chance etc. shown next to a hovered token while aiming (the shell computes it). */
+  hint?: (tokenId: Id) => string | undefined;
+}

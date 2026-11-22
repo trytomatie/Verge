@@ -1,0 +1,243 @@
+// One token on the map: ring, shadow, body (sprite / portrait / initials disc), HP bar, selection.
+// Rebuilt only when what it shows changes (signature); position, walking and actions update per frame.
+import { Assets, ColorMatrixFilter, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
+import type { Character, Side, Token } from '../../../shared/types.ts';
+import { actLen, along, animOf, cellFor, walkDur, type SpriteInfo } from './anim.ts';
+import type { Dir, Sq } from './geometry.ts';
+import type { SpriteKit } from './sprites.ts';
+
+export interface Grid { size: number; offsetX: number; offsetY: number; feet: number; cols: number; rows: number }
+export interface TokenData { t: Token; c?: Character; selected: boolean; showHp: boolean; animMs: number }
+
+export const SIDE_COLOR: Record<Side, number> = { party: 0x3b82f6, enemy: 0xef4444, neutral: 0x9ca3af };
+export const isDown = (c?: Character) => !!c && (c.conditions.includes('down') || c.conditions.includes('dead') || (c.sheet.hp.max > 0 && c.sheet.hp.cur <= 0));
+
+export function hue(s: string) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(h) % 360;
+}
+export function hsl(h: number, s: number, l: number) {
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return (f(0) << 16) | (f(8) << 8) | f(4);
+}
+
+const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?';
+const LUNGE = 0.22; // squares an attack without its own frames lunges forward
+
+export class TokenView {
+  root = new Container();
+  private ring = new Graphics();
+  private sel = new Graphics();
+  private body = new Container();
+  private hp = new Graphics();
+  spr: Sprite | null = null;
+  info: SpriteInfo | undefined;
+  private sig = '';
+  private grey: ColorMatrixFilter | null = null;
+  // where it stands (state) and where it is drawn (squares)
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  size = 1;
+  facing: Dir = 'down';
+  private stateFacing?: Dir;
+  private walk: { path: Sq[]; t0: number; dur: number; stepMs: number } | null = null;
+  act: { a: string; d?: Dir; t0: number } | null = null;
+  private shakeT0 = -1e9;
+  private downT0: number | null = null;
+  private idleOff = Math.random() * 2000;
+  data!: TokenData;
+
+  constructor(layer: Container, d: TokenData) {
+    this.x = this.dx = d.t.x;
+    this.y = this.dy = d.t.y;
+    this.facing = d.t.facing || 'down';
+    this.stateFacing = d.t.facing;
+    this.root.addChild(this.sel, this.ring, this.body, this.hp);
+    layer.addChild(this.root);
+  }
+
+  get id() { return this.data.t.id; }
+  get name() { return this.data.c?.sheet.name || this.data.t.name || '?'; }
+  get down() { return isDown(this.data.c); }
+
+  /** New state for this token. `firstSeen`: a creature already down on arrival is not animated. */
+  update(d: TokenData, g: Grid, kit: SpriteKit, now: number, firstSeen = false) {
+    this.data = d;
+    const { t, c } = d;
+    this.size = t.size || 1;
+    if (t.facing && t.facing !== this.stateFacing) (this.stateFacing = t.facing), !this.walk && (this.facing = t.facing);
+    if (t.x !== this.x || t.y !== this.y) {
+      const end = this.walk?.path[this.walk.path.length - 1];
+      if (!end || end[0] !== t.x || end[1] !== t.y) this.walkPath([[this.dx, this.dy], [t.x, t.y]], d.animMs, now);
+      this.x = t.x;
+      this.y = t.y;
+    }
+    const down = isDown(c);
+    if (down && this.downT0 === null) this.downT0 = firstSeen ? now - 10000 : now;
+    if (!down) this.downT0 = null;
+    this.info = kit.info(c?.sheet.sprite);
+    const hpPct = c && c.sheet.hp.max > 0 ? Math.round((100 * c.sheet.hp.cur) / c.sheet.hp.max) : -1;
+    const sig = [this.info?.id, c?.sheet.portrait, this.name, c?.side, down, t.hidden, d.selected, this.size, g.size, d.showHp && hpPct, kit.byId.size].join('|');
+    if (sig !== this.sig) {
+      this.sig = sig;
+      this.build(d, g, down, hpPct);
+    }
+  }
+
+  /** Walk along a path (squares) at `perSq` ms per square, capped; 0 = jump. */
+  walkPath(path: Sq[], perSq: number, now: number) {
+    const dur = walkDur(path, perSq);
+    if (!dur) return void (this.walk = null);
+    this.walk = { path, t0: now, dur, stepMs: Math.max(60, Math.min(125, dur / Math.max(1, path.length - 1) / 2)) };
+    if (this.act && this.act.a !== 'atk' && this.act.a !== 'hurt') this.act = null; // moving stops emotes and casting
+  }
+
+  walkingTo(): Sq | null {
+    return this.walk ? this.walk.path[this.walk.path.length - 1] : null;
+  }
+
+  /** One-off action (kit name), facing `d` if given. */
+  play(a: string, d: Dir | undefined, now: number) {
+    if (d) this.facing = d;
+    this.act = { a, d, t0: now };
+    if (a === 'hurt') this.shakeT0 = now;
+  }
+  shake(now: number) { this.shakeT0 = now; }
+  hasAnim(a: string) { return !!animOf(this.info?.anims, a, this.facing); }
+
+  private build(d: TokenData, g: Grid, down: boolean, hpPct: number) {
+    const { c, t } = d;
+    const u = this.size * g.size;
+    const side = c?.side || 'neutral';
+    this.root.alpha = t.hidden ? 0.45 : 1;
+    // ground ring in the side's colour (none while down) and the selection glow
+    this.ring.clear();
+    this.ring.ellipse(0, -u * 0.02, u * 0.32, u * 0.11).fill({ color: 0x000000, alpha: 0.32 }); // shadow
+    if (!down) this.ring.ellipse(0, -u * 0.02, u * 0.4, u * 0.15).fill({ color: SIDE_COLOR[side], alpha: 0.16 }).stroke({ width: Math.max(1.5, u * 0.035), color: SIDE_COLOR[side], alpha: 0.95 });
+    this.sel.clear();
+    if (d.selected) this.sel.ellipse(0, -u * 0.02, u * 0.5, u * 0.2).stroke({ width: Math.max(2, u * 0.05), color: 0xfde047 }).ellipse(0, -u * 0.02, u * 0.5, u * 0.2).fill({ color: 0xfde047, alpha: 0.18 });
+    // body
+    for (const ch of this.body.removeChildren()) ch.destroy();
+    this.spr = null;
+    this.body.rotation = 0;
+    if (this.info) {
+      const s = this.info;
+      this.spr = new Sprite();
+      this.spr.anchor.set(0.5, (s.h + 1) / (s.h + 2)); // the padded frame's border sits below the feet
+      this.spr.scale.set(u / 40);
+      this.body.addChild(this.spr);
+    } else {
+      const r = u * 0.38, cy = -u * 0.4;
+      const disc = new Graphics().circle(0, cy, r).fill(hsl(hue(this.name), 0.35, 0.38)).circle(0, cy, r).stroke({ width: Math.max(1.5, u * 0.04), color: down ? 0x555555 : SIDE_COLOR[side] });
+      this.body.addChild(disc);
+      const label = new Text({ text: initials(this.name), style: { fontFamily: 'Trebuchet MS, system-ui, sans-serif', fontWeight: '900', fontSize: 64, fill: 0xffffff, stroke: { color: 0x000000, width: 6 } } });
+      label.anchor.set(0.5);
+      label.scale.set((u * 0.36) / 64);
+      label.position.set(0, cy);
+      this.body.addChild(label);
+      const url = c?.sheet.portrait;
+      if (url) {
+        const sig = this.sig;
+        Assets.load<Texture>(url).then(tex => {
+          if (this.sig !== sig || this.root.destroyed) return;
+          const p = new Sprite(tex);
+          p.anchor.set(0.5);
+          p.position.set(0, cy);
+          p.scale.set((2 * r) / Math.min(tex.width, tex.height));
+          const mask = new Graphics().circle(0, cy, r - u * 0.02).fill(0xffffff);
+          p.mask = mask;
+          this.body.addChildAt(mask, 1);
+          this.body.addChildAt(p, 1);
+          label.visible = false;
+        }, () => {});
+      }
+    }
+    if (down) {
+      if (!this.grey) {
+        this.grey = new ColorMatrixFilter();
+        this.grey.desaturate();
+        this.grey.brightness(0.75, true);
+      }
+      this.body.filters = [this.grey];
+    } else this.body.filters = [];
+    // HP bar under the feet
+    this.hp.clear();
+    if (d.showHp && hpPct >= 0 && !down) {
+      const w = u * 0.56, h = Math.max(3, u * 0.07), y = u * 0.05;
+      const k = Math.max(0, Math.min(1, hpPct / 100));
+      this.hp.rect(-w / 2 - 1, y - 1, w + 2, h + 2).fill({ color: 0x000000, alpha: 0.7 });
+      this.hp.rect(-w / 2, y, w * k, h).fill(k > 0.5 ? 0x4ade80 : k > 0.25 ? 0xfacc15 : 0xef4444);
+    }
+  }
+
+  /** Per frame: walking, actions, death pose, position. */
+  tick(now: number, g: Grid, kit: SpriteKit) {
+    let walking = false;
+    if (this.walk) {
+      const k = (now - this.walk.t0) / this.walk.dur;
+      if (k >= 1) this.walk = null;
+      else {
+        const p = along(this.walk.path, k, this.facing);
+        this.dx = p.x;
+        this.dy = p.y;
+        this.facing = p.dir;
+        walking = true;
+      }
+    }
+    if (!walking) (this.dx = this.x), (this.dy = this.y);
+    let ox = 0, oy = 0;
+    // running action
+    let act: { a: string; t: number; d?: Dir } | null = null;
+    if (this.act) {
+      const t = now - this.act.t0;
+      const n = animOf(this.info?.anims, this.act.a, this.act.d || this.facing)?.length || 3;
+      if (t >= actLen(this.act.a, n)) this.act = null;
+      else {
+        act = { a: this.act.a, t, d: this.act.d };
+        if (this.act.a === 'atk' && !this.hasAnim('atk')) {
+          const v = VEC[this.act.d || this.facing];
+          const s = Math.sin(Math.min(1, t / 300) * Math.PI) * LUNGE * g.size;
+          (ox += v[0] * s), (oy += v[1] * s);
+        } else if (this.act.a === 'cast' && !this.hasAnim('cast')) oy -= Math.sin(Math.min(1, t / 400) * Math.PI) * 0.12 * g.size; // a little hop
+      }
+    }
+    const downT = this.downT0 === null ? null : now - this.downT0;
+    if (downT !== null && this.hasAnim('death')) act = { a: 'death', t: downT };
+    // the picture
+    if (this.spr && this.info) {
+      const c = cellFor(this.info.anims, walking, this.facing, walking && this.walk ? now - this.walk.t0 : now + this.idleOff, act, this.walk?.stepMs);
+      const tex = c && kit.frame(this.info, c);
+      if (tex && this.spr.texture !== tex) this.spr.texture = tex;
+      this.spr.visible = !!tex;
+    }
+    // no death frames: tip over and lie there
+    if (downT !== null && !this.hasAnim('death') && this.spr) this.body.rotation = (this.facing === 'left' ? -1 : 1) * (Math.PI / 2) * Math.min(1, downT / 300);
+    else this.body.rotation = 0;
+    // hit shake
+    const st = now - this.shakeT0;
+    if (st >= 0 && st < 320) ox += Math.sin(st / 16) * g.size * 0.07 * (1 - st / 320);
+    if (this.data?.selected) this.sel.alpha = 0.7 + 0.3 * Math.sin(now / 250);
+    this.root.position.set(g.offsetX + (this.dx + this.size / 2) * g.size + ox, g.offsetY + (this.dy + this.size * 0.9) * g.size + oy);
+    this.root.zIndex = this.dy + this.size;
+  }
+
+  /** World point of the middle of its square(s) / just over the head. */
+  centre(g: Grid) { return { x: g.offsetX + (this.dx + this.size / 2) * g.size, y: g.offsetY + (this.dy + this.size / 2) * g.size }; }
+  head(g: Grid, kit: SpriteKit) {
+    const u = this.size * g.size;
+    const h = this.info && !this.down ? (kit.head(this.info) * u) / 40 : u * 0.85;
+    return { x: this.root.x, y: this.root.y - h - u * 0.04 };
+  }
+
+  destroy() {
+    this.root.destroy({ children: true });
+  }
+}
+
+export const VEC: Record<Dir, [number, number]> = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };

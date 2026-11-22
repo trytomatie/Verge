@@ -1,0 +1,48 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { actFrame, actLen, along, cellFor, fxFrame, normAnim, walkDur, type Anims } from '../client/src/map/anim.ts';
+
+const anims: Anims = {
+  idle_down: [[0, 0], [10, 0]], idle_left: [[0, 10], [10, 10]],
+  walk_down: [[0, 20], [10, 20], [20, 20]],
+  atk_left: [[0, 30], [10, 30], [20, 30]], atk_down: [[0, 40], [10, 40], [20, 40]],
+  death: [[0, 50], [10, 50]],
+};
+
+test('event names map to kit actions', () => {
+  assert.equal(normAnim('attack'), 'atk');
+  assert.equal(normAnim('cast_fire'), 'cast');
+  assert.equal(normAnim('hurt'), 'hurt');
+  assert.equal(normAnim('wave'), 'wave');
+});
+
+test('attack timing: wind-up, held strike, recover, then over', () => {
+  assert.equal(actFrame('atk', 3, 0), 0);
+  assert.equal(actFrame('atk', 3, 100), 1);
+  assert.equal(actFrame('atk', 3, 85 + 259), 1);
+  assert.equal(actFrame('atk', 3, 85 + 261), 2);
+  assert.equal(actFrame('atk', 3, actLen('atk', 3)), null);
+  assert.equal(actFrame('death', 2, 99999), 1); // held
+});
+
+test('cells: action beats walking beats idle, facing picks the strip', () => {
+  assert.deepEqual(cellFor(anims, false, 'left', 900), [10, 10]);
+  assert.deepEqual(cellFor(anims, false, 'up', 0), [0, 0]); // no idle_up: idle_down
+  assert.deepEqual(cellFor(anims, true, 'down', 125 * 3), [10, 20]); // 1,2,3,2
+  assert.deepEqual(cellFor(anims, true, 'down', 0, { a: 'atk', t: 100, d: 'left' }), [10, 30]);
+  assert.deepEqual(cellFor(anims, false, 'down', 0, { a: 'atk', t: 5000 }), [0, 0]); // over: idle
+});
+
+test('effects: one-shots stop on the last frame, loops wrap', () => {
+  assert.equal(fxFrame('fire_explode', 6, 10000), 5);
+  assert.equal(fxFrame('fire_ball', 4, 83 * 5), 1);
+});
+
+test('walking: capped duration and position along the path', () => {
+  assert.equal(walkDur([[0, 0], [4, 0]], 150), 300);
+  assert.equal(walkDur([[0, 0], [1, 0]], 150), 150);
+  assert.equal(walkDur([[0, 0], [1, 0]], 0), 0);
+  const p = along([[0, 0], [2, 0], [2, 2]], 0.75, 'down');
+  assert.deepEqual(p, { x: 2, y: 1, dir: 'down' });
+  assert.equal(along([[0, 0], [2, 0], [2, 2]], 0.25, 'down').dir, 'right');
+});

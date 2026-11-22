@@ -1,0 +1,105 @@
+// The sprite kit in the browser: loads assets/sprites (index.json + one atlas png per sheet) and hands
+// out Pixi textures per frame. Each frame is cut once into its own canvas with a 1 px transparent
+// border (drawing straight from a packed atlas at fractional zoom samples the neighbouring cells).
+// 1 sprite px = token width / 40; textures use nearest scaling. Shared by every MapView.
+import { CanvasSource, Texture } from 'pixi.js';
+import { animOf, fxFrame, fxLen, type Cell, type SpriteInfo } from './anim.ts';
+
+const BASE = '/assets/sprites/';
+
+export class SpriteKit {
+  byId = new Map<string, SpriteInfo>();
+  fxSheet = new Map<string, SpriteInfo>(); // effect name -> its sheet
+  private imgs = new Map<string, HTMLImageElement>();
+  private frames = new Map<string, Texture>();
+  private heads = new Map<string, number>();
+  ready: Promise<void>;
+
+  constructor() {
+    this.ready = fetch(BASE + 'index.json')
+      .then(r => (r.ok ? r.json() : []))
+      .then((list: SpriteInfo[]) => {
+        for (const s of list) {
+          this.byId.set(s.id, s);
+          if (s.kind === 'fx') for (const n of Object.keys(s.anims)) this.fxSheet.set(n, s);
+          this.image(s); // start decoding now
+        }
+      })
+      .catch(() => {});
+  }
+
+  /** A token sprite (not an effect sheet) by id. */
+  info(id: string | undefined): SpriteInfo | undefined {
+    const s = id ? this.byId.get(id) : undefined;
+    return s && s.kind !== 'fx' ? s : undefined;
+  }
+
+  private image(s: SpriteInfo): HTMLImageElement | null {
+    let im = this.imgs.get(s.id);
+    if (!im) {
+      im = new Image();
+      im.src = BASE + s.id + '.png';
+      this.imgs.set(s.id, im);
+    }
+    return im.complete && im.naturalWidth ? im : null;
+  }
+
+  /** Texture of one atlas cell (w+2 x h+2 incl. the border), null while the atlas still loads. */
+  frame(s: SpriteInfo, c: Cell): Texture | null {
+    const k = `${s.id}:${c[0]}:${c[1]}`;
+    const hit = this.frames.get(k);
+    if (hit) return hit;
+    const im = this.image(s);
+    if (!im) return null;
+    const cv = document.createElement('canvas');
+    cv.width = s.w + 2;
+    cv.height = s.h + 2;
+    const g = cv.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(im, c[0], c[1], s.w, s.h, 1, 1, s.w, s.h);
+    const tex = new Texture({ source: new CanvasSource({ resource: cv, scaleMode: 'nearest' }) });
+    this.frames.set(k, tex);
+    return tex;
+  }
+
+  /** Height of the figure in sprite px (feet to the top of the head, from the idle frame), so speech
+   *  bubbles sit over the head and not over the empty rows of the cell. */
+  head(s: SpriteInfo): number {
+    const v = this.heads.get(s.id);
+    if (v !== undefined) return v;
+    const im = this.image(s);
+    const c = animOf(s.anims, 'idle', 'down')?.[0] || animOf(s.anims, 'walk', 'down')?.[0];
+    if (!im || !c) return s.h;
+    let h = s.h;
+    try {
+      const cv = document.createElement('canvas');
+      cv.width = s.w;
+      cv.height = s.h;
+      const g = cv.getContext('2d', { willReadFrequently: true })!;
+      g.drawImage(im, c[0], c[1], s.w, s.h, 0, 0, s.w, s.h);
+      const d = g.getImageData(0, 0, s.w, s.h).data;
+      let top = 0;
+      scan: for (; top < s.h; top++) for (let x = 0; x < s.w; x++) if (d[(top * s.w + x) * 4 + 3] > 40) break scan;
+      h = s.h - top;
+    } catch {}
+    this.heads.set(s.id, h);
+    return h;
+  }
+
+  fxHas = (name: string) => this.fxSheet.has(name);
+  fxLen(name: string) {
+    const s = this.fxSheet.get(name);
+    return s ? fxLen(name, s.anims[name].length) : 0;
+  }
+  /** Effect frame `t` ms in, with the sheet (for its size). */
+  fx(name: string, t: number): { tex: Texture; s: SpriteInfo } | null {
+    const s = this.fxSheet.get(name);
+    if (!s) return null;
+    const arr = s.anims[name];
+    const tex = this.frame(s, arr[Math.max(0, Math.min(arr.length - 1, fxFrame(name, arr.length, t)))]);
+    return tex ? { tex, s } : null;
+  }
+}
+
+let kit: SpriteKit | null = null;
+export const spriteKit = () => (kit ||= new SpriteKit());

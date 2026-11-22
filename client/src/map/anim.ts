@@ -1,0 +1,120 @@
+// Pure animation timing for the sprite kit (ported from the Mithos patcher's spriteKit): which atlas
+// cell to show for idle / walk / one-off actions, effect sheet frames, and walking along a path.
+import { facingTo, type Dir, type Sq } from './geometry.ts';
+
+export type Cell = [number, number]; // top-left of a frame in the atlas, in px
+export type Anims = Record<string, Cell[]>;
+export interface SpriteInfo { id: string; name: string; kind: 'player' | 'npc' | 'fx'; w: number; h: number; anims: Anims }
+
+export const EMOTES = ['wave', 'laugh', 'angry', 'cheer', 'beer'];
+
+/** Event anim names -> kit names: atk, cast, hurt, death or an emote. */
+export function normAnim(a: string): string {
+  const s = String(a || '').toLowerCase();
+  if (/^(atk|attack|melee|strike|shoot|shot|ranged|throw)/.test(s)) return 'atk';
+  if (/^(cast|spell|release|channel)/.test(s)) return 'cast';
+  if (/^(hurt|hit|hp|damage)/.test(s)) return 'hurt';
+  if (/^(death|die|dead|down)/.test(s)) return 'death';
+  return s;
+}
+
+/** Frames of action `a` facing `dir`: the directional strip, else the down one, else the plain one. */
+export function animOf(anims: Anims | undefined, a: string, dir: Dir): Cell[] | null {
+  if (!anims) return null;
+  const arr = anims[`${a}_${dir}`] || anims[`${a}_down`] || anims[a];
+  return arr && arr.length ? arr : null;
+}
+
+/** [frame index, ms] steps of a one-off action with n frames, plus the total length (loops repeat). */
+function seq(a: string, n: number): { f: [number, number][]; len: number } | null {
+  const sum = (f: [number, number][]) => f.reduce((t, x) => t + x[1], 0);
+  let f: [number, number][];
+  if (a === 'atk') f = Array.from({ length: n }, (_, i) => [i, i === Math.max(0, n - 2) ? 260 : i === n - 1 ? 140 : 85]); // wind-up, strike (held), recover
+  else if (a === 'cast') f = Array.from({ length: n }, (_, i) => [i, i === n - 1 ? 320 : 150]);
+  else if (a === 'hurt') f = [[0, 320]];
+  else if (EMOTES.includes(a)) return { f: [[0, 250], [Math.min(1, n - 1), 250]], len: 3000 };
+  else return null;
+  return { f, len: sum(f) };
+}
+
+/** Length in ms of a one-off action (death: Infinity, it is held). */
+export function actLen(a: string, n: number) {
+  if (a === 'death') return Infinity;
+  return seq(a, n)?.len ?? 0;
+}
+
+/** Frame index `t` ms into action `a` (n frames), or null when it is over. Death holds its last frame. */
+export function actFrame(a: string, n: number, t: number): number | null {
+  if (!(t >= 0)) return null;
+  if (a === 'death') return Math.min(n - 1, Math.floor(t / 220));
+  const q = seq(a, n);
+  if (!q || t >= q.len) return null;
+  const cyc = q.f.reduce((s, x) => s + x[1], 0);
+  let r = t % cyc;
+  for (const [i, ms] of q.f) {
+    if (r < ms) return i;
+    r -= ms;
+  }
+  return null;
+}
+
+/** The atlas cell: a running action wins over walking, walking over idle. Walking plays 1,2,3,2
+ *  (`stepMs` per frame), idle breathes 1,2 at ~1.2 fps (t = clock + a per-token offset). */
+export function cellFor(anims: Anims, walking: boolean, dir: Dir, t: number, act?: { a: string; t: number; d?: Dir } | null, stepMs = 125): Cell | null {
+  if (act) {
+    const arr = animOf(anims, act.a, act.d || dir);
+    const i = arr ? actFrame(act.a, arr.length, act.t) : null;
+    if (arr && i !== null) return arr[i % arr.length];
+  }
+  const a = anims[(walking ? 'walk_' : 'idle_') + dir] || anims.idle_down;
+  if (!a || !a.length) return null;
+  if (walking) return a[[0, 1, 2, 1][Math.floor(t / stepMs) % 4] % a.length];
+  return a[Math.floor(t / 830) % a.length];
+}
+
+/* ---- effect sheets ---- */
+
+/** ms per frame; [ms, 1] = loops until removed. */
+const FXT: Record<string, [number, number?]> = {
+  fire_ball: [83, 1], fire_charge: [167, 1], fire_burn: [125, 1], fx_plate: [62, 1], fx_dagger: [100, 1], fx_pebble: [100, 1],
+  fire_explode: [83], fire_ember: [67], fire_smoke: [125], fx_jab: [67], fx_scoop: [83], fx_hit: [170], fx_crit: [280],
+};
+export const fxLoops = (name: string) => !!FXT[name]?.[1];
+export function fxLen(name: string, n: number) {
+  if (name === 'fire_pillar') return 1650;
+  const t = FXT[name] || [100];
+  return t[1] ? Infinity : t[0] * n;
+}
+export function fxFrame(name: string, n: number, t: number) {
+  if (name === 'fire_pillar') return t < 800 ? 0 : t < 1400 ? 1 : 2;
+  const ft = FXT[name] || [100];
+  return ft[1] ? Math.floor(t / ft[0]) % n : Math.min(n - 1, Math.floor(t / ft[0]));
+}
+
+/* ---- walking ---- */
+
+/** Duration of a walk: `perSq` ms per square, at most `cap` ms; 0 = no animation. */
+export function walkDur(path: Sq[], perSq: number, cap = 300) {
+  if (!(perSq > 0) || path.length < 2) return 0;
+  let len = 0;
+  for (let i = 1; i < path.length; i++) len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+  return Math.min(cap, len * perSq);
+}
+
+/** Position along a path at progress k (0..1, by length) and the way the current leg faces. */
+export function along(path: Sq[], k: number, prev: Dir): { x: number; y: number; dir: Dir } {
+  const legs: number[] = [];
+  let total = 0;
+  for (let i = 1; i < path.length; i++) total += legs[legs.push(Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1])) - 1];
+  if (!(total > 0)) return { x: path[path.length - 1][0], y: path[path.length - 1][1], dir: prev };
+  let d = Math.max(0, Math.min(1, k)) * total;
+  for (let i = 0; i < legs.length; i++) {
+    const a = path[i], b = path[i + 1];
+    if (d <= legs[i] || i === legs.length - 1) {
+      const f = legs[i] ? Math.min(1, d / legs[i]) : 1;
+      return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, dir: facingTo(b[0] - a[0], b[1] - a[1], prev) };
+    }
+    d -= legs[i];
+  }
+  return { x: path[0][0], y: path[0][1], dir: prev };
+}
