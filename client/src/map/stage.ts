@@ -74,6 +74,14 @@ export class MapStage {
   /** After create (and not destroyed meanwhile): attach to the page and start. */
   start() {
     const { app } = this;
+    // test hook (browser tests and tools/shot.ts): where a square's centre is on the page
+    (window as unknown as { __vergeMap?: unknown }).__vergeMap = {
+      square: (x: number, y: number) => {
+        const g = this.grid, r = app.canvas.getBoundingClientRect();
+        const p = this.toScreen(g.offsetX + (x + 0.5) * g.size, g.offsetY + (y + 0.5) * g.size);
+        return { x: r.left + p.x, y: r.top + p.y };
+      },
+    };
     const gl = (app.renderer as unknown as { gl?: WebGLRenderingContext }).gl;
     if (gl) this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
     app.canvas.style.display = 'block';

@@ -44,6 +44,18 @@ test('a player joins, claims Wen and walks with WASD', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('a player clicks a square and their token walks there', async ({ page }) => {
+  await page.goto('/'); // a new browser context: join again (Chris already plays Wen)
+  await page.getByLabel('Your name').fill('Chris');
+  await page.getByLabel('Table password').fill(cfg.password);
+  await page.getByRole('button', { name: /join/i }).click();
+  await page.waitForFunction(() => !!(window as any).__vergeMap);
+  const before = wen(await dmState());
+  const to = await page.evaluate(([x, y]) => (window as any).__vergeMap.square(x, y), [before.x + 2, before.y]);
+  await page.mouse.click(to.x, to.y);
+  await expect.poll(async () => wen(await dmState()).x).toBe(before.x + 2);
+});
+
 test('the DM sees the table, opens an NPC card and starts a fight', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
