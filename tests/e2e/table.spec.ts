@@ -31,14 +31,18 @@ async function joinAsWen(page: Page) {
   await expect(page.locator('canvas')).toBeVisible();
 }
 
-test('a player joins, claims Wen and walks with WASD', async ({ page }) => {
+test('a player joins, claims Wen and walks freely with WASD', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await joinAsWen(page);
   const before = wen(await dmState());
   await page.locator('canvas').click({ position: { x: 5, y: 5 } }); // focus the page, not an input
-  await page.keyboard.press('d');
-  await expect.poll(async () => wen(await dmState()).x).toBe(before.x + 1);
+  await page.keyboard.down('d'); // WASD walks freely while held
+  await page.waitForTimeout(700);
+  await page.keyboard.up('d');
+  await expect.poll(async () => wen(await dmState()).x).toBeGreaterThan(before.x + 1.5);
+  expect(wen(await dmState()).x % 1).not.toBe(0); // off the grid
+  expect(wen(await dmState()).y).toBe(before.y);
   await page.keyboard.press('c'); // the sheet drawer
   await expect(page.getByText('Sleight Of Hand').first()).toBeVisible();
   expect(errors).toEqual([]);
@@ -51,9 +55,9 @@ test('a player clicks a square and their token walks there', async ({ page }) =>
   await page.getByRole('button', { name: /join/i }).click();
   await page.waitForFunction(() => !!(window as any).__vergeMap);
   const before = wen(await dmState());
-  const to = await page.evaluate(([x, y]) => (window as any).__vergeMap.square(x, y), [before.x + 2, before.y - 2]); // up and right: the action bar covers the bottom of the screen
+  const to = await page.evaluate(([x, y]) => (window as any).__vergeMap.square(x, y), [Math.round(before.x) + 2, Math.round(before.y) - 2]); // up and right (Wen may stand between squares after WASD): the action bar covers the bottom of the screen
   await page.mouse.click(to.x, to.y);
-  await expect.poll(async () => { const w = wen(await dmState()); return [w.x, w.y]; }).toEqual([before.x + 2, before.y - 2]);
+  await expect.poll(async () => { const w = wen(await dmState()); return [w.x, w.y]; }).toEqual([Math.round(before.x) + 2, Math.round(before.y) - 2]);
 });
 
 test('the DM sees the table, opens an NPC card and starts a fight', async ({ page }) => {

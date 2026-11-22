@@ -30,6 +30,12 @@ export function connect() {
     if (m.t === 'hello') me = m.you;
     else if (m.t === 'state') state = m.s;
     else if (m.t === 'ev') return eventSubs.forEach(f => f(m.e));
+    else if (m.t === 'pos') {
+      const sc = state?.scenes[state.activeScene], tk = sc?.tokens[m.token];
+      if (!state || !sc || !tk) return;
+      const facing = (m.facing as typeof tk.facing) ?? tk.facing;
+      state = { ...state, scenes: { ...state.scenes, [sc.id]: { ...sc, tokens: { ...sc.tokens, [m.token]: { ...tk, x: m.x, y: m.y, facing } } } } };
+    }
     else if (m.t === 'res') {
       pending.get(m.id)?.(m);
       pending.delete(m.id);

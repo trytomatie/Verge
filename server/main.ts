@@ -14,7 +14,7 @@ import { createMcp } from './mcp.ts';
 import { campaignDir, load, makeSaver, ROOT } from './store.ts';
 import { createTable, newId } from './table.ts';
 import { startTunnel } from './tunnel.ts';
-import { eventFor, viewFor } from './view.ts';
+import { eventFor, tokenVisible, viewFor } from './view.ts';
 
 const argv = process.argv.slice(2);
 const arg = (f: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : undefined);
@@ -44,7 +44,17 @@ function broadcastState() {
 }
 
 const table = createTable(load(cfg.campaign, savesDir), {
-  onChange(s) {
+  onChange(s, action) {
+    // Out of combat a move changes only that token: send its position, not every client's whole state
+    // (WASD walking sends several moves a second).
+    if (action?.type === 'move' && !s.combat) {
+      saver.save(s);
+      const tok = s.scenes[s.activeScene]?.tokens[String(action.token)];
+      if (tok)
+        for (const [ws, who] of clients)
+          if (who.role === 'dm' || tokenVisible(s, tok.id)) send(ws, { t: 'pos', token: tok.id, x: tok.x, y: tok.y, facing: tok.facing });
+      return;
+    }
     saver.save(s);
     broadcastState();
   },

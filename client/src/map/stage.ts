@@ -19,6 +19,8 @@ type Drag =
 
 const DRAG_PX = 5;
 const FONT = '"Trebuchet MS", system-ui, sans-serif';
+const WASD: Record<string, [number, number]> = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
+const WASD_SEND_MS = 120; // position updates while walking with WASD (the walk animation fills the gaps)
 const typing = () => {
   const el = document.activeElement as HTMLElement | null;
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
@@ -49,6 +51,9 @@ export class MapStage {
   private drag: Drag | null = null;
   private space = false;
   private keyBusy = false;
+  // WASD: free movement off the grid while keys are held; wasd = where the token is meant to be
+  private held = new Set<string>();
+  private wasd: { x: number; y: number; last: number; sent: number; sx: number; sy: number } | null = null;
   private pending: { id: Id; ghost: Container } | null = null;
   private reach = new Map<string, number>(); // "x,y" -> feet, my token's turn only
   private reachSig = '';
@@ -421,6 +426,16 @@ export class MapStage {
       this.space = down;
       return;
     }
+    const dir = WASD[e.key.toLowerCase()];
+    if (dir && this.p.myToken && !this.p.aim && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      if (down) this.held.add(e.key.toLowerCase());
+      else {
+        this.held.delete(e.key.toLowerCase());
+        if (!this.held.size) this.wasdFlush();
+      }
+      return;
+    }
     if (!down) return;
     const { aim } = this.p;
     if (e.key === 'Escape') {
@@ -429,19 +444,53 @@ export class MapStage {
       return;
     }
     if (e.key === 'Enter' && aim?.kind === 'token' && this.picked.length) return this.p.onAim?.({ targets: [...this.picked] });
-    const dirs: Record<string, Sq> = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
-    const v = dirs[e.key.toLowerCase()];
-    const id = this.p.myToken;
-    if (!v || !id || aim || e.ctrlKey || e.metaKey || e.altKey) return;
-    const tok = this.scene?.tokens[id];
-    if (!tok) return;
-    e.preventDefault();
-    if (this.keyBusy) return;
+  }
+
+  /** Called every frame: moves the held-WASD target at walking pace and sends it a few times a second. */
+  private wasdStep(now: number) {
+    const id = this.p.myToken, tok = id ? this.scene?.tokens[id] : undefined;
+    if (!this.held.size || !id || !tok || this.p.aim || typing()) {
+      if (this.held.size && typing()) this.held.clear();
+      return;
+    }
+    let vx = 0, vy = 0;
+    for (const k of this.held) (vx += WASD[k][0]), (vy += WASD[k][1]);
+    const len = Math.hypot(vx, vy);
+    if (!len) return;
+    const w = (this.wasd ??= { x: tok.x, y: tok.y, last: now, sent: 0, sx: tok.x, sy: tok.y });
+    const per = this.state.settings.animMs || 280, dt = Math.min(100, now - w.last), g = this.grid, size = tok.size || 1;
+    w.last = now;
+    w.x = Math.max(0, Math.min(g.cols - size, w.x + (vx / len) * (dt / per)));
+    w.y = Math.max(0, Math.min(g.rows - size, w.y + (vy / len) * (dt / per)));
+    if (now - w.sent >= WASD_SEND_MS && !this.keyBusy) this.wasdSend(id);
+  }
+
+  private wasdSend(id: Id) {
+    const w = this.wasd;
+    if (!w || (Math.abs(w.x - w.sx) < 0.01 && Math.abs(w.y - w.sy) < 0.01)) return;
+    w.sent = performance.now();
+    w.sx = w.x;
+    w.sy = w.y;
     this.keyBusy = true;
-    void this.p.send({ type: 'move', token: id, x: tok.x + v[0], y: tok.y + v[1] }).then(r => {
+    void this.p.send({ type: 'move', token: id, x: w.x, y: w.y, free: true }).then(r => {
       this.keyBusy = false;
-      if (!r.ok && !this.dead) this.error(id, errorText(r) || t('err.refused'));
+      if (r.ok || this.dead) return;
+      this.error(id, errorText(r) || t('err.refused'));
+      this.held.clear(); // refused (out of movement, not your turn): stop and snap back to the truth
+      this.wasd = null;
     });
+  }
+
+  /** Keys released: send the last bit of the walk, then forget the target. */
+  private wasdFlush() {
+    const id = this.p.myToken;
+    if (id && this.wasd) {
+      if (this.keyBusy) setTimeout(() => this.wasdFlush(), 40);
+      else {
+        this.wasdSend(id);
+        this.wasd = null;
+      }
+    }
   }
 
   /* ------------------------------------------------------------------ aiming */
@@ -694,6 +743,7 @@ export class MapStage {
     this.kit.smooth((this.zoom * g.size) / 40 < 1);
     this.gridG.alpha = Math.max(0, Math.min(1, (this.zoom * g.size - 14) / 26));
     this.world.position.set(Math.round(this.panX), Math.round(this.panY));
+    this.wasdStep(now);
     for (const v of this.tokens.values()) v.tick(now, g, this.kit);
     if (this.p.aim?.kind === 'token' && this.ptr.inside) this.drawPointer(); // targets may be walking
     this.effects.tick(now, g.size, this.toScreen, this.app.screen.width, this.app.screen.height);

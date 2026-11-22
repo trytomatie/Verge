@@ -92,6 +92,8 @@ export class TokenView {
 
   /** Walk along a path (squares) at `perSq` ms per square, capped; 0 = jump. */
   walkPath(path: Sq[], perSq: number, now: number) {
+    // start where the token is drawn now: a new move during a walk continues from mid-way, no jump
+    if (path.length) path = [[this.dx, this.dy], ...path.slice(1)];
     const dur = walkDur(path, perSq);
     if (!dur) return void (this.walk = null);
     this.walk = { path, t0: now, dur, stepMs: Math.max(60, Math.min(125, dur / Math.max(1, path.length - 1) / 2)) };

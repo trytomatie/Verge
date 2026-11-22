@@ -65,24 +65,26 @@ export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(
 /* ------------------------------------------------------------------- core handlers */
 
 const core: Record<string, Handler> = {
-  move(ctx, a: { token: Id; x: number; y: number }) {
+  move(ctx, a: { token: Id; x: number; y: number; free?: boolean }) {
     const s = ctx.state;
     const t = tokenOf(s, a.token);
     if (!t) return refuse('err.noToken');
     const ch = t.charId ? s.characters[t.charId] : undefined;
     if (!controls(ctx, t.charId)) return refuse('err.notYourToken');
     const g = scene(s).grid;
-    const x = Math.round(a.x), y = Math.round(a.y);
+    // free = WASD walking off the grid (positions to 1/100 square, true distance); else snapped squares
+    const snap = (v: number) => (a.free ? Math.round(v * 100) / 100 : Math.round(v));
+    const x = snap(Number(a.x)), y = snap(Number(a.y));
     if (!(x >= 0 && y >= 0 && x + t.size <= g.cols && y + t.size <= g.rows)) return refuse('err.offMap');
     if (x === t.x && y === t.y) return;
     if (ch && (ch.conditions.includes('down') || ch.conditions.includes('dead')) && !isDmSide(ctx.actor)) return refuse('err.isDown', { name: ch.sheet.name });
-    const dist = feet(s, t.x, t.y, x, y);
+    const dist = a.free ? Math.hypot(x - t.x, y - t.y) * (g.feet || 5) : feet(s, t.x, t.y, x, y);
     // In combat players move on their own turn, within their speed (the rules may add Dash etc.).
     if (s.combat && ch && ctx.actor.role === 'player') {
       if (turnChar(s)?.id !== ch.id) return refuse('err.notYourTurn');
       const eco = s.combat.economy[ch.id];
       const speed = ch.sheet.speed * (ch.conditions.includes('dashing') ? 2 : 1);
-      if (eco && eco.moved + dist > speed) return refuse('err.tooFarLeft', { ft: speed - eco.moved });
+      if (eco && eco.moved + dist > speed + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, Math.floor(speed - eco.moved)) });
       if (eco) eco.moved += dist;
     }
     const facing = Math.abs(x - t.x) >= Math.abs(y - t.y) ? (x > t.x ? 'right' : 'left') : y > t.y ? 'down' : 'up';
@@ -285,7 +287,7 @@ export function markDown(ctx: Ctx, c: Character) {
 
 export interface TableOpts {
   rng?: Rng;
-  onChange?: (s: GameState) => void;
+  onChange?: (s: GameState, action?: Action) => void; // action: what changed it (undefined after undo)
   onEvent?: (e: GameEvent) => void;
 }
 
@@ -342,7 +344,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       undoStack.push(before);
       if (undoStack.length > UNDO_KEEP) undoStack.shift();
     }
-    opts.onChange?.(state);
+    opts.onChange?.(state, action);
     return { ok: true, data: r && typeof r === 'object' ? r.data : undefined };
   }
 

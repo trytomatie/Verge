@@ -128,3 +128,18 @@ test('players roll only as their own character', () => {
   table.act(DM, { type: 'roll', expr: '1d20', as: 'Kobold' });
   assert.equal(table.state.log.at(-1)?.who, 'Kobold');
 });
+
+test('free (WASD) moves: positions between squares, true distance in feet against combat movement', () => {
+  const { table } = setup();
+  table.act(P1, { type: 'claim', char: 'wen' });
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 1.5367, y: 1.25, free: true }).ok, true);
+  assert.deepEqual([table.state.scenes.s1.tokens.tw.x, table.state.scenes.s1.tokens.tw.y], [1.54, 1.25]);
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 2.4, y: 1.25 }).ok, true); // grid moves still snap
+  assert.equal(table.state.scenes.s1.tokens.tw.x, 2);
+  // in combat: 3 squares diagonal = 3 * 1.414 * 5 = 21.2 ft of Wen's 25
+  const s = table.state;
+  s.combat = { round: 1, turn: 0, order: [{ tokenId: 'tw', init: 15 }], economy: { wen: { action: true, bonus: true, reaction: true, moved: 0, creative: 2 } } };
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 5, y: 4, free: true }).ok, true); // from (2,1)
+  assert.ok(Math.abs(table.state.combat!.economy.wen.moved - 21.21) < 0.05);
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 6, y: 4, free: true }).ok, false); // 5 ft more: too far
+});

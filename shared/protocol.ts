@@ -28,4 +28,5 @@ export type ServerMsg =
   | { t: 'hello'; you: { role: 'dm' | 'player'; id?: Id; name?: string } }
   | { t: 'state'; s: GameState }
   | { t: 'ev'; e: GameEvent }
+  | { t: 'pos'; token: Id; x: number; y: number; facing?: string } // a token moved (out of combat: no full state)
   | { t: 'res'; id: number; ok: boolean; error?: string; errorKey?: string; errorParams?: Record<string, string | number>; data?: unknown };
