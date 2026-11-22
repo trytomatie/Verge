@@ -241,6 +241,54 @@
    "w": 31,
    "h": 33
   },
+  "icon_stat_hp": {
+   "w": 29,
+   "h": 28
+  },
+  "icon_stat_ac": {
+   "w": 29,
+   "h": 33
+  },
+  "icon_stat_speed": {
+   "w": 36,
+   "h": 31
+  },
+  "icon_stat_init": {
+   "w": 33,
+   "h": 31
+  },
+  "icon_stat_gold": {
+   "w": 33,
+   "h": 30
+  },
+  "icon_stat_prof": {
+   "w": 27,
+   "h": 35
+  },
+  "icon_stat_slot": {
+   "w": 33,
+   "h": 35
+  },
+  "icon_stat_dice": {
+   "w": 29,
+   "h": 32
+  },
+  "icon_stat_range": {
+   "w": 37,
+   "h": 26
+  },
+  "icon_stat_attack": {
+   "w": 35,
+   "h": 34
+  },
+  "icon_stat_save": {
+   "w": 31,
+   "h": 35
+  },
+  "icon_stat_area": {
+   "w": 36,
+   "h": 33
+  },
   "panel_main": {
    "w": 46,
    "h": 39,
