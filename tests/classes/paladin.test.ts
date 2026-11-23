@@ -150,7 +150,7 @@ test('paladin: Divine Smite readies, picks the slot, adds 2d8 +1d8 a level (max 
   top.use('feat:divine-smite', [], { item: '5' });
   top.q.push(15);
   top.use('w:0', [top.foe.token]);
-  assert.match(dmgRoll(top.events).expr!, /\+5d8$/);
+  assert.match(dmgRoll(top.events).expr!, /\+5d8\+1d8$/); // the last 1d8: Improved Divine Smite (11)
   // misses and unarmed strikes keep it ready
   const miss = pal(2);
   miss.use('feat:divine-smite');

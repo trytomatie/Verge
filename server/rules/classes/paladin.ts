@@ -4,14 +4,18 @@
 // creature plus `resources['_pal:<cond>']` = the round it ends (checked at that creature's turn start). Used
 // outside a fight it is stored negative and counts from the next fight's first round; leftovers of an
 // earlier fight are swept when a new one starts. Damage ends Turn and Abjure Enemy.
+//
+// Levels 4-12: Extra Attack (`attacks`), auras around a paladin's token (10 ft, friendly = same side):
+// Protection (+CHA to saves), Courage / Devotion (frightened / charmed swept off, see `ward`), Warding
+// (spell damage halved), Improved Divine Smite (`hit`), Relentless Avenger (logged for the DM).
 import { CHANNEL, paladinStyle } from '../../../shared/classes/paladin.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { featuresOf, hasFeature, slotFor, used, usesLeft } from '../../../shared/hotbar.ts';
-import { mod, saveBonus, statsOf } from '../../../shared/spells.ts';
+import { mod, saveBonus, speedOf, statsOf } from '../../../shared/spells.ts';
 import type { Ability, Character, GameState, Token } from '../../../shared/types.ts';
-import { refuse, type Ctx, type Result } from '../../table.ts';
-import { spendUse, type AttackInfo, type DamageInfo, type HitInfo, type RollInfo, type UseOpts } from '../classes.ts';
+import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
+import { spendUse, type AttackedInfo, type AttackInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, target, tooFar } from '../combat.ts';
 import { addCond, bodies, dropConds, ftPer, gap, has, heal, hostile, isOut, name, saveRoll } from '../core.ts';
 
@@ -211,12 +215,63 @@ function channel(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[]
   return refuse('err.featPassive', { name: f.name });
 }
 
+/* ------------------------------------------------------------ auras (6+) */
+
+const AURA_FT = 10; // shortcut: 30 ft from level 18 is past the level-12 cap; scale here when levels go higher
+
+/** The paladins whose aura `featureId` covers `c` (themselves included): on the scene, within 10 ft, same
+ *  side, conscious unless `asleepToo` (Aura of Warding names no such limit). */
+function aurasOn(s: GameState, c: Character, featureId: string, asleepToo = false) {
+  const me = tokenOfChar(s, c.id);
+  if (!me) return [];
+  return bodies(s).filter(b => b.c.side === c.side && hasFeature(b.c, featureId) && (asleepToo ? !has(b.c, 'dead') : !isOut(b.c)) && gap(s, b.t, me) <= AURA_FT).map(b => b.c);
+}
+
+/** Aura of Courage / Devotion: frightened / charmed don't stick on a creature inside one. shortcut: the
+ *  conditions are swept off (at every turn start and end, before its saves and attacks) rather than never
+ *  put on, since many places add conditions; upgrade with a condition-immunity hook in core.addCond. */
+function ward(ctx: Ctx, c: Character) {
+  for (const [cond, fid] of [['frightened', 'aura-of-courage'], ['charmed', 'aura-of-devotion']] as const) {
+    if (!has(c, cond) || !aurasOn(ctx.state, c, fid).length) continue;
+    if (KEY + cond in res(c)) untime(ctx, c, cond, true);
+    dropConds(c, x => x === cond);
+    ctx.log('act', msg('log.palAura', { name: name(c), _feat: `hb.${fid}`, _cond: `cond.${cond}` }));
+  }
+}
+
+// Aura of Warding: damage taken while a spell resolves (between the `casting` and `cast` hooks of one
+// action) counts as spell damage. shortcut: damage of lasting spell effects at turn starts (Moonbeam, Spirit
+// Guardians) and hits held for a reaction aren't seen as spell damage; upgrade with a `spell` flag on Hit.
+let spellCtx: Ctx | undefined;
+
+/** Extra Attack: two weapon attacks per Attack action. */
+export function attacks(c: Character) {
+  return hasFeature(c, 'extra-attack-paladin') ? 2 : 1;
+}
+
+export function casting(x: CastingInfo) {
+  spellCtx = x.ctx;
+}
+
+export function cast() {
+  spellCtx = undefined;
+}
+
+/** Relentless Avenger: an opportunity attack that hits lets the paladin move half its speed (the DM moves it). */
+export function attacked(x: AttackedInfo) {
+  if (!x.opportunity || !x.hit || !hasFeature(x.att, 'relentless-avenger') || isOut(x.att)) return;
+  const ft = Math.floor(speedOf(x.att) / 2);
+  x.ctx.log('act', msg('log.palAvenger', { name: name(x.att), ft }), { who: name(x.att) });
+}
+
 /* ------------------------------------------------------------ hooks */
 
 /** Sacred Weapon (+CHA to weapon attacks), Vow of Enmity (advantage), Protection (an ally's attacker gets
  *  disadvantage). */
 export function attack(x: AttackInfo) {
   const { att, tgt, a, ctx } = x, s = ctx.state;
+  if (!a.spell) spellCtx = undefined; // a weapon attack is no spell damage, even after a failed cast in the same action
+  ward(ctx, att);
   if (has(att, 'sacred-weapon') && !a.spell && !isOut(att)) x.bonus += `+${Math.max(1, mod(att.sheet.abilities.cha))}`;
   if (att.conditions.includes(`mark:vow-of-enmity:${x.ttok.id}`) && !isOut(tgt)) x.adv(1, 'vow-of-enmity');
   // Protection: a paladin next to the target, with a shield and a reaction left. shortcut: used whenever it
@@ -231,7 +286,7 @@ export function attack(x: AttackInfo) {
   }
 }
 
-/** Divine Smite (when readied), Dueling, Great Weapon Fighting. */
+/** Divine Smite (when readied), Improved Divine Smite, Dueling, Great Weapon Fighting. */
 export function hit(x: HitInfo) {
   const { att, a, ctx } = x;
   if (!weaponHit(a) || statsOf(att).cls !== 'paladin') return;
@@ -246,6 +301,8 @@ export function hit(x: HitInfo) {
       delete res(att)._smite;
     }
   }
+  // shortcut: radiant in the weapon's damage type (one type per hit), like the smite
+  if (hasFeature(att, 'improved-divine-smite')) x.extra('+1d8', 'improved-divine-smite');
   const style = paladinStyle(att);
   if (style === 'dueling' && !twoHands(a)) x.extra('+2', 'paladin-dueling'); // shortcut: an off-hand weapon isn't tracked
   if (style === 'great-weapon' && twoHands(a)) {
@@ -259,14 +316,23 @@ export function hit(x: HitInfo) {
   }
 }
 
-/** Abjure Enemy: fiends and undead save at disadvantage. */
+/** Abjure Enemy: fiends and undead save at disadvantage. Aura of Protection: + the best CHA modifier of the
+ *  paladins around (at least +1) on every save. */
 export function roll(x: RollInfo) {
+  if (x.kind !== 'save') return;
+  ward(x.ctx, x.c);
+  const aura = aurasOn(x.ctx.state, x.c, 'aura-of-protection');
+  if (aura.length) x.bonus += `+${Math.max(1, ...aura.map(p => mod(p.sheet.abilities.cha)))}`;
   if (x.kind === 'save' && x.ability === 'wis' && x.c.resources?._palAbjure) x.adv(-1, 'abjure-enemy');
 }
 
-/** Turn and Abjure Enemy end when the creature takes damage. */
+/** Turn and Abjure Enemy end when the creature takes damage. Aura of Warding: spell damage is halved. */
 export function damaged(x: DamageInfo) {
   if (x.amount > 0) for (const cond of ['turned', 'frightened', 'abjured']) untime(x.ctx, x.c, cond);
+  if (x.amount > 0 && spellCtx === x.ctx && aurasOn(x.ctx.state, x.c, 'aura-of-warding', true).length) {
+    x.ctx.log('act', msg('log.palWarding', { name: name(x.c), _feat: 'hb.aura-of-warding' }));
+    return Math.floor(x.amount / 2);
+  }
   return x.amount;
 }
 
@@ -288,10 +354,12 @@ export function turnStart(ctx: Ctx, c: Character) {
     if (!tc || isOut(tc)) untime(ctx, c, m, true);
   }
   if (hasFeature(c, 'divine-health')) dropConds(c, x => x === 'diseased');
+  for (const b of bodies(s)) ward(ctx, b.c);
 }
 
 /** Nature's Wrath: the restrained creature tries again at the end of each of its turns. */
 export function turnEnd(ctx: Ctx, c: Character) {
+  ward(ctx, c);
   const dc = c.resources?.[DC + 'restrained'];
   if (!dc || !has(c, 'restrained')) return;
   if (saveRoll(ctx, c, saveBonus(c, 'str') >= saveBonus(c, 'dex') ? 'str' : 'dex') >= dc) untime(ctx, c, 'restrained');
