@@ -2221,6 +2221,54 @@
    "w": 40,
    "h": 36
   },
+  "icon_lib_food_bread": {
+   "w": 40,
+   "h": 32
+  },
+  "icon_lib_food_cheese": {
+   "w": 38,
+   "h": 36
+  },
+  "icon_lib_food_apple": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_lib_food_meat_leg": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_lib_food_fish": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_lib_food_egg": {
+   "w": 30,
+   "h": 36
+  },
+  "icon_lib_food_cake": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_lib_food_pie": {
+   "w": 40,
+   "h": 33
+  },
+  "icon_lib_food_mushroom_food": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_lib_food_carrot": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_food_grapes": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_lib_food_honey": {
+   "w": 37,
+   "h": 39
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
