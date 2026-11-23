@@ -10,7 +10,7 @@ import { MODULES, hooks, type UseOpts } from './classes.ts';
 import { charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import { pathFeet, reachable, segmentClear } from '../../shared/collision.ts';
 import {
-  addCond, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, heal, hostile, inArea, isFightCond, isOut,
+  addCond, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, heal, hostile, inArea, initRoll, isFightCond, isOut,
   name, natOf, rollEv, saveRoll, setDead, settle, signed, skillMsg, stamp, walk, applyHit, type Hit,
 } from './core.ts';
 
@@ -265,7 +265,7 @@ export const combatHandlers: Record<string, Handler> = {
     });
     if (!fighters.length) return 'Nobody to fight';
     const rolled = fighters.map(({ t, c }) => {
-      const init = rollEv(ctx, name(c), 'Initiative', `1d20${signed(c.sheet.initBonus)}`, { token: t.id }).total; // shown over its head
+      const init = initRoll(ctx, c, t.id); // shown over its head
       dropConds(c, isFightCond);
       return { tokenId: t.id, init, dex: c.sheet.abilities.dex, c };
     });

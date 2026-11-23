@@ -55,11 +55,20 @@ export interface HitInfo extends AttackInfo {
   extra(expr: string, label: string): void; // '+1d6', label: a key `extra.<label>` (shown in the log line)
 }
 
-/** A saving throw or ability check about to be rolled. */
+/** An attack roll was rolled, hit or miss not decided yet: a reaction to the number may change `total`
+ *  (Bardic Inspiration, Cutting Words) or `ac` (Combat Inspiration). Roll and log your own dice. A natural
+ *  1 still misses and a crit still hits. */
+export interface RolledInfo extends AttackInfo {
+  nat: number;
+  total: number;
+  ac: number;
+}
+
+/** A saving throw, ability check or initiative roll ('init', key and ability 'dex') about to be rolled. */
 export interface RollInfo {
   ctx: Ctx;
   c: Character;
-  kind: 'save' | 'check';
+  kind: 'save' | 'check' | 'init';
   key: string; // ability for saves, skill or ability key for checks
   ability: Ability;
   adv(d: 1 | -1, why: string): void;
@@ -103,6 +112,7 @@ export interface ClassModule {
   use?(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[], opts: UseOpts): Result;
   attack?(x: AttackInfo): void;
   hit?(x: HitInfo): void;
+  rolled?(x: RolledInfo): void;
   roll?(x: RollInfo): void;
   damaged?(x: DamageInfo): number;
   turnStart?(ctx: Ctx, c: Character): void;
@@ -124,6 +134,7 @@ export function spendUse(c: Character, f: Feature, n = 1) {
 export const hooks = {
   attack: (x: AttackInfo) => all().forEach(m => m.attack?.(x)),
   hit: (x: HitInfo) => all().forEach(m => m.hit?.(x)),
+  rolled: (x: RolledInfo) => all().forEach(m => m.rolled?.(x)),
   roll: (x: RollInfo) => all().forEach(m => m.roll?.(x)),
   damaged: (x: DamageInfo) => all().reduce((n, m) => (m.damaged ? m.damaged({ ...x, amount: n }) : n), x.amount),
   turnStart: (ctx: Ctx, c: Character) => all().forEach(m => m.turnStart?.(ctx, c)),

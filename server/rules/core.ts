@@ -8,7 +8,7 @@ import { msg } from '../../shared/i18n/index.ts';
 import { findPath, isBlocked, pathFeet, segmentClear, type Sq } from '../../shared/collision.ts';
 import { roll, type RollResult } from '../dice.ts';
 import { markDown, newId, sayMs, scene, tokenOfChar, type Ctx, type Handler } from '../table.ts';
-import { hooks, type AttackInfo, type RollInfo } from './classes.ts';
+import { hooks, type AttackInfo, type RolledInfo, type RollInfo } from './classes.ts';
 
 /** Events are held back until the handler succeeds: a refusal halfway through must not animate anything. */
 export const buffered = (h: Handler): Handler => (ctx, a) => {
@@ -233,7 +233,11 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   const luck = (has(att, 'blessed') ? '+1d4' : '') + (has(att, 'baned') ? '-1d4' : '');
   ctx.emit({ type: 'anim', token: atok.id, anim: a.spell ? 'cast' : 'attack', target: ttok.id });
   const r = rollEv(ctx, name(att), `${a.name} -> ${name(tgt)}`, `1d20${signed(a.bonus)}${luck}${x.bonus}`, { adv });
-  const nat = natOf(r), ac = acOf(tgt);
+  // class reactions to the number (Bardic Inspiration, Cutting Words, Combat Inspiration) may change it or the AC
+  const rolled: RolledInfo = { ...x, nat: natOf(r), total: r.total, ac: acOf(tgt) };
+  hooks.rolled(rolled);
+  const nat = rolled.nat, ac = rolled.ac;
+  r.total = rolled.total;
   let hit = nat !== 1 && (nat >= x.critOn || r.total >= ac);
   // a reaction may turn the hit into a miss (Shield): cast at once, or the hit waits for the player
   const react = hit && nat < x.critOn ? spellHooks.hit?.(ctx, att, tgt, r.total, ac) : undefined;
@@ -264,12 +268,18 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   return out;
 }
 
-/** Class hooks on a save or check: the extra dice text and the advantage (+1 / 0 / -1). */
-function rollMods(ctx: Ctx, c: Character, kind: 'save' | 'check', key: string) {
+/** Class hooks on a save, check or initiative: the extra dice text and the advantage (+1 / 0 / -1). */
+export function rollMods(ctx: Ctx, c: Character, kind: 'save' | 'check' | 'init', key: string) {
   let n = 0;
   const x: RollInfo = { ctx, c, kind, key, ability: (SKILLS[key] || key) as Ability, adv: d => void (n += d), bonus: '' };
   hooks.roll(x);
   return { bonus: x.bonus, adv: Math.sign(n) };
+}
+
+/** Initiative everyone sees (over the token's head): a DEX check, class hooks get kind 'init' (Jack of All Trades). */
+export function initRoll(ctx: Ctx, c: Character, token: Id) {
+  const m = rollMods(ctx, c, 'init', 'dex');
+  return rollEv(ctx, name(c), 'Initiative', `1d20${signed(c.sheet.initBonus)}${m.bonus}`, { token, adv: m.adv }).total;
 }
 
 /** A saving throw everyone sees; Bless/Bane add or take a d4, class hooks may add more. */
