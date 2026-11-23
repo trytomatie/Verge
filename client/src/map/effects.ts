@@ -14,7 +14,7 @@ interface Fx { name: string; x: number; y: number; from?: P; to?: P; t0: number;
 interface Part { x: number; y: number; vx: number; vy: number; ay: number; t0: number; life: number; c: number; c2: number; px: number }
 // a spell projectile drawn in code: a glowing pixel head and a sparkle trail, `bend` = sideways arc (squares)
 interface Bolt { from: P; to: P; t0: number; dur: number; c: number; c2: number; bend: number; last: number; end?: () => void }
-interface Float { wx: number; wy: number; t0: number; dur: number; txt: Text; follow?: () => P | null }
+interface Float { wx: number; wy: number; t0: number; dur: number; txt: Text; follow?: () => P | null; spin?: { ms: number; final: string; sides: number } }
 interface Ping { x: number; y: number; t0: number; color: number; g: Graphics; label: Text | null }
 interface Bubble { t0: number; ms: number; c: Container; txt: Text; lines: string[]; shown: number; head: () => P | null }
 
@@ -167,6 +167,14 @@ export class Effects {
     this.floats.push({ wx, wy, t0: now, dur, txt, follow });
   }
 
+  /** A die roll over a head (initiative): random faces flicker for spinMs, then the result lands in gold. */
+  dieRoll(final: number, sides: number, now: number, follow: () => P | null, spinMs = 800) {
+    const txt = new Text({ text: '?', style: { fontFamily: FONT, fontWeight: '900', fontSize: 20, fill: 0xe5e7eb, stroke: { color: 0x1a1020, width: 5, join: 'round' } } });
+    txt.anchor.set(0.5);
+    this.screen.addChild(txt);
+    this.floats.push({ wx: 0, wy: 0, t0: now, dur: spinMs + 1900, txt, follow, spin: { ms: spinMs, final: String(final), sides } });
+  }
+
   ping(x: number, y: number, who: string, now: number) {
     const g = new Graphics();
     this.world.addChild(g);
@@ -273,6 +281,26 @@ export class Effects {
       if (t >= f.dur) return void f.txt.destroy(), false;
       const k = Math.max(0, t / f.dur);
       const at = f.follow?.() || { x: f.wx, y: f.wy };
+      if (f.spin) {
+        const s = f.spin, spinning = t < s.ms;
+        if (spinning) {
+          if (Math.floor(t / 60) !== Math.floor((t - 16) / 60)) f.txt.text = String(1 + Math.floor(Math.random() * s.sides)); // a new face every ~60 ms
+          f.txt.rotation = Math.sin(t / 45) * 0.35;
+        } else if (f.txt.text !== s.final || f.txt.rotation) {
+          f.txt.text = s.final;
+          f.txt.rotation = 0;
+          f.txt.style.fill = 0xffd75e;
+          f.txt.style.fontSize = 26;
+        }
+        const hop = spinning ? Math.abs(Math.sin(t / 110)) * unit * 0.25 : 0; // bounces while it spins
+        const p = toScreen(at.x, at.y - unit * 0.35 - hop);
+        f.txt.visible = t >= 0;
+        f.txt.position.set(Math.round(p.x), Math.round(p.y));
+        const land = t - s.ms;
+        f.txt.scale.set(land >= 0 && land < 140 ? 1.5 - (0.5 * land) / 140 : 1); // a pop on landing
+        f.txt.alpha = k > 0.85 ? (1 - k) / 0.15 : 1;
+        return true;
+      }
       const p = toScreen(at.x, at.y - k * unit * 0.8);
       f.txt.visible = t >= 0;
       f.txt.position.set(Math.round(p.x), Math.round(p.y));

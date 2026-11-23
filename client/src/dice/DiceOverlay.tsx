@@ -25,7 +25,7 @@ export function DiceOverlay({ state, me }: { state: GameState; me: Me }) {
   useEffect(
     () =>
       onEvent(e => {
-        if (e.type !== 'roll') return;
+        if (e.type !== 'roll' || e.token) return; // rolls tied to a token (initiative) spin over its head on the map instead
         const item: Item = { ...e, ...shownRoll(e.expr, e.dice, e.total), n: ++seq };
         if (isMine(ctx.current.state, ctx.current.me, e.who)) return setQueue(q => [...q, item]);
         setChips(c => [...c.slice(-2), item]);

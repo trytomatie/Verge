@@ -461,7 +461,7 @@ export const combatHandlers: Record<string, Handler> = {
     });
     if (!fighters.length) return 'Nobody to fight';
     const rolled = fighters.map(({ t, c }) => {
-      const init = rollEv(ctx, name(c), 'Initiative', `1d20${signed(c.sheet.initBonus)}`).total;
+      const init = rollEv(ctx, name(c), 'Initiative', `1d20${signed(c.sheet.initBonus)}`, { token: t.id }).total; // shown over its head
       dropConds(c, isFightCond);
       return { tokenId: t.id, init, dex: c.sheet.abilities.dex, c };
     });

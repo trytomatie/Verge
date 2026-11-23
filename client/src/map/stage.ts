@@ -740,6 +740,14 @@ export class MapStage {
         if (e.token && view(e.token)) this.effects.say(e.token, e.text, e.ms, now, headOf(e.token));
         return;
       }
+      case 'roll': {
+        // initiative and other token rolls: a die spins over that head (all fighters at once)
+        if (e.token && view(e.token)) {
+          const sides = Number(/d(\d+)/.exec(e.expr)?.[1]) || 20;
+          this.effects.dieRoll(e.total, sides, now, headOf(e.token));
+        }
+        return;
+      }
       case 'narrate':
         if (e.banner) this.effects.narrate(e.text, now, this.app.screen.width);
         return;

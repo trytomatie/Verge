@@ -13,7 +13,7 @@ export type GameEvent =
   | { type: 'walk'; token: Id; path: [number, number][] }
   | { type: 'say'; token?: Id; who: string; text: string; ms: number }
   | { type: 'narrate'; text: string; banner: boolean }
-  | { type: 'roll'; who: string; label: string; expr: string; dice: number[]; total: number; secret?: boolean }
+  | { type: 'roll'; who: string; label: string; expr: string; dice: number[]; total: number; secret?: boolean; token?: Id }
   | { type: 'anim'; token: Id; anim: string; target?: Id; at?: [number, number] }
   | { type: 'damage'; token: Id; amount: number; heal?: boolean; crit?: boolean; miss?: boolean }
   | { type: 'fx'; fx: string; from?: Id; to?: Id; at?: [number, number] }

@@ -90,6 +90,21 @@ test('refused actions: out of reach, not your turn, nothing emitted or changed',
   assert.equal(events.length, n);
 });
 
+test('the DM acts for any character from its bar (PCs, NPC copies); players only for their own', () => {
+  const { table, q, place, ch, fight } = setup();
+  const k = place('kob', 0, 2); // next to Wen
+  fight(5, 15, 10); // Wen 5, Zib 15, kobold 10: Zib's turn (unclaimed PC)
+  assert.equal(table.act(P1, { type: 'creative', char: 'zib', text: 'Trip it' }).error, 'Not your character');
+  assert.equal(table.act(P1, { type: 'nextTurn' }).error, 'Not your turn');
+  assert.ok(table.act(DM, { type: 'creative', char: 'zib', text: 'Trip it' }).ok);
+  assert.ok(table.act(DM, { type: 'nextTurn' }).ok); // the kobold's turn: the DM plays it from its bar too
+  assert.ok(hotbarOf(table.state, k.char).entries.some(e => e.id === 'w:0' && !e.disabled));
+  q.push(15, 3); // 19 vs AC 13, 3+2
+  assert.equal((table.act(DM, { type: 'use', char: k.char, action: 'w:0', targets: ['tw'] }).data as { damage: number }).damage, 5);
+  assert.equal(ch('wen').sheet.hp.cur, 5);
+  assert.equal(table.act(P1, { type: 'use', char: k.char, action: 'w:0', targets: ['tw'] }).error, 'Not your character');
+});
+
 test('out of range: you walk into range first (BG3), using your movement', () => {
   const { table, q, place, fight, events } = setup();
   const k = place('kob', 5, 1); // 15 ft away from Wen at (1,1)
@@ -407,4 +422,12 @@ test('fixedRng works as the table rng too (initiative with crypto-free dice)', (
   const table = createTable(s, { rng: fixedRng([7, 12]) });
   const r = table.act(DM, { type: 'startCombat' }).data as { order: { name: string; init: number }[] };
   assert.deepEqual(r.order.map(o => [o.name, o.init]), [['Zib', 14], ['Wen', 9]]);
+});
+
+test('initiative rolls name their token, so the map spins each die over that head', () => {
+  const { table, events } = setup();
+  table.act(DM, { type: 'startCombat' });
+  const inits = events.filter(e => e.type === 'roll' && e.label === 'Initiative') as Extract<GameEvent, { type: 'roll' }>[];
+  assert.ok(inits.length >= 2);
+  assert.ok(inits.every(e => e.token && table.state.scenes[table.state.activeScene].tokens[e.token]));
 });

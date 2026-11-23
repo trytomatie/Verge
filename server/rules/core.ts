@@ -47,10 +47,10 @@ export const freshEconomy = (s: GameState): Economy => ({ action: true, bonus: t
 export const stamp = (s: GameState) => turnInfo(s).stamp;
 
 /** A roll everyone sees (the dice popup), without a log line: callers log one line with the outcome. */
-export function rollEv(ctx: Ctx, who: string, label: string, expr: string, opts: { adv?: number; crit?: boolean } = {}): RollResult {
+export function rollEv(ctx: Ctx, who: string, label: string, expr: string, opts: { adv?: number; crit?: boolean; token?: Id } = {}): RollResult {
   const r = roll(expr, ctx.rng, opts);
   if (!r) throw new Error(`bad dice "${expr}"`);
-  ctx.emit({ type: 'roll', who, label, expr: r.expr, dice: r.dice, total: r.total });
+  ctx.emit({ type: 'roll', who, label, expr: r.expr, dice: r.dice, total: r.total, ...(opts.token ? { token: opts.token } : {}) });
   return r;
 }
 export const natOf = (r: RollResult) => r.kept ?? r.dice[0];
