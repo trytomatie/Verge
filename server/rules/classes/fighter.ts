@@ -7,7 +7,7 @@
 import { ARMED, KNOW, hasShield, indomitableUses, supDieOf, supLeft } from '../../../shared/classes/fighter.ts';
 import { featPicks } from '../../../shared/classes/common.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
-import { hasFeature, used, weaponsOf } from '../../../shared/hotbar.ts';
+import { hasFeature, used, weaponsOf, humanPlays } from '../../../shared/hotbar.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { SKILLS, SPELLS, acOf, checkBonus, mod, speedOf, statsOf, weaponInfo } from '../../../shared/spells.ts';
@@ -38,7 +38,7 @@ const dcOf = (c: Character) => 8 + statsOf(c).prof + Math.max(mod(c.sheet.abilit
 const knows = (c: Character, id: string) => hasFeature(c, id) && supLeft(c) > 0;
 const spendDie = (c: Character) => void ((c.resources ??= {})['combat-superiority'] = (c.resources['combat-superiority'] || 0) + 1);
 /** A player at the table answers their own reactions; everyone else (AI, NPCs) decides at once. */
-const asks = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const asks = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 const canReact = (ctx: Ctx, c: Character) => !isOut(c) && !INCAP.some(x => has(c, x)) && !c.ask && ctx.state.combat?.economy[c.id]?.reaction !== false;
 const spendReaction = (ctx: Ctx, c: Character) => {
   const eco = ctx.state.combat?.economy[c.id];

@@ -2,7 +2,7 @@
 // and the DM's rulings. Automatic judging: the engine rolls, applies and logs at once (see core.settle).
 import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
-import { buildEntries, FEATURES, isUndead, pickThrowable, slotFor, turnBlock, turnInfo, used, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
+import { actingChar, buildEntries, FEATURES, holderOf, humanPlays, isUndead, pickThrowable, slotFor, turnBlock, turnInfo, used, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
 import { checkBonus, ridersOf, skillKey, skillLabel, speedOf, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
 import { castSpell, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
 import { useItem } from './items.ts';
@@ -11,7 +11,7 @@ import { MODULES, hooks, type UseOpts } from './classes.ts';
 import type { Feature } from '../../shared/classes/index.ts';
 import { FEAT_ACTIONS } from '../../shared/feats.ts';
 import { use as featUse } from './feats.ts';
-import { charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
+import { backMsg, charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import { pathFeet, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
 import { boxesSee } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
@@ -68,7 +68,7 @@ export function advance(ctx: Ctx) {
   }
   startTurn(ctx);
   const n = current(ctx);
-  return { token: n.tok?.id, name: n.c ? name(n.c) : n.tok?.name, kind: n.c?.kind, player: n.c?.player, round: cb.round };
+  return { token: n.tok?.id, name: n.c ? name(n.c) : n.tok?.name, kind: n.c?.kind, player: holderOf(s, n.c), round: cb.round };
 }
 
 /* --------------------------------------------------------------- helpers */
@@ -251,10 +251,7 @@ function spend(ctx: Ctx, c: Character, cost: HotbarEntry['cost']) {
 
 const charOfActor = (ctx: Ctx, id?: Id) => {
   if (id) return ctx.state.characters[id];
-  if (ctx.actor.role === 'player') {
-    const pid = ctx.actor.id;
-    return Object.values(ctx.state.characters).find(c => c.player === pid);
-  }
+  if (ctx.actor.role === 'player') return actingChar(ctx.state, ctx.actor.id); // with battle extras: the one whose turn it is
 };
 
 export const combatHandlers: Record<string, Handler> = {
@@ -272,7 +269,7 @@ export const combatHandlers: Record<string, Handler> = {
     });
     if (!fighters.length) return 'Nobody to fight';
     // table rule: PCs of online players wait at the end of the order until their player rolls (rollInitiative)
-    const self = (c: Character) => !!s.settings.playersRollInit && c.kind === 'pc' && !!c.player && !!s.players[c.player]?.online;
+    const self = (c: Character) => !!s.settings.playersRollInit && humanPlays(s, c);
     const rolled = fighters.map(({ t, c }) => {
       const waiting = self(c);
       const init = waiting ? 0 : initRoll(ctx, c, t.id); // shown over its head
@@ -370,6 +367,8 @@ export const combatHandlers: Record<string, Handler> = {
     if (!isDmSide(ctx.actor)) return 'Only the DM ends a fight';
     const s = ctx.state;
     if (!s.combat) return 'No fight';
+    // battle extras go back to their own player or the AI DM; each player keeps their own PC
+    for (const [id, pid] of Object.entries(s.combat.extra || {})) if (s.characters[id]) ctx.log('sys', backMsg(s, s.characters[id], pid));
     s.combat = null;
     for (const c of Object.values(s.characters)) dropConds(c, isFightCond);
     for (const t of Object.values(scene(s)?.tokens || {})) delete t.seenAt; // squares given away by attacking

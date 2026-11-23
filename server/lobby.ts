@@ -62,6 +62,7 @@ export const lobbyHandlers: Record<string, Handler> = {
     const s = ctx.state, p = s.players[a.player];
     if (!p) return 'No such player';
     for (const c of Object.values(s.characters)) if (c.player === p.id) delete c.player;
+    for (const [id, pid] of Object.entries(s.combat?.extra || {})) if (pid === p.id) delete s.combat!.extra![id]; // battle extras go back too
     p.charId = undefined;
     p.lobby = 'denied';
     p.online = false;

@@ -2,7 +2,7 @@
 // the map in the middle with the log, dice and narration under it, info cards on the right.
 // Clicking anything (token, tracker row, log line, queue item, NPC) opens its card; cards can be pinned.
 import { useEffect, useState } from 'react';
-import { turnInfo } from '../../../shared/hotbar.ts';
+import { holderOf, turnInfo } from '../../../shared/hotbar.ts';
 import { t } from '../../../shared/i18n/index.ts';
 import { ActionBar, useAim } from '../player/bar.tsx';
 import type { Character, GameState, Id, LogEntry, QueueItem } from '../../../shared/types.ts';
@@ -174,7 +174,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
 }
 
 /** Does the DM run this character's turns? NPCs always; PCs when no online player has them. */
-const dmRuns = (state: GameState, c: Character) => c.kind === 'npc' || !(c.player && state.players[c.player]?.online);
+const dmRuns = (state: GameState, c: Character) => { const p = holderOf(state, c); return c.kind === 'npc' || !(p && state.players[p]?.online); };
 
 /* ------------------------------------------------------------------- left rail */
 
@@ -478,6 +478,13 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
                   <option value="">{c.ai ? t('tab.ai') : t('card.unclaimed')}</option>
                   {Object.values(state.players).map(p => <option key={p.id} value={p.id}>{p.name}{p.online ? '' : t('dm.offline')}</option>)}
                 </select>
+                {state.combat && (
+                  <select className="field" value={state.combat.extra?.[c.id] || ''} aria-label={t('dm.battleGive', { name: c.sheet.name })} title={t('dm.battleGive', { name: c.sheet.name })}
+                    onChange={e => send(e.target.value ? { type: 'assignBattle', char: c.id, player: e.target.value } : { type: 'assignBattle', char: c.id })}>
+                    <option value="">{t('dm.battleNone')}</option>
+                    {Object.values(state.players).filter(p => !p.lobby && p.id !== c.player).map(p => <option key={p.id} value={p.id}>{t('dm.battleBy', { name: p.name })}{p.online ? '' : t('dm.offline')}</option>)}
+                  </select>
+                )}
                 {!tk && <button className="chip" onClick={() => send({ type: 'placeToken', charId: c.id, x: 0, y: 0 })}>{t('dm.placeShort')}</button>}
                 {c.sheet.classId && c.sheet.level < 20 && <button className="chip" title={t('lv.grant')} aria-label={t('lv.grant')} onClick={() => send({ type: 'grantLevel', char: c.id })}>{t('lv.grantShort')}</button>}
                 {!!c.levelUps && <button className="chip on" onClick={() => setLeveling(c.id)}>{t('lv.btn')} ({c.levelUps})</button>}

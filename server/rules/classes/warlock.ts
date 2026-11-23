@@ -5,7 +5,7 @@
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import type { Recovery } from '../../../shared/classes/types.ts';
 import { DAMAGE_TYPES, FAMILIARS, PACT_WEAPONS, SLOT_INVOCATIONS, picks } from '../../../shared/classes/warlock.ts';
-import { hasFeature, turnInfo, usesLeft } from '../../../shared/hotbar.ts';
+import { hasFeature, turnInfo, usesLeft, humanPlays } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { SPELLS, acOf, mod, statsOf, title } from '../../../shared/spells.ts';
 import type { Character, Token } from '../../../shared/types.ts';
@@ -24,7 +24,7 @@ const WARD = 'mark:entropic-ward:'; // + the token id of the creature whose atta
 /** Can this creature still react (in a fight: the reaction is unspent)? */
 const canReact = (ctx: Ctx, c: Character) => !isOut(c) && !c.ask && ctx.state.combat?.economy[c.id]?.reaction !== false;
 /** An online player is asked; NPCs and AI-played PCs decide in the hook. */
-const asks = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const asks = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 const spendReaction = (ctx: Ctx, c: Character) => {
   const eco = ctx.state.combat?.economy[c.id];
   if (eco) eco.reaction = false;

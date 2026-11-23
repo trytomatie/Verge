@@ -58,6 +58,10 @@ Open the link, type your name and the table password, pick your character. If th
 
 - **Move:** click the square to walk to (or drag your token, or WASD / arrow keys). In a fight you move on your
   turn, within your speed, by clicking or dragging (no WASD in a fight); the squares you can still reach are shown, with the cost in feet.
+- **More PCs in a fight:** the DM (or the AI DM) can give you other party members for one fight. A row
+  under the plaque shows your PCs; the screen switches to the one whose turn it is (marked "turn") or the
+  one asked for a reaction ("reaction"), and you can click another to look at its bar and sheet. You see
+  with all of them. When the fight ends they go back; your own PC stays yours.
 - **Action bar** (bottom): your portrait with HP on the left (click: sheet), then tabs over a 3 x 10 grid:
   **Custom** is your own page (drag icons to rearrange; drop icons from the other tabs on its tab to add
   them; drag one off the bar or right-click it to remove it; remembered in this browser), **Actions /
@@ -179,7 +183,11 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Right-click a token** on the map: open card, take control (its action bar), damage / heal by an amount,
   conditions, hide / reveal, side (enemy / neutral / party), speak as it (fills the Say box), roll an
   ability check or save for it, move to the front of the initiative or out of the fight, duplicate (another
-  copy of that library NPC next to it), remove (click twice).
+  copy of that library NPC next to it), remove (click twice). In a fight a PC also has **Give to player
+  (this fight)**: pick a player and they play that PC too until the fight ends (pick them again to take it
+  back). The Party tab has the same as a second dropdown per PC ("this fight: <name>") while a fight is on.
+  The log says when a PC is handed out and when it goes back (to its own player, or to the AI DM). If that
+  player goes offline, the AI DM plays the PC again until they are back.
 - **Right-click empty ground** puts an armed tool away, or else lets go of the selected creature (its bar
   and card close). Players: it closes the token you're looking at.
 - **DM tools** (the tab next to **Party** on the map's bottom edge): a hotbar of 5 pages, 12 x 3 slots
@@ -324,7 +332,9 @@ the Claude app, Codex), then paste the DM prompt. Everything the AI does is mark
 be undone. With Claude Code in this folder: set `VERGE_MCP_TOKEN` to `mcpToken` from `verge.config.json`,
 start Claude Code here and use `/dm` (see `.claude/skills/dm/SKILL.md`).
 
-PCs nobody has claimed are played by the AI.
+PCs nobody has claimed are played by the AI. In a fight the DM or the AI can hand a PC to a player for that
+fight only (MCP `assign_battle {char, player}`, no `player` takes it back); `look_at_table` lists such a PC as
+"<player> (this fight)", and while that player is offline the AI plays it.
 
 **Talk to the AI DM:** the **AI DM** tab next to the Log (bottom of the DM screen) is your private chat with
 it. Type what you want ("spawn three goblins by the door", "make this fight harder", "narrate the bridge

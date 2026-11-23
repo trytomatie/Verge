@@ -4,6 +4,7 @@ import { Application, Assets, CanvasSource, Container, Graphics, Sprite, Text, T
 import { errorText, t } from '../../../shared/i18n/index.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
 import type { Character, GameState, Id, Scene, Token } from '../../../shared/types.ts';
+import { holderOf } from '../../../shared/hotbar.ts';
 import { type MapViewProps, NPC_DRAG } from './api.ts';
 import { eventTokens, normAnim, releaseAt } from './anim.ts';
 import { areaSquares, boxSquares, cheb, facingTo, fitStep, gapFeet, key, reachable, stepFrom, zoomSteps, type Sq } from './geometry.ts';
@@ -185,7 +186,7 @@ export class MapStage {
     const { me } = this.p;
     if (me.role === 'dm') return true;
     const c = this.charOf(this.scene?.tokens[id]);
-    return !!c && !!me.id && c.player === me.id;
+    return !!c && !!me.id && holderOf(this.state, c) === me.id; // their own PC and their battle extras
   }
 
   /* ------------------------------------------------------------------ state */

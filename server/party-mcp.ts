@@ -1,6 +1,7 @@
 // The AI's party tools (spread into server/mcp.ts): create_pc (a PC from the class's suggested build,
 // shared/builds.ts), grant_level (level a PC up with sensible picks or the given ones), encounter (the 5e
-// XP budget for the party and a rating of a planned or placed group, shared/encounter.ts).
+// XP budget for the party and a rating of a planned or placed group, shared/encounter.ts), assign_battle (a PC
+// for a player for this fight only: Combat.extra).
 import { z } from 'zod';
 import { autoLevel, starterBuild, STARTERS } from '../shared/builds.ts';
 import { CLASSES } from '../shared/classes/index.ts';
@@ -191,5 +192,22 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
         return L.join('\n');
       },
     },
+    {
+      name: 'assign_battle',
+      description: 'During a fight, hand a PC to a player for this fight only (a battle extra), so a small group can play the full party: they get its turns, reactions and sight, and keep their own PC. Leave out player to take it back. Extras go back by themselves when the fight ends (to their own player, or to you); while the player is offline you play it.',
+      shape: { char: z.string().describe('PC id or name'), player: z.string().optional().describe('Player name or id; leave out to take the PC back') },
+      fn: a => {
+        const c = findChar(a.char);
+        if (err(c)) return c;
+        if (!a.player) return run('assignBattle', { char: c.id });
+        const all = Object.values(st().players).filter(p => !p.lobby);
+        const q = norm(a.player);
+        const p = all.find(x => x.id === a.player) || all.find(x => norm(x.name) === q) || all.find(x => norm(x.name).startsWith(q));
+        if (!p) return `No player "${a.player}" (at the table: ${all.map(x => x.name).join(', ') || 'nobody'})`;
+        return run('assignBattle', { char: c.id, player: p.id });
+      },
+    },
   ];
 }
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');

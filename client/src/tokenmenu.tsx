@@ -199,6 +199,20 @@ export function freeNear(state: GameState, tk: Token): [number, number] | undefi
 const condIcon = (k: string) => uiIcon(`icon_cond_${k.split(':')[0]}`);
 const rollExpr = (b: number) => `1d20${b ? sign(b) : ''}`;
 
+/** DM, during a fight: hand a PC to a player for this fight (a battle extra), or take it back (the checked one). */
+export function battleItem(state: GameState, c: Character): MenuItem {
+  const holder = state.combat?.extra?.[c.id];
+  const players = Object.values(state.players).filter(p => !p.lobby && p.id !== c.player);
+  return {
+    id: 'battle', label: t('tm.battle'), icon: uiIcon('icon_stat_attack'), hint: holder ? state.players[holder]?.name : undefined,
+    disabled: players.length ? undefined : t('dm.nobodyOnline'),
+    sub: players.map(p => ({
+      id: `battle:${p.id}`, label: p.id === holder ? t('tm.battleBack', { player: p.name }) : p.name + (p.online ? '' : t('dm.offline')), checked: p.id === holder,
+      on: () => send(p.id === holder ? { type: 'assignBattle', char: c.id } : { type: 'assignBattle', char: c.id, player: p.id }),
+    })),
+  };
+}
+
 export function dmTokenItems(state: GameState, tokenId: Id, h: { openCard: () => void; control: () => void; speak: () => void }): MenuItem[] {
   const tk = state.scenes[state.activeScene]?.tokens[tokenId];
   if (!tk) return [];
@@ -249,6 +263,7 @@ export function dmTokenItems(state: GameState, tokenId: Id, h: { openCard: () =>
     out.push({ id: 'restore', label: t('tm.restore'), icon: uiIcon('icon_dm_restore'), sub: (['all', 'action', 'bonus', 'reaction', 'move', 'gambit'] as const).map(w => ({
       id: `restore:${w}`, label: t(`restore.${w}`), on: () => send({ type: 'restoreEconomy', char: c.id, what: w }),
     })) });
+    if (c.kind === 'pc') out.push(battleItem(state, c));
   }
   if (cb && !cb.order.some(o => o.tokenId === tk.id) && c) {
     out.push({ id: 'join', label: t('tm.join'), icon: uiIcon('icon_stat_init'), sep: true, on: () => send({ type: 'joinFight', token: tk.id }) });

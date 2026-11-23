@@ -24,6 +24,7 @@ import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
 import { findPath, pathFeet, segmentClear } from '../shared/collision.ts';
 import { arrivalSquares } from '../shared/scenes.ts';
 import { speedOf } from '../shared/spells.ts';
+import { actingChar, holderOf } from '../shared/hotbar.ts';
 import { liftFog } from './sight.ts';
 import { syncItems } from '../shared/magic.ts';
 
@@ -103,11 +104,11 @@ export const nameOf = (s: GameState, tokenId: Id) => charOfToken(s, tokenId)?.sh
 export const feet = (s: GameState, ax: number, ay: number, bx: number, by: number) =>
   Math.max(Math.abs(ax - bx), Math.abs(ay - by)) * (scene(s)?.grid.feet || 5);
 
-/** May this actor control this character? DM and AI: always; players: their own PC. */
+/** May this actor control this character? DM and AI: always; players: their own PC and their battle extras. */
 export function controls(ctx: Ctx, charId: Id | undefined) {
   if (isDmSide(ctx.actor)) return true;
   if (!charId || ctx.actor.role !== 'player') return false;
-  return ctx.state.characters[charId]?.player === ctx.actor.id;
+  return holderOf(ctx.state, ctx.state.characters[charId]) === ctx.actor.id;
 }
 
 /** The character the current combat turn belongs to. */
@@ -172,8 +173,7 @@ const core: Record<string, Handler> = {
     const s = ctx.state;
     let token = a.token;
     if (ctx.actor.role === 'player') {
-      const pid = ctx.actor.id;
-      const mine = Object.values(s.characters).find(c => c.player === pid);
+      const mine = actingChar(s, ctx.actor.id); // with battle extras: the one whose turn it is
       token = mine && tokenOfChar(s, mine.id)?.id;
     }
     let who = a.as || (token ? nameOf(s, token) : ctx.actor.role === 'player' ? s.players[ctx.actor.id]?.name || 'Player' : 'DM');
@@ -200,7 +200,7 @@ const core: Record<string, Handler> = {
     const secret = !!a.secret && isDmSide(ctx.actor);
     // players always roll as themselves (their PC); only the DM side may roll for others
     const pl = ctx.actor.role === 'player' ? ctx.state.players[ctx.actor.id] : undefined;
-    const who = pl ? (pl.charId && ctx.state.characters[pl.charId]?.sheet.name) || pl.name : a.as || (ctx.actor.role === 'ai' ? 'AI DM' : 'DM');
+    const who = pl ? actingChar(ctx.state, pl.id)?.sheet.name || pl.name : a.as || (ctx.actor.role === 'ai' ? 'AI DM' : 'DM');
     const label = String(a.label || r.expr).slice(0, 80);
     ctx.emit({ type: 'roll', who, label, expr: r.expr, dice: r.dice, total: r.total, secret });
     ctx.log('roll', msg('log.roll', { label, total: r.total, dice: r.dice.join(', ') }), { who, secret });
@@ -231,8 +231,10 @@ const core: Record<string, Handler> = {
     const s = ctx.state;
     const c = s.characters[a.char];
     if (!c || c.kind !== 'pc') return refuse('err.noChar');
-    // a PC held by someone who's offline can be taken over (stale claims must not lock a character)
-    if (c.player && c.player !== ctx.actor.id && s.players[c.player]?.online) return refuse('err.taken', { name: c.sheet.name });
+    // a PC held by someone who's offline can be taken over (stale claims must not lock a character);
+    // your own PC is always yours to take back (also from someone playing it as a battle extra)
+    const holder = holderOf(s, c);
+    if (c.player !== ctx.actor.id && holder && holder !== ctx.actor.id && s.players[holder]?.online) return refuse('err.taken', { name: c.sheet.name });
     bind(s, ctx.actor.id, c.id);
     ctx.log('sys', msg('log.plays', { player: s.players[ctx.actor.id].name, name: c.sheet.name }));
   },
@@ -249,6 +251,32 @@ const core: Record<string, Handler> = {
     if (!ctx.state.players[a.player]) return 'No such player';
     if (a.char && ctx.state.characters[a.char]?.kind !== 'pc') return 'No such character';
     bind(ctx.state, a.player, a.char);
+  },
+
+  /** DM side, during a fight: a player plays this PC too until the fight ends (a battle extra, Combat.extra);
+   *  no `player` hands it back (to its own player, or to the AI DM). The player keeps their own PC. */
+  assignBattle(ctx, a: { char: Id; player?: Id }) {
+    if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
+    const s = ctx.state, cb = s.combat, c = s.characters[a.char];
+    if (!cb) return refuse('err.battleOnly');
+    if (!c || c.kind !== 'pc') return refuse('err.noChar');
+    const extra = (cb.extra ||= {});
+    const was = extra[c.id];
+    if (!a.player) {
+      if (!was) return refuse('err.notExtra', { name: c.sheet.name });
+      delete extra[c.id];
+      if (!Object.keys(extra).length) delete cb.extra;
+      ctx.log('sys', backMsg(s, c, was));
+      return;
+    }
+    const p = s.players[a.player];
+    if (!p || p.lobby) return refuse('err.noPlayer');
+    if (c.player === p.id) return refuse('err.ownPc', { player: p.name, name: c.sheet.name });
+    if (was === p.id) return refuse('err.alreadyExtra', { player: p.name, name: c.sheet.name });
+    // a PC its online player is playing stays theirs (hand it over with assign instead)
+    if (!was && c.player && s.players[c.player]?.online) return refuse('err.taken', { name: c.sheet.name });
+    extra[c.id] = p.id;
+    ctx.log('sys', msg('log.extraGiven', { player: p.name, name: c.sheet.name }));
   },
 
   placeToken(ctx, a: { charId?: Id; libraryId?: Id; name?: string; x: number; y: number; hidden?: boolean; size?: number }) {
@@ -412,11 +440,19 @@ const core: Record<string, Handler> = {
 
 /** Player <-> PC, both directions kept consistent: the player's old PC and the PC's old player are let go. */
 function bind(s: GameState, playerId: Id, charId: Id | undefined) {
+  if (charId && s.combat?.extra?.[charId]) delete s.combat.extra[charId]; // claimed for good: no longer an extra
   for (const c of Object.values(s.characters)) if (c.player === playerId) delete c.player;
   const prev = charId ? s.characters[charId]?.player : undefined;
   if (prev && s.players[prev]) s.players[prev].charId = undefined;
   s.players[playerId].charId = charId;
   if (charId) s.characters[charId].player = playerId;
+}
+
+/** The log line for a battle extra going back from `from`: to its own player, or to the AI DM. */
+export function backMsg(s: GameState, c: Character, from: Id) {
+  const owner = c.player ? s.players[c.player]?.name : undefined;
+  const params = { player: s.players[from]?.name || '?', name: c.sheet.name };
+  return owner ? msg('log.extraBackTo', { ...params, owner }) : msg('log.extraBack', params);
 }
 
 /** 0 HP: PCs go down (death saves), NPCs die. Healing clears it, but the dead stay dead: only the DM setting

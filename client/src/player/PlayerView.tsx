@@ -4,6 +4,7 @@
 // sheet (C) and the inventory (I) are drawers; the options menu (Esc) sits top right.
 import { useEffect, useRef, useState } from 'react';
 import { ActionBar, uiHave, useAim } from './bar.tsx';
+import { heldBy, turnInfo } from '../../../shared/hotbar.ts';
 import { t } from '../../../shared/i18n/index.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
 import { FontPicker } from '../fonts.tsx';
@@ -26,7 +27,15 @@ import { AdvSwitch, DieButton, UiIcon } from '../toggle.tsx';
 import { condIcon } from '../icons.ts';
 
 export function PlayerView({ state, me }: { state: GameState; me: Me }) {
-  const mine = Object.values(state.characters).find(c => c.kind === 'pc' && c.player === me.id);
+  // the PCs this player plays: their own and, during a fight, battle extras (Combat.extra). `mine` is the one
+  // the screen shows and acts with: a PC asked for a reaction, else one picked this turn, else the one whose
+  // turn it is, else the last pick, else their own.
+  const held = heldBy(state, me.id).filter(c => c.kind === 'pc');
+  const [pick, setPick] = useState<{ id: Id; stamp: number } | null>(null);
+  const { charId: turnId, stamp } = turnInfo(state);
+  const picked = held.find(c => c.id === pick?.id);
+  const mine = held.find(c => c.ask) || (pick?.stamp === stamp ? picked : undefined) || held.find(c => c.id === turnId) || picked || held[0];
+  const initFor = held.find(c => { const tk = tokenOfChar(state, c.id); return !!tk && !!state.combat?.order.some(o => o.tokenId === tk.id && o.waiting); });
   const [sheetOpen, setSheetOpen] = useState(false);
   const [levelOpen, setLevelOpen] = useState(false); // the level-up screen (a level granted by the DM)
   const [selected, setSelected] = useState<Id | null>(null);
@@ -103,6 +112,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       <div className="col hud-top" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', alignItems: 'center', gap: 6 }}>
         {state.combat && <div className="win" style={{ padding: '5px 10px' }}><TurnStrip state={state} size={34} onPick={setSelected} /></div>}
         <StatusBar state={state} c={charOfToken(state, currentTokenId(state)) || mine} onClick={() => setSheetOpen(o => !o)} />
+        {held.length > 1 && <PcSwitch state={state} held={held} active={mine.id} onPick={id => setPick({ id, stamp })} />}
         <div ref={setPromptSlot} />
       </div>
 
@@ -150,7 +160,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       {rw.reward ? <RewardWindow r={rw.reward} state={state} onClose={() => rw.open(null)} /> : <PendingReward pending={rw.pending} onOpen={rw.open} />}
       {state.talk && <TalkPanel state={state} mine={mine} />}
       {talkTo && <TalkPopup state={state} to={talkTo} onClose={() => setTalkTo(null)} />}
-      <RollInit state={state} charId={mine.id} />
+      <RollInit state={state} charId={initFor?.id} />
       <TradeLayer state={state} me={mine} slot={promptSlot} />
       <ActionBar key={mine.id} state={state} mine={mine} aim={aim?.entry.id} onPick={startAim} onCancel={() => setAim(null)} onSheet={() => setSheetOpen(o => !o)} onInventory={() => setInvOpen(o => !o)} />
 
@@ -168,6 +178,27 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   );
 }
 
+
+/** With battle extras: the PCs you play, to switch the bar, sheet and map to one; marks the one whose turn
+ *  it is and one asked for a reaction. */
+function PcSwitch({ state, held, active, onPick }: { state: GameState; held: Character[]; active: Id; onPick: (id: Id) => void }) {
+  const turn = turnInfo(state).charId;
+  return (
+    <div className="win row pcswitch" role="group" aria-label={t('pl.yourPcs')}>
+      {held.map(c => {
+        const extra = !!state.combat?.extra?.[c.id];
+        return (
+          <button key={c.id} className={`pcswitch-pc ${c.id === active ? 'on' : ''}`} aria-pressed={c.id === active} onClick={() => onPick(c.id)}
+            title={t(extra ? 'pl.extraTip' : 'pl.ownTip', { name: c.sheet.name })}>
+            <Portrait c={c} size={32} on={c.id === active} />
+            <span className="pcswitch-name">{c.sheet.name}</span>
+            {c.ask ? <span className="pcswitch-tag ask">{t('pl.askNow')}</span> : c.id === turn ? <span className="pcswitch-tag">{t('pl.turnNow')}</span> : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 /** Name, HP and conditions of the character whose turn it is (or yours); click opens your sheet. */
 function StatusBar({ state, c, onClick }: { state: GameState; c: Character; onClick: () => void }) {

@@ -4,7 +4,7 @@ import { CHANNEL_IDS, STRIKES, destroyCr, strikeDice } from '../../../shared/cla
 import { FEATURES, alwaysPrepared, type Feature } from '../../../shared/classes/index.ts';
 import { preparedFull } from '../../../shared/classes/common.ts';
 import { pathFeet } from '../../../shared/collision.ts';
-import { hasFeature, turnInfo, used, usesLeft, weaponsOf } from '../../../shared/hotbar.ts';
+import { hasFeature, turnInfo, used, usesLeft, weaponsOf, humanPlays } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { SKILLS, SPELLS, checkBonus, classSpells, mod, speedOf, spellDice, statsOf, weaponInfo } from '../../../shared/spells.ts';
 import { crNum, resisted } from '../../../shared/statblock.ts';
@@ -33,7 +33,7 @@ const unhealable = (s: GameState, c: Character) => isUndead(s, c) || /construct|
 /** Can this creature still react (in a fight: the reaction is unspent)? */
 const canReact = (ctx: Ctx, c: Character) => !isOut(c) && !c.ask && ctx.state.combat?.economy[c.id]?.reaction !== false;
 /** An online player is asked; NPCs and AI-played PCs decide in the hook. */
-const asks = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const asks = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 const res = (ok: boolean) => (ok ? 'frag.cleric.saved' : 'frag.cleric.failed');
 const dupId = (c: Character) => `dup-${c.id}`;
 const dupOf = (s: GameState, c: Character) => scene(s)?.tokens[dupId(c)];

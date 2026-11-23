@@ -13,7 +13,7 @@
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
 import { HIT, pickSpell, type SpellPlan } from './monster-spells.ts';
 import { castSpell } from './spells.ts';
-import { buildEntries, weaponsOf } from '../../shared/hotbar.ts';
+import { buildEntries, humanHolder, weaponsOf } from '../../shared/hotbar.ts';
 import { avgHit, speedOf, statsOf, weaponInfo } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { reachable } from '../../shared/collision.ts';
@@ -112,7 +112,7 @@ export const monsterHandlers: Record<string, Handler> = {
     if (!tok) return 'Whose turn? (no token)';
     const c = charOfToken(s, tok.id);
     if (!c) return 'That is not a creature';
-    if (c.player) return `${name(c)} is played by a player`;
+    if (humanHolder(s, c)) return `${name(c)} is played by a player`; // an offline player's battle extra falls back to the AI
     if (isOut(c)) return `${name(c)} can't act (down)`;
     const eco = cb?.economy[c.id];
     const tac = parseTactics([cb?.tactics, c.libraryId && s.library[c.libraryId]?.tactics].filter(Boolean).join('; ')); // the fight's + its own

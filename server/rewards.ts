@@ -6,6 +6,7 @@
 // Refusals people see are keyed; DM-only ones stay English (see HANDOFF, Languages).
 import { msg } from '../shared/i18n/index.ts';
 import { SPELLS, spellKey, title } from '../shared/spells.ts';
+import { holderOf } from '../shared/hotbar.ts';
 import type { GameState, Id, Reward, RewardDraft, RewardLine } from '../shared/types.ts';
 import type { Who } from './auth.ts';
 import { createHandlers } from './rules/create.ts';
@@ -181,7 +182,7 @@ export const rewardHandlers: Record<string, Handler> = {
 /** The rewards a player may see: made for the party or for a PC they play; other PCs' names and picks left out. */
 export function playerRewards(s: GameState, who: Who): Reward[] | undefined {
   if (!s.rewards || who.role !== 'player') return undefined;
-  const mine = (id: Id) => s.characters[id]?.player === who.id;
+  const mine = (id: Id) => holderOf(s, s.characters[id]) === who.id; // the PCs they play now (battle extras too, like controls())
   return s.rewards
     .filter(r => r.party || r.to.some(mine))
     .map(r => {

@@ -373,6 +373,7 @@ export interface Combat {
   order: Combatant[];
   economy: Record<Id, Economy>; // by character id
   tactics?: string; // AI-set monster tactics for this fight
+  extra?: Record<Id, Id>; // battle extras: PC id -> the player who plays it for this fight (shared/hotbar.ts holderOf)
 }
 
 export interface LogEntry {
