@@ -10,7 +10,7 @@ const fresh = () => campaignStore(fs.mkdtempSync(path.join(os.tmpdir(), 'verge-c
 
 test('campaigns: list shows the built-in seed; create empty and from a template', () => {
   const c = fresh();
-  assert.deepEqual(c.list().map(x => [x.id, x.seed, x.saved]), [['grimgar', true, false], [SEED, true, false]]);
+  assert.deepEqual(c.list().map(x => [x.id, x.seed, x.saved]), [[SEED, true, false]]);
   assert.equal(c.create('  '), 'Give the campaign a name');
   assert.match(String(c.create('X', 'nope')), /No campaign/);
   const empty = c.create('Lost Mine!') as { id: string };
