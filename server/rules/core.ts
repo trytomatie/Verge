@@ -339,9 +339,14 @@ export function saveRoll(ctx: Ctx, c: Character, ab: Ability, against?: string[]
   if ((ab === 'str' || ab === 'dex') && ['paralyzed', 'stunned', 'asleep', 'unconscious'].some(x => has(c, x))) return 0;
   const luck = (has(c, 'blessed') ? '+1d4' : '') + (has(c, 'baned') ? '-1d4' : '');
   const m = rollMods(ctx, c, 'save', ab, against);
-  const again = () => rollEv(ctx, name(c), `${ab.toUpperCase()} save`, `1d20${signed(saveBonus(c, ab))}${luck}${m.bonus}`, { adv: m.adv }).total;
+  let nat = 0;
+  const again = () => {
+    const r = rollEv(ctx, name(c), `${ab.toUpperCase()} save`, `1d20${signed(saveBonus(c, ab))}${luck}${m.bonus}`, { adv: m.adv });
+    nat = natOf(r);
+    return r.total;
+  };
   const total = again();
-  return dc !== undefined && total < dc ? hooks.saved({ ctx, c, ab, total, dc, again }) : total;
+  return dc !== undefined && total < dc ? hooks.saved({ ctx, c, ab, total, dc, again, nat: () => nat }) : total;
 }
 
 /** An ability check everyone sees (skill or ability key), with class hooks (Jack of All Trades, Rage). */

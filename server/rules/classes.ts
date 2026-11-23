@@ -10,6 +10,7 @@ import type { Ability, Character, Id, Token } from '../../shared/types.ts';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
 import type { SpellDef } from '../../shared/spells.ts';
 import { FEATURES, type Feature } from '../../shared/classes/index.ts';
+import { FEAT_ACTIONS } from '../../shared/feats.ts';
 import { CLASS_IDS, type ClassId, type Recovery } from '../../shared/classes/types.ts';
 import { used } from '../../shared/hotbar.ts';
 import { newId, tokenOfChar, type Ctx, type Result } from '../table.ts';
@@ -99,6 +100,7 @@ export interface SavedInfo {
   total: number;
   dc: number;
   again(): number;
+  nat(): number; // the natural d20 of the latest roll (Bountiful Luck: a 1)
 }
 
 /** Damage from an effect that allowed a saving throw (spells.ts saves), after the save: return the new
@@ -224,24 +226,29 @@ export const hooks = {
 /* --------------------------------------------------------------- reactions */
 // One mechanism for spells and classes: Character.ask (the player's "Use it?" prompt, answered with the
 // `react` action, server/rules/spells.ts). A class offers a reaction from any hook with offerReaction; a
-// yes runs the feature's `use` with the triggering creature as the target and spends the reaction.
+// yes runs the feature's `use` with the triggering creature as the target and spends the reaction. Feats'
+// reaction entries (shared/feats.ts FEAT_ACTIONS: Sentinel, Mage Slayer...) go the same way to feats.ts `use`.
+
+/** A class feature or a feat's bar entry by id. */
+const featureOf = (id: string): Feature | undefined => FEATURES.find(x => x.id === id) || (FEAT_ACTIONS.find(x => x.id === id) as unknown as Feature | undefined);
 
 /** Offers `featureId` as a reaction to `c` (who was hit / attacked by `by`). Returns false when it can't
  *  (already asked, reaction spent). NPCs and the AI don't get asked: decide for them in the hook. */
 export function offerReaction(ctx: Ctx, c: Character, featureId: string, by: Character) {
   const eco = ctx.state.combat?.economy[c.id];
-  const free = FEATURES.find(x => x.id === featureId)?.cost === 'free'; // offered, but takes no reaction (Portent)
+  const free = featureOf(featureId)?.cost === 'free'; // offered, but takes no reaction (Portent)
   if (c.ask || (eco && !eco.reaction && !free)) return false;
   c.ask = { id: newId('r'), spell: '', feature: featureId, by: by.id, byName: by.sheet.name };
   return true;
 }
 
-/** The player said yes to a class reaction (called from the `react` answer). */
+/** The player said yes to a class (or feat) reaction (called from the `react` answer). */
 export function answerFeature(ctx: Ctx, c: Character, featureId: string, by: Id) {
-  const f = FEATURES.find(x => x.id === featureId);
+  const f = featureOf(featureId);
   const me = tokenOfChar(ctx.state, c.id), them = tokenOfChar(ctx.state, by);
-  if (!f || !me || !MODULES[f.cls].use) return;
-  const r = MODULES[f.cls].use!(ctx, c, me, f, them ? [them] : [], {});
+  const use = !f ? undefined : FEATURES.includes(f) ? MODULES[f.cls].use : feats.use;
+  if (!f || !me || !use) return;
+  const r = use(ctx, c, me, f, them ? [them] : [], {});
   const eco = ctx.state.combat?.economy[c.id];
   if (typeof r !== 'string' && eco && f.cost !== 'free') eco.reaction = false;
 }
