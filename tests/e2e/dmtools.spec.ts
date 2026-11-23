@@ -68,5 +68,21 @@ test('DM tools: pages of slots, an NPC spawn slot by drag and drop, right-click 
   // right-click takes it off the page
   await slot(0).click({ button: 'right' });
   await expect(slot(0)).toHaveClass(/empty/);
+
+  // on/off tools are switches (lamp, aria-checked), keyboard included; Adv/Dis is one Dis | Normal | Adv switch
+  await page.getByRole('tab', { name: 'Page 1' }).click();
+  const hidden = page.locator('.toolsbar [data-tool="hidden"]').first();
+  await expect(hidden).toHaveAttribute('role', 'switch');
+  await hidden.press('Space');
+  await expect(hidden).toHaveAttribute('aria-checked', 'true');
+  await expect(hidden.locator('.lamp')).toHaveClass(/lit/);
+  await hidden.press('Enter');
+  await expect(hidden).toHaveAttribute('aria-checked', 'false');
+  const secret = page.getByRole('switch', { name: 'Secret' });
+  await secret.press('Space');
+  await expect(secret).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('radio', { name: 'Normal' }).press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Adv' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Adv' })).toBeFocused();
   expect(errors).toEqual([]);
 });

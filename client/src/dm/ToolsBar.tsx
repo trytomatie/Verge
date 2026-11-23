@@ -34,7 +34,7 @@ export const npcDrag = (id: Id) => ({
 });
 
 /** A slot's tool: its icon (or the label while the icon isn't drawn), tooltip, lit state and what a click does. */
-type Def = { icon?: string; npc?: Id; label: string; tip: string; on?: boolean; off?: boolean; sound?: boolean; short?: string; badge?: string; run: () => void };
+type Def = { icon?: string; npc?: Id; label: string; tip: string; on?: boolean; toggle?: boolean; off?: boolean; sound?: boolean; short?: string; badge?: string; run: () => void };
 /** What a dragged tool carries: its id, and its slot when it comes from the open page. */
 type Drag = { tool: string; from?: number };
 const TOOL_DRAG = 'application/x-verge-tool';
@@ -105,8 +105,8 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       };
       case 'revealAll': return { icon: 'icon_dm_reveal_all', label: t('dm.tool.revealAll'), tip: t('dm.tool.revealAllTip'), run: () => send({ type: 'fog', all: 'reveal' }) };
       case 'fogAll': return { icon: 'icon_dm_fog_all', label: t('dm.tool.fogAll'), tip: t('dm.tool.fogAllTip'), run: () => send({ type: 'fog', all: 'hide' }) };
-      case 'prep': return { icon: 'icon_dm_prepare', label: t('dm.prep'), tip: t('dm.prepTip'), on: !!state.settings.prep, run: () => send({ type: 'settings', patch: { prep: !state.settings.prep } }) };
-      case 'hidden': return { icon: 'icon_dm_hidden', label: t('dm.tool.hidden'), tip: t('dm.tool.hiddenTip'), on: hidden, run: () => setHidden(!hidden) };
+      case 'prep': return { icon: 'icon_dm_prepare', label: t('dm.prep'), tip: t('dm.prepTip'), on: !!state.settings.prep, toggle: true, run: () => send({ type: 'settings', patch: { prep: !state.settings.prep } }) };
+      case 'hidden': return { icon: 'icon_dm_hidden', label: t('dm.tool.hidden'), tip: t('dm.tool.hiddenTip'), on: hidden, toggle: true, run: () => setHidden(!hidden) };
       case 'startFight': return { icon: 'icon_dm_start_fight', label: t('dm.startFight'), tip: t('dm.tool.startFightTip'), off: !!state.combat, run: () => send({ type: 'startCombat' }) };
       case 'nextTurn': return { icon: 'icon_dm_next_turn', label: t('dm.nextTurn'), tip: t('dm.tool.nextTurnTip'), off: !state.combat, run: () => send({ type: 'nextTurn' }) };
       case 'endFight': return { icon: 'icon_dm_end_fight', label: t('dm.endFight'), tip: t('dm.tool.endFightTip'), off: !state.combat, run: () => send({ type: 'endCombat' }) };
@@ -116,7 +116,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
         return drawTool(id.slice(5) as ToolId);
       case 'draw_layer': {
         const l = draw?.opts.layer === 'dm' ? 'dm' : 'players';
-        return { icon: 'icon_draw_layer', label: t('draw.layer'), short: t(`draw.layer.${l}`), on: l === 'dm', tip: `${t('draw.layerTip')} (${t(`draw.layer.${l}`)})`, run: () => draw?.patch({ layer: l === 'dm' ? 'players' : 'dm' }) };
+        return { icon: 'icon_draw_layer', label: t('draw.layer'), short: t(`draw.layer.${l}`), on: l === 'dm', toggle: true, tip: `${t('draw.layerTip')} (${t(`draw.layer.${l}`)})`, run: () => draw?.patch({ layer: l === 'dm' ? 'players' : 'dm' }) };
       }
       case 'restore': return {
         icon: 'icon_dm_restore', label: t('dm.tool.restore'), off: !target,
@@ -189,6 +189,11 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
     d.npc ? <Portrait c={{ id: d.npc, kind: 'npc', side: state.library[d.npc].side, sheet: state.library[d.npc].sheet, conditions: [] }} size={36} />
       : drawn(d) ? <img src={`/assets/ui/1x/${d.icon}.png`} className="big" alt="" draggable={false} />
         : <span className="lbl">{d.short ?? d.label}</span>;
+  // a toggle slot is a switch: plain frame, a lamp in its corner lit while on (modes and actions use the selected frame)
+  const slotProps = (d: Def) => d.toggle
+    ? { role: 'switch', 'aria-checked': !!d.on, className: `islot togslot ${d.on ? 'lit' : ''} ${d.off ? 'off' : ''}` }
+    : { 'aria-pressed': d.on ?? undefined, className: `islot ${d.on ? 'on' : ''} ${d.off ? 'off' : ''}` };
+  const lamp = (d: Def) => d.toggle && <i className={`lamp ${d.on ? 'lit' : ''}`} aria-hidden />;
   const hover = (d: Def, slot?: boolean) => ({ onMouseEnter: () => setTip({ ...d, slot }), onMouseLeave: () => setTip(x => (x?.label === d.label ? null : x)) });
 
   // the tooltip sits over the bar, or over the drawer while it's open
@@ -219,13 +224,14 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
             const k = i < 8 ? <span className="k">{i + 1}</span> : null;
             if (!id || !d) return <div key={`e${i}`} className="islot empty" data-slot={i} title={t('dm.tool.emptyTip')} {...drop(i)}>{k}</div>;
             return (
-              <button key={`${id}${i}`} data-slot={i} data-tool={id} aria-label={d.label} aria-pressed={d.on ?? undefined} className={`islot ${d.on ? 'on' : ''} ${d.off ? 'off' : ''}`}
+              <button key={`${id}${i}`} data-slot={i} data-tool={id} aria-label={d.label} {...slotProps(d)}
                 {...drop(i)} {...drag(id, i)} {...hover(d, true)}
                 onDragEnd={ev => ev.dataTransfer.dropEffect === 'none' && commit(p => clearTool(p, pg, i))}
                 onContextMenu={ev => (ev.preventDefault(), setTip(null), commit(p => clearTool(p, pg, i)))}
                 onClick={() => !d.off && d.run()}>
                 {icon(d)}
                 {d.sound && <i className="sfxbadge" aria-hidden />}
+                {lamp(d)}
                 {k}
                 {d.badge && drawn(d) && <span className="n">{d.badge}</span>}
               </button>
@@ -241,9 +247,10 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
           <span className="dim">{t('dm.tool.paletteHint')}</span>
           <div className="icongrid">
             {[...DM_TOOLS, ...Object.keys(state.library).map(n => `npc:${n}`)].map(id => (d => d && (
-              <button key={id} data-tool={id} aria-label={d.label} className={`islot ${d.on ? 'on' : ''} ${d.off ? 'off' : ''}`} {...drag(id)} {...hover(d)} onClick={() => !d.off && d.run()}>
+              <button key={id} data-tool={id} aria-label={d.label} {...slotProps(d)} {...drag(id)} {...hover(d)} onClick={() => !d.off && d.run()}>
                 {icon(d)}
                 {d.sound && <i className="sfxbadge" aria-hidden />}
+                {lamp(d)}
                 {d.badge && drawn(d) && <span className="n">{d.badge}</span>}
               </button>
             ))(def(id)))}

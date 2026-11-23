@@ -24,6 +24,7 @@ import { HandoutsPanel } from '../handouts/Handouts.tsx';
 import type { Brush } from '../map/api.ts';
 import { SoundPicker } from '../sfx.tsx';
 import { AudioSettings } from '../audio/ui.tsx';
+import { Toggle } from '../toggle.tsx';
 import { dmTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
 import { DmJournalButton } from '../journal/DmJournal.tsx';
 import { CreateWizard } from '../create/Create.tsx';
@@ -264,9 +265,8 @@ function TopBar({ state }: { state: GameState }) {
       <span className="dim">{online.length ? t('dm.online', { names: online.map(p => p.name).join(', ') }) : t('dm.nobodyOnline')}</span>
       <span className="grow" />
       <span className="dim" style={{ color: state.settings.aiRole === 'off' ? undefined : '#9cf09c' }}>{t('dm.ai', { _role: `ai.short.${state.settings.aiRole}` })}</span>
-      <button className={`chip ${state.settings.prep ? 'on' : ''}`} aria-pressed={!!state.settings.prep} onClick={() => send({ type: 'settings', patch: { prep: !state.settings.prep } })} title={t('dm.prepTip')}>
-        {state.settings.prep ? t('dm.prepOn') : t('dm.prep')}
-      </button>
+      <Toggle on={!!state.settings.prep} onChange={on => send({ type: 'settings', patch: { prep: on } })} title={t('dm.prepTip')}
+        label={state.settings.prep ? t('dm.prepOn') : t('dm.prep')} />
       <DmJournalButton state={state} />
       <button className="chip" onClick={() => send({ type: 'undo' })} title={t('dm.undoTip')}>{t('dm.undo')}</button>
     </div>

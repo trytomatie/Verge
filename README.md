@@ -74,7 +74,7 @@ Open the link, type your name and the table password, pick your character. If th
 - **Sheet:** click your portrait or press C. Hover anything for what it means (skills show the bonus
   maths); every number can be rolled with a click. **Inventory:** the button on the bar or I. **Menu**
   (top right, or Esc): language, font and switching characters. **Dice** (top right): roll any dice with a
-  modifier and advantage. Every roll tumbles a 3D die. Spell slots: the gems next to your portrait.
+  modifier and the Dis | Normal | Adv switch. Every roll tumbles a 3D die. Spell slots: the gems next to your portrait.
 - **Inventory** (I): your bag as item slots (gold and weight / carrying capacity on top; hover an item for
   damage, AC, weight and value). Click or right-click an item: drink, equip / take off, give to another PC,
   drop it (into a bag on the floor). Drag a potion onto the bar's Custom page for a quick slot (drinking is
@@ -128,7 +128,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Engine plays" runs a
   monster's turn) and **Needs attention** (gambits to rule on: allow, optionally with a check
   and DC, or no).
-- **Centre:** the map (drag any token), the log, dice (Adv / Dis / Secret, or type `2d6+3`), narration
+- **Centre:** the map (drag any token), the log, dice (one click per die; the Dis | Normal | Adv switch and the Secret switch; or type `2d6+3`), narration
   (Banner shows it over the map; Say speaks as the selected token).
 - **Action bar:** clicking a creature's token (or its initiative row) opens a compact version of the
   player's bar for it on the map's bottom edge: pick an action, aim on the map, as a player would; spell

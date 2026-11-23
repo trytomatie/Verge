@@ -113,6 +113,8 @@ export const de: Record<string, string> = {
   'dice.adv': 'Vorteil',
   'dice.dis': 'Nachteil',
   'dice.secret': 'Geheim',
+  'dice.normal': 'Normal',
+  'dice.mode': 'Vorteil',
   'dice.expr': 'Würfelausdruck',
   'dice.result': '{label}: {total}',
   'dice.nat20': 'Natürliche 20!',

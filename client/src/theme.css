@@ -269,8 +269,7 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 
 /* the player's dice tray (top right, under the menu button) */
 .dicebtn { position: absolute; right: 8px; top: 96px; z-index: 6; }
-.dicetray { position: absolute; right: 8px; top: 140px; width: 300px; z-index: 7; gap: 8px; }
-.dicetray .die { min-width: 52px; }
+.dicetray { position: absolute; right: 8px; top: 140px; width: 424px; max-width: calc(100vw - 16px); z-index: 7; gap: 8px; }
 
 /* spell slots next to the portrait: level number + diamond gems (lit = left) */
 .slots { gap: 3px; justify-content: center; padding: 0 4px; }
@@ -661,3 +660,44 @@ button.jr-obj:hover { color: #fff; }
   .cc-abils { grid-template-columns: repeat(3, 1fr); }
 }
 /* ---- end character creation ---- */
+
+/* ---- switches (client/src/toggle.tsx): on/off is never drawn as a button. A recessed track (dark, shadow on
+   top, light lip below) with a square knob that slides right and lights gold; the label stays flat text. ---- */
+.tog { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 2px; background: none; border: 0; cursor: pointer; color: var(--ink-dim); font-size: 16px; text-align: left; }
+.tog-lbl { white-space: nowrap; }
+.tog-track { position: relative; flex: none; width: 30px; height: 16px; background: #0a080d; box-shadow: inset 0 2px 0 #000, 0 2px 0 #3a3140, 0 0 0 2px #1a1520; }
+.tog-knob { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; background: #4a4252; box-shadow: inset -2px -2px 0 #2b2433, inset 2px 2px 0 #6a6074; transition: left .08s steps(2); }
+.tog.on { color: var(--ink); }
+.tog.on .tog-track { background: #3a2a0c; }
+.tog.on .tog-knob { left: 16px; background: var(--gold); box-shadow: inset -2px -2px 0 #9b6a1c, inset 2px 2px 0 #fff0b8; filter: drop-shadow(0 0 4px rgba(242, 192, 88, .8)); }
+.tog:hover .tog-lbl { color: #fff; }
+.tog:focus-visible, .seg button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.tog .uiico, .seg .uiico, .btn .uiico { image-rendering: pixelated; flex: none; }
+.btn .uiico { vertical-align: middle; margin: -6px 4px -6px 0; }
+/* segmented: Dis | Normal | Adv inside one recessed track; the chosen segment is a lit plate */
+.seg { display: inline-flex; align-items: stretch; gap: 2px; padding: 2px; min-height: 28px; background: #0a080d; box-shadow: inset 0 2px 0 #000, 0 2px 0 #3a3140, 0 0 0 2px #1a1520; }
+.seg button { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; background: none; border: 0; color: var(--ink-dim); cursor: pointer; font-size: 15px; }
+.seg button .uiico { opacity: .5; filter: grayscale(.7); }
+.seg button:hover { color: #fff; }
+.seg button.on { background: #3a2a0c; color: var(--gold); box-shadow: inset 0 2px 0 #6a4a14, inset 0 -2px 0 #1e1406; text-shadow: 0 0 6px rgba(242, 192, 88, .6); }
+.seg button.on .uiico { opacity: 1; filter: drop-shadow(0 0 3px rgba(242, 192, 88, .7)); }
+/* native checkboxes look like the same switch */
+input[type='checkbox'] { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 30px; height: 16px; margin: 0 4px 0 2px; cursor: pointer; vertical-align: middle;
+  background: #0a080d; box-shadow: inset 0 2px 0 #000, 0 2px 0 #3a3140, 0 0 0 2px #1a1520; }
+input[type='checkbox']::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; background: #4a4252; box-shadow: inset -2px -2px 0 #2b2433, inset 2px 2px 0 #6a6074; transition: left .08s steps(2); }
+input[type='checkbox']:checked { background: #3a2a0c; }
+input[type='checkbox']:checked::after { left: 16px; background: var(--gold); box-shadow: inset -2px -2px 0 #9b6a1c, inset 2px 2px 0 #fff0b8; filter: drop-shadow(0 0 4px rgba(242, 192, 88, .8)); }
+input[type='checkbox']:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+input[type='checkbox']:disabled { opacity: .45; cursor: default; }
+/* toggle slots in the DM tools bar: a gem lamp in the corner, lit while on */
+.islot .lamp { position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; background: #2a2230; box-shadow: inset -2px -2px 0 #15111b, 0 0 0 1px #000; pointer-events: none; }
+.islot .lamp.lit { background: #8cf06a; box-shadow: inset -2px -2px 0 #3c9a2a, inset 2px 2px 0 #e0ffd0, 0 0 0 1px #000; filter: drop-shadow(0 0 4px rgba(140, 240, 106, .9)); }
+.islot.togslot.lit img { filter: drop-shadow(0 0 3px rgba(140, 240, 106, .6)); }
+/* dice buttons: the die's icon over a small label; a count badge in the tray */
+.diebtn { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 52px; min-height: 28px; padding: 0 2px; line-height: 1; }
+.diebtn.drawn { height: 56px; justify-content: flex-end; padding-bottom: 3px; }
+.diebtn .uiico { display: block; }
+.diebtn .dl { font-size: 11px; color: var(--ink-dim); margin-top: 1px; }
+.diebtn:not(.drawn) .dl { font-size: 16px; color: var(--ink); }
+.diebtn .dn { position: absolute; top: -2px; right: 0; font-size: 12px; color: var(--gold); text-shadow: 0 1px 0 #000; }
+.diebtn.on .dl { color: var(--gold); }

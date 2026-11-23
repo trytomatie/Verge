@@ -114,6 +114,8 @@ export const en: Record<string, string> = {
   'dice.adv': 'Adv',
   'dice.dis': 'Dis',
   'dice.secret': 'Secret',
+  'dice.normal': 'Normal',
+  'dice.mode': 'Advantage',
   'dice.expr': 'Dice expression',
   'dice.result': '{label}: {total}',
   'dice.nat20': 'Natural 20!',

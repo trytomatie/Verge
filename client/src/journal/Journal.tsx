@@ -7,6 +7,7 @@ import type { GameState, PartyNote } from '../../../shared/types.ts';
 import type { Me } from '../net.ts';
 import { playSfx } from '../sfx.tsx';
 import { send } from '../ui.tsx';
+import { Toggle } from '../toggle.tsx';
 import { EntryCard, JournalFrame, KIND_OF, QuestList, QuestPage, type Tab } from './parts.tsx';
 
 export function PlayerJournal({ state, me }: { state: GameState; me: Me }) {
@@ -148,7 +149,7 @@ function NoteEditor({ note, onDone }: { note?: PartyNote; onDone: (id?: string) 
       <input className="field" placeholder={t('jr.noteTitle')} value={title} maxLength={120} onChange={e => setTitle(e.target.value)} aria-label={t('jr.noteTitle')} />
       <textarea className="field grow jr-area" placeholder={t('jr.noteText')} value={text} maxLength={4000} onChange={e => setText(e.target.value)} aria-label={t('jr.noteText')} />
       <div className="row wrap">
-        <button className={`chip ${shared ? 'on' : ''}`} aria-pressed={shared} onClick={() => setShared(s => !s)} title={t('jr.shareTip')}>{shared ? t('jr.sharedOn') : t('jr.privateOn')}</button>
+        <Toggle on={shared} onChange={setShared} title={t('jr.shareTip')} label={t('jr.sharedOn')} />
         <span className="grow" />
         {note && <button className="chip" onClick={() => send({ type: 'noteUpdate', id: note.id, remove: true }).then(r => r.ok && onDone())}>{t('jr.delete')}</button>}
         <button className="btn gold" disabled={!dirty || !(title.trim() || text.trim())} onClick={save}>{t('jr.save')}</button>

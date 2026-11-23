@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { t } from '../../shared/i18n/index.ts';
 import type { SfxName } from '../../shared/sfx.ts';
 import { onEvent } from './net.ts';
+import { Toggle } from './toggle.tsx';
 
 const VOL = 'verge.sfxVol';
 const read = (k: string, d: number) => {
@@ -163,7 +164,7 @@ export function SoundPicker() {
     <label className="row" style={{ gap: 6 }}>
       {t('set.sound')}
       <input type="range" min={0} max={1} step={0.05} value={v} onChange={e => set(Number(e.target.value))} aria-label={t('set.sound')} style={{ flex: 1, minWidth: 60 }} />
-      <button type="button" className="chip" onClick={() => set(v ? 0 : 0.6)} aria-pressed={!v}>{v ? t('set.mute') : t('set.unmute')}</button>
+      <Toggle on={!!v} onChange={on => set(on ? 0.6 : 0)} label={t('set.unmute')} />
     </label>
   );
 }

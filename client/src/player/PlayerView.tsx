@@ -21,6 +21,7 @@ import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
 import { TradeLayer } from '../shop/Trade.tsx';
 import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, LangPicker, LogList, Portrait, send, skillLabel, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
+import { AdvSwitch, DieButton, UiIcon } from '../toggle.tsx';
 
 export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const mine = Object.values(state.characters).find(c => c.kind === 'pc' && c.player === me.id);
@@ -114,7 +115,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       )}
       <PlayerJournal state={state} me={me} />
       <button className="btn optbtn" onClick={() => setOptsOpen(o => !o)} title={t('pl.optionsTip')} aria-expanded={optsOpen}>{t('pl.menu')}</button>
-      <button className="btn dicebtn" onClick={() => (setDiceOpen(o => !o), closeDraw())} title={t('pl.diceTip')} aria-expanded={diceOpen}>{t('pl.dice')}</button>
+      <button className="btn dicebtn" onClick={() => (setDiceOpen(o => !o), closeDraw())} title={t('pl.diceTip')} aria-expanded={diceOpen}><UiIcon id="icon_dice_cup" />{t('pl.dice')}</button>
       <button className="btn drawbtn" onClick={() => (drawOpen ? closeDraw() : (setDrawOpen(true), setDiceOpen(false), ds.setTool(ds.tool || 'pen')))} title={t('draw.btnTip')} aria-expanded={drawOpen}>{t('draw.btn')}</button>
       {drawOpen && <DrawPalette state={state} dm={false} ds={ds} onClose={closeDraw} />}
       {myToken && <button className="btn emotebtn" onClick={() => setEmoteOpen(o => !o)} title={t('emote.btnTip')} aria-expanded={emoteOpen}>{t('emote.btn')}</button>}
@@ -194,24 +195,20 @@ function DiceTray({ onClose }: { onClose: () => void }) {
   return (
     <div className="win col dicetray" role="dialog" aria-label={t('pl.dice')}>
       <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">{t('pl.dice')}</span><button className="icon-btn" onClick={onClose} aria-label={t('ui.close')}>✕</button></div>
-      <div className="row wrap" style={{ gap: 6 }}>
-        {DICE.map(d => (
-          <button key={d} className={`chip die ${n[d] ? 'on' : ''}`} onClick={() => add(d, 1)} onContextMenu={e => (e.preventDefault(), add(d, -1))} title={t('pl.dieTip')}>
-            {n[d] ? `${n[d]}×` : ''}d{d}
-          </button>
-        ))}
+      <div className="row wrap" style={{ gap: 4 }}>
+        {DICE.map(d => <DieButton key={d} d={d} count={n[d]} onClick={() => add(d, 1)} onContextMenu={e => (e.preventDefault(), add(d, -1))} title={t('pl.dieTip')} />)}
       </div>
       <div className="row" style={{ gap: 6 }}>
         <button className="chip" onClick={() => setMod(m => m - 1)} aria-label={t('pl.modMinus')}>−</button>
         <span className="dim" style={{ minWidth: 42, textAlign: 'center' }}>{mod >= 0 ? `+${mod}` : mod}</span>
         <button className="chip" onClick={() => setMod(m => m + 1)} aria-label={t('pl.modPlus')}>+</button>
-        <button className={`chip ${adv > 0 ? 'on' : ''}`} onClick={() => setAdv(a => (a > 0 ? 0 : 1))}>{t('dm.adv')}</button>
-        <button className={`chip ${adv < 0 ? 'on' : ''}`} onClick={() => setAdv(a => (a < 0 ? 0 : -1))}>{t('dm.dis')}</button>
+        <span className="grow" />
+        <AdvSwitch adv={adv} setAdv={setAdv} />
       </div>
       <div className="row" style={{ gap: 6 }}>
         <span className="dim grow">{expr || t('pl.pickDice')}</span>
         <button className="chip" onClick={() => (setN({}), setMod(0), setAdv(0))}>{t('pl.clear')}</button>
-        <button className="btn gold" disabled={!expr || !DICE.some(d => n[d])} onClick={() => send({ type: 'roll', expr, adv: n[20] ? adv : 0 })}>{t('pl.roll')}</button>
+        <button className="btn gold" disabled={!expr || !DICE.some(d => n[d])} onClick={() => send({ type: 'roll', expr, adv: n[20] ? adv : 0 })}><UiIcon id="icon_dice_cup" />{t('pl.roll')}</button>
       </div>
     </div>
   );

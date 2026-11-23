@@ -7,6 +7,7 @@ import type { Action } from '../../../shared/protocol.ts';
 import type { GameState, Id } from '../../../shared/types.ts';
 import { onEvent } from '../net.ts';
 import { audio } from '../sfx.tsx';
+import { Toggle } from '../toggle.tsx';
 import type { MenuItem } from '../tokenmenu.tsx';
 import { emoteIconUrl, emoteSound } from './emotes.ts';
 import { defaultVolume, setVolume, syncAudio, volumeOf, type Channel } from './mixer.ts';
@@ -50,7 +51,7 @@ function VolumeRow({ ch }: { ch: Channel }) {
     <label className="row" style={{ gap: 6 }}>
       <span style={{ minWidth: 64 }}>{label}</span>
       <input type="range" min={0} max={1} step={0.05} value={v} onChange={e => set(Number(e.target.value))} aria-label={label} style={{ flex: 1, minWidth: 60 }} />
-      <button type="button" className="chip" onClick={() => set(v ? 0 : defaultVolume(ch))} aria-pressed={!v}>{v ? t('set.mute') : t('set.unmute')}</button>
+      <Toggle on={!!v} onChange={on => set(on ? defaultVolume(ch) : 0)} label={t('set.unmute')} />
     </label>
   );
 }

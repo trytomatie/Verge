@@ -11,6 +11,7 @@ import { bonusParts, featKey } from './sheetTips.ts';
 import items from '../../assets/icons/index.json';
 import uiElements from '../../assets/ui/elements.json';
 import { iconFor } from './icons.ts';
+import { AdvSwitch, DieButton, Toggle, UiIcon } from './toggle.tsx';
 import { act } from './net.ts';
 import { Bag } from './shop/Bag.tsx';
 import { VoiceRow } from './audio/VoiceRow.tsx';
@@ -181,23 +182,24 @@ export function LogList({ entries, onPick }: { entries: LogEntry[]; onPick?: (e:
   );
 }
 
-/** DM dice: one click rolls; Adv/Dis/Secret toggles; a free expression field. */
+/** DM dice: one click rolls; a Dis/Normal/Adv switch and a Secret toggle; a free expression field. */
 export function Dice({ secretable = true, as }: { secretable?: boolean; as?: string }) {
   const [adv, setAdv] = useState(0);
   const [secret, setSecret] = useState(false);
   const [expr, setExpr] = useState('');
   const go = (e: string) => send({ type: 'roll', expr: e, adv, secret, as });
   return (
-    <div className="row wrap" style={{ gap: 5 }}>
-      {['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'].map(d => (
-        <button key={d} className="chip" onClick={() => go(`1${d}`)}>{d}</button>
-      ))}
-      <button className={`chip ${adv > 0 ? 'on' : ''}`} onClick={() => setAdv(adv > 0 ? 0 : 1)}>{t('dice.adv')}</button>
-      <button className={`chip ${adv < 0 ? 'on' : ''}`} onClick={() => setAdv(adv < 0 ? 0 : -1)}>{t('dice.dis')}</button>
-      {secretable && <button className={`chip ${secret ? 'on' : ''}`} onClick={() => setSecret(!secret)}>{t('dice.secret')}</button>}
-      <form className="row" style={{ gap: 4 }} onSubmit={e => (e.preventDefault(), expr && go(expr), setExpr(''))}>
-        <input className="field" style={{ width: 90 }} placeholder="2d6+3" value={expr} onChange={e => setExpr(e.target.value)} aria-label={t('dice.expr')} />
-      </form>
+    <div className="col dicepanel" style={{ gap: 5 }}>
+      <div className="row wrap" style={{ gap: 4 }}>
+        {[4, 6, 8, 10, 12, 20, 100].map(d => <DieButton key={d} d={d} onClick={() => go(`1d${d}`)} />)}
+      </div>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <AdvSwitch adv={adv} setAdv={setAdv} />
+        {secretable && <Toggle on={secret} onChange={setSecret} label={t('dice.secret')} icon="icon_dice_secret" />}
+        <form className="row" style={{ gap: 4 }} onSubmit={e => (e.preventDefault(), expr && go(expr), setExpr(''))}>
+          <input className="field" style={{ width: 84 }} placeholder="2d6+3" value={expr} onChange={e => setExpr(e.target.value)} aria-label={t('dice.expr')} />
+        </form>
+      </div>
     </div>
   );
 }

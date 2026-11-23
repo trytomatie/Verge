@@ -7,6 +7,7 @@ import { PALETTE, TEMPLATES, WIDTHS } from '../../../shared/drawings.ts';
 import type { GameState } from '../../../shared/types.ts';
 import { uiHave } from '../player/bar.tsx';
 import { send } from '../ui.tsx';
+import { Segmented } from '../toggle.tsx';
 import { TEMPLATE_FEET, toolIcon, TOOLS, type DrawState, type ToolId } from './tool.ts';
 
 /** A tool's slot face: its icon when drawn, else a short label. */
@@ -64,11 +65,10 @@ export function DrawPalette({ state, dm, ds, onClose }: { state: GameState; dm: 
           onKeyDown={e => (e.key === 'Enter' || e.key === 'Escape') && e.currentTarget.blur()} />
       )}
       {dm && (
-        <div className="row" role="radiogroup" aria-label={t('draw.layer')} title={t('draw.layerTip')}>
+        <div className="row">
           <span className="dim">{t('draw.layer')}</span>
-          {(['players', 'dm'] as const).map(l => (
-            <button key={l} className={`chip ${opts.layer === l ? 'on' : ''}`} role="radio" aria-checked={opts.layer === l} onClick={() => patch({ layer: l })}>{t(`draw.layer.${l}`)}</button>
-          ))}
+          <Segmented label={t('draw.layer')} title={t('draw.layerTip')} value={opts.layer} onChange={l => patch({ layer: l })}
+            options={(['players', 'dm'] as const).map(l => ({ v: l, label: t(`draw.layer.${l}`) }))} />
         </div>
       )}
       <div className="row">
