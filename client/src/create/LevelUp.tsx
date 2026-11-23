@@ -84,7 +84,7 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
               <div className="col">
                 {o.features.filter(f => !spellPickKind(plan, f)).map(f => (
                   <FeatureBox key={f.id} f={f} level={o.level} value={asList(picks[f.id])} onChange={f.choices ? v => setPick(f.id, v, f.choices!.count) : undefined}
-                    disabled={x => (f.choices?.key === 'sp' ? have.has(x) : f.choices?.key !== 'skill' ? pickedBefore(sh, f).has(x) : f.id.startsWith('expertise') ? !known.has(x) || (sh.profs?.expertise || []).includes(x) : known.has(x))} />
+                    disabled={x => (f.choices?.key === 'sp' ? have.has(x) : f.choices?.key !== 'skill' ? pickedBefore(sh, f, picks).has(x) : f.id.startsWith('expertise') ? !known.has(x) || (sh.profs?.expertise || []).includes(x) : known.has(x))} />
                 ))}
                 {!o.features.some(f => !spellPickKind(plan, f)) && <span className="dim">{t('lv.nothing')}</span>}
               </div>

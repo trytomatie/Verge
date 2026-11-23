@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createTable } from '../server/table.ts';
-import { buildSheet, gainedFeatures, levelOffer, spellCounts, spellPlan, validateCreate, validateLevel, type CreateInput } from '../shared/create.ts';
+import { buildSheet, gainedFeatures, levelOffer, pickedBefore, spellCounts, spellPlan, validateCreate, validateLevel, type CreateInput } from '../shared/create.ts';
 import { CLASSES } from '../shared/classes/index.ts';
 import { CLASS_IDS } from '../shared/classes/types.ts';
 import { english, hasKey } from '../shared/i18n/index.ts';
@@ -10,6 +10,7 @@ import { ALL_SPELLS } from '../shared/spells/index.ts';
 import { BACKGROUNDS } from '../shared/backgrounds.ts';
 import { RACES } from '../shared/races.ts';
 import { makeState } from './fixture.ts';
+import { heroSheet } from './classes/helper.ts';
 
 const DM = { role: 'dm' } as const;
 const P1 = { role: 'player', id: 'p1' } as const;
@@ -212,4 +213,23 @@ test('tooltips: every pick of every class feature, every trait, background featu
     for (const key of [`cct.school.${sp.school}`, `cct.dur.${sp.dur}`, `cct.time.${sp.time}`, `sp.${k}.text`]) if (!hasKey(key)) missing.push(key);
   }
   assert.deepEqual([...new Set(missing)], []);
+});
+
+test('level-up: an option already picked through a feature with the same key is never offered and the server refuses it', () => {
+  const feat = (cls: 'sorcerer' | 'warlock' | 'fighter', id: string) => [...CLASSES[cls].features, ...CLASSES[cls].subclasses.flatMap(s => s.features)].find(f => f.id === id)!;
+  const refused = (r: string | null, pick: string) => assert.match(String(r), new RegExp(`badPick.*${pick}`));
+  // Metamagic: two at 3, a third at 10
+  const sorc = heroSheet('sorcerer', 9, { subclass: 'draconic', choices: { 'dragon-ancestor': 'red', metamagic: ['quickened', 'twinned'] } });
+  assert.deepEqual([...pickedBefore(sorc, feat('sorcerer', 'metamagic-10'))].sort(), ['quickened', 'twinned']);
+  refused(validateLevel(sorc, { hp: 'avg', choices: { 'metamagic-10': 'quickened' } }), 'quickened');
+  assert.doesNotMatch(String(validateLevel(sorc, { hp: 'avg', choices: { 'metamagic-10': 'subtle' } })), /metamagic/);
+  // this level-up's other picks with the same key count too
+  assert.ok(pickedBefore(sorc, feat('sorcerer', 'metamagic'), { 'metamagic-10': 'subtle' }).has('subtle'));
+  // invocations: a new one at 5
+  const wl = heroSheet('warlock', 4, { subclass: 'fiend', choices: { 'eldritch-invocations': ['agonizing-blast', 'armor-of-shadows'], 'pact-boon': 'blade' } });
+  refused(validateLevel(wl, { hp: 'avg', choices: { 'eldritch-invocations-5': 'agonizing-blast' } }), 'agonizing-blast');
+  // maneuvers: two more at 7
+  const bm = heroSheet('fighter', 6, { subclass: 'battle-master', choices: { 'fighting-style': 'defense', 'combat-superiority': ['parry', 'riposte', 'trip-attack'], 'student-of-war': 'smiths-tools' } });
+  refused(validateLevel(bm, { hp: 'avg', choices: { 'maneuvers-7': ['feinting-attack', 'parry'] } }), 'parry');
+  assert.equal(validateLevel(bm, { hp: 'avg', choices: { 'maneuvers-7': ['feinting-attack', 'goading-attack'] } }), null);
 });

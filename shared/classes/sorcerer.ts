@@ -112,8 +112,8 @@ export const sorcerer: ClassDef = {
     feat('font-of-magic', 'Font of Magic', 2, { cost: 'bonus', max: L => (L < 2 ? 0 : L), rest: 'long', picks: slotPicks, text: () => msg('hb.font-of-magic.text') }),
     feat('flexible-casting', 'Flexible Casting', 2, { cost: 'free', picks: pointPicks, text: () => msg('hb.flexible-casting.text') }),
     feat('metamagic', 'Metamagic', 3, { choices: { count: 2, options: METAMAGIC, key: 'meta' }, text: () => msg('hb.metamagic.text') }),
-    // shortcut: Choice.count is fixed, so the third option (level 10; the fourth at 17) is its own pick; the
-    // level-up screen may offer an option already known (metaKnown drops repeats). Upgrade with a level-based count.
+    // Choice.count is fixed, so the third option (level 10; the fourth at 17) is its own pick with the same key:
+    // options already known aren't offered and the server refuses them (create.ts pickedBefore).
     feat('metamagic-10', 'Metamagic (third option)', 10, { choices: { count: 1, options: METAMAGIC, key: 'meta' }, text: () => msg('hb.metamagic-10.text') }),
   ],
   subclasses: [

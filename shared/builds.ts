@@ -122,7 +122,7 @@ function pickFeatures(feats: ClassFeature[], picks: Picks, known: Known, b: Star
     if (!c || picks[f.id] !== undefined) continue;
     const g = grantsOf(f);
     const prefs = b.picks?.[f.id] || b.picks?.[c.key] || (c.key === 'skill' ? b.skills : c.key === 'sp' ? b.spells : undefined);
-    const before = sh ? pickedBefore(sh, f) : new Set<string>(); // a second Favored Enemy / Fighting Style: not the first one again
+    const before = sh ? pickedBefore(sh, f, picks) : new Set<string>(); // a second Favored Enemy / Fighting Style: not the first one again
     const ok = (o: string) => {
       if (before.has(o)) return false;
       if (c.key === 'sp') return !known.spells.has(o);
