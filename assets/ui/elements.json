@@ -241,6 +241,54 @@
    "w": 30,
    "h": 31
   },
+  "icon_draw_pen": {
+   "w": 36,
+   "h": 37
+  },
+  "icon_draw_line": {
+   "w": 36,
+   "h": 6
+  },
+  "icon_draw_rect": {
+   "w": 34,
+   "h": 34
+  },
+  "icon_draw_circle": {
+   "w": 30,
+   "h": 36
+  },
+  "icon_draw_text": {
+   "w": 35,
+   "h": 34
+  },
+  "icon_draw_template": {
+   "w": 36,
+   "h": 35
+  },
+  "icon_draw_measure": {
+   "w": 35,
+   "h": 31
+  },
+  "icon_draw_erase": {
+   "w": 30,
+   "h": 30
+  },
+  "icon_draw_layer": {
+   "w": 39,
+   "h": 30
+  },
+  "icon_throw": {
+   "w": 36,
+   "h": 32
+  },
+  "icon_flask": {
+   "w": 31,
+   "h": 32
+  },
+  "icon_rock": {
+   "w": 32,
+   "h": 26
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
