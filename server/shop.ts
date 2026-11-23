@@ -3,7 +3,9 @@
 // and gold move between creatures; equipment goes on and off (shared/equip.ts); potions are drunk
 // (server/rules/items.ts, through `use`). Every change is an ordinary action, so the DM can undo it.
 import { msg } from '../shared/i18n/index.ts';
-import { addItem, cp, coinText, defOf, findLine, ITEMS, parseLine, takeItem, valueOf, SLOTS, type Slot } from '../shared/items.ts';
+import { addItem, cp, coinText, defOf, findItem, findLine, ITEM_LIST, ITEMS, matchItem, parseLine, takeItem, valueOf, SLOTS, type Rarity, type Slot } from '../shared/items.ts';
+import { chargesLeft } from '../shared/magic.ts';
+import { attune } from './rules/items.ts';
 import { dropMissing, equipItem } from '../shared/equip.ts';
 import type { Character, GameState, Id, Shop, Token } from '../shared/types.ts';
 import { controls, isDmSide, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler } from './table.ts';
@@ -85,6 +87,17 @@ function shopPatch(sh: Shop, a: Record<string, unknown>): string | void {
   if (a.for !== undefined) sh.for = Array.isArray(a.for) && a.for.length ? a.for.map(String) : undefined;
 }
 
+/** Stocks a shop with n random magic items of a rarity (`addMagic: {rarity, n}`); spell scrolls need a spell, so
+ *  they are left out (stock "Spell scroll: Fireball" by name). */
+function addMagic(ctx: Ctx, sh: Shop, x: unknown): string | void {
+  if (x === undefined || x === null) return;
+  const { rarity, n } = x as { rarity?: Rarity; n?: number };
+  const pool = ITEM_LIST.filter(d => d.rarity === rarity && d.scroll === undefined && !sh.stock.some(r => r.item === d.name));
+  if (!rarity || !pool.length) return 'addMagic: rarity is common, uncommon, rare, very rare, legendary or artifact';
+  const k = Math.max(1, Math.min(20, Math.floor(Number(n) || 1)));
+  for (let i = 0; i < k && pool.length; i++) sh.stock.push({ item: pool.splice(ctx.rng(pool.length) - 1, 1)[0].name, qty: 1 });
+}
+
 /** The shop and character of a buy/sell, checked: the player controls the character, the shop is open to it. */
 function trade(ctx: Ctx, a: { shop: Id; char: Id }): { sh: Shop; c: Character } | string {
   const sh = shopOf(ctx.state, a.shop);
@@ -144,6 +157,8 @@ export const shopHandlers: Record<string, Handler> = {
     const sh: Shop = { id, name: String(a.name || '').trim().slice(0, 60) || 'Shop', stock: [], mult: 1, buyPct: 50, open: false };
     const r = shopPatch(sh, { ...a, name: undefined });
     if (r) return r;
+    const m = addMagic(ctx, sh, (a as { addMagic?: unknown }).addMagic);
+    if (m) return m;
     (ctx.state.shops ??= {})[id] = sh;
     if (a.open) shopHandlers.shopOpen(ctx, { shop: id });
     return { data: { id } };
@@ -153,7 +168,7 @@ export const shopHandlers: Record<string, Handler> = {
     if (!isDmSide(ctx.actor)) return 'Only the DM edits shops';
     const sh = shopOf(ctx.state, a.shop);
     if (!sh) return 'No such shop';
-    return shopPatch(sh, a);
+    return shopPatch(sh, a) || addMagic(ctx, sh, a.addMagic);
   },
 
   /** Opens a shop to everyone, or to the listed characters (`for`). */
@@ -380,6 +395,63 @@ export const shopHandlers: Record<string, Handler> = {
     if (typeof r === 'string') return r;
     ctx.log('act', msg('log.drop', { name: me.name, item: r.item, pile: pile.name }));
     return { data: { pile: pile.pile!.id } };
+  },
+
+  /** DM: gives a character any item (catalog or magic item matched loosely, else the name as written), and
+   *  optionally puts it on, attunes it and sets its charges. What doesn't work (attunement full, no slot) is
+   *  reported in `notes`; the item still lands. */
+  grantItem(ctx, a: { char: Id; item: string; qty?: number; equip?: boolean; attune?: boolean; charges?: number }) {
+    if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
+    const c = ctx.state.characters[a.char];
+    if (!c) return refuse('err.noChar');
+    const typed = parseLine(String(a.item ?? '')).name.trim().slice(0, 80);
+    const n = qtyOf(a.qty);
+    if (!typed || !(n >= 1 && n <= 9999)) return refuse('err.badQty');
+    const m = matchItem(typed), loose = findItem(typed)?.def;
+    // a name that adds to a catalog name stays as typed: "Ring of resistance (fire)", "Spell scroll: Fireball"
+    const d = m ?? (loose && typed.toLowerCase().includes(loose.name.toLowerCase()) ? loose : undefined);
+    const nm = m ? m.name : typed;
+    addItem(c.sheet.inventory, nm, n);
+    ctx.log('act', msg('log.gets', { name: c.sheet.name, n, item: nm }));
+    const notes: string[] = [];
+    if (a.equip) {
+      const r = equipItem(c, undefined, nm);
+      if (r) notes.push(`not equipped (${r})`);
+    }
+    if (a.attune) {
+      const r = attune(c, nm, true);
+      if (typeof r === 'string') notes.push(`not attuned (${r})`);
+      else ctx.log('act', msg('log.attune', { name: c.sheet.name, _item: d ? `item.${d.key}` : '' }));
+    }
+    if (a.charges !== undefined) {
+      if (!d?.charges) notes.push('it has no charges');
+      else {
+        const left = Math.max(0, Math.min(d.charges.max, Math.round(Number(a.charges))));
+        if (left === d.charges.max) delete c.resources?.[`chg:${d.key}`];
+        else (c.resources ??= {})[`chg:${d.key}`] = d.charges.max - left;
+      }
+    }
+    return { data: { item: nm, key: d?.key, n, catalog: !!d, notes, ...(d?.charges ? { charges: chargesLeft(c, d) } : {}) } };
+  },
+
+  /** DM: takes items away from a character again (the grant's undo; same as takeItem without `to`). */
+  ungrantItem(ctx, a: { char: Id; item: string; qty?: number }) {
+    return shopHandlers.takeItem(ctx, { from: a.char, item: a.item, qty: a.qty });
+  },
+
+  /** Attunes a creature to a magic item in its bag (on: false ends it). Out of a fight (a short rest's hour);
+   *  the DM any time. At most 3 items; class / caster / race limits checked. */
+  attune(ctx, a: { char: Id; item: string | number; on?: boolean }) {
+    const c = ctx.state.characters[a.char];
+    if (!c) return refuse('err.noChar');
+    if (!controls(ctx, c.id)) return refuse('err.notYourChar');
+    const on = a.on !== false;
+    if (on && ctx.state.combat && !isDmSide(ctx.actor)) return refuse('err.attuneFight');
+    const r = attune(c, a.item, on);
+    if (typeof r === 'string') return r;
+    const d = defOf(r.name);
+    ctx.log('act', msg(on ? 'log.attune' : 'log.unattune', { name: c.sheet.name, _item: `item.${d?.key}` }), { secret: c.kind === 'npc' });
+    return { data: { attuned: c.sheet.attuned || [] } };
   },
 
   /** Puts an inventory item on (slot: head, cloak, body, hands, feet, amulet, ring1, ring2, main, off, ranged;

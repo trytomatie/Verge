@@ -23,7 +23,7 @@ type Refusal = string;
 const isRefusal = (x: unknown): x is Refusal => typeof x === 'string';
 /** Conditions that end concentration (and stop a creature from acting). */
 export const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'down', 'dead'];
-const spKey = (key: string) => `sp.${key}`;
+const spKey = (key: string) => (key.startsWith('item:') ? `item.${key.slice(5)}` : `sp.${key}`); // potion effects: 'item:<key>'
 const condsOf = (sp: SpellDef) => (sp.cond ? sp.cond.split(',') : []);
 const up = (sp: SpellDef, slot: number): Record<string, string | number> => (slot > sp.lvl && sp.lvl > 0 ? { _up: 'frag.upcast', slot } : { _up: '' });
 
@@ -310,6 +310,7 @@ export interface CastOpts {
   slot?: number; // the slot level to spend (upcasting); default: the lowest free one
   ritual?: boolean; // out of a fight, a ritual spell takes no slot
   meta?: string[]; // cast options (Metamagic), checked by the class hooks (`casting`)
+  fromItem?: { level: number; dc?: number; atk?: number; noConc?: boolean }; // cast from a magic item (server/rules/items.ts): at this level, no slot; its own DC / attack bonus
 }
 
 /** Is the mark of this spell free to move (its creature is down, dead or gone)? */
@@ -324,17 +325,32 @@ export function markMovable(s: Ctx['state'], c: Character, key: string) {
 /** Casts a spell from the bar (or as a reaction): checks the cast time, spends the slot, swaps the
  *  concentration, resolves it and records what lasts. */
 export function castSpell(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], a: CastOpts): Result {
+  const it = a.fromItem;
+  if (!it || (it.dc === undefined && it.atk === undefined)) return cast(ctx, c, me, key, targets, a);
+  // an item's own save DC / attack bonus: the sheet's creature spellcasting for the length of this cast
+  const keep = c.sheet.spellcasting, st = statsOf(c);
+  c.sheet.spellcasting = { ability: (st.castAb as 'int' | 'wis' | 'cha') || 'int', dc: it.dc ?? st.spellDc, atk: it.atk ?? st.spellAtk, fixed: true, ...(keep?.level ? { level: keep.level } : {}) };
+  try {
+    return cast(ctx, c, me, key, targets, a);
+  } finally {
+    if (keep) c.sheet.spellcasting = keep;
+    else delete c.sheet.spellcasting;
+  }
+}
+
+function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], a: CastOpts): Result {
   const s = ctx.state;
   // class hooks (Metamagic) may refuse, or change the spell for this cast only (range, duration, targets)
   const pre: CastingInfo = { ctx, c, me, key, sp: SPELLS[key], targets, slot: a.slot, meta: a.meta };
   const no = classHooks.casting(pre);
   if (no) return no;
-  const sp = pre.sp;
+  const sp = a.fromItem?.noConc && pre.sp.conc ? { ...pre.sp, conc: false } : pre.sp; // Ring of Invisibility, potions: no concentration
   const active = activeOf(c, key);
   const again = !!(sp.again && active);
   const moveMark = sp.kind === 'mark' && !sp.self && markMovable(s, c, key);
   let slot = 0;
-  if (a.ritual) {
+  if (a.fromItem) slot = Math.max(sp.lvl, a.fromItem.level); // a magic item: its level, no slot
+  else if (a.ritual) {
     if (!sp.ritual) return refuse('err.notRitual');
     if (s.combat) return refuse('err.ritualFight');
     slot = sp.lvl;

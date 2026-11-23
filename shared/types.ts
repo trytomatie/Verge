@@ -4,6 +4,7 @@ import type { ClassId } from './classes/types.ts';
 import type { Slot } from './items.ts';
 import type { AudioState, Voice } from './audio.ts';
 import type { SheetFeat } from './feats.ts';
+import type { Applied } from './magic.ts';
 
 export type Id = string;
 export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
@@ -62,6 +63,8 @@ export interface Sheet {
   immune?: string[]; // damage types ignored
   vulnerable?: string[]; // damage types taken double
   feats?: SheetFeat[]; // feats taken instead of an Ability Score Improvement (shared/feats.ts)
+  attuned?: string[]; // names of the magic items it is attuned to (at most 3; shared/magic.ts)
+  itemFx?: Applied; // what magic items added to AC, speed, scores and max HP (shared/magic.ts syncItems)
 }
 
 /** A creature's own spellcasting (NPC stat blocks; PCs get theirs from the class). Spells cast with slots are

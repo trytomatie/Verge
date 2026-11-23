@@ -1,19 +1,293 @@
-// Using an item from the bag (hotbar entry `item:<key>`, shared/hotbar.ts): a healing potion heals its
-// drinker and is used up. shortcut: only healing potions do something; others need the DM (narrate).
+// Items in play. Using one from the bag (hotbar entries built by shared/hotbar.ts itemEntries):
+//   item:<key>          drink a potion (healing, temporary HP, conditions for a while, cures, poison), read a
+//                       manual or tome (+2 to a score), regain a spell slot (Pearl of Power, Rod of the Pact Keeper)
+//   item:<key>|<spell>  cast a spell from a wand / staff / ring... (charges, at will, or once a day), a spell
+//                       scroll ("Spell scroll: Fireball") or a potion that is a spell
+// and the magic items' hook module (run after the classes' and feats', server/rules/classes.ts): attack
+// riders and slayer dice, crit effects, displacement, resistances, save / check bonuses and advantage,
+// condition immunity, the Ring of Evasion, and the dawn recharge on a long rest.
+// shortcut: charges and daily uses are counted per creature and item kind (Character.resources `chg:<key>`,
+// `iday:<key>|<spell>`), so two wands of the same kind share them and a traded wand arrives full.
 import { msg } from '../../shared/i18n/index.ts';
-import { defOf, findLine, ITEMS, takeItem } from '../../shared/items.ts';
-import type { Character, Token } from '../../shared/types.ts';
-import { refuse, type Ctx, type Result } from '../table.ts';
-import { heal, name, rollEv } from './core.ts';
+import { defOf, findLine, ITEMS, parseLine, takeItem, type ItemDef } from '../../shared/items.ts';
+import { activeItems, chargesLeft, itemFx, itemUse, namedType, scrollDc, scrollSpell, shiftAbility } from '../../shared/magic.ts';
+import { dropMissing } from '../../shared/equip.ts';
+import { classSpells, type CasterClass } from '../../shared/spells/index.ts';
+import { SPELLS, statsOf } from '../../shared/spells.ts';
+import { used } from '../../shared/hotbar.ts';
+import type { Ability, Character, Id, SpellEffect, Token } from '../../shared/types.ts';
+import { newId, refuse, type Ctx, type Result } from '../table.ts';
+import { isRefusal } from './combat.ts';
+import type { AttackedInfo, AttackInfo, DamageInfo, HitInfo, RolledInfo, RollInfo, SavedInfo } from './classes.ts';
+import { addCond, checkRoll, damage, dropConds, has, heal, name, natOf, rollEv, saveRoll, settle } from './core.ts';
+import { castSpell } from './spells.ts';
+import type { Recovery } from '../../shared/classes/types.ts';
 
-export function useItem(ctx: Ctx, c: Character, me: Token, key: string): Result {
-  const d = ITEMS[key];
-  const i = c.sheet.inventory.findIndex(l => defOf(l)?.key === key);
-  if (!d || i < 0 || findLine(c.sheet.inventory, i) < 0) return refuse('err.noItem', { item: key });
-  if (!d.heal) return refuse('err.cantUse', { item: d.name });
-  const r = rollEv(ctx, name(c), d.name, d.heal, { token: me.id });
-  takeItem(c.sheet.inventory, i, 1);
-  ctx.log('act', msg('log.drink', { name: name(c), _item: `item.${key}` }));
-  heal(ctx, c, r.total, d.name);
-  return { data: { healed: r.total } };
+const res = (c: Character) => (c.resources ??= {});
+const CASTERS: CasterClass[] = ['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'warlock', 'wizard'];
+
+/** The bag line of an item kind (and, for scrolls, of that spell). */
+function lineOf(c: Character, key: string, spell?: string) {
+  return c.sheet.inventory.findIndex(l => defOf(l)?.key === key && (!spell || defOf(l)?.type !== 'scroll' || scrollSpell(l) === spell));
 }
+
+/** Uses one of a consumable line up. */
+function useUp(c: Character, i: number) {
+  takeItem(c.sheet.inventory, i, 1);
+  dropMissing(c);
+}
+
+/** Spends charges; after the last one an item that can be destroyed rolls a d20: on a 1 it's gone. */
+function spendCharges(ctx: Ctx, c: Character, d: ItemDef, n: number) {
+  res(c)[`chg:${d.key}`] = used(c, `chg:${d.key}`) + n;
+  if (chargesLeft(c, d) > 0 || !d.charges?.destroy) return;
+  const r = rollEv(ctx, name(c), `${d.name}: last charge`, '1d20');
+  if (natOf(r) !== 1) return;
+  const i = lineOf(c, d.key);
+  if (i >= 0) useUp(c, i);
+  delete res(c)[`chg:${d.key}`];
+  ctx.log('act', msg('log.itemDestroyed', { name: name(c), _item: `item.${d.key}` }));
+}
+
+export function useItem(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[] = [], a: { at?: [number, number]; dir?: string; slot?: number } = {}): Result {
+  const [key, spell] = id.split('|');
+  const d = ITEMS[key];
+  const i = d ? lineOf(c, key, spell) : -1;
+  if (!d || i < 0 || findLine(c.sheet.inventory, i) < 0) return refuse('err.noItem', { item: key });
+  const line = c.sheet.inventory[i];
+  if (spell) return castFromItem(ctx, c, me, d, line, i, spell, targets, a);
+  if (d.heal || d.potion) return drink(ctx, c, me, d, line, i);
+  if (d.use) return useOwn(ctx, c, d, i);
+  return refuse('err.cantUse', { item: d.name });
+}
+
+/** A spell out of an item: charges / daily uses / a scroll / a spell potion, then the spell engine. */
+function castFromItem(ctx: Ctx, c: Character, me: Token, d: ItemDef, line: string, i: number, spell: string, targets: Token[], a: { at?: [number, number]; dir?: string; slot?: number }): Result {
+  const sp = SPELLS[spell];
+  if (!sp) return refuse('err.cantUse', { item: d.name });
+  if (d.type === 'scroll') return readScroll(ctx, c, me, d, line, i, spell, targets, a);
+  const is = d.spells?.find(x => x.key === spell);
+  if (!is) return refuse('err.cantUse', { item: d.name });
+  const potion = d.mtype === 'potion';
+  if (!potion && !activeItems(c.sheet).some(([, x]) => x.key === d.key)) return refuse(d.attune ? 'err.notAttuned' : 'err.notWorn', { _item: `item.${d.key}` });
+  const base = is.level ?? sp.lvl;
+  const level = is.maxLevel && a.slot ? Math.max(base, Math.min(is.maxLevel, Math.round(Number(a.slot)))) : base;
+  const cost = is.per || potion ? 0 : (is.cost ?? 1) + (level - base);
+  if (is.per && used(c, `iday:${d.key}|${spell}`) >= is.per) return refuse('err.noneLeft');
+  if (cost && chargesLeft(c, d) < cost) return refuse('err.noCharges', { _item: `item.${d.key}`, n: chargesLeft(c, d) });
+  const r = castSpell(ctx, c, me, spell, targets, { at: a.at, dir: a.dir, fromItem: { level, dc: is.dc, atk: is.atk, noConc: is.noConc || potion } });
+  if (isRefusal(r)) return r;
+  ctx.log('act', msg('log.itemCast', { name: name(c), _item: `item.${d.key}`, _sp: `sp.${spell}` }));
+  if (potion) useUp(c, i);
+  else if (is.per) res(c)[`iday:${d.key}|${spell}`] = used(c, `iday:${d.key}|${spell}`) + 1;
+  else if (cost) spendCharges(ctx, c, d, cost);
+  return r;
+}
+
+/** A spell scroll: the spell must be on the reader's class list; above what it can cast, a spellcasting check
+ *  DC 10 + level or the spell is lost. The scroll's own DC and attack bonus (by level). It crumbles either way. */
+function readScroll(ctx: Ctx, c: Character, me: Token, d: ItemDef, line: string, i: number, spell: string, targets: Token[], a: { at?: [number, number]; dir?: string }): Result {
+  const sp = SPELLS[spell], st = statsOf(c);
+  const list = CASTERS.includes(st.cls as CasterClass) ? (st.cls as CasterClass) : st.castAb ? 'wizard' : undefined; // Eldritch Knight, Arcane Trickster: the wizard list
+  if (!list || !classSpells(list).includes(spell)) return refuse('err.scrollNotYours', { _sp: `sp.${spell}` });
+  if (d.scroll !== undefined && d.scroll !== sp.lvl) return refuse('err.cantUse', { item: parseLine(line).name });
+  const top = st.slotsMax.reduce((m, n, j) => (n > 0 ? j + 1 : m), 0);
+  if (sp.lvl > top) {
+    const r = checkRoll(ctx, c, st.castAb || 'int', `${parseLine(line).name}: ${st.castAb?.toUpperCase() || 'INT'} check`);
+    if (r.total < 10 + sp.lvl) {
+      useUp(c, i);
+      ctx.log('act', msg('log.scrollFails', { name: name(c), _sp: `sp.${spell}`, total: r.total, dc: 10 + sp.lvl }));
+      return { data: { failed: true } };
+    }
+  }
+  const { dc, atk } = scrollDc(sp.lvl);
+  const r = castSpell(ctx, c, me, spell, targets, { at: a.at, dir: a.dir, fromItem: { level: sp.lvl, dc, atk } });
+  if (isRefusal(r)) return r;
+  useUp(c, i);
+  ctx.log('act', msg('log.scrollRead', { name: name(c), _sp: `sp.${spell}` }));
+  return r;
+}
+
+/** Drinks a potion (or uses dust / perfume / ointment): healing, temporary HP, a lasting effect, cures, poison. */
+function drink(ctx: Ctx, c: Character, me: Token, d: ItemDef, line: string, i: number): Result {
+  const p = d.potion || {};
+  const out: Record<string, unknown> = {};
+  useUp(c, i);
+  ctx.log('act', msg('log.drink', { name: name(c), _item: `item.${d.key}` }));
+  const h = d.heal || p.heal;
+  if (h) {
+    const r = rollEv(ctx, name(c), d.name, h, { token: me.id });
+    heal(ctx, c, r.total, d.name);
+    out.healed = r.total;
+  }
+  if (p.temp) c.sheet.hp.temp = Math.max(c.sheet.hp.temp, p.temp);
+  if (p.cures?.length) dropConds(c, x => p.cures!.includes(x));
+  if (p.dmg) {
+    const [expr, type] = p.dmg.split(' ');
+    const n = Math.max(0, rollEv(ctx, name(c), d.name, expr).total);
+    settle(ctx, `${name(c)}: ${d.name}`, [{ char: c.id, damage: n, type }]);
+  }
+  const conds = (p.conds || []).map(x => (x === 'resist:named' ? (namedType(line) ? `resist:${namedType(line)}` : '') : x)).filter(Boolean);
+  if (p.save && saveRoll(ctx, c, p.save.ab, [p.save.cond], p.save.dc) < p.save.dc) conds.push(p.save.cond);
+  if ((p.conds || []).includes('resist:named') && !namedType(line)) ctx.log('act', msg('log.itemDm', { _item: `item.${d.key}` }), { secret: true });
+  const landed = conds.filter(x => addCond(c, x, ctx));
+  if (landed.length && p.rounds) {
+    const e: SpellEffect = { id: newId('e'), spell: `item:${d.key}`, slot: 0, left: p.rounds, targets: [], self: landed };
+    (c.effects ??= []).push(e);
+    out.conds = landed;
+  }
+  return { data: out };
+}
+
+/** An item's own action: regain a spell slot (once a day), or read a manual / tome. */
+function useOwn(ctx: Ctx, c: Character, d: ItemDef, i: number): Result {
+  if (d.attune && !c.sheet.attuned?.includes(parseLine(c.sheet.inventory[i]).name)) return refuse('err.notAttuned', { _item: `item.${d.key}` });
+  if (d.use === 'book' && d.book) {
+    if (ctx.state.combat) return refuse('err.notInFight');
+    const { ab, n } = d.book;
+    const room = Math.max(0, 22 - c.sheet.abilities[ab]); // shortcut: the raised maximum is 22 (a second manual of the same kind can't go past it)
+    shiftAbility(c, ab, Math.min(n, room));
+    useUp(c, i);
+    ctx.log('act', msg('log.itemBook', { name: name(c), _item: `item.${d.key}`, _ab: `ab.${ab}`, score: c.sheet.abilities[ab] }));
+    return { data: { [ab]: c.sheet.abilities[ab] } };
+  }
+  // Pearl of Power (up to 3rd level), Rod of the Pact Keeper (a warlock slot): once a day
+  const k = `iday:${d.key}`;
+  if (used(c, k) >= 1) return refuse('err.noneLeft');
+  const top = d.use === 'slot' ? 3 : 9;
+  const lvl = [...Array(top).keys()].map(x => top - x).find(l => used(c, `slot${l}`) > 0 && (statsOf(c).slotsMax[l - 1] || 0) > 0);
+  if (!lvl) return refuse('err.noSlotUsed');
+  res(c)[`slot${lvl}`] = used(c, `slot${lvl}`) - 1;
+  res(c)[k] = 1;
+  ctx.log('act', msg('log.itemSlot', { name: name(c), _item: `item.${d.key}`, slot: lvl }));
+  return { data: { slot: lvl } };
+}
+
+/** Attunes `c` to an item line (or ends it). The caller checked control; refusal keys. */
+export function attune(c: Character, item: unknown, on: boolean): string | { name: string } {
+  const sh = c.sheet;
+  const i = findLine(sh.inventory, item);
+  if (i < 0) return refuse('err.noItem', { item: String(item ?? '') });
+  const nm = parseLine(sh.inventory[i]).name, d = defOf(nm);
+  const why = itemUse(sh, d, on);
+  if (why) return refuse(why, { _item: d ? `item.${d.key}` : '', item: nm, n: 3 });
+  sh.attuned = on ? [...(sh.attuned || []), nm] : (sh.attuned || []).filter(x => x !== nm);
+  if (!sh.attuned.length) delete sh.attuned;
+  return { name: nm };
+}
+
+/* ------------------------------------------------------------------ hooks */
+
+/** The creature's type words (library template type, else race / name), lower case. */
+function kindOf(ctx: Ctx, c: Character) {
+  const tpl = c.libraryId ? ctx.state.library[c.libraryId] : undefined;
+  return `${tpl?.type || ''} ${c.sheet.race || ''} ${tpl ? '' : c.sheet.name}`.toLowerCase();
+}
+const isKind = (ctx: Ctx, c: Character, types: string[]) => types.some(t => new RegExp(`\\b${t}s?\\b`).test(kindOf(ctx, c)));
+/** The magic weapon an attack is made with (by the attack's name). */
+const weaponDef = (x: AttackInfo) => (x.a.spell ? undefined : defOf(x.a.name));
+
+// typed damage of a hit that lands once the hit stands (attacked): Holy Avenger's radiant, Sword of Life Stealing
+const due = new WeakMap<Ctx, { att: Id; hits: { dmg: string; type?: string; label: string }[]; behead?: boolean; temp?: number }>();
+
+export function attack(x: AttackInfo) {
+  const fx = itemFx(x.tgt);
+  if (fx.attackedDis) x.adv(-1, 'displaced');
+  if (fx.spellAttackedDis && x.a.spell) x.adv(-1, 'spellguard');
+  if (fx.noCrit) x.critOn = 21; // shortcut: Adamantine Armor also stops a natural 20 from always hitting
+}
+
+export function rolled(x: RolledInfo) {
+  const fx = itemFx(x.tgt);
+  if (fx.acRanged && !x.a.melee && !x.a.spell) x.ac += fx.acRanged;
+}
+
+export function hit(x: HitInfo) {
+  const d = weaponDef(x);
+  const fx = itemFx(x.att);
+  if (fx.bowDmg && !x.a.melee && /\b(long|short) ?bow\b/i.test(`${x.a.name} ${d?.name || ''} ${d?.dmg ? d.key : ''}`)) x.extra(`+${fx.bowDmg}`, 'archery');
+  if (!d) return;
+  const later: { dmg: string; type?: string; label: string }[] = [];
+  if (d.vs && d.vs.dmg !== '0' && isKind(x.ctx, x.tgt, d.vs.types)) {
+    if (d.vs.type) later.push({ dmg: d.vs.dmg, type: d.vs.type, label: d.name });
+    else x.extra(`+${d.vs.dmg}`, 'slayer');
+  }
+  let behead = false, temp = 0;
+  if (x.crit && d.crit) {
+    const living = !isKind(x.ctx, x.tgt, ['construct', 'undead']);
+    if (d.crit.dmg && (living || !d.crit.temp)) {
+      if (d.crit.type) later.push({ dmg: d.crit.dmg, type: d.crit.type, label: d.name });
+      else x.extra(`+${d.crit.dmg}`, 'vicious');
+    }
+    if (d.crit.temp && living) temp = d.crit.temp;
+    behead = !!d.crit.behead;
+  }
+  if (later.length || behead || temp) due.set(x.ctx, { att: x.att.id, hits: later, behead, temp });
+}
+
+export function attacked(x: AttackedInfo) {
+  const d = due.get(x.ctx);
+  if (!d || d.att !== x.att.id) return;
+  due.delete(x.ctx);
+  if (!x.hit || x.out.held) return; // shortcut: lost when the hit waits for a Shield answer
+  const who = name(x.att);
+  const hits = d.hits.map(h => ({ char: x.tgt.id, damage: Math.max(0, rollEv(x.ctx, who, h.label, h.dmg, { crit: x.crit }).total), type: h.type, by: x.att.id }));
+  if (hits.length) settle(x.ctx, `${who}: ${d.hits[0].label}`, hits);
+  if (d.temp) x.att.sheet.hp.temp = Math.max(x.att.sheet.hp.temp, d.temp);
+  // Vorpal Sword: the head comes off (not the headless, not legendary creatures: the 6d8 above instead)
+  if (d.behead && !/legendary|headless|no head/i.test([...x.tgt.sheet.features, x.tgt.sheet.notes || ''].join(' ')) && x.tgt.sheet.hp.cur > 0) {
+    ctx_log(x, 'log.behead');
+    damage(x.ctx, x.tgt, x.tgt.sheet.hp.cur + x.tgt.sheet.hp.temp, { type: 'slashing', by: x.att.id });
+  }
+}
+const ctx_log = (x: AttackedInfo, key: string) => x.ctx.log('act', msg(key, { name: name(x.att), target: name(x.tgt) }));
+
+export function roll(x: RollInfo) {
+  const fx = itemFx(x.c);
+  if (x.kind === 'save') {
+    if (fx.save) x.bonus += `+${fx.save}`;
+    if (fx.adv?.includes(`save:${x.key}`)) x.adv(1, 'item');
+  } else if (x.kind === 'check') {
+    if (fx.check) x.bonus += `+${fx.check}`;
+    if (fx.adv?.includes(x.key)) x.adv(1, 'item');
+  } else if (fx.adv?.includes('init')) x.adv(1, 'item');
+}
+
+export function damaged(x: DamageInfo) {
+  const fx = itemFx(x.c), t = x.type || '';
+  if (!t || x.amount <= 0) return x.amount;
+  if (fx.immune?.includes(t)) return 0;
+  if ((fx.resist?.includes(t) || fx.resist?.includes('all')) && !x.c.sheet.resist?.includes(t)) return Math.floor(x.amount / 2);
+  return x.amount;
+}
+
+export function immune(c: Character, cond: string) {
+  return !!itemFx(c).condImmune?.includes(cond);
+}
+
+/** Ring of Evasion: a failed DEX save succeeds instead, for a charge (used at once; shortcut: no prompt). */
+export function saved(x: SavedInfo) {
+  if (x.ab !== 'dex' || !itemFx(x.c).dexSaveCharge) return x.total;
+  const d = activeItems(x.c.sheet).map(([, d]) => d).find(d => d.fx?.dexSaveCharge && chargesLeft(x.c, d) > 0);
+  if (!d) return x.total;
+  spendCharges(x.ctx, x.c, d, 1);
+  x.ctx.log('act', msg('log.itemSave', { name: name(x.c), _item: `item.${d.key}` }));
+  return x.dc;
+}
+
+/** Dawn (a long rest): items regain charges, daily item spells and uses come back (combat.ts keeps `chg:`). */
+export function rest(ctx: Ctx, c: Character, kind: Recovery) {
+  if (kind !== 'long') return;
+  const r = res(c);
+  for (const k of Object.keys(r)) {
+    if (k.startsWith('iday:')) delete r[k];
+    if (!k.startsWith('chg:')) continue;
+    const d = ITEMS[k.slice(4)];
+    if (!d?.charges?.regain) continue;
+    const n = /d/.test(d.charges.regain) ? rollEv(ctx, name(c), `${d.name}: charges`, d.charges.regain).total : Number(d.charges.regain);
+    r[k] = Math.max(0, r[k] - n);
+    if (!r[k]) delete r[k];
+  }
+}
+
+export type { Ability };

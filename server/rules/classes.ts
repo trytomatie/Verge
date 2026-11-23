@@ -28,6 +28,7 @@ import * as sorcerer from './classes/sorcerer.ts';
 import * as warlock from './classes/warlock.ts';
 import * as wizard from './classes/wizard.ts';
 import * as feats from './feats.ts';
+import * as items from './items.ts';
 
 /** What `use` passes on besides the targets (the rest of the `use` action). */
 export interface UseOpts {
@@ -185,7 +186,7 @@ export interface ClassModule {
 }
 
 export const MODULES: Record<ClassId, ClassModule> = { barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock, wizard };
-const all = (): ClassModule[] => [...CLASS_IDS.map(id => MODULES[id]), feats]; // feats (server/rules/feats.ts) after the classes
+const all = (): ClassModule[] => [...CLASS_IDS.map(id => MODULES[id]), feats, items as ClassModule]; // feats (server/rules/feats.ts) after the classes, then magic items (server/rules/items.ts)
 
 /** Counts uses of a feature (Character.resources[f.id]). */
 export function spendUse(c: Character, f: Feature, n = 1) {

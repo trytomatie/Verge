@@ -22,6 +22,7 @@ import { findPath, pathFeet, segmentClear } from '../shared/collision.ts';
 import { arrivalSquares } from '../shared/scenes.ts';
 import { speedOf } from '../shared/spells.ts';
 import { liftFog } from './sight.ts';
+import { syncItems } from '../shared/magic.ts';
 
 export interface Ctx {
   state: GameState;
@@ -480,6 +481,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
     let r: Result;
     try {
       r = h(makeCtx(actor), action);
+      if (typeof r !== 'string') for (const c of Object.values(state.characters)) syncItems(c); // magic items' AC, scores, speed (shared/magic.ts)
     } catch (err) {
       state = JSON.parse(before); // a crash mid-action must not leave half a change
       console.error(`[table] ${action.type} failed:`, err);

@@ -417,7 +417,7 @@ export const combatHandlers: Record<string, Handler> = {
       if (interrupted(moved)) return moved; // an opportunity attack: waits for a player, or dropped the walker
     }
     // attacks and spells at a creature need line of sight to it (shared/vision.ts)
-    const aimed = kindOf(a.action) === 'w' || kindOf(a.action) === 'spell' || !!thrown;
+    const aimed = kindOf(a.action) === 'w' || kindOf(a.action) === 'spell' || !!thrown || (kindOf(a.action) === 'item' && a.action.includes('|')); // item spells too
     const unseen = aimed && entry.target === 'token' ? tl.find(x => x.id !== me.id && !boxesSee(scene(s), me, x)) : undefined;
     if (unseen) return refuse('err.noSight', { name: nameOfTok(ctx, unseen) });
     const [kind, id] = [a.action.slice(0, a.action.indexOf(':')), a.action.slice(a.action.indexOf(':') + 1)];
@@ -427,7 +427,7 @@ export const combatHandlers: Record<string, Handler> = {
       r = weaponAttack(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]);
     } else if (kind === 'spell') r = castSpell(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, ritual: a.ritual, meta: a.meta }); else if (thrown) r = throwIt(ctx, c, me, thrown, tl);
     else if (kind === 'act') r = common(ctx, c, me, id, tl);
-    else if (kind === 'item') r = useItem(ctx, c, me, id);
+    else if (kind === 'item') r = useItem(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot });
     else r = feature(ctx, c, me, id, tl, { at: a.at, dir: a.dir, item: a.item });
     if (isRefusal(r)) return r;
     // Extra Attack: the Attack action's first weapon attack spends the action and leaves hooks.attacks - 1
@@ -491,7 +491,7 @@ export const combatHandlers: Record<string, Handler> = {
     for (const c of rested) {
       dropConds(c, isFightCond);
       if (a.kind === 'long') {
-        c.resources = {};
+        c.resources = Object.fromEntries(Object.entries(c.resources || {}).filter(([k]) => k.startsWith('chg:'))); // item charges come back by their dice (items.ts rest)
         Object.assign(c.sheet.hp, { cur: c.sheet.hp.max, temp: 0 });
         dropConds(c, x => x === 'down' || x === 'stable' || x === 'prone');
         c.deathSaves = undefined;

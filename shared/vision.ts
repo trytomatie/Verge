@@ -14,6 +14,7 @@
 // dark as dim (in grey) within its range.
 import type { Character, GameState, Id, Scene, Token } from './types.ts';
 import { footprint, sqKey } from './collision.ts';
+import { itemFx } from './magic.ts';
 
 type Box = Pick<Token, 'x' | 'y' | 'size'>;
 const ft = (sc: Scene) => sc.grid.feet || 5;
@@ -92,6 +93,9 @@ const DARKVISION_RACES = /dwarf|elf|gnome|orc|tiefling|goblin|kobold|bugbear|aas
 
 /** Darkvision range in feet: the stat block's senses, a feature naming it, or the race (60 ft; drow 120). */
 export function darkvisionOf(s: GameState, c: Character) {
+  return Math.max(baseDarkvision(s, c), itemFx(c).darkvision || 0); // Goggles of Night, Robe of Eyes
+}
+function baseDarkvision(s: GameState, c: Character) {
   const txt = [c.libraryId && s.library[c.libraryId]?.senses, ...c.sheet.features].filter(Boolean).join('\n');
   const m = /darkvision\s*(\d+)?/i.exec(txt);
   if (m) return m[1] ? +m[1] : 60;

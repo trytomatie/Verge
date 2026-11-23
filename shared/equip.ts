@@ -126,7 +126,8 @@ export function weaponAttack(c: Character, name: string, hand: Hand): Attack | u
   const dmgMod = (hand === 'off' && m > 0 ? 0 : m) + f.magic;
   const rng = d.props?.find(p => p.startsWith('range '))?.slice(6);
   const range = rangedOnly(d) ? `${rng} ft` : [has(d, 'reach') && 'reach 10 ft', rng && `thrown ${rng} ft`].filter(Boolean).join(', ');
-  return { name: parseLine(name).name, bonus: m + prof + f.magic, damage: `${die}${signed(dmgMod)} ${type}`, ...(range ? { range } : {}), ...(hand === 'off' ? { hand: 'off' as const } : {}) };
+  const rider = d.rider ? ` plus ${d.rider}` : ''; // Flame Tongue's 2d6 fire, Frost Brand's 1d6 cold
+  return { name: parseLine(name).name, bonus: m + prof + f.magic, damage: `${die}${signed(dmgMod)} ${type}${rider}`, ...(range ? { range } : {}), ...(hand === 'off' ? { hand: 'off' as const } : {}) };
 }
 
 const isWeapon = (name?: string) => !!name && defOf(name)?.type === 'weapon';
@@ -189,6 +190,11 @@ export function dropMissing(c: Character) {
     const have = i >= 0 && parseLine(c.sheet.inventory[i]).name === name ? parseLine(c.sheet.inventory[i]).n : 0;
     const used = SLOTS.filter(x => equipOf(c.sheet)[x] === name).length;
     if (used > have) equipItem(c, s);
+  }
+  const names = new Set(c.sheet.inventory.map(l => parseLine(l).name));
+  if (c.sheet.attuned?.some(n => !names.has(n))) {
+    c.sheet.attuned = c.sheet.attuned.filter(n => names.has(n));
+    if (!c.sheet.attuned.length) delete c.sheet.attuned;
   }
 }
 

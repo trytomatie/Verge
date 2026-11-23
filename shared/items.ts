@@ -296,6 +296,21 @@ function findLoose(s: string): ItemDef | undefined {
 }
 export const defOf = (text: string) => findItem(text)?.def;
 
+/** A catalog item for a name typed by the DM or the AI: key, exact name (English, German or alias), then the
+ *  item whose name contains it (a prefix first, then the shortest), then one containing all its words.
+ *  Unlike findItem it never reads "Wand of fireball" as an arcane focus "wand". */
+export function matchItem(q: string): ItemDef | undefined {
+  const s = parseLine(q).name.trim().toLowerCase();
+  if (!s) return;
+  const exact = ITEMS[s] || ITEMS[s.replace(/\s+/g, '-')] || KEYS.find(x => x.k === s)?.d;
+  if (exact) return exact;
+  const names = (d: ItemDef) => [d.name, d.de, ...(d.also || [])].map(x => x.toLowerCase());
+  const has = D.filter(d => names(d).some(n => n.includes(s)));
+  if (has.length) return has.sort((a, b) => Number(!names(b).some(n => n.startsWith(s))) - Number(!names(a).some(n => n.startsWith(s))) || a.name.length - b.name.length)[0];
+  const words = s.split(/\W+/).filter(w => w.length > 2);
+  return words.length ? D.filter(d => words.every(w => names(d).some(n => n.includes(w)))).sort((a, b) => a.name.length - b.name.length)[0] : undefined;
+}
+
 /** The inventory index of an item given as an index, an exact line, its name, or loosely; -1 if none. */
 export function findLine(inv: string[], item: unknown): number {
   if (typeof item === 'number' || (typeof item === 'string' && /^\d+$/.test(item))) return +item < inv.length ? +item : -1;
@@ -329,8 +344,6 @@ export function takeItem(inv: string[], i: number, n = 1): boolean {
   return true;
 }
 
-/** The usable items (healing potions) in a bag, one per kind. */
-export const usableItems = (inv: string[]): ItemDef[] => [...new Set(inv.map(l => defOf(l)).filter(d => d?.heal))] as ItemDef[];
 
 /** Total weight in lb (unknown items weigh nothing). */
 export const weightOf = (inv: string[]) => Math.round(inv.reduce((sum, l) => sum + (defOf(l)?.wt || 0) * parseLine(l).n, 0) * 100) / 100;

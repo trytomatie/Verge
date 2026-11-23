@@ -8,6 +8,7 @@ import { CLASS_IDS, type ClassId } from './classes/types.ts';
 export { ALL_SPELLS as SPELLS, addDice, cantripScale, classSpells, scaleDice, spellCount, spellDice, upcasts } from './spells/index.ts';
 export type { CasterClass, CastTime, School, Shape, SpellDef, SpellKind } from './spells/index.ts';
 import { featSpells } from './feats.ts';
+import { itemFx } from './magic.ts';
 import { ALL_SPELLS as SPELLS, type SpellDef } from './spells/index.ts';
 
 export const spellKey = (name: string) => name.trim().toLowerCase();
@@ -112,7 +113,8 @@ export function statsOf(c: Character): Stats {
   const clsText = (sh.cls || '').toLowerCase();
   const cls = (sh.classId && CLASSES[sh.classId] ? sh.classId : CLASS_IDS.find(x => clsText.includes(x))) || '';
   const level = Math.max(1, Math.min(20, sh.level || Number(/\d+/.exec(clsText)?.[0]) || 1));
-  const prof = profBonus(level);
+  const fx = itemFx(c); // magic items: Rod of the Pact Keeper, Wand of the War Mage, Ioun Stone of Mastery
+  const prof = profBonus(level) + (fx.prof || 0);
   const def = cls ? CLASSES[cls] : undefined;
   const sub = def?.subclasses.find(x => x.id === sh.subclass);
   const sc = def?.spellcasting || sub?.spellcasting;
@@ -122,7 +124,7 @@ export function statsOf(c: Character): Stats {
   const castMod = castAb ? mod(sh.abilities[castAb]) : 0;
   const slotsMax = sh.slots || (sc ? slotsFor(sc.kind, level) : []);
   return {
-    cls, sub: sub?.id || '', level, prof, castAb, castMod, spellDc: own?.dc ?? 8 + prof + castMod, spellAtk: own?.atk ?? prof + castMod,
+    cls, sub: sub?.id || '', level, prof, castAb, castMod, spellDc: (own?.dc ?? 8 + prof + castMod) + (fx.spellDc || 0), spellAtk: (own?.atk ?? prof + castMod) + (fx.spellAtk || 0),
     castLevel: Math.max(1, Math.min(20, own?.level || level)), slotsMax, life: sub?.id === 'life' || /\blife\b/.test(clsText),
   };
 }
