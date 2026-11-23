@@ -149,6 +149,10 @@ other PCs and runs the table).
   `assign_battle {char, player?}` (battle extras, below).
   Tests: `tests/mcp.test.ts`, `tests/mcp-party.test.ts`. `wait_for_events` long-polls the
   hub (`server/events.ts`). Connect texts: `shared/connect.ts`; DM skill: `.claude/skills/dm/SKILL.md`.
+  AI presence (`server/presence.ts`, badge `client/src/aipresence.tsx`): here / dozing / waking / away from
+  MCP calls; requests with `X-Verge-Watcher: 1` or `?watcher=1` are the watcher script (dozing; its
+  wait_for_events returning events = waking until the AI's next call, 2 min max). main.ts adds
+  `aiPresence` to every view (unset while `aiRole` is off), broadcast on change. Tests: `tests/presence.test.ts`.
 - **Client** (`client/`): React + Vite; `net.ts` (websocket store, `act`), `ui.tsx` (shared pieces, the
   info card), `dm/DmView.tsx` (GM screen with pinnable cards; the compact action bar of the creature it acts for, following the turn), `player/bar.tsx` (the BG3 bar + `useAim`, shared by both screens), `player/PlayerView.tsx` (sheet
   drawer, talk panel, claim screen), `map/` (PixiJS renderer: `MapView` + stage/tokens/effects/sprites;

@@ -213,8 +213,8 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
         </div>
       )}
       <div className="col barbtns" style={{ gap: 6, flex: 'none' }}>
-        {/* out of a fight a gambit is free: always there, no charges */}
-        <button className="btn gold" disabled={!!state.combat && !eco?.creative} onClick={() => setAskCreative(true)} title={t('pl.gambitTip')}>{state.combat ? t('pl.gambitN', { count: eco?.creative ?? state.settings.creativeCharges }) : t('pl.gambit')}</button>
+        {/* out of a fight (or not in the running one) a gambit is free: always there, no charges */}
+        <button className="btn gold" disabled={!!eco && !eco.creative} onClick={() => setAskCreative(true)} title={t('pl.gambitTip')}>{eco ? t('pl.gambitN', { count: eco.creative }) : t('pl.gambit')}</button>
         <button className="btn" disabled={!state.combat || !hb.myTurn} onClick={() => send({ type: 'nextTurn' })}>{t('pl.endTurn')}</button>
         {onInventory && <button className="btn" onClick={onInventory} title={t('pl.inventoryTip')}>{t('pl.inventory')}</button>}
         {onClose && <button className="btn" onClick={onClose} title={t('dm.barCloseTip')}>{t('ui.close')}</button>}

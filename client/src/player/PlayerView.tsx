@@ -19,6 +19,8 @@ import { useDrawTool } from '../draw/tool.ts';
 import { HandoutList, HandoutWindow, useHandoutPopup } from '../handouts/Handouts.tsx';
 import { PendingReward, RewardWindow, useRewardPopup } from '../rewards/Rewards.tsx';
 import { RollInit } from './RollInit.tsx';
+import { GambitStatus } from './gambit.tsx';
+import { AiPresenceBadge } from '../aipresence.tsx';
 import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
 import { TradeLayer } from '../shop/Trade.tsx';
@@ -108,6 +110,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
           items={playerTokenItems(state, menu.token, mine, { look: () => setSelected(menu.token), sheet: () => setSheetOpen(true), inventory: () => setInvOpen(true), after: afterUse })} />
       )}
 
+      <AiPresenceBadge state={state} framed />
       {/* .hud-top: the narration banner goes under it (map/stage.ts); the shop / loot prompt sits in it */}
       <div className="col hud-top" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', alignItems: 'center', gap: 6 }}>
         {state.combat && <div className="win" style={{ padding: '5px 10px' }}><TurnStrip state={state} size={34} onPick={setSelected} /></div>}
@@ -173,6 +176,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       </div>
       {!!mine.levelUps && !sheetOpen && !levelOpen && <button className="btn gold cc-levelbtn" style={{ position: 'absolute', left: 8, top: 8, zIndex: 4 }} onClick={() => setLevelOpen(true)}>{t('lv.pending')}</button>}
       {levelOpen && mine.levelUps ? <LevelUp c={mine} onClose={() => setLevelOpen(false)} /> : null}
+      <GambitStatus state={state} held={held.map(c => c.id)} />
       <Toasts />
     </div>
   );

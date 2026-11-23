@@ -513,8 +513,10 @@ export const combatHandlers: Record<string, Handler> = {
     const text = String(a.text || '').trim().slice(0, 300);
     if (!text) return refuse('err.sayWhat');
     if (isOut(c)) return refuse('err.isDown', { name: name(c) });
-    const eco = s.combat?.economy[c.id];
-    if (s.combat) {
+    // out of a fight, or a PC not in the running one: free, any time, no charges
+    const inFight = !!s.combat?.order.some(o => charOfToken(s, o.tokenId)?.id === c.id);
+    const eco = inFight ? s.combat!.economy[c.id] : undefined;
+    if (inFight) {
       if (ctx.actor.role === 'player' && turnInfo(s).charId !== c.id) return refuse('err.notYourTurn');
       if (eco && eco.creative <= 0) return refuse('err.noGambits');
       if (eco) eco.creative--;
@@ -544,10 +546,12 @@ export const combatHandlers: Record<string, Handler> = {
     const d = q.data as { char: Id; spent: boolean };
     const c = s.characters[d.char];
     if (!c) return 'That character is gone';
+    // every line of the ruling is marked, so the player's screen can show the verdict (client/src/player/gambit.tsx)
+    const ruling = { queue: q.id, char: c.id, allowed: !!a.allow };
     if (!a.allow) {
       const eco = s.combat?.economy[c.id];
       if (eco && d.spent) eco.creative++; // a refused idea costs nothing
-      ctx.log('act', text || msg('log.ideaFails', { name: name(c) }));
+      ctx.log('act', text || msg('log.ideaFails', { name: name(c) }), { ruling });
       return { data: { allowed: false } };
     }
     let success = true, total: number | undefined;
@@ -558,7 +562,7 @@ export const combatHandlers: Record<string, Handler> = {
       if (!(dc > 0)) return 'Give the DC';
       total = checkRoll(ctx, c, key, `${skillLabel(key)} (DC ${dc})`).total;
       success = total >= dc;
-      ctx.log('roll', msg('log.checkDc', { total, dc, _skill: skillMsg(key), _res: success ? 'frag.success' : 'frag.failure' }), { who: name(c) });
+      ctx.log('roll', msg('log.checkDc', { total, dc, _skill: skillMsg(key), _res: success ? 'frag.success' : 'frag.failure' }), { who: name(c), ruling });
     }
     const hurt: Record<string, number> = {};
     if (a.damage !== undefined && a.damage !== '') {
@@ -573,7 +577,8 @@ export const combatHandlers: Record<string, Handler> = {
         }
       }
     }
-    if (text) ctx.log('act', text, { who: name(c) });
+    if (text) ctx.log('act', text, { who: name(c), ruling });
+    else if (!a.check) ctx.log('act', msg('log.ideaWorks', { name: name(c) }), { ruling }); // a bare yes still gets a line
     return { data: { allowed: true, success, total, damage: hurt } };
   },
 };

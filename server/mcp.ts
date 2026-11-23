@@ -16,7 +16,8 @@ import type { Hotbar } from '../shared/rules-api.ts';
 import { SFX } from '../shared/sfx.ts';
 import { holderOf, humanHolder } from '../shared/hotbar.ts';
 import { EMOTES, MAX_AMBIENCE, PROCS } from '../shared/audio.ts';
-import type { AiSession, Character, GameState, LogEntry, Token } from '../shared/types.ts';
+import type { AiPresence, AiSession, Character, GameState, LogEntry, Token } from '../shared/types.ts';
+import { createPresence, isWatcher } from './presence.ts';
 import type { Hub, HubEvent } from './events.ts';
 import { MAP_MAX_BYTES } from './scenes.ts';
 import type { Table } from './table.ts';
@@ -174,12 +175,15 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
 /* ------------------------------------------------------------------------ the tools */
 
 type StoreMap = (bytes: Buffer, name: string) => { url: string; w: number; h: number } | string;
-export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; campaigns?: CampaignApi; onLink?: (l: AiSession[]) => void }) {
+export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPresence }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; campaigns?: CampaignApi; onLink?: (l: AiSession[]) => void; onPresence?: (p: AiPresence) => void }) {
   // Which AI sessions are connected (role, name), listening (a wait_for_events open), busy or gone, and what
   // each does (server/heavy.ts). Told to onLink when it changes.
   const sessions = createSessions({ onChange: onLink, state: () => table.state });
-  // The session of the call running now (one MCP request = one session; see sessionOf).
-  type Sess = { role: SessionRole; name: string; key: string };
+  // Is the AI DM here, dozing (a watcher script polls for it), waking or away (server/presence.ts); for everyone.
+  const presence = createPresence({ onChange: onPresence });
+  // The session of the call running now (one MCP request = one session; see sessionOf). watcher: the request
+  // comes from the watcher script; got: this wait_for_events handed over events.
+  type Sess = { role: SessionRole; name: string; key: string; watcher?: boolean; got?: boolean };
   const MAIN: Sess = { role: 'main', name: 'main', key: 'main:main' };
   const current = new AsyncLocalStorage<Sess>();
   const me = () => current.getStore() || MAIN;
@@ -358,7 +362,10 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
       return ev?.type !== 'damage' || !logText.includes(nameById(st(), ev.token));
     });
     const lines = [...jobsFirst(), ...compact(st(), evs), ...logs.map(fmtLog)];
-    if (lines.length) eventsAt = Date.now();
+    if (lines.length) {
+      eventsAt = Date.now();
+      me().got = true;
+    }
     const warn = sightNote(got.some(e => (e.action as { type?: string } | undefined)?.type === 'startCombat')); // a fight the DM started
     if (warn) lines.push(warn);
     return [`since: ${h}:${st().logN}`, ...(lines.length ? lines : ['(nothing happened)'])].join('\n');
@@ -847,9 +854,10 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     const refused = roleRefusal(s, sess.role, def.name) || lockRefusal(s, sess.role, def.name, args || {}, sessions.liveTurnCalls());
     if (refused) {
       sessions.begin(sess.key, sess.role, sess.name, 'look_at_table', undefined)(); // still counts as being there
+      presence.begin(!!sess.watcher)();
       return refused;
     }
-    if (!QUIET.has(def.name) && eventsAt) {
+    if (!QUIET.has(def.name) && eventsAt && !sess.watcher) {
       record('react', Date.now() - eventsAt);
       eventsAt = 0;
     }
@@ -858,14 +866,17 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     const a = args || {};
     const what = [a.text, a.brief, a.line, a.npc, a.token, a.char, a.name, a.id].find(v => typeof v === 'string' && v);
     const end = sessions.begin(sess.key, sess.role, sess.name, def.name, `${def.name}${what ? `: ${cut(String(what), 60)}` : ''}`);
+    const here = presence.begin(!!sess.watcher);
+    const ctx: Sess = { ...sess, got: false };
     try {
-      return await current.run(sess, () => def.fn(a));
+      return await current.run(ctx, () => def.fn(a));
     } catch (e) {
       console.error(`[mcp] ${def.name} failed:`, e);
       return `Error in ${def.name}: ${(e as Error).message}`;
     } finally {
       if (!listens) record(def.name, Date.now() - t0);
       end();
+      here(ctx.got);
     }
   }
 
@@ -900,7 +911,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
       res.writeHead(405, { allow: 'POST' }).end();
       return;
     }
-    const server = makeServer(sessionOf(req.url || '', req.headers)); // ?role=dispatch|live|worker&name=
+    const server = makeServer({ ...sessionOf(req.url || '', req.headers), watcher: isWatcher(req.url || '', req.headers) }); // ?role=dispatch|live|worker&name=, ?watcher=1
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on('close', () => {
       transport.close();
@@ -909,5 +920,5 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     await server.connect(transport);
     await transport.handleRequest(req, res);
   };
-  return Object.assign(handler, { metrics, tools: tools.map(t => t.name), sessions });
+  return Object.assign(handler, { metrics, tools: tools.map(t => t.name), sessions, presence });
 }

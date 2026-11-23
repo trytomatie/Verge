@@ -11,6 +11,7 @@ import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { charOfToken, CharCard, condName, currentTokenId, Dice, HpBar, LangPicker, LogList, logText, Portrait, Section, send, Toasts, tokensOf } from '../ui.tsx';
 import { ConnectAi } from './ConnectAi.tsx';
+import { AiPresenceBadge } from '../aipresence.tsx';
 import { AiChat, AiLink } from './AiChat.tsx';
 import { DmTrade } from '../shop/DmTrade.tsx';
 import { Campaigns } from './Campaigns.tsx';
@@ -283,6 +284,7 @@ function TopBar({ state }: { state: GameState }) {
       <span className="dim">{online.length ? t('dm.online', { names: online.map(p => p.name).join(', ') }) : t('dm.nobodyOnline')}</span>
       <span className="grow" />
       <span className="dim" style={{ color: state.settings.aiRole === 'off' ? undefined : '#9cf09c' }}>{t('dm.ai', { _role: `ai.short.${state.settings.aiRole}` })}</span>
+      <AiPresenceBadge state={state} />
       <Toggle on={!!state.settings.prep} onChange={on => send({ type: 'settings', patch: { prep: on } })} title={t('dm.prepTip')}
         label={state.settings.prep ? t('dm.prepOn') : t('dm.prep')} />
       <DmJournalButton state={state} />

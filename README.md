@@ -105,7 +105,10 @@ Open the link, type your name and the table password, pick your character. If th
   beyond normal range you roll with disadvantage. Flasks and other items are used up; a thrown weapon stays
   on your sheet (no picking it up yet). Holy water only hurts fiends and undead.
 - **Gambit** (gold button): anything not on the bar ("throw flour in the kobold's eyes"). The DM rules
-  on it; you have 2 per fight unless the DM changes that.
+  on it; you have 2 per fight (on your turn) unless the DM changes that. Out of a fight, or while your PC
+  isn't in the running one, gambits are free and unlimited. A card above the bar (bottom left) shows
+  "waiting for the DM" until the ruling comes, then the ruling: allowed (green) or refused (red), with
+  the DM's words and the check; click it to close. A refused gambit gives the charge back.
 - **Spells:** every PHB spell of levels 0-6 works or is narrated (summons, walls of stone and the like: the
   DM narrates and places tokens; damaging walls hit a 10 ft block where you aim them). A spell that does more with a higher slot
   asks "Cast at which level?" first; ritual spells can be cast without a slot outside a fight. A sorcerer's
@@ -370,6 +373,19 @@ The AI runs on your own Claude or Codex and connects to the table over MCP. In t
 the Claude app, Codex), then paste the DM prompt. Everything the AI does is marked "AI" in the log and can
 be undone. With Claude Code in this folder: set `VERGE_MCP_TOKEN` to `mcpToken` from `verge.config.json`,
 start Claude Code here and use `/dm` (see `.claude/skills/dm/SKILL.md`).
+
+**Is the AI DM there?** While the AI has a role, a small badge shows everyone how fast it will react: top
+left on the player screen, in the DM screen's top bar (hover it for more). It reads only the AI's MCP traffic:
+
+1. **DM: here** (green dot): the AI called the table in the last minute; it reacts right away.
+2. **DM: resting, wakes on your move (a few seconds)**: the table went quiet, the AI stopped listening itself
+   and a small watcher script listens for it. The next move, line or roll wakes it after a few seconds.
+3. **DM: waking up...** (pulsing dot; still without motion when the system asks for reduced motion): the
+   watcher passed something on and the AI is starting up. After two minutes without the AI it gives up.
+4. **DM: away**: no AI traffic for 90 seconds.
+
+With the AI switched off there is no badge. A watcher script marks its requests with the header
+`X-Verge-Watcher: 1` (or `?watcher=1` in the MCP link) and loops on `wait_for_events` until it gets events.
 
 PCs nobody has claimed are played by the AI. In a fight the DM or the AI can hand a PC to a player for that
 fight only (MCP `assign_battle {char, player}`, no `player` takes it back); `look_at_table` lists such a PC as

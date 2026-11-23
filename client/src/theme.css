@@ -133,6 +133,33 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 @keyframes toast-out { to { opacity: 0; transform: translate(-50%, 8px); } }
 @keyframes toast-glint { to { transform: translateX(120%); } }
 @media (prefers-reduced-motion: reduce) { .toast, .toast::after { animation: none; } }
+/* the player's gambits (player/gambit.tsx): waiting for the DM, then the ruling; bottom left above the bar */
+.gambits { position: fixed; left: 8px; bottom: calc(var(--bar-h, 188px) + 12px); z-index: 6; gap: 6px; width: min(340px, calc(100vw - 16px)); }
+.gambit { gap: 2px; text-align: left; overflow-wrap: anywhere; animation: toast-in-l .28s cubic-bezier(.2, 1.7, .45, 1) both; }
+button.gambit { cursor: pointer; }
+.gambit.wait { animation: toast-in-l .28s cubic-bezier(.2, 1.7, .45, 1) both, gambit-pulse 1.6s ease-in-out .3s infinite; }
+.gambit.yes .ttl { color: var(--ok); text-shadow: 0 0 6px rgba(79, 191, 58, .4); }
+.gambit.no .ttl { color: var(--hp-a); text-shadow: 0 0 6px rgba(224, 72, 60, .45); }
+.gambit.no { animation: toast-in-l .28s cubic-bezier(.2, 1.7, .45, 1) both, toast-shake .3s .28s steps(6) both; }
+.gambit-dots { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
+.gambit-dots i { width: 4px; height: 4px; background: var(--gold); animation: gambit-dot 1.2s steps(2) infinite; }
+.gambit-dots i:nth-child(2) { animation-delay: .2s; }
+.gambit-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes toast-in-l { from { opacity: 0; transform: translateY(14px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes gambit-pulse { 50% { filter: drop-shadow(0 0 6px rgba(242, 192, 88, .55)); } }
+@keyframes gambit-dot { 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .gambit, .gambit.wait, .gambit.no, .gambit-dots i { animation: none; } }
+/* the AI DM's presence badge (aipresence.tsx): top left in the player view, in the DM's top bar */
+.aipres { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; color: var(--ink-dim); white-space: nowrap; }
+.aipres.win { position: absolute; left: 8px; top: 8px; z-index: 3; max-width: calc(50vw - 24px); white-space: normal; }
+.aipres-dot { flex: none; width: 6px; height: 6px; background: var(--ink-dim); }
+.aipres.here { color: var(--ink); }
+.aipres.here .aipres-dot { background: var(--ok); box-shadow: 0 0 4px rgba(79, 191, 58, .6); }
+.aipres.dozing .aipres-dot { background: var(--gold); opacity: .6; }
+.aipres.waking { color: var(--gold); }
+.aipres.waking .aipres-dot { background: var(--gold); animation: aipres-pulse 1.2s steps(4) infinite; }
+@keyframes aipres-pulse { 50% { opacity: .25; box-shadow: 0 0 6px rgba(242, 192, 88, .7); } }
+@media (prefers-reduced-motion: reduce) { .aipres.waking .aipres-dot { animation: none; } }
 .log-line { cursor: pointer; padding: 1px 3px; font-size: 16px; color: var(--ink-dim); }
 .log-line:hover { background: rgba(242, 192, 88, .08); color: var(--ink); }
 .log-line b { color: var(--ink); font-weight: normal; }

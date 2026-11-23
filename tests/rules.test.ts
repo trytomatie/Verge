@@ -431,6 +431,36 @@ test('creative actions: charges per fight, the DM allows with a check and damage
   assert.equal(table.act(P1, { type: 'rule', queue: 'x', allow: true }).error, 'Only the DM rules');
 });
 
+test('the lines of a gambit ruling are marked for the player screen: refused, allowed bare, allowed with a check', () => {
+  const { table, q } = setup();
+  const send = () => (table.act(P1, { type: 'creative', text: 'Pick the lock' }).data as { queue: string }).queue;
+  const lines = (id: string) => table.state.log.filter(e => e.ruling?.queue === id);
+  const no = send();
+  table.act(DM, { type: 'rule', queue: no, allow: false, text: 'The lock is magical' });
+  assert.deepEqual(lines(no).map(e => [e.text, e.ruling]), [['The lock is magical', { queue: no, char: 'wen', allowed: false }]]);
+  const bare = send();
+  table.act(DM, { type: 'rule', queue: bare, allow: true });
+  assert.deepEqual(lines(bare).map(e => [e.key, e.ruling!.allowed]), [['log.ideaWorks', true]]);
+  const checked = send();
+  q.push(14);
+  table.act(DM, { type: 'rule', queue: checked, allow: true, check: { skill: 'Sleight of Hand', dc: 12 }, text: 'Click.' });
+  assert.deepEqual(lines(checked).map(e => e.key || e.text), ['log.checkDc', 'Click.']);
+  assert.equal(table.state.queue.length, 0);
+});
+
+test('creative actions out of a fight, or by a PC not in the running one, are free and need no turn', () => {
+  const { table, place, fight } = setup();
+  const free = () => table.act(P1, { type: 'creative', text: 'Pick the lock' }).data as { queue: string; left?: number };
+  for (let i = 0; i < 3; i++) assert.equal(free().left, undefined); // more than the 2 per fight
+  const k = place('kob', 5, 5);
+  fight(15, 10, 5);
+  table.act(DM, { type: 'setInitiative', order: [{ token: 'tz', init: 10 }, { token: k.token, init: 5 }] }); // Wen sits it out
+  const r = free();
+  assert.ok(r.queue);
+  assert.equal(r.left, undefined);
+  assert.deepEqual(table.state.queue.find(x => x.id === r.queue)!.data, { char: 'wen', spent: false });
+});
+
 test('features and rests: Second Wind, Rage halves weapon damage, short and long rests restore', () => {
   const { table, q, place, ch } = setup(s => {
     Object.assign(s.characters.zib.sheet, { cls: 'Fighter 1', features: [] });

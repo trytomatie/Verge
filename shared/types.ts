@@ -197,6 +197,10 @@ export interface AiSession {
   last: number;
 }
 
+/** Is the AI DM at the table (server/presence.ts): here (reacts at once), dozing (a watcher wakes it on the
+ *  next event, a few seconds), waking (an event came, it's starting up) or away (no MCP traffic). */
+export type AiPresence = 'here' | 'dozing' | 'waking' | 'away';
+
 /** A background job for the AI: a big piece of content (NPC, map, scene, shop, quest...) built while the live
  *  DM keeps playing (server/jobs.ts). DM-only. */
 export interface Job {
@@ -386,6 +390,7 @@ export interface LogEntry {
   who?: string; // speaker / actor name
   secret?: boolean; // DM-only
   ai?: boolean; // made by the AI (labelled)
+  ruling?: { queue: Id; char: Id; allowed: boolean }; // a line of the DM's ruling on a gambit (the player's screen shows it)
 }
 
 export interface QueueItem {
@@ -495,6 +500,7 @@ export interface GameState {
   asks?: DmAsk[]; // the AI DM's questions to the DM (server/ask.ts), DM-only
   jobs?: Job[]; // background jobs for the AI (server/jobs.ts), DM-only
   aiLink?: AiSession[]; // runtime only: the connected AI sessions, added to the DM's view by main.ts (server/heavy.ts)
+  aiPresence?: AiPresence; // runtime only: how fast the AI DM reacts, added to every view by main.ts (server/presence.ts); unset = AI off
   handouts?: Handout[]; // players get the ones shown to them (view.ts)
   rewards?: Reward[]; // reward popups (server/rewards.ts); players get the ones meant for them (view.ts)
   rewardDrafts?: RewardDraft[]; // prepared rewards (server/rewards.ts), DM-only

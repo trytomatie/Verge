@@ -69,7 +69,11 @@ export async function startServer(opts: ServerOptions = {}) {
 
   const send = (ws: WebSocket, m: ServerMsg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m));
   let aiLink: GameState['aiLink']; // is an AI connected over MCP (listening / busy)? Not saved; the DM's view gets it
-  const stateFor = (who: Who): GameState => (who.role === 'dm' ? { ...viewFor(table.state, who), aiLink } : viewFor(table.state, who));
+  let aiPresence: GameState['aiPresence'] = 'away'; // here / dozing / waking / away (server/presence.ts); everyone sees it
+  const stateFor = (who: Who): GameState => {
+    const p = table.state.settings.aiRole === 'off' ? undefined : aiPresence;
+    return who.role === 'dm' ? { ...viewFor(table.state, who), aiLink, aiPresence: p } : { ...viewFor(table.state, who), aiPresence: p };
+  };
   let broadcastQueued = false;
   // shortcut: sends each client its whole filtered state per change; switch to diffs if states get big.
   function broadcastState() {
@@ -229,7 +233,7 @@ export async function startServer(opts: ServerOptions = {}) {
     return n > limit ? Buffer.alloc(limit + 1) : Buffer.concat(parts);
   }
 
-  const mcp = createMcp({ table, hub, auth, campaigns: { list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name), onLink: l => ((aiLink = l), broadcastState()) });
+  const mcp = createMcp({ table, hub, auth, campaigns: { list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name), onLink: l => ((aiLink = l), broadcastState()), onPresence: p => ((aiPresence = p), broadcastState()) });
   // Heavy AI mode: a job whose worker disconnected or went quiet goes back to waiting (server/heavy.ts).
   const staleTimer = setInterval(() => {
     for (const id of staleJobIds(table.state, n => mcp.sessions.lastOfWorker(n), Date.now())) table.act({ role: 'dm' }, { type: 'jobRetry', id });
