@@ -167,6 +167,26 @@ test('Shield for a player at the table: the hit waits for "Use Shield?"', () => 
   assert.equal(table.act(P2, { type: 'react', char: 'zib', use: true }).errorKey, 'err.nothingToReact');
 });
 
+test('Shield for a player: an engine-played monster turn waits for the answer instead of ending the turn', () => {
+  const P2 = { role: 'player', id: 'p2' } as const;
+  const { place, ch, q, table } = setup({ cls: 'Wizard 1', spells: ['Shield'] }, s => {
+    s.players.p2 = { id: 'p2', name: 'Ana', charId: 'zib', online: true };
+    s.characters.zib.player = 'p2';
+  });
+  const k = place(3, 1);
+  table.act(DM, { type: 'startCombat' });
+  const cb = () => table.state.combat!;
+  while (cb().order[cb().turn].tokenId !== k.token) table.act(DM, { type: 'nextTurn' });
+  assert.equal(cb().order[cb().turn].tokenId, k.token);
+  q.push(10, 3); // 14 hits AC 13, Shield would make it miss
+  const r = table.act(DM, { type: 'monsterTurn', next: true });
+  assert.equal((r.data as { waiting?: string }).waiting, 'reaction', JSON.stringify(r));
+  assert.equal(ch('zib').ask?.spell, 'shield'); // still asked: the turn did not move on
+  assert.equal(cb().order[cb().turn].tokenId, k.token);
+  table.act(P2, { type: 'react', char: 'zib', use: true });
+  assert.equal(ch('zib').sheet.hp.cur, 20);
+});
+
 test('Hellish Rebuke answers damage in a fight (AI caster)', () => {
   const { place, ch, q, table } = setup({ cls: 'Warlock 1', spells: ['Hellish Rebuke'] });
   const k = place(3, 1);

@@ -78,7 +78,9 @@ export const monsterHandlers: Record<string, Handler> = {
     const eco = cb?.economy[c.id];
     const tac = parseTactics([cb?.tactics, c.libraryId && s.library[c.libraryId]?.tactics].filter(Boolean).join('; ')); // the fight's + its own
     const out: Record<string, unknown> = { name: name(c) };
-    const finish = (r: Record<string, unknown>) => ({ data: { ...r, ...(a.next && cb ? { next: advance(ctx) } : {}) } });
+    // a player still deciding on a reaction (Shield) keeps the turn open: ending it now would decline for them
+    const finish = (r: Record<string, unknown>) =>
+      Object.values(s.characters).some(x => x.ask) ? { data: { ...r, waiting: 'reaction' } } : { data: { ...r, ...(a.next && cb ? { next: advance(ctx) } : {}) } };
     const again = { type: 'monsterTurn', args: { token: tok.id, next: a.next }, actor: ctx.actor };
     // an opportunity attack on the way: a player decides (the turn goes on after the answer), or it fell
     const cut = (r: ReturnType<typeof walkTo>) => (!interrupted(r) ? undefined : isOut(c) ? finish({ ...out, fell: true }) : { data: { ...out, waiting: 'reaction' } });
