@@ -307,7 +307,7 @@ export const combatHandlers: Record<string, Handler> = {
     const t = tokenOf(s, a.token), c = t && charOfToken(s, t.id);
     if (!t || !c) return 'No such token';
     if (cb.order.some(o => o.tokenId === t.id)) return 'Already in the fight';
-    const init = rollEv(ctx, name(c), 'Initiative', `1d20${signed(c.sheet.initBonus)}`, { token: t.id }).total;
+    const init = initRoll(ctx, c, t.id);
     const cur = cb.order[cb.turn]?.tokenId;
     let at = cb.order.findIndex(o => o.init < init); // after everyone with the same or a higher roll
     if (at < 0) at = cb.order.length;
