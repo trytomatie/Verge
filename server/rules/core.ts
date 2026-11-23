@@ -11,6 +11,7 @@ import { coverOf, sees } from '../../shared/vision.ts';
 import { markDown, newId, sayMs, scene, tokenOfChar, type Ctx, type Handler } from '../table.ts';
 import { hooks, type AttackInfo, type HitInfo, type RolledInfo, type RollInfo } from './classes.ts';
 import { resisted } from '../../shared/statblock.ts';
+import { giveAway } from '../sight.ts';
 
 /** Events are held back until the handler succeeds: a refusal halfway through must not animate anything. */
 export const buffered = (h: Handler): Handler => (ctx, a) => {
@@ -260,6 +261,7 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   dropConds(att, x => x === 'helped' || x === 'hidden' || x === 'invisible');
   dropConds(tgt, x => x === 'guided'); // Guiding Bolt: only the next attack
   const luck = (has(att, 'blessed') ? '+1d4' : '') + (has(att, 'baned') ? '-1d4' : '');
+  giveAway(att, atok); // players learn where it is (and see the swing) even when it stands in the dark
   ctx.emit({ type: 'anim', token: atok.id, anim: a.spell ? 'cast' : 'attack', target: ttok.id });
   const r = rollEv(ctx, name(att), `${a.name} -> ${name(tgt)}`, `1d20${signed(a.bonus)}${luck}${x.bonus}`, { adv });
   // class reactions to the number (Bardic Inspiration, Cutting Words, Combat Inspiration) may change it or the AC

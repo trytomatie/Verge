@@ -313,6 +313,8 @@ export const en: Record<string, string> = {
   'dm.tool.revealAllTip': 'Lift the fog: players see the whole map',
   'dm.tool.fogAll': 'Fog all',
   'dm.tool.fogAllTip': 'Cover the whole map: players see only their PCs and what you reveal',
+  'dm.tool.fogAuto': 'Fog follows sight',
+  'dm.tool.fogAutoTip': 'On: on maps with walls or darkness the fog lifts by itself where the PCs see, and explored squares stay open. Off: only your brush reveals (this scene)',
   'dm.tool.walls': 'Walls',
   'dm.tool.wall': 'Wall',
   'dm.tool.wallTip': 'Brush: drag to block squares; tokens walk around them and walls block sight (Esc stops)',

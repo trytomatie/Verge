@@ -312,6 +312,8 @@ export const de: Record<string, string> = {
   'dm.tool.revealAllTip': 'Den Nebel lüften: die Spieler sehen die ganze Karte',
   'dm.tool.fogAll': 'Alles verhüllen',
   'dm.tool.fogAllTip': 'Die ganze Karte verhüllen: die Spieler sehen nur ihre SC und was du aufdeckst',
+  'dm.tool.fogAuto': 'Nebel folgt der Sicht',
+  'dm.tool.fogAutoTip': 'An: auf Karten mit Wänden oder Dunkelheit lichtet sich der Nebel von selbst, wo die SC hinsehen, und erkundete Felder bleiben offen. Aus: nur dein Pinsel deckt auf (diese Szene)',
   'dm.tool.walls': 'Wände',
   'dm.tool.wall': 'Wand',
   'dm.tool.wallTip': 'Pinsel: ziehen, um Felder zu sperren; Spielfiguren gehen um sie herum, Wände nehmen die Sicht (Esc beendet)',

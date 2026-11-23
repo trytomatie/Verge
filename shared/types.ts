@@ -188,6 +188,7 @@ export interface Token {
   hidden?: boolean; // DM-only
   facing?: 'down' | 'up' | 'left' | 'right';
   loot?: { items: string[]; gold: number }; // a loot pile (chest/bag marker): players next to it take from it
+  seenAt?: string; // "x,y": it attacked from this square, so players know where it is (shown to them until it moves)
 }
 
 export interface Scene {
@@ -196,7 +197,10 @@ export interface Scene {
   map?: { url: string; w: number; h: number }; // image size in px
   grid: { size: number; offsetX: number; offsetY: number; feet: number; cols: number; rows: number };
   tokens: Record<Id, Token>;
-  fog?: { revealed: string[] }; // revealed squares "x,y"; undefined = no fog
+  // Fog of war: revealed squares "x,y" (undefined = no fog). It lifts by itself where the PCs see
+  // (server/sight.ts liftFog, on scenes where vision matters) unless the DM set fogManual.
+  fog?: { revealed: string[] };
+  fogManual?: boolean;
   // Blocked squares "x,y" (walls, pillars, deep water): tokens can't stand on or walk through them; every
   // other square is walkable. Part of the map, so players see them too. Rules: shared/collision.ts.
   walls?: string[];

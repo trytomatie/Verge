@@ -135,6 +135,17 @@ other PCs and runs the table).
   steps), greyscale map under darkvision-only squares, explored memory in localStorage
   `verge.explored.<scene>|<who>`, placed-light markers and the "preview as" store for the DM (ToolsBar
   slots `light`, `lightLevel`, `vision`).
+- **Fights in the dark** (`server/sight.ts`, tests `tests/sight.test.ts`): `liftFog` runs after every
+  action (`table.act`) and adds the squares all PCs on the scene see to `Scene.fog.revealed` (only where
+  `visionMatters`; off with `Scene.fogManual`, action `fog {auto}`, MCP `set_fog auto`, ToolsBar slot
+  `fogAuto`). Players' `Scene.vis` is zeroed under fog (no grey darkvision map under the DM's fog).
+  `giveAway` (from `attackRoll` and `castSpell` with a target/area) sets `Token.seenAt` on an NPC: players
+  get that token while it stands on that square (view.ts `tokenVisible`; cleared by a successful Hide and
+  `endCombat`), so they can click it; advantage for the unseen attacker stays. `sightWarning`/`unseenFoes`
+  (enemies that see a PC while no PC sees them) -> MCP: a line in `look_at_table`, always in the
+  `start_combat` result, in `wait_for_events` when the DM starts a fight, and in any result during a fight
+  when the list changes. shortcut: a long click-walk lifts fog only where it stops; an attack's anim event
+  can reach a client a tick before the state carrying the newly shown token.
 - **Scenes as content** (`server/scenes.ts`, `shared/scenes.ts`, `client/src/dm/SceneEditor.tsx`): DM-only
   `POST /api/maps?name=` (raw body, 25 MB, type by magic bytes, random sanitized name) stores pictures in
   `saves/<campaign>/maps/`; `/c/*` serves the seed folder first, then the save folder. Actions `sceneAdd`
@@ -179,7 +190,7 @@ other PCs and runs the table).
   `clearTool`/`addTool`, tested; localStorage `verge.dmtools.<dmId>`, `verge.dmtoolpage.<dmId>`). A slot is
   a tool id or `npc:<libraryId>`; `def()` in ToolsBar maps it to icon (`icon_dm_*` from elements.json, text
   label until drawn), tooltip and action. Fog (`Scene.fog.revealed`, action
-  `fog` {all, reveal, hide}, MCP `set_fog`; players get opaque fog, the DM a see-through one, both drawn by
+  `fog` {all, reveal, hide, auto}, MCP `set_fog`; follows sight unless `fogManual`, see Fights in the dark; players get opaque fog, the DM a see-through one, both drawn by
   `stage.ts` drawFog) and wall brushes (MapView `brush`/`onBrush`: left-drag paints squares; brush mode
   `spawn` = a quick-spawn slot, first square placed, then disarmed), spawn by dropping a library NPC on
   the map (`onDropNpc`, data type `NPC_DRAG`; spawn slots carry it too), soundboard (action `sfx` -> event,
@@ -298,6 +309,6 @@ same icon sheet prompt; the DM screen uses the kit but isn't redesigned to the m
 1. Run a real AI session end to end with Claude Code connected (VERGE_MCP_TOKEN, `/dm`), the user as Wen
    in a browser, over the tunnel; fix what shows up.
 2. Animations by eye (walk, attacks, projectiles, damage numbers) in the real app; user feedback.
-3. DM comfort for the session: more sounds, a fog that follows the party (line of sight).
+3. DM comfort for the session: more sounds.
 4. Art: pixel UI frames, icons, monster sprites (kobold, doughling, ...) with the ChatGPT pipeline.
 5. Plan milestones 4-5 (`docs/plan.md`).

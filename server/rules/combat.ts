@@ -180,6 +180,7 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       const dc = Math.max(0, ...watchers.map(b => 10 + checkBonus(b.c.sheet, 'perception')));
       const ok = total >= dc;
       if (ok) addCond(c, 'hidden');
+      if (ok) delete me.seenAt; // hidden again: players no longer know its square
       ctx.log('roll', msg(ok ? 'log.hideOk' : 'log.hideFail', { total }), { who });
       return { data: { stealth: total, hidden: ok } };
     }
@@ -358,6 +359,7 @@ export const combatHandlers: Record<string, Handler> = {
     if (!s.combat) return 'No fight';
     s.combat = null;
     for (const c of Object.values(s.characters)) dropConds(c, isFightCond);
+    for (const t of Object.values(scene(s)?.tokens || {})) delete t.seenAt; // squares given away by attacking
     spellFightOver(ctx);
     ctx.log('sys', msg('log.fightOver'));
   },

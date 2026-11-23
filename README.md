@@ -72,7 +72,10 @@ Open the link, type your name and the table password, pick your character. If th
   behind cover (part of a wall, another creature) get +2 or +5 AC. In dim or dark scenes you see what your
   torch or lantern (carried in the inventory) or the DM's lights light up; darkvision sees the dark in grey.
   Enemies outside your sight aren't shown, places you saw before stay dimmed. Attacking what you can't see
-  is at disadvantage; attacking someone who can't see you is at advantage.
+  is at disadvantage; attacking someone who can't see you is at advantage. A creature that attacks (or casts
+  at someone) from the dark gives its square away: its token appears so you can see who hit you and strike
+  back (still at disadvantage while you can't see it), until it moves or hides. The fog of war lifts by
+  itself where your party sees.
 - **End turn** when you're done. At 0 HP the bar turns into death saves.
 - **Sheet:** click your portrait or press C. Hover anything for what it means (skills show the bonus
   maths); every number can be rolled with a click. **Inventory:** the button on the bar or I. **Menu**
@@ -149,8 +152,13 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   page tab adds it to that page. Remembered in this browser.
   - **Fog of war:** Reveal / Hide are brushes (drag on the map, Esc or right-click stops), the brush size
     slot cycles 1x1 / 3x3 / 5x5; Reveal all lifts the fog, Fog all covers the map. Players see fogged
-    squares as black and no NPCs under them (their own PCs always); you see the fog see-through. The AI
-    uses `set_fog`.
+    squares as black and no NPCs under them (their own PCs always); you see the fog see-through. On maps
+    with walls or darkness the fog **follows sight**: it lifts by itself wherever the PCs see, and explored
+    squares stay open (a hide brush on squares they see is undone at once). The **Fog follows sight** switch
+    turns that off for the scene, then only your brush reveals. An enemy that attacks from under the fog
+    still shows up for the players on its square. The AI uses `set_fog` (`auto=false` for manual) and is
+    warned (`look_at_table`, at a fight's start, and when it changes during a fight) when enemies see the
+    party but no PC sees them.
   - **Walls:** blocked squares, tokens walk around them and they block sight. Wall / Erase brushes; you
     see them as red squares (the AI uses `set_walls`). **Furniture** brush: low walls (tables, counters,
     crates) block movement and give half cover but never block sight; you see them teal (`set_walls low=true`).

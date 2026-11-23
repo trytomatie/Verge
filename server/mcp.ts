@@ -23,6 +23,7 @@ import { shopTools } from './shop-mcp.ts';
 import { handoutTools } from './handouts-mcp.ts';
 import { journalTools, questLines } from './journal-mcp.ts';
 import { lobbyTools, type CampaignApi } from './lobby-mcp.ts';
+import { sightWarning } from './sight.ts';
 
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
@@ -170,7 +171,19 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     const lines = st().log.filter(e => e.n > logN).map(fmtLog);
     lines.push(...compact(st(), caused.filter(h => SHOW.has((h.event as GameEvent | undefined)?.type || ''))));
     const data = r.data === undefined ? '' : cut(JSON.stringify(r.data), 600);
-    return [...lines, data].filter(Boolean).join('\n') || 'ok';
+    return [...lines, data, sightNote(type === 'startCombat')].filter(Boolean).join('\n') || 'ok';
+  }
+
+  /** The sight warning (server/sight.ts) when it's news: always at a fight's start (`always`), then during a
+   *  fight whenever the list of enemies the party can't see changes; '' otherwise. */
+  let warned = '';
+  function sightNote(always = false): string {
+    const s = st();
+    if (!s.combat && !always) return '';
+    const w = sightWarning(s);
+    if (w === warned && !always) return '';
+    warned = w;
+    return w;
   }
 
   /** look_at_table: everything the AI needs at a glance, kept small. */
@@ -184,7 +197,9 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
       L.push(`Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} squares, ${sc.grid.feet} ft each; x right, y down, 0-based`);
       L.push(sc.walls?.length ? `Walls: ${sc.walls.length} blocked squares${sc.low?.length ? `, ${sc.low.length} of them low furniture (no sight block)` : ''} (set_walls edits them)` : 'Walls: none yet (set_walls marks blocked squares)');
       L.push(sc.entry ? `Entry (where the party arrives): ${sc.entry}` : 'Entry: none (the party arrives in the middle; set_entry marks one)');
-      L.push(sc.fog ? `Fog: ${sc.grid.cols * sc.grid.rows - sc.fog.revealed.length} squares hidden from players (set_fog reveals)` : 'Fog: none (set_fog all=hide covers the map)');
+      L.push(sc.fog ? `Fog: ${sc.grid.cols * sc.grid.rows - sc.fog.revealed.length} squares hidden from players (${sc.fogManual ? 'manual: set_fog reveals' : 'auto: lifts where the PCs see on walled or dark maps; set_fog reveals more'})` : 'Fog: none (set_fog all=hide covers the map)');
+      const warn = sightNote(true);
+      if (warn) L.push(warn);
       for (const t of tokensOf(s)) {
         const c = charOf(s, t);
         const hp = c ? ` ${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}hp AC${c.sheet.ac}` : '';
@@ -252,6 +267,8 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     }
     const lines = [...compact(st(), got), ...logs.map(fmtLog)];
     if (lines.length) eventsAt = Date.now();
+    const warn = sightNote(got.some(e => (e.action as { type?: string } | undefined)?.type === 'startCombat')); // a fight the DM started
+    if (warn) lines.push(warn);
     return [`since: ${h}:${st().logN}`, ...(lines.length ? lines : ['(nothing happened)'])].join('\n');
   }
 
@@ -465,10 +482,10 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     },
     {
       name: 'set_fog',
-      description: 'Fog of war on the active scene: players see the map and their PCs but no NPC tokens under the fog. all="hide" covers the map, all="reveal" lifts the fog; then reveal / hide squares ("x,y" or rectangles {x,y,w,h}). Reveal rooms as the party enters them.',
+      description: 'Fog of war on the active scene: players see the map and their PCs but no NPC tokens under the fog. all="hide" covers the map, all="reveal" lifts the fog; then reveal / hide squares ("x,y" or rectangles {x,y,w,h}). On maps with walls or darkness the fog lifts by itself where the PCs see and explored squares stay open; auto=false makes it manual (only you reveal), auto=true turns that back on.',
       shape: (() => {
         const sq = z.array(z.union([z.string(), z.object({ x: z.number().int(), y: z.number().int(), w: z.number().int().optional(), h: z.number().int().optional() })]));
-        return { all: z.enum(['hide', 'reveal']).optional(), reveal: sq.optional(), hide: sq.optional() };
+        return { all: z.enum(['hide', 'reveal']).optional(), reveal: sq.optional(), hide: sq.optional(), auto: z.boolean().optional() };
       })(),
       fn: a => {
         type Sq = string | { x: number; y: number; w?: number; h?: number };
@@ -478,7 +495,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
           for (let j = 0; j < Math.min(200, q.h ?? 1); j++) for (let i = 0; i < Math.min(200, q.w ?? 1); i++) out.push(`${q.x + i},${q.y + j}`);
           return out;
         });
-        return run('fog', { all: a.all, reveal: expand(a.reveal), hide: expand(a.hide) });
+        return run('fog', { all: a.all, reveal: expand(a.reveal), hide: expand(a.hide), auto: a.auto });
       },
     },
     {
