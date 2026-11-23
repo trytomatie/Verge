@@ -1073,6 +1073,54 @@
    "w": 40,
    "h": 39
   },
+  "icon_feat_dungeon_delver": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_durable": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_elemental_adept": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_grappler": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_great_weapon_master": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_healer": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_heavily_armored": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_heavy_armor_master": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_inspiring_leader": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_keen_mind": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_lightly_armored": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_linguist": {
+   "w": 40,
+   "h": 40
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
