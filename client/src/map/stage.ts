@@ -18,6 +18,7 @@ import { spriteKit } from './sprites.ts';
 import { isDown, TokenView, VEC, type Grid } from './tokens.ts';
 import { addPostFx } from './post.ts';
 import { DrawLayer } from './drawings.ts';
+import { ZoneLayer } from './zones.ts';
 import { WallShape } from './wallshape.ts';
 import { onPreview, previewAs, VisionLayer, visionToDraw } from './vision.ts';
 import { emoteGrid, isEmote, PALETTE as EMOTE_PALETTE } from '../audio/emotes.ts';
@@ -55,6 +56,7 @@ export class MapStage {
   private aimG = new Graphics();
   private tokenLayer = new Container({ sortableChildren: true });
   private effects = new Effects(this.kit);
+  private zonesL = new ZoneLayer(); // spell areas that stay (Scene.zones)
   private drawL = new DrawLayer({ grid: () => this.grid, zoom: () => this.zoom, toWorld: (x, y) => this.toWorld(x, y), toScreen: (x, y) => this.toScreen(x, y), props: () => this.p, canvas: () => this.app.canvas });
   private wallT = new WallShape({ brush: () => this.p.brush, grid: () => this.grid, commit: cells => this.p.onBrush?.(cells) }); // the wall line / box tool
   private overlay = new Container();
@@ -138,7 +140,7 @@ export class MapStage {
     };
     this.host.appendChild(app.canvas);
     this.off.push(onPreview(() => this.update()));
-    this.world.addChild(this.mapSprite, this.gridG, this.fogG, this.vision.root, this.doorG, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.effects.world);
+    this.world.addChild(this.mapSprite, this.gridG, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.effects.world);
     this.overlay.addChild(this.drawL.screen, this.effects.screen, this.label);
     // bloom and grade on the map and its overlay; the speech bubbles go on top, clean, so they stay readable
     const scene = new Container();
@@ -188,6 +190,7 @@ export class MapStage {
     for (const v of this.tokens.values()) v.destroy();
     this.tokens.clear();
     this.drawL.destroy();
+    this.zonesL.destroy();
     this.app.destroy(true, { children: true });
   }
 
@@ -229,6 +232,7 @@ export class MapStage {
       this.gridSig = gs;
       this.drawGrid(sc);
     }
+    this.zonesL.update(sc); // spell zones: Spirit Guardians, Cloudkill drifting, Web, Darkness, Fog Cloud...
     const dm = this.p.me.role === 'dm';
     const fs = JSON.stringify([gs, dm, sc.fog?.revealed, dm && sc.walls, dm && sc.low, dm && sc.doors?.map(d => d.cells)]);
     if (fs !== this.fogSig) {
