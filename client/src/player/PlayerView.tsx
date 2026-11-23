@@ -21,6 +21,7 @@ import { PendingReward, RewardWindow, useRewardPopup } from '../rewards/Rewards.
 import { RollInit } from './RollInit.tsx';
 import { LogPanel } from './logpanel.tsx';
 import { GambitStatus } from './gambit.tsx';
+import { Conversation } from './talk.tsx';
 import { AiPresenceBadge } from '../aipresence.tsx';
 import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
@@ -162,8 +163,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       {handoutsOpen && <HandoutList state={state} onOpen={id => ho.open(id)} onClose={() => setHandoutsOpen(false)} />}
       {ho.handout && <HandoutWindow h={ho.handout} onClose={() => ho.open(null)} />}
       {rw.reward ? <RewardWindow r={rw.reward} state={state} onClose={() => rw.open(null)} /> : <PendingReward pending={rw.pending} onOpen={rw.open} />}
-      {state.talk && <TalkPanel state={state} mine={mine} />}
-      {talkTo && <TalkPopup state={state} to={talkTo} onClose={() => setTalkTo(null)} />}
+      <Conversation state={state} mine={mine} talkTo={talkTo} onClose={() => setTalkTo(null)} />
       <RollInit state={state} charId={initFor?.id} />
       <TradeLayer state={state} me={mine} slot={promptSlot} />
       <ActionBar key={mine.id} state={state} mine={mine} aim={aim?.entry.id} onPick={startAim} onCancel={() => setAim(null)} onSheet={() => setSheetOpen(o => !o)} onInventory={() => setInvOpen(o => !o)} />
@@ -255,39 +255,6 @@ function DiceTray({ onClose }: { onClose: () => void }) {
 }
 
 
-/** The Talk action's popup: what you say to one creature (the AI DM answers as them). Enter sends, Esc cancels. */
-function TalkPopup({ state, to, onClose }: { state: GameState; to: { id: Id; name: string }; onClose: () => void }) {
-  const [text, setText] = useState('');
-  const c = charOfToken(state, to.id);
-  const submit = () => {
-    const s = text.trim();
-    if (s) send({ type: 'say', text: s, to: to.id });
-    onClose();
-  };
-  return (
-    <div className="talkpop-back" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <form className="win col talkpop" role="dialog" aria-label={t('pl.talkTitle', { name: to.name })} onSubmit={e => (e.preventDefault(), submit())}>
-        <div className="row" style={{ gap: 10, alignItems: 'center' }}>
-          {c && <Portrait c={c} size={48} />}
-          <span className="ttl grow">{t('pl.talkTitle', { name: to.name })}</span>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('ui.close')}>✕</button>
-        </div>
-        <textarea autoFocus className="field" rows={3} maxLength={500} placeholder={t('pl.talkTo', { name: to.name })} value={text} onChange={e => setText(e.target.value)}
-          onKeyDown={e => {
-            e.stopPropagation(); // typing must not trigger WASD / hotbar keys
-            if (e.key === 'Escape') onClose();
-            if (e.key === 'Enter' && !e.shiftKey) (e.preventDefault(), submit());
-          }} />
-        <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
-          <span className="dim grow">{t('pl.talkHint')}</span>
-          <button type="button" className="chip" onClick={onClose}>{t('pl.cancel')}</button>
-          <button className="btn gold" disabled={!text.trim()}>{t('pl.talkSend')}</button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
 function SayBox() {
   const [text, setText] = useState('');
   return (
@@ -302,28 +269,6 @@ function SayBox() {
     }}>
       <input id="say-box" name="say" className="field grow" placeholder={t('pl.sayPh')} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Escape' && e.currentTarget.blur()} aria-label={t('pl.sayLabel')} />
     </form>
-  );
-}
-
-function TalkPanel({ state, mine }: { state: GameState; mine: Character }) {
-  const tk = state.talk!;
-  const [own, setOwn] = useState('');
-  const forMe = !tk.to || tk.to === mine.id;
-  return (
-    <div className="win col" style={{ position: 'absolute', left: '50%', bottom: 150, transform: 'translateX(-50%)', width: 'min(560px, calc(100vw - 16px))', zIndex: 6 }}>
-      <span className="ttl">{tk.npc}</span>
-      <span style={{ fontSize: 17 }}>"{tk.line}"</span>
-      {forMe && tk.options.map((o, i) => (
-        <button key={i} className="chip cursor" style={{ textAlign: 'left' }} onClick={() => send({ type: 'talkReply', choice: i })}>
-          {o.skill && <span className="ttl" style={{ fontSize: 10 }}>[{skillLabel(o.skill)}{o.dc ? ` ${t('dm.dc')} ${o.dc}` : ''}] </span>}{o.text}
-        </button>
-      ))}
-      {!forMe && <span className="dim">{t('pl.answering', { name: String(state.characters[tk.to!]?.sheet.name) })}</span>}
-      <form className="row" onSubmit={e => (e.preventDefault(), own.trim() && send({ type: 'talkReply', text: own.trim() }), setOwn(''))}>
-        <input className="field grow" placeholder={t('pl.ownWords')} value={own} onChange={e => setOwn(e.target.value)} />
-        <button className="chip">{t('ui.say')}</button>
-      </form>
-    </div>
   );
 }
 

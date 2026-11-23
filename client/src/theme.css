@@ -344,9 +344,11 @@ button.gambit { cursor: pointer; }
 @keyframes curtain-pulse { 50% { opacity: .6; } }
 
 /* the Talk action's popup: centred over a dimmed map */
-.talkpop-back { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(8, 6, 12, .45); }
-.talkpop { width: min(460px, calc(100vw - 32px)); gap: 10px; animation: toast-in .18s ease-out; }
-.talkpop textarea { resize: none; width: 100%; font: inherit; }
+/* the conversation window (client/src/player/talk.tsx): above the action bar, not modal, so the map stays live */
+.talkwin { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); width: min(560px, calc(100vw - 16px)); z-index: 6; gap: 8px; animation: toast-in .18s ease-out; }
+.talkwin textarea { resize: none; width: 100%; font: inherit; }
+.talklines { gap: 4px; max-height: 220px; overflow-y: auto; font-size: 16px; }
+.talkline.me { color: var(--gold, #e8c45a); }
 
 /* ---- token right-click menu (client/src/tokenmenu.tsx): a tooltip-frame panel at the cursor ---- */
 .tmenu {
