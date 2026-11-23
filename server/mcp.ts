@@ -15,6 +15,7 @@ import type { GameEvent } from '../shared/protocol.ts';
 import type { Hotbar } from '../shared/rules-api.ts';
 import { SFX } from '../shared/sfx.ts';
 import { isFine } from '../shared/grid.ts';
+import { SPELLS } from '../shared/spells.ts';
 import { holderOf, humanHolder } from '../shared/hotbar.ts';
 import { EMOTES, MAX_AMBIENCE, PROCS } from '../shared/audio.ts';
 import type { AiPresence, AiSession, Character, GameState, LogEntry, Token } from '../shared/types.ts';
@@ -287,8 +288,12 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         const hp = c ? ` ${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}hp AC${c.sheet.ac}` : '';
         const side = c ? ` ${c.kind === 'pc' ? 'PC' : c.side}` : ' marker';
         const cond = c?.conditions.length ? ` [${c.conditions.join(', ')}]` : '';
-        L.push(`- ${tokName(s, t)} (${t.id}) at (${t.x},${t.y})${fine ? ` ${t.size}x${t.size}` : ''}${side}${hp}${cond}${t.hidden ? ' HIDDEN' : ''}`);
+        // a summon or dominated creature: whose orders it follows, and who plays its turns
+        const boss = c?.owner && s.characters[c.owner], hp2 = c && holderOf(s, c), pl = hp2 ? s.players[hp2] : undefined;
+        const owned = boss ? ` obeys ${boss.sheet.name} (${pl?.online ? `${pl.name} plays it` : 'you play it: monster_turn or use_action'})` : '';
+        L.push(`- ${tokName(s, t)} (${t.id}) at (${t.x},${t.y})${fine ? ` ${t.size}x${t.size}` : ''}${side}${hp}${cond}${owned}${t.hidden ? ' HIDDEN' : ''}`);
       }
+      if (sc.zones?.length) L.push('Spell areas: ' + sc.zones.map(z => `${z.spell} by ${s.characters[z.by]?.sheet.name || '?'} (${z.cells.length} ${unit}${SPELLS[z.spell]?.difficult ? ', difficult terrain' : ''}${SPELLS[z.spell]?.obscure === 'dark' || SPELLS[z.spell]?.obscure === 'fog' ? ', blocks sight' : ''})`).join('; '));
       if (sc.notes) L.push(`Scene notes${sc.notes.length > 500 ? ' (newest part)' : ''}: ${tail(sc.notes, 500)}`);
     }
     if (s.combat) {
