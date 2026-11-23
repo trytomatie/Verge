@@ -106,6 +106,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       case 'hide': return brushTool('hide', 'icon_dm_fog_hide');
       case 'wall': return brushTool('wall', 'icon_dm_wall');
       case 'low': return brushTool('low', 'icon_dm_low');
+      case 'door': return brushTool('door', 'icon_dm_door'); // label until its icon is drawn
       case 'erase': return brushTool('erase', 'icon_dm_wall_erase');
       case 'light':
       case 'lightLevel':

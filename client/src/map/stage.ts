@@ -9,6 +9,8 @@ import { type MapViewProps, NPC_DRAG } from './api.ts';
 import { eventTokens, normAnim, releaseAt } from './anim.ts';
 import { areaSquares, facingTo, fitStep, gapFeet, key, stepFrom, zoomSteps, type Sq } from './geometry.ts';
 import { reachable } from '../../../shared/collision.ts';
+import { doorAt } from '../../../shared/doors.ts';
+import { drawDoors } from './doors.ts';
 import { cellFeet, isFine, nearFt, perSquare, unitPx } from '../../../shared/grid.ts';
 import { Effects } from './effects.ts';
 import { castFx, spellFxOf, type SpellFx } from './spellfx.ts';
@@ -47,6 +49,8 @@ export class MapStage {
   private fogG = new Graphics(); // fog of war (players: opaque; the DM: see-through) and, for the DM, walls
   private vision = new VisionLayer(); // darkness, line of sight, explored memory (vision.ts)
   private fogSig = '';
+  private doorG = new Graphics(); // doors (doors.ts), for everyone, over the darkness
+  private doorSig = '';
   private aimG = new Graphics();
   private tokenLayer = new Container({ sortableChildren: true });
   private effects = new Effects(this.kit);
@@ -132,7 +136,7 @@ export class MapStage {
     };
     this.host.appendChild(app.canvas);
     this.off.push(onPreview(() => this.update()));
-    this.world.addChild(this.mapSprite, this.gridG, this.fogG, this.vision.root, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.effects.world);
+    this.world.addChild(this.mapSprite, this.gridG, this.fogG, this.vision.root, this.doorG, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.effects.world);
     this.overlay.addChild(this.drawL.screen, this.effects.screen, this.label);
     // bloom and grade on the map and its overlay; the speech bubbles go on top, clean, so they stay readable
     const scene = new Container();
@@ -221,10 +225,15 @@ export class MapStage {
       this.drawGrid(sc);
     }
     const dm = this.p.me.role === 'dm';
-    const fs = JSON.stringify([gs, dm, sc.fog?.revealed, dm && sc.walls, dm && sc.low]);
+    const fs = JSON.stringify([gs, dm, sc.fog?.revealed, dm && sc.walls, dm && sc.low, dm && sc.doors?.map(d => d.cells)]);
     if (fs !== this.fogSig) {
       this.fogSig = fs;
       this.drawFog(sc, dm);
+    }
+    const ds = JSON.stringify([gs, dm, sc.doors, sc.walls?.length]);
+    if (ds !== this.doorSig) {
+      this.doorSig = ds;
+      drawDoors(this.doorG.clear(), sc, dm);
     }
     // darkness and line of sight (vision.ts): the player's vision, or the DM's "preview as" a PC
     this.vision.update(sc, visionToDraw(this.state, dm), dm ? `dm:${previewAs() || ''}` : this.p.me.id || '', this.mapSprite.visible ? this.mapSprite.texture : null, dm);
@@ -319,6 +328,7 @@ export class MapStage {
     if (dm && sc.walls?.length) {
       // walls red, low furniture (Scene.low: no sight block) teal
       const low = new Set(sc.low || []);
+      for (const d of sc.doors || []) for (const k of d.cells) low.add(k); // a door overrides the wall under it (drawn by doors.ts)
       const squares = (list: string[], fill: number, line: number) => {
         if (!list.length) return;
         for (const k of list) {
@@ -328,7 +338,7 @@ export class MapStage {
         f.fill({ color: fill, alpha: 0.22 }).stroke({ width: 1, color: line, alpha: 0.45, pixelLine: true });
       };
       squares(sc.walls.filter(k => !low.has(k)), 0xd04040, 0xff7a7a);
-      squares([...low], 0x30b0a0, 0x7ae0d4);
+      squares((sc.low || []).filter(k => !doorAt(sc, ...(k.split(',').map(Number) as [number, number]))), 0x30b0a0, 0x7ae0d4);
     }
   }
 
@@ -350,7 +360,7 @@ export class MapStage {
       const eco = s.combat!.economy[c.id];
       left = c.sheet.speed * (c.conditions.includes('dashing') ? 2 : 1) - (eco?.moved || 0);
     }
-    const sig = t && left >= 0 ? JSON.stringify([t.x, t.y, t.size, left, sc!.grid, Object.values(sc!.tokens).map(o => [o.x, o.y, o.size])]) : '';
+    const sig = t && left >= 0 ? JSON.stringify([t.x, t.y, t.size, left, sc!.grid, Object.values(sc!.tokens).map(o => [o.x, o.y, o.size]), sc!.doors?.map(d => d.open)]) : '';
     if (sig === this.reachSig) return;
     this.reachSig = sig;
     this.reach.clear();
@@ -530,6 +540,9 @@ export class MapStage {
     if (d.kind !== 'maybe' || e.button !== 0) return;
     const { aim } = this.p;
     if (aim) return this.aimClick();
+    // click on a door: open / close it (players: their PC must stand within 5 ft, the engine checks)
+    const door = !d.target && this.doorUnder(d.sx, d.sy);
+    if (door) return void this.toggleDoor(door);
     // click on an empty square: walk there (players: their token; the DM: the selected token)
     const mover = this.p.myToken ?? this.p.selected ?? undefined;
     if (!d.target && mover && this.canControl(mover) && !this.pending) return void this.clickMove(mover, d.sx, d.sy);
@@ -545,6 +558,20 @@ export class MapStage {
     if (x < 0 || y < 0 || x + v.size > g.cols || y + v.size > g.rows || (x === v.x && y === v.y)) return;
     const r = await this.p.send({ type: 'move', token: id, x, y });
     if (!this.dead && !r.ok) this.error(id, errorText(r) || t('err.refused'));
+  }
+
+  /** The door on the cell under a screen point, if any. */
+  private doorUnder(sx: number, sy: number) {
+    const sc = this.scene;
+    if (!sc?.doors?.length) return undefined;
+    const [x, y] = this.sqAt(sx, sy);
+    return doorAt(sc, x, y)?.id;
+  }
+
+  private async toggleDoor(id: Id) {
+    const r = await this.p.send({ type: 'door', door: id });
+    const mine = this.p.myToken;
+    if (!this.dead && !r.ok && mine) this.error(mine, errorText(r) || t('err.refused'));
   }
 
   private cancelDrag() {
@@ -737,7 +764,9 @@ export class MapStage {
     const aim = this.p.aim;
     if (!aim) {
       const v = this.tokenAt(sx, sy);
+      const door = !v && this.p.onDoorMenu && !this.p.brush ? this.doorUnder(sx, sy) : undefined;
       if (v) this.p.onTokenMenu?.(v.id, e.clientX, e.clientY);
+      else if (door) this.p.onDoorMenu!(door, e.clientX, e.clientY);
       else this.p.onGroundMenu?.();
       return;
     }
@@ -805,7 +834,7 @@ export class MapStage {
       this.app.canvas.style.cursor = 'crosshair';
     } else if (this.p.brush) {
       // the brush: what this drag painted so far, and the footprint under the pointer
-      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, low: 0x46c8be, erase: 0x9ca3af, spawn: 0x86efac, light: 0xffc44d }[b.mode];
+      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, low: 0x46c8be, erase: 0x9ca3af, spawn: 0x86efac, light: 0xffc44d, door: 0xd08a3c }[b.mode];
       const d = this.drag;
       if (d?.kind === 'brush') {
         for (const k of d.painted) square(...(k.split(',').map(Number) as [number, number]));

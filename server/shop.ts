@@ -12,6 +12,7 @@ import { controls, isDmSide, newId, refuse, scene, tokenOf, tokenOfChar, type Ct
 import { adjFt, gap } from './rules/core.ts';
 import { isFine, sizeCells } from '../shared/grid.ts';
 import { freeSpot } from '../shared/scenes.ts';
+import { blockingWalls } from '../shared/collision.ts';
 
 /** Something that holds items and gold: a character or a loot pile (a marker token with `loot`). */
 interface Holder {
@@ -136,7 +137,7 @@ function moveGold(from: Holder | undefined, to: Holder | undefined, amount: unkn
 
 /** The first free square next to a token (no wall, no other token), else its own square. */
 function besides(s: GameState, t: Token): [number, number] {
-  const sc = scene(s), walls = new Set(sc.walls || []);
+  const sc = scene(s), walls = new Set(blockingWalls(sc)); // walls and closed doors
   if (isFine(sc.grid)) {
     const p = freeSpot(sc, t.x + t.size, t.y, sizeCells(1, sc.grid), 0, t.id);
     return p ? [p.x, p.y] : [Math.round(t.x), Math.round(t.y)];

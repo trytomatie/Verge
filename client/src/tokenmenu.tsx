@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { hotbarOf } from '../../shared/hotbar.ts';
 import { boxFeet, cellsToSquares, isFine } from '../../shared/grid.ts';
 import { freeSpot } from '../../shared/scenes.ts';
+import { blockingWalls } from '../../shared/collision.ts';
 import { distText } from '../../shared/units.ts';
 import { t, tm } from '../../shared/i18n/index.ts';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
@@ -39,6 +40,24 @@ export type MenuAt = { token: Id; x: number; y: number };
 
 const have = new Set(Object.keys((uiElements as { elements: Record<string, unknown> }).elements));
 export const uiIcon = (id: string) => (have.has(id) ? `/assets/ui/1x/${id}.png` : undefined);
+
+/** Where a door's right-click menu opens (MapView onDoorMenu). */
+export type DoorMenuAt = { door: Id; x: number; y: number };
+
+/** The right-click menu on a door: open / close for everyone (players: within 5 ft, the engine checks);
+ *  the DM also locks, unlocks and removes it. */
+export function doorItems(state: GameState, doorId: Id, dm: boolean): MenuItem[] {
+  const d = state.scenes[state.activeScene]?.doors?.find(x => x.id === doorId);
+  if (!d) return [];
+  const icon = uiIcon('icon_dm_sfx_door');
+  const out: MenuItem[] = [{ id: 'toggle', label: t(d.open ? 'door.close' : 'door.open'), icon, on: () => void send({ type: 'door', door: d.id }) }];
+  if (dm) {
+    out.push({ id: 'lock', label: t(d.locked ? 'door.unlock' : 'door.lock'), icon: uiIcon('icon_item_key'), on: () => void send({ type: 'door', door: d.id, locked: !d.locked }) });
+    out.push({ id: 'remove', label: t('door.remove'), sep: true, confirm: t('door.remove'), on: () => void send({ type: 'doors', remove: d.cells }) });
+  }
+  return out;
+}
+export const doorTitle = (state: GameState, doorId: Id) => t(state.scenes[state.activeScene]?.doors?.find(x => x.id === doorId)?.locked ? 'door.titleLocked' : 'door.title');
 
 /** The menu itself. `title` heads it; `items` come from dmTokenItems / playerTokenItems. */
 export function TokenMenu({ at, title, items, onClose }: { at: { x: number; y: number }; title: string; items: MenuItem[]; onClose: () => void }) {
@@ -193,7 +212,7 @@ export function freeNear(state: GameState, tk: Token): [number, number] | undefi
     return p && [p.x, p.y];
   }
   const taken = new Set(Object.values(sc.tokens).map(o => `${Math.round(o.x)},${Math.round(o.y)}`));
-  for (const w of sc.walls || []) taken.add(w);
+  for (const w of blockingWalls(sc)) taken.add(w); // walls and closed doors
   for (let r = 1; r < Math.max(sc.grid.cols, sc.grid.rows); r++)
     for (let dy = -r; dy <= r; dy++)
       for (let dx = -r; dx <= r; dx++) {

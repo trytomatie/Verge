@@ -31,7 +31,7 @@ import type { Brush } from '../map/api.ts';
 import { SoundPicker } from '../sfx.tsx';
 import { AudioSettings } from '../audio/ui.tsx';
 import { Toggle } from '../toggle.tsx';
-import { dmTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
+import { dmTokenItems, doorItems, doorTitle, TokenMenu, type DoorMenuAt, type MenuAt } from '../tokenmenu.tsx';
 import { DmJournalButton } from '../journal/DmJournal.tsx';
 import { JobCards, OPEN_REF, type JobRef } from './Jobs.tsx';
 import { CreateWizard } from '../create/Create.tsx';
@@ -61,6 +61,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
   const [pins, setPins] = usePins();
   const [selected, setSelected] = useState<Id | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null); // the token right-click menu
+  const [doorMenu, setDoorMenu] = useState<DoorMenuAt | null>(null); // the door right-click menu
   // the action bar of the character the DM acts for: picked by clicking its token; in a fight it follows
   // the turn (however it advanced) to every combatant the DM runs: NPCs and PCs no online player has
   // (unclaimed, offline, or the AI's); an online player's turn closes it
@@ -96,7 +97,11 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
     }
     if (brush.mode === 'light') send({ type: 'light', toggle: squares }); // place / remove lights (server/light.ts)
     else if (brush.mode === 'reveal' || brush.mode === 'hide') send({ type: 'fog', [brush.mode]: squares });
-    else if (brush.mode === 'erase') send({ type: 'walls', remove: squares });
+    else if (brush.mode === 'door') send({ type: 'doors', add: squares }); // touching cells make one door
+    else if (brush.mode === 'erase') {
+      send({ type: 'walls', remove: squares });
+      if (state.scenes[state.activeScene]?.doors?.length) send({ type: 'doors', remove: squares });
+    }
     else send({ type: 'walls', add: squares, low: brush.mode === 'low' || undefined }); // wall or low furniture
   };
   const open = (c: CardRef) => {
@@ -129,7 +134,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
         <TopBar state={state} />
         <div className="win grow" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>
           <MapView state={state} me={me} send={send} selected={selected} onSelect={id => (setSelected(id), id && open({ kind: 'token', id }))}
-            aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} onGroundMenu={groundMenu}
+            aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} onGroundMenu={groundMenu} onDoorMenu={(door, x, y) => setDoorMenu({ door, x, y })}
             brush={dock === 'tools' ? brush : null} onBrush={paint} draw={dock === 'tools' ? ds.draw : null}
             onDropNpc={(libraryId, x, y, hidden) => send({ type: 'placeToken', libraryId, x, y, hidden: hidden || spawnHidden || undefined })} />
           {menu && (
@@ -140,6 +145,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
                 speak: () => (setSelected(menu.token), setTimeout(() => document.getElementById('dm-say')?.focus())),
               })} />
           )}
+          {doorMenu && <TokenMenu key={`${doorMenu.door}:${doorMenu.x}:${doorMenu.y}`} at={doorMenu} title={doorTitle(state, doorMenu.door)} onClose={() => setDoorMenu(null)} items={doorItems(state, doorMenu.door, true)} />}
           <DockTabs mode={dock} setMode={setDockMode} />
           <SceneEditorHost state={state} />
           <GrantSpellHost state={state} />

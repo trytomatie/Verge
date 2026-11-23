@@ -24,6 +24,8 @@ export interface MapViewProps {
   onTokenMenu?: (tokenId: Id, screenX: number, screenY: number) => void;
   /** Right-click on empty ground (no token there, not aiming): the shell deselects / drops its tool. */
   onGroundMenu?: () => void;
+  /** Right-click on a door (no token there, not aiming). A left click on a door opens / closes it (stage.ts). */
+  onDoorMenu?: (doorId: Id, screenX: number, screenY: number) => void;
   /** Hit chance etc. shown next to a hovered token while aiming (the shell computes it). */
   hint?: (tokenId: Id) => string | undefined;
   /** The DM's brush (fog / walls): left-drag paints squares ("x,y"), handed over on release. */
@@ -35,8 +37,9 @@ export interface MapViewProps {
   draw?: DrawTool | null;
 }
 
-/** spawn: a one-square brush that places library NPC `npc` where it's clicked; low: low furniture walls. */
-export type Brush = { mode: 'reveal' | 'hide' | 'wall' | 'low' | 'erase' | 'spawn' | 'light'; size: number; npc?: Id };
+/** spawn: a one-square brush that places library NPC `npc` where it's clicked; low: low furniture walls;
+ *  door: door cells (touching cells make one door, shared/doors.ts). */
+export type Brush = { mode: 'reveal' | 'hide' | 'wall' | 'low' | 'erase' | 'spawn' | 'light' | 'door'; size: number; npc?: Id };
 export const NPC_DRAG = 'application/x-verge-npc';
 
 /** A drawing tool and its options (client/src/draw). sizeFt 0 = a template sized by the drag. */

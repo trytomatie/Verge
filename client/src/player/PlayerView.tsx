@@ -12,7 +12,7 @@ import { SoundPicker } from '../sfx.tsx';
 import { AudioSettings, EmoteWheel } from '../audio/ui.tsx';
 import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
-import { playerTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
+import { doorItems, doorTitle, playerTokenItems, TokenMenu, type DoorMenuAt, type MenuAt } from '../tokenmenu.tsx';
 import { PlayerJournal } from '../journal/Journal.tsx';
 import { DrawPalette } from '../draw/DrawPalette.tsx';
 import { useDrawTool } from '../draw/tool.ts';
@@ -50,6 +50,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const [emoteOpen, setEmoteOpen] = useState(false); // the emote wheel (E)
   const [talkTo, setTalkTo] = useState<{ id: Id; name: string } | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null); // the token right-click menu
+  const [doorMenu, setDoorMenu] = useState<DoorMenuAt | null>(null); // the door right-click menu
   const [promptSlot, setPromptSlot] = useState<HTMLDivElement | null>(null); // shop / loot buttons under the plaque
   const ds = useDrawTool(); // drawing on the map: the Draw button opens the palette
   const [drawOpen, setDrawOpen] = useState(false);
@@ -105,8 +106,9 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       ) : (
         <MapView state={state} me={me} myToken={myToken?.id} send={send} selected={selected} onSelect={setSelected}
           aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} onGroundMenu={() => (setSelected(null), ds.setTool(null))}
-          draw={drawOpen ? ds.draw : null} />
+          onDoorMenu={(door, x, y) => setDoorMenu({ door, x, y })} draw={drawOpen ? ds.draw : null} />
       )}
+      {doorMenu && <TokenMenu key={`${doorMenu.door}:${doorMenu.x}:${doorMenu.y}`} at={doorMenu} title={doorTitle(state, doorMenu.door)} onClose={() => setDoorMenu(null)} items={doorItems(state, doorMenu.door, false)} />}
       {menu && (
         <TokenMenu key={`${menu.token}:${menu.x}:${menu.y}`} at={menu} title={charOfToken(state, menu.token)?.sheet.name || ''} onClose={() => setMenu(null)}
           items={playerTokenItems(state, menu.token, mine, { look: () => setSelected(menu.token), sheet: () => setSheetOpen(true), inventory: () => setInvOpen(true), after: afterUse })} />
