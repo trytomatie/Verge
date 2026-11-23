@@ -38,8 +38,9 @@ export const subclassOf = (sh: Sheet): SubclassDef | undefined => (sh.classId ? 
 /** Spells the subclass always has prepared at the sheet's level (domain, oath, circle spells; `SubclassDef.spells`).
  *  They don't count against the prepared number; the action bar adds them to the sheet's spells. */
 export function alwaysPrepared(sh: Sheet): string[] {
-  const by = subclassOf(sh)?.spells || {};
-  return Object.entries(by).filter(([l]) => (sh.level || 1) >= Number(l)).flatMap(([, list]) => list);
+  const sub = subclassOf(sh);
+  const by = [...Object.entries(sub?.spells || {}), ...Object.entries(sub?.pickSpells?.(sh) || {})];
+  return by.filter(([l]) => (sh.level || 1) >= Number(l)).flatMap(([, list]) => list);
 }
 
 /** Max HP at a level: the full hit die at level 1, then the fixed average (die / 2 + 1), CON each level, at least 1 a level. */

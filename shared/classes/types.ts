@@ -5,7 +5,7 @@
 //
 // These files may only import types, ./common.ts and ../i18n/msg.ts: en.ts imports them for their
 // dictionaries, so anything that imports the dictionaries back would be an import cycle.
-import type { Ability, Character } from '../types.ts';
+import type { Ability, Character, Sheet } from '../types.ts';
 
 export type ClassId = 'barbarian' | 'bard' | 'cleric' | 'druid' | 'fighter' | 'monk' | 'paladin' | 'ranger' | 'rogue' | 'sorcerer' | 'warlock' | 'wizard';
 export const CLASS_IDS: ClassId[] = ['barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warlock', 'wizard'];
@@ -58,6 +58,7 @@ export interface SubclassDef {
   name: string;
   features: ClassFeature[];
   spells?: Record<number, string[]>; // always prepared / known extra spells by class level (domain, oath spells)
+  pickSpells?: (sh: Sheet) => Record<number, string[]>; // the same, decided by a pick (Circle of the Land: terrain, bonus cantrip)
   expanded?: string[]; // spells added to the class's list, still to be learned (warlock patrons)
   spellcasting?: Spellcasting; // Eldritch Knight, Arcane Trickster
 }
