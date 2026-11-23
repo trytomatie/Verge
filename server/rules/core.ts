@@ -8,7 +8,7 @@ import { msg } from '../../shared/i18n/index.ts';
 import { findPath, isBlocked, pathFeet, segmentClear, type Sq } from '../../shared/collision.ts';
 import { roll, type RollResult } from '../dice.ts';
 import { markDown, newId, sayMs, scene, tokenOfChar, type Ctx, type Handler } from '../table.ts';
-import { hooks, type AttackInfo, type RolledInfo, type RollInfo } from './classes.ts';
+import { hooks, type AttackInfo, type HitInfo, type RolledInfo, type RollInfo } from './classes.ts';
 import { resisted } from '../../shared/statblock.ts';
 
 /** Events are held back until the handler succeeds: a refusal halfway through must not animate anything. */
@@ -51,14 +51,15 @@ export function bodies(s: GameState): { t: Token; c: Character }[] {
 }
 
 // Conditions that only mean something during a fight (cleared when it ends and on rests).
-export const FIGHT_CONDS = ['dashing', 'dodging', 'disengaged', 'reckless', 'helped', 'hidden', 'raging', 'blessed', 'baned', 'outlined', 'inspired', 'shield of faith', 'asleep', 'restrained', 'paralyzed'];
+export const FIGHT_CONDS = ['dashing', 'dodging', 'disengaged', 'reckless', 'helped', 'hidden', 'raging', 'blessed', 'baned', 'outlined', 'inspired', 'shield of faith', 'asleep', 'restrained', 'paralyzed',
+  'goaded', 'distracted', 'feinted', 'menaced', 'disarmed', 'evasive']; // the last six: Battle Master maneuvers (fighter.ts)
 export const isFightCond = (x: string) => FIGHT_CONDS.includes(x) || x.startsWith('mark:');
 
 export const freshEconomy = (s: GameState): Economy => ({ action: true, bonus: true, reaction: true, moved: 0, creative: s.settings.creativeCharges });
 export const stamp = (s: GameState) => turnInfo(s).stamp;
 
 /** A roll everyone sees (the dice popup), without a log line: callers log one line with the outcome. */
-export function rollEv(ctx: Ctx, who: string, label: string, expr: string, opts: { adv?: number; crit?: boolean; token?: Id } = {}): RollResult {
+export function rollEv(ctx: Ctx, who: string, label: string, expr: string, opts: { adv?: number; crit?: boolean; token?: Id; reroll?: number } = {}): RollResult {
   const r = roll(expr, ctx.rng, opts);
   if (!r) throw new Error(`bad dice "${expr}"`);
   ctx.emit({ type: 'roll', who, label, expr: r.expr, dice: r.dice, total: r.total, ...(opts.token ? { token: opts.token } : {}) });
@@ -249,12 +250,13 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   if (a.spell) ctx.emit({ type: 'fx', fx: a.name.toLowerCase(), from: atok.id, to: ttok.id });
   let expr = a.dmg;
   const extras: string[] = [];
+  const hx: HitInfo = { ...x, advantage: adv, crit, reroll: 0, extra: (e, label) => void ((expr += e), extras.push(label)) };
   if (hit) {
-    hooks.hit({ ...x, advantage: adv, crit, extra: (e, label) => void ((expr += e), extras.push(label)) });
+    hooks.hit(hx);
     const marks = spellHooks.marks?.(ctx, att, ttok.id, !!a.spell);
     if (marks?.expr) (expr += marks.expr), extras.push(...marks.names);
   }
-  const total = hit ? Math.max(0, rollEv(ctx, name(att), `${a.name} damage`, expr, { crit }).total) : 0;
+  const total = hit ? Math.max(0, rollEv(ctx, name(att), `${a.name} damage`, expr, { crit, reroll: hx.reroll }).total) : 0;
   // one line of translatable pieces ("_" params name keys, see shared/i18n); a PC's AC is public, a monster's is not
   ctx.log('roll', msg('log.attack', {
     atk: a.name, target: name(tgt), total: r.total, ac, dmg: total, type: a.type ? ' ' + a.type : '',
@@ -267,6 +269,7 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
     tgt.ask.hit = { ...out };
     out.held = true;
   }
+  hooks.attacked({ ...rolled, total: r.total, hit, crit, out }); // after the line: Riposte, Parry, maneuver riders
   return out;
 }
 

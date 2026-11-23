@@ -63,8 +63,9 @@ A class module exports any of these as `function` declarations (not `const`: imp
 |---|---|---|
 | `use(ctx, c, me, f, targets, opts)` | a `feat:<id>` bar entry of this class is used | active features: Rage, Second Wind, Wild Shape, Channel Divinity |
 | `attack(x)` | before an attack roll | `x.adv(±1, why)`, `x.bonus += '+1d4'`, `x.critOn = 19` (Improved Critical) |
-| `hit(x)` | an attack hit, before damage | `x.extra('+2', 'rage')`: Sneak Attack, Divine Smite, Hunter's Prey |
-| `rolled(x)` | an attack was rolled, hit or miss not decided | change `x.total` / `x.ac`: Bardic Inspiration, Cutting Words, Combat Inspiration |
+| `hit(x)` | an attack hit, before damage | `x.extra('+2', 'rage')`: Sneak Attack, Divine Smite, Hunter's Prey; `x.reroll = 2` (Great Weapon Fighting) |
+| `rolled(x)` | an attack was rolled, hit or miss not decided | change `x.total` / `x.ac`: Bardic Inspiration, Cutting Words, Combat Inspiration, Precision Attack |
+| `attacked(x)` | the attack is decided and logged, damage not applied yet | lower `x.out.damage`, riders, reactions to a miss: Parry, Riposte, maneuver saves |
 | `roll(x)` | before a save or check (`kind 'init'`: initiative) | `x.adv`, `x.bonus`: Danger Sense, Jack of All Trades, Rage (STR) |
 | `damaged(x)` | damage about to be taken | return the new amount: Rage resistance, Relentless-style "drop to 1" |
 | `turnStart` / `turnEnd(ctx, c)` | each creature's turn | effects that end or tick |
@@ -156,9 +157,13 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   Moon: [tested] Combat Wild Shape (bonus action, shared uses; mending with a slot), [tested] Circle Forms (CR 1)
 
 ### Fighter
-- [-] Fighting Style (pick) - [tested] Second Wind - [tested] Action Surge
-- Champion: [-] Improved Critical (`critOn`). Battle Master: [-] Combat Superiority (maneuver list
-  still to add as a choice), [-] Student of War. Eldritch Knight: [-] spellcasting (data done), [-] Weapon Bond
+- [tested] Fighting Style (pick): Archery, Defense (armour guessed from the inventory; "included" on the
+  sheet = already in AC), Dueling, Great Weapon Fighting, Protection (shield; used by itself), Two-Weapon
+  Fighting (off-hand `Attack.hand`) - [tested] Second Wind - [tested] Action Surge
+- Champion: [tested] Improved Critical. Battle Master: [tested] Combat Superiority (dice, pick 3 of 16) and
+  all 16 maneuvers, each its own bar entry (`when`): on-hit ones + Precision ready the next attack (die
+  spent on the hit / the miss), Parry and Riposte asked like Shield, [tested] Student of War (pick).
+  Eldritch Knight: [tested] spellcasting (abj/evo `schools`), [tested] Weapon Bond (can't be disarmed, summon)
 
 ### Monk
 - [tested] Unarmored Defense - [tested] Martial Arts (bonus unarmed strike after attacking, die, DEX for

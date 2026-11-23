@@ -1,28 +1,441 @@
-// Fighter behaviour (data: shared/classes/fighter.ts). Hooks: server/rules/classes.ts.
+// Fighter behaviour (data and the maneuver design: shared/classes/fighter.ts). Hooks: server/rules/classes.ts.
+// Fighting styles, Improved Critical, Battle Master maneuvers, Weapon Bond.
+import { ARMED, hasShield, maneuversOf, supDie, supLeft } from '../../../shared/classes/fighter.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
+import { hasFeature, weaponsOf } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
-import { statsOf } from '../../../shared/spells.ts';
-import type { Character, Token } from '../../../shared/types.ts';
-import { refuse, type Ctx, type Result } from '../../table.ts';
-import { spendUse } from '../classes.ts';
-import { heal, name, rollEv } from '../core.ts';
+import { acOf, mod, speedOf, statsOf, weaponInfo } from '../../../shared/spells.ts';
+import type { Ability, Attack, Character, Id, Token } from '../../../shared/types.ts';
+import { charOfToken, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
+import { offerReaction, spendUse, type AttackInfo, type AttackedInfo, type HitInfo, type RolledInfo, type RollInfo } from '../classes.ts';
+import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
+import { addCond, bodies, damage, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, stamp, walk } from '../core.ts';
 
-export function use(ctx: Ctx, c: Character, _me: Token, f: Feature): Result {
-  const who = name(c);
+/* ------------------------------------------------------------------ helpers */
+
+const TWO_HANDED = /greatsword|greataxe|maul|glaive|halberd|pike|lance|greatclub/i;
+const VERSATILE = /longsword|battleaxe|warhammer|quarterstaff|spear|trident/i;
+const NATURAL = /bite|claw|slam|tail|horn|tentacle|sting|gore|talon|fist|unarmed|hoof|tusk|beak|pseudopod|touch|spit|breath/i;
+const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'petrified'];
+
+const styleOf = (c: Character) => (hasFeature(c, 'fighting-style') ? c.sheet.choices?.['fighting-style'] : undefined);
+const weaponOf = (c: Character, attackName: string) => weaponsOf(c).find(w => w.name === attackName);
+const level = (c: Character) => statsOf(c).level;
+const die = (c: Character) => `1${supDie(level(c))}`;
+/** Maneuver save DC: 8 + proficiency + STR or DEX. */
+const dcOf = (c: Character) => 8 + statsOf(c).prof + Math.max(mod(c.sheet.abilities.str), mod(c.sheet.abilities.dex));
+const knows = (c: Character, id: string) => hasFeature(c, 'combat-superiority') && maneuversOf(c).includes(id) && supLeft(c) > 0;
+const spendDie = (c: Character) => void ((c.resources ??= {})['combat-superiority'] = (c.resources['combat-superiority'] || 0) + 1);
+/** A player at the table answers their own reactions; everyone else (AI, NPCs) decides at once. */
+const asks = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const canReact = (ctx: Ctx, c: Character) => !isOut(c) && !INCAP.some(x => has(c, x)) && !c.ask && ctx.state.combat?.economy[c.id]?.reaction !== false;
+const spendReaction = (ctx: Ctx, c: Character) => {
+  const eco = ctx.state.combat?.economy[c.id];
+  if (eco) eco.reaction = false;
+};
+const immune = (ctx: Ctx, c: Character, cond: string) => !!(c.libraryId && ctx.state.library[c.libraryId]?.condImmune?.includes(cond));
+/** A melee weapon reaching `ft` (a real one before the unarmed strike). */
+const meleeWeapon = (c: Character, ft = 0) => {
+  const ws = weaponsOf(c).filter(w => weaponInfo(w).reach > 0 && weaponInfo(w).reach >= ft);
+  return ws.find(w => !/unarmed/i.test(w.name)) || ws[0];
+};
+
+// the readied maneuver: resources `_arm:<id>` (one at a time)
+const armedOf = (c: Character) => ARMED.find(id => c.resources?.[`_arm:${id}`]);
+const unarm = (c: Character) => {
+  for (const k of Object.keys(c.resources || {})) if (k.startsWith('_arm:')) delete c.resources![k];
+};
+
+// marks a maneuver leaves on a creature: the condition (shown) + `_<cond>:<fighter id>` in its resources
+const mark = (x: Character, cond: string, by: Id) => {
+  (x.resources ??= {})[`_${cond}:${by}`] = 1;
+  addCond(x, cond);
+};
+const markers = (x: Character, cond: string) => Object.keys(x.resources || {}).filter(k => k.startsWith(`_${cond}:`)).map(k => k.slice(cond.length + 2));
+const markedBy = (x: Character, cond: string, by?: Id) => has(x, cond) && markers(x, cond).some(m => !by || m === by);
+const unmark = (x: Character, cond: string, by: Id) => {
+  if (x.resources) delete x.resources[`_${cond}:${by}`];
+  if (!markers(x, cond).length) dropConds(x, y => y === cond);
+};
+const unmarkIf = (x: Character, cond: string, by: Id) => {
+  if (x.resources?.[`_${cond}:${by}`] !== undefined) unmark(x, cond, by);
+};
+
+// the attack in progress (the hooks of one attack run one after another, synchronously)
+let cur: { att: Id; mv?: string; feint?: boolean; bonus?: string; fired?: boolean } | undefined;
+// an attack a feature makes itself (Riposte, Lunging, Commander's Strike): its die goes on the damage
+let pending: { att: Id; label: string } | undefined;
+
+function strike(ctx: Ctx, c: Character, me: Token, w: Attack, t: Token, label: string) {
+  pending = { att: c.id, label };
+  try {
+    return weaponAttack(ctx, c, me, w, t);
+  } finally {
+    pending = undefined;
+  }
+}
+
+function saveLine(ctx: Ctx, c: Character, t: Character, mv: string, ab: Ability) {
+  const sv = saveRoll(ctx, t, ab), dc = dcOf(c), ok = sv >= dc;
+  ctx.log('roll', msg('log.mvSave', { _mv: `maneuver.${mv}`, name: name(t), _ab: `ab.${ab}`, sv, dc, _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
+  return ok;
+}
+
+/** Moves a token up to `ft` straight away from `from`, square by square while there is room. */
+function shove(ctx: Ctx, t: Token, from: Token, ft: number) {
+  const s = ctx.state;
+  let dx = Math.sign(t.x - from.x);
+  const dy = Math.sign(t.y - from.y);
+  if (!dx && !dy) dx = 1;
+  let x = t.x, y = t.y, n = 0;
+  for (let i = 0; i < Math.floor(ft / ftPer(s)); i++) {
+    if (!freeAt(s, x + dx, y + dy, t.size, t.id)) break;
+    x += dx;
+    y += dy;
+    n++;
+  }
+  if (n) walk(ctx, t, x, y, false);
+  return n * ftPer(s);
+}
+
+/* --------------------------------------------------------------------- use */
+
+export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[]): Result {
+  const s = ctx.state, who = name(c);
+  const eco = s.combat?.economy[c.id];
   switch (f.id) {
     case 'second-wind': {
-      const r = rollEv(ctx, who, 'Second Wind', `1d10+${statsOf(c).level}`);
+      const r = rollEv(ctx, who, 'Second Wind', `1d10+${level(c)}`);
       heal(ctx, c, r.total, 'Second Wind');
       spendUse(c, f);
       return { data: { healed: r.total } };
     }
     case 'action-surge': {
-      const eco = ctx.state.combat?.economy[c.id];
       if (eco) eco.action = true;
       spendUse(c, f);
       ctx.log('act', msg('log.surges'), { who });
       return { data: { done: f.id } };
     }
+    case 'weapon-bond':
+      dropConds(c, x => x === 'disarmed');
+      ctx.log('act', msg('log.bond'), { who });
+      return { data: { done: f.id } };
+    case 'maneuvering-attack': {
+      const r = liveTarget(ctx, targets);
+      if (isRefusal(r)) return r;
+      if (r.c.id === c.id || hostile(c, r.c)) return refuse('err.allyOnly');
+      for (const x of Object.values(s.characters)) if (x.resources) delete x.resources[`_ally:${c.id}`];
+      if (armedOf(c) !== f.id) (r.c.resources ??= {})[`_ally:${c.id}`] = 1;
+      break; // readied (or put away) below
+    }
+    case 'evasive-footwork': {
+      const n = rollEv(ctx, who, 'Evasive Footwork', die(c)).total;
+      spendDie(c);
+      (c.resources ??= {})._evasive = n;
+      addCond(c, 'evasive');
+      ctx.log('act', msg('log.footwork', { n }), { who });
+      return { data: { ac: n } };
+    }
+    case 'feinting-attack': {
+      const r = liveTarget(ctx, targets);
+      if (isRefusal(r)) return r;
+      if (!hostile(c, r.c)) return refuse('err.enemyOnly');
+      spendDie(c);
+      mark(r.c, 'feinted', c.id);
+      ctx.log('act', msg('log.feints', { name: name(r.c) }), { who });
+      return { data: { feinted: name(r.c) } };
+    }
+    case 'rally': {
+      const r = liveTarget(ctx, targets);
+      if (isRefusal(r)) return r;
+      if (r.c.id === c.id || hostile(c, r.c)) return refuse('err.allyOnly');
+      const n = Math.max(0, rollEv(ctx, who, 'Rally', die(c)).total + mod(c.sheet.abilities.cha));
+      spendDie(c);
+      r.c.sheet.hp.temp = Math.max(r.c.sheet.hp.temp, n); // temporary hit points don't stack
+      ctx.log('act', msg('log.rally', { name: name(r.c), n }), { who });
+      return { data: { temp: n } };
+    }
+    case 'lunging-attack': {
+      const r = liveTarget(ctx, targets);
+      if (isRefusal(r)) return r;
+      const w = meleeWeapon(c);
+      if (!w) return refuse('err.noMeleeWeapon');
+      spendDie(c);
+      return strike(ctx, c, me, { ...w, range: `reach ${weaponInfo(w).reach + 5} ft` }, r.t, f.id);
+    }
+    case 'commanders-strike': {
+      const r = liveTarget(ctx, targets);
+      if (isRefusal(r)) return r;
+      if (r.c.id === c.id || hostile(c, r.c)) return refuse('err.allyOnly');
+      if (eco && !eco.action) return refuse('err.actionNeeded');
+      if (!canReact(ctx, r.c)) return refuse('err.reactionUsed');
+      // the ally's opening: the nearest enemy in reach of a melee weapon, else in range of a ranged one
+      const foes = bodies(s).filter(b => hostile(r.c, b.c) && !isOut(b.c)).sort((a, b) => gap(s, r.t, a.t) - gap(s, r.t, b.t));
+      let pick: { w: Attack; t: Token } | undefined;
+      for (const b of foes) {
+        const d = gap(s, r.t, b.t), ws = weaponsOf(r.c);
+        const w = ws.find(w => weaponInfo(w).reach >= d) || ws.find(w => !weaponInfo(w).reach && (weaponInfo(w).range?.[1] || 0) >= d);
+        if (w) {
+          pick = { w, t: b.t };
+          break;
+        }
+      }
+      if (!pick) return refuse('err.noOpening', { name: name(r.c) });
+      if (eco) eco.action = false;
+      spendDie(c);
+      spendReaction(ctx, r.c);
+      ctx.log('act', msg('log.commands', { name: name(r.c) }), { who });
+      return strike(ctx, r.c, r.t, pick.w, pick.t, f.id);
+    }
+    case 'riposte': {
+      const t = targets[0], tc = t && charOfToken(s, t.id);
+      if (!t || !tc || c.resources?._riposte !== stamp(s)) return refuse('err.noRiposte');
+      const w = meleeWeapon(c, gap(s, me, t));
+      if (!w) return refuse('err.noMeleeWeapon');
+      delete c.resources!._riposte;
+      spendDie(c);
+      ctx.log('act', msg('log.riposte', { name: name(tc) }), { who });
+      return strike(ctx, c, me, w, t, f.id);
+    }
+    case 'parry': {
+      const taken = c.resources?._parry || 0;
+      if (!taken || c.resources?._parryAt !== stamp(s)) return refuse('err.noParry');
+      delete c.resources!._parry;
+      const n = Math.min(taken, Math.max(0, rollEv(ctx, who, 'Parry', die(c)).total + mod(c.sheet.abilities.dex)));
+      spendDie(c);
+      ctx.log('act', msg('log.parry', { n }), { who });
+      heal(ctx, c, n, 'Parry'); // the player was asked after the hit landed: the parried part comes back
+      return { data: { parried: n } };
+    }
+  }
+  if (ARMED.includes(f.id)) {
+    const was = armedOf(c);
+    unarm(c);
+    if (was === f.id) {
+      ctx.log('act', msg('log.mvStow', { _mv: `maneuver.${f.id}` }), { who });
+      return { data: { ready: null } };
+    }
+    (c.resources ??= {})[`_arm:${f.id}`] = 1;
+    ctx.log('act', msg('log.mvReady', { _mv: `maneuver.${f.id}` }), { who });
+    return { data: { ready: f.id } };
   }
   return refuse('err.featPassive', { name: f.name });
+}
+
+/* ------------------------------------------------------------------- hooks */
+
+export function attack(x: AttackInfo) {
+  const { att, tgt, a, ctx } = x, s = ctx.state;
+  cur = { att: att.id };
+  const w = a.spell ? undefined : weaponOf(att, a.name);
+  if (!a.spell && hasFeature(att, 'improved-critical')) x.critOn = Math.min(x.critOn, 19);
+  // Archery: ranged weapons (not thrown melee weapons)
+  if (w && styleOf(att) === 'archery' && !weaponInfo(w).reach) x.bonus += '+2';
+  // the maneuver riding on this attack: a feature's own (Riposte...), else the readied one
+  if (pending?.att === att.id) cur.bonus = pending.label;
+  else if (!a.spell) cur.mv = armedOf(att);
+  if (markedBy(tgt, 'feinted', att.id)) {
+    x.adv(1, 'feint');
+    cur.feint = true;
+    unmark(tgt, 'feinted', att.id);
+  }
+  const other = has(tgt, 'distracted') ? markers(tgt, 'distracted').find(by => by !== att.id) : undefined;
+  if (other) {
+    x.adv(1, 'distracted');
+    unmark(tgt, 'distracted', other);
+  }
+  if (has(att, 'goaded') && markers(att, 'goaded').some(by => by !== tgt.id)) x.adv(-1, 'goaded');
+  if (markedBy(att, 'menaced')) x.adv(-1, 'menaced');
+  // Disarmed: fights with its fists until it picks the weapon up
+  if (has(att, 'disarmed') && !a.spell && !NATURAL.test(a.name)) {
+    a.dmg = String(Math.max(1, 1 + mod(att.sheet.abilities.str)));
+    a.type = 'bludgeoning';
+  }
+  // Protection: a fighter with a shield next to the target gives the attacker disadvantage (reaction).
+  // shortcut: used by itself for players too (the roll can't wait for an answer), add a toggle if it bothers anyone
+  for (const b of bodies(s)) {
+    if (b.c.id === att.id || b.c.id === tgt.id || styleOf(b.c) !== 'protection' || !hasShield(b.c)) continue;
+    if (hostile(b.c, tgt) || !hostile(b.c, att) || !canReact(ctx, b.c) || gap(s, b.t, x.ttok) > ftPer(s)) continue;
+    spendReaction(ctx, b.c);
+    x.adv(-1, 'protection');
+    ctx.log('act', msg('log.protects', { name: name(tgt) }), { who: name(b.c) });
+    break;
+  }
+}
+
+/** Precision Attack: a readied one adds the die when the roll would miss. */
+export function rolled(x: RolledInfo) {
+  const { att } = x;
+  if (cur?.att !== att.id || cur.mv !== 'precision-attack' || x.nat === 1 || x.nat >= x.critOn || x.total >= x.ac || !supLeft(att)) return;
+  const n = rollEv(x.ctx, name(att), 'Precision Attack', die(att)).total;
+  spendDie(att);
+  unarm(att);
+  cur.mv = undefined;
+  x.total += n;
+  x.ctx.log('roll', msg('log.precision', { n, total: x.total }), { who: name(att) });
+}
+
+export function hit(x: HitInfo) {
+  const { att, a } = x;
+  const w = a.spell ? undefined : weaponOf(att, a.name);
+  const st = styleOf(att);
+  if (w && a.melee && !/unarmed/i.test(w.name)) {
+    // Great Weapon Fighting: two-handed (or versatile without a shield) melee weapons reroll 1s and 2s
+    if (st === 'great-weapon' && (TWO_HANDED.test(w.name) || (VERSATILE.test(w.name) && !hasShield(att)))) x.reroll = Math.max(x.reroll, 2);
+    // Dueling: shortcut: no hand tracking, so any melee weapon that isn't two-handed or the off-hand one
+    if (st === 'dueling' && !TWO_HANDED.test(w.name) && w.hand !== 'off') x.extra('+2', 'dueling');
+  }
+  // Two-Weapon Fighting: the off-hand attack (equipment builds it without a positive modifier) gets it back
+  if (w && st === 'two-weapon' && w.hand === 'off') {
+    const ab = att.sheet.abilities;
+    const m = a.finesse ? Math.max(mod(ab.str), mod(ab.dex)) : mod(weaponInfo(w).reach ? ab.str : ab.dex);
+    if (m > 0) x.extra(`+${m}`, 'two-weapon');
+  }
+  if (cur?.att !== att.id) return;
+  if (cur.bonus) x.extra(`+${die(att)}`, cur.bonus); // Riposte, Lunging, Commander's Strike (die spent already)
+  if (cur.feint) x.extra(`+${die(att)}`, 'feinting-attack');
+  const mv = cur.mv;
+  if (!mv || mv === 'precision-attack' || !supLeft(att)) return;
+  if (mv === 'sweeping-attack') {
+    if (!a.melee || !sweepTarget(x)) return; // nobody to sweep: stays readied
+  } else x.extra(`+${die(att)}`, mv);
+  spendDie(att);
+  unarm(att);
+  cur.fired = true;
+}
+
+/** Sweeping Attack: another enemy next to the target and in the attacker's reach. */
+function sweepTarget(x: AttackInfo) {
+  const s = x.ctx.state, w = weaponOf(x.att, x.a.name);
+  const reach = (w && weaponInfo(w).reach) || ftPer(s);
+  return bodies(s).find(b => b.c.id !== x.tgt.id && b.c.id !== x.att.id && hostile(x.att, b.c) && !isOut(b.c) && gap(s, b.t, x.ttok) <= ftPer(s) && gap(s, x.atok, b.t) <= reach);
+}
+
+/** After the attack line: maneuver riders, Riposte and Parry. */
+export function attacked(x: AttackedInfo) {
+  const { att, tgt, ctx, out } = x, s = ctx.state;
+  const c = cur;
+  cur = undefined;
+  if (c?.att === att.id && c.fired && c.mv && !out.miss) rider(x, c.mv);
+  if (!x.a.melee || x.a.spell || att.id === tgt.id) return;
+  const { ttok, atok } = x;
+  // Riposte: a melee attack missed the fighter
+  if (out.miss && knows(tgt, 'riposte') && canReact(ctx, tgt) && !isOut(att)) {
+    const w = meleeWeapon(tgt, gap(s, ttok, atok));
+    if (!w) return;
+    (tgt.resources ??= {})._riposte = stamp(s);
+    if (asks(ctx, tgt)) return void offerReaction(ctx, tgt, 'riposte', att);
+    delete tgt.resources._riposte;
+    spendDie(tgt);
+    spendReaction(ctx, tgt);
+    ctx.log('act', msg('log.riposte', { name: name(att) }), { who: name(tgt) });
+    strike(ctx, tgt, ttok, w, atok, 'riposte');
+    return;
+  }
+  // Parry: a melee hit on the fighter
+  if (!out.miss && !out.held && out.damage > 0 && knows(tgt, 'parry') && canReact(ctx, tgt)) {
+    if (asks(ctx, tgt)) {
+      Object.assign((tgt.resources ??= {}), { _parry: out.damage, _parryAt: stamp(s) });
+      return void offerReaction(ctx, tgt, 'parry', att);
+    }
+    const n = Math.min(out.damage, Math.max(0, rollEv(ctx, name(tgt), 'Parry', die(tgt)).total + mod(tgt.sheet.abilities.dex)));
+    spendDie(tgt);
+    spendReaction(ctx, tgt);
+    out.damage -= n;
+    ctx.log('act', msg('log.parry', { n }), { who: name(tgt) });
+  }
+}
+
+/** What a maneuver does after its hit (its damage die is on the hit already). */
+function rider(x: AttackedInfo, mv: string) {
+  const { att, tgt, ctx, out } = x, s = ctx.state, ttok = x.ttok;
+  if (!out.held && out.damage >= tgt.sheet.hp.cur + tgt.sheet.hp.temp) return; // the hit drops it anyway
+  const big = ttok.size > 2; // Huge or larger
+  switch (mv) {
+    case 'trip-attack':
+      if (big || saveLine(ctx, att, tgt, mv, 'str') || immune(ctx, tgt, 'prone')) return;
+      addCond(tgt, 'prone');
+      ctx.log('act', msg('log.tripped', { name: name(tgt) }));
+      return;
+    case 'pushing-attack': {
+      if (big || saveLine(ctx, att, tgt, mv, 'str')) return;
+      const ft = shove(ctx, ttok, x.atok, 15);
+      if (ft) ctx.log('act', msg('log.pushed', { name: name(tgt), ft }));
+      return;
+    }
+    case 'disarming-attack':
+      if (saveLine(ctx, att, tgt, mv, 'str')) return;
+      if (hasFeature(tgt, 'weapon-bond')) return void ctx.log('act', msg('log.bondHolds', { name: name(tgt) }));
+      addCond(tgt, 'disarmed');
+      ctx.log('act', msg('log.disarmedNow', { name: name(tgt) }));
+      return;
+    case 'goading-attack':
+      if (saveLine(ctx, att, tgt, mv, 'wis')) return;
+      mark(tgt, 'goaded', att.id);
+      ctx.log('act', msg('log.isCond', { name: name(tgt), _cond: 'cond.goaded' }));
+      return;
+    case 'menacing-attack':
+      if (saveLine(ctx, att, tgt, mv, 'wis') || immune(ctx, tgt, 'frightened')) return;
+      mark(tgt, 'menaced', att.id);
+      ctx.log('act', msg('log.isCond', { name: name(tgt), _cond: 'cond.menaced' }));
+      return;
+    case 'distracting-strike':
+      mark(tgt, 'distracted', att.id);
+      ctx.log('act', msg('log.isCond', { name: name(tgt), _cond: 'cond.distracted' }));
+      return;
+    case 'sweeping-attack': {
+      const b = sweepTarget(x);
+      if (!b) return;
+      if (x.total < acOf(b.c)) return void ctx.log('roll', msg('log.sweepMiss', { name: name(b.c) }), { who: name(att) });
+      const n = rollEv(ctx, name(att), 'Sweeping Attack', die(att)).total;
+      ctx.log('roll', msg('log.sweep', { name: name(b.c), n }), { who: name(att) });
+      damage(ctx, b.c, n, { type: x.a.type || undefined });
+      return;
+    }
+    case 'maneuvering-attack': {
+      const ally = Object.values(s.characters).find(c => c.resources?.[`_ally:${att.id}`]);
+      const at = ally && tokenOfChar(s, ally.id);
+      if (!ally || !at) return;
+      delete ally.resources![`_ally:${att.id}`];
+      if (!canReact(ctx, ally)) return;
+      spendReaction(ctx, ally);
+      // shortcut: the ally steps straight away from the target (no square to pick), until a move prompt exists
+      const ft = shove(ctx, at, ttok, Math.floor(speedOf(ally) / 2));
+      ctx.log('act', msg('log.stepsAway', { name: name(ally), ft }));
+      return;
+    }
+  }
+}
+
+/** Menacing Attack = frightened: disadvantage on ability checks (on attacks: in `attack`). */
+export function roll(x: RollInfo) {
+  if (x.kind === 'check' && markedBy(x.c, 'menaced')) x.adv(-1, 'menaced');
+}
+
+export function turnStart(ctx: Ctx, c: Character) {
+  for (const x of Object.values(ctx.state.characters)) {
+    unmarkIf(x, 'distracted', c.id); // until the start of the fighter's next turn
+    for (const k of ['goaded', 'menaced']) if (x.resources?.[`_${k}:${c.id}`] === 1) x.resources[`_${k}:${c.id}`] = 2; // the fighter's next turn began
+  }
+  // Disarmed: picks the weapon up, which costs half its movement
+  if (has(c, 'disarmed')) {
+    dropConds(c, x => x === 'disarmed');
+    const eco = ctx.state.combat?.economy[c.id];
+    if (eco) eco.moved += Math.floor(speedOf(c) / 2);
+    ctx.log('act', msg('log.pickUp'), { who: name(c) });
+  }
+}
+
+export function turnEnd(ctx: Ctx, c: Character) {
+  for (const x of Object.values(ctx.state.characters)) {
+    for (const k of ['goaded', 'menaced']) if (x.resources?.[`_${k}:${c.id}`] === 2) unmark(x, k, c.id); // until the end of the fighter's next turn
+    unmarkIf(x, 'feinted', c.id); // only this turn
+  }
+  unarm(c);
+  dropConds(c, x => x === 'evasive');
+}
+
+/** A rest: maneuver marks and readied maneuvers are gone. */
+export function rest(_ctx: Ctx, c: Character) {
+  for (const k of Object.keys(c.resources || {})) if (/^_(arm|ally|goaded|menaced|distracted|feinted|riposte|parry|evasive)/.test(k)) delete c.resources![k];
 }

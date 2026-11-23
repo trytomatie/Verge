@@ -11,7 +11,7 @@ import { FEATURES, type Feature } from '../../shared/classes/index.ts';
 import { CLASS_IDS, type ClassId, type Recovery } from '../../shared/classes/types.ts';
 import { used } from '../../shared/hotbar.ts';
 import { newId, tokenOfChar, type Ctx, type Result } from '../table.ts';
-import type { AttackSpec } from './core.ts';
+import type { AttackSpec, Hit } from './core.ts';
 import * as barbarian from './classes/barbarian.ts';
 import * as bard from './classes/bard.ts';
 import * as cleric from './classes/cleric.ts';
@@ -53,6 +53,15 @@ export interface HitInfo extends AttackInfo {
   advantage: number; // +1, 0, -1 as rolled
   crit: boolean;
   extra(expr: string, label: string): void; // '+1d6', label: a key `extra.<label>` (shown in the log line)
+  reroll: number; // damage dice showing this or less are rerolled once (Great Weapon Fighting: 2)
+}
+
+/** An attack is decided and logged, its damage not applied yet: riders and reactions (Riposte, Parry,
+ *  maneuvers). `out` may be changed (less damage); `total` is the final attack roll. */
+export interface AttackedInfo extends RolledInfo {
+  hit: boolean;
+  crit: boolean;
+  out: Hit;
 }
 
 /** An attack roll was rolled, hit or miss not decided yet: a reaction to the number may change `total`
@@ -113,6 +122,7 @@ export interface ClassModule {
   attack?(x: AttackInfo): void;
   hit?(x: HitInfo): void;
   rolled?(x: RolledInfo): void;
+  attacked?(x: AttackedInfo): void;
   roll?(x: RollInfo): void;
   damaged?(x: DamageInfo): number;
   turnStart?(ctx: Ctx, c: Character): void;
@@ -135,6 +145,7 @@ export const hooks = {
   attack: (x: AttackInfo) => all().forEach(m => m.attack?.(x)),
   hit: (x: HitInfo) => all().forEach(m => m.hit?.(x)),
   rolled: (x: RolledInfo) => all().forEach(m => m.rolled?.(x)),
+  attacked: (x: AttackedInfo) => all().forEach(m => m.attacked?.(x)),
   roll: (x: RollInfo) => all().forEach(m => m.roll?.(x)),
   damaged: (x: DamageInfo) => all().reduce((n, m) => (m.damaged ? m.damaged({ ...x, amount: n }) : n), x.amount),
   turnStart: (ctx: Ctx, c: Character) => all().forEach(m => m.turnStart?.(ctx, c)),

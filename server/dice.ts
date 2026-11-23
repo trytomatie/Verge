@@ -13,8 +13,8 @@ export interface RollResult {
 const TERM = /([+-])?\s*(?:(\d*)d(\d+)|(\d+))/gi;
 
 /** Rolls "2d6+3", "d20 - 1", "1d8+1d6+2". `adv` > 0 = advantage, < 0 = disadvantage (first d20 only).
- *  `crit` doubles the number of dice (5e critical hit). Returns null for text that isn't dice. */
-export function roll(expr: string, rng: Rng = cryptoRng, opts: { adv?: number; crit?: boolean } = {}): RollResult | null {
+ *  `crit` doubles the number of dice (5e critical hit); `reroll` n rerolls each die showing n or less once (not the d20 of adv/dis). Returns null for text that isn't dice. */
+export function roll(expr: string, rng: Rng = cryptoRng, opts: { adv?: number; crit?: boolean; reroll?: number } = {}): RollResult | null {
   const clean = expr.replace(/\s+/g, '');
   if (!clean || !/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/i.test(clean)) return null;
   const dice: number[] = [];
@@ -40,7 +40,8 @@ export function roll(expr: string, rng: Rng = cryptoRng, opts: { adv?: number; c
         total += sign * kept;
         continue;
       }
-      const d = rng(sides);
+      let d = rng(sides);
+      if (opts.reroll && d <= opts.reroll && sides > opts.reroll) d = rng(sides); // Great Weapon Fighting: once, keep the new one
       dice.push(d);
       total += sign * d;
     }
