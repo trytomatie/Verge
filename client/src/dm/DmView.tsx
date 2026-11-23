@@ -24,6 +24,7 @@ import { DockTabs, npcDrag, ToolsBar } from './ToolsBar.tsx';
 import { DrawPalette } from '../draw/DrawPalette.tsx';
 import { useDrawTool } from '../draw/tool.ts';
 import { HandoutsPanel } from '../handouts/Handouts.tsx';
+import { RewardPanel } from '../rewards/Rewards.tsx';
 import type { Brush } from '../map/api.ts';
 import { SoundPicker } from '../sfx.tsx';
 import { AudioSettings } from '../audio/ui.tsx';
@@ -409,7 +410,7 @@ function placeNear(state: GameState, libraryId: Id) {
 }
 
 function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
-  const [tab, setTab] = useState<'npcs' | 'scenes' | 'party' | 'notes' | 'handouts' | 'ai' | 'settings' | 'campaigns' | 'trade'>('npcs');
+  const [tab, setTab] = useState<'npcs' | 'scenes' | 'party' | 'notes' | 'handouts' | 'rewards' | 'ai' | 'settings' | 'campaigns' | 'trade'>('npcs');
   const [notes, setNotes] = useState(state.notes || '');
   const pcs = Object.values(state.characters).filter(c => c.kind === 'pc');
   const [creating, setCreating] = useState(false); // character creation (create/Create.tsx)
@@ -417,7 +418,7 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
   return (
     <div className="win col" style={{ flex: 'none' }}>
       <div className="row wrap" style={{ gap: 0 }}>
-        {(['npcs', 'scenes', 'party', 'notes', 'handouts', 'ai', 'settings', 'campaigns', 'trade'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
+        {(['npcs', 'scenes', 'party', 'notes', 'handouts', 'rewards', 'ai', 'settings', 'campaigns', 'trade'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
       </div>
       {tab === 'npcs' && (
         <div className="col">
@@ -469,6 +470,7 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
       )}
       {tab === 'ai' && <ConnectAi state={state} />}
       {tab === 'handouts' && <HandoutsPanel state={state} />}
+      {tab === 'rewards' && <RewardPanel state={state} />}
       {tab === 'settings' && <SettingsPanel state={state} />}
       {tab === 'trade' && <DmTrade state={state} />}
       {tab === 'campaigns' && <Campaigns />}

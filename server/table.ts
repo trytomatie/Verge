@@ -8,6 +8,7 @@ import { rulesHandlers } from './rules/index.ts';
 import { sceneHandlers } from './scenes.ts';
 import { drawingHandlers } from './drawings.ts';
 import { handoutHandlers } from './handouts.ts';
+import { rewardHandlers } from './rewards.ts';
 import { journalHandlers, metNpc } from './journal.ts';
 import { libraryHandlers } from './library.ts';
 import { chatHandlers } from './chat.ts';
@@ -445,7 +446,7 @@ export interface TableOpts {
 export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
-  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
     return {

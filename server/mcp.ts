@@ -21,6 +21,7 @@ import type { Table } from './table.ts';
 import { libraryTools } from './library-mcp.ts';
 import { shopTools } from './shop-mcp.ts';
 import { handoutTools } from './handouts-mcp.ts';
+import { rewardTools } from './reward-mcp.ts';
 import { journalTools, questLines } from './journal-mcp.ts';
 import { lobbyTools, type CampaignApi } from './lobby-mcp.ts';
 import { partyTools } from './party-mcp.ts';
@@ -337,6 +338,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     ...libraryTools({ run, st }), // create_npc, ai_request_done
     ...shopTools({ run, st, findChar, pick }), // shop, list_shops, list_items, give_item, give_gold, loot_pile, equip
     ...handoutTools({ run, st, storeMap }), // handout
+    ...rewardTools({ run, st, findChar }), // reward
     ...journalTools({ run, st, pick }), // add_quest, update_quest, complete_objective, journal_entry, read_log
     ...lobbyTools({ run, st, campaigns }), // approve_player, deny_player, list/switch/create_campaign
     ...partyTools({ run, st, findChar, pick }), // create_pc, grant_level, encounter

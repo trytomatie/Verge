@@ -9,9 +9,11 @@ import { classTexts } from '../classes/index.ts';
 import { createDe } from './create.de.ts';
 import { magicDe } from './magic.de.ts';
 import { magicTexts } from '../magic/texts.ts';
+import { rewardDe } from './reward.de.ts';
 
 export const de: Record<string, string> = {
   ...createDe, // character creation, level-up, races, backgrounds
+  ...rewardDe, // Belohnungs-Fenster
   ...magicDe, // magische Gegenstände (Texte: shared/magic/text-*.ts)
   ...magicTexts.de,
   ...classTexts.de,

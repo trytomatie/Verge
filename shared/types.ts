@@ -249,6 +249,27 @@ export interface Handout {
   t: number;
 }
 
+/** One line of a reward: an item (name, n = count), a spell (name), gold (n gp), xp (n), levels (n) or a free text line. */
+export interface RewardLine {
+  kind: 'item' | 'spell' | 'gold' | 'xp' | 'level' | 'text';
+  name?: string;
+  n?: number;
+}
+
+/** A reward popup (server/rewards.ts): shown to the PCs in `to` (their players see it) and granted to each of
+ *  them when shown, or, with `choose`, the lines each of them picks. */
+export interface Reward {
+  id: Id;
+  title: string;
+  text?: string; // flavour text
+  lines: RewardLine[];
+  to: Id[]; // the PCs who get it (players see only their own PCs here)
+  party?: boolean; // made for the whole party: every player sees it
+  choose?: number; // each PC picks this many lines (granted on take); unset = everything granted at once
+  taken?: Record<Id, number[]>; // PC id -> picked line indexes
+  t: number;
+}
+
 /** The journal (server/journal.ts): quests, party notes, people & places, session recaps. view.ts filters it. */
 export interface Quest {
   id: Id;
@@ -417,6 +438,7 @@ export interface GameState {
   chat?: ChatLine[]; // the DM <-> AI DM chat (server/chat.ts), DM-only
   aiLink?: 'listening' | 'busy'; // runtime only: added to the DM's view by main.ts (unset = no AI connected)
   handouts?: Handout[]; // players get the ones shown to them (view.ts)
+  rewards?: Reward[]; // reward popups (server/rewards.ts); players get the ones meant for them (view.ts)
   journal?: Journal; // quests, party notes, people & places, recaps (server/journal.ts; filtered in view.ts)
   audio?: AudioState; // the music and ambience every client plays (server/audio.ts)
   logN: number;

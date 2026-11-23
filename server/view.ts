@@ -6,6 +6,7 @@ import type { GameState, Id, Sheet } from '../shared/types.ts';
 import type { Who } from './auth.ts';
 import { playerDrawings } from './drawings.ts';
 import { playerHandouts } from './handouts.ts';
+import { playerRewards } from './rewards.ts';
 import { journalFor } from './journal.ts';
 import { boxSeen, visionFor, visionMatters, visToString } from '../shared/vision.ts';
 
@@ -118,6 +119,7 @@ export function viewFor(s: GameState, who: Who): GameState {
     },
     notes: undefined,
     handouts: playerHandouts(s, who), // only the ones shown to this player
+    rewards: playerRewards(s, who), // only the ones for the party or this player's PCs
     journal: journalFor(s, who), // no hidden quests/entries, DM notes or others' private notes
     requests: undefined, // DM -> AI requests
     chat: undefined, // the DM <-> AI DM chat

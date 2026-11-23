@@ -1,0 +1,75 @@
+/* Reward popup (Rewards.tsx): the screen dims to a vignette, the window unfolds out of a white bloom flash,
+   gold light rays turn slowly behind it, a glint sweeps the frame, the icons pop in one by one and gold pixel
+   sparks fly out. Frames at 2x like the action bar. */
+.rw-back { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px;
+  background: radial-gradient(ellipse at center, rgba(20, 14, 6, .35) 0%, rgba(6, 4, 10, .78) 62%, rgba(2, 1, 4, .94) 100%);
+  animation: rw-dim .5s ease-out both; }
+@keyframes rw-dim { from { opacity: 0; backdrop-filter: blur(0); } to { opacity: 1; backdrop-filter: blur(1.5px) saturate(.7); } }
+.rw-stage { position: relative; display: grid; place-items: center; max-width: 100%; }
+.rw-rays { position: absolute; left: 50%; top: 50%; width: 760px; height: 760px; margin: -380px 0 0 -380px; pointer-events: none; mix-blend-mode: screen;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 214, 120, .26) 0deg 5deg, transparent 5deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, .55) 30%, transparent 62%); mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, .55) 30%, transparent 62%);
+  animation: rw-rays-in .9s .25s ease-out both, rw-turn 40s linear infinite; }
+@keyframes rw-rays-in { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: scale(1); } }
+@keyframes rw-turn { to { rotate: 360deg; } }
+
+.rw-win { --s: 2px; position: relative; width: min(500px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: hidden auto;
+  align-items: center; text-align: center; gap: 8px; padding: 10px 16px 12px;
+  filter: drop-shadow(0 0 18px rgba(242, 192, 88, .35)) drop-shadow(0 6px 0 rgba(0, 0, 0, .6));
+  animation: rw-in .7s cubic-bezier(.2, 1.3, .4, 1) both; }
+@keyframes rw-in {
+  0% { opacity: 0; transform: scale(1.25, .04); filter: brightness(5) blur(6px); }
+  35% { opacity: 1; transform: scale(1.04, 1.04); filter: brightness(2.4) blur(1px) drop-shadow(0 0 30px #fff3d0); }
+  100% { transform: none; filter: drop-shadow(0 0 18px rgba(242, 192, 88, .35)) drop-shadow(0 6px 0 rgba(0, 0, 0, .6)); }
+}
+/* the bloom flash and the glint over the frame */
+.rw-win::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, #fff8e0 0%, rgba(255, 220, 140, .6) 40%, transparent 75%); animation: rw-flash .8s ease-out both; }
+@keyframes rw-flash { from { opacity: 1; } to { opacity: 0; } }
+.rw-win::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 38%, rgba(255, 232, 160, .5) 50%, transparent 62%); transform: translateX(-130%); animation: toast-glint 1s .55s ease-out both; }
+
+.rw-kicker { display: flex; align-items: center; gap: 10px; width: 100%; justify-content: center; color: var(--gold-dim); font-size: 13px; letter-spacing: 3px; text-transform: uppercase; }
+.rw-kicker::before, .rw-kicker::after { content: ''; flex: 1 1 0; max-width: 120px; height: 2px; background: linear-gradient(90deg, transparent, var(--gold-dim)); }
+.rw-kicker::after { transform: scaleX(-1); }
+.rw-win .rw-title { font-size: 26px; line-height: 1.15; color: #ffe2a0; text-shadow: 0 0 10px rgba(242, 192, 88, .7), 0 2px 0 #3a2508; animation: rw-glow 2.6s 1s ease-in-out infinite; }
+@keyframes rw-glow { 50% { text-shadow: 0 0 16px rgba(255, 214, 120, .95), 0 2px 0 #3a2508; } }
+.rw-text { margin: 0; max-width: 42ch; color: var(--ink-dim); font-style: italic; line-height: 1.35; animation: rw-fade .5s .35s both; }
+.rw-choose { color: var(--gold); letter-spacing: 1px; animation: rw-fade .5s .4s both; }
+@keyframes rw-fade { from { opacity: 0; transform: translateY(4px); } }
+
+.rw-grid { --s: 1px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 6px 0 4px; }
+.rw-slot { opacity: 0; animation: rw-pop .45s cubic-bezier(.2, 1.8, .4, 1) both; }
+.rw-slot:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.rw-slot.on { animation: rw-pop .45s cubic-bezier(.2, 1.8, .4, 1) both, goldpulse 1.6s 1s ease-in-out infinite; }
+@keyframes rw-pop {
+  0% { opacity: 0; transform: scale(.2); filter: brightness(4); }
+  60% { opacity: 1; transform: scale(1.18); filter: brightness(1.8) drop-shadow(0 0 10px #ffd27a); }
+  100% { opacity: 1; transform: none; filter: drop-shadow(0 0 4px rgba(242, 192, 88, .45)); }
+}
+span.rw-slot { cursor: help; }
+.rw-lines { margin: 0; padding: 0; list-style: none; color: #fff3d0; animation: rw-fade .5s .7s both; }
+.rw-lines li::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 8px; background: var(--gold); transform: rotate(45deg); vertical-align: middle; box-shadow: 0 0 4px var(--gold); }
+.rw-buttons { justify-content: center; margin-top: 4px; animation: rw-fade .4s .8s both; }
+
+.rw-spark { position: absolute; left: 50%; top: 42%; width: 4px; height: 4px; background: var(--gold); box-shadow: 0 0 6px var(--gold); opacity: 0; pointer-events: none; animation: jr-spark 1.1s steps(7) both; }
+.rw-spark.s0 { --dx: -150px; --dy: -60px; animation-delay: .3s; }
+.rw-spark.s1 { --dx: 140px; --dy: -70px; animation-delay: .34s; background: #fff3d0; }
+.rw-spark.s2 { --dx: -90px; --dy: 80px; animation-delay: .38s; }
+.rw-spark.s3 { --dx: 110px; --dy: 90px; animation-delay: .42s; background: #fff3d0; }
+.rw-spark.s4 { --dx: -200px; --dy: 10px; animation-delay: .46s; }
+.rw-spark.s5 { --dx: 200px; --dy: -10px; animation-delay: .5s; }
+.rw-spark.s6 { --dx: -30px; --dy: -110px; animation-delay: .54s; background: #fff3d0; }
+.rw-spark.s7 { --dx: 40px; --dy: 120px; animation-delay: .58s; }
+
+/* a choice still waiting for this player's pick */
+.rw-pending { --s: 1px; position: fixed; right: 12px; top: 120px; z-index: 25; display: flex; align-items: center; gap: 8px; padding: 2px 10px; color: var(--gold); cursor: pointer; animation: goldpulse 2s ease-in-out infinite; }
+.rw-pending img { width: 24px; height: 24px; object-fit: contain; }
+
+/* the DM's composer */
+.rw-draft .chip { font-size: 14px; }
+.rw-row { gap: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rw-back, .rw-rays, .rw-win, .rw-win::before, .rw-win::after, .rw-title, .rw-text, .rw-choose, .rw-slot, .rw-slot.on, .rw-lines, .rw-buttons, .rw-pending { animation: none; }
+  .rw-slot { opacity: 1; }
+  .rw-win::before, .rw-win::after, .rw-spark { display: none; }
+}

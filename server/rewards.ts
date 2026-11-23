@@ -1,0 +1,129 @@
+// Reward popups: the DM (or the AI) shows PCs what they got ("You found: Flame Tongue", "Quest complete: 50 gp
+// and the Elder's Amulet"). The rewards are granted through the existing actions (giveItem, giveGold,
+// grantSpell, grantLevel) when the popup is shown; with `choose` each PC picks n of the lines and gets them
+// on rewardTake. Each PC in `to` gets every line (one shared item: send it to the PC who takes it).
+// Refusals people see are keyed; DM-only ones stay English (see HANDOFF, Languages).
+import { msg } from '../shared/i18n/index.ts';
+import { SPELLS, spellKey, title } from '../shared/spells.ts';
+import type { GameState, Id, Reward, RewardLine } from '../shared/types.ts';
+import type { Who } from './auth.ts';
+import { createHandlers } from './rules/create.ts';
+import { shopHandlers } from './shop.ts';
+import { controls, isDmSide, newId, refuse, type Ctx, type Handler } from './table.ts';
+
+const KEEP = 50; // older rewards drop off
+const MAX_LINES = 12;
+const KINDS = new Set<RewardLine['kind']>(['item', 'spell', 'gold', 'xp', 'level', 'text']);
+
+/** The lines cleaned: known kinds, names trimmed, counts clamped; a string names the first bad one. */
+function cleanLines(list: unknown): RewardLine[] | string {
+  if (!Array.isArray(list) || !list.length) return 'A reward needs at least one line';
+  if (list.length > MAX_LINES) return `At most ${MAX_LINES} reward lines`;
+  const out: RewardLine[] = [];
+  for (const raw of list as Partial<RewardLine>[]) {
+    const kind = raw?.kind;
+    if (!kind || !KINDS.has(kind)) return `Unknown reward kind: ${String(kind)}`;
+    const name = String(raw.name ?? '').trim().slice(0, 120);
+    const n = Number(raw.n ?? 1);
+    if (kind === 'item' || kind === 'text' || kind === 'spell') {
+      if (!name) return `A ${kind} line needs a name`;
+      if (kind === 'spell' && !SPELLS[spellKey(name)]) return `No such spell: ${name}`;
+      if (kind === 'item' && !(Number.isInteger(n) && n >= 1 && n <= 999)) return `Bad count for ${name}`;
+      out.push(kind === 'item' ? { kind, name, n } : { kind, name: kind === 'spell' ? title(spellKey(name)) : name });
+    } else {
+      const max = kind === 'level' ? 19 : 1e6;
+      if (!(n > 0 && n <= max)) return `Bad amount for ${kind}`;
+      out.push({ kind, n: kind === 'gold' ? Math.round(n * 100) / 100 : Math.round(n) });
+    }
+  }
+  return out;
+}
+
+/** Grants one line to a PC through the existing actions, with the DM's authority (the DM made the reward, a
+ *  player only takes a pick of it); a string refuses (the whole action rolls back). */
+function grant(playerCtx: Ctx, char: Id, l: RewardLine): string | undefined {
+  const ctx: Ctx = { ...playerCtx, actor: { role: 'dm' } };
+  const c = ctx.state.characters[char];
+  let r: ReturnType<Handler> = undefined;
+  if (l.kind === 'item') r = shopHandlers.giveItem(ctx, { to: char, item: l.name, qty: l.n });
+  else if (l.kind === 'gold') r = shopHandlers.giveGold(ctx, { to: char, amount: l.n });
+  else if (l.kind === 'level') r = c.sheet.classId ? createHandlers.grantLevel(ctx, { char, n: l.n }) : undefined; // classless sheets: shown only
+  else if (l.kind === 'spell') r = createHandlers.grantSpell(ctx, { char, spell: l.name });
+  else if (l.kind === 'xp') ctx.log('act', msg('log.rewardXp', { name: c.sheet.name, n: l.n! })); // shortcut: Verge levels by milestone and keeps no XP total; XP is shown and logged only
+  return typeof r === 'string' ? r : undefined;
+}
+
+export const rewardHandlers: Record<string, Handler> = {
+  /** A reward popup: {title, text?, lines, to?: PC ids (unset = the party), choose?}. Without choose every
+   *  line is granted to every PC in `to` at once. */
+  reward(ctx, a: { title?: string; text?: string; lines?: unknown; to?: unknown; choose?: number }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM gives rewards';
+    const s = ctx.state;
+    const lines = cleanLines(a.lines);
+    if (typeof lines === 'string') return lines;
+    const party = a.to === undefined || a.to === null || (Array.isArray(a.to) && !a.to.length);
+    const to = party ? Object.values(s.characters).filter(c => c.kind === 'pc').map(c => c.id) : Array.isArray(a.to) ? [...new Set(a.to.map(String))] : null;
+    if (!to) return 'to is a list of PC ids';
+    const bad = to.find(id => s.characters[id]?.kind !== 'pc');
+    if (bad !== undefined) return `No such PC: ${bad}`;
+    if (!to.length) return 'There are no PCs to reward';
+    let choose: number | undefined;
+    if (a.choose !== undefined && a.choose !== null) {
+      choose = Math.round(Number(a.choose));
+      const pickable = lines.filter(l => l.kind !== 'text').length;
+      if (!(choose >= 1 && choose < pickable)) return `choose picks fewer than the ${pickable} pickable lines (items, spells, gold, xp, levels)`;
+    }
+    const rw: Reward = { id: newId('rw'), title: String(a.title || '').trim().slice(0, 80) || 'Reward', lines, to, t: Date.now() };
+    const text = String(a.text ?? '').trim().slice(0, 1000);
+    if (text) rw.text = text;
+    if (party) rw.party = true;
+    if (choose) rw.choose = choose;
+    const names = to.map(id => s.characters[id].sheet.name).join(', ');
+    ctx.log('act', msg(choose ? 'log.rewardChoose' : 'log.reward', { names, title: rw.title, n: choose || 0 }));
+    if (!choose) for (const id of to) for (const l of lines) {
+      const r = grant(ctx, id, l);
+      if (r) return r;
+    }
+    (s.rewards ??= []).push(rw);
+    if (s.rewards.length > KEEP) s.rewards.splice(0, s.rewards.length - KEEP);
+    return { data: { id: rw.id } };
+  },
+
+  /** A PC takes its pick of a choice reward: {id, char, picks: line indexes}. Its player, or the DM/AI. */
+  rewardTake(ctx, a: { id: Id; char: Id; picks?: unknown }) {
+    const s = ctx.state, rw = s.rewards?.find(x => x.id === a.id);
+    if (!rw || !rw.choose) return refuse('err.rw.none');
+    const c = s.characters[a.char];
+    if (!c || !rw.to.includes(c.id)) return refuse('err.rw.notYours');
+    if (!controls(ctx, c.id)) return refuse('err.notYourChar');
+    if (rw.taken?.[c.id]) return refuse('err.rw.taken');
+    const picks = Array.isArray(a.picks) ? [...new Set(a.picks.map(Number))] : [];
+    if (picks.length !== rw.choose || picks.some(i => !rw.lines[i] || rw.lines[i].kind === 'text')) return refuse('err.rw.pick', { n: rw.choose });
+    (rw.taken ??= {})[c.id] = picks;
+    ctx.log('act', msg('log.rewardTake', { name: c.sheet.name, title: rw.title }));
+    for (const i of picks) {
+      const r = grant(ctx, c.id, rw.lines[i]);
+      if (r) return r;
+    }
+  },
+
+  rewardRemove(ctx, a: { id: Id }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM removes rewards';
+    const s = ctx.state;
+    if (!s.rewards?.some(x => x.id === a.id)) return 'No such reward';
+    s.rewards = s.rewards.filter(x => x.id !== a.id);
+  },
+};
+
+/** The rewards a player may see: made for the party or for a PC they play; other PCs' names and picks left out. */
+export function playerRewards(s: GameState, who: Who): Reward[] | undefined {
+  if (!s.rewards || who.role !== 'player') return undefined;
+  const mine = (id: Id) => s.characters[id]?.player === who.id;
+  return s.rewards
+    .filter(r => r.party || r.to.some(mine))
+    .map(r => {
+      const to = r.to.filter(mine);
+      const taken = r.taken && Object.fromEntries(Object.entries(r.taken).filter(([id]) => mine(id)));
+      return { ...r, to, taken };
+    });
+}

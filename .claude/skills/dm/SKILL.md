@@ -81,6 +81,19 @@ Automate every chore; never ask players to roll initiative or change HP.
 - Levels: `grant_level char=<PC>` (players pick on their screen; PCs you play level with sensible picks).
   A new PC for the party: `create_pc cls=<class>` (a suggested starter build).
 
+## Loot and rewards
+
+Use `reward` for everything the party earns: it pops a reward window on the players' screens and grants
+it at once (items into the bag, spells learned, gold, level-ups); don't use `give_item`/`give_gold` for loot.
+
+- A find: `reward title="You found" to=["Wen"] items=["Flame Tongue Longsword"]`.
+- A quest: `reward title="Quest complete: The Elder's Plea" text="<one line of thanks>" gold=50 xp=300
+  items=["Elder's Amulet"] lines=["The village owes you"]` (default `to` = the whole party; each PC gets
+  every line, so give a unique item to the one PC who takes it).
+- New magic: `spells=["Misty Step"]`; a level: `levels=1` (players then level up on their screen).
+- A choice: `choose=1` with 2-4 items; players pick in the window. For an unclaimed PC you play, pick at
+  once with `reward take=<id> pc=<name> pick=["Shield"]` (the id is in the result).
+
 ## Conversations (BG3-style)
 
 `talk`: `npc`, `line`, 2-4 `options` in the PC's voice, short and different in tone (friendly, sly,

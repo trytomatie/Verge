@@ -322,6 +322,17 @@ other PCs and runs the table).
   Show/Remove; pictures uploaded through `/api/maps`, `/c/...` only), players get those shown to them without
   `to`; MCP `handout` (`server/handouts-mcp.ts`); UI `client/src/handouts/Handouts.tsx` (popup = newest shown
   since localStorage `verge.handoutsSeen`).
+- **Rewards** (`server/rewards.ts`, `server/reward-mcp.ts`, `client/src/rewards/`): `GameState.rewards` (last
+  50, `Reward`: title, text, `lines` of kind item/spell/gold/xp/level/text, `to` = PC ids, `party`, `choose`,
+  `taken` per PC). Action `reward` (DM side) grants every line to every PC in `to` at once through the existing
+  handlers run with DM authority (`giveItem`, `giveGold`, `grantLevel`, `grantSpell`); with
+  `choose` each PC's `rewardTake {id, char, picks}` (its player or the DM/AI) grants its picks; `rewardRemove`.
+  XP is only logged (shortcut: no XP total, Verge levels by milestone). `playerRewards` (view.ts): party rewards
+  and those for the player's own PCs, `to`/`taken` cut to their PCs. MCP `reward` (items "x2", spells, gold,
+  xp, levels, lines, choose; `take`+`pc`+`pick` for PCs the AI plays). Client: `RewardWindow` (bloom flash,
+  rays, glint, icons popping in, sparks; item/spell tooltips from itemui/create tips), newest unseen pops up
+  (localStorage `verge.rewardsSeen`), `PendingReward` button for an untaken choice, DM `RewardPanel` tab
+  (datalist pickers). Texts `shared/i18n/reward.{en,de}.ts`. Tests: `tests/rewards.test.ts`, `tests/e2e/rewards.spec.ts`.
 - **Journal** (`server/journal.ts`, `server/journal-mcp.ts`, `client/src/journal/`): `GameState.journal`
   {quests, notes, entries, suggest, met}. Actions questAdd/questUpdate/questObjective/questReveal/questRemove
   (DM side; `Quest.changed` bumps on what players notice and drives the client's "Journal updated" toast),

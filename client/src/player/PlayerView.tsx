@@ -16,6 +16,7 @@ import { PlayerJournal } from '../journal/Journal.tsx';
 import { DrawPalette } from '../draw/DrawPalette.tsx';
 import { useDrawTool } from '../draw/tool.ts';
 import { HandoutList, HandoutWindow, useHandoutPopup } from '../handouts/Handouts.tsx';
+import { PendingReward, RewardWindow, useRewardPopup } from '../rewards/Rewards.tsx';
 import { RollInit } from './RollInit.tsx';
 import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
@@ -44,6 +45,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const closeDraw = () => (setDrawOpen(false), ds.setTool(null));
   const ho = useHandoutPopup(state); // a handout the DM just showed pops up
   const [handoutsOpen, setHandoutsOpen] = useState(false);
+  const rw = useRewardPopup(state); // a reward the DM or the AI just granted pops up
   const afterUse: NonNullable<Parameters<typeof useAim>[2]> = (e, res) => {
     // Talk: the engine noted who we address; now let the player say it
     const d = res.data as { talkTo?: Id; name?: string } | undefined;
@@ -145,6 +147,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
 
       {handoutsOpen && <HandoutList state={state} onOpen={id => ho.open(id)} onClose={() => setHandoutsOpen(false)} />}
       {ho.handout && <HandoutWindow h={ho.handout} onClose={() => ho.open(null)} />}
+      {rw.reward ? <RewardWindow r={rw.reward} state={state} onClose={() => rw.open(null)} /> : <PendingReward pending={rw.pending} onOpen={rw.open} />}
       {state.talk && <TalkPanel state={state} mine={mine} />}
       {talkTo && <TalkPopup state={state} to={talkTo} onClose={() => setTalkTo(null)} />}
       <RollInit state={state} charId={mine.id} />
