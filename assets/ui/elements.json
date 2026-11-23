@@ -2509,6 +2509,54 @@
    "w": 39,
    "h": 39
   },
+  "icon_item_walloping_ammunition": {
+   "w": 37,
+   "h": 36
+  },
+  "icon_item_veterans_cane": {
+   "w": 35,
+   "h": 39
+  },
+  "icon_item_armor_1": {
+   "w": 37,
+   "h": 35
+  },
+  "icon_item_armor_2": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_item_armor_3": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_shield_1": {
+   "w": 29,
+   "h": 37
+  },
+  "icon_item_shield_2": {
+   "w": 33,
+   "h": 37
+  },
+  "icon_item_shield_3": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_adamantine_armor": {
+   "w": 37,
+   "h": 35
+  },
+  "icon_item_mithral_armor": {
+   "w": 38,
+   "h": 35
+  },
+  "icon_item_armor_of_invulnerability": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_armor_of_resistance": {
+   "w": 37,
+   "h": 35
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
