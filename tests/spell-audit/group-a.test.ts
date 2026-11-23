@@ -657,7 +657,30 @@ test('Command: WIS save or commanded', () => {
   assert.ok(ch(k.char).conditions.includes('commanded'));
 });
 
-test.todo('command: the condition does nothing; the creature should obey (flee, drop, grovel = prone, halt) on its next turn');
+test('command: the target obeys the word on its next turn (halt, grovel, drop, flee, approach), engine-played or not', () => {
+  const run = (word: string) => {
+    const t = setup({ cls: 'Cleric 1', spells: ['Command'] });
+    const k = t.place(6, 1);
+    t.fight(1, 19, 10); // Zib, the kobold, Wen
+    t.q.push(2);
+    t.cast('command', { targets: [k.token], item: word });
+    t.table.act(DM, { type: 'nextTurn' }); // the kobold's turn
+    return { ...t, k, tok: t.table.state.scenes.s1.tokens[k.token], eco: t.table.state.combat!.economy[k.char] };
+  };
+  const halt = run('halt');
+  assert.deepEqual([halt.tok.x, halt.tok.y, halt.eco.action], [6, 1, false]);
+  halt.table.act(DM, { type: 'monsterTurn' }); // the engine plays the rest: nothing left to do
+  assert.deepEqual([halt.tok.x, halt.tok.y, halt.ch('zib').sheet.hp.cur], [6, 1, 20]);
+  const grovel = run('grovel');
+  assert.ok(grovel.ch(grovel.k.char).conditions.includes('prone'));
+  const drop = run('drop');
+  assert.ok(drop.ch(drop.k.char).conditions.includes('disarmed'));
+  const flee = run('flee');
+  assert.ok(flee.tok.x >= 8, `fled to ${flee.tok.x},${flee.tok.y}`);
+  const come = run('approach');
+  assert.deepEqual([come.tok.x, come.tok.y], [3, 1]);
+  assert.equal(come.eco.action, false);
+});
 
 test('Compelled Duel: a bonus action, WIS save or compelled, concentration', () => {
   const { place, cast, ch, q, table } = setup({ cls: 'Paladin 2', level: 2, spells: ['Compelled Duel'] });
@@ -698,7 +721,16 @@ test('Dissonant Whispers: WIS save, 3d6 psychic, half on a save', () => {
   assert.equal(ch(a.char).sheet.hp.cur, 7);
 });
 
-test.todo('dissonant whispers: on a failed save the target should use its reaction to move away from the caster');
+test('dissonant whispers: a failed save spends the target\'s reaction running from the caster, as far as its speed goes', () => {
+  const { place, cast, q, table, fight } = setup({ cls: 'Bard 1', spells: ['Dissonant Whispers'] });
+  const a = place(4, 3);
+  fight(1, 19, 10);
+  q.push(3, 3, 3, 2);
+  cast('dissonant whispers', { targets: [a.token] });
+  const t = table.state.scenes.s1.tokens[a.token];
+  assert.ok(Math.max(t.x - 2, t.y - 1) >= 6, `ran to ${t.x},${t.y}`); // 30 ft away from Zib's square
+  assert.equal(table.state.combat!.economy[a.char].reaction, false);
+});
 
 test('Divine Favor: +1d4 on weapon hits while it lasts, not just the first', () => {
   const { place, cast, ch, q, use, rolls } = setup({ cls: 'Paladin 2', level: 2, spells: ['Divine Favor'], attacks: [{ name: 'Longsword', bonus: 5, damage: '1d8+3 slashing' }] });

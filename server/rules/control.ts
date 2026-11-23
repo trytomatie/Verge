@@ -2,15 +2,20 @@
 // (Melf's Acid Arrow's later burn, Phantasmal Force's turn damage, Heat Metal's drop-or-suffer), who a spell can
 // touch at all (willing creatures, humanoids, INT, Sleep's immunities), what a target leaves behind when a spell
 // lets it go (Calm Emotions' suppressed charms come back, sides it changed come back).
-import type { Character, Id, SpellEffect } from '../../shared/types.ts';
-import { SPELLS, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
+import type { Character, Id, SpellEffect, Token } from '../../shared/types.ts';
+import { SPELLS, avgHit, speedOf, spellDice, statsOf, title, weaponInfo, type SpellDef } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { weaponsOf } from '../../shared/hotbar.ts';
-import { type Ctx } from '../table.ts';
+import { reachable } from '../../shared/collision.ts';
+import { perSquare } from '../../shared/grid.ts';
+import { boxesSee } from '../../shared/vision.ts';
+import { charOfToken, refuse, scene, tokenOf, tokenOfChar, type Ctx } from '../table.ts';
 import { hooks } from './classes.ts';
-import { addCond, has, hostile, name, rollEv, saveRoll, settle, spellHooks, stamp } from './core.ts';
-import { condHeld } from './spells.ts';
-import { typeOf } from './spell-conds.ts';
+import { addCond, bodies, freeAt, ftPer, gap, has, hostile, isOut, name, rollEv, saveRoll, settle, spellHooks, stamp } from './core.ts';
+import { condHeld, endEffect, freeTarget } from './spells.ts';
+import { heldBy, typeOf } from './spell-conds.ts';
+import { provokingWalk } from './opportunity.ts';
+import { weaponAttack } from './combat.ts';
 
 const spKey = (key: string) => `sp.${key}`;
 
@@ -121,6 +126,17 @@ export function heatAfter(ctx: Ctx, c: Character, tc: Character) {
 /** After a cast made its effect: what the picked option does (Calm Emotions: charms suppressed or hostility gone). */
 export function afterCast(ctx: Ctx, c: Character, e: SpellEffect) {
   const s = ctx.state;
+  if (SPELLS[e.spell]?.control === 'dominate') {
+    // Dominate: it joins the caster's side and obeys it (its player, or the AI / the engine for an NPC caster)
+    for (const id of e.targets) {
+      const x = s.characters[id];
+      if (!x || x.id === c.id) continue;
+      (e.sides ??= {})[id] = x.side;
+      x.side = c.side;
+      x.owner = c.id;
+      ctx.log('act', msg('log.dominated', { name: name(x), owner: name(c) }));
+    }
+  }
   if (e.spell === 'calm emotions') {
     for (const id of e.targets) {
       const x = s.characters[id];
@@ -132,6 +148,158 @@ export function afterCast(ctx: Ctx, c: Character, e: SpellEffect) {
         ctx.log('act', msg('log.indifferent', { name: name(x) }));
       } else x.conditions = x.conditions.filter(k => k !== 'charmed' && k !== 'frightened'); // suppressed while it lasts
     }
+  }
+}
+
+/* ------------------------------------------------------------------ taking over a turn */
+
+/** The creature's turn is over (Command, Confusion): no action, bonus action or movement left. */
+function spendTurn(ctx: Ctx, c: Character) {
+  const eco = ctx.state.combat?.economy[c.id];
+  if (eco) Object.assign(eco, { action: false, bonus: false, moved: 1e4, attacks: 0, hasteAction: false });
+}
+
+/** Squares the token can walk to with `ft` feet of movement (and stand on), with their paths. */
+function walkable(ctx: Ctx, t: Token, ft: number) {
+  const s = ctx.state, k = perSquare(scene(s).grid);
+  return reachable(scene(s), t, t.size, Math.max(0, ft)).filter(p => (k === 1 || ((p.x - t.x) % k === 0 && (p.y - t.y) % k === 0)) && (p.x === t.x && p.y === t.y || freeAt(s, p.x, p.y, t.size, t.id))).map(p => ({ ...p, size: t.size }));
+}
+const moveLeft = (ctx: Ctx, c: Character) => speedOf(c) - (ctx.state.combat?.economy[c.id]?.moved || 0);
+const walkPath = (ctx: Ctx, t: Token, p: { x: number; y: number; path: () => [number, number][] }, count = true) =>
+  p.x === t.x && p.y === t.y ? undefined : provokingWalk(ctx, t, p.path(), { count });
+
+/** Runs as far from `from` as `ft` feet of movement get it (Command: flee, Eyebite: panicked, Dissonant Whispers). */
+function runFrom(ctx: Ctx, t: Token, from: Token, ft: number, count = true) {
+  const list = walkable(ctx, t, ft);
+  if (!list.length) return;
+  const best = list.reduce((a, b) => (gap(ctx.state, b, from) > gap(ctx.state, a, from) || (gap(ctx.state, b, from) === gap(ctx.state, a, from) && b.ft < a.ft) ? b : a));
+  walkPath(ctx, t, best, count);
+}
+
+/** The best melee weapon it has, and a creature other than itself in reach (the caster's pick first). */
+function meleeVictim(ctx: Ctx, c: Character, t: Token, pick?: (b: { t: Token; c: Character }) => number) {
+  const s = ctx.state;
+  const w = weaponsOf(c).filter(a => weaponInfo(a).reach > 0).sort((a, b) => avgHit(b.damage) - avgHit(a.damage))[0];
+  if (!w) return;
+  const reach = weaponInfo(w).reach;
+  const near = bodies(s).filter(b => b.c.id !== c.id && !isOut(b.c) && !has(b.c, 'banished') && gap(s, t, b.t) <= reach);
+  if (!near.length) return;
+  const b = pick ? near.slice().sort((x, y) => pick(x) - pick(y))[0] : near.length === 1 ? near[0] : near[rollEv(ctx, name(c), 'Confusion (target)', `1d${near.length}`).total - 1];
+  return { w, b };
+}
+
+/** The start of a creature's turn in a fight: spells that decide what it does (Command, Confusion, Crown of
+ *  Madness, Eyebite's panic). Players and monsters alike: the engine plays the forced part, the rest of the
+ *  turn is theirs. */
+export function controlTurnStart(ctx: Ctx, c: Character) {
+  const s = ctx.state, eco = s.combat?.economy[c.id], t = tokenOfChar(s, c.id);
+  if (!eco || !t || isOut(c) || ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'petrified'].some(k => has(c, k))) return;
+  // Command: the word it obeys
+  const cmd = has(c, 'commanded') ? heldBy(s, c, 'command') : undefined;
+  if (cmd) {
+    const word = cmd.e.picks?.[c.id] ?? cmd.e.pick ?? 'halt', from = tokenOfChar(s, cmd.x.id);
+    const target = name(cmd.x);
+    if (word === 'approach' && from) {
+      const list = walkable(ctx, t, moveLeft(ctx, c));
+      const best = list.length ? list.reduce((a, b) => (gap(s, b, from) < gap(s, a, from) || (gap(s, b, from) === gap(s, a, from) && b.ft < a.ft) ? b : a)) : undefined;
+      if (best) walkPath(ctx, t, best);
+    } else if (word === 'flee' && from) runFrom(ctx, t, from, moveLeft(ctx, c) + speedOf(c)); // the fastest way: it Dashes
+    else if (word === 'drop') addCond(c, 'disarmed', ctx);
+    else if (word === 'grovel') addCond(c, 'prone', ctx);
+    ctx.log('act', msg(`log.cmd.${word}`, { name: name(c), target }));
+    spendTurn(ctx, c);
+    return;
+  }
+  // Confusion: a d10 says what it does this turn (no reactions while confused)
+  if (has(c, 'confused')) {
+    eco.reaction = false;
+    const d = rollEv(ctx, name(c), 'Confusion', '1d10').total;
+    if (d === 1) {
+      const dirs = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+      const [dx, dy] = dirs[rollEv(ctx, name(c), 'Confusion (direction)', '1d8').total - 1];
+      const n = Math.floor(moveLeft(ctx, c) / ftPer(s));
+      let to: [number, number] = [t.x, t.y];
+      for (let i = 1; i <= n; i++) {
+        const q: [number, number] = [t.x + dx * i, t.y + dy * i];
+        if (!freeAt(s, q[0], q[1], t.size, t.id)) break;
+        to = q;
+      }
+      if (to[0] !== t.x || to[1] !== t.y) provokingWalk(ctx, t, [[t.x, t.y], to], { count: true });
+      ctx.log('act', msg('log.conf.wander', { name: name(c) }));
+      spendTurn(ctx, c);
+    } else if (d <= 6) {
+      ctx.log('act', msg('log.conf.idle', { name: name(c) }));
+      spendTurn(ctx, c);
+    } else if (d <= 8) {
+      const v = meleeVictim(ctx, c, t);
+      if (v) {
+        ctx.log('act', msg('log.conf.lash', { name: name(c), target: name(v.b.c) }));
+        weaponAttack(ctx, c, t, v.w, v.b.t);
+      } else ctx.log('act', msg('log.conf.flail', { name: name(c) }));
+      spendTurn(ctx, c);
+    } else ctx.log('act', msg('log.conf.free', { name: name(c) }));
+    return;
+  }
+  // Crown of Madness: before moving, a melee attack on the creature the caster picked (else on one of the caster's foes)
+  const crown = has(c, 'charmed') ? heldBy(s, c, 'crown of madness') : undefined;
+  if (crown && eco.action) {
+    const pick = crown.e.on ? tokenOf(s, crown.e.on) : undefined;
+    const v = meleeVictim(ctx, c, t, b => (b.t.id === pick?.id ? 0 : b.c.id === crown.x.id ? 3 : hostile(crown.x, b.c) ? 1 : 2));
+    if (v) {
+      ctx.log('act', msg('log.crownAttack', { name: name(c), target: name(v.b.c), _sp: spKey('crown of madness') }));
+      weaponAttack(ctx, c, t, v.w, v.b.t);
+      eco.action = false;
+    }
+  }
+  // Eyebite, panicked: it Dashes away from the caster; 60 ft away and out of its sight, the panic ends
+  for (const x of Object.values(s.characters)) {
+    const e = x.effects?.find(y => y.spell === 'eyebite' && y.targets.includes(c.id) && (y.picks?.[c.id] ?? y.pick) === 'panicked');
+    const from = e && tokenOfChar(s, x.id);
+    if (!e || !from || !has(c, 'frightened')) continue;
+    if (gap(s, t, from) >= 60 && !boxesSee(scene(s), from, t)) {
+      freeTarget(ctx, x, e, c.id);
+      continue;
+    }
+    runFrom(ctx, t, from, moveLeft(ctx, c) + speedOf(c));
+    eco.action = false;
+    ctx.log('act', msg('log.panicked', { name: name(c) }));
+  }
+}
+
+/** The end of a creature's turn: Eyebite's sickened save; Crown of Madness ends when its caster didn't keep it. */
+export function controlTurnEnd(ctx: Ctx, c: Character) {
+  const s = ctx.state, now = stamp(s);
+  for (const e of [...(c.effects || [])]) if (SPELLS[e.spell]?.keep && e.set !== now && e.kept !== now) endEffect(ctx, c, e);
+  for (const x of Object.values(s.characters)) {
+    for (const e of [...(x.effects || [])]) {
+      if (e.spell !== 'eyebite' || !e.targets.includes(c.id) || (e.picks?.[c.id] ?? e.pick) !== 'sickened') continue;
+      const dc = e.dc ?? statsOf(x).spellDc, sv = saveRoll(ctx, c, 'wis', ['sickened'], dc);
+      ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey('eyebite'), sv, dc, _ab: 'ab.wis', _res: sv >= dc ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
+      if (sv >= dc) freeTarget(ctx, x, e, c.id);
+    }
+  }
+}
+
+/** Crown of Madness' action to keep it going: no slot, and the caster may name its victim (`targets[0]`). */
+export function keepUp(ctx: Ctx, c: Character, key: string, targets: Token[]) {
+  const e = c.effects?.find(y => y.spell === key);
+  if (!e) return refuse('err.pickTarget');
+  e.kept = stamp(ctx.state);
+  if (targets[0]) e.on = targets[0].id;
+  ctx.log('act', msg('log.spCasts', { _sp: spKey(key), _up: '' }), { who: name(c) });
+  return { data: { kept: title(key), victim: targets[0] ? charOfToken(ctx.state, targets[0].id)?.sheet.name : undefined }, hold: { targets: [] as Id[] } };
+}
+
+/** Dissonant Whispers: a creature that failed spends its reaction running from the caster, as far as its speed goes. */
+export function fleeWhispers(ctx: Ctx, c: Character, ids: Id[]) {
+  const s = ctx.state, from = tokenOfChar(s, c.id);
+  if (!from) return;
+  for (const id of ids) {
+    const x = s.characters[id], t = tokenOfChar(s, id), eco = s.combat?.economy[id];
+    if (!x || !t || isOut(x) || (eco && !eco.reaction) || ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious'].some(k => has(x, k))) continue;
+    if (eco) eco.reaction = false;
+    ctx.log('act', msg('log.whispersFlee', { name: name(x), target: name(c) }));
+    runFrom(ctx, t, from, speedOf(x), false);
   }
 }
 

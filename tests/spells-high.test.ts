@@ -59,7 +59,7 @@ test('levels 4-6: every spell casts without crashing (refusals allowed, never an
     if (sp.kind === 'move') args.at = [2, 4];
     const r = cast(k, args);
     assert.doesNotMatch(String(r.error || ''), /Internal error/, `${k}: ${r.error}`);
-    const refusalsOk = new Set(['raise dead']); // needs a dead creature
+    const refusalsOk = new Set(['raise dead', 'dominate beast']); // needs a dead creature; a beast
     if (!refusalsOk.has(k)) assert.equal(r.error, undefined, `${k}: ${r.error}`);
     // a repeatable spell repeats for its cost without a slot
     if (sp.again && sp.kind !== 'area') {
@@ -138,7 +138,7 @@ test('Death Ward: the first drop to 0 HP stops at 1 and the ward ends', () => {
   assert.equal(ch('wen').sheet.hp.cur, 0);
 });
 
-test("Otto's Irresistible Dance: no first save, a WIS save at each turn's end", () => {
+test("Otto's Irresistible Dance: no first save; the dancer's action goes on a WIS save", () => {
   const { place, ch, cast, q, table } = setup({ spells: ["Otto's Irresistible Dance"] });
   const k = place(4, 1);
   q.push(5, 15, 1);
@@ -148,7 +148,7 @@ test("Otto's Irresistible Dance: no first save, a WIS save at each turn's end", 
   table.act(DM, { type: 'nextTurn' });
   table.act(DM, { type: 'nextTurn' });
   q.push(20);
-  table.act(DM, { type: 'nextTurn' });
+  table.act(DM, { type: 'use', char: k.char, action: 'act:escape' });
   assert.ok(!ch(k.char).conditions.includes('dancing'));
 });
 

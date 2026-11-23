@@ -17,7 +17,7 @@ export const LEVEL4: Record<string, SpellDef> = {
   'death ward': S(4, 'buff', 'abj', 'A', 'touch', 'VS', '8h', 'CP', { cond: 'death ward' }),
   'dimension door': S(4, 'move', 'con', 'A', 500, 'V', 'inst', 'BKSW'),
   'divination': S(4, 'util', 'div', 'A+r', 'self', 'VSM', 'inst', 'C'),
-  'dominate beast': S(4, 'save', 'enc', 'A', 60, 'VS', 'C1m', 'DS', { save: 'wis', cond: 'charmed', beasts: true, broken: 'save' }),
+  'dominate beast': S(4, 'save', 'enc', 'A', 60, 'VS', 'C1m', 'DS', { save: 'wis', cond: 'charmed', beasts: true, broken: 'save', control: 'dominate', longer: { 5: 100, 6: 600, 7: 4800 } }),
   "evard's black tentacles": S(4, 'area', 'con', 'A', 90, 'VSM', 'C1m', 'W', { shape: 'cube', size: 20, origin: 'point', save: 'dex', dmg: '3d6', type: 'bludgeoning', cond: 'restrained', escape: 'strdex', zone: { on: ['cast', 'enter', 'start'], held: true } }),
   'fabricate': S(4, 'util', 'tra', '10m', 120, 'VSM', 'inst', 'W'),
   'fire shield': S(4, 'buff', 'evo', 'A', 'self', 'VSM', '10m', 'W', { cond: 'fire shield', picks: ['warm', 'chill'] }),

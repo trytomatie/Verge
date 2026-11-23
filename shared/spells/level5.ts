@@ -22,7 +22,7 @@ export const LEVEL5: Record<string, SpellDef> = {
   'creation': S(5, 'util', 'ill', '1m', 30, 'VSM', 'special', 'SW'),
   'destructive wave': S(5, 'area', 'evo', 'A', 'self', 'V', 'inst', 'P', { shape: 'circle', size: 30, origin: 'self', foes: true, save: 'con', dmg: '5d6+5d6', type: 'thunder', split: { dice: '5d6', type: 'pick' }, picks: ['radiant', 'necrotic'], half: true, cond: 'prone' }),
   'dispel evil and good': S(5, 'buff', 'abj', 'A', 'self', 'VSM', 'C1m', 'CP', { cond: 'protected' }),
-  'dominate person': S(5, 'save', 'enc', 'A', 60, 'VS', 'C1m', 'BSW', { save: 'wis', cond: 'charmed', broken: 'save' }),
+  'dominate person': S(5, 'save', 'enc', 'A', 60, 'VS', 'C1m', 'BSW', { save: 'wis', cond: 'charmed', broken: 'save', humanoid: true, control: 'dominate', longer: { 6: 100, 7: 600, 8: 4800 } }),
   'dream': S(5, 'util', 'ill', '1m', 'self', 'VSM', '8h', 'BKW'), // shortcut: range "special" shown as self
   'flame strike': S(5, 'area', 'evo', 'A', 60, 'VSM', 'inst', 'C', { shape: 'circle', size: 10, origin: 'point', save: 'dex', dmg: '4d6+4d6', type: 'fire', split: { dice: '4d6', type: 'radiant' }, half: true, up: { dmg: '1d6' } }),
   'geas': S(5, 'util', 'enc', '1m', 60, 'V', '30d', 'BCDPW'),

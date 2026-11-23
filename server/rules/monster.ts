@@ -139,7 +139,7 @@ export const monsterHandlers: Record<string, Handler> = {
       if (eco) eco.action = false;
       out.escape = (r as { data?: unknown }).data;
     }
-    const foes = bodies(s).filter(b => hostile(c, b.c) && !has(b.c, 'dead') && (tac.finish || !isOut(b.c)) && (!has(b.c, 'hidden') || gap(s, tok, b.t) <= adjFt(s)));
+    const foes = bodies(s).filter(b => hostile(c, b.c) && !has(b.c, 'dead') && !has(b.c, 'sphered') && !has(b.c, 'banished') && (tac.finish || !isOut(b.c)) && (!has(b.c, 'hidden') || gap(s, tok, b.t) <= adjFt(s)));
     const foeToks = foes.filter(b => !isOut(b.c)).map(b => b.t);
     if (!foes.length) {
       ctx.log('act', msg('log.waits', { name: name(c) }));

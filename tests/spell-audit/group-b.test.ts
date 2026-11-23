@@ -475,7 +475,36 @@ test('crown of madness: WIS save or charmed, concentration, repeat WIS save at i
   next();
   assert.ok(!conds(k.char).includes('charmed'));
 });
-test.todo('crown of madness: the charmed target never makes the forced melee attack against a creature the caster picks; the caster need not spend an action each turn to keep it; humanoids only not checked');
+test('crown of madness: the charmed target attacks the creature the caster picks before moving; the caster\'s action keeps it, else it ends', () => {
+  const { cast, place, q, conds, fight, next, rolls, ch, entry } = setup(W5(['Crown of Madness']));
+  const k = place(6, 1), k2 = place(7, 1), k3 = place(6, 2);
+  fight(5, 15, 1, 1, 1); // Zib, Wen, the kobolds
+  q.push(2);
+  cast('crown of madness', { targets: [k.token] });
+  next(); // Wen
+  next(); // the crowned kobold attacks one of the caster's foes next to it
+  assert.equal(rolls(/Dagger -> Kobold/).length, 1);
+  next();
+  next();
+  next(); // Zib's turn: keeps it and picks the third kobold
+  assert.equal(entry('crown of madness').cost, 'action');
+  cast('crown of madness', { targets: [k3.token] });
+  assert.equal(ch('zib').resources?.slot2, 1);
+  next(); // Zib's turn ends: kept
+  assert.ok(conds(k.char).includes('charmed'));
+  next(); // the kobold: goes for the picked one
+  assert.match(rolls(/Dagger -> /).at(-1)!.label, new RegExp(`-> ${ch(k3.char).sheet.name}$`));
+  for (let i = 0; i < 4; i++) next(); // Zib's next turn passes without keeping it
+  assert.ok(!conds(k.char).includes('charmed'));
+  void k2;
+});
+test('crown of madness: humanoids only', () => {
+  const { cast, place, q, conds } = setup(W5(['Crown of Madness']), s => (s.library.kob.type = 'beast'));
+  const k = place(6, 1);
+  q.push(2);
+  cast('crown of madness', { targets: [k.token] });
+  assert.ok(!conds(k.char).includes('charmed'));
+});
 
 test('enthrall: WIS save or enthralled, 1 minute without concentration', () => {
   const { cast, place, q, conds } = setup(W5(['Enthrall']));

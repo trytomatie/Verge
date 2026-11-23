@@ -133,7 +133,7 @@ export function turnInfo(s: GameState): { charId?: Id; stamp: number } {
 
 /** The player who plays this character right now: a battle extra's player first, else its own player. */
 export const holderOf = (s: GameState, c: Character | undefined): Id | undefined =>
-  c ? s.combat?.extra?.[c.id] ?? c.player ?? (c.owner && c.owner !== c.id ? holderOf(s, s.characters[c.owner]) : undefined) : undefined; // a summon or dominated creature: its master's player
+  c ? s.combat?.extra?.[c.id] ?? (c.owner && c.owner !== c.id ? holderOf(s, s.characters[c.owner]) : c.player) : undefined; // a summon or dominated creature: its master's player
 
 /** Is this a PC an online player plays right now (so they get its prompts; else the AI DM plays it)? */
 export function humanPlays(s: GameState, c: Character | undefined): boolean {
@@ -146,7 +146,7 @@ export function humanPlays(s: GameState, c: Character | undefined): boolean {
 export function humanHolder(s: GameState, c: Character): Player | undefined {
   const x = s.combat?.extra?.[c.id];
   if (x) return s.players[x]?.online ? s.players[x] : undefined;
-  if (!c.player && c.owner) {
+  if (c.owner) {
     const p = holderOf(s, c); // a summon or dominated creature: its master's player while online, else the AI
     return p && s.players[p]?.online ? s.players[p] : undefined;
   }
@@ -235,7 +235,7 @@ function spellEntry(c: Character, key: string, sp: SpellDef, s?: GameState): Hot
   const named = { _sp: `sp.${key}` };
   const e: HotbarEntry = {
     id: `spell:${key}`, name: title(key), nameMsg: msg(`sp.${key}`), kind: 'spell', cost, target: 'none', slot: again || move ? 0 : sp.lvl,
-    ...text(again ? msg('hb.again', named) : move ? msg('hb.moveMark', named) : msg(`sp.${key}.text`)),
+    ...text(again ? msg(sp.keep ? 'hb.keep' : 'hb.again', named) : move ? msg('hb.moveMark', named) : msg(`sp.${key}.text`)),
   };
   if (sp.range) e.rangeFt = rangeOf(c, key);
   const n = spellCount(sp, sp.lvl, st.castLevel);

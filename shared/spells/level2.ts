@@ -16,7 +16,7 @@ export const LEVEL2: Record<string, SpellDef> = {
   'cloud of daggers': S(2, 'area', 'con', 'A', 60, 'VSM', 'C1m', 'BKSW', { shape: 'cube', size: 5, origin: 'point', dmg: '4d4', type: 'slashing', up: { dmg: '2d4' }, zone: { on: ['enter', 'start'] } }),
   'continual flame': S(2, 'util', 'evo', 'A', 'touch', 'VSM', 'perm', 'CW'),
   'cordon of arrows': S(2, 'util', 'tra', 'A', 5, 'VSM', '8h', 'R'),
-  'crown of madness': S(2, 'save', 'enc', 'A', 120, 'VS', 'C1m', 'BKSW', { save: 'wis', cond: 'charmed', repeat: 'wis' }),
+  'crown of madness': S(2, 'save', 'enc', 'A', 120, 'VS', 'C1m', 'BKSW', { save: 'wis', cond: 'charmed', repeat: 'wis', humanoid: true, keep: true, again: 'action' }),
   'darkness': S(2, 'util', 'evo', 'A', 60, 'VM', 'C10m', 'KSW'),
   'darkvision': S(2, 'buff', 'tra', 'A', 'touch', 'VSM', '8h', 'DRSW', { cond: 'darkvision' }),
   'detect thoughts': S(2, 'util', 'div', 'A', 'self', 'VSM', 'C1m', 'BSW'),

@@ -166,7 +166,7 @@ test('group d data: saves, damage, half on a save, conditions, areas and upcasti
     heal: { dmg: '70', up: { dmg: '10' } },
     'mass suggestion': { save: 'wis', cond: 'charmed', count: 12 },
     "otiluke's freezing sphere": { save: 'con', dmg: '10d6', type: 'cold', half: true, shape: 'circle', size: 60, up: { dmg: '1d6' } },
-    "otto's irresistible dance": { cond: 'dancing', repeat: 'wis' },
+    "otto's irresistible dance": { cond: 'dancing' }, // its save is the creature's action (escape: 'wis')
     sunbeam: { save: 'con', dmg: '6d8', type: 'radiant', half: true, cond: 'blinded', shape: 'line', size: 60 },
     'wall of ice': { save: 'dex', dmg: '10d6', type: 'cold', half: true, shape: 'wall', size: 100, up: { dmg: '2d6' } },
     'wall of thorns': { save: 'dex', dmg: '7d8', type: 'piercing', half: true, shape: 'wall', size: 60, up: { dmg: '1d8' } },
@@ -317,7 +317,30 @@ test('Confusion: a 10 ft sphere within 90 ft, WIS save or confused, saving again
   assert.equal(cast('confusion', { at: [39, 29] }).errorKey, 'err.tooFarFor');
 });
 
-test.todo('confusion: confused creatures act normally (no d10 behaviour table: random move, no action, attack a random creature)');
+test('confusion: a d10 at the start of each turn decides (1 wanders, 2-6 nothing, 7-8 attacks a creature in reach, 9-10 acts normally); no reactions', () => {
+  const { place, cast, q, fight, next, table, log } = setup();
+  const a = place(10, 5), b = place(11, 5);
+  cast('confusion', { at: [10, 5] });
+  fight(); // Zib, Wen, a, b
+  next(); // Wen
+  q.push(4);
+  next(); // a: nothing this turn
+  const eco = () => table.state.combat!.economy;
+  assert.deepEqual([eco()[a.char].action, eco()[a.char].reaction, table.state.scenes.s1.tokens[a.token].x], [false, false, 10]);
+  q.push(1, 7); // a's end-of-turn save fails; b rolls 7: lashes out at a, the only creature in reach
+  next();
+  assert.match(log(), /lashes out at Kobold/);
+  assert.equal(eco()[b.char].action, false);
+  q.push(1); // b's save fails
+  next();
+  next();
+  q.push(10); // a rolls 10: acts normally
+  next();
+  assert.equal(eco()[a.char].action, true);
+  q.push(1, 1, 3); // a's save fails; b rolls 1 and wanders (d8 = 3: east)
+  next();
+  assert.ok(table.state.scenes.s1.tokens[b.token].x > 11);
+});
 test('confusion: a 5th-level slot widens it to 15 ft', () => {
   const { place, cast, conds } = setup();
   const c = place(13, 5);
@@ -357,11 +380,46 @@ test('Dominate Beast: WIS save or charmed (concentration)', () => {
   assert.ok(conds(b.char).includes('charmed'));
 });
 
-test.todo('dominate beast: only beasts (a kobold is refused); the beast comes under the caster\'s control (side), saves again when damaged; higher slots last longer', () => {
-  const { place, cast, ch } = setup();
+test('dominate beast: only beasts (a kobold is refused); the beast joins the caster\'s side, its player commands it, it saves again when damaged; higher slots last longer', () => {
+  const { place, cast, ch, q, table } = setup({}, s => {
+    s.library.wolf = { ...structuredClone(s.library.kob), id: 'wolf', type: 'beast' };
+    s.players.p1 = { id: 'p1', name: 'Chris', charId: 'zib', online: true };
+    s.characters.zib.player = 'p1';
+  });
   const a = place(5, 1);
-  const r = cast('dominate beast', { targets: [a.token] });
-  assert.ok(r.error || ch(a.char).side === 'party');
+  assert.equal(cast('dominate beast', { targets: [a.token] }).errorKey, 'err.notBeastTarget');
+  const w = table.act(DM, { type: 'placeToken', libraryId: 'wolf', x: 5, y: 3 }).data as { token: string; char: string };
+  cast('dominate beast', { targets: [w.token] });
+  assert.deepEqual([ch(w.char).side, ch(w.char).owner], ['party', 'zib']);
+  const P1 = { role: 'player', id: 'p1' } as const;
+  q.push(15, 2);
+  assert.equal(table.act(P1, { type: 'use', char: w.char, action: 'w:0', targets: [a.token] }).ok, true); // Zib's player commands it
+  q.push(15, 2, 20); // hit by the kobold: a new save, 20 frees it
+  table.act(DM, { type: 'use', char: a.char, action: 'w:0', targets: [w.token] });
+  assert.deepEqual([ch(w.char).side, ch(w.char).owner], ['enemy', undefined]);
+  for (const [slot, left] of [[5, 100], [6, 600], [7, 4800]]) {
+    q.push(1);
+    cast('dominate beast', { targets: [w.token], slot });
+    assert.equal(ch('zib').effects?.find(e => e.spell === 'dominate beast')?.left, left);
+  }
+});
+test('dominate person: humanoids only; an NPC caster\'s thrall fights for it under the engine', () => {
+  const { place, cast, ch, q, table, fight, next } = setup({}, s => {
+    s.library.wolf = { ...structuredClone(s.library.kob), id: 'wolf', type: 'beast' };
+    Object.assign(s.library.kob.sheet, { spells: ['Dominate Person'], slots: [3, 3, 3, 3, 3] });
+  });
+  const w = table.act(DM, { type: 'placeToken', libraryId: 'wolf', x: 5, y: 3 }).data as { token: string; char: string };
+  cast('dominate person', { targets: [w.token] });
+  assert.equal(ch(w.char).owner, undefined);
+  const k = place(1, 3); // a kobold mage dominates Wen
+  q.push(1);
+  table.act(DM, { type: 'use', char: k.char, action: 'spell:dominate person', targets: ['tw'] });
+  assert.deepEqual([ch('wen').side, ch('wen').owner], ['enemy', k.char]);
+  fight();
+  next(); // Wen's turn: played by the engine for the kobold, it goes for Zib
+  q.push(15, 3);
+  table.act(DM, { type: 'monsterTurn' });
+  assert.ok(ch('zib').sheet.hp.cur < 60);
 });
 
 test("Evard's Black Tentacles: a 20 ft square, DEX save or 3d6 bludgeoning and restrained, nothing on a save", () => {
@@ -647,7 +705,23 @@ test('Eyebite: WIS save or asleep; the action repeat takes no slot; damage wakes
   assert.ok(!conds(a.char).includes('asleep'));
 });
 
-test.todo('eyebite: Panicked does not make the creature flee; Sickened has no repeat WIS save');
+test('eyebite: Panicked makes the creature Dash away from the caster on its turns; Sickened saves again (WIS) at each of its turn ends', () => {
+  const { place, cast, conds, fight, next, q, table } = setup();
+  const a = place(6, 1), b = place(6, 3);
+  fight(); // Zib, Wen, a, b
+  cast('eyebite', { targets: [a.token], item: 'panicked' });
+  cast('eyebite', { targets: [b.token], item: 'sickened' });
+  assert.ok(conds(a.char).includes('frightened') && conds(b.char).includes('sickened'));
+  next(); // Wen
+  next(); // a: runs (a Dash: 60 ft)
+  assert.ok(table.state.scenes.s1.tokens[a.token].x >= 16, `ran to ${table.state.scenes.s1.tokens[a.token].x}`);
+  assert.equal(table.state.combat!.economy[a.char].action, false);
+  next(); // b's turn
+  q.push(20);
+  next(); // b's turn ends: WIS 20 ends the sickness
+  assert.ok(!conds(b.char).includes('sickened'));
+  assert.ok(conds(a.char).includes('frightened'));
+});
 
 test('Flesh to Stone: CON save or restrained, saving again at each turn end', () => {
   const { place, cast, conds, fight, next, q } = setup();
@@ -730,20 +804,35 @@ test("Otiluke's Freezing Sphere: a 60 ft sphere within 300 ft, CON save, 10d6 co
   assert.equal(hp(a.char), 137);
 });
 
-test("Otto's Irresistible Dance: no save on the cast, a WIS save at each turn's end", () => {
-  const { place, cast, conds, fight, next, q } = setup();
+test("Otto's Irresistible Dance: no save on the cast; the dancer's action goes on a WIS save, none comes free at its turn end", () => {
+  const { place, cast, conds, fight, next, q, table } = setup();
   const k = place(4, 1);
   fight();
   cast("otto's irresistible dance", { targets: [k.token] });
   assert.ok(conds(k.char).includes('dancing'));
   next();
-  next();
+  next(); // the kobold's turn
   q.push(20);
+  next(); // its turn ends: no free save
+  assert.ok(conds(k.char).includes('dancing'));
   next();
+  next(); // its next turn: the action
+  q.push(20);
+  table.act(DM, { type: 'use', char: k.char, action: 'act:escape' });
   assert.ok(!conds(k.char).includes('dancing'));
 });
 
-test.todo("otto's irresistible dance: the repeat save should take the creature's action (now a free end-of-turn save)");
+test("otto's irresistible dance: an engine-played dancer spends its action on the save", () => {
+  const { place, cast, conds, fight, next, q, table } = setup();
+  const k = place(4, 1);
+  fight();
+  cast("otto's irresistible dance", { targets: [k.token] });
+  next();
+  next(); // the kobold's turn
+  q.push(20);
+  table.act(DM, { type: 'monsterTurn' });
+  assert.ok(!conds(k.char).includes('dancing'));
+});
 
 test('Sunbeam: a 60 ft line, CON save, 6d8 radiant and blinded, half on a save; the repeat takes no slot', () => {
   const { place, cast, conds, hp, q, used } = setup();

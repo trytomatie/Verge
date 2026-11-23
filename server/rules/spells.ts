@@ -14,7 +14,7 @@ import { answerOpportunity } from './opportunity.ts';
 import { giveAway } from '../sight.ts';
 import { zoneCast, zoneShift, zoneTurnEnd, zoneTurnStart } from './zones.ts';
 import { maxDice, typeOf } from './spell-conds.ts';
-import { afterCast, arrowAfter, heatAfter, metalOf, reachBlock, ridersTurnEnd, ridersTurnStart, roundsFor, sleepless, targetFreed, unaffected } from './control.ts';
+import { afterCast, arrowAfter, controlTurnEnd, controlTurnStart, fleeWhispers, heatAfter, keepUp, metalOf, reachBlock, ridersTurnEnd, ridersTurnStart, roundsFor, sleepless, targetFreed, unaffected } from './control.ts';
 import { boxesSee } from '../../shared/vision.ts';
 import { doorGap } from '../../shared/doors.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
@@ -122,6 +122,7 @@ export function spellTurnStart(ctx: Ctx, c: Character) {
   smiteTurnStart(ctx, c);
   ridersTurnStart(ctx, c);
   if (isOut(c)) return;
+  controlTurnStart(ctx, c); // Command, Confusion, Crown of Madness, Eyebite's panic
   for (const x of Object.values(s.characters)) {
     for (const e of x.effects || []) if (e.spell === 'heroism' && e.targets.includes(c.id)) c.sheet.hp.temp = Math.max(c.sheet.hp.temp, statsOf(x).castMod);
   }
@@ -132,6 +133,7 @@ export function spellTurnEnd(ctx: Ctx, c: Character) {
   const s = ctx.state;
   zoneTurnEnd(ctx, c);
   ridersTurnEnd(ctx, c);
+  controlTurnEnd(ctx, c);
   expireTimed(ctx, c.id, 'end');
   // 1-round spells (Color Spray, Guiding Bolt, Blade Ward, True Strike) last until the end of the caster's next turn
   for (const e of [...(c.effects || [])]) if (e.until === 'end' && e.set !== stamp(s)) endEffect(ctx, c, e);
@@ -548,7 +550,8 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
   if (again && active && hold.targets.length) {
     active.targets = [...new Set([...active.targets, ...hold.targets])];
     const conds = condsOf(sp);
-    if (conds.length) active.conds = conds;
+    if (conds.length) active.conds = [...new Set([...(active.conds || []), ...conds])]; // Eyebite: each target its own pick
+    if (pick) for (const id of hold.targets) (active.picks ??= {})[id] = pick;
     if (sp.repeat && active.conds) active.save ??= { ab: sp.repeat, dc: statsOf(c).spellDc };
   }
   if (!again && !moveMark && sp.rounds > 0 && (sp.conc || hold.targets.length || hold.self?.length || hold.hp || sp.aura || sp.again || sp.zone)) {
@@ -563,6 +566,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
     if (hold.on) e.on = hold.on;
     if (sp.zone) e.zone = { at: hold.at || [me.x, me.y], from: { x: me.x, y: me.y, size: me.size } };
     if (pick) e.pick = pick;
+    if (pick && hold.targets.length) e.picks = Object.fromEntries(hold.targets.map(id => [id, pick]));
     if (sp.until) e.until = sp.until;
     e.set = stamp(s);
     effectsOf(c).push(e);
@@ -604,6 +608,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
   const splitRoll = () => (sp.split ? { n: Math.max(0, rollEv(ctx, who, `${nm} ${sp.split.type}`, sp.split.dice).total), type: sp.split.type } : undefined);
   const conds = condsOf(sp);
   const none: Hold = { targets: [] };
+  if (again && sp.keep) return keepUp(ctx, c, key, targets); // Crown of Madness: the action keeps it going
 
   switch (sp.kind) {
     case 'atk': {
@@ -659,6 +664,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const off = beastly.filter(x => unaffected(ctx, sp, x));
       if (off.length) ctx.log('act', msg('log.unaffected', { _sp: spKey(key), names: off.map(name).join(', ') }), { who });
       const chars = beastly.filter(x => !off.includes(x));
+      if (sp.beasts === true && !beastly.length) return refuse('err.notBeastTarget', { name: name(chars0[0]) }); // Dominate Beast
       if (!chars.length) return { data: { saves: {} }, hold: none };
       let rolled = 0;
       if (dmg) {
@@ -667,6 +673,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       }
       list.forEach(t => cast(t));
       const r = saves(ctx, c, key, sp, chars, rolled, st.spellDc, slot, splitRoll());
+      if (sp.flee) fleeWhispers(ctx, c, r.failedAll); // Dissonant Whispers: its reaction goes on running away
       return { data: r.data, hold: { targets: r.failed } };
     }
     case 'area': {

@@ -27,7 +27,7 @@ export const LEVEL6: Record<string, SpellDef> = {
   'mass suggestion': S(6, 'save', 'enc', 'A', 60, 'VM', '24h', 'BKSW', { save: 'wis', cond: 'charmed', count: 12 }),
   'move earth': S(6, 'util', 'tra', 'A', 120, 'VSM', 'C2h', 'DSW'),
   "otiluke's freezing sphere": S(6, 'area', 'evo', 'A', 300, 'VSM', 'inst', 'W', { shape: 'circle', size: 60, origin: 'point', save: 'con', dmg: '10d6', type: 'cold', half: true, up: { dmg: '1d6' } }),
-  "otto's irresistible dance": S(6, 'save', 'enc', 'A', 30, 'V', 'C1m', 'BW', { cond: 'dancing', repeat: 'wis' }),
+  "otto's irresistible dance": S(6, 'save', 'enc', 'A', 30, 'V', 'C1m', 'BW', { cond: 'dancing', escape: 'wis' }),
   'planar ally': S(6, 'util', 'con', '10m', 60, 'VS', 'inst', 'C'),
   'programmed illusion': S(6, 'util', 'ill', 'A', 120, 'VSM', 'perm', 'BW'),
   'sunbeam': S(6, 'area', 'evo', 'A', 'self', 'VSM', 'C1m', 'DSW', { shape: 'line', size: 60, origin: 'self', save: 'con', dmg: '6d8', type: 'radiant', half: true, cond: 'blinded', timed: 'start', again: 'action' }),
