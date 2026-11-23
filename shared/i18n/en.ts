@@ -783,6 +783,7 @@ export const en: Record<string, string> = {
   'tm.back': 'Back',
   'tm.nothing': 'Nothing to do here',
   'tm.amount': 'Amount',
+  'tm.amountTip': 'Scroll to change (Shift: 5 at a time)',
   'tm.open': 'Open card',
   'tm.control': 'Take control',
   'tm.hp': 'HP {cur}/{max}',

@@ -782,6 +782,7 @@ export const de: Record<string, string> = {
   'tm.back': 'Zurück',
   'tm.nothing': 'Hier gibt es nichts zu tun',
   'tm.amount': 'Menge',
+  'tm.amountTip': 'Mit dem Mausrad ändern (Umschalt: 5 auf einmal)',
   'tm.open': 'Karte öffnen',
   'tm.control': 'Steuern',
   'tm.hp': 'TP {cur}/{max}',

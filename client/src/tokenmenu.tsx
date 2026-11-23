@@ -131,7 +131,19 @@ export function TokenMenu({ at, title, items, onClose }: { at: { x: number; y: n
 }
 
 function Row({ it, armed, onPick, onDone }: { it: MenuItem; armed: boolean; onPick: () => void; onDone: () => void }) {
-  const [n, setN] = useState('');
+  const [n, setN] = useState('1'); // damage / heal amount: starts at 1, the mouse wheel steps it (Shift: 5)
+  const amountRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const el = amountRef.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault(); // non-passive: the menu must not scroll meanwhile
+      const step = (e.shiftKey ? 5 : 1) * (e.deltaY < 0 ? 1 : -1);
+      setN(v => String(Math.max(1, (Number(v) || 0) + step)));
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, []);
   const icon = it.icon && <img className={`tmenu-ico ${it.small ? 'small' : ''}`} src={it.icon} alt="" />;
   if (it.amount) {
     const go = (f: (n: number) => void) => {
@@ -144,7 +156,8 @@ function Row({ it, armed, onPick, onDone }: { it: MenuItem; armed: boolean; onPi
       <div className={`tmenu-row row ${it.sep ? 'sep' : ''}`} role="group" aria-label={it.label}>
         <span className="tmenu-icon">{icon}</span>
         <span>{it.label}</span>
-        <input data-mi={it.id} className="field" inputMode="numeric" style={{ width: 52 }} value={n} placeholder="0" aria-label={t('tm.amount')}
+        <input ref={amountRef} data-mi={it.id} className="field" inputMode="numeric" style={{ width: 52 }} value={n} placeholder="1" aria-label={t('tm.amount')} title={t('tm.amountTip')}
+          onFocus={e => e.currentTarget.select()}
           onChange={e => setN(e.target.value.replace(/[^0-9]/g, ''))} onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), go(it.amount![0].on))} />
         {it.amount.map(b => <button key={b.label} className="chip" disabled={!Number(n)} onClick={() => go(b.on)}>{b.label}</button>)}
       </div>
