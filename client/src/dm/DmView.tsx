@@ -11,6 +11,9 @@ import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { charOfToken, CharCard, condName, currentTokenId, Dice, HpBar, LangPicker, LogList, logText, Portrait, Section, send, Toasts, tokensOf } from '../ui.tsx';
 import { ConnectAi } from './ConnectAi.tsx';
+import { DockTabs, npcDrag, ToolsBar } from './ToolsBar.tsx';
+import type { Brush } from '../map/api.ts';
+import { SoundPicker } from '../sfx.tsx';
 import { dmTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
 
 export type CardRef = { kind: 'token' | 'char' | 'npc' | 'scene' | 'queue'; id: Id } | { kind: 'log'; n: number };
@@ -44,12 +47,28 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
   const { aim, setAim, start, onAim, hint } = useAim(state, barId || undefined);
   const barChar = barId ? state.characters[barId] : undefined;
   const pickBar = (id: Id | null) => (setAim(null), setBarId(id));
+  // the dock on the map's bottom edge shows the action bar (Party) or the DM tools; a brush paints on the map
+  const [dock, setDock] = useState<'party' | 'tools'>('party');
+  const [brush, setBrush] = useState<Brush | null>(null);
+  const [spawnHidden, setSpawnHidden] = useState(false);
+  const setDockMode = (m: 'party' | 'tools') => (setDock(m), m === 'party' && setBrush(null));
   const turn = turnInfo(state);
   useEffect(() => {
     if (!state.combat) return;
     const c = turn.charId ? state.characters[turn.charId] : undefined;
     pickBar(c && dmRuns(state, c) ? c.id : null);
+    if (c && dmRuns(state, c)) setDockMode('party');
   }, [turn.stamp]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setBrush(null);
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, []);
+  const paint = (squares: string[]) => {
+    if (!brush) return;
+    if (brush.mode === 'reveal' || brush.mode === 'hide') send({ type: 'fog', [brush.mode]: squares });
+    else send({ type: 'walls', [brush.mode === 'wall' ? 'add' : 'remove']: squares });
+  };
   const open = (c: CardRef) => {
     setFocus(c);
     if (c.kind === 'token') {
@@ -72,7 +91,9 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
         <TopBar state={state} />
         <div className="win grow" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>
           <MapView state={state} me={me} send={send} selected={selected} onSelect={id => (setSelected(id), id && open({ kind: 'token', id }))}
-            aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} />
+            aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })}
+            brush={dock === 'tools' ? brush : null} onBrush={paint}
+            onDropNpc={(libraryId, x, y, hidden) => send({ type: 'placeToken', libraryId, x, y, hidden: hidden || spawnHidden || undefined })} />
           {menu && (
             <TokenMenu key={`${menu.token}:${menu.x}:${menu.y}`} at={menu} title={charOfToken(state, menu.token)?.sheet.name || state.scenes[state.activeScene]?.tokens[menu.token]?.name || ''}
               onClose={() => setMenu(null)} items={dmTokenItems(state, menu.token, {
@@ -81,7 +102,9 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
                 speak: () => (setSelected(menu.token), setTimeout(() => document.getElementById('dm-say')?.focus())),
               })} />
           )}
-          {barChar && (
+          <DockTabs mode={dock} setMode={setDockMode} />
+          {dock === 'tools' && <ToolsBar state={state} brush={brush} setBrush={setBrush} hidden={spawnHidden} setHidden={setSpawnHidden} />}
+          {dock === 'party' && barChar && (
             <ActionBar key={barChar.id} compact state={state} mine={barChar} aim={aim?.entry.id} onPick={start} onCancel={() => setAim(null)}
               onSheet={() => open({ kind: 'char', id: barChar.id })} onClose={() => pickBar(null)} />
           )}
@@ -337,7 +360,7 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
       {tab === 'npcs' && (
         <div className="col">
           {Object.values(state.library).map(n => (
-            <button key={n.id} className="row chip" onClick={() => open({ kind: 'npc', id: n.id })} style={{ textAlign: 'left' }}>
+            <button key={n.id} className="row chip" onClick={() => open({ kind: 'npc', id: n.id })} style={{ textAlign: 'left' }} {...npcDrag(n.id)} title={t('dm.tool.spawnTip')}>
               <span className="grow">{n.sheet.name}</span><span className="dim">{t(`side.${n.side}`)}</span>
             </button>
           ))}
@@ -391,6 +414,7 @@ function SettingsPanel({ state }: { state: GameState }) {
       <label className="row"><input type="checkbox" checked={st.dmCalcs} onChange={e => set({ dmCalcs: e.target.checked })} /> {t('set.dmCalcs')}</label>
       <label className="row">{t('set.anim')} <input className="field" type="number" min={0} max={300} step={10} style={{ width: 64 }} value={st.animMs} onChange={e => set({ animMs: Number(e.target.value) })} /></label>
       <FontPicker />
+      <SoundPicker />
     </div>
   );
 }

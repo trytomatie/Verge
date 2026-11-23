@@ -4,7 +4,7 @@ import { Application, Assets, CanvasSource, Container, Graphics, Sprite, Text, T
 import { errorText, t } from '../../../shared/i18n/index.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
 import type { Character, GameState, Id, Scene, Token } from '../../../shared/types.ts';
-import type { MapViewProps } from './api.ts';
+import { type MapViewProps, NPC_DRAG } from './api.ts';
 import { eventTokens, normAnim, releaseAt, spellLook, type SpellLook } from './anim.ts';
 import { areaSquares, boxSquares, cheb, facingTo, fitStep, gapFeet, key, reachable, stepFrom, zoomSteps, type Sq } from './geometry.ts';
 import { Effects } from './effects.ts';
@@ -15,7 +15,8 @@ import { addPostFx } from './post.ts';
 type Drag =
   | { kind: 'maybe'; target: Id | null; sx: number; sy: number }
   | { kind: 'pan'; sx: number; sy: number; px: number; py: number }
-  | { kind: 'token'; id: Id; sq: Sq; ghost: Container };
+  | { kind: 'token'; id: Id; sq: Sq; ghost: Container }
+  | { kind: 'brush'; painted: Set<string> };
 
 type P = { x: number; y: number };
 const DRAG_PX = 5;
@@ -35,6 +36,8 @@ export class MapStage {
   private mapSprite = new Sprite();
   private gridG = new Graphics();
   private groundG = new Graphics(); // movement range
+  private fogG = new Graphics(); // fog of war (players: opaque; the DM: see-through) and, for the DM, walls
+  private fogSig = '';
   private aimG = new Graphics();
   private tokenLayer = new Container({ sortableChildren: true });
   private effects = new Effects(this.kit);
@@ -111,7 +114,7 @@ export class MapStage {
     app.canvas.style.display = 'block';
     app.canvas.style.touchAction = 'none';
     this.host.appendChild(app.canvas);
-    this.world.addChild(this.mapSprite, this.gridG, this.groundG, this.aimG, this.tokenLayer, this.effects.world);
+    this.world.addChild(this.mapSprite, this.gridG, this.fogG, this.groundG, this.aimG, this.tokenLayer, this.effects.world);
     this.overlay.addChild(this.effects.screen, this.label);
     app.stage.addChild(this.world, this.overlay);
     const post = addPostFx(app);
@@ -133,6 +136,15 @@ export class MapStage {
     on(c, 'pointerleave', () => ((this.ptr.inside = false), this.drawPointer()));
     on(c, 'wheel', e => this.wheel(e), { passive: false });
     on(c, 'contextmenu', e => e.preventDefault());
+    // the DM drops an NPC from the library onto a square
+    on(c, 'dragover', e => this.p.onDropNpc && e.dataTransfer?.types.includes(NPC_DRAG) && (e.preventDefault(), (e.dataTransfer.dropEffect = 'copy')));
+    on(c, 'drop', e => {
+      const id = e.dataTransfer?.getData(NPC_DRAG);
+      if (!id || !this.p.onDropNpc) return;
+      e.preventDefault();
+      const { sx, sy } = this.local(e), [x, y] = this.sqAt(sx, sy), g = this.grid;
+      if (x >= 0 && y >= 0 && x < g.cols && y < g.rows) this.p.onDropNpc(id, x, y, e.altKey || e.shiftKey);
+    });
     on(window, 'keydown', e => this.key(e, true));
     on(window, 'keyup', e => this.key(e, false));
     this.kit.ready.then(() => this.update(true));
@@ -185,6 +197,12 @@ export class MapStage {
     if (gs !== this.gridSig) {
       this.gridSig = gs;
       this.drawGrid(sc);
+    }
+    const dm = this.p.me.role === 'dm';
+    const fs = JSON.stringify([gs, dm, sc.fog?.revealed, dm && sc.walls]);
+    if (fs !== this.fogSig) {
+      this.fogSig = fs;
+      this.drawFog(sc, dm);
     }
     // tokens
     const showHp = !!this.state.combat;
@@ -252,6 +270,39 @@ export class MapStage {
     for (let c = 0; c <= cols; c++) this.gridG.moveTo(ox + c * size, oy).lineTo(ox + c * size, oy + H);
     for (let r = 0; r <= rows; r++) this.gridG.moveTo(ox, oy + r * size).lineTo(ox + W, oy + r * size);
     this.gridG.stroke({ width: 1, color: 0xffffff, alpha: sc.map ? 0.13 : 0.08, pixelLine: true });
+  }
+
+  /** Fog: players get dark, opaque squares (their PCs stand on top; NPCs under it aren't sent at all); the
+   *  DM sees through it. The DM also sees the walls (blocked squares) as red-tinted squares. */
+  private drawFog(sc: Scene, dm: boolean) {
+    const { size, offsetX: ox, offsetY: oy, cols, rows } = sc.grid;
+    const f = this.fogG.clear();
+    if (sc.fog) {
+      const open = new Set(sc.fog.revealed);
+      for (let y = 0; y < rows; y++)
+        for (let x = 0; x < cols; x++) {
+          if (open.has(`${x},${y}`)) continue;
+          let n = 1; // a run of fogged squares in this row: one rect
+          while (x + n < cols && !open.has(`${x + n},${y}`)) n++;
+          f.rect(ox + x * size, oy + y * size, n * size, size);
+          x += n - 1;
+        }
+      f.fill(dm ? { color: 0x0a1028, alpha: 0.55 } : { color: 0x07080c, alpha: 1 });
+    }
+    if (dm && sc.walls?.length) {
+      for (const k of sc.walls) {
+        const [x, y] = k.split(',').map(Number);
+        f.rect(ox + x * size, oy + y * size, size, size);
+      }
+      f.fill({ color: 0xd04040, alpha: 0.22 }).stroke({ width: 1, color: 0xff7a7a, alpha: 0.45, pixelLine: true });
+    }
+  }
+
+  /** The squares a brush of `size` covers around a square, inside the grid. */
+  private brushSquares(x: number, y: number, size: number) {
+    const g = this.grid, r = Math.floor(size / 2), out: string[] = [];
+    for (let j = y - r; j <= y + r; j++) for (let i = x - r; i <= x + r; i++) if (i >= 0 && j >= 0 && i < g.cols && j < g.rows) out.push(key(i, j));
+    return out;
   }
 
   /** Reachable squares while it's my token's turn in combat (speed - moved). */
@@ -365,6 +416,10 @@ export class MapStage {
     }
     if (e.button === 2) return this.rightClick(e, sx, sy);
     if (e.button !== 0) return;
+    if (this.p.brush && !this.p.aim) {
+      this.drag = { kind: 'brush', painted: new Set() };
+      return this.move(e);
+    }
     if (e.altKey) {
       const w = this.toWorld(sx, sy), g = this.grid;
       void this.p.send({ type: 'ping', x: (w.x - g.offsetX) / g.size, y: (w.y - g.offsetY) / g.size });
@@ -382,7 +437,10 @@ export class MapStage {
       else this.drag = { kind: 'pan', sx: d.sx, sy: d.sy, px: this.panX, py: this.panY };
     }
     const d2 = this.drag;
-    if (d2?.kind === 'pan') {
+    if (d2?.kind === 'brush' && this.p.brush) {
+      const [x, y] = this.sqAt(sx, sy);
+      for (const k of this.brushSquares(x, y, this.p.brush.size)) d2.painted.add(k);
+    } else if (d2?.kind === 'pan') {
       this.panX = d2.px + sx - d2.sx;
       this.panY = d2.py + sy - d2.sy;
     } else if (d2?.kind === 'token') {
@@ -403,6 +461,10 @@ export class MapStage {
     this.drag = null;
     if (!d) return;
     if (d.kind === 'token') return this.dropToken(d);
+    if (d.kind === 'brush') {
+      if (d.painted.size) this.p.onBrush?.([...d.painted]);
+      return this.drawPointer();
+    }
     if (d.kind !== 'maybe' || e.button !== 0) return;
     const { aim } = this.p;
     if (aim) return this.aimClick();
@@ -672,6 +734,19 @@ export class MapStage {
         text = a.ok ? aim.label : t('map.outOfRange', { label: aim.label });
       }
       this.app.canvas.style.cursor = 'crosshair';
+    } else if (this.p.brush) {
+      // the brush: what this drag painted so far, and the footprint under the pointer
+      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, erase: 0x9ca3af }[b.mode];
+      const d = this.drag;
+      if (d?.kind === 'brush') {
+        for (const k of d.painted) square(...(k.split(',').map(Number) as [number, number]));
+        this.aimG.fill({ color: col, alpha: 0.35 });
+      }
+      if (this.ptr.inside) {
+        const [x, y] = this.sqAt(this.ptr.sx, this.ptr.sy), r = Math.floor(b.size / 2);
+        this.aimG.rect(g.offsetX + (x - r) * g.size, g.offsetY + (y - r) * g.size, b.size * g.size, b.size * g.size).stroke({ width: 2, color: col, alpha: 0.9, pixelLine: true });
+      }
+      this.app.canvas.style.cursor = this.drag?.kind === 'pan' ? 'grabbing' : 'crosshair';
     } else this.app.canvas.style.cursor = this.drag?.kind === 'pan' ? 'grabbing' : 'default';
     // feet: while dragging a token, or hovering my reachable squares
     if (!aim) {

@@ -4,6 +4,7 @@ import { DiceOverlay } from './dice/DiceOverlay.tsx';
 import { DmView } from './dm/DmView.tsx';
 import { connect, useGame } from './net.ts';
 import { PlayerView } from './player/PlayerView.tsx';
+import { useSfx } from './sfx.tsx';
 import { useLang } from './ui.tsx';
 
 type Session = { role?: 'dm' | 'player'; campaign: string } | null;
@@ -31,6 +32,7 @@ export function App() {
 
 function Table() {
   const { state, me, connected } = useGame();
+  useSfx();
   if (!state || !me)
     return (
       <div className="row" style={{ height: '100%', justifyContent: 'center' }}>

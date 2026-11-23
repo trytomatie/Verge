@@ -11,6 +11,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { z } from 'zod';
 import type { GameEvent } from '../shared/protocol.ts';
 import type { Hotbar } from '../shared/rules-api.ts';
+import { SFX } from '../shared/sfx.ts';
 import type { Character, GameState, LogEntry, Token } from '../shared/types.ts';
 import type { Hub, HubEvent } from './events.ts';
 import type { Table } from './table.ts';
@@ -173,6 +174,7 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
     else {
       L.push(`Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} squares, ${sc.grid.feet} ft each; x right, y down, 0-based`);
       L.push(sc.walls?.length ? `Walls: ${sc.walls.length} blocked squares (set_walls edits them)` : 'Walls: none yet (set_walls marks blocked squares)');
+      L.push(sc.fog ? `Fog: ${sc.grid.cols * sc.grid.rows - sc.fog.revealed.length} squares hidden from players (set_fog reveals)` : 'Fog: none (set_fog all=hide covers the map)');
       for (const t of tokensOf(s)) {
         const c = charOf(s, t);
         const hp = c ? ` ${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}hp AC${c.sheet.ac}` : '';
@@ -433,6 +435,30 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
         return run('walls', { scene: id, set: expand(a.set), add: expand(a.add), remove: expand(a.remove) });
       },
     },
+    {
+      name: 'set_fog',
+      description: 'Fog of war on the active scene: players see the map and their PCs but no NPC tokens under the fog. all="hide" covers the map, all="reveal" lifts the fog; then reveal / hide squares ("x,y" or rectangles {x,y,w,h}). Reveal rooms as the party enters them.',
+      shape: (() => {
+        const sq = z.array(z.union([z.string(), z.object({ x: z.number().int(), y: z.number().int(), w: z.number().int().optional(), h: z.number().int().optional() })]));
+        return { all: z.enum(['hide', 'reveal']).optional(), reveal: sq.optional(), hide: sq.optional() };
+      })(),
+      fn: a => {
+        type Sq = string | { x: number; y: number; w?: number; h?: number };
+        const expand = (l?: Sq[]) => l?.flatMap(q => {
+          if (typeof q === 'string') return [q];
+          const out: string[] = [];
+          for (let j = 0; j < Math.min(200, q.h ?? 1); j++) for (let i = 0; i < Math.min(200, q.w ?? 1); i++) out.push(`${q.x + i},${q.y + j}`);
+          return out;
+        });
+        return run('fog', { all: a.all, reveal: expand(a.reveal), hide: expand(a.hide) });
+      },
+    },
+    {
+      name: 'sfx',
+      description: `Play a short sound effect for everyone at the table: ${SFX.join(', ')}. Use sparingly, at dramatic moments (a door, thunder, a clash of blades).`,
+      shape: { name: z.enum(SFX) },
+      fn: a => run('sfx', { name: a.name }),
+    },
     // ---- combat (server/rules, see shared/rules-api.ts)
     {
       name: 'start_combat',
@@ -475,6 +501,11 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
           const e = pick(hb.entries, a.action, x => x.id, x => x.name, 'hotbar entry');
           if (err(e)) return e;
           action = e.id;
+          if (e.options && item) {
+            const o = pick(e.options, item, x => x.id, x => x.name, 'thing to throw');
+            if (err(o)) return o;
+            item = o.id;
+          }
         }
         const targets = tokenIds(a.targets);
         if (err(targets)) return targets;
@@ -501,11 +532,6 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
     {
       name: 'rule',
       description: 'Rule on a queued gambit (a creative action) (queue id from look_at_table/events). allow:false refuses (say why in text). check = {skill or ability, dc} the engine rolls; damage = dice on success. Decide fast; lock the DC before any roll.',
-          if (e.options && item) {
-            const o = pick(e.options, item, x => x.id, x => x.name, 'thing to throw');
-            if (err(o)) return o;
-            item = o.id;
-          }
       shape: {
         queue: z.string(),
         allow: z.boolean(),

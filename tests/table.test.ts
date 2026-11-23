@@ -192,6 +192,34 @@ test('walls: a free (WASD) move into a wall is refused, sliding along it is fine
   assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 1.9, y: 1.4, free: true }).ok, true);
 });
 
+test('fog action: DM side only, hide all / reveal squares / hide squares / lift; players lose NPCs under it', () => {
+  const { table } = setup();
+  const kob = (table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 6, y: 5 }).data as { token: string }).token;
+  assert.equal(table.act(P1, { type: 'fog', all: 'hide' }).errorKey, 'err.notAllowed');
+  assert.equal(table.act(DM, { type: 'fog', reveal: ['1,1'] }).ok, true); // no fog yet: nothing to reveal
+  assert.equal(table.state.scenes.s1.fog, undefined);
+  assert.deepEqual(table.act(DM, { type: 'fog', all: 'hide', reveal: ['0,0', '1,0'] }).data, { fogged: 78 });
+  assert.equal(viewFor(table.state, { role: 'player', id: 'p1' }).scenes.s1.tokens[kob], undefined);
+  assert.deepEqual(table.act({ role: 'ai' }, { type: 'fog', reveal: ['6,5'] }).data, { fogged: 77 });
+  assert.ok(viewFor(table.state, { role: 'player', id: 'p1' }).scenes.s1.tokens[kob]);
+  const before = JSON.stringify(table.state);
+  assert.equal(table.act(DM, { type: 'fog', reveal: ['2,2', '10,0'] }).ok, false); // off the grid: nothing changes
+  assert.equal(table.act(DM, { type: 'fog', all: 'maybe' }).ok, false);
+  assert.equal(JSON.stringify(table.state), before);
+  table.act(DM, { type: 'fog', all: 'reveal' });
+  assert.deepEqual(table.act(DM, { type: 'fog', hide: ['6,5'] }).data, { fogged: 1 }); // hiding starts a fog with the rest open
+  assert.equal(viewFor(table.state, { role: 'player', id: 'p1' }).scenes.s1.tokens[kob], undefined);
+});
+
+test('sfx action: DM side only, known sounds, an event for every client, no undo step', () => {
+  const { table, events } = setup();
+  assert.equal(table.act(P1, { type: 'sfx', name: 'bell' }).errorKey, 'err.notAllowed');
+  assert.match(table.act(DM, { type: 'sfx', name: 'kazoo' }).error!, /^Sounds: door, thunder/);
+  assert.equal(table.act({ role: 'ai' }, { type: 'sfx', name: 'thunder' }).ok, true);
+  assert.deepEqual(events.at(-1), { type: 'sfx', name: 'thunder' });
+  assert.equal(table.act(DM, { type: 'undo' }).ok, false); // nothing to undo
+});
+
 test('walls action: DM side only, set/add/remove, junk rolls back', () => {
   const { table } = setup();
   assert.equal(table.act(P1, { type: 'walls', add: ['3,3'] }).errorKey, 'err.notAllowed');

@@ -62,8 +62,12 @@ other PCs and runs the table).
   `playerTokenItems` (from `hotbarOf`, same `use` path and Talk handling as the bar).
 - **Collision** (`shared/collision.ts`): `Scene.walls` = blocked squares "x,y"; moves take the straight
   line if clear, else an A* path (8-way, no corner cutting); approach and monster turns path around
-  walls; the human DM may drag anywhere; MCP `set_walls`. No line of sight yet; the client doesn't draw
-  walls or offer a wall brush yet.
+  walls; the human DM may drag anywhere; MCP `set_walls`. No line of sight yet.
+- **DM tools** (`client/src/dm/ToolsBar.tsx`, the dock tab next to Party): fog (`Scene.fog.revealed`, action
+  `fog` {all, reveal, hide}, MCP `set_fog`; players get opaque fog, the DM a see-through one, both drawn by
+  `stage.ts` drawFog) and wall brushes (MapView `brush`/`onBrush`: left-drag paints squares), spawn by
+  dropping a library NPC on the map (`onDropNpc`, data type `NPC_DRAG`), soundboard (action `sfx` -> event,
+  `shared/sfx.ts` names, `client/src/sfx.tsx` synthesizes them with WebAudio; volume in localStorage `verge.sfxVol`).
 - **Languages** (`shared/i18n/`): `t(key, params)` with flat dictionaries, `en.ts` the source of truth,
   `de.ts` German (5e terms of the German books); `tests/i18n.test.ts` checks both match and that every key
   used in the code exists. The server stays English for the AI but sends keys: log entries carry
@@ -92,8 +96,8 @@ other PCs and runs the table).
 | DM screen, player screen | e2e: join, claim, WASD, sheet, NPC card, start fight; screenshots checked |
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |
 
-Known gaps: no fog drawing or editing; no reactions/opportunity attacks; no concentration; spells use the
-lowest slot (no upcasting); monsters have no multiattack/spells; walls aren't drawn or editable in the client and block no sight; Scorching Ray is one roll;
+Known gaps: no reactions/opportunity attacks; no concentration; spells use the
+lowest slot (no upcasting); monsters have no multiattack/spells; walls block no sight; Scorching Ray is one roll;
 neutral NPCs on the map join initiative (DM can remove them, e.g. from the token right-click menu); the walk animation loop runs every frame;
 the DM can't place a token at a clicked square yet (Place puts it near the middle; drag it); monster
 tokens without a sprite show initials (kobold concept art exists in ChatGPT; sprite sheets not made yet);
@@ -123,7 +127,6 @@ same icon sheet prompt; the DM screen uses the kit but isn't redesigned to the m
 1. Run a real AI session end to end with Claude Code connected (VERGE_MCP_TOKEN, `/dm`), the user as Wen
    in a browser, over the tunnel; fix what shows up.
 2. Animations by eye (walk, attacks, projectiles, damage numbers) in the real app; user feedback.
-3. DM comfort for the session: place NPCs by clicking the map, remove neutrals from a fight, fog
-   (reveal by painting), a "curtain".
+3. DM comfort for the session: more sounds, a fog that follows the party (line of sight).
 4. Art: pixel UI frames, icons, monster sprites (kobold, doughling, ...) with the ChatGPT pipeline.
 5. Plan milestones 4-5 (`docs/plan.md`).

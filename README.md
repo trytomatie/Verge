@@ -79,8 +79,16 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   conditions, hide / reveal, side (enemy / neutral / party), speak as it (fills the Say box), roll an
   ability check or save for it, move to the front of the initiative or out of the fight, duplicate (another
   copy of that library NPC next to it), remove (click twice).
-- **Walls:** blocked squares; tokens walk around them (the AI sets them with `set_walls`; drawing them
-  in the DM screen is not built yet).
+- **DM tools** (the tab next to **Party** on the map's bottom edge):
+  - **Fog of war:** Reveal / Hide are brushes (drag on the map, 1x1 / 3x3 / 5x5, Esc stops); Reveal all
+    lifts the fog, Fog all covers the map. Players see fogged squares as black and no NPCs under them
+    (their own PCs always); you see the fog see-through. The AI uses `set_fog`.
+  - **Walls:** blocked squares, tokens walk around them. Wall / Erase brushes; you see them as red squares
+    (the AI uses `set_walls`).
+  - **Spawn:** drag an NPC (the portrait in the tools, or any NPC in the library list on the right) onto a
+    square to place it there; Alt or Shift (or "place hidden") places it hidden.
+  - **Sounds:** door, thunder, clash, coin, magic, growl, bell, played for everyone (made in the browser,
+    no sound files; the AI uses `sfx`). Volume and mute: Settings (DM) or the menu (players).
 - **Undo** (top) takes back the last change.
 
 ## The AI DM

@@ -7,6 +7,7 @@ import { ActionBar, uiHave, useAim } from './bar.tsx';
 import { t } from '../../../shared/i18n/index.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
 import { FontPicker } from '../fonts.tsx';
+import { SoundPicker } from '../sfx.tsx';
 import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { playerTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
@@ -97,6 +98,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
           <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">{t('pl.options')}</span><button className="icon-btn" onClick={() => setOptsOpen(false)}>{t('pl.closeEsc')}</button></div>
           <LangPicker />
           <FontPicker />
+          <SoundPicker />
           <button className="btn" onClick={() => (setOptsOpen(false), send({ type: 'release' }))}>{t('pl.switch')}</button>
         </div>
       )}

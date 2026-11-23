@@ -24,4 +24,12 @@ export interface MapViewProps {
   onTokenMenu?: (tokenId: Id, screenX: number, screenY: number) => void;
   /** Hit chance etc. shown next to a hovered token while aiming (the shell computes it). */
   hint?: (tokenId: Id) => string | undefined;
+  /** The DM's brush (fog / walls): left-drag paints squares ("x,y"), handed over on release. */
+  brush?: Brush | null;
+  onBrush?: (squares: string[]) => void;
+  /** An NPC dragged from the DM's library (data type NPC_DRAG) and dropped on a square; Alt/Shift = hidden. */
+  onDropNpc?: (libraryId: Id, x: number, y: number, hidden: boolean) => void;
 }
+
+export type Brush = { mode: 'reveal' | 'hide' | 'wall' | 'erase'; size: number };
+export const NPC_DRAG = 'application/x-verge-npc';

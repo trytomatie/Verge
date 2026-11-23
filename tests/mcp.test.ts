@@ -175,3 +175,15 @@ test('set_walls: squares and rectangles, look_at_table counts them, junk refused
   await call('set_walls', { set: [] });
   assert.equal(table.state.scenes.s1.walls, undefined);
 });
+
+test('set_fog and sfx: fog with rectangles, look_at_table counts it; a sound for everyone', async () => {
+  table.act(DM, { type: 'settings', patch: { aiRole: 'full' } });
+  await call('set_fog', { all: 'hide', reveal: [{ x: 0, y: 0, w: 3, h: 2 }] });
+  assert.equal(table.state.scenes.s1.fog!.revealed.length, 6);
+  assert.match(await call('look_at_table'), /Fog: 74 squares hidden/);
+  await call('set_fog', { all: 'reveal' });
+  assert.equal(table.state.scenes.s1.fog, undefined);
+  const n = hub.last;
+  await call('sfx', { name: 'thunder' });
+  assert.deepEqual(hub.since(n).map(e => (e as { event?: unknown }).event), [{ type: 'sfx', name: 'thunder' }]);
+});

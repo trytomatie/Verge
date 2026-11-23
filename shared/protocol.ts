@@ -1,4 +1,5 @@
 // WebSocket messages between the server and clients. JSON, one object per message.
+import type { SfxName } from './sfx.ts';
 import type { GameState, Id } from './types.ts';
 
 /** An action a client (or the AI through MCP) asks the server to do. `type` picks the handler
@@ -18,7 +19,8 @@ export type GameEvent =
   | { type: 'damage'; token: Id; amount: number; heal?: boolean; crit?: boolean; miss?: boolean }
   | { type: 'fx'; fx: string; from?: Id; to?: Id; at?: [number, number] }
   | { type: 'ping'; x: number; y: number; who: string }
-  | { type: 'turn'; token: Id; name: string };
+  | { type: 'turn'; token: Id; name: string }
+  | { type: 'sfx'; name: SfxName };
 
 export type ClientMsg =
   | { t: 'act'; id?: number; a: Action }

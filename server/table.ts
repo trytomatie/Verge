@@ -1,7 +1,8 @@
 // The table: applies actions to the game state and reports changes and events.
 // Every change goes through act(): clients, the DM and the AI (MCP) all use the same handlers.
 import type { Action, GameEvent } from '../shared/protocol.ts';
-import type { Actor, Character, GameState, Id, LogEntry, Token } from '../shared/types.ts';
+import type { Actor, Character, GameState, Id, LogEntry, Scene, Token } from '../shared/types.ts';
+import { SFX, type SfxName } from '../shared/sfx.ts';
 import { cryptoRng, roll, type Rng } from './dice.ts';
 import { rulesHandlers } from './rules/index.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
@@ -26,9 +27,22 @@ export type ActResult = { ok: boolean; error?: string; errorKey?: string; errorP
 const LOG_KEEP = 300;
 const UNDO_KEEP = 40;
 // Frequent, harmless actions don't get an undo step each.
-const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo']);
+const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'sfx']);
 
 /* ------------------------------------------------------------ helpers (used by rules too) */
+
+/** Squares "x,y" inside the scene's grid, normalised; [] when absent, null when anything is off. */
+function squares(sc: Scene, list: unknown): string[] | null {
+  if (list === undefined) return [];
+  if (!Array.isArray(list)) return null;
+  const out: string[] = [];
+  for (const k of list) {
+    const m = /^\s*(-?\d+)\s*,\s*(-?\d+)\s*$/.exec(String(k));
+    if (!m || +m[1] < 0 || +m[2] < 0 || +m[1] >= sc.grid.cols || +m[2] >= sc.grid.rows) return null;
+    out.push(`${+m[1]},${+m[2]}`);
+  }
+  return out;
+}
 
 export const isDmSide = (a: Actor) => a.role === 'dm' || a.role === 'ai';
 export const scene = (s: GameState) => s.scenes[s.activeScene];
@@ -255,6 +269,15 @@ const core: Record<string, Handler> = {
     c.conditions = a.conditions.map(String);
   },
 
+  /** Which side a creature fights on (an enemy that surrenders turns neutral, a charmed one an ally). */
+  setSide(ctx, a: { char: Id; side: string }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM sets sides';
+    const c = ctx.state.characters[a.char];
+    if (!c) return 'No such character';
+    if (a.side !== 'party' && a.side !== 'enemy' && a.side !== 'neutral') return 'Side is party, enemy or neutral';
+    c.side = a.side;
+  },
+
   settings(ctx, a: { patch: Partial<GameState['settings']> }) {
     // the AI may raise/lower the curtain; everything else is the human DM's
     const onlyPrep = Object.keys(a.patch || {}).every(k => k === 'prep');
@@ -269,15 +292,6 @@ const core: Record<string, Handler> = {
 
   notes(ctx, a: { scene?: Id; text: string }) {
     if (!isDmSide(ctx.actor)) return 'DM only';
-  /** Which side a creature fights on (an enemy that surrenders turns neutral, a charmed one an ally). */
-  setSide(ctx, a: { char: Id; side: string }) {
-    if (!isDmSide(ctx.actor)) return 'Only the DM sets sides';
-    const c = ctx.state.characters[a.char];
-    if (!c) return 'No such character';
-    if (a.side !== 'party' && a.side !== 'enemy' && a.side !== 'neutral') return 'Side is party, enemy or neutral';
-    c.side = a.side;
-  },
-
     if (a.scene) {
       if (!ctx.state.scenes[a.scene]) return 'No such scene';
       ctx.state.scenes[a.scene].notes = String(a.text);
@@ -289,24 +303,45 @@ const core: Record<string, Handler> = {
     if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
     const sc = a.scene ? ctx.state.scenes[a.scene] : scene(ctx.state);
     if (!sc) return 'No such scene';
-    const norm = (list: unknown) => {
-      if (list === undefined) return [];
-      if (!Array.isArray(list)) return null;
-      const out: string[] = [];
-      for (const k of list) {
-        const m = /^\s*(-?\d+)\s*,\s*(-?\d+)\s*$/.exec(String(k));
-        if (!m || +m[1] < 0 || +m[2] < 0 || +m[1] >= sc.grid.cols || +m[2] >= sc.grid.rows) return null;
-        out.push(`${+m[1]},${+m[2]}`);
-      }
-      return out;
-    };
-    const set = norm(a.set), add = norm(a.add), remove = norm(a.remove);
+    const set = squares(sc, a.set), add = squares(sc, a.add), remove = squares(sc, a.remove);
     if (!set || !add || !remove) return `Squares are "x,y" inside the ${sc.grid.cols}x${sc.grid.rows} grid`;
     const walls = new Set(a.set !== undefined ? set : sc.walls || []);
     for (const k of add) walls.add(k);
     for (const k of remove) walls.delete(k);
     sc.walls = walls.size ? [...walls] : undefined;
     return { data: { walls: walls.size } };
+  },
+
+  /** Fog of war on a scene (the active one by default): `all` 'hide' covers everything, 'reveal' lifts it
+   *  (no fog); then `reveal` / `hide` squares. Players don't see NPC tokens under the fog (view.ts). */
+  fog(ctx, a: { scene?: Id; all?: string; reveal?: string[]; hide?: string[] }) {
+    if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
+    const sc = a.scene ? ctx.state.scenes[a.scene] : scene(ctx.state);
+    if (!sc) return 'No such scene';
+    const reveal = squares(sc, a.reveal), hide = squares(sc, a.hide);
+    if (!reveal || !hide) return `Squares are "x,y" inside the ${sc.grid.cols}x${sc.grid.rows} grid`;
+    if (a.all !== undefined && a.all !== 'hide' && a.all !== 'reveal') return 'all is "hide" or "reveal"';
+    if (a.all === 'reveal') sc.fog = undefined;
+    if (a.all === 'hide') sc.fog = { revealed: [] };
+    if (hide.length && !sc.fog) {
+      const every: string[] = [];
+      for (let y = 0; y < sc.grid.rows; y++) for (let x = 0; x < sc.grid.cols; x++) every.push(`${x},${y}`);
+      sc.fog = { revealed: every };
+    }
+    if (sc.fog) {
+      const open = new Set(sc.fog.revealed);
+      for (const k of reveal) open.add(k);
+      for (const k of hide) open.delete(k);
+      sc.fog.revealed = [...open];
+    }
+    return { data: { fogged: sc.fog ? sc.grid.cols * sc.grid.rows - sc.fog.revealed.length : 0 } };
+  },
+
+  /** A sound effect on every client (the DM's soundboard, the AI's `sfx` tool). */
+  sfx(ctx, a: { name: string }) {
+    if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
+    if (!(SFX as readonly string[]).includes(a.name)) return `Sounds: ${SFX.join(', ')}`;
+    ctx.emit({ type: 'sfx', name: a.name as SfxName });
   },
 };
 
