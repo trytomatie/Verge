@@ -134,9 +134,17 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 - Engine hooks the bard added: `rolled` (an attack's number before hit/miss), roll kind `'init'` (`initRoll`)
 
 ### Cleric
-- [-] Channel Divinity (uses) - [-] Turn Undead
-- per domain (Knowledge, Life, Light, Nature, Tempest, Trickery, War): level 1 features, the Channel
-  Divinity option at 2, domain spells. Life: [impl] Disciple of Life (heal bonus in the spell code)
+- [tested] Channel Divinity (one pool, short rest; every option counts it) - [tested] Turn Undead (WIS save,
+  turned undead flee on their turn, damage ends it) - [tested] domain spells always prepared (`alwaysPrepared`),
+  prepared count + options (`preparation(c)` in the module) - [tested] bonus proficiencies (`SubclassDef.profs`)
+- Knowledge: [tested] Blessings of Knowledge (pick; checks topped up to expertise), [tested] Knowledge of the Ages (narrated)
+- Life: [tested] Disciple of Life (spell code), [tested] Preserve Life (5 x level, even split, half max cap)
+- Light: [tested] Light cantrip, [tested] Warding Flare (goes off by itself), [tested] Radiance of the Dawn
+- Nature: [tested] Acolyte of Nature (skill + druid cantrip picks), [tested] Charm Animals and Plants
+- Tempest: [tested] Wrath of the Storm (asks online players), [tested] Destructive Wrath (whole turn; the spell from the log)
+- Trickery: [tested] Blessing of the Trickster, [tested] Invoke Duplicity (marker token, move as a bonus action;
+  no concentration link, spells not cast from it)
+- War: [tested] War Priest (after a weapon attack), [tested] Guided Strike (primed: +10 to the next attack this turn)
 
 ### Druid
 - [tested] Druidic (narrated) - [tested] prepared spells, rituals - [tested] Wild Shape (`BEASTS`, 13 SRD forms; CR / swim / fly
@@ -196,8 +204,14 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 - Draconic: [-] Dragon Ancestor (pick), [-] Draconic Resilience. Wild Magic: [-] Wild Magic Surge, [-] Tides of Chaos
 
 ### Warlock
-- [tested] Pact Magic slots back on a short rest - [-] Eldritch Invocations (list still to add) - [-] Pact Boon (pick)
-- Archfey: [-] Fey Presence. Fiend: [-] Dark One's Blessing. Great Old One: [-] Awakened Mind (expanded spells: data done)
+- [tested] Pact Magic (1 / 2 slots, 2nd level at 3, back on a short rest) - [tested] Eldritch Invocations (pick 2 of 15;
+  features gated by `when`): Agonizing Blast, Repelling Blast (push), Eldritch Spear (`spellRange`), Armor of Shadows,
+  Fiendish Vigor, Beguiling Influence (check bonus), Thief of Five Fates (Bane) automated; Beast Speech, Eldritch Sight,
+  Mask of Many Faces, Misty Visions, Gaze of Two Minds narrated; Devil's Sight, Eyes of the Rune Keeper, Book of Ancient
+  Secrets (pick 2 rituals) sheet only - [tested] Pact Boon: Chain (familiar form pick, narrated, no token), Blade (pact
+  weapon of a picked form), Tome (pick 3 cantrips; the picks still have to reach `Sheet.spells`)
+- Archfey: [tested] Fey Presence (10-ft cube, `item` "charm" else frightened). Fiend: [tested] Dark One's Blessing (kills on
+  your own turn). Great Old One: [tested] Awakened Mind (free, opens Talk). Expanded spells: data done
 
 ### Wizard
 - [-] Arcane Recovery - schools at 2 (Savant + one feature each): [-] all eight
