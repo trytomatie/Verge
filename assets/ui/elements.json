@@ -621,6 +621,54 @@
    "w": 40,
    "h": 39
   },
+  "icon_precision_attack": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_pushing_attack": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_rally": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_riposte": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_sweeping_attack": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_trip_attack": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_weapon_bond": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_war_magic": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_eldritch_strike": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_martial_arts": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_ki": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_flurry_of_blows": {
+   "w": 40,
+   "h": 40
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
