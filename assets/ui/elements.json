@@ -1093,6 +1093,50 @@
    "w": 40,
    "h": 39
   },
+  "icon_gaseous_form": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_glyph_of_warding": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_haste": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_hunger_of_hadar": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_hypnotic_pattern": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_leomund_s_tiny_hut": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lightning_arrow": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lightning_bolt": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_magic_circle": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_mass_healing_word": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_meld_into_stone": {
+   "w": 40,
+   "h": 40
+  },
   "icon_eldritch_blast": {
    "w": 36,
    "h": 38
