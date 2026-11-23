@@ -43,6 +43,11 @@ tables (`common.slotsFor`), the spell engine spends them; Pact Magic slots come 
     Picks with key `sp` are spell keys and go into `Sheet.spells`; when all options are from the class's own
     list (wizard Cantrips / Spellbook) they replace that many of the spell step's picks.
   - ids are unique across all classes (`fighting-style`, `fighting-style-paladin`); tests check.
+  - `granted(c)`: the feature is had whatever the class, level and subclass (`featuresOf`): a feat's pick brings
+    it (Martial Adept's maneuvers, Eldritch Adept's invocation). Feat picks are read with `featPicks(sheet, feat,
+    choice)` (common.ts); the class readers add them to their own (`stylesOf`, `maneuversOf`, `metaKnown`,
+    `hasInvocation`), with Martial Adept's die (`supLeft`, `supDieOf`: d6 without Battle Master) and Metamagic
+    Adept's 2 sorcery points (`pointsMax`).
 - `subclassLevel`, `subclasses: { id, name, features, spells?, expanded?, spellcasting? }`.
 - derived stats shared by the sheet, bar and engine: `ac(c, ac)`, `speed(c, ft)`, `dcAbility`
   (monk: Ki DC), `unarmedDie(level)` (Martial Arts). `acOf` / `speedOf` in `shared/spells.ts` apply them.
@@ -80,7 +85,7 @@ A class module exports any of these as `function` declarations (not `const`: imp
 | `roll(x)` | before a save or check (`kind 'init'`: initiative) | `x.adv`, `x.bonus`: Danger Sense, Jack of All Trades, Rage (STR); `x.against` = the conditions a failed save brings (spell saves; `saveRoll(ctx, c, ab, against)`): Countercharm; `x.min` = checks: a lower natural d20 counts as this (Reliable Talent) |
 | `attacks(c)` | a weapon attack with the action | weapon attacks per Attack action (Extra Attack: 2; the highest wins). The first spends the action, the rest count down in `Economy.attacks` and stay usable on the bar. Engine-played creatures without a Multiattack trait use it too (monster.ts `multiattackOf`) |
 | `damaged(x)` | damage about to be taken | return the new amount: Rage resistance, Relentless-style "drop to 1"; `x.spell` = spell damage (`Hit.spell`: a cast, a lasting effect's tick, a hit held for a reaction): Aura of Warding |
-| `saved(x)` | a save failed against a DC the caller passed (`saveRoll(ctx, c, ab, against, dc)`: spell saves, repeat saves, concentration, maneuvers) | return the new total; `x.again()` rolls the same save once more: Indomitable |
+| `saved(x)` | a save failed against a DC the caller passed (`saveRoll(ctx, c, ab, against, dc)`: spell saves, repeat saves, concentration, every class module's own saves with a known DC) | return the new total; `x.again()` rolls the same save once more: Indomitable; `x.nat()` = the natural die (Bountiful Luck). Pass the DC wherever you know it |
 | `saveDamage(x)` | a spell's damage after the target's save (`x.saved`, `x.half`, `x.rolled`) | return the new amount: Evasion (rogue, monk) |
 | `turnStart` / `turnEnd(ctx, c)` | each creature's turn | effects that end or tick |
 | `rest(ctx, c, kind)` | after a short / long rest | resources the engine doesn't restore (Pact slots) |
@@ -94,7 +99,8 @@ A class module exports any of these as `function` declarations (not `const`: imp
 **Reactions** use the same mechanism as the spells (Shield, Hellish Rebuke): `Character.ask`, shown to
 the player as a "Use it?" prompt and answered with the `react` action. From any hook (e.g. `damaged`,
 `attack`), call `offerReaction(ctx, c, '<feature id>', attacker)` (classes.ts); a yes runs your `use`
-with the attacker as the target and spends the reaction. Only ask PCs whose player is online; decide for
+with the attacker as the target and spends the reaction. Feats' reaction entries (`FEAT_ACTIONS`: Sentinel,
+Mage Slayer, Defensive Duelist, Second Chance) go the same way to `server/rules/feats.ts` `use`. Only ask PCs whose player is online; decide for
 NPCs and AI-played PCs in the hook. A `feat:` entry with cost `'reaction'` can also be used from the bar
 on others' turns.
 
@@ -103,7 +109,8 @@ Every hook runs for every creature (PCs, NPCs, monsters): check first that it's 
 condition you set. Read picks from `c.sheet.choices`. Helpers: `spendUse` (classes.ts); `target`,
 `liveTarget`, `tooFar`, `common`, `weaponAttack`, `isRefusal` (combat.ts); `heal`, `damage`, `addCond(c, cond, ctx?)`
 (pass the ctx when you have it, and check its result: false = immune), `dropConds`, `has`, `rollEv`, `checkRoll`, `saveRoll`, `allyNextTo`, `stamp` (core.ts). Refuse with
-`refuse(key, params)`; the table rolls everything back. Conditions that last only a fight go in
+`refuse(key, params)`; the table rolls everything back. Pass the ctx to `addCond` whenever the condition lands
+on another creature (immunities, auras). Conditions that last only a fight go in
 `FIGHT_CONDS` (core.ts) - ask the foundation, or clear them yourself in `rest`.
 
 ## Adding a feature
@@ -227,8 +234,8 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   spent on the hit / the miss), Parry and Riposte asked like Shield, [tested] Student of War (pick).
   Eldritch Knight: [tested] spellcasting (abj/evo `schools`), [tested] Weapon Bond (can't be disarmed, summon)
 - Levels 4-12 (`tests/classes/fighter-12.test.ts`, incl. 1 -> 12 level-ups per archetype): [tested] Extra Attack (5: 2,
-  11: 3, `attacks` hook) - [tested] Indomitable (9; a failed save with a known DC is rerolled by itself through the new
-  `saved` hook, long rest; save lines whose caller passes no DC, like other classes' own ones, aren't covered yet).
+  11: 3, `attacks` hook) - [tested] Indomitable (9; a failed save with a known DC is rerolled by itself through the
+  `saved` hook, long rest; the class modules pass their DCs too: Stunning Strike, Turn Undead, Hypnotic Gaze...).
   Champion: [tested] Improved Critical (19-20), [tested] Remarkable Athlete (7; +half proficiency rounded up on STR /
   DEX / CON checks without proficiency and initiative; the longer running jump is text), [tested] Additional Fighting
   Style (10, pick; the first style isn't offered again, both apply). Battle Master: [tested] Know Your Enemy (7; out of

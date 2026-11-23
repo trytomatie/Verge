@@ -46,9 +46,15 @@ Open the link, type your name and the table password, pick your character. If th
   rule, its +1 (half-feats), its prerequisite (unmet ones are greyed out) and how much the engine does for
   you; then pick its ability and options. Taken feats are listed on the sheet under Feats. Some bring bar
   entries: Great Weapon Master / Sharpshooter (-5 to hit, +10 damage toggle), Lucky (ready a luck point:
-  advantage on the next roll), Polearm Strike, Shield Shove, Healer's Kit, Inspiring Speech; feat spells
-  (Magic Initiate, Fey Touched...) sit on the bar without a slot, at will or once per long rest. The DM
-  can switch feats off in the table rules.
+  advantage on the next roll), Polearm Strike, Shield Shove, Healer's Kit, Inspiring Speech, Great Weapon
+  Master's bonus attack (after a melee crit or kill on your turn); feat spells (Magic Initiate, Fey
+  Touched...) sit on the bar without a slot, at will or once per long rest. Reaction feats ask you with
+  the same "Use it?" prompt as Shield when their moment comes: Sentinel (a foe next to you attacks someone
+  else), Mage Slayer (a foe next to you casts), Defensive Duelist and Second Chance (after a hit: the damage
+  comes back if the attack misses after all); Bountiful Luck rerolls a friend's 1 by itself, a Polearm
+  Master's reach provokes opportunity attacks on the way in. Fighting Initiate, Martial Adept, Metamagic
+  Adept and Eldritch Adept add their style, maneuvers (with a d6 superiority die), Metamagic (with 2
+  sorcery points) or invocation to any class. The DM can switch feats off in the table rules.
 
 - **Move:** click the square to walk to (or drag your token, or WASD / arrow keys). In a fight you move on your
   turn, within your speed, by clicking or dragging (no WASD in a fight); the squares you can still reach are shown, with the cost in feet.

@@ -64,13 +64,15 @@ other PCs and runs the table).
   Benign Transposition, Focused Conjuration via hook `keepFocus`, Expert Divination, Third Eye, Instinctive Charm,
   Split Enchantment, Potent Cantrip, Empowered Evocation, Illusory Self, Inured to Undeath, Transmuter's Stone,
   Shapechanger on the druid's beast forms); Malleable Illusions and Undead Thralls' bonuses only tell the DM.
-  Fighter is done to level 12 (Extra Attack 2 / 3, Indomitable through hook `saved` = `saveRoll(..., dc)`, Remarkable
+  Fighter is done to level 12 (Extra Attack 2 / 3, Indomitable through hook `saved` = `saveRoll(..., dc)` (every class module passes its known DCs), Remarkable
   Athlete, Additional Fighting Style, Know Your Enemy as a narrator readout, 7 maneuvers on d10s, War Magic, Eldritch
   Strike, EK slots to 2nd level); Remarkable Athlete's longer jumps are text only.
   Shared by the classes: condition immunity through hook `immune(c, cond, ctx?)`, asked by core `addCond` (which also
   checks a stat block's `condImmune` when given a ctx); spell damage carries `Hit.spell` / `DamageInfo.spell` (Aura of
   Warding); engine-played creatures with class levels make their Extra Attack (`multiattackOf`); `speedOf` keeps a 0
-  speed and stops grappled / restrained creatures; `pickedBefore` keeps a choice key's options from being picked twice.
+  speed and stops grappled / restrained creatures; `pickedBefore` keeps a choice key's options from being picked twice;
+  conditions put on other creatures pass the ctx to `addCond`; a feat pick can bring a class feature to any class
+  (`ClassFeature.granted`, read by `featuresOf`; picks via common.ts `featPicks`).
 - **Character creation and level-up** (`shared/create.ts` rules + checks shared by client and server;
   `server/rules/create.ts` actions `rollAbilities`, `createCharacter {input, override?}`, `grantLevel {char, n?}`,
   `levelUp {char, input, override?}`; screens `client/src/create/`; tooltips for every pick in `create/tips.tsx` on the shared `client/src/pixeltip.tsx` (`PixelTip`/`TipBox`/`usePixelTip`: the bar's `.tip` look, portal into body, kept on screen, `on(render, past)` keeps it clear of an element: the race/class/background lists' tips go past `.cc-detail` over the live sheet; also used by `ItemTip`); data `shared/races.ts`, `shared/backgrounds.ts`,
@@ -94,12 +96,17 @@ other PCs and runs the table).
   (`validateLevel(sh, inp, {noFeats})`). Feat spells are innate (`featSpells` -> shared/spells.ts
   `innateOf`). Engine: `server/rules/feats.ts` is one more hook module run after the classes'
   (`classes.ts all()`), its bar entries are `FEAT_ACTIONS` (`feat:feat-*`, dispatched by combat.ts
-  `feature()`); core.ts `damage()` asks `adeptIgnores`, opportunity.ts `sentinelIgnoresDisengage` /
-  `mobileSafe`, condition `stopped` = speed 0 (Sentinel). UI: `client/src/create/FeatPick.tsx` in the
-  level-up's ASI group, Feats section in `CharCard`, Table rules toggle. MCP `grant_level` / `create_pc`
-  `feat`, `feat_ability`, `feat_picks`. Not automated (narrated, listed in feats.ts' header): reaction
-  feats, GWM's bonus attack, Elemental Adept's 1s as 2s, the class options of Fighting Initiate / Martial /
-  Metamagic / Eldritch Adept; Artificer Initiate picks from the wizard list. Tests: `tests/feats.test.ts`.
+  `feature()`; reactions through `offerReaction` like the classes: Sentinel's and Mage Slayer's strikes, Defensive
+  Duelist / Second Chance decided in `rolled` for NPCs and AI, asked after the hit for players (damage back on a
+  miss); Bountiful Luck by itself in `rolled` and `saved` (`SavedInfo.nat`); GWM's bonus attack `feat-gwm-strike`;
+  Elemental Adept's 1s as 2s through a `casting` rng wrap); core.ts `damage()` asks `adeptIgnores`, opportunity.ts
+  `sentinelIgnoresDisengage` / `mobileSafe` / `polearmReach` (entering a Polearm Master's reach provokes),
+  condition `stopped` = speed 0 (Sentinel). Fighting Initiate / Martial / Metamagic / Eldritch Adept picks feed the
+  class readers (see Classes). UI: `client/src/create/FeatPick.tsx` in the level-up's ASI group, Feats section in
+  `CharCard`, Table rules toggle. MCP `grant_level` / `create_pc` `feat`, `feat_ability`, `feat_picks`. Not
+  automated (narrated, listed in feats.ts' header): Bountiful Luck on ability checks, Mage Slayer on repeat saves,
+  another class's slot invocation uses its own slot; Artificer Initiate picks from the wizard list. Tests:
+  `tests/feats.test.ts`, `tests/classes/shared-hooks.test.ts`.
 - **Spells**: data in `shared/spells/level0-6.ts` (every PHB spell 0-6, row helper and `SpellDef` in
   `def.ts`; `classSpells(cls)`, `spellDice`/`spellCount` for cantrip tiers and upcasting in `index.ts`),
   names/descriptions as `sp.<key>`/`sp.<key>.text` in `shared/i18n/spells.{en,de}.ts`. Engine:
