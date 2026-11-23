@@ -537,6 +537,20 @@ other PCs and runs the table).
   (DM, POST `{op}`), `/api/campaigns/export?id=`, `switchCampaign` (flush, `table.replace`, new saver,
   players follow by name via `joinPlayer`, old cookie ids mapped in memory, config file updated). MCP
   tools in `server/lobby-mcp.ts`. UI `client/src/dm/Campaigns.tsx`.
+- **Built looks** (`shared/look.ts`; idea from Dimraeth, `docs/dimraeth-character-customization-handoff.md`):
+  a sprite made from parts, carried as the sprite id `look:race=..,outfit=..,hair=..,beard=..,skin=..,hairColor=..,eyes=..`
+  (normal form from `lookId`; `cleanSpriteId` keeps it on create, the library sanitiser and `create_npc`, whose
+  description lists the options via `LOOK_HELP`). One shared atlas `assets/looks/parts.png` + `parts.json`
+  (piece key `part:variant:facing:layer` -> rect + anchor), drawn as **placeholder** art by
+  `node tools/build-look-parts.ts` (shapes, shading, outlines). The browser bakes a look into a normal sheet
+  (72x62 cells, the hand-made anim names: idle/walk/atk per direction, cast, wave, cheer) in a few ms
+  (`client/src/map/looks.ts`; `SpriteKit.info` bakes on first use, so tokens, the creator and portraits treat it
+  like any sprite); nothing baked is saved. Rig: joints per facing (`JOINTS`), parts move by whole pixels and
+  switch drawn poses (arm hang/up/fwd), no rotation; left = right mirrored; draw order per facing (`ORDER`);
+  frames in `ANIMS`. Colour: skin, hair and eyes are drawn in the key ramp (first option of `SKIN`/`HAIR`/`EYES`)
+  and the bake swaps those exact colours for the chosen authored ramp; clothes keep `FIXED` colours (the user's
+  "no palette swaps" rule: only these three slots, from hand-picked ramps). UI `client/src/create/LookBuilder.tsx`
+  (Appearance step and the creature editor, behind a From parts / Ready-made `Segmented`).
 - **Server** (`server/app.ts` `startServer(opts)`; `server/main.ts` is only the command line): login
   (password + name -> player, cookie), `/dm?key=`, `/c/*` campaign files, `/assets/*` sprites, websocket
   `/ws`, MCP, Vite middleware in `--dev`, cloudflared with `--tunnel`. Every folder is an option (config,
@@ -574,6 +588,7 @@ other PCs and runs the table).
 | Campaign seed | tested (sheets, tokens in grid, files exist) |
 | Map renderer | seen in Chrome (harness and real app screenshots); animations seen in the harness only |
 | DM screen, player screen | e2e: join, claim, WASD, sheet, NPC card, start fight; screenshots checked |
+| Built looks (parts, bake, creator and creature editor) | unit-tested (bake, colours, atlas); e2e: build in the creator and the editor, token drawn on the map; placeholder art |
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |
 
 Known gaps: monster AI casts only damage/heal/control spells (no buffs, summons, teleports), a Multiattack never
@@ -618,5 +633,8 @@ same icon sheet prompt; the DM screen uses the kit but isn't redesigned to the m
 2. Animations by eye (walk, attacks, projectiles, damage numbers) in the real app; user feedback.
 3. DM comfort for the session: more sounds.
 4. Art: pixel UI frames, icons, monster sprites (kobold, doughling, ...) with the ChatGPT pipeline.
-5. Plan milestones 4-5 (`docs/plan.md`).
-6. Windows app later: auto-update, a portable zip, code signing (unsigned now: SmartScreen warns on install).
+5. Built looks: real parts art with the ChatGPT pipeline (same keys, anchors and key ramps as the placeholder
+   atlas), then more races and body types, an armour/equipment slot, and a portrait for NPC looks (the
+   library keeps portraits up to 300 chars, so a cut data URL doesn't fit: draw it from the look instead).
+6. Plan milestones 4-5 (`docs/plan.md`).
+7. Windows app later: auto-update, a portable zip, code signing (unsigned now: SmartScreen warns on install).

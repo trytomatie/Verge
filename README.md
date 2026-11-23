@@ -58,7 +58,10 @@ Open the link, type your name and the table password, pick your character. If th
   opens a BG3-style builder: Race (subrace, traits, picks), Class (level-1 features and their picks, skills,
   tools, equipment or rolled gold), Background, Abilities (point buy 27, standard array, or 4d6 drop lowest
   rolled by the server, once, in the log), Spells (cantrips, known / spellbook / prepared, always-prepared
-  shown locked), Appearance (name, map sprite, portrait cut from the sprite) and Review; the sheet on the
+  shown locked), Appearance (name, map sprite, portrait cut from the sprite) and Review. The map sprite is
+  **From parts** or **Ready-made**: from parts you pick race, clothes, hair and beard with ◀ ▶, skin, hair
+  and eye colour from swatches (or **Random**), and the preview walks and turns; ready-made picks one of the
+  drawn sprites. The parts art is a placeholder for now (one race). The sheet on the
   right updates live. Hover (or focus) anything you can pick for a tooltip: a race's bonuses and traits, a
   class's proficiencies, casting and level 1-3 features, a spell's school, range, components and dice, an
   item's stats, what an ability, skill or fighting style does (a race, class or background in the list
@@ -376,7 +379,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   it walks into spell range and casts in the same turn, keeps casters out of melee, and closes in with melee
   creatures. Players never see an
   NPC's spells, only the spell's name in the log. Barks (taunt, hurt, death lines), map
-  sprite and portrait, and DM-only story (description, voice, secrets, notes). **Import:** paste a 5e
+  sprite (**From parts**, as in character creation, starting from a random look, or **Ready-made**) and portrait, and DM-only story (description, voice, secrets, notes). **Import:** paste a 5e
   stat block from a book, PDF or website (or library JSON) and **Read it** fills the form, its
   "Spellcasting." and "Innate Spellcasting." traits too (spells Verge doesn't have yet stay as a note). **Ask the AI:**
   describe the creature; the AI DM builds it (`create_npc`) and it opens in the editor for you to check.
