@@ -156,6 +156,16 @@ export interface ZoneState {
   from: { x: number; y: number; size: number };
   hits?: Record<Id, number>;
   dealt?: number;
+  size?: number; // its radius / size in ft when a higher slot made it bigger (Fog Cloud)
+}
+
+/** A spell area on the map as everyone sees it (derived after every action by server/rules/zones.ts syncZones):
+ *  the cells it covers, for drawing and for the rules that read the scene (difficult terrain, sight). */
+export interface SceneZone {
+  id: Id; // the effect's id
+  spell: string;
+  by: Id; // the caster
+  cells: string[]; // "x,y"
 }
 
 /** "Use Shield?": a reaction offered to a player; a held hit waits for the answer. */
@@ -278,6 +288,14 @@ export interface Scene {
   // (server/sight.ts liftFog, on scenes where vision matters) unless the DM set fogManual.
   fog?: { revealed: string[] };
   fogManual?: boolean;
+  // Spell areas on the map, derived from the running spells after every action (server/rules/zones.ts syncZones):
+  // what to draw, difficult terrain (moving into a cell costs double: shared/collision.ts), magical darkness and fog
+  // (nobody sees into or through them: shared/vision.ts; Devil's Sight and True Seeing see through the darkness),
+  // and wind (Gust of Wind: moving toward `at` costs double).
+  zones?: SceneZone[];
+  difficult?: string[];
+  obscured?: { dark?: string[]; fog?: string[] };
+  winds?: { cells: string[]; at: [number, number] }[];
   // Blocked squares "x,y" (walls, pillars, deep water): tokens can't stand on or walk through them; every
   // other square is walkable. Part of the map, so players see them too. Rules: shared/collision.ts.
   walls?: string[];

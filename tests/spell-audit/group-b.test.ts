@@ -9,6 +9,8 @@ import { hotbarOf } from '../../shared/hotbar.ts';
 import { acOf, SPELLS, speedOf } from '../../shared/spells.ts';
 import { makeState } from '../fixture.ts';
 import { roll as rollHook } from '../../server/rules/spell-conds.ts';
+import { sees, visionMatters } from '../../shared/vision.ts';
+import { moveFeet } from '../../shared/collision.ts';
 
 const DM = { role: 'dm' } as const;
 const P1 = { role: 'player', id: 'p1' } as const;
@@ -176,9 +178,9 @@ test('bonus-action spell rule: after a leveled action spell no bonus-action spel
 
 /* ------------------------------------------------------------------------------------- narrated spells */
 
-const NARRATED = ['alter self', 'animal messenger', 'arcane lock', 'augury', 'beast sense', 'continual flame', 'cordon of arrows', 'darkness',
+const NARRATED = ['alter self', 'animal messenger', 'arcane lock', 'augury', 'beast sense', 'continual flame', 'cordon of arrows',
   'detect thoughts', 'find steed', 'find traps', 'gentle repose', 'locate animals or plants', 'locate object', 'magic mouth', "nystul's magic aura",
-  'rope trick', 'see invisibility', 'silence', 'spider climb', 'zone of truth'];
+  'rope trick', 'spider climb', 'zone of truth'];
 
 for (const k of NARRATED) {
   test(`${k}: narrated: casts out of a fight, spends a 2nd-level slot, logs its text${SPELLS[k].conc ? ', concentration' : ''}`, () => {
@@ -196,7 +198,7 @@ test('rituals of group b take no slot out of a fight, refused in one', () => {
   const rituals = Object.keys(PHB).filter(k => PHB[k][1].endsWith('+r'));
   assert.deepEqual(rituals.sort(), ['animal messenger', 'augury', 'beast sense', 'gentle repose', 'locate animals or plants', 'magic mouth', 'silence']);
   const { cast, ch, place, fight } = setup(W5(rituals));
-  for (const k of rituals) assert.equal(cast(k, { ritual: true, targets: ['tw'] }).ok, true, k);
+  for (const k of rituals) assert.equal(cast(k, { ritual: true, targets: ['tw'], at: [9, 7] }).ok, true, k);
   assert.equal(ch('zib').resources?.slot2, undefined);
   place(8, 6);
   fight(5, 15, 1);
@@ -221,9 +223,59 @@ test('spike growth: a 20 ft zone, 2d4 piercing for every 5 ft a creature moves i
   table.act(DM, { type: 'move', token: k.token, x: 8, y: 4 });
   assert.equal(hp(k.char), 14);
 });
-test.todo('darkness: narrated only; the vision system (shared/vision.ts) gets no magical darkness area');
-test.todo('see invisibility: narrated only; invisible creatures keep their advantage/disadvantage against the caster');
-test.todo('silence: narrated only; casting spells with V components inside it is not blocked, no thunder immunity');
+test('difficult terrain from zones (Web, Spike Growth): a step into it costs double, in a player move and the engine paths', () => {
+  const { cast, place, table, fight } = setup(W5(['Web']), undefined, true);
+  place(9, 7);
+  cast('web', { at: [5, 1] }); // a 20 ft cube: 4..7 x 0..3 (roughly)
+  const sc = () => table.state.scenes.s1;
+  assert.ok(sc().difficult?.includes('5,1'));
+  assert.equal(moveFeet(sc(), [[2, 1], [5, 1]]), 15 + 10); // 3,1 plain; 4,1 and 5,1 inside
+  fight(5, 15, 1);
+  const P1 = { role: 'player', id: 'p1' } as const;
+  assert.equal(table.act(P1, { type: 'move', token: 'tz', x: 8, y: 1 }).errorKey, 'err.tooFarLeft'); // 6 squares, 4 of them webbed: 50 ft
+  assert.equal(table.act(P1, { type: 'move', token: 'tz', x: 3, y: 1 }).ok, true);
+  assert.equal(table.state.combat!.economy.zib.moved, 5);
+});
+test('darkness: a 15 ft sphere of magical darkness on the scene; nobody sees into or through it, darkvision neither; Devil\'s Sight does', () => {
+  const { cast, place, table, ch, q, rolls } = setup(W5(['Darkness']), s => (s.characters.wen.sheet.features = ['Darkvision 60 ft']));
+  const k = place(6, 4);
+  cast('darkness', { at: [6, 4] });
+  const s = table.state, sc = s.scenes.s1, t = sc.tokens;
+  assert.ok(sc.obscured?.dark?.includes('6,4') && sc.zones?.some(z => z.spell === 'darkness'));
+  assert.equal(sees(s, ch('wen'), t.tw, t[k.token]), false);
+  ch('wen').sheet.features.push("Devil's Sight");
+  assert.equal(sees(table.state, ch('wen'), t.tw, t[k.token]), true);
+  ch('wen').sheet.features.pop();
+  table.act(DM, { type: 'move', token: 'tw', x: 5, y: 4 }); // next to it, still blind to it
+  q.push(15, 3, 3);
+  table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
+  assert.equal(rolls(/Shortsword -> /).at(-1)!.dice.length, 1); // it can't see Wen either: advantage and disadvantage cancel
+  assert.ok(visionMatters(table.state.scenes.s1));
+});
+test('see invisibility: invisible creatures lose their edge against the caster', () => {
+  const { cast, place, table, q, rolls } = setup(W5(['See Invisibility']));
+  cast('see invisibility');
+  const k = place(3, 1);
+  table.act(DM, { type: 'setConditions', char: k.char, conditions: ['invisible'] });
+  q.push(15, 2);
+  table.act(DM, { type: 'use', char: k.char, action: 'w:0', targets: ['tz'] });
+  assert.equal(rolls(/Dagger -> Zib/).at(-1)!.dice.length, 1); // no advantage for the invisible kobold
+  table.act(DM, { type: 'setConditions', char: k.char, conditions: ['invisible'] });
+  q.push(15, 2);
+  table.act(DM, { type: 'use', char: 'zib', action: 'spell:see invisibility' }); // (recast, no matter)
+});
+test('silence: no spells with a spoken part inside it; creatures inside take no thunder damage', () => {
+  const { cast, place, q, hp, conds, table } = setup(W5(['Silence', 'Shatter', 'Magic Missile']));
+  const k = place(7, 5);
+  cast('silence', { at: [7, 5] });
+  assert.ok(conds(k.char).includes('silenced') && !conds('zib').includes('silenced'));
+  q.push(8, 8, 8, 1);
+  cast('shatter', { at: [7, 5] });
+  assert.equal(hp(k.char), 20); // thunder: nothing
+  table.act(DM, { type: 'move', token: 'tz', x: 6, y: 5 });
+  table.act(DM, { type: 'nextTurn' });
+  assert.equal(cast('magic missile', { targets: [k.token] }).errorKey, 'err.silenced');
+});
 
 /* ---------------------------------------------------------------------------------------------- buffs */
 
@@ -963,7 +1015,26 @@ test('gust of wind: a 10 ft wide line (a creature beside the axis saves too)', (
   cast('gust of wind', { dir: 'right' });
   assert.equal(rolls(/STR save/).length, 2);
 });
-test.todo('gust of wind: no repeat each turn as a bonus action, no difficult terrain toward the caster');
+test('gust of wind: the line stays; a bonus action turns it (no slot); moving toward the caster inside it costs double; starting a turn in it: STR save or pushed', () => {
+  const { cast, place, q, tok, entry, table, ch, fight, next } = setup(W5(['Gust of Wind']));
+  const k = place(6, 1);
+  fight(5, 15, 1); // Zib, Wen, the kobold
+  q.push(20);
+  cast('gust of wind', { dir: 'right' });
+  assert.equal(entry('gust of wind').cost, 'bonus');
+  const sc = () => table.state.scenes.s1;
+  assert.equal(moveFeet(sc(), [[6, 1], [4, 1]]), 20); // toward Zib: double
+  assert.equal(moveFeet(sc(), [[6, 1], [8, 1]]), 10); // away: plain
+  next(); // Wen
+  q.push(2);
+  next(); // the kobold starts its turn in the line: fails, pushed 15 ft
+  assert.deepEqual([tok(k.token).x, tok(k.token).y], [9, 1]);
+  next();
+  cast('gust of wind', { dir: 'down' }); // Zib turns it: no slot, nobody pushed by the turn itself
+  assert.equal(ch('zib').resources?.slot2, 1);
+  assert.deepEqual([tok(k.token).x, tok(k.token).y], [9, 1]);
+  assert.ok(sc().winds?.[0].cells.includes('2,5'));
+});
 
 /* ------------------------------------------------------------------------------------------- healing */
 

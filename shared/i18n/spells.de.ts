@@ -566,6 +566,7 @@ const MESSAGES: Record<string, string> = {
   'err.noSummon': 'Wähle eine Kreatur mit Herausforderungsgrad {cr} oder weniger: {list}',
   'pl.react.missile': '{name} wirkt Magisches Geschoss auf dich. Schild wirken, um die Geschosse aufzuhalten?',
   'pick.alone': 'Allein',
+  'err.globe': 'Die Kugel der Unverwundbarkeit hält den Zauber von {name} fern',
   'pl.summonPick': 'Welche Kreatur?',
 };
 

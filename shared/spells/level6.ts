@@ -18,7 +18,7 @@ export const LEVEL6: Record<string, SpellDef> = {
   'find the path': S(6, 'util', 'div', '1m', 'self', 'VSM', 'C24h', 'BCD'),
   'flesh to stone': S(6, 'save', 'tra', 'A', 60, 'VSM', 'C1m', 'KW', { save: 'con', cond: 'restrained', repeat: 'con', tally: 'petrified' }),
   'forbiddance': S(6, 'util', 'abj', '10m+r', 'touch', 'VSM', '24h', 'C'),
-  'globe of invulnerability': S(6, 'util', 'abj', 'A', 'self', 'VSM', 'C1m', 'SW'),
+  'globe of invulnerability': S(6, 'area', 'abj', 'A', 'self', 'VSM', 'C1m', 'SW', { shape: 'circle', size: 10, origin: 'self', globe: true, zone: { on: [] } }),
   'guards and wards': S(6, 'util', 'abj', '10m', 'touch', 'VSM', '24h', 'BW'),
   'harm': S(6, 'save', 'nec', 'A', 60, 'VS', 'inst', 'C', { save: 'con', dmg: '14d6', type: 'necrotic', half: true, noKill: true, drainMax: true }),
   'heal': S(6, 'heal', 'evo', 'A', 60, 'VS', 'inst', 'CD', { dmg: '70', noMod: true, cures: ['blinded', 'deafened'], up: { dmg: '10' } }),

@@ -41,7 +41,7 @@ export const LEVEL3: Record<string, SpellDef> = {
   'remove curse': S(3, 'buff', 'abj', 'A', 'touch', 'VS', 'inst', 'CKPW', { cures: ['cursed'] }),
   'revivify': S(3, 'heal', 'nec', 'A', 'touch', 'VSM', 'inst', 'CP', { special: 'revivify' }),
   'sending': S(3, 'util', 'evo', 'A', 'self', 'VSM', '1r', 'BCW'), // shortcut: range "unlimited" shown as self
-  'sleet storm': S(3, 'area', 'con', 'A', 150, 'VSM', 'C1m', 'DSW', { shape: 'circle', size: 20, origin: 'point', save: 'dex', cond: 'prone', zone: { on: ['cast', 'enter', 'start'], conc: true } }),
+  'sleet storm': S(3, 'area', 'con', 'A', 150, 'VSM', 'C1m', 'DSW', { shape: 'circle', size: 20, origin: 'point', save: 'dex', cond: 'prone', zone: { on: ['cast', 'enter', 'start'], conc: true }, difficult: true }),
   'slow': S(3, 'area', 'tra', 'A', 120, 'VSM', 'C1m', 'SW', { shape: 'cube', size: 40, origin: 'point', save: 'wis', cond: 'slowed', repeat: 'wis', foes: true, count: 6 }),
   'speak with dead': S(3, 'util', 'nec', 'A', 10, 'VSM', '10m', 'BC'),
   'speak with plants': S(3, 'util', 'tra', 'A', 'self', 'VS', '10m', 'BDR'),

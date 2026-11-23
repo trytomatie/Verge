@@ -164,7 +164,7 @@ test('data: Flame Strike is 4d6 fire + 4d6 radiant, Destructive Wave 5d6 thunder
 
 // Utility spells the engine only narrates: cast out of a fight, a log line, a slot spent, concentration held.
 const NARRATED = [
-  'animate objects', 'antilife shell', 'awaken', 'commune', 'commune with nature', 'conjure elemental', 'contact other plane',
+  'animate objects', 'awaken', 'commune', 'commune with nature', 'conjure elemental', 'contact other plane',
   'creation', 'dream', 'geas', 'hallow', 'legend lore', 'passwall', 'planar binding', "rary's telepathic bond",
   'reincarnate', 'scrying', 'seeming', 'telekinesis', 'teleportation circle', 'tree stride', 'wall of force', 'wall of stone',
 ];
@@ -221,7 +221,23 @@ test('Circle of Power / Dispel Evil and Good: their combat effects', () => {
   assert.ok(ch('wen').conditions.includes('circle of power'), 'allies within 30 ft get the aura');
   assert.ok(ch('zib').conditions.includes('circle of power'));
 });
-test.todo('antilife shell: narrated: the 10 ft barrier does not keep creatures out');
+test('antilife shell: a living creature can\'t walk in (it stops at the barrier) or reach through it; undead can', () => {
+  const { cast, place, table } = setup(s => (s.library.zom = { ...structuredClone(s.library.kob), id: 'zom', type: 'undead' }));
+  table.act(DM, { type: 'move', token: 'tw', x: 4, y: 1 }); // Wen inside the shell
+  cast('antilife shell');
+  const k = place(8, 3);
+  const z = table.act(DM, { type: 'placeToken', libraryId: 'zom', x: 8, y: 5 }).data as { token: string; char: string };
+  table.act(DM, { type: 'startCombat' });
+  const tok = (id: string) => table.state.scenes.s1.tokens[id];
+  for (let i = 0; i < 5 && turnChar(table.state)?.id !== k.char; i++) table.act(DM, { type: 'nextTurn' });
+  table.act(DM, { type: 'move', token: k.token, x: 3, y: 2 });
+  assert.deepEqual([tok(k.token).x, tok(k.token).y], [5, 2], 'stopped outside the 10 ft');
+  assert.equal(table.act(DM, { type: 'use', char: k.char, action: 'w:0', targets: ['tw'] }).errorKey, 'err.shell');
+  for (let i = 0; i < 5 && turnChar(table.state)?.id !== z.char; i++) table.act(DM, { type: 'nextTurn' });
+  table.act(DM, { type: 'move', token: z.token, x: 3, y: 2 });
+  assert.deepEqual([tok(z.token).x, tok(z.token).y], [3, 2], 'undead walk in');
+  assert.ok(table.state.scenes.s1.zones?.some(x => x.spell === 'antilife shell' && x.cells.includes('4,3')));
+});
 
 /* ---------------------------------------------------------------- damage */
 

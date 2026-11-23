@@ -5,6 +5,7 @@ import type { Attack, Character, Id, Token } from '../../shared/types.ts';
 import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, pickThrowable, slotFor, turnBlock, turnInfo, used, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
 import { SPELLS, checkBonus, ridersOf, skillKey, skillLabel, speedOf, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
 import { reachBlock, touchBlock } from './control.ts';
+import { shellBlocks } from './zones.ts';
 import { castSpell, escapeSpell, reapply, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
 import { useItem } from './items.ts';
 import { msg } from '../../shared/i18n/index.ts';
@@ -14,7 +15,7 @@ import { FEAT_ACTIONS } from '../../shared/feats.ts';
 import { use as featUse } from './feats.ts';
 import { useDoor } from './doors.ts';
 import { backMsg, charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
-import { pathFeet, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
+import { moveFeet, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
 import { boxesSee } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 import {
@@ -114,10 +115,10 @@ function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number, 
   if (!to) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: Math.floor(budget) });
   const squares = to.path();
   if (squares[0][0] !== me.x || squares[0][1] !== me.y) squares.unshift([me.x, me.y]);
-  const feet = pathFeet(squares, fp);
+  const feet = moveFeet(scene(s), squares, fp, me.size); // difficult terrain costs double
   if (feet > budget + 0.01) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: Math.floor(budget) });
   if (eco) eco.moved += feet;
-  const path: Sq[] = segmentClear(scene(s), me, to, me.size) ? [[me.x, me.y], [to.x, to.y]] : squares;
+  const path: Sq[] = segmentClear(scene(s), me, to, me.size) && !scene(s).difficult && !scene(s).zones?.some(z => SPELLS[z.spell]?.shell) ? [[me.x, me.y], [to.x, to.y]] : squares;
   return provokingWalk(ctx, me, path, { then }); // opportunity attacks on the way
 }
 
@@ -283,6 +284,7 @@ function targetBlock(s: Ctx['state'], c: Character, entry: HotbarEntry, tl: Toke
     const key = entrySpell(entry.id);
     const melee = entry.kind === 'weapon' ? (entry.rangeFt || 5) <= 10 : key ? SPELLS[key]?.kind === 'atk' && !!SPELLS[key].melee : false;
     if (melee && reachBlock(c, tc)) return refuse('err.outOfReach', { name: name(tc) }); // Levitate: up out of reach
+    if (melee && shellBlocks({ state: s } as Ctx, c, tc)) return refuse('err.shell', { name: name(c) }); // Antilife Shell: no reaching in
     const shut = !entry.ally && !(key && SPELLS[key]?.dust) ? touchBlock(c, tc) : undefined; // Otiluke's Resilient Sphere (Disintegrate breaks it)
     if (shut) return shut;
   }

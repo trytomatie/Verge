@@ -12,7 +12,7 @@ import { answerFeature, hooks as classHooks, type CastingInfo } from './classes.
 import { msg } from '../../shared/i18n/index.ts';
 import { answerOpportunity } from './opportunity.ts';
 import { giveAway } from '../sight.ts';
-import { zoneCast, zoneShift, zoneTurnEnd, zoneTurnStart } from './zones.ts';
+import { globeBlocks, inSilence, shellBlocks, zoneCast, zoneShift, zoneTurnEnd, zoneTurnStart } from './zones.ts';
 import { maxDice, typeOf } from './spell-conds.ts';
 import {
   afterCast, arrowAfter, banishToken, controlTurnEnd, controlTurnStart, effectGone, fleeWhispers, heatAfter, keepUp, landNear, metalOf, reachBlock, ridersTurnEnd, ridersTurnStart,
@@ -493,6 +493,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
   const pre: CastingInfo = { ctx, c, me, key, sp: SPELLS[key], targets, slot: a.slot, meta: a.meta };
   const no = classHooks.casting(pre);
   if (no) return no;
+  if (/V/.test(pre.sp.comp) && !a.prepaid && inSilence(ctx, c)) return refuse('err.silenced'); // inside Silence: no spoken spells
   const base = a.fromItem?.noConc && pre.sp.conc ? { ...pre.sp, conc: false } : pre.sp; // Ring of Invisibility, potions: no concentration
   // no pick sent: the first option (Lesser Restoration: the first condition a target has)
   const fits = (k: string) => base.pickAs !== 'cures' || targets.some(x => { const tc = charOfToken(s, x.id); return !!tc && (has(tc, k) || tc.conditions.some(y => y.startsWith(`${k}:`))); });
@@ -571,7 +572,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
     if (sp.aura || sp.zone || sp.escape) e.dc = statsOf(c).spellDc;
     if (hold.on) e.on = hold.on;
     if (hold.marker) e.marker = hold.marker;
-    if (sp.zone) e.zone = { at: hold.at || [me.x, me.y], from: { x: me.x, y: me.y, size: me.size } };
+    if (sp.zone) e.zone = { at: hold.at || [me.x, me.y], from: { x: me.x, y: me.y, size: me.size }, ...(sp.up?.size && slot > sp.lvl ? { size: (sp.size || 0) + (slot - sp.lvl) * sp.up.size } : {}) }; // Fog Cloud: wider from a higher slot
     if (pick) e.pick = pick;
     if (pick && hold.targets.length) e.picks = Object.fromEntries(hold.targets.map(id => [id, pick]));
     if (sp.until) e.until = sp.until;
@@ -632,6 +633,8 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       if (isRefusal(ok)) return ok;
       const walled = ok.find(x => sealed(c, x));
       if (walled) return refuse('err.inSphere', { name: name(has(c, 'sphered') ? c : walled) }); // Otiluke's Resilient Sphere
+      const globed = ok.find(x => globeBlocks(ctx, c, x, slot));
+      if (globed) return refuse('err.globe', { name: name(globed) }); // Globe of Invulnerability
       if (sp.control === 'weapon') {
         cast(targets[0]);
         return weaponStrike(ctx, c, me, key, sp, slot, targets, a, again, dmg || '0'); // Spiritual Weapon strikes from where it floats
@@ -770,6 +773,8 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       if (isRefusal(ok)) return ok;
       const walled = ok.find(x => sealed(c, x));
       if (walled) return refuse('err.inSphere', { name: name(has(c, 'sphered') ? c : walled) }); // Otiluke's Resilient Sphere
+      const globed = ok.find(x => globeBlocks(ctx, c, x, slot));
+      if (globed) return refuse('err.globe', { name: name(globed) }); // Globe of Invulnerability
       const cold = sp.metal ? ok.find(x => !metalOf(x)) : undefined; // Heat Metal: a metal weapon or armor
       if (cold) return refuse('err.noMetal', { name: name(cold) });
       const darts = Array.from({ length: n }, (_, i) => targets[Math.min(i, targets.length - 1)]);
@@ -968,7 +973,13 @@ export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: 
   const failedAll: Id[] = [];
   const pushes: Id[] = []; // Thunderwave: pushed away on a failed save
   const spared = classHooks.spare({ ctx, c, key, slot, chars }); // Sculpt Spells: they succeed without a roll
+  const globed = chars.filter(x => globeBlocks(ctx, c, x, slot)); // Globe of Invulnerability: the spell stops at the barrier
+  if (globed.length) ctx.log('act', msg('log.globe', { _sp: spKey(key), names: globed.map(name).join(', ') }), { who: name(c) });
   for (const x of chars) {
+    if (globed.includes(x)) {
+      out[name(x)] = 'unaffected';
+      continue;
+    }
     if (sealed(c, x)) {
       // Otiluke's Resilient Sphere: nothing passes in or out; Disintegrate destroys the sphere instead
       if (sp.dust) for (const y of Object.values(ctx.state.characters)) for (const e of [...(y.effects || [])]) if (e.spell === "otiluke's resilient sphere" && e.targets.includes(x.id)) freeTarget(ctx, y, e, x.id);
@@ -1106,7 +1117,7 @@ spellHooks.reveal = reveal;
  *  and Mirror Image (a d20 sends the attack at a duplicate: AC 10 + DEX, destroyed on a hit). */
 spellHooks.block = (ctx, att, atok, tgt, ttok, a) => {
   const s = ctx.state;
-  if ((a.melee && reachBlock(att, tgt)) || sealed(att, tgt)) {
+  if ((a.melee && (reachBlock(att, tgt) || shellBlocks(ctx, att, tgt))) || sealed(att, tgt)) {
     ctx.log('act', msg('log.outOfReach', { name: name(att), target: name(tgt) }));
     return true;
   }
@@ -1124,7 +1135,7 @@ spellHooks.block = (ctx, att, atok, tgt, ttok, a) => {
     }
   }
   const left = 3 - (tgt.resources?.mirror || 0);
-  if (has(tgt, 'mirror image') && left > 0) {
+  if (has(tgt, 'mirror image') && left > 0 && !has(att, 'true seeing')) { // True Seeing sees through the illusions
     const d = rollEv(ctx, name(tgt), 'Mirror Image', '1d20').total;
     if (d >= (left === 3 ? 6 : left === 2 ? 8 : 11)) {
       const ac = 10 + Math.floor((tgt.sheet.abilities.dex - 10) / 2);

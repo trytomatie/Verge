@@ -5,7 +5,7 @@ import type { Ability, Character, Economy, GameState, Id, Token } from '../../sh
 import { turnInfo } from '../../shared/hotbar.ts';
 import { SKILLS, acOf, checkBonus, saveBonus } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
-import { findPath, isBlocked, pathFeet, segmentClear, type Sq } from '../../shared/collision.ts';
+import { findPath, isBlocked, moveFeet, segmentClear, type Sq } from '../../shared/collision.ts';
 import { roll, type RollResult } from '../dice.ts';
 import { coverOf, sees } from '../../shared/vision.ts';
 import { markDown, newId, sayMs, scene, tokenOfChar, type Ctx, type Handler } from '../table.ts';
@@ -39,6 +39,7 @@ export const spellHooks: {
   timed?: (ctx: Ctx, c: Character, cond: string, t: NonNullable<Hit['timed']>) => void; // a condition for a short while
   zero?: (ctx: Ctx, c: Character) => boolean; // damage would drop it to 0 HP: true = it stays at 1 (Death Ward)
   moved?: (ctx: Ctx, t: Token, path: Sq[]) => void; // a token walked or was pushed along this path (zones: server/rules/zones.ts)
+  fence?: (ctx: Ctx, t: Token, path: Sq[]) => Sq[]; // the part of a walk it may take (Antilife Shell keeps it out)
 } = {};
 /** The creature whose spell is resolving right now (Protection from Evil and Good asks what kind of creature a charm
  *  or fear comes from); set by server/rules/spells.ts around a cast. */
@@ -458,11 +459,15 @@ export function route(s: GameState, t: Token, x: number, y: number): Sq[] | null
 /** Moves a token (walking animation) along `path` (default: straight) and counts the feet against the
  *  turn's movement. */
 export function walk(ctx: Ctx, t: Token, x: number, y: number, count = true, path: Sq[] = [[t.x, t.y], [x, y]]) {
+  if (spellHooks.fence) {
+    path = spellHooks.fence(ctx, t, path); // Antilife Shell: it stops at the barrier
+    [x, y] = path[path.length - 1];
+  }
   if (x === t.x && y === t.y) return;
   const s = ctx.state;
   const c = t.charId ? s.characters[t.charId] : undefined;
   const eco = c && s.combat?.economy[c.id];
-  if (eco && count) eco.moved += pathFeet(path, ftPer(s));
+  if (eco && count) eco.moved += moveFeet(scene(s), path, undefined, t.size); // difficult terrain costs double
   ctx.emit({ type: 'walk', token: t.id, path });
   const [lx, ly] = path.at(-2)!;
   t.facing = Math.abs(x - lx) >= Math.abs(y - ly) ? (x > lx ? 'right' : 'left') : y > ly ? 'down' : 'up';

@@ -568,6 +568,7 @@ const MESSAGES: Record<string, string> = {
   'err.noSummon': 'Pick a creature of challenge rating {cr} or lower: {list}',
   'pl.react.missile': '{name} casts Magic Missile at you. Cast Shield to stop the darts?',
   'pick.alone': 'Alone',
+  'err.globe': 'The Globe of Invulnerability keeps the spell from {name}',
   'pl.summonPick': 'Which creature?',
 };
 

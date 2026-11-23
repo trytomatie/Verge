@@ -163,6 +163,8 @@ export interface Zone {
   held?: boolean; // a creature it already holds takes the damage at its turn start without a save (Black Tentacles)
   shift?: number; // ft the caster may move it with `again` (Moonbeam 60, Flaming Sphere 30)
   ram?: boolean; // moved onto a creature, that creature saves against it (Flaming Sphere)
+  quiet?: boolean; // moving it (`again`) hits nobody by itself (Gust of Wind: a new direction)
+  wind?: boolean; // moving toward the caster inside it costs double (Gust of Wind)
 }
 
 export type Row = Partial<Omit<SpellDef, 'lvl' | 'kind' | 'school' | 'time' | 'comp' | 'dur' | 'rounds' | 'classes'>>;

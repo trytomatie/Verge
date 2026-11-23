@@ -11,6 +11,7 @@ import { hotbarOf } from '../../shared/hotbar.ts';
 import { acOf, speedOf, SPELLS } from '../../shared/spells.ts';
 import { en } from '../../shared/i18n/en.ts';
 import { makeState } from '../fixture.ts';
+import { sees } from '../../shared/vision.ts';
 
 const DM = { role: 'dm' } as const;
 
@@ -816,7 +817,17 @@ test('Feather Fall: a reaction on the bar, narrated', () => {
   assert.equal(cast('feather fall').ok, true);
 });
 
-test.todo('fog cloud: narrated; the 20 ft sphere does not obscure sight (no zone), upcast radius not modelled');
+test('fog cloud: a 20 ft sphere of fog (40 ft with a 2nd-level slot): nobody sees into or through it', () => {
+  const { cast, place, table, ch } = setup({ spells: ['Fog Cloud'], cls: 'Wizard 3', level: 3 });
+  const k = place(9, 7);
+  cast('fog cloud', { at: [6, 4] });
+  const s = () => table.state, t = () => s().scenes.s1.tokens;
+  assert.ok(s().scenes.s1.obscured?.fog?.includes('6,4') && !s().scenes.s1.obscured?.fog?.includes('0,0'));
+  assert.equal(sees(s(), ch('zib'), t().tz, t()[k.token]), false); // the fog is in between
+  assert.equal(sees(s(), ch('zib'), t().tz, t().tw), true);
+  cast('fog cloud', { at: [6, 4], slot: 2 });
+  assert.ok(s().scenes.s1.obscured?.fog?.includes('0,0'));
+});
 test.todo('goodberry: narrated; no berries are created in the inventory (10 berries, 1 HP each)');
 
 test('Grease: a 10 ft square, DEX save or prone', () => {

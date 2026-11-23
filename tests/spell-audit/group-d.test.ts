@@ -9,6 +9,7 @@ import { hotbarOf } from '../../shared/hotbar.ts';
 import { SPELLS, speedOf, spellDice } from '../../shared/spells.ts';
 import { en } from '../../shared/i18n/en.ts';
 import { makeState } from '../fixture.ts';
+import { sees } from '../../shared/vision.ts';
 
 const DM = { role: 'dm' } as const;
 
@@ -202,7 +203,7 @@ test('group d hotbar: every spell costs an action, except the bonus-action Grasp
 const NARRATED = LIST.filter(k => SPELLS[k].kind === 'util');
 
 test('narrated spells (util): cast cleanly out of a fight, log their text and spend a slot of their level', () => {
-  assert.equal(NARRATED.length, 30);
+  assert.equal(NARRATED.length, 29);
   for (const k of NARRATED) {
     const { cast, used, log, place } = setup();
     const kob = place(4, 1);
@@ -249,7 +250,24 @@ test('Guardian of Faith: foes entering or starting their turn within 10 ft save 
   assert.equal(hp(a.char), 140);
   assert.equal(ch('zib').effects?.some(e => e.spell === 'guardian of faith'), false);
 });
-test.todo('globe of invulnerability: narrated only; spells of 5th level or lower (+1 a slot) from outside do not stop at the globe');
+test('globe of invulnerability: spells of 5th level or lower from outside never reach those inside (one level more a slot above 6th); a 6th-level one does; spells from inside go out', () => {
+  const { cast, place, table, hp, q } = setup({}, s => Object.assign(s.library.kob.sheet, { spells: ['Fire Bolt', 'Harm', 'Blight'], slots: [3, 3, 3, 3, 3, 3] }));
+  const k = place(8, 1);
+  cast('globe of invulnerability'); // around Zib (2,1), Wen (1,1) inside
+  assert.equal(table.act(DM, { type: 'use', char: k.char, action: 'spell:fire bolt', targets: ['tw'] }).errorKey, 'err.globe');
+  table.act(DM, { type: 'use', char: k.char, action: 'spell:blight', targets: ['tz'] }); // 4th level: stopped
+  assert.equal(hp('zib'), 60);
+  q.push(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+  table.act(DM, { type: 'use', char: k.char, action: 'spell:harm', targets: ['tz'] }); // 6th level: through
+  assert.ok(hp('zib') < 60);
+  q.push(...Array(8).fill(1));
+  cast('blight', { targets: [k.token] });
+  assert.ok(hp(k.char) < 200);
+  cast('globe of invulnerability', { slot: 7 }); // now 6th-level spells stop too
+  const before = hp('zib');
+  table.act(DM, { type: 'use', char: k.char, action: 'spell:harm', targets: ['tz'] });
+  assert.equal(hp('zib'), before);
+});
 test('grasping vine: the vine grows on its own square (a marker), reaches 30 ft from there and pulls toward itself; it goes when the spell ends', () => {
   const { place, cast, q, table, ch } = setup();
   const a = place(14, 1);
@@ -929,7 +947,20 @@ test('True Seeing: an hour-long buff on the touched creature (no concentration)'
   assert.ok(e && !e.conc && e.left === 600);
 });
 
-test.todo('true seeing: no sight through magical darkness, illusions or into the Ethereal Plane');
+test('true seeing: sees into magical darkness and through illusions (Mirror Image, Blur)', () => {
+  const { cast, place, table, ch, q, log } = setup({ spells: [...LIST, 'darkness', 'mirror image'] });
+  const k = place(6, 4);
+  cast('darkness', { at: [6, 4] });
+  const s = () => table.state, t = () => s().scenes.s1.tokens;
+  assert.equal(sees(s(), ch('wen'), t().tw, t()[k.token]), false);
+  cast('true seeing', { targets: ['tw'] });
+  assert.equal(sees(s(), ch('wen'), t().tw, t()[k.token]), true);
+  table.act(DM, { type: 'setConditions', char: k.char, conditions: ['mirror image', 'blurred'] });
+  table.act(DM, { type: 'move', token: 'tw', x: 5, y: 4 });
+  q.push(15, 3);
+  table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
+  assert.doesNotMatch(log(), /duplicate/);
+});
 
 test('Wall of Ice: DEX save, 10d6 cold, half on a save, +2d6 a slot level', () => {
   const { place, cast, hp, q } = setup();

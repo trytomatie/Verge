@@ -6,7 +6,7 @@ import { spell as S, type SpellDef } from './def.ts';
 
 export const LEVEL5: Record<string, SpellDef> = {
   'animate objects': S(5, 'util', 'tra', 'A', 120, 'VS', 'C1m', 'BSW'),
-  'antilife shell': S(5, 'util', 'abj', 'A', 'self', 'VS', 'C1h', 'D'),
+  'antilife shell': S(5, 'buff', 'abj', 'A', 'self', 'VS', 'C1h', 'D', { aura: 10, shell: true, zone: { on: [], follow: true } }),
   'awaken': S(5, 'util', 'tra', '8h', 'touch', 'VSM', 'inst', 'BD'),
   'banishing smite': S(5, 'mark', 'abj', 'B', 'self', 'V', 'C1m', 'P', { self: true, once: true, weaponOnly: true, melee: true, dice: '5d10', type: 'force', onHit: { banish: 50, stays: true } }),
   "bigby's hand": S(5, 'atk', 'evo', 'A', 120, 'VSM', 'C1m', 'W', { dmg: '4d8', type: 'force', melee: true, again: 'bonus', up: { dmg: '2d8' } }),

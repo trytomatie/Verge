@@ -14,7 +14,7 @@
 // dark as dim (in grey) within its range.
 import type { Character, GameState, Id, Scene, Token } from './types.ts';
 import { blockingWalls, footprint, sqKey } from './collision.ts';
-import { boxFeet, keySet } from './grid.ts';
+import { boxFeet, keySet, keysToMask } from './grid.ts';
 import { itemFx } from './magic.ts';
 
 type Box = Pick<Token, 'x' | 'y' | 'size'>;
@@ -207,28 +207,81 @@ export function visionFor(s: GameState, charIds: Id[]): Uint8Array | null {
   if (!viewers.length) return null;
   const { cols, rows } = sc.grid;
   const light = lightLevels(s, sc);
-  const eyes = viewers.map(({ t, c }) => ({ x: Math.round(t.x), y: Math.round(t.y), size: t.size, dv: blind(c) ? -1 : darkvisionOf(s, c) / ft(sc) }));
+  const ob = obscureOf(sc);
+  const eyes = viewers.map(({ t, c }) => ({ x: Math.round(t.x), y: Math.round(t.y), size: t.size, dv: blind(c) ? -1 : darkvisionOf(s, c) / ft(sc), ...(ob ? { see: seeRange(s, c) } : {}) }));
   const fine = sc.grid.feet === 1; // 1 ft cells: straight-line distances, one eye in the token's middle
-  return memo(`V|${sc.id}|${cols}x${rows}|${wallsOf(sc).id}|${JSON.stringify(eyes)}|${idOf(light)}`, () => {
+  return memo(`V|${sc.id}|${cols}x${rows}|${wallsOf(sc).id}|${JSON.stringify(eyes)}|${idOf(light)}|${ob?.id || 0}`, () => {
     const out = new Uint8Array(cols * rows);
-    const walls = wallsOf(sc);
+    const walls = wallsOf(sc), f = ft(sc);
     for (const e of eyes) {
       if (e.dv < 0) continue;
       const m = Math.floor(e.size / 2);
       const from: [number, number][] = fine ? [[e.x + m, e.y + m]] : footprint(e.x, e.y, e.size);
+      const dist = (x: number, y: number) => {
+        const ex = Math.max(0, Math.abs(x - (e.x + (e.size - 1) / 2)) - (e.size - 1) / 2), ey = Math.max(0, Math.abs(y - (e.y + (e.size - 1) / 2)) - (e.size - 1) / 2);
+        return fine ? Math.hypot(ex, ey) : Math.max(ex, ey);
+      };
+      // magical darkness and fog: unseen and opaque, but for Devil's Sight / True Seeing (darkness) and blindsight
+      const hid = ob && e.see ? (x: number, y: number) => hiddenAt(ob, cols, x, y, dist(x, y) * f, e.see!) : undefined;
+      const sight: Walls = hid ? { size: walls.size + 1, id: -1, has: (x, y) => walls.has(x, y) || (x >= 0 && y >= 0 && x < cols && y < rows && hid(x, y)) } : walls;
       for (let y = 0; y < rows; y++)
         for (let x = 0; x < cols; x++) {
           const i = y * cols + x;
           if (out[i] === 3) continue;
-          const ex = Math.max(0, Math.abs(x - (e.x + (e.size - 1) / 2)) - (e.size - 1) / 2), ey = Math.max(0, Math.abs(y - (e.y + (e.size - 1) / 2)) - (e.size - 1) / 2);
-          const d = fine ? Math.hypot(ex, ey) : Math.max(ex, ey);
-          const v = seenAs(light[i], e.dv > 0 && d <= e.dv + 0.01);
+          if (hid?.(x, y)) continue;
+          const d = dist(x, y);
+          const lit = ob?.dark?.[i] && e.see && e.see.dark >= d * f ? 2 : light[i]; // Devil's Sight: sees normally in the darkness
+          const v = seenAs(lit, e.dv > 0 && d <= e.dv + 0.01);
           if (v <= out[i]) continue;
-          if (from.some(([fx, fy]) => lineOfSight(sc, fx, fy, x, y, walls))) out[i] = v;
+          if (from.some(([fx, fy]) => lineOfSight(sc, fx, fy, x, y, sight))) out[i] = v;
         }
     }
     return out;
   });
+}
+
+/* ------------------------------------------------------- magical darkness, fog */
+
+type Obscure = { id: number; dark: Uint8Array | null; fog: Uint8Array | null };
+const obsMemo = new WeakMap<object, Obscure>();
+let obsN = 0;
+/** The scene's magical darkness and fog (Scene.obscured, from the server's spell zones) as cell masks. */
+function obscureOf(sc: Scene): Obscure | null {
+  const o = sc.obscured;
+  if (!o || (!o.dark?.length && !o.fog?.length)) return null;
+  let m = obsMemo.get(o);
+  if (!m) {
+    const { cols, rows } = sc.grid;
+    m = { id: ++obsN, dark: o.dark?.length ? keysToMask(o.dark, cols, rows) : null, fog: o.fog?.length ? keysToMask(o.fog, cols, rows) : null };
+    obsMemo.set(o, m);
+  }
+  return m;
+}
+/** How far a creature sees into magical darkness (Devil's Sight, True Seeing: 120 ft; truesight) and into fog
+ *  (blindsight only), in feet. */
+export function seeRange(s: GameState, c: Character) {
+  const txt = [c.libraryId && s.library[c.libraryId]?.senses, ...c.sheet.features, JSON.stringify(c.sheet.choices || {})].filter(Boolean).join('\n');
+  const n = (re: RegExp) => { const m = re.exec(txt); return m ? Number(m[1]) || 60 : 0; };
+  const blindsight = n(/blindsight\s*(\d+)?/i);
+  const dark = Math.max(blindsight, n(/truesight\s*(\d+)?/i), /devil'?s[ -]sight/i.test(txt) || c.conditions.includes('true seeing') ? 120 : 0);
+  return { dark, fog: blindsight };
+}
+/** Is this cell hidden from a viewer `d` ft away (in fog, or in magical darkness it can't see through)? */
+const hiddenAt = (ob: Obscure, cols: number, x: number, y: number, d: number, see: { dark: number; fog: number }) => {
+  const i = y * cols + x;
+  return (!!ob.fog?.[i] && see.fog < d) || (!!ob.dark?.[i] && see.dark < d);
+};
+/** Does magical darkness or fog lie between the two boxes (either end included) for this viewer? */
+function obscuredLine(s: GameState, sc: Scene, c: Character, from: Box, to: Box, ob: Obscure) {
+  const see = seeRange(s, c), f = ft(sc), { cols, rows } = sc.grid, d = boxFeet(from, to, f);
+  const ax = Math.round(from.x + (from.size - 1) / 2), ay = Math.round(from.y + (from.size - 1) / 2);
+  const bx = Math.round(to.x + (to.size - 1) / 2), by = Math.round(to.y + (to.size - 1) / 2);
+  const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay), 1);
+  for (let k = 0; k <= n; k++) {
+    const x = Math.round(ax + ((bx - ax) * k) / n), y = Math.round(ay + ((by - ay) * k) / n);
+    if (x >= 0 && y >= 0 && x < cols && y < rows && hiddenAt(ob, cols, x, y, d, see)) return true;
+  }
+  return false;
 }
 
 /** Is any square of the token seen in this vision (from visionFor)? */
@@ -242,6 +295,8 @@ export function sees(s: GameState, c: Character, from: Box, to: Box) {
   const sc = s.scenes[s.activeScene];
   if (!sc || blind(c)) return false;
   if (!boxesSee(sc, from, to)) return false;
+  const ob = obscureOf(sc);
+  if (ob && obscuredLine(s, sc, c, from, to, ob)) return false; // Darkness, Fog Cloud: nobody sees into or through them
   if ((sc.light || 'bright') === 'bright') return true;
   const light = lightLevels(s, sc), dv = darkvisionOf(s, c), f = ft(sc);
   return footprint(Math.round(to.x), Math.round(to.y), to.size).some(([x, y]) => {
@@ -254,7 +309,7 @@ export function sees(s: GameState, c: Character, from: Box, to: Box) {
 }
 
 /** Does vision matter on this scene (walls or less than bright light)? Otherwise everyone sees everything. */
-export const visionMatters = (sc?: Scene) => !!sc && (wallsOf(sc).size > 0 || (sc.light || 'bright') !== 'bright');
+export const visionMatters = (sc?: Scene) => !!sc && (wallsOf(sc).size > 0 || (sc.light || 'bright') !== 'bright' || !!obscureOf(sc));
 
 /** Vision as the digit string players get (Scene.vis) and back. */
 export const visToString = (v: Uint8Array) => v.join('');

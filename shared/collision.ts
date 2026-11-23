@@ -98,6 +98,62 @@ export function segmentClear(scene: Scene, from: Pt, to: Pt, size = 1) {
 /** Feet along a path of squares: diagonals count as straight moves (5e); straight-line feet on fine scenes. */
 export const pathFeet = (path: Sq[], feetPer = 5) => feetOfPath(path, feetPer);
 
+/* ---------------------------------------------------------------- terrain */
+
+type Terrain = { hard: (x: number, y: number, size: number) => boolean; wind: (ax: number, ay: number, bx: number, by: number, size: number) => boolean };
+const terrainMemo = new WeakMap<object, { winds: unknown; cols: number; t: Terrain }>();
+const NO_TERRAIN: Terrain = { hard: () => false, wind: () => false };
+/** A summed-area table over "x,y" cells: is any cell of a box in the set? */
+function boxSet(keys: string[], cols: number, rows: number) {
+  const W = cols + 1, sat = new Int32Array(W * (rows + 1)), m = new Uint8Array(cols * rows);
+  for (const k of keys) {
+    const c = k.indexOf(','), x = +k.slice(0, c), y = +k.slice(c + 1);
+    if (x >= 0 && y >= 0 && x < cols && y < rows) m[y * cols + x] = 1;
+  }
+  for (let y = 0; y < rows; y++) for (let x = 0, run = 0; x < cols; x++) (run += m[y * cols + x]), (sat[(y + 1) * W + x + 1] = sat[y * W + x + 1] + run);
+  return (x: number, y: number, size: number) => {
+    const x0 = Math.max(0, x), y0 = Math.max(0, y), x1 = Math.min(cols, x + size), y1 = Math.min(rows, y + size);
+    return x1 > x0 && y1 > y0 && sat[y1 * W + x1] - sat[y0 * W + x1] - sat[y1 * W + x0] + sat[y0 * W + x0] > 0;
+  };
+}
+/** Difficult terrain and wind on the scene (spell zones: Scene.difficult, Scene.winds, set by the server). */
+function terrainOf(scene: Scene): Terrain {
+  if (!scene.difficult?.length && !scene.winds?.length) return NO_TERRAIN;
+  const key = scene.difficult || NO_WALLS, { cols, rows } = scene.grid;
+  const m = terrainMemo.get(key);
+  if (m && m.winds === scene.winds && m.cols === cols) return m.t;
+  const hard = scene.difficult?.length ? boxSet(scene.difficult, cols, rows) : () => false;
+  const winds = (scene.winds || []).map(w => ({ at: w.at, in: boxSet(w.cells, cols, rows) }));
+  const t: Terrain = {
+    hard,
+    // Gust of Wind: a step that ends inside the wind closer to its source
+    wind: (ax, ay, bx, by, size) => winds.some(w => w.in(bx, by, size) && Math.hypot(bx - w.at[0], by - w.at[1]) < Math.hypot(ax - w.at[0], ay - w.at[1]) - 0.01),
+  };
+  terrainMemo.set(key, { winds: scene.winds, cols, t });
+  return t;
+}
+
+/** Feet a walk along `path` costs: its length, with every step into difficult terrain (or against the wind) counted
+ *  twice. What movement is charged (server/rules/core.ts walk, the move action). */
+export function moveFeet(scene: Scene, path: Sq[], feetPer = scene.grid.feet || 5, size = 1) {
+  const base = feetOfPath(path, feetPer), tr = terrainOf(scene);
+  if (tr === NO_TERRAIN) return base;
+  let extra = 0;
+  for (let i = 1; i < path.length; i++) {
+    const [ax, ay] = path[i - 1], [bx, by] = path[i];
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay))));
+    const step = feetPer === 1 ? Math.hypot(bx - ax, by - ay) / n : feetPer;
+    let px = ax, py = ay;
+    for (let k = 1; k <= n; k++) {
+      const x = Math.round(ax + ((bx - ax) * k) / n), y = Math.round(ay + ((by - ay) * k) / n);
+      if (tr.hard(x, y, size)) extra += step;
+      if (tr.wind(px, py, x, y, size)) extra += step;
+      px = x, py = y;
+    }
+  }
+  return base + (feetPer === 1 ? Math.round(extra) : extra);
+}
+
 type Node = { x: number; y: number; steps: number; g: number; prev: number };
 const DIRS: Sq[] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -110,6 +166,7 @@ function search(scene: Scene, from: Pt, size: number, maxCost: number, occupied?
   const fine = scene.grid.feet === 1, diag = fine ? Math.SQRT2 : 1.001;
   const start: Node = { x: Math.round(from.x), y: Math.round(from.y), steps: 0, g: 0, prev: -1 };
   const free = (x: number, y: number) => boxFree(c, x, y, size) && !occupied?.(x, y);
+  const tr = terrainOf(scene); // difficult terrain and wind: a step costs double
   const h = (n: Pt) => {
     if (!goal) return 0;
     const dx = Math.abs(n.x - goal.x), dy = Math.abs(n.y - goal.y);
@@ -162,7 +219,7 @@ function search(scene: Scene, from: Pt, size: number, maxCost: number, occupied?
       if (x < 0 || y < 0 || x >= cols || y >= c.rows) continue;
       const nk = id(x, y);
       if (done.has(nk)) continue;
-      const g = n.g + (dx && dy ? diag : 1);
+      const g = n.g + (dx && dy ? diag : 1) * (tr === NO_TERRAIN ? 1 : 1 + Number(tr.hard(x, y, size)) + Number(tr.wind(n.x, n.y, x, y, size)));
       if (g > maxCost) continue;
       const old = seen.get(nk);
       if (old && old.g <= g) continue;
@@ -209,6 +266,6 @@ export function reachable(scene: Scene, from: Pt, size = 1, maxFeet?: number, oc
   const feet = scene.grid.feet || 5, fine = feet === 1;
   return [...done].map(k => {
     const n = seen.get(k)!;
-    return { x: n.x, y: n.y, steps: n.steps, ft: fine ? Math.round(n.g) : n.steps * feet, path: () => trace(seen, k) };
+    return { x: n.x, y: n.y, steps: n.steps, ft: fine ? Math.round(n.g) : Math.round(n.g) * feet, path: () => trace(seen, k) }; // g: steps, difficult ones twice
   });
 }

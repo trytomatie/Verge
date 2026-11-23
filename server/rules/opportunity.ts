@@ -8,13 +8,13 @@
 // A Polearm Master's polearm reach provokes on the way in too (feats.ts polearmReach).
 import type { Attack, Character, OpportunityPause, Token } from '../../shared/types.ts';
 import type { Sq } from '../../shared/collision.ts';
-import { pathFeet } from '../../shared/collision.ts';
+import { moveFeet } from '../../shared/collision.ts';
 import { weaponsOf, humanPlays } from '../../shared/hotbar.ts';
 import { avgDice, splitDmg, weaponInfo } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { sees } from '../../shared/vision.ts';
-import { charOfToken, newId, tokenOf, tokenOfChar, type Ctx, type Result } from '../table.ts';
-import { bodies, ftPer, gap, has, hostile, isOut, name, walk } from './core.ts';
+import { charOfToken, newId, scene, tokenOf, tokenOfChar, type Ctx, type Result } from '../table.ts';
+import { bodies, ftPer, gap, has, hostile, isOut, name, spellHooks, walk } from './core.ts';
 import { isRefusal, weaponAttack } from './combat.ts';
 import { rulesHandlers } from './index.ts';
 import { mobileSafe, polearmReach, sentinelIgnoresDisengage } from './feats.ts';
@@ -79,7 +79,8 @@ export type WalkOpts = { free?: boolean; count?: boolean; then?: OpportunityPaus
 export function provokingWalk(ctx: Ctx, t: Token, path: Sq[], o: WalkOpts = {}): Result {
   const s = ctx.state, c = charOfToken(s, t.id);
   const eco = c && s.combat?.economy[c.id];
-  if (o.count && eco) eco.moved += pathFeet(path, ftPer(s));
+  if (spellHooks.fence) path = spellHooks.fence(ctx, t, path); // Antilife Shell: it stops at the barrier
+  if (o.count && eco) eco.moved += moveFeet(scene(s), path, undefined, t.size); // difficult terrain costs double
   const end = path[path.length - 1];
   const plain = () => void walk(ctx, t, end[0], end[1], false, path);
   if (!s.combat || !c || path.length < 2) return plain();

@@ -12,6 +12,7 @@ import type { Character, GameState, SpellEffect } from '../../shared/types.ts';
 import type { Ability } from '../../shared/types.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { tokenOfChar, type Ctx } from '../table.ts';
+import { inSilence } from './zones.ts';
 import type { AttackedInfo, AttackInfo, DamageInfo, HitInfo, RollInfo } from './classes.ts';
 import { acting, damage, dropConds, gap, has, heal, hostile, isOut, name, rollEv } from './core.ts';
 
@@ -46,7 +47,11 @@ export function attack(x: AttackInfo) {
   }
   if (has(att, 'dancing') || has(att, 'staggered') || has(att, 'sickened') || has(att, 'heated')) x.adv(-1, 'hindered'); // heated: Heat Metal's hot metal kept
   if (has(tgt, 'dancing')) x.adv(1, 'helpless target');
-  if (has(att, 'true seeing') && has(tgt, 'invisible')) x.adv(1, 'sees invisible'); // cancels the hidden target
+  const seer = (c: Character) => has(c, 'true seeing') || has(c, 'see invisibility');
+  const eye = (c: Character) => c.conditions.includes('third-eye:see-invisibility') && x.dist <= 10; // the wizard's Third Eye counts it already
+  if (seer(att) && !eye(att) && has(tgt, 'invisible')) x.adv(1, 'sees invisible'); // cancels the hidden target
+  if (seer(tgt) && !eye(tgt) && has(att, 'invisible')) x.adv(-1, 'seen'); // See Invisibility: an invisible attacker gets no advantage on it
+  if (has(att, 'true seeing') && has(tgt, 'blurred')) x.adv(1, 'sees through'); // Blur is an illusion
   const ts = att.effects?.find(e => e.spell === 'true strike' && e.targets.includes(tgt.id));
   if (ts && s.combat && ts.set !== s.combat.round * 1000 + s.combat.turn) x.adv(1, 'true strike');
   const cursed = heldBy(s, att, 'bestow curse');
@@ -152,6 +157,7 @@ const PHYSICAL = /bludg|pierc|slash/;
 export function damaged(x: DamageInfo): number {
   const { ctx, c, amount, type = '' } = x, s = ctx.state;
   if (!amount) return amount;
+  if (type === 'thunder' && inSilence(ctx, c)) return 0; // inside Silence: immune to thunder
   const resist =
     (has(c, 'stoneskin') && PHYSICAL.test(type) && !x.spell) ||
     (has(c, 'poison ward') && type === 'poison') ||

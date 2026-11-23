@@ -23,13 +23,14 @@ import { provokingWalk } from './rules/opportunity.ts';
 import { sizeSquares } from '../shared/statblock.ts';
 import { cellFeet, cellsToSquares, sizeCells } from '../shared/grid.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
-import { findPath, pathFeet, segmentClear } from '../shared/collision.ts';
+import { findPath, moveFeet, segmentClear } from '../shared/collision.ts';
 import { arrivalSquares } from '../shared/scenes.ts';
 import { speedOf } from '../shared/spells.ts';
 import { actingChar, holderOf } from '../shared/hotbar.ts';
 import { liftFog } from './sight.ts';
 import { editDoors } from '../shared/doors.ts';
 import { syncItems } from '../shared/magic.ts';
+import { syncZones } from './rules/zones.ts';
 
 export interface Ctx {
   state: GameState;
@@ -157,7 +158,7 @@ const core: Record<string, Handler> = {
       if (p) path = p;
       else if (ctx.actor.role !== 'dm') return refuse('err.blocked');
     }
-    const dist = a.free ? Math.hypot(x - t.x, y - t.y) * (g.feet || 5) : pathFeet(path, g.feet || 5);
+    const dist = a.free ? Math.hypot(x - t.x, y - t.y) * (g.feet || 5) : moveFeet(sc, path, g.feet || 5, t.size); // difficult terrain costs double
     // In combat players move on their own turn, within their speed (the rules may add Dash etc.).
     if (s.combat && ch && ctx.actor.role === 'player') {
       if (turnChar(s)?.id !== ch.id) return refuse('err.notYourTurn');
@@ -533,6 +534,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
     try {
       r = h(makeCtx(actor), action);
       if (typeof r !== 'string') for (const c of Object.values(state.characters)) syncItems(c); // magic items' AC, scores, speed (shared/magic.ts)
+      if (typeof r !== 'string') syncZones(state); // spell areas on the scene: drawn, difficult terrain, darkness (server/rules/zones.ts)
     } catch (err) {
       state = JSON.parse(before); // a crash mid-action must not leave half a change
       console.error(`[table] ${action.type} failed:`, err);
