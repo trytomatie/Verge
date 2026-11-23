@@ -145,6 +145,50 @@
    "w": 40,
    "h": 40
   },
+  "icon_cond_stopped": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_cond_surge_action": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_cond_surge_dis": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_cond_surge_max": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_cond_tides": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_cond_tranquility": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_cond_trickster": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_cond_gaze": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_cond_portent": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_cond_stone": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_cond_third_eye": {
+   "w": 39,
+   "h": 40
+  },
   "icon_dmg_piercing": {
    "w": 33,
    "h": 33
