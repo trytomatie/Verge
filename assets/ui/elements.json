@@ -1185,6 +1185,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_stinking_cloud": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_tongues": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_vampiric_touch": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_water_breathing": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_water_walk": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_wind_wall": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_phantasmal_force": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_fear": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_major_image": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_arcane_eye": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_aura_of_life": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_aura_of_purity": {
+   "w": 40,
+   "h": 40
+  },
   "icon_eldritch_blast": {
    "w": 36,
    "h": 38
