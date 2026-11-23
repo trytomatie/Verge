@@ -573,6 +573,54 @@
    "w": 39,
    "h": 39
   },
+  "icon_indomitable": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_know_your_enemy": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_commander_s_strike": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_disarming_attack": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_distracting_strike": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_evasive_footwork": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_feinting_attack": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_goading_attack": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lunging_attack": {
+   "w": 40,
+   "h": 33
+  },
+  "icon_maneuvering_attack": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_menacing_attack": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_parry": {
+   "w": 40,
+   "h": 39
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
