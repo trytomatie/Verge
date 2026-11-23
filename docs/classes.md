@@ -78,6 +78,7 @@ A class module exports any of these as `function` declarations (not `const`: imp
 | `roll(x)` | before a save or check (`kind 'init'`: initiative) | `x.adv`, `x.bonus`: Danger Sense, Jack of All Trades, Rage (STR); `x.against` = the conditions a failed save brings (spell saves; `saveRoll(ctx, c, ab, against)`): Countercharm; `x.min` = checks: a lower natural d20 counts as this (Reliable Talent) |
 | `attacks(c)` | a weapon attack with the action | weapon attacks per Attack action (Extra Attack: 2; the highest wins). The first spends the action, the rest count down in `Economy.attacks` and stay usable on the bar |
 | `damaged(x)` | damage about to be taken | return the new amount: Rage resistance, Relentless-style "drop to 1" |
+| `saved(x)` | a save failed against a DC the caller passed (`saveRoll(ctx, c, ab, against, dc)`: spell saves, repeat saves, concentration, maneuvers) | return the new total; `x.again()` rolls the same save once more: Indomitable |
 | `saveDamage(x)` | a spell's damage after the target's save (`x.saved`, `x.half`, `x.rolled`) | return the new amount: Evasion (rogue, monk) |
 | `turnStart` / `turnEnd(ctx, c)` | each creature's turn | effects that end or tick |
 | `rest(ctx, c, kind)` | after a short / long rest | resources the engine doesn't restore (Pact slots) |

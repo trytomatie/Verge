@@ -119,7 +119,7 @@ export function spellTurnEnd(ctx: Ctx, c: Character) {
   for (const x of Object.values(s.characters)) {
     for (const e of [...(x.effects || [])]) {
       if (!e.save || !e.targets.includes(c.id) || has(c, 'dead')) continue;
-      const sv = saveRoll(ctx, c, e.save.ab, e.conds);
+      const sv = saveRoll(ctx, c, e.save.ab, e.conds, e.save.dc);
       const ok = sv >= e.save.dc;
       ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey(e.spell), sv, dc: e.save.dc, _ab: `ab.${e.save.ab}`, _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
       if (!ok) {
@@ -161,7 +161,7 @@ spellHooks.damaged = (ctx, c, n) => {
   if (isOut(c) || INCAP.some(x => has(c, x))) return endConcentration(ctx, c, true);
   if (classHooks.keepFocus(ctx, c, e.spell)) return; // Focused Conjuration
   const dc = Math.max(10, Math.floor(n / 2));
-  const sv = saveRoll(ctx, c, 'con', ['concentration']); // War Caster: advantage
+  const sv = saveRoll(ctx, c, 'con', ['concentration'], dc); // War Caster: advantage
   ctx.log('roll', msg('log.concSave', { _sp: spKey(e.spell), sv, dc, _res: sv >= dc ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
   if (sv < dc) endConcentration(ctx, c, true);
 };
@@ -648,7 +648,7 @@ function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Charact
       out[name(x)] = 'saved';
       continue;
     }
-    const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','));
+    const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','), dc);
     const ok = sv >= dc;
     const dmg = classHooks.saveDamage({ ctx, c: x, ab: sp.save!, saved: ok, half: !!sp.half, rolled, amount: ok ? (sp.half ? Math.floor(rolled / 2) : 0) : rolled }); // Evasion
     const dealt = sp.noKill ? Math.min(dmg, Math.max(0, x.sheet.hp.cur + x.sheet.hp.temp - 1)) : dmg; // Harm leaves 1 HP

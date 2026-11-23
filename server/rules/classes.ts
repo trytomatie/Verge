@@ -90,6 +90,17 @@ export interface RollInfo {
   min?: number; // checks: a lower natural d20 counts as this (Reliable Talent: 10); core.ts checkRoll applies it
 }
 
+/** A saving throw failed against a DC the caller knew (core.ts saveRoll with `dc`): return the new total.
+ *  `again()` rolls the same save once more (same bonuses, logged): Indomitable. */
+export interface SavedInfo {
+  ctx: Ctx;
+  c: Character;
+  ab: Ability;
+  total: number;
+  dc: number;
+  again(): number;
+}
+
 /** Damage from an effect that allowed a saving throw (spells.ts saves), after the save: return the new
  *  amount. `rolled` = the full damage, `half` = a success takes half. Evasion (rogue; a monk can reuse it). */
 export interface SaveDamageInfo {
@@ -157,6 +168,7 @@ export interface ClassModule {
   roll?(x: RollInfo): void;
   damaged?(x: DamageInfo): number;
   saveDamage?(x: SaveDamageInfo): number;
+  saved?(x: SavedInfo): number; // a save failed against a known DC: return the new total (Indomitable)
   turnStart?(ctx: Ctx, c: Character): void;
   turnEnd?(ctx: Ctx, c: Character): void;
   rest?(ctx: Ctx, c: Character, kind: Recovery): void; // after the engine's own rest handling
@@ -185,6 +197,8 @@ export const hooks = {
   roll: (x: RollInfo) => all().forEach(m => m.roll?.(x)),
   damaged: (x: DamageInfo) => all().reduce((n, m) => (m.damaged ? m.damaged({ ...x, amount: n }) : n), x.amount),
   saveDamage: (x: SaveDamageInfo) => all().reduce((n, m) => (m.saveDamage ? m.saveDamage({ ...x, amount: n }) : n), x.amount),
+  /** A failed save with a known DC: each module may change the total while it still fails. */
+  saved: (x: SavedInfo) => all().reduce((n, m) => (m.saved && n < x.dc ? m.saved({ ...x, total: n }) : n), x.total),
   turnStart: (ctx: Ctx, c: Character) => all().forEach(m => m.turnStart?.(ctx, c)),
   turnEnd: (ctx: Ctx, c: Character) => all().forEach(m => m.turnEnd?.(ctx, c)),
   rest: (ctx: Ctx, c: Character, kind: Recovery) => all().forEach(m => m.rest?.(ctx, c, kind)),

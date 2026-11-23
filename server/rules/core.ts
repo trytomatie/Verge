@@ -320,13 +320,16 @@ export function initRoll(ctx: Ctx, c: Character, token: Id) {
 }
 
 /** A saving throw everyone sees; Bless/Bane add or take a d4, class hooks may add more. `against`: the
- *  conditions a failed save brings (RollInfo.against: Countercharm, advantage against charmed / frightened). */
-export function saveRoll(ctx: Ctx, c: Character, ab: Ability, against?: string[]) {
+ *  conditions a failed save brings (RollInfo.against: Countercharm, advantage against charmed / frightened).
+ *  `dc`: when the caller knows it, a failed save goes to the class `saved` hooks (Indomitable rerolls). */
+export function saveRoll(ctx: Ctx, c: Character, ab: Ability, against?: string[], dc?: number) {
   // paralyzed, stunned and unconscious creatures fail STR and DEX saves
   if ((ab === 'str' || ab === 'dex') && ['paralyzed', 'stunned', 'asleep', 'unconscious'].some(x => has(c, x))) return 0;
   const luck = (has(c, 'blessed') ? '+1d4' : '') + (has(c, 'baned') ? '-1d4' : '');
   const m = rollMods(ctx, c, 'save', ab, against);
-  return rollEv(ctx, name(c), `${ab.toUpperCase()} save`, `1d20${signed(saveBonus(c, ab))}${luck}${m.bonus}`, { adv: m.adv }).total;
+  const again = () => rollEv(ctx, name(c), `${ab.toUpperCase()} save`, `1d20${signed(saveBonus(c, ab))}${luck}${m.bonus}`, { adv: m.adv }).total;
+  const total = again();
+  return dc !== undefined && total < dc ? hooks.saved({ ctx, c, ab, total, dc, again }) : total;
 }
 
 /** An ability check everyone sees (skill or ability key), with class hooks (Jack of All Trades, Rage). */
