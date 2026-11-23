@@ -239,7 +239,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   rolled secretly, or **Average**), speed, the six abilities, saves and skills, damage resistances /
   immunities / vulnerabilities (click a type to cycle; the engine applies them), condition immunities,
   senses, languages, attacks (to hit from an ability + proficiency, or your own number; damage dice and
-  type, extra damage on a hit like "plus 1d6 necrotic" rolled with its own type; reach or range), multiattack
+  type, extra damage on a hit like "plus 1d6 necrotic" rolled with its own type; reach or range; the slot in
+  front picks its bar icon from every pixel icon we have, searchable by name: sword, food, fire...), multiattack
   (**Engine plays** makes all its attacks), traits, tactics (chips for what **Engine plays** understands: casters
   first, weakest, keep distance, hold, finish the downed, flee, spells first, heal allies, aggressive (always
   closes in), caster (stays back and casts), skirmisher (keeps its distance, picks the weakest), boss (daily

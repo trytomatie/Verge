@@ -16,6 +16,7 @@ export interface Attack {
   damage: string; // "1d6+3 piercing"
   range?: string; // "80/320 ft" or "reach 10 ft"; empty = melee 5 ft
   hand?: 'off'; // the off-hand weapon (two-weapon fighting): a bonus action, no ability bonus to damage
+  icon?: string; // a pixel icon id the DM chose (icon_lib_weapon_katana); none = picked by the name
 }
 
 /** Our own minimal 5e sheet, used for PCs and NPCs alike (NPCs simply leave most of it empty). */

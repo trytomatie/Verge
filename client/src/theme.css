@@ -352,6 +352,11 @@ button.tmenu-row:hover, button.tmenu-row:focus-visible, button.tmenu-row:focus {
 .ce-l > span { font-size: 12px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: 1px; }
 .ce-l .field, .ce-l textarea { width: 100%; }
 .ce-num { width: 64px !important; text-align: right; }
+/* the icon picker (client/src/IconPicker.tsx): 56 px slots in a scrolling grid over the editor */
+.iconpick-back { z-index: 45; }
+.iconpick { width: min(760px, 94vw); height: min(620px, 88vh); gap: 6px; }
+.iconpick-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, 56px); grid-auto-rows: 56px; gap: 4px; align-content: start; justify-content: center; }
+.iconpick-btn { --s: 1px; width: 48px; height: 48px; flex: none; }
 .ce-val { color: var(--gold); min-width: 32px; padding: 4px 0; }
 .field.bad { border-color: var(--enemy) !important; }
 .ce-abils { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }

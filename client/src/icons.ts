@@ -34,6 +34,7 @@ export const featIconOf = (featId: string) => `icon_feat_${snake(featId)}`;
 
 export function iconFor(e: HotbarEntry): { src: string; big: boolean } {
   const n = e.name.toLowerCase(), own = `icon_${snake(n)}`;
+  if (e.icon && have.has(e.icon)) return { src: `/assets/ui/1x/${e.icon}.png`, big: true }; // chosen in the Creature Creator
   const item = e.id?.startsWith('item:') ? ITEMS[e.id.slice(5)] : undefined; // a potion from the bag (shared/items.ts)
   if (item) {
     const mine = [`icon_item_${item.ico}`, `icon_${item.ico}`].find(x => have.has(x));

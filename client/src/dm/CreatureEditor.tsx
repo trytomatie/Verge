@@ -13,8 +13,9 @@ import { ABILITIES, type Ability, type GameState, type Id, type NpcTemplate } fr
 import { animOf, type SpriteInfo } from '../map/anim.ts';
 import { CharCard, mod, send, sign } from '../ui.tsx';
 import { SpellBlock, SpellcastingGroup } from './CreatureSpells.tsx';
+import { IconPickButton } from '../IconPicker.tsx';
 
-type AtkRow = { name: string; ab: '' | Ability; bonus: number; dice: string; type: string; plus?: string; range: string }; // plus: riders, "1d6 necrotic"
+type AtkRow = { name: string; ab: '' | Ability; bonus: number; dice: string; type: string; plus?: string; range: string; icon?: string }; // plus: riders, "1d6 necrotic"
 type Trait = { name: string; text: string };
 interface Form { tpl: NpcTemplate; atks: AtkRow[]; traits: Trait[]; multi: string; barks: Record<string, string> }
 type Mode = { edit?: Id; start: NpcTemplate } | null;
@@ -29,7 +30,7 @@ function toForm(src: NpcTemplate): Form {
     const m = /^(.*?)(?:\s+([a-z]+))?$/i.exec(main)!;
     // an attack whose bonus matches STR or DEX + proficiency keeps following them
     const ab = (['str', 'dex'] as const).find(x => mod(tpl.sheet.abilities[x]) + p === a.bonus) || '';
-    return { name: a.name, ab, bonus: a.bonus, dice: m[1], type: (m[2] || '').toLowerCase(), plus: plus.join(' plus '), range: a.range || '' } as AtkRow;
+    return { name: a.name, ab, bonus: a.bonus, dice: m[1], type: (m[2] || '').toLowerCase(), plus: plus.join(' plus '), range: a.range || '', icon: a.icon } as AtkRow;
   });
   const feats = tpl.sheet.features.map(splitFeat);
   const multi = feats.find(f => /^multiattack$/i.test(f.name))?.text || '';
@@ -41,7 +42,7 @@ function fromForm(f: Form): NpcTemplate {
   const tpl = structuredClone(f.tpl);
   const sh = tpl.sheet, p = prof(f);
   sh.attacks = f.atks.filter(a => a.name.trim()).map(a => ({
-    name: a.name.trim(), bonus: a.ab ? mod(sh.abilities[a.ab]) + p : a.bonus, damage: `${a.dice.trim() || '1'}${a.type ? ' ' + a.type : ''}${a.plus?.trim() ? ' plus ' + a.plus.trim().replace(/^plus\s+/i, '') : ''}`, ...(a.range.trim() ? { range: a.range.trim() } : {}),
+    name: a.name.trim(), bonus: a.ab ? mod(sh.abilities[a.ab]) + p : a.bonus, damage: `${a.dice.trim() || '1'}${a.type ? ' ' + a.type : ''}${a.plus?.trim() ? ' plus ' + a.plus.trim().replace(/^plus\s+/i, '') : ''}`, ...(a.range.trim() ? { range: a.range.trim() } : {}), ...(a.icon ? { icon: a.icon } : {}),
   }));
   sh.features = [...(f.multi.trim() ? [joinFeat('Multiattack', f.multi)] : []), ...f.traits.filter(x => x.name.trim() || x.text.trim()).map(x => joinFeat(x.name, x.text))];
   sh.saves = Object.fromEntries(sh.saveProf.map(a => [a, mod(sh.abilities[a]) + p]));
@@ -224,6 +225,7 @@ function CreatureEditor({ state, mode, onClose }: { state: GameState; mode: NonN
       <Group title={t('ce.attacks')} right={<button className="chip" onClick={() => setF(x => ({ ...x, atks: [...x.atks, { name: '', ab: 'str', bonus: 0, dice: '1d6', type: 'slashing', range: '' }] }))}>{t('ce.addAttack')}</button>}>
         {f.atks.map((a, i) => (
           <div key={i} className="row wrap ce-atk">
+            <IconPickButton value={a.icon} onChange={v => atk(i, { icon: v || undefined })} />
             <input className="field" style={{ width: 130 }} placeholder={t('ce.atkName')} value={a.name} onChange={e => atk(i, { name: e.target.value })} />
             <select className="field" value={a.ab} onChange={e => atk(i, { ab: e.target.value as AtkRow['ab'] })} title={t('ce.toHitTip')}>
               <option value="">{t('ce.manual')}</option>

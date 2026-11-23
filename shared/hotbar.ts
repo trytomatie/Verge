@@ -219,7 +219,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     const { expr, type } = splitDmg(w.damage);
     // a melee weapon stays melee (reach); throwing it is the Throw action
     return {
-      id: `w:${i}`, name: w.name, kind: 'weapon', cost: w.hand === 'off' ? 'bonus' : 'action', target: 'token', hit: w.bonus, // off hand: two-weapon fighting
+      id: `w:${i}`, name: w.name, ...(w.icon ? { icon: w.icon } : {}), kind: 'weapon', cost: w.hand === 'off' ? 'bonus' : 'action', target: 'token', hit: w.bonus, // off hand: two-weapon fighting
       rangeFt: wi.range && !wi.reach ? wi.range[1] : wi.reach,
       damage: [{ expr, type }, ...ridersOf(w.damage)].map(d => `${d.expr}${d.type ? ' ' + d.type : ''}`).join(' + '),
       ...text(wi.range && !wi.reach ? msg('hb.ranged', { near: wi.range[0], far: wi.range[1] }) : msg('hb.melee', { reach: wi.reach })),
