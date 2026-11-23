@@ -111,9 +111,16 @@ Status: `-` listed only, `impl` implemented, `tested` implemented and tested. Sh
 equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet), no multiclassing.
 
 ### Barbarian
-- [tested] Rage (bonus damage, B/P/S resistance) - [ ] advantage on STR checks/saves, ends early
-- [-] Unarmored Defense - [tested] Reckless Attack - [-] Danger Sense
-- Berserker: [-] Frenzy. Totem Warrior: [-] Spirit Seeker, [-] Totem Spirit (pick: bear/eagle/wolf)
+- [tested] Rage (bonus damage on STR melee, B/P/S resistance, STR advantage, 1 minute, fades without
+  attack/damage, ends when knocked out or used again, ends concentration, refused in heavy armor) -
+  [tested] Unarmored Defense (armor guessed from inventory) - [tested] Reckless Attack (STR melee, before
+  the first attack) - [tested] Danger Sense (all DEX saves while not blinded/deafened/incapacitated)
+- Berserker: [tested] Frenzy (free right after raging; Frenzied Strike bonus attack on later turns;
+  exhaustion when the rage ends, also after a fight; exhaustion 1/2/3/5/6 effects; long rest -1)
+- Totem Warrior: [tested] Spirit Seeker (ritual bar entries, out of combat, logged for the DM),
+  [tested] Totem Spirit (pick: bear resists all but psychic / eagle bonus Dash (opportunity attacks: no
+  engine OAs yet) / wolf advantage for allies' melee next to you)
+- Limits: casting spells while raging isn't blocked (spells file); exhaustion 4 (half max HP) not applied
 
 ### Bard
 - [impl] Bardic Inspiration (the die isn't used by rolls yet) - [-] Jack of All Trades - [-] Song of Rest - [-] Expertise
@@ -148,9 +155,16 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 - Hunter: [-] Hunter's Prey (pick). Beast Master: [-] Ranger's Companion
 
 ### Rogue
-- [-] Expertise (pick; migration reads it) - [tested] Sneak Attack - [-] Thieves' Cant - [tested] Cunning Action
-- Thief: [-] Fast Hands, [-] Second-Story Work. Assassin: [-] Bonus Proficiencies, [-] Assassinate.
-  Arcane Trickster: [-] spellcasting (data done), [-] Mage Hand Legerdemain
+- [tested] Expertise (pick of 2 incl. thieves' tools; totals live in the sheet, `toolsBonus` for tools) -
+  [tested] Sneak Attack (once a turn, none out of a fight limit; adv, or ally + no disadvantage; crit doubles) -
+  [tested] Thieves' Cant (narrated) - [tested] Cunning Action
+- Thief: [tested] Fast Hands (bonus: Sleight of Hand, thieves' tools, Use an Object = logged for the DM),
+  [tested] Second-Story Work (narrated: no climbing/jumping in the engine).
+  Assassin: [tested] Bonus Proficiencies (sheet text), [tested] Assassinate (adv by round-1 initiative order;
+  condition `surprised`, set by the DM, makes hits crit via `AttackInfo.critHit` and ends after the creature's
+  first turn; the engine doesn't yet stop surprised creatures acting).
+  Arcane Trickster: [tested] spellcasting (`schools` enc/ill, `anySchool`, `always: mage hand` for the
+  level-up screen), [tested] Mage Hand Legerdemain (bonus action, needs the cantrip, Sleight of Hand roll)
 
 ### Sorcerer
 - [-] Font of Magic (sorcery points, slot conversion) - [-] Metamagic (option list still to add)
