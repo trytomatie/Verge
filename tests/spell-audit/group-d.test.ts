@@ -182,7 +182,7 @@ test('group d data: saves, damage, half on a save, conditions, areas and upcasti
   assert.equal(spellDice(SPELLS.disintegrate, 9, 17), '19d6+40');
 });
 
-test.todo('confusion data: a higher slot widens the sphere by 5 ft a level (no `up`, size stays 10 ft)', () => {
+test('confusion data: a higher slot widens the sphere by 5 ft a level (no `up`, size stays 10 ft)', () => {
   assert.ok(SPELLS.confusion.up);
 });
 
@@ -319,7 +319,7 @@ test('Confusion: a 10 ft sphere within 90 ft, WIS save or confused, saving again
 });
 
 test.todo('confusion: confused creatures act normally (no d10 behaviour table: random move, no action, attack a random creature)');
-test.todo('confusion: a 5th-level slot widens it to 15 ft', () => {
+test('confusion: a 5th-level slot widens it to 15 ft', () => {
   const { place, cast, conds } = setup();
   const c = place(13, 5);
   cast('confusion', { at: [10, 5], slot: 5 });
@@ -689,7 +689,7 @@ test('Harm: CON save, 14d6 necrotic, half on a save, never below 1 HP', () => {
   assert.equal(hp(c.char), 116); // 84 of 200
 });
 
-test.todo('harm: the target\'s hit point maximum does not drop by the damage (PHB: for 1 hour)', () => {
+test('harm: the target\'s hit point maximum does not drop by the damage (PHB: for 1 hour)', () => {
   const { place, cast, ch } = setup();
   const a = place(5, 1);
   cast('harm', { targets: [a.token] });
@@ -758,7 +758,7 @@ test('Sunbeam: a 60 ft line, CON save, 6d8 radiant and blinded, half on a save; 
   assert.deepEqual([hp(a.char), hp(b.char)], [128, 152]);
 });
 
-test.todo('sunbeam: blinded lasts the whole minute; PHB: only until the caster\'s next turn', () => {
+test('sunbeam: blinded lasts the whole minute; PHB: only until the caster\'s next turn', () => {
   const { place, cast, conds, fight, next } = setup();
   const a = place(4, 1);
   fight();

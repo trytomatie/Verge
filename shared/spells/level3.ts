@@ -2,7 +2,7 @@
 import { spell as S, type SpellDef } from './def.ts';
 
 export const LEVEL3: Record<string, SpellDef> = {
-  'animate dead': S(3, 'util', 'nec', '1m', 10, 'VSM', 'inst', 'CW'),
+  'animate dead': S(3, 'util', 'nec', '1m', 10, 'VSM', 'inst', 'CW', { up: {} }), // narrated; a higher slot: two more undead a level
   'aura of vitality': S(3, 'heal', 'evo', 'A', 30, 'V', 'C1m', 'P', { dmg: '2d6', noMod: true, again: 'bonus', noFirst: true }),
   'beacon of hope': S(3, 'buff', 'abj', 'A', 30, 'VS', 'C1m', 'C', { cond: 'hopeful', count: 6 }),
   'bestow curse': S(3, 'save', 'nec', 'A', 'touch', 'VS', 'C1m', 'BCW', { save: 'wis', cond: 'cursed', picks: ['necrotic', 'attacks', 'str', 'dex', 'con', 'int', 'wis', 'cha'] }),
@@ -10,28 +10,28 @@ export const LEVEL3: Record<string, SpellDef> = {
   'blink': S(3, 'buff', 'tra', 'A', 'self', 'VS', '1m', 'SW', { cond: 'blinking' }),
   'call lightning': S(3, 'area', 'con', 'A', 120, 'VS', 'C10m', 'D', { shape: 'circle', size: 5, origin: 'point', save: 'dex', dmg: '3d10', type: 'lightning', half: true, again: 'action', up: { dmg: '1d10' } }),
   'clairvoyance': S(3, 'util', 'div', '10m', 5280, 'VSM', 'C10m', 'BCSW'),
-  'conjure animals': S(3, 'util', 'con', 'A', 60, 'VS', 'C1h', 'DR'),
+  'conjure animals': S(3, 'util', 'con', 'A', 60, 'VS', 'C1h', 'DR', { up: {} }), // narrated; more beasts at 5th, 7th, 9th
   'conjure barrage': S(3, 'area', 'con', 'A', 'self', 'VSM', 'inst', 'R', { shape: 'cone', size: 60, origin: 'self', save: 'dex', dmg: '3d8', type: 'piercing', half: true }),
   'counterspell': S(3, 'util', 'abj', 'R', 60, 'S', 'inst', 'KSW', { special: 'counter' }),
   'create food and water': S(3, 'util', 'con', 'A', 30, 'VS', 'inst', 'CP'),
   "crusader's mantle": S(3, 'util', 'evo', 'A', 'self', 'V', 'C1m', 'P'),
   'daylight': S(3, 'util', 'evo', 'A', 60, 'VS', '1h', 'CDPRS'),
-  'dispel magic': S(3, 'util', 'abj', 'A', 120, 'VS', 'inst', 'BCDKPSW', { special: 'dispel' }),
+  'dispel magic': S(3, 'util', 'abj', 'A', 120, 'VS', 'inst', 'BCDKPSW', { special: 'dispel', up: {} }),
   'elemental weapon': S(3, 'buff', 'tra', 'A', 'touch', 'VS', 'C1h', 'P', { cond: 'elemental weapon', picks: ['fire', 'cold', 'lightning', 'acid', 'thunder'] }),
   'fear': S(3, 'area', 'ill', 'A', 'self', 'VSM', 'C1m', 'BKSW', { shape: 'cone', size: 30, origin: 'self', save: 'wis', cond: 'frightened', repeat: 'wis', unseen: true }),
   'feign death': S(3, 'util', 'nec', 'A+r', 'touch', 'VSM', '1h', 'BCDW'),
   'fireball': S(3, 'area', 'evo', 'A', 150, 'VSM', 'inst', 'SW', { shape: 'circle', size: 20, origin: 'point', save: 'dex', dmg: '8d6', type: 'fire', half: true, up: { dmg: '1d6' } }),
   'fly': S(3, 'buff', 'tra', 'A', 'touch', 'VSM', 'C10m', 'KSW', { cond: 'flying', count: 1, up: { count: 1 } }),
   'gaseous form': S(3, 'buff', 'tra', 'A', 'touch', 'VSM', 'C1h', 'KSW', { cond: 'gaseous' }),
-  'glyph of warding': S(3, 'util', 'abj', '1h', 'touch', 'VSM', 'perm', 'BCW'),
+  'glyph of warding': S(3, 'util', 'abj', '1h', 'touch', 'VSM', 'perm', 'BCW', { up: {} }),
   'haste': S(3, 'buff', 'tra', 'A', 30, 'VSM', 'C1m', 'SW', { cond: 'hasted' }),
   'hunger of hadar': S(3, 'area', 'con', 'A', 150, 'VSM', 'C1m', 'K', { shape: 'circle', size: 20, origin: 'point', dmg: '2d6', type: 'cold', zone: { on: ['start'], end: { dmg: '2d6', type: 'acid', save: 'dex' }, inside: 'blinded' } }),
   'hypnotic pattern': S(3, 'area', 'ill', 'A', 120, 'SM', 'C1m', 'BKSW', { shape: 'cube', size: 30, origin: 'point', save: 'wis', cond: 'charmed,incapacitated', broken: 'damage' }),
   "leomund's tiny hut": S(3, 'util', 'evo', '1m+r', 'self', 'VSM', '8h', 'BW'),
   'lightning arrow': S(3, 'mark', 'tra', 'B', 'self', 'VS', 'C1m', 'R', { self: true, once: true, weaponOnly: true, ranged: true, dice: '4d8', type: 'lightning', onHit: { replace: true, burst: { ft: 10, dice: '2d8', save: 'dex', type: 'lightning' } }, up: { dmg: '1d8' } }),
   'lightning bolt': S(3, 'area', 'evo', 'A', 'self', 'VSM', 'inst', 'SW', { shape: 'line', size: 100, origin: 'self', save: 'dex', dmg: '8d6', type: 'lightning', half: true, up: { dmg: '1d6' } }),
-  'magic circle': S(3, 'util', 'abj', '1m', 10, 'VSM', '1h', 'CKPW'),
-  'major image': S(3, 'util', 'ill', 'A', 120, 'VSM', 'C10m', 'BKSW'),
+  'magic circle': S(3, 'util', 'abj', '1m', 10, 'VSM', '1h', 'CKPW', { up: {} }),
+  'major image': S(3, 'util', 'ill', 'A', 120, 'VSM', 'C10m', 'BKSW', { up: {} }), // a 6th-level slot: it lasts until dispelled
   'mass healing word': S(3, 'heal', 'evo', 'B', 60, 'V', 'inst', 'C', { dmg: '1d4', count: 6, up: { dmg: '1d4' } }),
   'meld into stone': S(3, 'util', 'tra', 'A+r', 'touch', 'VS', '8h', 'CD'),
   'nondetection': S(3, 'util', 'abj', 'A', 'touch', 'VSM', '8h', 'BRW'),

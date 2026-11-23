@@ -348,7 +348,7 @@ test('Ray of Frost: 1d8 cold', () => {
   assert.equal(ch(k.char).sheet.hp.cur, 16);
 });
 
-test('Ray of Frost: the target\'s speed drops by 10 ft until the start of your next turn', { todo: 'ray of frost: no speed reduction' }, () => {
+test('Ray of Frost: the target\'s speed drops by 10 ft until the start of your next turn', () => {
   const { place, cast, ch, q } = setup({ spells: ['Ray of Frost'] });
   const k = place(5, 1);
   q.push(15, 4);
@@ -386,7 +386,7 @@ test('Shocking Grasp: a melee spell attack (no ranged disadvantage next to the t
   assert.equal(ch(k.char).sheet.hp.cur, 16);
 });
 
-test('Shocking Grasp: the target can\'t take reactions until the start of its next turn', { todo: 'shocking grasp: no reaction loss (nor advantage against metal armour)' }, () => {
+test('Shocking Grasp: the target can\'t take reactions until the start of its next turn', () => {
   const { place, cast, q, fight, table } = setup({ spells: ['Shocking Grasp'] });
   const k = place(3, 1);
   fight(1, 19, 1);
@@ -450,7 +450,7 @@ test('Vicious Mockery: WIS save or 1d4 psychic', () => {
   assert.equal(ch(k.char).sheet.hp.cur, 17);
 });
 
-test('Vicious Mockery: disadvantage on the target\'s next attack roll', { todo: 'vicious mockery: no disadvantage on the next attack' }, () => {
+test('Vicious Mockery: disadvantage on the target\'s next attack roll', () => {
   const { place, cast, q, use, advOf } = setup({ cls: 'Bard 1', spells: ['Vicious Mockery'] });
   const k = place(3, 1);
   q.push(3, 2);
@@ -602,7 +602,7 @@ test('Charm Person: WIS save or charmed for the hour; a 2nd-level slot charms tw
   assert.ok(ch(b.char).conditions.includes('charmed'));
 });
 
-test('Charm Person: a charmed creature can\'t attack its charmer', { todo: 'charmed: no mechanical effect (attacking the charmer is allowed)' }, () => {
+test('Charm Person: a charmed creature can\'t attack its charmer', () => {
   const { place, cast, q, use } = setup({ spells: ['Charm Person'] });
   const k = place(3, 1);
   q.push(2);
@@ -637,7 +637,7 @@ test('Color Spray: 6d10 HP of creatures in the cone are blinded, weakest first',
   assert.deepEqual([ch(a.char).conditions.includes('blinded'), ch(b.char).conditions.includes('blinded')], [true, false]);
 });
 
-test('1-round spells last until the end of the caster\'s next turn (Color Spray blindness)', { todo: 'durations of 1 round end at the start of the caster\'s next turn (Color Spray, Guiding Bolt, Blade Ward, True Strike)' }, () => {
+test('1-round spells last until the end of the caster\'s next turn (Color Spray blindness)', () => {
   const { place, cast, ch, q, table, fight, nextUntil } = setup({ spells: ['Color Spray'] });
   const a = place(3, 1);
   table.act(DM, { type: 'setHp', char: a.char, hp: 5 });
@@ -808,7 +808,7 @@ test('Guiding Bolt: 4d6 radiant; the next attack against the target has advantag
   assert.ok(!ch(k.char).conditions.includes('guided'));
 });
 
-test('Guiding Bolt: the advantage holds until the end of the caster\'s next turn', { todo: 'guiding bolt: the mark ends at the start of the caster\'s next turn' }, () => {
+test('Guiding Bolt: the advantage holds until the end of the caster\'s next turn', () => {
   const { place, cast, ch, q, fight, nextUntil } = setup({ cls: 'Cleric 1', spells: ['Guiding Bolt'] });
   const k = place(5, 1);
   fight(1, 19, 1);
@@ -898,7 +898,7 @@ test('Hex: a bonus action; +1d6 on every hit of the caster (spell attacks too)',
   assert.equal(ch(k.char).sheet.hp.cur, 12);
 });
 
-test('Hex: its necrotic dice are not halved by the attack type\'s resistance', { todo: 'marks: Hex necrotic merges into the attack\'s type (force here)' }, () => {
+test('Hex: its necrotic dice are not halved by the attack type\'s resistance', () => {
   const { place, cast, ch, q } = setup({ cls: 'Warlock 1', spells: ['Hex', 'Eldritch Blast'] }, s => (s.library.kob.sheet.resist = ['force']));
   const k = place(5, 1);
   cast('hex', { targets: [k.token] });
@@ -984,7 +984,7 @@ test('Ray of Sickness: poisoned only on a failed CON save', () => {
   assert.ok(!ch(k.char).conditions.includes('poisoned'));
 });
 
-test('Ray of Sickness: the poison ends at the end of the caster\'s next turn', { todo: 'ray of sickness: instantaneous, so nothing ever removes the poisoned condition (it outlasts the fight)' }, () => {
+test('Ray of Sickness: the poison ends at the end of the caster\'s next turn', () => {
   const { place, cast, ch, q, fight, nextUntil, table } = setup({ spells: ['Ray of Sickness'] });
   const k = place(5, 1);
   fight(1, 19, 1);

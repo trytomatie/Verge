@@ -60,7 +60,7 @@ export interface SpellDef {
   aura?: number; // ft around the caster: foes starting their turn there save (Spirit Guardians)
   special?: 'shield' | 'rebuke' | 'dispel' | 'revivify' | 'counter';
   foes?: boolean; // an area that only touches the caster's foes (with `count`: at most that many, Slow)
-  up?: { dmg?: string; count?: number; every?: number; hp?: number; temp?: number }; // per slot level above
+  up?: { dmg?: string; count?: number; every?: number; hp?: number; temp?: number; size?: number }; // per slot level above (size: ft more radius, Confusion)
   zone?: Zone; // the area stays on the map while the spell lasts (server/rules/zones.ts)
   escape?: 'str' | 'strdex'; // a creature it restrains escapes with its action: a STR (or STR/DEX) check against the DC
   // --- timing and riders (server/rules/spells.ts)

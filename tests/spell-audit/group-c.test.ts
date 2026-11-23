@@ -199,7 +199,7 @@ test('narrated: spells with a 1-minute or longer cast time are refused in a figh
   }
 });
 
-test('narrated upcasts: Animate Dead, Conjure Animals, Magic Circle, Glyph of Warding, Major Image offer higher slots', { todo: 'the bar offers no upcast for narrated spells whose PHB text scales (no `up` in the data)' }, () => {
+test('narrated upcasts: Animate Dead, Conjure Animals, Magic Circle, Glyph of Warding, Major Image offer higher slots', () => {
   const { entry } = setup({ spells: ['Animate Dead', 'Conjure Animals', 'Major Image'] });
   for (const k of ['animate dead', 'conjure animals', 'major image']) assert.ok(entry(k)?.upcast?.length, k);
 });
@@ -306,12 +306,12 @@ test('Fear: WIS save or frightened in a 30-ft cone; ends with concentration', ()
   assert.ok(!ch(a.char).conditions.includes('frightened'));
 });
 
-test('Fear: a frightened creature that ends its turn out of sight of the caster saves again', { todo: 'no repeat save (out of line of sight) and no forced Dash away' }, () => {
+test('Fear: a frightened creature that ends its turn out of sight of the caster saves again', () => {
   const { place, cast, ch, q, table } = setup({ spells: ['Fear'] });
   const a = place(5, 1);
   q.push(1);
   cast('fear', { dir: 'right' });
-  table.act(DM, { type: 'walls', set: ['3,0,3,20'] });
+  table.act(DM, { type: 'walls', set: Array.from({ length: 20 }, (_, y) => `3,${y}`) }); // a wall between them
   q.push(15, 1);
   table.act(DM, { type: 'startCombat', tokens: ['tz', a.token] });
   table.act(DM, { type: 'nextTurn' });
@@ -575,14 +575,14 @@ test('Bestow Curse: touch, WIS save or cursed; Remove Curse ends it', () => {
   assert.ok(!ch(b.char).conditions.includes('cursed'));
 });
 
-test('Bestow Curse: the curse does something (disadvantage, wasted turns or +1d8 necrotic from the caster)', { todo: 'cursed has no mechanical effect; the 4th+ slot durations (no concentration) are missing too' }, () => {
+test('Bestow Curse: the curse does something (disadvantage, wasted turns or +1d8 necrotic from the caster)', () => {
   const { place, cast, q, table, rolls } = setup({ spells: ['Bestow Curse'], attacks: [{ name: 'Dagger', bonus: 5, damage: '1d4+3 piercing' }] });
   const a = place(3, 1);
   q.push(1);
   cast('bestow curse', { targets: [a.token] });
   q.push(15);
   table.act(DM, { type: 'use', char: 'zib', action: 'w:0', targets: [a.token] });
-  assert.match(rolls(/Dagger damage/)[0].expr, /1d8/);
+  assert.match(rolls(/Dagger necrotic/)[0].expr, /1d8/); // its own type, rolled apart
 });
 
 test('Remove Curse: casts on a creature with no curse without trouble', () => {
@@ -661,12 +661,12 @@ test('Elemental Weapon: the touched creature\'s weapon gets the effect, concentr
   assert.ok(ch('zib').conditions.includes('concentrating'));
 });
 
-test('Elemental Weapon: +1 to attack and +1d4 of the chosen type (more at 5th and 7th)', { todo: 'the condition changes no attack or damage roll' }, () => {
+test('Elemental Weapon: +1 to attack and +1d4 of the chosen type (more at 5th and 7th)', () => {
   const { cast, place, table, rolls } = setup({ cls: 'Paladin 17', spells: ['Elemental Weapon'] });
   cast('elemental weapon', { targets: ['tw'] });
   const kb = place(1, 2);
   table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [kb.token] });
-  assert.match(rolls(/Shortsword damage/)[0].expr, /1d4/);
+  assert.match(rolls(/Shortsword fire/)[0].expr, /1d4/); // the picked type (fire by default), rolled apart
 });
 
 test('Spirit Guardians: a foe starting its turn within 15 ft saves (WIS) against 3d8 radiant, half on a save', () => {
@@ -791,7 +791,7 @@ test('Dispel Magic: a higher spell needs a check (DC 10 + its level); a higher s
   assert.ok(!ch('wen').conditions.includes('hasted'));
 });
 
-test('Dispel Magic: the bar offers higher slots', { todo: 'no `up` in the data, so the bar never asks for a slot level (the engine honours one when sent)' }, () => {
+test('Dispel Magic: the bar offers higher slots', () => {
   const { entry } = setup({ spells: ['Dispel Magic'] });
   assert.ok(entry('dispel magic')!.upcast?.length);
 });
@@ -819,13 +819,13 @@ test('Counterspell: interrupts a creature casting a spell within 60 ft (3rd or l
   assert.equal(ch('wen').sheet.hp.cur, 10);
 });
 
-test("Crusader's Mantle: allies' weapon hits within 30 ft add 1d4 radiant", { todo: "narrated: concentration is kept, but allies' weapon hits don't add 1d4 radiant" }, () => {
+test("Crusader's Mantle: allies' weapon hits within 30 ft add 1d4 radiant", () => {
   const { cast, ch, place, table, rolls } = setup({ cls: 'Paladin 17', spells: ["Crusader's Mantle"] });
   cast("crusader's mantle");
   assert.ok(ch('zib').conditions.includes('concentrating'));
   const kb = place(1, 2);
   table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [kb.token] });
-  assert.match(rolls(/Shortsword damage/)[0].expr, /1d4/);
+  assert.match(rolls(/Shortsword radiant/)[0].expr, /1d4/); // radiant, rolled apart
 });
 
 test("Crusader's Mantle, Wind Wall, Counterspell: they at least cast cleanly and spend the slot", () => {

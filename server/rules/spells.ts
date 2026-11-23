@@ -595,7 +595,8 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         ctx.log('act', msg('log.zoneUp', { _sp: spKey(key), ...lineUp }), { who });
         return { data: { zone: at }, hold: { targets: [], at } };
       }
-      let inside = bodies(s).filter(b => !has(b.c, 'dead') && inArea(s, sp.shape!, sp.size!, sp.origin!, me, at, b.t, sp.width) && (!sp.foes || hostile(c, b.c)));
+      const size = sp.size! + Math.max(0, slot - sp.lvl) * (sp.up?.size || 0); // Confusion: +5 ft a level
+      let inside = bodies(s).filter(b => !has(b.c, 'dead') && inArea(s, sp.shape!, size, sp.origin!, me, at, b.t, sp.width) && (!sp.foes || hostile(c, b.c)));
       if (sp.foes && sp.count) inside = inside.slice(0, n); // Slow: up to six of the caster's choice
       cast(undefined, at);
       if (!inside.length) {

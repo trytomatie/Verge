@@ -10,7 +10,7 @@ export const LEVEL4: Record<string, SpellDef> = {
   'banishment': S(4, 'save', 'abj', 'A', 60, 'VSM', 'C1m', 'CKPSW', { save: 'cha', cond: 'banished', count: 1, up: { count: 1 } }),
   'blight': S(4, 'save', 'nec', 'A', 30, 'VS', 'inst', 'DKSW', { save: 'con', dmg: '8d8', type: 'necrotic', half: true, up: { dmg: '1d8' } }),
   'compulsion': S(4, 'area', 'enc', 'A', 'self', 'VS', 'C1m', 'B', { shape: 'circle', size: 30, origin: 'self', foes: true, save: 'wis', cond: 'compulsion', repeat: 'wis' }),
-  'confusion': S(4, 'area', 'enc', 'A', 90, 'VSM', 'C1m', 'BDSW', { shape: 'circle', size: 10, origin: 'point', save: 'wis', cond: 'confused', repeat: 'wis' }),
+  'confusion': S(4, 'area', 'enc', 'A', 90, 'VSM', 'C1m', 'BDSW', { shape: 'circle', size: 10, origin: 'point', save: 'wis', cond: 'confused', repeat: 'wis', up: { size: 5 } }),
   'conjure minor elementals': S(4, 'util', 'con', '1m', 90, 'VS', 'C1h', 'DW'),
   'conjure woodland beings': S(4, 'util', 'con', 'A', 60, 'VSM', 'C1h', 'DR'),
   'control water': S(4, 'util', 'tra', 'A', 300, 'VSM', 'C10m', 'CDW'),
