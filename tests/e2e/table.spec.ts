@@ -20,6 +20,21 @@ async function dmState(): Promise<GameState> {
   });
 }
 
+/** One DM action, answered (ok or refused). */
+async function dmAct(a: Record<string, unknown>): Promise<{ ok: boolean }> {
+  const r = await fetch(`${base}/dm?key=${cfg.dmKey}`, { redirect: 'manual' });
+  const cookie = r.headers.get('set-cookie')!.split(';')[0];
+  return new Promise((res, rej) => {
+    const ws = new WebSocket(`ws://localhost:${cfg.port}/ws`, { headers: { cookie } });
+    ws.on('open', () => ws.send(JSON.stringify({ t: 'act', id: 1, a })));
+    ws.on('message', raw => {
+      const m = JSON.parse(String(raw));
+      if (m.t === 'res' && m.id === 1) (ws.close(), res(m));
+    });
+    ws.on('error', rej);
+  });
+}
+
 const wen = (s: GameState) => Object.values(s.scenes[s.activeScene].tokens).find(t => s.characters[t.charId!]?.sheet.name.startsWith('Wen'))!;
 
 async function joinAsWen(page: Page) {
@@ -101,8 +116,9 @@ test('Enter opens the chat, Enter sends and hands the keys back; a gambit out of
   await page.keyboard.press('Enter');
   await expect(page.locator('#say-box')).not.toBeFocused();
   await expect.poll(async () => (await dmState()).log.some(e => e.text === 'Flour everywhere!')).toBe(true);
-  // out of a fight it is just "Gambit"; an earlier test may have started one ("Gambit · 2")
-  await expect(page.getByRole('button', { name: /^Gambit/ })).toBeEnabled();
+  // out of a fight it is just "Gambit" (an earlier test started one: in it, off-turn, it would be greyed)
+  await dmAct({ type: 'endCombat' });
+  await expect(page.getByRole('button', { name: 'Gambit', exact: true })).toBeEnabled();
 });
 
 test('the log shows the newest line, also when its tab opens later', async ({ page }) => {

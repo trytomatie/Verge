@@ -141,9 +141,16 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
     },
   } : {});
 
+  // out of a fight (or not in the running one) a gambit is free: always there, no charges; in a fight only on
+  // your turn (the server refuses a player's otherwise; the DM's bar may any time) and while charges are left
+  const gambitOff = !!eco && (!eco.creative || (!compact && !hb.myTurn));
+  const gambitLabel = eco ? t('pl.gambitN', { count: eco.creative }) : t('pl.gambit');
+
   return (
     <div ref={barRef} className={`win row actionbar ${compact ? 'compact' : ''} ${hidden ? 'down' : ''}`}>
       <button className="bartab barhandle" onClick={() => setHidden(!hidden)} aria-expanded={!hidden} aria-label={t(hidden ? 'pl.barShow' : 'pl.barHide')} title={t(hidden ? 'pl.barShow' : 'pl.barHide')}>{hidden ? '▲' : '▼'}</button>
+      {/* slid away, the gambit stays on screen next to the handle */}
+      {hidden && <button className="bartab bargambit" disabled={gambitOff} onClick={() => setAskCreative(true)} title={t('pl.gambitTip')}>{gambitLabel}</button>}
       {tip && !hidden && <Tooltip e={tip} />}
       <button className="col barpor" onClick={onSheet} title={t('pl.sheetTip')} aria-label={`${s.name} · ${t('pl.sheetTip')}`}>
         <span className="barname" title={s.name}>{s.name.split(' ')[0]}</span>
@@ -213,14 +220,13 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
         </div>
       )}
       <div className="col barbtns" style={{ gap: 6, flex: 'none' }}>
-        {/* out of a fight (or not in the running one) a gambit is free: always there, no charges */}
-        <button className="btn gold" disabled={!!eco && !eco.creative} onClick={() => setAskCreative(true)} title={t('pl.gambitTip')}>{eco ? t('pl.gambitN', { count: eco.creative }) : t('pl.gambit')}</button>
+        <button className="btn gold" disabled={gambitOff} onClick={() => setAskCreative(true)} title={t('pl.gambitTip')}>{gambitLabel}</button>
         <button className="btn" disabled={!state.combat || !hb.myTurn} onClick={() => send({ type: 'nextTurn' })}>{t('pl.endTurn')}</button>
         {onInventory && <button className="btn" onClick={onInventory} title={t('pl.inventoryTip')}>{t('pl.inventory')}</button>}
         {onClose && <button className="btn" onClick={onClose} title={t('dm.barCloseTip')}>{t('ui.close')}</button>}
       </div>
       {askCreative && (
-        <form className="win col" style={{ position: 'absolute', bottom: '100%', right: 0, marginBottom: 10, width: 320 }} onSubmit={e => {
+        <form className="win col" style={{ position: 'absolute', bottom: '100%', right: 0, marginBottom: hidden ? 44 : 10, width: 320 }} onSubmit={e => {
           e.preventDefault();
           if (creative.trim()) send({ type: 'creative', char: mine.id, text: creative.trim() });
           setCreative('');

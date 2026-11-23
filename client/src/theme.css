@@ -201,6 +201,11 @@ button.gambit { cursor: pointer; }
 .actionbar { transition: transform .18s ease-out; }
 .actionbar.down { transform: translate(-50%, calc(100% + 8px)); }
 .barhandle { position: absolute; left: 50%; top: 0; transform: translate(-50%, -100%); font-size: 12px; line-height: 1; padding: 0 6px; z-index: 2; }
+/* the gambit next to the handle while the bar is away: a gold tab like the handle, greyed like .btn when it can't be used */
+.bargambit { position: absolute; left: calc(50% + 20px); top: 0; transform: translateY(-100%); font-size: 12px; line-height: 1; padding: 0 6px; z-index: 2; white-space: nowrap;
+  border-image-source: url('/assets/ui/1x/button_gold.png'); color: #fff3d0; text-shadow: 0 1px 0 #3a2508; }
+.bargambit:hover:not(:disabled) { border-image-source: url('/assets/ui/1x/button_gold.png'); color: #fff; filter: drop-shadow(0 0 4px rgba(242, 192, 88, .7)); }
+.bargambit:disabled { opacity: .45; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .actionbar { transition: none; } }
 .icongrid { display: grid; grid-template-columns: repeat(10, 56px); grid-auto-rows: 56px; gap: calc(2 * var(--s)); max-width: 100%; overflow-x: auto; }
 .islot.empty, .islot.empty:hover { cursor: default; opacity: .55; border-image-source: url('/assets/ui/1x/slot.png'); filter: none; }
