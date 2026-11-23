@@ -2413,6 +2413,54 @@
    "w": 38,
    "h": 40
   },
+  "icon_item_rod_of_the_pact_keeper_3": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_tentacle_rod": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_ring_of_invisibility": {
+   "w": 35,
+   "h": 29
+  },
+  "icon_item_ring_protection": {
+   "w": 37,
+   "h": 34
+  },
+  "icon_item_ring_of_three_wishes": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_item_ring_of_djinni_summoning": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_item_ring_of_air_elemental_command": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_item_ring_of_earth_elemental_command": {
+   "w": 36,
+   "h": 36
+  },
+  "icon_item_ring_of_fire_elemental_command": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_ring_of_water_elemental_command": {
+   "w": 36,
+   "h": 37
+  },
+  "icon_item_ring_of_animal_influence": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_item_ring_of_evasion": {
+   "w": 38,
+   "h": 29
+  },
   "icon_item_dragon_slayer": {
    "w": 39,
    "h": 40
