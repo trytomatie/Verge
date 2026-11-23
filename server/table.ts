@@ -19,6 +19,7 @@ import { sizeSquares } from '../shared/statblock.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
 import { findPath, pathFeet, segmentClear } from '../shared/collision.ts';
 import { speedOf } from '../shared/spells.ts';
+import { liftFog } from './sight.ts';
 
 export interface Ctx {
   state: GameState;
@@ -333,14 +334,17 @@ const core: Record<string, Handler> = {
   },
 
   /** Fog of war on a scene (the active one by default): `all` 'hide' covers everything, 'reveal' lifts it
-   *  (no fog); then `reveal` / `hide` squares. Players don't see NPC tokens under the fog (view.ts). */
-  fog(ctx, a: { scene?: Id; all?: string; reveal?: string[]; hide?: string[] }) {
+   *  (no fog); then `reveal` / `hide` squares. Players don't see NPC tokens under the fog (view.ts). `auto`:
+   *  whether the fog lifts by itself where the PCs see (server/sight.ts liftFog; default on). */
+  fog(ctx, a: { scene?: Id; all?: string; reveal?: string[]; hide?: string[]; auto?: boolean }) {
     if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
     const sc = a.scene ? ctx.state.scenes[a.scene] : scene(ctx.state);
     if (!sc) return 'No such scene';
     const reveal = squares(sc, a.reveal), hide = squares(sc, a.hide);
     if (!reveal || !hide) return `Squares are "x,y" inside the ${sc.grid.cols}x${sc.grid.rows} grid`;
     if (a.all !== undefined && a.all !== 'hide' && a.all !== 'reveal') return 'all is "hide" or "reveal"';
+    if (a.auto === false) sc.fogManual = true;
+    if (a.auto === true) delete sc.fogManual;
     if (a.all === 'reveal') sc.fog = undefined;
     if (a.all === 'hide') sc.fog = { revealed: [] };
     if (hide.length && !sc.fog) {
@@ -453,6 +457,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       undoStack.push(before);
       if (undoStack.length > UNDO_KEEP) undoStack.shift();
     }
+    liftFog(state); // the fog follows the party's sight (server/sight.ts)
     opts.onChange?.(state, action);
     return { ok: true, data: r && typeof r === 'object' ? r.data : undefined };
   }

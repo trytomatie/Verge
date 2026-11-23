@@ -105,6 +105,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       };
       case 'revealAll': return { icon: 'icon_dm_reveal_all', label: t('dm.tool.revealAll'), tip: t('dm.tool.revealAllTip'), run: () => send({ type: 'fog', all: 'reveal' }) };
       case 'fogAll': return { icon: 'icon_dm_fog_all', label: t('dm.tool.fogAll'), tip: t('dm.tool.fogAllTip'), run: () => send({ type: 'fog', all: 'hide' }) };
+      case 'fogAuto': return { icon: 'icon_dm_fog_auto', label: t('dm.tool.fogAuto'), tip: t('dm.tool.fogAutoTip'), on: !sc?.fogManual, toggle: true, run: () => send({ type: 'fog', auto: !!sc?.fogManual }) };
       case 'prep': return { icon: 'icon_dm_prepare', label: t('dm.prep'), tip: t('dm.prepTip'), on: !!state.settings.prep, toggle: true, run: () => send({ type: 'settings', patch: { prep: !state.settings.prep } }) };
       case 'hidden': return { icon: 'icon_dm_hidden', label: t('dm.tool.hidden'), tip: t('dm.tool.hiddenTip'), on: hidden, toggle: true, run: () => setHidden(!hidden) };
       case 'startFight': return { icon: 'icon_dm_start_fight', label: t('dm.startFight'), tip: t('dm.tool.startFightTip'), off: !!state.combat, run: () => send({ type: 'startCombat' }) };
