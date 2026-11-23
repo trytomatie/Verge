@@ -14,6 +14,7 @@ import { z } from 'zod';
 import type { GameEvent } from '../shared/protocol.ts';
 import type { Hotbar } from '../shared/rules-api.ts';
 import { SFX } from '../shared/sfx.ts';
+import { isFine } from '../shared/grid.ts';
 import { holderOf, humanHolder } from '../shared/hotbar.ts';
 import { EMOTES, MAX_AMBIENCE, PROCS } from '../shared/audio.ts';
 import type { AiPresence, AiSession, Character, GameState, LogEntry, Token } from '../shared/types.ts';
@@ -266,10 +267,13 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
     L.push(`AI role: ${s.settings.aiRole} | AI mode: ${aiModeOf(s)}${s.settings.dmCalcs ? ' | DM-based calcs on' : ''} | gambits (creative actions)/fight: ${s.settings.creativeCharges}`);
     if (!sc) L.push('No scene open.');
     else {
-      L.push(`Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} squares, ${sc.grid.feet} ft each; x right, y down, 0-based`);
-      L.push(sc.walls?.length ? `Walls: ${sc.walls.length} blocked squares${sc.low?.length ? `, ${sc.low.length} of them low furniture (no sight block)` : ''} (set_walls edits them)` : 'Walls: none yet (set_walls marks blocked squares)');
+      const fine = isFine(sc.grid), unit = fine ? 'cells' : 'squares';
+      L.push(fine
+        ? `Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} cells of 1 ft (fine grid: a medium creature covers 5x5 cells, large 10x10; a token's x,y is its top-left cell; distances are straight-line feet edge to edge, within 5 ft = next to); x right, y down, 0-based`
+        : `Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} squares, ${sc.grid.feet} ft each; x right, y down, 0-based`);
+      L.push(sc.walls?.length ? `Walls: ${sc.walls.length} blocked ${unit}${sc.low?.length ? `, ${sc.low.length} of them low furniture (no sight block)` : ''} (set_walls edits them)` : `Walls: none yet (set_walls marks blocked ${unit})`);
       L.push(sc.entry ? `Entry (where the party arrives): ${sc.entry}` : 'Entry: none (the party arrives in the middle; set_entry marks one)');
-      L.push(sc.fog ? `Fog: ${sc.grid.cols * sc.grid.rows - sc.fog.revealed.length} squares hidden from players (${sc.fogManual ? 'manual: set_fog reveals' : 'auto: lifts where the PCs see on walled or dark maps; set_fog reveals more'})` : 'Fog: none (set_fog all=hide covers the map)');
+      L.push(sc.fog ? `Fog: ${sc.grid.cols * sc.grid.rows - sc.fog.revealed.length} ${unit} hidden from players (${sc.fogManual ? 'manual: set_fog reveals' : 'auto: lifts where the PCs see on walled or dark maps; set_fog reveals more'})` : 'Fog: none (set_fog all=hide covers the map)');
       const warn = sightNote(true);
       if (warn) L.push(warn);
       for (const t of tokensOf(s)) {
@@ -277,7 +281,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
         const hp = c ? ` ${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}hp AC${c.sheet.ac}` : '';
         const side = c ? ` ${c.kind === 'pc' ? 'PC' : c.side}` : ' marker';
         const cond = c?.conditions.length ? ` [${c.conditions.join(', ')}]` : '';
-        L.push(`- ${tokName(s, t)} (${t.id}) at (${t.x},${t.y})${side}${hp}${cond}${t.hidden ? ' HIDDEN' : ''}`);
+        L.push(`- ${tokName(s, t)} (${t.id}) at (${t.x},${t.y})${fine ? ` ${t.size}x${t.size}` : ''}${side}${hp}${cond}${t.hidden ? ' HIDDEN' : ''}`);
       }
       if (sc.notes) L.push(`Scene notes: ${cut(sc.notes, 500)}`);
     }
@@ -406,7 +410,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
     ...askTools({ run, st, hub, mine: n => own.add(n) }), // ask_dm (every AI role: NPC_TOOLS)
     {
       name: 'look_at_table',
-      description: 'Compact table summary: scene + grid, tokens (square, side, HP, conditions), combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, DM notes, recent log, AI role. Start here.',
+      description: 'Compact table summary: scene + grid, tokens (cell, side, HP, conditions; a fine-grid scene says so: 1 ft cells), combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, DM notes, recent log, AI role. Start here.',
       shape: {},
       fn: look,
     },
@@ -442,7 +446,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
     },
     {
       name: 'move_token',
-      description: 'Move a token to square x,y (players see it walk). NPCs, monsters and PCs you play; human PCs only when the story forces it.',
+      description: 'Move a token to x,y (its top-left square; on a fine-grid scene the 1 ft cell, a medium token covers 5x5) (players see it walk). NPCs, monsters and PCs you play; human PCs only when the story forces it.',
       shape: { token: tokArg, x: z.number().int(), y: z.number().int() },
       fn: a => {
         const t = findToken(a.token);
@@ -561,7 +565,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
     },
     {
       name: 'set_walls',
-      description: 'Mark blocked squares (walls, pillars, deep water) on a scene (default: the active one) so tokens path around them and never walk through. Squares as "x,y" or rectangles {x,y,w,h}. set replaces all walls, then add, then remove. Walls block sight; low=true marks the set/added squares as low furniture instead (tables, counters, crates: block movement, give half cover, never block sight). After generating or opening a map, wall off what the picture shows; furniture is always low.',
+      description: 'Mark blocked squares (walls, pillars, deep water) on a scene (default: the active one) so tokens path around them and never walk through. Squares (1 ft cells on a fine-grid scene) as "x,y" or rectangles {x,y,w,h}. set replaces all walls, then add, then remove. Walls block sight; low=true marks the set/added squares as low furniture instead (tables, counters, crates: block movement, give half cover, never block sight). After generating or opening a map, wall off what the picture shows; furniture is always low.',
       shape: (() => {
         const sq = z.array(z.union([z.string(), z.object({ x: z.number().int(), y: z.number().int(), w: z.number().int().optional(), h: z.number().int().optional() })]));
         return { scene: z.string().optional(), set: sq.optional(), add: sq.optional(), remove: sq.optional(), low: z.boolean().optional() };
@@ -577,7 +581,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
         const expand = (l?: Sq[]) => l?.flatMap(q => {
           if (typeof q === 'string') return [q];
           const out: string[] = [];
-          for (let j = 0; j < Math.min(200, q.h ?? 1); j++) for (let i = 0; i < Math.min(200, q.w ?? 1); i++) out.push(`${q.x + i},${q.y + j}`);
+          for (let j = 0; j < Math.min(1000, q.h ?? 1); j++) for (let i = 0; i < Math.min(1000, q.w ?? 1); i++) out.push(`${q.x + i},${q.y + j}`);
           return out;
         });
         return run('walls', { scene: id, set: expand(a.set), add: expand(a.add), remove: expand(a.remove), low: a.low });
@@ -585,7 +589,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
     },
     {
       name: 'set_fog',
-      description: 'Fog of war on the active scene: players see the map and their PCs but no NPC tokens under the fog. all="hide" covers the map, all="reveal" lifts the fog; then reveal / hide squares ("x,y" or rectangles {x,y,w,h}). On maps with walls or darkness the fog lifts by itself where the PCs see and explored squares stay open; auto=false makes it manual (only you reveal), auto=true turns that back on.',
+      description: 'Fog of war on the active scene: players see the map and their PCs but no NPC tokens under the fog. all="hide" covers the map, all="reveal" lifts the fog; then reveal / hide squares (1 ft cells on a fine-grid scene; "x,y" or rectangles {x,y,w,h}). On maps with walls or darkness the fog lifts by itself where the PCs see and explored squares stay open; auto=false makes it manual (only you reveal), auto=true turns that back on.',
       shape: (() => {
         const sq = z.array(z.union([z.string(), z.object({ x: z.number().int(), y: z.number().int(), w: z.number().int().optional(), h: z.number().int().optional() })]));
         return { all: z.enum(['hide', 'reveal']).optional(), reveal: sq.optional(), hide: sq.optional(), auto: z.boolean().optional() };
@@ -595,7 +599,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
         const expand = (l?: Sq[]) => l?.flatMap(q => {
           if (typeof q === 'string') return [q];
           const out: string[] = [];
-          for (let j = 0; j < Math.min(200, q.h ?? 1); j++) for (let i = 0; i < Math.min(200, q.w ?? 1); i++) out.push(`${q.x + i},${q.y + j}`);
+          for (let j = 0; j < Math.min(1000, q.h ?? 1); j++) for (let i = 0; i < Math.min(1000, q.w ?? 1); i++) out.push(`${q.x + i},${q.y + j}`);
           return out;
         });
         return run('fog', { all: a.all, reveal: expand(a.reveal), hide: expand(a.hide), auto: a.auto });
@@ -609,13 +613,13 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
     },
     {
       name: 'create_scene',
-      description: 'Add a battle map scene from a picture you made or have: image_path (a PNG/JPEG/WEBP file on this machine) or image_base64, up to 25 MB. Grid: cols/rows = the squares the picture shows (the square size follows from the picture width), or grid_size in px with offset_x/offset_y; default 20 squares across. fog=true starts fully fogged, entry="x,y" is where the party arrives, activate=true switches to it (not during a fight; brings the party unless bring_party=false); request=<id> answers a DM scene request. Then wall it off with set_walls scene=<id>. The DM can fine-tune the grid in Scenes > Edit grid.',
+      description: 'Add a battle map scene from a picture you made or have: image_path (a PNG/JPEG/WEBP file on this machine) or image_base64, up to 25 MB. Grid: cols/rows = the squares the picture shows (the square size follows from the picture width), or grid_size in px with offset_x/offset_y; default 20 squares across. fine=true makes a fine grid (1 ft cells, free movement): cols/rows count feet, grid_size is px per foot (default 100 ft across). fog=true starts fully fogged, entry="x,y" is where the party arrives, activate=true switches to it (not during a fight; brings the party unless bring_party=false); request=<id> answers a DM scene request. Then wall it off with set_walls scene=<id>. The DM can fine-tune the grid in Scenes > Edit grid.',
       shape: {
         name: z.string(), image_path: z.string().optional(), image_base64: z.string().optional(),
         cols: z.number().int().optional(), rows: z.number().int().optional(), grid_size: z.number().optional(),
         offset_x: z.number().optional(), offset_y: z.number().optional(), feet: z.number().optional(),
         fog: z.boolean().optional(), activate: z.boolean().optional(), request: z.string().optional(),
-        entry: z.string().optional(), bring_party: z.boolean().optional(),
+        entry: z.string().optional(), bring_party: z.boolean().optional(), fine: z.boolean().optional(),
       },
       fn: a => {
         if (!storeMap) return 'Refused: map uploads are not set up on this server';
@@ -630,9 +634,9 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
         else return 'Refused: give image_path or image_base64';
         const map = storeMap(bytes, a.name);
         if (err(map)) return `Refused: ${map}`;
-        const cols = a.cols ?? (a.grid_size ? undefined : 20);
+        const cols = a.cols ?? (a.grid_size ? undefined : a.fine ? 100 : 20);
         const size = a.grid_size ?? Math.floor(Math.min(map.w / cols!, a.rows ? map.h / a.rows : Infinity));
-        const grid = { size, offsetX: a.offset_x, offsetY: a.offset_y, feet: a.feet, cols: a.cols, rows: a.rows };
+        const grid = { size, offsetX: a.offset_x, offsetY: a.offset_y, feet: a.fine ? 1 : a.feet, cols: a.cols, rows: a.rows };
         return run('sceneAdd', { name: a.name, map, grid, fog: a.fog, entry: a.entry, activate: a.activate, party: a.bring_party !== false, request: a.request });
       },
     },

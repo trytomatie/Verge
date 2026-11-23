@@ -240,3 +240,17 @@ test('DM requests: wait_for_events and look_at_table show them; create_npc answe
   assert.equal(await call('ai_request_done', { request: id2, ok: false, reason: 'too big for this table' }), 'ok');
   assert.deepEqual([table.state.requests!.at(-1)!.status, table.state.requests!.at(-1)!.reason], ['failed', 'too big for this table']);
 });
+
+test('look_at_table on a fine-grid scene names the unit; move_token works in 1 ft cells', async () => {
+  const before = table.state.activeScene, role = table.state.settings.aiRole;
+  table.state.settings.aiRole = 'full';
+  assert.ok(table.act(DM, { type: 'sceneUpdate', id: 's1', fine: true }).ok);
+  const text = await call('look_at_table');
+  assert.match(text, /cells of 1 ft \(fine grid: a medium creature covers 5x5 cells/);
+  assert.match(text, /Wen \(tw\) at \(\d+,\d+\) 5x5 PC/);
+  const moved = await call('move_token', { token: 'Wen', x: 12, y: 20 });
+  assert.equal(table.state.scenes.s1.tokens.tw.x, 12, moved);
+  assert.ok(table.act(DM, { type: 'sceneUpdate', id: 's1', fine: false }).ok);
+  assert.equal(table.state.activeScene, before);
+  table.state.settings.aiRole = role;
+});
