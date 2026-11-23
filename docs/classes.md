@@ -159,9 +159,14 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   still to add as a choice), [-] Student of War. Eldritch Knight: [-] spellcasting (data done), [-] Weapon Bond
 
 ### Monk
-- [-] Unarmored Defense - [impl] Martial Arts (bonus unarmed strike, die, DEX) - [-] Ki: Flurry of
-  Blows, Patient Defense, Step of the Wind - [-] Unarmored Movement - [-] Deflect Missiles (reaction)
-- Open Hand: [-] Open Hand Technique. Shadow: [-] Shadow Arts. Four Elements: [-] Disciple of the Elements
+- [tested] Unarmored Defense - [tested] Martial Arts (bonus unarmed strike after attacking, die, DEX for
+  monk weapons) - [tested] Ki (pool on the bar, short rest): Flurry of Blows, Patient Defense, Step of the
+  Wind (Dash / Disengage) - [tested] Unarmored Movement - [tested] Deflect Missiles (taken by itself;
+  catch at 0, throw back for 1 ki: the player is asked)
+- Open Hand: [tested] Open Hand Technique (Flurry: Topple / Push / Addle). Shadow: [tested] Shadow Arts
+  (2 ki spells, minor illusion). Four Elements: [tested] Disciple of the Elements (pick), Elemental
+  Attunement, all seven level-3 disciplines (Shape the Flowing River narrated; Fangs' reach only for
+  Martial Arts / Flurry; no push from thunderwave / gust of wind yet)
 
 ### Paladin
 - [-] Divine Sense - [tested] Lay on Hands (HP; no disease/poison) - [-] Fighting Style - [-] Divine Smite - [-] Divine Health - [-] Channel Divinity
