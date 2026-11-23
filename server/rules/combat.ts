@@ -393,7 +393,7 @@ export const combatHandlers: Record<string, Handler> = {
     hooks.entry(ctx, c, entry, a); // class hooks may change it for this use (Metamagic: Quickened cost, Distant range)
     const player = ctx.actor.role === 'player';
     if (player) {
-      const why = turnBlock(s, c, entry.cost);
+      const why = turnBlock(s, c, entry.cost, entry.kind === 'weapon');
       if (why) return why;
       const stuck = ['asleep', 'paralyzed', 'stunned', 'incapacitated'].find(x => has(c, x));
       if (stuck) return refuse('err.stuck', { name: name(c), _cond: `cond.${stuck}` });
@@ -424,6 +424,15 @@ export const combatHandlers: Record<string, Handler> = {
     else if (kind === 'item') r = useItem(ctx, c, me, id);
     else r = feature(ctx, c, me, id, tl, { at: a.at, dir: a.dir, item: a.item });
     if (isRefusal(r)) return r;
+    // Extra Attack: the Attack action's first weapon attack spends the action and leaves hooks.attacks - 1
+    const eco = s.combat?.economy[c.id];
+    if (eco && kind === 'w' && entry.cost === 'action') {
+      if (!eco.action && eco.attacks) {
+        eco.attacks--;
+        return r;
+      }
+      eco.attacks = hooks.attacks(c) - 1;
+    }
     spend(ctx, c, entry.cost);
     return r;
   },

@@ -85,6 +85,7 @@ export interface RollInfo {
   ability: Ability;
   adv(d: 1 | -1, why: string): void;
   bonus: string; // extra terms, e.g. '+1d4' or '+1'
+  against?: string[]; // a save: the conditions a failure brings, when the caller knows them (spell saves: 'charmed', 'frightened')
 }
 
 /** Damage about to be taken (after the roll, before temp HP): return the new amount. */
@@ -148,6 +149,7 @@ export interface ClassModule {
   spare?(x: SpareInfo): void;
   casting?(x: CastingInfo): string | void;
   entry?(ctx: Ctx, c: Character, e: HotbarEntry, a: { meta?: unknown }): void; // a bar entry about to be used: change it for this use (Quickened: cost, Distant: range)
+  attacks?(c: Character): number; // weapon attacks per Attack action (Extra Attack: 2; the engine takes the highest, default 1)
 }
 
 export const MODULES: Record<ClassId, ClassModule> = { barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock, wizard };
@@ -172,6 +174,8 @@ export const hooks = {
   cast: (x: CastInfo) => all().forEach(m => m.cast?.(x)),
   casting: (x: CastingInfo) => all().map(m => m.casting?.(x)).find(r => typeof r === 'string'),
   entry: (ctx: Ctx, c: Character, e: HotbarEntry, a: { meta?: unknown }) => all().forEach(m => m.entry?.(ctx, c, e, a)),
+  /** Weapon attacks per Attack action (combat.ts use: the first spends the action, the rest go free). */
+  attacks: (c: Character) => Math.max(1, ...all().map(m => m.attacks?.(c) ?? 1)),
   /** Creature id -> unharmed, for the creatures spared from this spell's saves. */
   spare: (x: Omit<SpareInfo, 'spare'>) => {
     const out = new Map<Id, boolean>();

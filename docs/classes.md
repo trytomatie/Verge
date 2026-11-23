@@ -71,7 +71,8 @@ A class module exports any of these as `function` declarations (not `const`: imp
 | `hit(x)` | an attack hit, before damage | `x.extra('+2', 'rage')`: Sneak Attack, Divine Smite, Hunter's Prey; `x.reroll = 2` (Great Weapon Fighting) |
 | `rolled(x)` | an attack was rolled, hit or miss not decided | change `x.total` / `x.ac`: Bardic Inspiration, Cutting Words, Combat Inspiration, Precision Attack |
 | `attacked(x)` | the attack is decided and logged, damage not applied yet | lower `x.out.damage`, riders, reactions to a miss: Parry, Riposte, maneuver saves |
-| `roll(x)` | before a save or check (`kind 'init'`: initiative) | `x.adv`, `x.bonus`: Danger Sense, Jack of All Trades, Rage (STR) |
+| `roll(x)` | before a save or check (`kind 'init'`: initiative) | `x.adv`, `x.bonus`: Danger Sense, Jack of All Trades, Rage (STR); `x.against` = the conditions a failed save brings (spell saves; `saveRoll(ctx, c, ab, against)`): Countercharm |
+| `attacks(c)` | a weapon attack with the action | weapon attacks per Attack action (Extra Attack: 2; the highest wins). The first spends the action, the rest count down in `Economy.attacks` and stay usable on the bar |
 | `damaged(x)` | damage about to be taken | return the new amount: Rage resistance, Relentless-style "drop to 1" |
 | `turnStart` / `turnEnd(ctx, c)` | each creature's turn | effects that end or tick |
 | `rest(ctx, c, kind)` | after a short / long rest | resources the engine doesn't restore (Pact slots) |

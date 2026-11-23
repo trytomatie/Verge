@@ -302,9 +302,9 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
 }
 
 /** Class hooks on a save, check or initiative: the extra dice text and the advantage (+1 / 0 / -1). */
-export function rollMods(ctx: Ctx, c: Character, kind: 'save' | 'check' | 'init', key: string) {
+export function rollMods(ctx: Ctx, c: Character, kind: 'save' | 'check' | 'init', key: string, against?: string[]) {
   let n = 0;
-  const x: RollInfo = { ctx, c, kind, key, ability: (SKILLS[key] || key) as Ability, adv: d => void (n += d), bonus: '' };
+  const x: RollInfo = { ctx, c, kind, key, ability: (SKILLS[key] || key) as Ability, adv: d => void (n += d), bonus: '', ...(against?.length ? { against } : {}) };
   hooks.roll(x);
   return { bonus: x.bonus, adv: Math.sign(n) };
 }
@@ -315,12 +315,13 @@ export function initRoll(ctx: Ctx, c: Character, token: Id) {
   return rollEv(ctx, name(c), 'Initiative', `1d20${signed(c.sheet.initBonus)}${m.bonus}`, { token, adv: m.adv }).total;
 }
 
-/** A saving throw everyone sees; Bless/Bane add or take a d4, class hooks may add more. */
-export function saveRoll(ctx: Ctx, c: Character, ab: Ability) {
+/** A saving throw everyone sees; Bless/Bane add or take a d4, class hooks may add more. `against`: the
+ *  conditions a failed save brings (RollInfo.against: Countercharm, advantage against charmed / frightened). */
+export function saveRoll(ctx: Ctx, c: Character, ab: Ability, against?: string[]) {
   // paralyzed, stunned and unconscious creatures fail STR and DEX saves
   if ((ab === 'str' || ab === 'dex') && ['paralyzed', 'stunned', 'asleep', 'unconscious'].some(x => has(c, x))) return 0;
   const luck = (has(c, 'blessed') ? '+1d4' : '') + (has(c, 'baned') ? '-1d4' : '');
-  const m = rollMods(ctx, c, 'save', ab);
+  const m = rollMods(ctx, c, 'save', ab, against);
   return rollEv(ctx, name(c), `${ab.toUpperCase()} save`, `1d20${signed(saveBonus(c, ab))}${luck}${m.bonus}`, { adv: m.adv }).total;
 }
 

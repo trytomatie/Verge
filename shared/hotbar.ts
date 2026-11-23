@@ -124,13 +124,14 @@ export function turnInfo(s: GameState): { charId?: Id; stamp: number } {
   return { charId: t?.charId, stamp: cb.round * 1000 + cb.turn };
 }
 
-/** Why the turn or the economy forbids this cost right now (in combat), else undefined. */
-export function turnBlock(s: GameState, c: Character, cost: HotbarEntry['cost']): string | undefined {
+/** Why the turn or the economy forbids this cost right now (in combat), else undefined. `weapon`: a weapon
+ *  attack, which may still go when the Attack action has attacks left (Extra Attack, Economy.attacks). */
+export function turnBlock(s: GameState, c: Character, cost: HotbarEntry['cost'], weapon = false): string | undefined {
   if (!s.combat) return;
   if (cost !== 'reaction' && turnInfo(s).charId !== c.id) return msg('err.notYourTurn'); // reactions come on any turn
   const e: Economy | undefined = s.combat.economy[c.id];
   if (!e) return;
-  if (cost === 'action' && !e.action) return msg('err.actionUsed');
+  if (cost === 'action' && !e.action && !(weapon && e.attacks)) return msg('err.actionUsed');
   if (cost === 'bonus' && !e.bonus) return msg('err.bonusUsed');
   if (cost === 'reaction' && !e.reaction) return msg('err.reactionUsed');
 }
@@ -282,7 +283,7 @@ export function hotbarOf(s: GameState, charId: Id): Hotbar {
   if (c.conditions.includes('dead')) return { ...base, entries: [] };
   if (c.conditions.includes('down')) return { ...base, entries: [], down: c.deathSaves || { ok: 0, fail: 0 } };
   const entries = buildEntries(c, s).map(e => {
-    const why = turnBlock(s, c, e.cost);
+    const why = turnBlock(s, c, e.cost, e.kind === 'weapon');
     return why && !e.disabled ? { ...e, ...block(why) } : e;
   });
   return { ...base, entries };

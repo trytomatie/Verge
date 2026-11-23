@@ -296,6 +296,7 @@ export interface Economy {
   reaction: boolean;
   moved: number; // feet moved this turn
   creative: number; // creative action charges left this fight
+  attacks?: number; // weapon attacks left from this turn's Attack action (Extra Attack; server/rules/classes.ts hooks.attacks)
 }
 
 export interface Combat {

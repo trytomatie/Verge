@@ -118,7 +118,7 @@ export function spellTurnEnd(ctx: Ctx, c: Character) {
   for (const x of Object.values(s.characters)) {
     for (const e of [...(x.effects || [])]) {
       if (!e.save || !e.targets.includes(c.id) || has(c, 'dead')) continue;
-      const sv = saveRoll(ctx, c, e.save.ab);
+      const sv = saveRoll(ctx, c, e.save.ab, e.conds);
       const ok = sv >= e.save.dc;
       ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey(e.spell), sv, dc: e.save.dc, _ab: `ab.${e.save.ab}`, _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
       if (!ok) continue;
@@ -605,7 +605,7 @@ function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Charact
       out[name(x)] = 'saved';
       continue;
     }
-    const sv = saveRoll(ctx, x, sp.save!);
+    const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','));
     const ok = sv >= dc;
     const dmg = ok ? (sp.half ? Math.floor(rolled / 2) : 0) : rolled;
     hits.push({ char: x.id, damage: dmg, type: sp.type, cond: !ok && sp.cond ? sp.cond : undefined, by: c.id });
