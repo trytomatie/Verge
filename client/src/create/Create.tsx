@@ -107,6 +107,8 @@ export function CreateWizard({ state, me, dm, onClose }: { state: GameState; me?
 }
 
 type StepProps = { inp: CreateInput; set: (p: Partial<CreateInput>) => void };
+/** A list's tooltip goes past the details (over the live sheet), never over the picks it describes. */
+const pastDetail = (el: Element) => el.closest('.cc-split')?.querySelector('.cc-detail');
 
 /* ------------------------------------------------------------------ race */
 
@@ -122,7 +124,7 @@ function RaceStep({ inp, set }: StepProps) {
       {tip.node}
       <div className="col cc-list">
         {RACES.map(r => (
-          <button key={r.id} className={`cc-item ${r.id === race.id ? 'on' : ''}`} {...tip.on(() => <RaceTip race={r} />)} onClick={() => set({ race: r.id, subrace: r.subraces[0]?.id, raceChoices: {} })}>{t(`race.${r.id}`)}</button>
+          <button key={r.id} className={`cc-item ${r.id === race.id ? 'on' : ''}`} {...tip.on(() => <RaceTip race={r} />, pastDetail)} onClick={() => set({ race: r.id, subrace: r.subraces[0]?.id, raceChoices: {} })}>{t(`race.${r.id}`)}</button>
         ))}
       </div>
       <div className="col cc-detail">
@@ -173,7 +175,7 @@ function ClassStep({ inp, set }: StepProps) {
       {tip.node}
       <div className="col cc-list">
         {CLASS_IDS.map(id => (
-          <button key={id} className={`cc-item ${id === def.id ? 'on' : ''}`} {...tip.on(() => <ClassTip def={CLASSES[id]} />)} onClick={() => set({ cls: id as ClassId, subclass: CLASSES[id].subclassLevel <= 1 ? CLASSES[id].subclasses[0]?.id : undefined, choices: {}, skills: [], equipment: CLASSES[id].equipment.map(() => 0), classTools: [], cantrips: [], spells: [], prepared: [] })}>
+          <button key={id} className={`cc-item ${id === def.id ? 'on' : ''}`} {...tip.on(() => <ClassTip def={CLASSES[id]} />, pastDetail)} onClick={() => set({ cls: id as ClassId, subclass: CLASSES[id].subclassLevel <= 1 ? CLASSES[id].subclasses[0]?.id : undefined, choices: {}, skills: [], equipment: CLASSES[id].equipment.map(() => 0), classTools: [], cantrips: [], spells: [], prepared: [] })}>
             {t(`cls.${id}`)}<span className="dim"> d{CLASSES[id].hitDie}</span>
           </button>
         ))}
@@ -234,7 +236,7 @@ function BackgroundStep({ inp, set }: StepProps) {
       {tip.node}
       <div className="col cc-list">
         {BACKGROUNDS.map(b => (
-          <button key={b.id} className={`cc-item ${b.id === bg.id ? 'on' : ''}`} {...tip.on(() => <BackgroundTip id={b.id} />)} onClick={() => set({ background: b.id, bgTools: [], bgLanguages: [], skills: inp.skills.filter(s => !b.skills.includes(s)) })}>{t(`bg.${b.id}`)}</button>
+          <button key={b.id} className={`cc-item ${b.id === bg.id ? 'on' : ''}`} {...tip.on(() => <BackgroundTip id={b.id} />, pastDetail)} onClick={() => set({ background: b.id, bgTools: [], bgLanguages: [], skills: inp.skills.filter(s => !b.skills.includes(s)) })}>{t(`bg.${b.id}`)}</button>
         ))}
       </div>
       <div className="col cc-detail">

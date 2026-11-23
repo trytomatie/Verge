@@ -33,7 +33,8 @@ Open the link, type your name and the table password, pick your character. If th
   shown locked), Appearance (name, map sprite, portrait cut from the sprite) and Review; the sheet on the
   right updates live. Hover (or focus) anything you can pick for a tooltip: a race's bonuses and traits, a
   class's proficiencies, casting and level 1-3 features, a spell's school, range, components and dice, an
-  item's stats, what an ability, skill or fighting style does. The new PC is yours and gets a token on the map.
+  item's stats, what an ability, skill or fighting style does (a race, class or background in the list
+  shows its tooltip over the sheet on the right, so the picks stay visible). The new PC is yours and gets a token on the map.
 - **Level up:** when the DM grants a level, a gold "Level up ready" button appears (also on the sheet):
   roll the hit die or take the average, pick the subclass when it's due, the new features' picks, the
   Ability Score Improvement at 4, new spells and the prepared list; a summary, then Level up.

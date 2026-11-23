@@ -48,6 +48,9 @@ test('a player creates a fighter, then levels up to 2 and 3', async ({ page }) =
   await expect(page.locator('body > .pixeltip')).toContainText('Stonecunning');
   await cc.getByRole('button', { name: 'Elf', exact: true }).focus();
   await expect(page.locator('body > .pixeltip')).toContainText('Trance');
+  // a list's tooltip goes past the details, never over the picks it describes (playtest 1)
+  const tipAt = (await page.locator('body > .pixeltip').boundingBox())!, detail = (await cc.locator('.cc-detail').first().boundingBox())!;
+  expect(tipAt.x).toBeGreaterThanOrEqual(detail.x + detail.width);
 
   // race: human (+1 everywhere), one extra language
   await pick('Human');
