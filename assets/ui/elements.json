@@ -861,6 +861,54 @@
    "w": 29,
    "h": 35
   },
+  "icon_enhance_ability": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_enlarge_reduce": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_enthrall": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_find_steed": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_find_traps": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_flame_blade": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_flaming_sphere": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_gentle_repose": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_gust_of_wind": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_heat_metal": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_hold_person": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_invisibility": {
+   "w": 40,
+   "h": 39
+  },
   "icon_eldritch_blast": {
    "w": 36,
    "h": 38
