@@ -1121,6 +1121,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_feat_lucky": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_feat_mage_slayer": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_magic_initiate": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_martial_adept": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_medium_armor_master": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_mobile": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_moderately_armored": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_mounted_combatant": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_observant": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_polearm_master": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_resilient": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_feat_ritual_caster": {
+   "w": 40,
+   "h": 40
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
