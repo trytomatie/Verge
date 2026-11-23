@@ -1169,6 +1169,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_feat_savage_attacker": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_sentinel": {
+   "w": 32,
+   "h": 40
+  },
+  "icon_feat_sharpshooter": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_shield_master": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_skilled": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_skulker": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_spell_sniper": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_feat_tavern_brawler": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_tough": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_war_caster": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_weapon_master": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_bountiful_luck": {
+   "w": 40,
+   "h": 40
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
