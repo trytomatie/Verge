@@ -2509,6 +2509,54 @@
    "w": 38,
    "h": 38
   },
+  "icon_item_ring_of_warmth": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_ring_of_water_walking": {
+   "w": 40,
+   "h": 31
+  },
+  "icon_item_ring_of_x_ray_vision": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_amulet_of_health": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_amulet_of_proof_against_detection": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_amulet_of_the_planes": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_belt_of_dwarvenkind": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_item_belt_of_hill_giant_strength": {
+   "w": 40,
+   "h": 32
+  },
+  "icon_item_belt_of_stone_giant_strength": {
+   "w": 40,
+   "h": 32
+  },
+  "icon_item_belt_of_frost_giant_strength": {
+   "w": 40,
+   "h": 34
+  },
+  "icon_item_belt_of_fire_giant_strength": {
+   "w": 40,
+   "h": 32
+  },
+  "icon_item_belt_of_cloud_giant_strength": {
+   "w": 39,
+   "h": 34
+  },
   "icon_item_dragon_slayer": {
    "w": 39,
    "h": 40
