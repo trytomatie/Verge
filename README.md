@@ -296,6 +296,15 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   Places (when a library NPC speaks to the party for the first time, People offers **Add**), Recap: **End
   session** asks the AI for a recap of the log (or write one yourself). The AI uses `add_quest`,
   `update_quest`, `complete_objective`, `journal_entry`, `read_log`.
+- **Memory** (at the bottom of a character's card, DM only): what this character remembers, so NPCs and
+  AI-played companions keep a romance, a promise or a grudge across sessions. **Remembers**: short facts,
+  newest first; add one in the field below, click a fact's text to edit it (Enter saves, Esc cancels),
+  **Pinned** keeps an important one (pinned facts are never folded away), ✕ deletes it. After 40 facts the
+  oldest unpinned ones fold into one **Earlier** line. **Feelings**: a slider from -100 to +100 and a label
+  (friend, rival, romance) for each PC. **Who they are to the party**: a short summary, saved when you leave
+  the field. Every copy of a library NPC shares one memory (the library card shows it too), so "Snikkle"
+  remembers across scenes. Players never see any of it. What the AI records shows in the log as a DM-only
+  line ("Memory: Snikkle remembers: ...").
 - **Trade** tab: **New shop** from a starting stock (general store, blacksmith, alchemist), then edit name,
   keeper, prices x, buys at %, the stock (item, quantity or empty = endless, price or empty = book price)
   and who it's open to (no PC picked = everyone); **Open it** / **Open** (click to close). **Loot:** pick a
@@ -418,6 +427,16 @@ and answers also show in the AI DM chat and are saved with the campaign; players
 AI: MCP `ask_dm {question, options: [{label, description?}], context?, wait?}` returns at once with an id;
 the answer arrives in `wait_for_events` ("DM answered your question q-N ...") and `look_at_table` lists
 open questions. `wait: true` waits up to 60 s for the answer and returns it. At most 10 open questions.
+
+**Memory:** the AI records what characters remember as it happens (romance, promises, betrayals, gifts,
+secrets told, approval changes), so it survives a restart of the AI. MCP `remember {char, text?, about?,
+pin?, summary?}` adds a fact and/or sets the summary, `feel {char, toward, delta | score, label?}` changes
+how they feel about a PC (-100..100), `recall {char}` returns everything with fact ids, `forget {char,
+fact}` drops a fact. `char` is a character, its token or a library NPC; every copy of a library NPC shares
+its memory. When a character with a memory speaks or is spoken to (a say, "Wen → Snikkle", a talk and its
+replies), `wait_for_events` and the `talk` result add a short "Memory of ..." block, once per conversation
+and again after a change. `look_at_table` lists who has a memory and shows the newest part of long DM and
+scene notes.
 
 **AI mode:** on the **AI** page pick how the AI splits its work: **Budget** (one AI does everything itself,
 one thing after another; cheapest), **Light** (the default: one AI plays and hands bigger tasks to a helper

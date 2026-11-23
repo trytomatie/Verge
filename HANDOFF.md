@@ -22,7 +22,7 @@ other PCs and runs the table).
   character, tactics), log, queue, talk. Positions are grid squares.
 - **Clients** get `viewFor(state, who)` (`server/view.ts`) on every change (whole filtered state,
   coalesced per tick) and animation events filtered by `eventFor`. Players never get: hidden or fogged NPC
-  tokens or events about them, NPC stats except name/looks/AC/HP %, DM notes, secrets, the library, secret
+  tokens or events about them, NPC stats except name/looks/AC/HP %, DM notes, memories, secrets, the library, secret
   rolls, combat tactics.
 - **Rules** (`server/rules/`, contract in `shared/rules-api.ts`): automatic judging (attack vs AC, saves,
   damage applied), spells and slots, action economy, initiative, death saves, rests, creative charges +
@@ -370,6 +370,26 @@ other PCs and runs the table).
   DM screen: `AskDmHost` shows the first open question not put aside, chime (`playSfx('chime')`, local) when
   a new one arrives; keys 1-3 pick, Enter sends an own answer, "Later"/Esc puts it aside (per browser tab,
   in memory); `AskQueueCards` in the DM queue reopen it. Tests: `tests/ask.test.ts`, `tests/e2e/askdm.spec.ts`.
+- **Character memory** (`server/memory.ts`, `server/memory-mcp.ts`, `shared/memory.ts`, UI
+  `client/src/dm/MemorySection.tsx` + `memory.css`, texts `mem.*` / `log.memory*` in `shared/i18n/{en,de}.ts`):
+  `GameState.memory` (DM-only, dropped by `viewFor`) keyed by `memKey`: `lib:<libraryId>` for library NPC
+  copies (every copy, and the template without a copy, share one memory), else the character id (PCs, NPCs
+  without a template). shortcut: copies of a generic monster template share one memory too. `Memory` {name,
+  facts `MemoryFact` {id f<N>, t, text, about?, pin?} oldest first, feelings {charId: {score -100..100, label?}},
+  summary?, earlier?, n, changed}. Actions (DM side, all in `NO_UNDO` so the AI's writes don't sit in front of
+  a fight step): `memoryRemember {char, text?, about?, pin?, summary?}`, `memoryFeel {char, toward, delta | score,
+  label?, clear?}`, `memoryForget {char, fact}`, `memoryEdit {char, fact, text?, pin?, about?}`, `memorySummary
+  {char, summary?, earlier?}`; `char` = character id, library id or key. Over 40 facts the oldest unpinned fold
+  into `earlier` (its newest 800 chars kept); max 20 pins. The AI's changes log a secret `sys` line (`log.memory`,
+  `log.memoryFeel(L)`). MCP `remember`, `feel`, `recall`, `forget` (also in `NPC_TOOLS` and the heavy live /
+  dispatch roles); `char` resolves characters, then library NPCs by name. Context: `talkersIn` picks who speaks
+  or is spoken to in wait_for_events' hub entries (say speaker token / name, the "A → B" target, the open
+  talk's NPC on a talkReply, a DM-sent talk), `createMemoryContext` shows each `memoryBlock` once per
+  conversation (`Talk.id`), again when `changed` moves or after 30 min; the AI's own memory tool calls mark it
+  seen; the `talk` tool adds the speaker's and the answering PC's. `look_at_table`: `memoryListLine`, and DM /
+  scene notes show their newest part (`tail`). Saves: `migrate` fixes fields and `n`. The library card passes
+  `libraryId` so its Memory section edits the template's memory. Connect prompts carry `MEMORY_TEXT`
+  (`shared/connect.ts`). Tests: `tests/memory.test.ts`, `tests/e2e/memory.spec.ts`.
 - **DM tools** (`client/src/dm/ToolsBar.tsx`, the dock tab next to Party): a hotbar of 5 pages x 12 x 3
   slots (44 px, 1x frames); page layout logic in `barLayout.ts` (`DM_TOOLS`, `toolPages`/`setTool`/
   `clearTool`/`addTool`, tested; localStorage `verge.dmtools.<dmId>`, `verge.dmtoolpage.<dmId>`). A slot is
