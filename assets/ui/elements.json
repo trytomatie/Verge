@@ -1025,6 +1025,54 @@
    "w": 39,
    "h": 36
   },
+  "icon_faerie_fire": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_false_life": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feather_fall": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_find_familiar": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_fog_cloud": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_goodberry": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_grease": {
+   "w": 38,
+   "h": 34
+  },
+  "icon_hail_of_thorns": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_hellish_rebuke": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_heroism": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_hex": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_hunter_s_mark": {
+   "w": 40,
+   "h": 39
+  },
   "panel_main": {
    "w": 46,
    "h": 39,
