@@ -243,7 +243,7 @@ test('druid: the Wild Shape entries offer the forms allowed now (CR, swim, fly),
   assert.ok(mIds.includes('brown-bear') && mIds.includes('black-bear') && mIds.includes('giant-spider'));
   assert.ok(!mIds.includes('crocodile') && !mIds.includes('giant-eagle')); // no swimmers before 4, no fliers before 8
   const sh4 = heroSheet('druid', 4, { subclass: 'land' });
-  assert.deepEqual(druid.features.find(f => f.id === 'wild-shape')!.picks!({ sheet: sh4 } as Character).map(o => o.id).filter(id => ['crocodile', 'black-bear', 'giant-eagle'].includes(id)), ['black-bear', 'crocodile']);
+  assert.deepEqual(druid.features.find(f => f.id === 'wild-shape')!.picks!({ sheet: sh4 } as Character)!.map(o => o.id).filter(id => ['crocodile', 'black-bear', 'giant-eagle'].includes(id)), ['black-bear', 'crocodile']);
   const wolf = entry(m2, 'feat:wild-shape')!.picks!.find(o => o.id === 'wolf')!;
   assert.equal(wolf.name, 'Wolf');
   assert.ok(wolf.nameMsg && wolf.hint);

@@ -2,21 +2,28 @@
 // Wild Shape: the sheet takes the beast's body (STR/DEX/CON, AC, speed, HP, attacks, physical skills and
 // saves) and Character.form keeps what it replaced; spells are put away (no casting in beast shape).
 // The form ends by Revert Form, a long rest, or at 0 beast HP (the rest of the damage carries over).
-import { BEASTS, beastOf, crText, formRefusal, naturalRecovery, wildShapeCr, type Beast } from '../../../shared/classes/druid.ts';
+// Levels 4-12: bigger forms (shared data), Elemental Wild Shape (Moon 10: two uses, the elemental's
+// resistances on the sheet), Land's Stride (Land 6: advantage on saves against plant spells), Nature's Ward
+// (Land 10: poison damage, poisoned and diseased; a fey's / elemental's charm or fear on the DM's word).
+import { BEASTS, ELEMENTALS, PLANT_SPELLS, beastOf, crText, formRefusal, naturalRecovery, wildShapeCr, type Beast } from '../../../shared/classes/druid.ts';
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import { SKILLS, mod } from '../../../shared/classes/common.ts';
 import type { Recovery } from '../../../shared/classes/types.ts';
 import { hasFeature, slotFor, used } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
+import { resisted } from '../../../shared/statblock.ts';
 import { statsOf } from '../../../shared/spells.ts';
 import type { Ability, Character, Sheet, Token } from '../../../shared/types.ts';
 import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { spendUse, type AttackInfo, type DamageInfo, type HitInfo, type UseOpts } from '../classes.ts';
+import { spendUse, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
-import { addCond, allyNextTo, has, heal, name, rollEv, saveRoll } from '../core.ts';
+import { addCond, allyNextTo, dropConds, has, heal, name, rollEv, saveRoll } from '../core.ts';
 
 const PHYSICAL: Ability[] = ['str', 'dex', 'con'];
 const isMoon = (c: Character) => hasFeature(c, 'circle-forms');
+const WARD_CONDS = ['poisoned', 'diseased']; // Nature's Ward: immune
+const WARD_LIFTS = ['charmed', 'frightened']; // Nature's Ward: not by fey or elementals (the DM checks)
+const shapeUses = () => FEATURES.find(x => x.id === 'wild-shape')!;
 
 /** The beast `item` names (id or name, loosely), else the favourite pick, else the strongest allowed form. */
 function pickBeast(c: Character, item?: string): Beast | string {
@@ -40,7 +47,13 @@ export function shapeInto(c: Character, me: Token | undefined, b: Beast) {
   const saved: Partial<Sheet> = {
     abilities: { ...old }, ac: sh.ac, speed: sh.speed, initBonus: sh.initBonus, hp: { ...sh.hp },
     saves: { ...sh.saves }, skills: { ...sh.skills }, attacks: sh.attacks, spells: sh.spells, sprite: sh.sprite,
+    resist: sh.resist, immune: sh.immune, vulnerable: sh.vulnerable,
   };
+  // an elemental's damage resistances, immunities and vulnerabilities (core.ts damage reads the sheet)
+  for (const k of ['resist', 'immune', 'vulnerable'] as const) {
+    const own = [...new Set([...(sh[k] || []), ...(b[k] || [])])];
+    if (own.length) sh[k] = own;
+  }
   sh.abilities = { ...old, str: b.str, dex: b.dex, con: b.con };
   sh.ac = b.ac;
   sh.speed = b.speed; // shortcut: climb/burrow speeds aren't tracked (no climbing on the map yet)
@@ -71,7 +84,7 @@ export function revert(ctx: Ctx, c: Character) {
   if (!f) return;
   const sh = c.sheet, s = f.saved;
   for (const ab of PHYSICAL) sh.abilities[ab] = s.abilities![ab];
-  for (const k of ['ac', 'speed', 'initBonus', 'saves', 'skills', 'attacks', 'spells', 'sprite'] as const) {
+  for (const k of ['ac', 'speed', 'initBonus', 'saves', 'skills', 'attacks', 'spells', 'sprite', 'resist', 'immune', 'vulnerable'] as const) {
     if (s[k] === undefined) delete sh[k];
     else (sh as unknown as Record<string, unknown>)[k] = s[k];
   }
@@ -90,9 +103,33 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       const b = pickBeast(c, opts.item);
       if (typeof b === 'string') return b;
       shapeInto(c, me, b);
-      spendUse(c, FEATURES.find(x => x.id === 'wild-shape')!); // Combat Wild Shape spends the same uses
+      spendUse(c, shapeUses()); // Combat Wild Shape spends the same uses
       ctx.log('act', msg('log.druid.shape', { _beast: `beast.${b.id}` }), { who });
       return { data: { form: b.id } };
+    }
+    case 'elemental-wild-shape': {
+      if (c.form) return refuse('err.druid.already', { name: who });
+      const ws = shapeUses();
+      if (ws.max!(statsOf(c).level, c) - used(c, ws.id) < 2) return refuse('err.druid.twoUses');
+      const said = String(opts.item || '').toLowerCase().trim().replace(/[\s_]+/g, '-');
+      // no pick: the earth elemental (the most HP)
+      const b = said ? ELEMENTALS.find(x => x.id === said || x.id === `${said}-elemental`) : ELEMENTALS[1];
+      if (!b) return refuse('err.druid.notElemental', { beast: String(opts.item) });
+      shapeInto(c, me, b);
+      spendUse(c, ws, 2);
+      ctx.log('act', msg('log.druid.shape', { _beast: `beast.${b.id}` }), { who });
+      return { data: { form: b.id } };
+    }
+    case 'lands-stride-druid':
+      // shortcut: no difficult terrain on the map yet; the log tells the DM (and the AI) to let the druid through
+      ctx.log('act', msg('log.druid.stride'), { who });
+      return { data: { done: f.id } };
+    case 'natures-ward': {
+      const conds = WARD_LIFTS.filter(x => has(c, x));
+      if (!conds.length) return refuse('err.druid.notCharmed');
+      dropConds(c, x => conds.includes(x));
+      ctx.log('act', msg('log.druid.ward', { _conds: conds.map(x => `cond.${x}`).join(',') }), { who });
+      return { data: { lifted: conds } };
     }
     case 'revert-form':
       if (!c.form) return refuse('err.druid.notBeast', { name: who });
@@ -148,8 +185,11 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
 /** Beast shape at 0 HP: back to the druid's body, the rest of the damage goes on (PHB p. 67). */
 export function damaged(x: DamageInfo) {
   const c = x.c, hp = c.sheet.hp;
-  if (!c.form || x.amount < hp.cur + hp.temp) return x.amount;
-  const over = x.amount - hp.cur - hp.temp;
+  if (/poison/i.test(x.type || '') && hasFeature(c, 'natures-ward')) return 0;
+  // the form's own resistances count first (core.ts applies them after the hooks, on the sheet it finds then)
+  const taken = c.form ? resisted(c.sheet, x.amount, x.type) : x.amount;
+  if (!c.form || taken < hp.cur + hp.temp) return x.amount;
+  const over = taken - hp.cur - hp.temp;
   hp.temp = 0;
   revert(x.ctx, c);
   x.ctx.log('act', msg('log.druid.dropped', { n: over }), { who: name(c) });
@@ -161,14 +201,15 @@ export function attack(x: AttackInfo) {
   if (x.att.form && beastOf(x.att.form.id)?.pack && allyNextTo(x.ctx.state, x.att, x.tgt, x.ttok)) x.adv(1, 'pack tactics');
 }
 
-/** Bite riders: knocked prone (wolf, dire wolf), poison (giant spider). */
+/** Attack riders: knocked prone (wolf, dire wolf bite; ankylosaurus tail), poison (giant spider bite, giant scorpion sting). */
 export function hit(x: HitInfo) {
-  const b = x.att.form && !x.a.spell && x.a.name === 'Bite' ? beastOf(x.att.form.id) : undefined;
+  const f = x.att.form && !x.a.spell ? beastOf(x.att.form.id) : undefined;
+  const b = f && x.a.name === (f.rider || 'Bite') ? f : undefined;
   if (!b) return;
   if (b.prone && !has(x.tgt, 'prone') && saveRoll(x.ctx, x.tgt, 'str') < b.prone) addCond(x.tgt, 'prone');
   if (b.poison) {
     const ok = saveRoll(x.ctx, x.tgt, 'con') >= b.poison;
-    const n = rollEv(x.ctx, name(x.att), 'Poison', '2d8').total;
+    const n = rollEv(x.ctx, name(x.att), 'Poison', b.poisonDice || '2d8').total;
     const dmg = ok ? Math.floor(n / 2) : n;
     if (dmg) x.extra(`+${dmg}`, 'poison'); // shortcut: added to the bite as its type, not as poison damage
   }
@@ -176,7 +217,34 @@ export function hit(x: HitInfo) {
 
 /** A long rest ends the shape (the engine already filled the beast's HP: fill the druid's instead). */
 export function rest(ctx: Ctx, c: Character, kind: Recovery) {
+  if (hasFeature(c, 'natures-ward')) dropConds(c, x => WARD_CONDS.includes(x));
   if (kind !== 'long' || !c.form) return;
   revert(ctx, c);
   c.sheet.hp.cur = c.sheet.hp.max;
+}
+
+/** Nature's Ward: poisoned and diseased fall off.
+ *  shortcut: at the start and end of each turn (no condition-immunity hook yet), so a poison holds until then */
+export function turnStart(_ctx: Ctx, c: Character) {
+  if (hasFeature(c, 'natures-ward')) dropConds(c, x => WARD_CONDS.includes(x));
+}
+export function turnEnd(ctx: Ctx, c: Character) {
+  turnStart(ctx, c);
+}
+
+// Land's Stride: the plant spell being cast in this action (its first saves), keyed by the action's ctx
+const plantCast = new WeakMap<Ctx, string>();
+export function casting(x: CastingInfo) {
+  if (PLANT_SPELLS.includes(x.key)) plantCast.set(x.ctx, x.key);
+}
+export function cast(x: CastInfo) {
+  plantCast.delete(x.ctx);
+}
+
+/** Land's Stride: advantage on saves against plant spells, the first save (in the cast) and the repeats
+ *  (the spell's lasting effect on someone holds this druid). */
+export function roll(x: RollInfo) {
+  if (x.kind !== 'save' || !hasFeature(x.c, 'lands-stride-druid')) return;
+  const held = Object.values(x.ctx.state.characters).some(o => o.effects?.some(e => PLANT_SPELLS.includes(e.spell) && e.targets.includes(x.c.id) && e.save?.ab === x.ability));
+  if (plantCast.has(x.ctx) || held) x.adv(1, 'lands stride');
 }
