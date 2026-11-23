@@ -670,6 +670,7 @@ export class MapStage {
     if (!aim) {
       const v = this.tokenAt(sx, sy);
       if (v) this.p.onTokenMenu?.(v.id, e.clientX, e.clientY);
+      else this.p.onGroundMenu?.();
       return;
     }
     if (aim.kind === 'token' && this.picked.length) this.p.onAim?.({ targets: [...this.picked] });
@@ -736,7 +737,7 @@ export class MapStage {
       this.app.canvas.style.cursor = 'crosshair';
     } else if (this.p.brush) {
       // the brush: what this drag painted so far, and the footprint under the pointer
-      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, erase: 0x9ca3af }[b.mode];
+      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, erase: 0x9ca3af, spawn: 0x86efac }[b.mode];
       const d = this.drag;
       if (d?.kind === 'brush') {
         for (const k of d.painted) square(...(k.split(',').map(Number) as [number, number]));

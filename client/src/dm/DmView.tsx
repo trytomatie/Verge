@@ -66,6 +66,12 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
   }, []);
   const paint = (squares: string[]) => {
     if (!brush) return;
+    if (brush.mode === 'spawn') {
+      // a quick-spawn slot: one NPC on the first square clicked, then the tool is put away
+      const [x, y] = squares[0].split(',').map(Number);
+      if (brush.npc) send({ type: 'placeToken', libraryId: brush.npc, x, y, hidden: spawnHidden || undefined });
+      return setBrush(null);
+    }
     if (brush.mode === 'reveal' || brush.mode === 'hide') send({ type: 'fog', [brush.mode]: squares });
     else send({ type: 'walls', [brush.mode === 'wall' ? 'add' : 'remove']: squares });
   };
@@ -76,6 +82,13 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
       const ch = charOfToken(state, c.id);
       if (ch && ch.id !== barId) pickBar(ch.id);
     }
+  };
+  // right-click on empty ground: put the tool away, or else let go of the selected creature (its bar and card)
+  const groundMenu = () => {
+    if (brush) return setBrush(null);
+    setSelected(null);
+    pickBar(null);
+    setFocus(f => (f && (f.kind === 'token' || f.kind === 'char') ? null : f));
   };
   const pinned = (c: CardRef) => pins.some(p => keyOf(p) === keyOf(c));
   const togglePin = (c: CardRef) => setPins(pinned(c) ? pins.filter(p => keyOf(p) !== keyOf(c)) : [...pins, c]);
@@ -91,7 +104,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
         <TopBar state={state} />
         <div className="win grow" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>
           <MapView state={state} me={me} send={send} selected={selected} onSelect={id => (setSelected(id), id && open({ kind: 'token', id }))}
-            aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })}
+            aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} onGroundMenu={groundMenu}
             brush={dock === 'tools' ? brush : null} onBrush={paint}
             onDropNpc={(libraryId, x, y, hidden) => send({ type: 'placeToken', libraryId, x, y, hidden: hidden || spawnHidden || undefined })} />
           {menu && (
@@ -103,7 +116,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
               })} />
           )}
           <DockTabs mode={dock} setMode={setDockMode} />
-          {dock === 'tools' && <ToolsBar state={state} brush={brush} setBrush={setBrush} hidden={spawnHidden} setHidden={setSpawnHidden} />}
+          {dock === 'tools' && <ToolsBar state={state} dm={me.id || 'dm'} target={charOfToken(state, selected)} brush={brush} setBrush={setBrush} hidden={spawnHidden} setHidden={setSpawnHidden} />}
           {dock === 'party' && barChar && (
             <ActionBar key={barChar.id} compact state={state} mine={barChar} aim={aim?.entry.id} onPick={start} onCancel={() => setAim(null)}
               onSheet={() => open({ kind: 'char', id: barChar.id })} onClose={() => pickBar(null)} />

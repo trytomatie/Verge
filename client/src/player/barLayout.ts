@@ -2,6 +2,7 @@
 // automatically. Custom is a fixed slot grid saved per character in localStorage (verge.bar.<charId>);
 // slots are numbered row by row, the first row is keys 1-9, 0.
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
+import { SFX } from '../../../shared/sfx.ts';
 
 export const COLS = 10;
 export const ROWS = 3;
@@ -99,3 +100,49 @@ export const loadTab = (charId: string): Tab => (t => (TABS.includes(t as Tab) ?
 export const loadHidden = (charId: string) => load<boolean>(`verge.barhide.${charId}`) === true;
 export const saveHidden = (charId: string, hidden: boolean) => save(`verge.barhide.${charId}`, hidden);
 export const saveTab =(charId: string, tab: Tab) => save(`verge.bartab.${charId}`, tab);
+
+/* The DM tools hotbar: TOOL_PAGES pages of 12 x 3 small slots, each slot a tool id or
+   `npc:<libraryId>` (a quick-spawn slot). Page 1 starts with the table tools (map row, then fight and
+   rest row), page 2 with the sounds; the rest start empty. */
+export const TOOL_COLS = 12;
+export const TOOL_SLOTS = TOOL_COLS * 3;
+export const TOOL_PAGES = 5;
+const ROW1 = ['reveal', 'hide', 'size', 'revealAll', 'fogAll', 'wall', 'erase', 'prep', 'hidden', 'startFight', 'nextTurn', 'endFight'];
+const ROW2 = ['restore', 'shortRest', 'longRest'];
+const SOUNDS = SFX.map(s => `sfx:${s}`);
+/** Every DM tool (the "All tools" drawer's order). */
+export const DM_TOOLS = [...ROW1, ...ROW2, ...SOUNDS];
+export type ToolPages = Layout[];
+
+/** A page holding only sounds is labelled "Sounds" instead of its number. */
+export const isSoundPage = (l: Layout) => l.some(Boolean) && l.every(x => !x || x.startsWith('sfx:'));
+
+const isTool = (id: unknown): id is string => typeof id === 'string' && (DM_TOOLS.includes(id) || /^npc:./.test(id));
+const fit = (l: unknown): Layout => empty(TOOL_SLOTS).map((_, i) => (Array.isArray(l) && isTool(l[i]) ? l[i] : null));
+
+/** Saved pages, fitted to the current size (unknown ids dropped); nothing saved = the default pages. */
+export function toolPages(saved?: unknown): ToolPages {
+  if (!Array.isArray(saved)) return [fit([...ROW1, ...ROW2]), fit(SOUNDS), ...Array.from({ length: TOOL_PAGES - 2 }, () => empty(TOOL_SLOTS))];
+  return Array.from({ length: TOOL_PAGES }, (_, p) => fit(saved[p]));
+}
+
+const onPage = (pages: ToolPages, p: number, f: (l: Layout) => void) => pages.map((l, i) => (i === p ? (l = l.slice(), f(l), l) : l));
+
+/** Puts `id` into slot `to` of page `p`: from slot `from` of the same page it swaps, otherwise it replaces what was there. */
+export const setTool = (pages: ToolPages, p: number, to: number, id: string, from?: number) =>
+  onPage(pages, p, l => {
+    if (from !== undefined && l[from] === id) [l[from], l[to]] = [l[to], id];
+    else l[to] = id;
+  });
+
+/** Empties slot `i` of page `p`. */
+export const clearTool = (pages: ToolPages, p: number, i: number) => onPage(pages, p, l => (l[i] = null));
+
+/** Adds `id` to the first free slot of page `p` (unchanged when it's there already or the page is full). */
+export const addTool = (pages: ToolPages, p: number, id: string) =>
+  pages[p].includes(id) || !pages[p].includes(null) ? pages : onPage(pages, p, l => (l[l.indexOf(null)] = id));
+
+export const loadTools = (dm: string) => toolPages(load(`verge.dmtools.${dm}`));
+export const saveTools = (dm: string, pages: ToolPages) => save(`verge.dmtools.${dm}`, pages);
+export const loadToolPage = (dm: string) => (n => (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < TOOL_PAGES ? n : 0))(load<number>(`verge.dmtoolpage.${dm}`));
+export const saveToolPage = (dm: string, p: number) => save(`verge.dmtoolpage.${dm}`, p);

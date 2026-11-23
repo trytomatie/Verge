@@ -1,10 +1,13 @@
-// The DM's tools strip, docked on the map's bottom edge like the compact action bar: fog of war and walls
-// brushes (drag on the map), spawning NPCs by drag and drop, and the soundboard.
-import { useEffect, useRef, useState } from 'react';
+// The DM's tools hotbar, docked on the map's bottom edge like the compact action bar: TOOL_PAGES pages of
+// slots (fog and wall brushes, reveal/fog all, prepare scene, place hidden, the soundboard, quick-spawn
+// slots for library NPCs). Pages are arranged by drag and drop (from the "All tools" drawer or the NPC
+// library) and saved per DM in localStorage (barLayout.ts); keys 1-8 use the open page's first row.
+import { type DragEvent, useEffect, useRef, useState } from 'react';
 import { t } from '../../../shared/i18n/index.ts';
-import { SFX } from '../../../shared/sfx.ts';
-import type { GameState, Id } from '../../../shared/types.ts';
+import type { Character, GameState, Id } from '../../../shared/types.ts';
 import { type Brush, NPC_DRAG } from '../map/api.ts';
+import { uiHave } from '../player/bar.tsx';
+import { addTool, clearTool, DM_TOOLS, loadToolPage, loadTools, saveToolPage, saveTools, setTool, isSoundPage, TOOL_PAGES, type ToolPages } from '../player/barLayout.ts';
 import { Portrait, send } from '../ui.tsx';
 
 /** Party (the action bar) or DM tools: the tab pair that sits on top of the dock. */
@@ -18,7 +21,7 @@ export function DockTabs({ mode, setMode }: { mode: 'party' | 'tools'; setMode: 
   );
 }
 
-/** Makes an element a drag source for an NPC from the library (drop it on the map to place it). */
+/** Makes an element a drag source for an NPC from the library (drop it on the map to place it, or on a tool slot). */
 export const npcDrag = (id: Id) => ({
   draggable: true,
   onDragStart: (e: React.DragEvent) => {
@@ -27,18 +30,95 @@ export const npcDrag = (id: Id) => ({
   },
 });
 
-export function ToolsBar({ state, brush, setBrush, hidden, setHidden }: { state: GameState; brush: Brush | null; setBrush: (b: Brush | null) => void; hidden: boolean; setHidden: (h: boolean) => void }) {
-  const [size, setSize] = useState(brush?.size || 1);
-  const npcs = Object.values(state.library);
-  const [npc, setNpc] = useState(npcs[0]?.id || '');
+/** A slot's tool: its icon (or the label while the icon isn't drawn), tooltip, lit state and what a click does. */
+type Def = { icon?: string; npc?: Id; label: string; tip: string; on?: boolean; off?: boolean; sound?: boolean; short?: string; badge?: string; run: () => void };
+/** What a dragged tool carries: its id, and its slot when it comes from the open page. */
+type Drag = { tool: string; from?: number };
+const TOOL_DRAG = 'application/x-verge-tool';
+const dragOf = (ev: DragEvent): Drag | undefined => {
+  try {
+    const d = JSON.parse(ev.dataTransfer.getData(TOOL_DRAG));
+    return typeof d?.tool === 'string' ? d : undefined;
+  } catch {
+    return undefined;
+  }
+};
+const SIZES = [1, 3, 5];
+
+/** `target`: the creature the DM has selected (Restore actions works on it). */
+export function ToolsBar({ state, dm, brush, setBrush, hidden, setHidden, target }: { state: GameState; dm: string; brush: Brush | null; setBrush: (b: Brush | null) => void; hidden: boolean; setHidden: (h: boolean) => void; target?: Character }) {
+  const [size, setSize] = useState(brush && brush.mode !== 'spawn' ? brush.size : 1);
+  const [pages, setPages] = useState<ToolPages>(() => loadTools(dm));
+  const [pg, setPgState] = useState(() => loadToolPage(dm));
+  const setPg = (p: number) => (setPgState(p), saveToolPage(dm, p));
+  const commit = (f: (p: ToolPages) => ToolPages) => setPages(prev => (n => (saveTools(dm, n), n))(f(prev)));
+  const [tip, setTip] = useState<(Def & { slot?: boolean }) | null>(null);
+  const [drawer, setDrawer] = useState(false);
   const sc = state.scenes[state.activeScene];
-  const tool = (mode: Brush['mode']) => ({
-    className: `chip ${brush?.mode === mode ? 'on' : ''}`,
-    'aria-pressed': brush?.mode === mode,
-    onClick: () => setBrush(brush?.mode === mode ? null : { mode, size }),
-    title: t(`dm.tool.${mode}Tip`),
+
+  const brushTool = (mode: Exclude<Brush['mode'], 'spawn'>, icon: string): Def => ({
+    icon, label: t(`dm.tool.${mode}`), on: brush?.mode === mode,
+    tip: t(`dm.tool.${mode}Tip`) + (mode === 'reveal' || mode === 'hide' ? (sc?.fog ? '' : ` (${t('dm.tool.fog')}: ${t('dm.tool.fogOff')})`) : ''),
+    run: () => setBrush(brush?.mode === mode ? null : { mode, size }),
   });
-  const pickSize = (n: number) => (setSize(n), brush && setBrush({ ...brush, size: n }));
+  const def = (id: string | null): Def | undefined => {
+    if (!id) return undefined;
+    if (id.startsWith('sfx:')) {
+      const n = id.slice(4);
+      return { icon: `icon_dm_sfx_${n}`, sound: true, short: t(`sfx.${n}`), label: t('dm.tool.sound', { name: t(`sfx.${n}`) }), tip: t('dm.tool.sfxTip'), run: () => send({ type: 'sfx', name: n }) };
+    }
+    if (id.startsWith('npc:')) {
+      const lib = state.library[id.slice(4)];
+      if (!lib) return undefined; // deleted from the library: an empty slot
+      const name = lib.sheet.name;
+      return { npc: lib.id, label: name, tip: t('dm.tool.spawnSlotTip', { name }), on: brush?.mode === 'spawn' && brush.npc === lib.id,
+        run: () => setBrush(brush?.mode === 'spawn' && brush.npc === lib.id ? null : { mode: 'spawn', size: 1, npc: lib.id }) };
+    }
+    switch (id) {
+      case 'reveal': return brushTool('reveal', 'icon_dm_fog_reveal');
+      case 'hide': return brushTool('hide', 'icon_dm_fog_hide');
+      case 'wall': return brushTool('wall', 'icon_dm_wall');
+      case 'erase': return brushTool('erase', 'icon_dm_wall_erase');
+      case 'size': return {
+        icon: 'icon_dm_brush', label: `${size}×${size}`, badge: `${size}`, tip: t('dm.tool.sizeTip', { size }),
+        run: () => {
+          const n = SIZES[(SIZES.indexOf(size) + 1) % SIZES.length];
+          setSize(n);
+          if (brush && brush.mode !== 'spawn') setBrush({ ...brush, size: n });
+        },
+      };
+      case 'revealAll': return { icon: 'icon_dm_reveal_all', label: t('dm.tool.revealAll'), tip: t('dm.tool.revealAllTip'), run: () => send({ type: 'fog', all: 'reveal' }) };
+      case 'fogAll': return { icon: 'icon_dm_fog_all', label: t('dm.tool.fogAll'), tip: t('dm.tool.fogAllTip'), run: () => send({ type: 'fog', all: 'hide' }) };
+      case 'prep': return { icon: 'icon_dm_prepare', label: t('dm.prep'), tip: t('dm.prepTip'), on: !!state.settings.prep, run: () => send({ type: 'settings', patch: { prep: !state.settings.prep } }) };
+      case 'hidden': return { icon: 'icon_dm_hidden', label: t('dm.tool.hidden'), tip: t('dm.tool.hiddenTip'), on: hidden, run: () => setHidden(!hidden) };
+      case 'startFight': return { icon: 'icon_dm_start_fight', label: t('dm.startFight'), tip: t('dm.tool.startFightTip'), off: !!state.combat, run: () => send({ type: 'startCombat' }) };
+      case 'nextTurn': return { icon: 'icon_dm_next_turn', label: t('dm.nextTurn'), tip: t('dm.tool.nextTurnTip'), off: !state.combat, run: () => send({ type: 'nextTurn' }) };
+      case 'endFight': return { icon: 'icon_dm_end_fight', label: t('dm.endFight'), tip: t('dm.tool.endFightTip'), off: !state.combat, run: () => send({ type: 'endCombat' }) };
+      case 'shortRest': return { icon: 'icon_dm_short_rest', label: t('dm.tool.shortRest'), tip: t('dm.tool.shortRestTip'), off: !!state.combat, run: () => send({ type: 'rest', kind: 'short' }) };
+      case 'longRest': return { icon: 'icon_dm_long_rest', label: t('dm.tool.longRest'), tip: t('dm.tool.longRestTip'), off: !!state.combat, run: () => send({ type: 'rest', kind: 'long' }) };
+      case 'restore': return {
+        icon: 'icon_dm_restore', label: t('dm.tool.restore'), off: !target,
+        tip: target ? t('dm.tool.restoreTip', { name: target.sheet.name }) : t('dm.tool.restorePick'),
+        run: () => target && send({ type: 'restoreEconomy', char: target.id, what: 'all' }),
+      };
+    }
+    return undefined;
+  };
+  const slots = pages[pg];
+
+  // keys 1-8: the open page's first row
+  const latest = useRef({ slots, def });
+  latest.current = { slots, def };
+  useEffect(() => {
+    const key = (ev: KeyboardEvent) => {
+      if ((ev.target as HTMLElement)?.closest('input, textarea, select') || ev.ctrlKey || ev.altKey || ev.metaKey || !/^[1-8]$/.test(ev.key)) return;
+      const { slots, def } = latest.current;
+      const d = def(slots[Number(ev.key) - 1]);
+      if (d && !d.off) d.run();
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, []);
   // --bar-h: toasts, dice and the dock tabs sit above the strip
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -53,40 +133,100 @@ export function ToolsBar({ state, brush, setBrush, hidden, setHidden }: { state:
       document.documentElement.style.removeProperty('--bar-h');
     };
   }, []);
-  const lib = state.library[npc];
+
+  // drops: a tool from this page (swap), from the drawer, or an NPC from the library (a spawn slot)
+  const over = (ev: DragEvent) => {
+    const tps = ev.dataTransfer.types;
+    if (!tps.includes(TOOL_DRAG) && !tps.includes(NPC_DRAG)) return;
+    ev.preventDefault();
+    ev.dataTransfer.dropEffect = tps.includes(TOOL_DRAG) ? 'move' : 'copy';
+  };
+  const dropped = (ev: DragEvent): Drag | undefined => {
+    ev.preventDefault();
+    const npc = ev.dataTransfer.getData(NPC_DRAG);
+    return dragOf(ev) || (npc ? { tool: `npc:${npc}` } : undefined);
+  };
+  const drop = (i: number) => ({
+    onDragOver: over,
+    onDrop: (ev: DragEvent) => {
+      const d = dropped(ev);
+      if (d && d.from !== i) commit(p => setTool(p, pg, i, d.tool, d.from));
+    },
+  });
+  const drag = (id: string, from?: number) => ({
+    draggable: true,
+    onDragStart: (ev: DragEvent) => {
+      setTip(null);
+      ev.dataTransfer.setData(TOOL_DRAG, JSON.stringify({ tool: id, from }));
+      if (id.startsWith('npc:')) ev.dataTransfer.setData(NPC_DRAG, id.slice(4)); // onto the map: spawns there
+      ev.dataTransfer.effectAllowed = 'copyMove';
+    },
+  });
+  const drawn = (d: Def) => !!d.icon && uiHave.has(d.icon);
+  const icon = (d: Def) =>
+    d.npc ? <Portrait c={{ id: d.npc, kind: 'npc', side: state.library[d.npc].side, sheet: state.library[d.npc].sheet, conditions: [] }} size={36} />
+      : drawn(d) ? <img src={`/assets/ui/1x/${d.icon}.png`} className="big" alt="" draggable={false} />
+        : <span className="lbl">{d.short ?? d.label}</span>;
+  const hover = (d: Def, slot?: boolean) => ({ onMouseEnter: () => setTip({ ...d, slot }), onMouseLeave: () => setTip(x => (x?.label === d.label ? null : x)) });
+
+  // the tooltip sits over the bar, or over the drawer while it's open
+  const tipWin = tip && (
+    <div className="win col tip">
+      <b>{tip.label}</b>
+      <span>{tip.tip}</span>
+      {tip.slot && <span className="tip-foot dim">{t('dm.tool.slotHint')}</span>}
+    </div>
+  );
+
   return (
     <div ref={ref} className="win row actionbar compact toolsbar" aria-label={t('dm.dock.tools')}>
-      <div className="col toolgrp">
-        <span className="ttl">{t('dm.tool.fog')}{sc?.fog ? '' : ` · ${t('dm.tool.fogOff')}`}</span>
-        <div className="row"><button {...tool('reveal')}>{t('dm.tool.reveal')}</button><button {...tool('hide')}>{t('dm.tool.hide')}</button></div>
-        <div className="row">
-          <button className="chip" onClick={() => send({ type: 'fog', all: 'reveal' })} title={t('dm.tool.revealAllTip')}>{t('dm.tool.revealAll')}</button>
-          <button className="chip" onClick={() => send({ type: 'fog', all: 'hide' })} title={t('dm.tool.fogAllTip')}>{t('dm.tool.fogAll')}</button>
+      {tip && !drawer && tipWin}
+      <div className="col grow barmain">
+        <div className="row bartabs" role="tablist" aria-label={t('dm.tool.pages')}>
+          {Array.from({ length: TOOL_PAGES }, (_, p) => (
+            <button key={p} role="tab" aria-selected={pg === p} className={`bartab ${pg === p ? 'on' : ''}`} onClick={() => setPg(p)} title={t('dm.tool.pageTip')}
+              onDragOver={over} onDrop={ev => { const d = dropped(ev); if (d) commit(x => addTool(x, p, d.tool)); }}>
+              {isSoundPage(pages[p]) ? t('dm.tool.sfx') : t('dm.tool.page', { n: p + 1 })}
+            </button>
+          ))}
+          <button className={`btn palbtn ${drawer ? 'gold' : ''}`} aria-expanded={drawer} onClick={() => setDrawer(!drawer)} title={t('dm.tool.paletteTip')}>{t('dm.tool.palette')}</button>
+        </div>
+        <div className="icongrid" role="tabpanel" aria-label={t('dm.tool.page', { n: pg + 1 })}>
+          {slots.map((id, i) => {
+            const d = def(id);
+            const k = i < 8 ? <span className="k">{i + 1}</span> : null;
+            if (!id || !d) return <div key={`e${i}`} className="islot empty" data-slot={i} title={t('dm.tool.emptyTip')} {...drop(i)}>{k}</div>;
+            return (
+              <button key={`${id}${i}`} data-slot={i} data-tool={id} aria-label={d.label} aria-pressed={d.on ?? undefined} className={`islot ${d.on ? 'on' : ''} ${d.off ? 'off' : ''}`}
+                {...drop(i)} {...drag(id, i)} {...hover(d, true)}
+                onDragEnd={ev => ev.dataTransfer.dropEffect === 'none' && commit(p => clearTool(p, pg, i))}
+                onContextMenu={ev => (ev.preventDefault(), setTip(null), commit(p => clearTool(p, pg, i)))}
+                onClick={() => !d.off && d.run()}>
+                {icon(d)}
+                {d.sound && <i className="sfxbadge" aria-hidden />}
+                {k}
+                {d.badge && drawn(d) && <span className="n">{d.badge}</span>}
+              </button>
+            );
+          })}
         </div>
       </div>
-      <div className="col toolgrp">
-        <span className="ttl">{t('dm.tool.walls')}</span>
-        <div className="row"><button {...tool('wall')}>{t('dm.tool.wall')}</button><button {...tool('erase')}>{t('dm.tool.erase')}</button></div>
-        <div className="row" role="group" aria-label={t('dm.tool.size')} title={t('dm.tool.size')}>
-          {[1, 3, 5].map(n => <button key={n} className={`chip ${size === n ? 'on' : ''}`} aria-pressed={size === n} onClick={() => pickSize(n)}>{n}×{n}</button>)}
+      {drawer && (
+        <div className="win col tooldrawer" aria-label={t('dm.tool.palette')}>
+          {tip && tipWin}
+          <span className="ttl">{t('dm.tool.palette')}</span>
+          <span className="dim">{t('dm.tool.paletteHint')}</span>
+          <div className="icongrid">
+            {[...DM_TOOLS, ...Object.keys(state.library).map(n => `npc:${n}`)].map(id => (d => d && (
+              <button key={id} data-tool={id} aria-label={d.label} className={`islot ${d.on ? 'on' : ''} ${d.off ? 'off' : ''}`} {...drag(id)} {...hover(d)} onClick={() => !d.off && d.run()}>
+                {icon(d)}
+                {d.sound && <i className="sfxbadge" aria-hidden />}
+                {d.badge && drawn(d) && <span className="n">{d.badge}</span>}
+              </button>
+            ))(def(id)))}
+          </div>
         </div>
-      </div>
-      <div className="col toolgrp">
-        <span className="ttl">{t('dm.tool.spawn')}</span>
-        <div className="row">
-          {lib && <span {...npcDrag(lib.id)} className="spawn" title={t('dm.tool.spawnTip')}><Portrait c={{ id: lib.id, kind: 'npc', side: lib.side, sheet: lib.sheet, conditions: [] }} size={30} /></span>}
-          <select className="field" value={npc} onChange={e => setNpc(e.target.value)} aria-label={t('dm.tool.spawn')}>
-            {npcs.map(n => <option key={n.id} value={n.id}>{n.sheet.name}</option>)}
-          </select>
-        </div>
-        <label className="row dim"><input type="checkbox" checked={hidden} onChange={e => setHidden(e.target.checked)} /> {t('dm.tool.hidden')}</label>
-      </div>
-      <div className="col toolgrp">
-        <span className="ttl">{t('dm.tool.sfx')}</span>
-        <div className="sfxgrid">
-          {SFX.map(n => <button key={n} className="chip" onClick={() => send({ type: 'sfx', name: n })}>{t(`sfx.${n}`)}</button>)}
-        </div>
-      </div>
+      )}
     </div>
   );
 }

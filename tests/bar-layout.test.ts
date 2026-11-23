@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { add, arrange, COLS, page, place, remove, ROWS } from '../client/src/player/barLayout.ts';
+import { add, addTool, arrange, clearTool, COLS, DM_TOOLS, isSoundPage, page, place, remove, ROWS, setTool, TOOL_PAGES, TOOL_SLOTS, toolPages } from '../client/src/player/barLayout.ts';
 import { diceRange, splitDamage } from '../client/src/player/dice.ts';
 import type { HotbarEntry } from '../shared/rules-api.ts';
 
@@ -51,4 +51,41 @@ test('a cost page lists that cost in bar order', () => {
   const p = page([e('x', 'action'), e('y', 'bonus'), e('z', 'action')], 'action');
   assert.deepEqual(p.slice(0, 3), ['x', 'z', null]);
   assert.equal(p.length, COLS * ROWS);
+});
+
+test('DM tools: page 1 holds the table tools, page 2 the sounds (labelled Sounds), the rest empty; all full-size', () => {
+  const p = toolPages(undefined);
+  assert.equal(p.length, TOOL_PAGES);
+  assert.deepEqual([...p[0], ...p[1]].filter(Boolean).sort(), [...DM_TOOLS].sort()); // every tool once
+  assert.equal(p[0][0], 'reveal');
+  assert.ok(p[1].filter(Boolean).every(x => x!.startsWith('sfx:')));
+  assert.ok(p.every(l => l.length === TOOL_SLOTS));
+  assert.ok(p.slice(2).every(l => l.every(x => x === null)));
+  assert.equal(isSoundPage(p[1]), true);
+  assert.equal(isSoundPage(p[0]), false);
+  assert.equal(isSoundPage(p[2]), false); // empty
+});
+
+test('DM tools: a saved layout is fitted (unknown ids and junk dropped, short pages padded)', () => {
+  const p = toolPages([['wall', 'nope', 'npc:kobold', 7], null]);
+  assert.deepEqual(p[0].slice(0, 4), ['wall', null, 'npc:kobold', null]);
+  assert.equal(p[0].length, TOOL_SLOTS);
+  assert.ok(p[1].every(x => x === null) && p.length === TOOL_PAGES);
+});
+
+test('DM tools: moving on a page swaps, a dropped-in tool replaces, clear and add use free slots', () => {
+  let p = toolPages([['reveal', 'wall', 'erase']]);
+  p = setTool(p, 0, 2, 'reveal', 0);
+  assert.deepEqual(p[0].slice(0, 3), ['erase', 'wall', 'reveal']);
+  p = setTool(p, 0, 1, 'npc:kobold');
+  assert.deepEqual(p[0].slice(0, 3), ['erase', 'npc:kobold', 'reveal']);
+  p = clearTool(p, 0, 0);
+  assert.equal(p[0][0], null);
+  p = addTool(p, 0, 'prep');
+  assert.equal(p[0][0], 'prep');
+  assert.equal(addTool(p, 0, 'prep'), p); // already there
+  const full = toolPages([Array.from({ length: TOOL_SLOTS }, (_, i) => `npc:${i}`)]);
+  assert.equal(addTool(full, 0, 'npc:x'), full); // page full
+  assert.equal(addTool(full, 1, 'wall')[1][0], 'wall');
+  assert.equal(full[1][0], null); // pure
 });

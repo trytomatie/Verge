@@ -22,6 +22,8 @@ export interface MapViewProps {
   onAim?: (r: AimResult) => void;
   /** Right-click on a token (not while aiming; right-click then finishes/cancels the aim). Viewport (client) px. */
   onTokenMenu?: (tokenId: Id, screenX: number, screenY: number) => void;
+  /** Right-click on empty ground (no token there, not aiming): the shell deselects / drops its tool. */
+  onGroundMenu?: () => void;
   /** Hit chance etc. shown next to a hovered token while aiming (the shell computes it). */
   hint?: (tokenId: Id) => string | undefined;
   /** The DM's brush (fog / walls): left-drag paints squares ("x,y"), handed over on release. */
@@ -31,5 +33,6 @@ export interface MapViewProps {
   onDropNpc?: (libraryId: Id, x: number, y: number, hidden: boolean) => void;
 }
 
-export type Brush = { mode: 'reveal' | 'hide' | 'wall' | 'erase'; size: number };
+/** spawn: a one-square brush that places library NPC `npc` where it's clicked. */
+export type Brush = { mode: 'reveal' | 'hide' | 'wall' | 'erase' | 'spawn'; size: number; npc?: Id };
 export const NPC_DRAG = 'application/x-verge-npc';

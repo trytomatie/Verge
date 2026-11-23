@@ -66,7 +66,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
         <div className="curtain"><span className="win ttl">{t('pl.preparing')}</span></div>
       ) : (
         <MapView state={state} me={me} myToken={myToken?.id} send={send} selected={selected} onSelect={setSelected}
-          aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} />
+          aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} onGroundMenu={() => setSelected(null)} />
       )}
       {menu && (
         <TokenMenu key={`${menu.token}:${menu.x}:${menu.y}`} at={menu} title={charOfToken(state, menu.token)?.sheet.name || ''} onClose={() => setMenu(null)}

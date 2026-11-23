@@ -79,16 +79,28 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   conditions, hide / reveal, side (enemy / neutral / party), speak as it (fills the Say box), roll an
   ability check or save for it, move to the front of the initiative or out of the fight, duplicate (another
   copy of that library NPC next to it), remove (click twice).
-- **DM tools** (the tab next to **Party** on the map's bottom edge):
-  - **Fog of war:** Reveal / Hide are brushes (drag on the map, 1x1 / 3x3 / 5x5, Esc stops); Reveal all
-    lifts the fog, Fog all covers the map. Players see fogged squares as black and no NPCs under them
-    (their own PCs always); you see the fog see-through. The AI uses `set_fog`.
+- **Right-click empty ground** puts an armed tool away, or else lets go of the selected creature (its bar
+  and card close). Players: it closes the token you're looking at.
+- **DM tools** (the tab next to **Party** on the map's bottom edge): a hotbar of 5 pages, 12 x 3 slots
+  each, hover a slot for what it does; keys 1-8 use the first row of the open page. Page 1 starts with the
+  table tools, page 2 ("Sounds") with the sounds. Make it yours: drag slots to swap them, drag one off or
+  right-click it to remove it, **All tools** opens a drawer to drag tools (and NPCs) from; dropping on a
+  page tab adds it to that page. Remembered in this browser.
+  - **Fog of war:** Reveal / Hide are brushes (drag on the map, Esc or right-click stops), the brush size
+    slot cycles 1x1 / 3x3 / 5x5; Reveal all lifts the fog, Fog all covers the map. Players see fogged
+    squares as black and no NPCs under them (their own PCs always); you see the fog see-through. The AI
+    uses `set_fog`.
   - **Walls:** blocked squares, tokens walk around them. Wall / Erase brushes; you see them as red squares
     (the AI uses `set_walls`).
-  - **Spawn:** drag an NPC (the portrait in the tools, or any NPC in the library list on the right) onto a
-    square to place it there; Alt or Shift (or "place hidden") places it hidden.
-  - **Sounds:** door, thunder, clash, coin, magic, growl, bell, played for everyone (made in the browser,
-    no sound files; the AI uses `sfx`). Volume and mute: Settings (DM) or the menu (players).
+  - **Spawn:** drag an NPC from the library list onto a slot to make a quick-spawn slot: click it, then a
+    square, to place one there, or drag the slot onto the map. Dragging any library NPC onto the map places
+    it too; Alt or Shift (or the "place hidden" slot) places it hidden.
+  - **Table:** Prepare scene (lit while the players see a curtain), Start fight / Next turn / End fight,
+    Short / Long rest, Restore actions (gives the selected creature its action, bonus action, reaction
+    and movement back).
+  - **Sounds** (a note in the corner): door, thunder, clash, coin, magic, growl, bell, played for everyone
+    (made in the browser, no sound files; the AI uses `sfx`). Volume and mute: Settings (DM) or the menu
+    (players).
 - **Undo** (top) takes back the last change.
 
 ## The AI DM

@@ -63,11 +63,18 @@ other PCs and runs the table).
 - **Collision** (`shared/collision.ts`): `Scene.walls` = blocked squares "x,y"; moves take the straight
   line if clear, else an A* path (8-way, no corner cutting); approach and monster turns path around
   walls; the human DM may drag anywhere; MCP `set_walls`. No line of sight yet.
-- **DM tools** (`client/src/dm/ToolsBar.tsx`, the dock tab next to Party): fog (`Scene.fog.revealed`, action
+- **DM tools** (`client/src/dm/ToolsBar.tsx`, the dock tab next to Party): a hotbar of 5 pages x 12 x 3
+  slots (44 px, 1x frames); page layout logic in `barLayout.ts` (`DM_TOOLS`, `toolPages`/`setTool`/
+  `clearTool`/`addTool`, tested; localStorage `verge.dmtools.<dmId>`, `verge.dmtoolpage.<dmId>`). A slot is
+  a tool id or `npc:<libraryId>`; `def()` in ToolsBar maps it to icon (`icon_dm_*` from elements.json, text
+  label until drawn), tooltip and action. Fog (`Scene.fog.revealed`, action
   `fog` {all, reveal, hide}, MCP `set_fog`; players get opaque fog, the DM a see-through one, both drawn by
-  `stage.ts` drawFog) and wall brushes (MapView `brush`/`onBrush`: left-drag paints squares), spawn by
-  dropping a library NPC on the map (`onDropNpc`, data type `NPC_DRAG`), soundboard (action `sfx` -> event,
-  `shared/sfx.ts` names, `client/src/sfx.tsx` synthesizes them with WebAudio; volume in localStorage `verge.sfxVol`).
+  `stage.ts` drawFog) and wall brushes (MapView `brush`/`onBrush`: left-drag paints squares; brush mode
+  `spawn` = a quick-spawn slot, first square placed, then disarmed), spawn by dropping a library NPC on
+  the map (`onDropNpc`, data type `NPC_DRAG`; spawn slots carry it too), soundboard (action `sfx` -> event,
+  `shared/sfx.ts` names, `client/src/sfx.tsx` synthesizes them with WebAudio; volume in localStorage
+  `verge.sfxVol`), fight/rest/`restoreEconomy` (on the selected creature) slots. MapView `onGroundMenu`:
+  right-click on empty ground (DM: drop the brush, else deselect; player: stop looking).
 - **Languages** (`shared/i18n/`): `t(key, params)` with flat dictionaries, `en.ts` the source of truth,
   `de.ts` German (5e terms of the German books); `tests/i18n.test.ts` checks both match and that every key
   used in the code exists. The server stays English for the AI but sends keys: log entries carry
