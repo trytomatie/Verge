@@ -50,7 +50,7 @@ export function journalTools({ run, st, pick }: { run: Run; st: () => GameState;
         update: z.string().optional(),
         status: z.enum(['active', 'completed', 'failed']).optional(),
         add_objectives: z.array(z.string()).optional(),
-        remove_objective: z.string().optional(),
+        remove_objective: z.union([z.string(), z.number()]).optional(),
         reveal: z.boolean().optional(),
         title: z.string().optional(),
         giver: z.string().optional(),
@@ -74,7 +74,7 @@ export function journalTools({ run, st, pick }: { run: Run; st: () => GameState;
     {
       name: 'complete_objective',
       description: 'Tick a quest objective (quest by id or title; objective by number or part of its text). state: done (default), failed, or open to untick.',
-      shape: { quest: z.string(), objective: z.string(), state: z.enum(['done', 'failed', 'open']).optional() },
+      shape: { quest: z.string(), objective: z.union([z.string(), z.number()]), state: z.enum(['done', 'failed', 'open']).optional() },
       fn: a => {
         const q = quest(a.quest);
         if (typeof q === 'string') return q;

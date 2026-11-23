@@ -142,6 +142,11 @@ test('set_hp, place_token by library name, note, act escape hatch', async () => 
   assert.deepEqual(table.state.characters.zib.conditions, ['prone']);
 });
 
+test('complete_objective takes the objective as a number too (as its description says)', async () => {
+  await call('add_quest', { title: 'Find Tobin', objectives: ['Find the mill', 'Find Tobin'] });
+  assert.match(await call('complete_objective', { quest: 'Tobin', objective: 1 }), /"open":1/);
+});
+
 test('use_action refuses human-played PCs', async () => {
   assert.match(await call('use_action', { char: 'Wen', action: 'Shortsword' }), /played by Chris/);
 });
