@@ -56,11 +56,9 @@ test('a player creates a fighter, then levels up to 2 and 3', async ({ page }) =
   await pick('Human');
   await pick('Elvish');
   await pick('Next');
-  // class: fighter, Defense, two skills
+  // class: fighter; its suggested build fills in Defense and two skills
   await pick(/^Fighter d10/);
-  await pick('Defense');
-  await pick('Perception');
-  await pick('Survival');
+  for (const name of ['Defense', 'Perception', 'Survival']) await expect(cc.getByRole('button', { name, exact: true }).first()).toHaveAttribute('aria-pressed', 'true');
   await pick('Next');
   // background: soldier with a gaming set
   await pick('Soldier');

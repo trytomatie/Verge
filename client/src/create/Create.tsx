@@ -10,6 +10,7 @@ import {
   buildSheet, featureSpells, gainedFeatures, givenLanguages, givenSkills, POINT_COST, POINTS, pointsSpent, raceChoiceOptions, raceChoices, scoresOf,
   spellCounts, spellPickKind, spellPlan, STANDARD_ARRAY, START_GOLD, subOf, toolPicks, validateCreate, type CreateInput, type Method, type Picks, type Scores,
 } from '../../../shared/create.ts';
+import { starterBuild } from '../../../shared/builds.ts';
 import { hasKey, parseMsg, t, tm } from '../../../shared/i18n/index.ts';
 import { LANGUAGES, RACES, raceOf, subraceOf, TRAIT_NAMES } from '../../../shared/races.ts';
 import { ALL_SPELLS } from '../../../shared/spells/index.ts';
@@ -37,9 +38,17 @@ function stepOf(m: string | null): Step | null {
 
 const START: Scores = { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 };
 
+/** Picking another class fills in its suggested picks but keeps the name, race, background and look (and
+ *  rolled scores: those can't be rolled again). */
+const keepOnClassChange = (inp: CreateInput): Partial<CreateInput> => ({
+  name: inp.name, race: inp.race, subrace: inp.subrace, raceChoices: inp.raceChoices, background: inp.background, portrait: inp.portrait, sprite: inp.sprite,
+  ...(inp.method === 'roll' ? { method: inp.method, base: inp.base } : {}),
+});
+
 export function CreateWizard({ state, me, dm, onClose }: { state: GameState; me?: Id; dm?: boolean; onClose: () => void }) {
   const [step, setStep] = useState<Step>('race');
-  const [inp, setInp] = useState<CreateInput>({ name: '', race: 'human', cls: 'fighter', skills: [], background: 'acolyte', method: 'pointbuy', base: { ...START }, equipment: [] });
+  // a new player starts from the fighter's suggested build (shared/builds.ts) and only has to name it
+  const [inp, setInp] = useState<CreateInput>(() => starterBuild('fighter', { name: '' }));
   const [dmRolls, setDmRolls] = useState<number[] | undefined>();
   const [override, setOverride] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -175,13 +184,17 @@ function ClassStep({ inp, set }: StepProps) {
       {tip.node}
       <div className="col cc-list">
         {CLASS_IDS.map(id => (
-          <button key={id} className={`cc-item ${id === def.id ? 'on' : ''}`} {...tip.on(() => <ClassTip def={CLASSES[id]} />, pastDetail)} onClick={() => set({ cls: id as ClassId, subclass: CLASSES[id].subclassLevel <= 1 ? CLASSES[id].subclasses[0]?.id : undefined, choices: {}, skills: [], equipment: CLASSES[id].equipment.map(() => 0), classTools: [], cantrips: [], spells: [], prepared: [] })}>
+          <button key={id} className={`cc-item ${id === def.id ? 'on' : ''}`} {...tip.on(() => <ClassTip def={CLASSES[id]} />, pastDetail)} onClick={() => set(starterBuild(id as ClassId, keepOnClassChange(inp)))}>
             {t(`cls.${id}`)}<span className="dim"> d{CLASSES[id].hitDie}</span>
           </button>
         ))}
       </div>
       <div className="col cc-detail">
         <span className="ttl cc-big">{t(`cls.${def.id}`)}</span>
+        <div className="row cc-suggest">
+          <button className="btn gold" title={t('cc.suggestedHint')} onClick={() => set(starterBuild(def.id, { name: inp.name, portrait: inp.portrait, sprite: inp.sprite }))}>{t('cc.suggested')}</button>
+          <span className="dim">{t(`cc.build.${def.id}`)}</span>
+        </div>
         <div className="cc-facts">
           <span>{t('cc.hitDie', { n: def.hitDie })} · {def.primary.map(abbr).join(' / ')}</span>
           <span>{t('cc.saves')}: <b>{def.saves.map(abbr).join(', ')}</b></span>
