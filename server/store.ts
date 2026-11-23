@@ -1,5 +1,7 @@
-// Campaign state on disk: campaigns/<id>/campaign.json is the seed (in git), saves/<id>/state.json the
-// live game (not in git). Saves are atomic (temp file + rename) and a copy goes to history/ every few minutes.
+// Campaign state on disk: campaigns/<id>/campaign.json is a built-in seed (in git, shipped), a custom seed
+// sits in the same shape in a second folder (campaigns-custom/, never in git or the installer), and
+// saves/<id>/state.json is the live game (not in git). Saves are atomic (temp file + rename) and a copy
+// goes to history/ every few minutes.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { GameState } from '../shared/types.ts';
@@ -7,13 +9,18 @@ import { migrateSheet } from '../shared/classes/index.ts';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 
-export function campaignDir(id: string) {
-  return path.join(ROOT, 'campaigns', id);
+/** Seed folders in order: built-in first, then custom (a built-in id wins). */
+export type Seeds = string | string[];
+
+/** The folder of a campaign's seed: the first seed folder that has its campaign.json (else the first). */
+export function campaignDir(id: string, seeds: Seeds = path.join(ROOT, 'campaigns')) {
+  const dirs = typeof seeds === 'string' ? [seeds] : seeds;
+  return dirs.map(d => path.join(d, id)).find(d => fs.existsSync(path.join(d, 'campaign.json'))) || path.join(dirs[0], id);
 }
 
-export function load(id: string, savesDir = path.join(ROOT, 'saves')): GameState {
+export function load(id: string, savesDir = path.join(ROOT, 'saves'), seeds?: Seeds): GameState {
   const live = path.join(savesDir, id, 'state.json');
-  const file = fs.existsSync(live) ? live : path.join(campaignDir(id), 'campaign.json');
+  const file = fs.existsSync(live) ? live : path.join(campaignDir(id, seeds), 'campaign.json');
   return migrate(JSON.parse(fs.readFileSync(file, 'utf8')));
 }
 

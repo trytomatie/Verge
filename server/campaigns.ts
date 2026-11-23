@@ -1,16 +1,19 @@
 // Campaigns on disk: list, create (empty or from a template), duplicate, export/import and delete.
-// A campaign is a seed (campaigns/<id>/campaign.json + its files, in git) and/or a save
-// (saves/<id>/state.json + uploads). New, duplicated and imported campaigns are saves only, with the
-// files they need copied in. Switching the running table is main.ts's job (it owns the saver and sockets).
+// A campaign is a seed (<seeds>/<id>/campaign.json + its files) and/or a save (saves/<id>/state.json +
+// uploads). Seeds are built-in (campaigns/, in git, shipped) or custom (campaigns-custom/ or the app's
+// data folder: the DM's own, never in git or the installer; a built-in id wins). New, duplicated and
+// imported campaigns are saves only, with the files they need copied in. Switching the running table is
+// app.ts's job (it owns the saver and sockets).
 import fs from 'node:fs';
 import path from 'node:path';
 import type { GameState } from '../shared/types.ts';
-import { migrate, ROOT } from './store.ts';
+import { campaignDir, migrate, ROOT } from './store.ts';
 
 export interface CampaignInfo {
   id: string;
   name: string;
-  seed: boolean; // has a built-in seed (deleting only drops the save)
+  seed: boolean; // has a seed, built-in or custom (deleting only drops the save)
+  builtIn: boolean; // its seed is a built-in one (else custom: a custom seed or only a save)
   saved: boolean; // has a save
 }
 /** Export format: the state and every file the campaign serves under /c/ (base64), in one JSON. */
@@ -71,8 +74,12 @@ function filesIn(dir: string, rel = ''): string[] {
   });
 }
 
-export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'campaigns')) {
-  const seedOf = (id: string) => path.join(seedsDir, id);
+export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'campaigns'), customDir?: string) {
+  const custom = customDir && path.resolve(customDir) !== path.resolve(seedsDir) ? customDir : undefined;
+  const seeds = custom ? [seedsDir, custom] : [seedsDir];
+  const isBuiltIn = (id: string) => fs.existsSync(path.join(seedsDir, id, 'campaign.json'));
+  const seedOf = (id: string) => campaignDir(id, seeds);
+  const clashes = new Set<string>();
   const saveOf = (id: string) => path.join(savesDir, id);
   const hasSeed = (id: string) => fs.existsSync(path.join(seedOf(id), 'campaign.json'));
   const hasSave = (id: string) => fs.existsSync(path.join(saveOf(id), 'state.json'));
@@ -109,13 +116,18 @@ export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'camp
     exists,
     read,
     list(): CampaignInfo[] {
-      const ids = [...new Set([...dirs(seedsDir), ...dirs(savesDir)])].filter(exists).sort();
+      const ids = [...new Set([...dirs(seedsDir), ...(custom ? dirs(custom) : []), ...dirs(savesDir)])].filter(exists).sort();
       return ids.map(id => {
+        const builtIn = isBuiltIn(id);
+        if (builtIn && custom && fs.existsSync(path.join(custom, id, 'campaign.json')) && !clashes.has(id)) {
+          clashes.add(id);
+          console.warn(`[campaigns] "${id}" is both a built-in and a custom campaign: the built-in one is used, ${path.join(custom, id)} is ignored`);
+        }
         let name = id;
         try {
           name = read(id).campaign.name || id;
         } catch {}
-        return { id, name, seed: hasSeed(id), saved: hasSave(id) };
+        return { id, name, seed: hasSeed(id), builtIn, saved: hasSave(id) };
       });
     },
 
@@ -142,7 +154,7 @@ export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'camp
     remove(id: string, active: string): { reset: boolean } | string {
       if (id === active) return 'Switch to another campaign before deleting this one';
       if (!exists(id)) return `No campaign "${id}"`;
-      if (!hasSave(id)) return 'A built-in campaign without a save: nothing to delete';
+      if (!hasSave(id)) return isBuiltIn(id) ? 'A built-in campaign without a save: nothing to delete' : 'A custom campaign without a save: remove its folder to delete it';
       fs.rmSync(saveOf(id), { recursive: true, force: true });
       return { reset: hasSeed(id) };
     },

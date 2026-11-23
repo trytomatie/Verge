@@ -27,7 +27,7 @@ export function lobbyTools({ run, st, campaigns }: { run: Run; st: () => GameSta
     if (!p) return `No player "${a.player}" (waiting: ${Object.values(st().players).filter(x => x.lobby === 'waiting').map(x => x.name).join(', ') || 'nobody'})`;
     return run(type, { player: p.id, always: a.always });
   };
-  const fmt = (c: CampaignInfo, active: string) => `- ${c.name} (${c.id})${c.id === active ? ' ACTIVE' : ''}${c.seed ? ' built-in' : ''}`;
+  const fmt = (c: CampaignInfo, active: string) => `- ${c.name} (${c.id})${c.id === active ? ' ACTIVE' : ''}${c.builtIn ? ' built-in' : c.seed ? ' custom' : ' custom (save only)'}`;
 
   const tools: Tool[] = [
     {
@@ -48,7 +48,7 @@ export function lobbyTools({ run, st, campaigns }: { run: Run; st: () => GameSta
     ...tools,
     {
       name: 'list_campaigns',
-      description: 'The campaigns on this server and which one is open.',
+      description: 'The campaigns on this server, which one is open, and whether each is built-in (ships with Verge) or custom (made or added by the DM).',
       shape: {},
       fn: () => {
         const active = campaigns.active();

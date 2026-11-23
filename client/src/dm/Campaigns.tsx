@@ -1,10 +1,11 @@
-// The DM's Campaigns panel: list, switch, create (empty or from a template), duplicate, export/import and
-// delete (two clicks; never the open campaign). Talks to /api/campaigns (server/main.ts, server/campaigns.ts).
+// The DM's Campaigns panel: list (Built-in, then Custom), switch, create (empty or from a template),
+// duplicate, export/import and delete (two clicks; never the open campaign; a custom campaign folder
+// without a save is removed by hand). Talks to /api/campaigns (server/app.ts, server/campaigns.ts).
 import { useEffect, useRef, useState } from 'react';
 import { errorText, t } from '../../../shared/i18n/index.ts';
 import { toast } from '../ui.tsx';
 
-type Info = { id: string; name: string; seed: boolean; saved: boolean };
+type Info = { id: string; name: string; seed: boolean; builtIn: boolean; saved: boolean };
 type List = { active: string; list: Info[] };
 
 async function call(body?: object): Promise<List | null> {
@@ -52,13 +53,15 @@ export function Campaigns() {
   if (!data) return <span className="dim">{t('app.loading')}</span>;
   return (
     <div className="col camps">
-      {data.list.map(c => {
+      {[true, false].map(builtIn => [
+        <span key={`g-${builtIn}`} className="ttl camp-group">{t(builtIn ? 'camp.builtin' : 'camp.custom')}</span>,
+        ...data.list.filter(c => !!c.builtIn === builtIn).map(c => {
         const active = c.id === data.active;
         return (
           <div key={c.id} className={`row camp ${active ? 'on' : ''}`}>
             <div className="col grow" style={{ gap: 0 }}>
               <span className={active ? 'ttl' : ''}>{c.name}</span>
-              <span className="dim camp-id">{c.id}{c.seed ? ` · ${t('camp.builtin')}` : ''}</span>
+              <span className="dim camp-id">{c.id}</span>
             </div>
             {active ? <span className="dim">{t('camp.open')}</span> : (
               <button className="chip" disabled={busy} onClick={() => run({ op: 'switch', id: c.id }, t('camp.switched', { name: c.name }))}>{t('camp.switch')}</button>
@@ -74,7 +77,9 @@ export function Campaigns() {
             )}
           </div>
         );
-      })}
+        }),
+      ])}
+      <span className="dim">{t('camp.customHint')}</span>
       <form className="col" style={{ gap: 4 }} onSubmit={e => (e.preventDefault(), name.trim() && run({ op: 'create', name, template }, t('camp.created')).then(r => r && setName('')))}>
         <span className="ttl">{t('camp.new')}</span>
         <input className="field" value={name} onChange={e => setName(e.target.value)} placeholder={t('camp.namePh')} maxLength={60} aria-label={t('camp.name')} />

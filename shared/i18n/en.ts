@@ -13,6 +13,7 @@ import { createEn } from './create.en.ts';
 import { rewardEn } from './reward.en.ts';
 import { magicEn } from './magic.en.ts';
 import { magicTexts } from '../magic/texts.ts';
+import { desktopEn } from './desktop.en.ts';
 
 export const en: Record<string, string> = {
   ...createEn, // character creation, level-up, races, backgrounds
@@ -24,6 +25,7 @@ export const en: Record<string, string> = {
   ...heavyEn, // heavy AI mode
   ...chatEn, // the DM's chat with the AI DM
   ...jobEn, // background jobs, AI mode
+  ...desktopEn, // the Windows app: tray and dialogs
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
   'app.connecting': 'Connecting...',
@@ -91,7 +93,9 @@ export const en: Record<string, string> = {
   'camp.failed': 'The campaign could not be changed',
   'camp.badFile': 'Not a campaign file',
   'camp.imported': 'Campaign imported',
-  'camp.builtin': 'built-in',
+  'camp.builtin': 'Built-in',
+  'camp.custom': 'Custom',
+  'camp.customHint': 'Your own: made here, or a campaign folder put into the custom campaigns folder. They never ship with Verge.',
   'camp.open': 'open',
   'camp.switch': 'Open',
   'camp.switched': '{name} is open',
@@ -100,7 +104,7 @@ export const en: Record<string, string> = {
   'camp.duplicated': 'Copied',
   'camp.export': 'Export',
   'camp.reset': 'Reset',
-  'camp.resetTip': 'Delete the save; the built-in campaign starts fresh',
+  'camp.resetTip': 'Delete the save; the campaign starts fresh',
   'camp.delete': 'Delete',
   'camp.deleteTip': 'Delete this campaign and its files',
   'camp.deleteSure': 'Sure? Click again',

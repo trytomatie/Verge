@@ -51,11 +51,16 @@ export function makeAuth(cfg: Config) {
   const sign = (exp: number, who: string) =>
     crypto.createHmac('sha256', cfg.secret).update(`${exp}\n${who}\n${cfg.password}`).digest('base64url');
 
-  function cookie(req: IncomingMessage, who: Who) {
+  /** The signed cookie value for this login. */
+  function token(who: Who) {
     const exp = Date.now() + COOKIE_DAYS * 864e5;
     const w = who.role === 'dm' ? 'dm' : `p:${who.id}`;
+    return `${exp}.${w}.${sign(exp, w)}`;
+  }
+
+  function cookie(req: IncomingMessage, who: Who) {
     const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
-    return `${COOKIE}=${exp}.${w}.${sign(exp, w)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_DAYS * 86400}${secure}`;
+    return `${COOKIE}=${token(who)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_DAYS * 86400}${secure}`;
   }
 
   /** Who this request belongs to, from its cookie; null when not logged in. */
@@ -79,7 +84,7 @@ export function makeAuth(cfg: Config) {
     return x.length === y.length && crypto.timingSafeEqual(x, y);
   };
 
-  return { cookie, who, checkPassword: (p: string) => same(p, cfg.password), checkDmKey: (k: string) => same(k, cfg.dmKey), checkMcp: (t: string) => same(t, cfg.mcpToken) };
+  return { cookie, token, who, checkPassword: (p: string) => same(p, cfg.password), checkDmKey: (k: string) => same(k, cfg.dmKey), checkMcp: (t: string) => same(t, cfg.mcpToken) };
 }
 
 /** The real client IP. Forwarded headers are only trusted from a local proxy (cloudflared). */

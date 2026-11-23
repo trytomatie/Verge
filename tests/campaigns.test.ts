@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { campaignStore, slug } from '../server/campaigns.ts';
+import { campaignStore, emptyState, slug } from '../server/campaigns.ts';
+import { campaignDir, load, ROOT } from '../server/store.ts';
 
 const SEED = 'guild-of-last-resort';
 const fresh = () => campaignStore(fs.mkdtempSync(path.join(os.tmpdir(), 'verge-camps-')));
@@ -67,4 +68,44 @@ test('campaigns: export and import round trip; import refuses junk and paths out
   assert.equal(c.read(r.id).campaign.name, 'Alpha');
   assert.equal(c.importFrom({ hello: 1 }), 'Not a Verge campaign export');
   assert.equal(slug('Über die Brücke!'), 'uber-die-brucke');
+});
+
+test('campaigns: built-in seeds and custom seeds (a second folder); a built-in id wins, the clash is logged', () => {
+  const saves = fs.mkdtempSync(path.join(os.tmpdir(), 'verge-camps-'));
+  const custom = fs.mkdtempSync(path.join(os.tmpdir(), 'verge-custom-'));
+  const seed = (id: string, name: string) => {
+    const s = emptyState(id, name);
+    fs.mkdirSync(path.join(custom, id, 'maps'), { recursive: true });
+    fs.writeFileSync(path.join(custom, id, 'campaign.json'), JSON.stringify(s));
+    fs.writeFileSync(path.join(custom, id, 'maps', 'm.png'), 'png');
+  };
+  seed('grim', 'Grim Tales');
+  seed(SEED, 'Not the guild'); // same id as the built-in
+  const warned: string[] = [];
+  const warn = console.warn;
+  console.warn = (m: string) => void warned.push(m);
+  let c: ReturnType<typeof campaignStore>;
+  let list;
+  try {
+    c = campaignStore(saves, undefined, custom);
+    list = c.list();
+    c.list();
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(list.map(x => [x.id, x.builtIn, x.seed, x.saved]), [['grim', false, true, false], [SEED, true, true, false]]);
+  assert.notEqual(list[1].name, 'Not the guild', 'the built-in one is used');
+  assert.equal(warned.length, 1, 'logged once');
+  assert.match(warned[0], new RegExp(`"${SEED}" is both a built-in and a custom campaign`));
+  assert.equal(c.read('grim').campaign.name, 'Grim Tales');
+  assert.equal(campaignDir('grim', [path.join(ROOT, 'campaigns'), custom]), path.join(custom, 'grim'));
+  assert.equal(load('grim', saves, [path.join(ROOT, 'campaigns'), custom]).campaign.name, 'Grim Tales');
+  // a custom seed without a save is not deleted from the app (the DM removes its folder)
+  assert.match(String(c.remove('grim', SEED)), /remove its folder/);
+  // a copy of a custom campaign is a save with its files
+  const t = c.create('Grim 2', 'grim') as { id: string };
+  assert.ok(fs.existsSync(path.join(saves, t.id, 'maps', 'm.png')));
+  assert.equal(c.list().find(x => x.id === t.id)?.builtIn, false, 'save-only campaigns count as custom');
+  // without a custom folder only the built-in one is listed
+  assert.deepEqual(campaignStore(fs.mkdtempSync(path.join(os.tmpdir(), 'verge-camps-'))).list().map(x => x.id), [SEED]);
 });

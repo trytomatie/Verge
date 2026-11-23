@@ -16,9 +16,13 @@ function findCloudflared(cfg: Config) {
   return candidates.find(c => fs.existsSync(c)) || 'cloudflared'; // hope it's on PATH
 }
 
-/** Starts the tunnel and calls onUrl with the public link (again after a restart: the link changes). */
-export function startTunnel(cfg: Config, local: string, onUrl: (url: string) => void) {
+export type Tunnel = ReturnType<typeof startTunnel>;
+
+/** Starts the tunnel and calls onUrl with the public link (again after a restart: the link changes).
+ *  onMissing: cloudflared isn't installed. stop() ends it for good. */
+export function startTunnel(cfg: Config, local: string, onUrl: (url: string) => void, onMissing?: () => void) {
   let proc: ChildProcess | null = null;
+  let retry: NodeJS.Timeout | undefined;
   const start = () => {
     const p = spawn(findCloudflared(cfg), ['tunnel', '--no-autoupdate', '--url', local], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     proc = p;
@@ -33,15 +37,27 @@ export function startTunnel(cfg: Config, local: string, onUrl: (url: string) => 
     p.stdout?.on('data', scan);
     p.stderr?.on('data', scan);
     p.on('error', (err: NodeJS.ErrnoException) => {
-      if (err.code === 'ENOENT') console.log('cloudflared was not found. Install it once with:\n    winget install --id Cloudflare.cloudflared');
-      else console.log(`tunnel error: ${err.message}`);
+      if (err.code === 'ENOENT') {
+        console.log('cloudflared was not found. Install it once with:\n    winget install --id Cloudflare.cloudflared');
+        onMissing?.();
+      } else console.log(`tunnel error: ${err.message}`);
     });
     p.on('exit', code => {
       if (proc !== p) return;
       console.log(`tunnel stopped (code ${code}); restarting in 5 s. The public link will change.`);
-      setTimeout(start, 5000);
+      retry = setTimeout(start, 5000);
     });
   };
+  const kill = () => proc?.kill();
   start();
-  process.on('exit', () => proc?.kill());
+  process.on('exit', kill);
+  return {
+    stop() {
+      clearTimeout(retry);
+      const p = proc;
+      proc = null; // no restart
+      p?.kill();
+      process.off('exit', kill);
+    },
+  };
 }

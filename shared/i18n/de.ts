@@ -11,6 +11,7 @@ import { classTexts } from '../classes/index.ts';
 import { createDe } from './create.de.ts';
 import { magicDe } from './magic.de.ts';
 import { magicTexts } from '../magic/texts.ts';
+import { desktopDe } from './desktop.de.ts';
 import { rewardDe } from './reward.de.ts';
 
 export const de: Record<string, string> = {
@@ -22,6 +23,7 @@ export const de: Record<string, string> = {
   ...creatureDe, // Kreaturen-Editor
   ...heavyDe, // heavy AI mode
   ...chatDe, // Chat der SL mit der KI-SL
+  ...desktopDe, // the Windows app: tray and dialogs
   ...jobDe, // background jobs, AI mode
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
@@ -90,7 +92,9 @@ export const de: Record<string, string> = {
   'camp.failed': 'Die Kampagne konnte nicht geändert werden',
   'camp.badFile': 'Keine Kampagnendatei',
   'camp.imported': 'Kampagne importiert',
-  'camp.builtin': 'eingebaut',
+  'camp.builtin': 'Mitgeliefert',
+  'camp.custom': 'Eigene',
+  'camp.customHint': 'Deine eigenen: hier angelegt oder als Kampagnen-Ordner in den Ordner für eigene Kampagnen gelegt. Sie werden nie mit Verge ausgeliefert.',
   'camp.open': 'offen',
   'camp.switch': 'Öffnen',
   'camp.switched': '{name} ist offen',
@@ -99,7 +103,7 @@ export const de: Record<string, string> = {
   'camp.duplicated': 'Kopiert',
   'camp.export': 'Exportieren',
   'camp.reset': 'Zurücksetzen',
-  'camp.resetTip': 'Den Spielstand löschen; die eingebaute Kampagne beginnt neu',
+  'camp.resetTip': 'Den Spielstand löschen; die Kampagne beginnt neu',
   'camp.delete': 'Löschen',
   'camp.deleteTip': 'Diese Kampagne und ihre Dateien löschen',
   'camp.deleteSure': 'Sicher? Nochmal klicken',

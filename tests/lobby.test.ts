@@ -82,7 +82,7 @@ test('lobby MCP: approve_player / deny_player by name; campaign tools go through
     run,
     st: () => table.state,
     campaigns: {
-      list: () => [{ id: 'a', name: 'Alpha', seed: true, saved: false }, { id: 'b', name: 'Beta', seed: false, saved: true }],
+      list: () => [{ id: 'a', name: 'Alpha', seed: true, builtIn: true, saved: false }, { id: 'b', name: 'Beta', seed: false, builtIn: false, saved: true }, { id: 'c', name: 'Gem', seed: true, builtIn: false, saved: false }],
       active: () => 'a',
       create: (n, tp) => (calls.push(`create ${n} ${tp}`), { id: 'gamma' }),
       switchTo: id => (calls.push(`switch ${id}`), { id }),
@@ -94,7 +94,7 @@ test('lobby MCP: approve_player / deny_player by name; campaign tools go through
   assert.equal(tool('approve_player')({ player: 'bob' }), 'ok');
   assert.ok(admitted(table.state.players[bob.id]));
   assert.match(tool('deny_player')({ player: 'nobody' }), /No player/);
-  assert.match(tool('list_campaigns')({}), /Alpha \(a\) ACTIVE/);
+  assert.equal(tool('list_campaigns')({}), '- Alpha (a) ACTIVE built-in\n- Beta (b) custom (save only)\n- Gem (c) custom');
   assert.match(tool('switch_campaign')({ campaign: 'bet' }), /Switched to Beta/);
   assert.match(tool('create_campaign')({ name: 'Gamma', template: 'a' }), /Created Gamma \(gamma\)/);
   assert.deepEqual(calls, ['switch b', 'create Gamma a']);

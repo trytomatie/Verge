@@ -9,3 +9,11 @@ tests/e2e/.saves/
 test-results/
 playwright-report/
 shot*.png
+desktop/dist/
+desktop/release/
+campaigns-custom/
+# the user's own Grimgar campaign: never on main (it lives in campaigns-custom/ locally)
+campaigns/grimgar/
+assets/sprites/grim-*
+tools/grimgar-*
+tools/grimgar-art/
