@@ -78,7 +78,7 @@ export const creatureDe: Record<string, string> = {
   'ce.traitName': 'Merkmal',
   'ce.traitText': 'Was es bewirkt',
   'ce.tactics': 'Taktik',
-  'ce.tacticsHint': 'Was die Engine in den Zügen dieser Kreatur tut (Engine spielt); kommt zur Taktik des Kampfes dazu.',
+  'ce.tacticsHint': 'Wie diese Kreatur bei einem automatischen Zug handelt; kommt zur Taktik des Kampfes dazu.',
   'ce.tac.casters': 'Zauberwirker zuerst',
   'ce.tac.weakest': 'Schwächste zuerst',
   'ce.tac.distance': 'Abstand halten',

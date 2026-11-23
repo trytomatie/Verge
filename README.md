@@ -144,7 +144,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Characters:** Party tab: "New character" opens the character builder ("DM: skip the checks" makes anything);
   "Lv +1" (or the token menu's "Grant a level") lets a PC level up, "Level up" opens the screen for a PC
   you run. Settings: "Players may create characters".
-- **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Engine plays" runs a
+- **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Auto turn" runs a
   monster's turn) and **DM queue** (gambits to rule on: allow, optionally with a check
   and DC, or no).
 - **Centre:** the map (drag any token), the log, dice (one click per die; the Dis | Normal | Adv switch and the Secret switch; or type `2d6+3`), narration
@@ -246,7 +246,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   senses, languages, attacks (to hit from an ability + proficiency, or your own number; damage dice and
   type, extra damage on a hit like "plus 1d6 necrotic" rolled with its own type; reach or range; the slot in
   front picks its bar icon from every pixel icon we have, searchable by name: sword, food, fire...), multiattack
-  (**Engine plays** makes all its attacks), traits, tactics (chips for what **Engine plays** understands: casters
+  (**Auto turn** makes all its attacks), traits, tactics (chips for what **Auto turn** understands: casters
   first, weakest, keep distance, hold, finish the downed, flee, spells first, heal allies, aggressive (always
   closes in), caster (stays back and casts), skirmisher (keeps its distance, picks the weakest), boss (daily
   spells and control all fight)), optional
@@ -254,7 +254,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   level, slots per level or **Fill** them like a level N wizard/cleric/..., spells cast with slots, innate
   groups "at will" / "N/day each", a spell picker searching by name, level and class; the preview shows the
   spell block). Placed casters get their spells and slot gems on your action bar, slots and daily uses come
-  back on a long rest (pick the creatures in the rest), and **Engine plays** casts sensibly: area spells on
+  back on a long rest (pick the creatures in the rest), and **Auto turn** casts sensibly: area spells on
   groups, heals on badly hurt allies, control early on the most dangerous PC who isn't held already, cantrips
   on weak targets and when slots run out, a higher slot only when it pays (Hold Person on a second target);
   it walks into spell range and casts in the same turn, keeps casters out of melee, and closes in with melee

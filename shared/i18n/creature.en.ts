@@ -78,7 +78,7 @@ export const creatureEn: Record<string, string> = {
   'ce.traitName': 'Trait name',
   'ce.traitText': 'What it does',
   'ce.tactics': 'Tactics',
-  'ce.tacticsHint': 'What the engine does on this creature\'s turns (Engine plays); added to the fight\'s tactics.',
+  'ce.tacticsHint': 'How this creature acts on an auto turn; added to the fight\'s tactics.',
   'ce.tac.casters': 'Casters first',
   'ce.tac.weakest': 'Weakest first',
   'ce.tac.distance': 'Keep distance',
