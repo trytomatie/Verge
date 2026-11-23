@@ -149,7 +149,6 @@ test('group b data: damage dice, types, saves, half damage and upcasts match the
   assert.deepEqual([SPELLS.aid.count, SPELLS.aid.maxHp, SPELLS.aid.up?.hp, SPELLS['prayer of healing'].count], [3, 5, 5, 6]);
   assert.deepEqual([SPELLS['crown of madness'].save, SPELLS.suggestion.save, SPELLS['phantasmal force'].save, SPELLS.levitate.save, SPELLS.enthrall.save], ['wis', 'wis', 'int', 'con', 'wis']);
 });
-test.todo('magic weapon: no upcast data (PHB: +2 with a 4th-5th level slot, +3 with a 6th or higher); the bar never asks the level');
 
 test('action economy: the bar charges the PHB cast time for every group b spell', () => {
   const keys = Object.keys(PHB).filter(k => ['A', 'B'].includes(PHB[k][1].split('+')[0]));
@@ -270,22 +269,26 @@ test('enhance ability: the condition goes on one creature (two with a 3rd-level 
   assert.ok(conds('wen').includes('enhanced') && conds('zib').includes('enhanced'));
   assert.equal(ch('zib').resources?.slot3, 1);
 });
-test.todo("enhance ability: 'enhanced' is only a label: no advantage on the chosen ability's checks, no Bear's Endurance 2d6 temp HP, no option choice");
+test.todo("enhance ability: no Bear's Endurance 2d6 temp HP, no Bull's Strength carrying");
 
 test('enlarge/reduce: the condition goes on (concentration)', () => {
   const { cast, conds } = setup(W5(['Enlarge/Reduce']));
   cast('enlarge/reduce', { targets: ['tw'] });
   assert.ok(conds('wen').includes('enlarged') && conds('zib').includes('concentrating'));
 });
-test('enlarge/reduce: weapon damage of the enlarged creature (records the gap: no +1d4)', () => {
+test('enlarge/reduce: the enlarged creature\'s weapon damage gets +1d4; Reduce takes 1d4', () => {
   const { cast, place, q, table, rolls } = setup(W5(['Enlarge/Reduce']));
   cast('enlarge/reduce', { targets: ['tw'] });
   const k = place(1, 2);
   q.push(15, 3);
   table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
-  assert.doesNotMatch(rolls(/Shortsword damage/)[0].expr, /1d4/); // PHB: +1d4
+  assert.match(rolls(/Shortsword damage/)[0].expr, /\+1d4/);
+  cast('enlarge/reduce', { targets: ['tw'], item: 'reduce' });
+  q.push(15, 3);
+  table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
+  assert.match(rolls(/Shortsword damage/)[1].expr, /-1d4/);
 });
-test.todo('enlarge/reduce: enlarged gives no +1d4 weapon damage, no advantage on STR checks/saves, no size change; no Reduce option; an unwilling target gets no CON save');
+test.todo('enlarge/reduce: no size change on the map; an unwilling target gets no CON save');
 
 test('invisibility: advantage on attacks, ends when the target attacks; one more target per slot level', () => {
   const { cast, conds, place, q, table, rolls } = setup(W5(['Invisibility']));
@@ -297,16 +300,15 @@ test('invisibility: advantage on attacks, ends when the target attacks; one more
   assert.equal(rolls(/Shortsword -> /)[0].dice.length, 2);
   assert.ok(!conds('wen').includes('invisible'));
 });
-test('invisibility: casting a save spell while invisible (records the gap: it stays)', () => {
+test('invisibility: casting a spell (a save spell too) ends it', () => {
   const { cast, conds, place, q } = setup(W5(['Invisibility', 'Shatter']));
   cast('invisibility', { targets: ['tz'] });
   place(6, 5);
   q.push(1, 1, 1, 2);
   cast('shatter', { at: [6, 5] });
-  assert.ok(conds('zib').includes('invisible')); // PHB: casting a spell ends it
+  assert.ok(!conds('zib').includes('invisible'));
 });
-test.todo('invisibility: casting a spell (a save or area spell) does not end it; only attack rolls drop it');
-test('invisibility: after the attack broke it, ending the fight (records the gap: it comes back)', () => {
+test('invisibility: broken by an attack, it stays gone after the fight', () => {
   const { cast, conds, place, q, table, fight } = setup(W5(['Invisibility']));
   const k = place(1, 2);
   fight(15, 5, 1); // Wen first
@@ -315,9 +317,8 @@ test('invisibility: after the attack broke it, ending the fight (records the gap
   table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
   assert.ok(!conds('wen').includes('invisible'));
   table.act(DM, { type: 'endCombat' });
-  assert.ok(conds('wen').includes('invisible')); // bug: the effect still lists Wen, reapply() puts it back
+  assert.ok(!conds('wen').includes('invisible'));
 });
-test.todo('invisibility: an attack drops the condition but not the effect, so the end of a fight (reapply) makes the creature invisible again and concentration stays');
 
 test('magic weapon: bonus action, concentration, the condition goes on', () => {
   const { cast, conds, entry } = setup(W5(['Magic Weapon']));
@@ -325,15 +326,15 @@ test('magic weapon: bonus action, concentration, the condition goes on', () => {
   cast('magic weapon', { targets: ['tw'] });
   assert.ok(conds('wen').includes('magic weapon') && conds('zib').includes('concentrating'));
 });
-test('magic weapon: attack roll of the wielder (records the gap: no +1)', () => {
+test('magic weapon: +1 to the wielder\'s attack and damage rolls', () => {
   const { cast, place, q, table, rolls } = setup(W5(['Magic Weapon']));
   cast('magic weapon', { targets: ['tw'] });
   const k = place(1, 2);
   q.push(15, 3);
   table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
-  assert.equal(rolls(/Shortsword -> /)[0].expr, '1d20+5'); // PHB: +1 to hit and damage
+  assert.equal(rolls(/Shortsword -> /)[0].expr, '1d20+5+1');
+  assert.match(rolls(/Shortsword damage/)[0].expr, /\+1$/);
 });
-test.todo("magic weapon: 'magic weapon' is only a label: no +1 to attack and damage rolls (no +2/+3 when upcast)");
 
 test('mirror image: the condition goes on the caster, 1 minute, no concentration', () => {
   const { cast, conds, ch } = setup(W5(['Mirror Image']));
@@ -341,7 +342,6 @@ test('mirror image: the condition goes on the caster, 1 minute, no concentration
   assert.ok(conds('zib').includes('mirror image') && !conds('zib').includes('concentrating'));
   assert.equal(ch('zib').effects?.[0].left, 10);
 });
-test.todo('mirror image: only a label: no three duplicates, attacks are never redirected (d20 6+/8+/11+, duplicate AC 10 + DEX)');
 
 test('protection from poison: ends poisoned, lasts an hour without concentration', () => {
   const { cast, conds, ch } = setup({ cls: 'Cleric 5', level: 5, spells: ['Protection from Poison'] }, s => (s.characters.wen.conditions = ['poisoned']));
@@ -350,15 +350,15 @@ test('protection from poison: ends poisoned, lasts an hour without concentration
   assert.ok(!conds('zib').includes('concentrating'));
   assert.equal(ch('zib').effects?.[0].left, 600);
 });
-test('protection from poison: poison damage on the warded creature (records the gap: no resistance)', () => {
+test('protection from poison: resistance to poison damage', () => {
   const { cast, place, q, table, hp } = setup({ cls: 'Cleric 5', level: 5, spells: ['Protection from Poison'] }, s => (s.library.kob.sheet.attacks = [{ name: 'Sting', bonus: 4, damage: '1d4+2 poison' }]));
   cast('protection from poison', { targets: ['tw'] });
   const k = place(1, 2);
   q.push(15, 2);
   table.act(DM, { type: 'use', char: k.char, action: 'w:0', targets: ['tw'] });
-  assert.equal(hp('wen'), 6); // PHB: resistance, 2 damage
+  assert.equal(hp('wen'), 8);
 });
-test.todo("protection from poison: 'poison ward' is only a label: no resistance to poison damage, no advantage on saves against being poisoned");
+test.todo('protection from poison: no advantage on saves against being poisoned');
 
 test('warding bond: +1 AC on the target, an hour, no concentration', () => {
   const { cast, ch, conds } = setup({ cls: 'Cleric 5', level: 5, spells: ['Warding Bond'] });
@@ -366,47 +366,46 @@ test('warding bond: +1 AC on the target, an hour, no concentration', () => {
   assert.equal(acOf(ch('wen')), 14);
   assert.ok(!conds('zib').includes('concentrating'));
 });
-test('warding bond: damage on the warded creature (records the gap: no resistance, no damage to the caster)', () => {
+test('warding bond: the warded creature resists the damage and the caster takes the same', () => {
   const { cast, place, q, table, hp } = setup({ cls: 'Cleric 5', level: 5, spells: ['Warding Bond'] });
   cast('warding bond', { targets: ['tw'] });
   const k = place(1, 2);
   q.push(15, 4); // 6 piercing
   table.act(DM, { type: 'use', char: k.char, action: 'w:0', targets: ['tw'] });
-  assert.deepEqual([hp('wen'), hp('zib')], [4, 20]); // PHB: Wen 3 (resistance), Zib 3
+  assert.deepEqual([hp('wen'), hp('zib')], [7, 17]);
 });
-test.todo('warding bond: no +1 on saving throws, no resistance to all damage, the caster does not take the same damage; no end at 0 HP or beyond 60 ft');
 
 test('lesser restoration: ends poisoned', () => {
   const { cast, conds } = setup({ cls: 'Cleric 5', level: 5, spells: ['Lesser Restoration'] }, s => (s.characters.wen.conditions = ['poisoned']));
   cast('lesser restoration', { targets: ['tw'] });
   assert.deepEqual(conds('wen'), []);
 });
-test('lesser restoration: several conditions (records the gap: ends all of them at once)', () => {
+test('lesser restoration: one condition of the caster\'s choice (the first one by default)', () => {
   const { cast, conds } = setup({ cls: 'Cleric 5', level: 5, spells: ['Lesser Restoration'] }, s => (s.characters.wen.conditions = ['poisoned', 'blinded', 'paralyzed']));
-  cast('lesser restoration', { targets: ['tw'] });
-  assert.deepEqual(conds('wen'), []); // PHB: one condition (or disease) of the caster's choice
+  cast('lesser restoration', { targets: ['tw'], item: 'paralyzed' });
+  assert.deepEqual(conds('wen'), ['poisoned', 'blinded']);
 });
-test.todo('lesser restoration: ends every one of blinded/deafened/paralyzed/poisoned at once (PHB: one of them); a spell-held condition (Hold Person) keeps its effect and repeat saves, and comes back after the fight');
 
 /* ------------------------------------------------------------------------------------------ smites */
 
-test('branding smite: bonus action; the next weapon hit adds 2d6 radiant (3d6 at 3rd level), then it ends', () => {
+test('branding smite: bonus action; the next weapon hit adds 2d6 radiant (3d6 at 3rd level); the spell goes on (the target glows)', () => {
   const { cast, place, q, table, rolls, hp, ch, conds } = setup({ ...W5(['Branding Smite']), attacks: [{ name: 'Longsword', bonus: 5, damage: '1d8+3 slashing' }] });
   const k = place(3, 1);
   cast('branding smite');
   assert.ok(conds('zib').includes('concentrating'));
   q.push(15, 4, 3, 3); // 4+3 +3+3 radiant
   table.act(DM, { type: 'use', char: 'zib', action: 'w:0', targets: [k.token] });
-  assert.equal(rolls(/Longsword damage/)[0].expr, '1d8+3+2d6');
+  assert.equal(rolls(/Longsword damage/)[0].expr, '1d8+3');
+  assert.equal(rolls(/Longsword radiant/)[0].expr, '2d6');
   assert.equal(hp(k.char), 7);
-  assert.deepEqual(ch('zib').effects, []);
-  assert.ok(!conds('zib').includes('concentrating'));
+  assert.ok(!conds('zib').some(x => x.startsWith('mark:'))); // spent
+  assert.ok(conds('zib').includes('concentrating'));
+  assert.equal(ch('zib').effects?.length, 1);
   cast('branding smite', { slot: 3 });
   q.push(15, 1, 1, 1, 1);
   table.act(DM, { type: 'use', char: 'zib', action: 'w:0', targets: [k.token] });
-  assert.equal(rolls(/Longsword damage/)[1].expr, '1d8+3+3d6');
+  assert.equal(rolls(/Longsword radiant/)[1].expr, '3d6');
 });
-test.todo('branding smite: an invisible target hit by it does not become visible');
 
 /* -------------------------------------------------------------------------------- save-or-suffer */
 
@@ -440,7 +439,6 @@ test('blindness/deafness: repeat CON save at the end of each of the target\'s tu
   next(); // its end-of-turn save succeeds
   assert.ok(!conds(k.char).includes('blinded'));
 });
-test.todo('blindness/deafness: only blindness; the deafened option is not offered');
 
 test('hold person: WIS save or paralyzed; a melee hit from 5 ft crits; two targets at 3rd level', () => {
   const { cast, place, q, conds, table, rolls, hp } = setup(W5(['Hold Person']));
@@ -527,7 +525,7 @@ test('calm emotions: a charmed creature (records the gap: still charmed)', () =>
   cast('calm emotions', { at: [6, 5] });
   assert.ok(conds(k.char).includes('charmed')); // PHB: suppressed
 });
-test.todo("calm emotions: 'calmed' is only a label: charmed/frightened are not suppressed, hostility is not turned to indifference; allies in the area are forced to save");
+test.todo('calmed: hostility is not turned to indifference; allies in the area are forced to save');
 
 test('ray of enfeeblement: spell attack; on a hit enfeebled, concentration, CON save at its turn end', () => {
   const { cast, place, q, conds, ch, hp } = setup(W5(['Ray of Enfeeblement']));
@@ -545,7 +543,6 @@ test('ray of enfeeblement: a miss puts nothing on', () => {
   cast('ray of enfeeblement', { targets: [k.token] });
   assert.ok(!conds(k.char).includes('enfeebled'));
 });
-test.todo("ray of enfeeblement: 'enfeebled' is only a label: the target's STR weapon attacks still deal full damage (PHB: half)");
 
 /* ---------------------------------------------------------------------------------- attack spells */
 
@@ -594,15 +591,15 @@ test('spiritual weapon: bonus action, 1d8 + mod force, not concentration (surviv
   w.cast('spiritual weapon', { targets: [kk.token], slot: 4 });
   assert.equal(w.rolls(/Spiritual Weapon damage/)[0].expr, '2d8+3');
 });
-test('spiritual weapon: an enemy next to the caster (records the bug: disadvantage as if a ranged attack)', () => {
+test('spiritual weapon: a melee spell attack (an enemy next to the caster gives no disadvantage)', () => {
   const { cast, place, q, rolls } = setup({ cls: 'Cleric 5', level: 5, spells: ['Spiritual Weapon'] });
   place(3, 1); // next to Zib
   const far = place(7, 4);
   q.push(15, 15, 4);
   cast('spiritual weapon', { targets: [far.token] });
-  assert.equal(rolls(/Spiritual Weapon -> /)[0].dice.length, 2); // PHB: a melee spell attack from the weapon, no disadvantage
+  assert.equal(rolls(/Spiritual Weapon -> /)[0].dice.length, 1);
 });
-test.todo("spiritual weapon: rolled as a ranged attack from the caster (range 60 > 5), so an enemy next to the caster gives disadvantage, and a paralyzed target next to the weapon isn't an auto-crit; it should be a melee spell attack from the weapon's square");
+test.todo('spiritual weapon: the attack is made from the caster\'s square (a paralyzed target next to the weapon is no auto-crit); the weapon has no position to move');
 
 test('flame blade: the bonus-action cast only makes the blade; later an action makes the 3d6 fire melee attack, no slot', () => {
   const { cast, place, q, hp, ch, entry, rolls } = setup({ cls: 'Druid 5', level: 5, spells: ['Flame Blade'] });
@@ -779,12 +776,12 @@ test('gust of wind: 60 ft line from the caster, STR save, concentration', () => 
   assert.equal(rolls(/STR save/).length, 1);
   assert.ok(conds('zib').includes('concentrating'));
 });
-test('gust of wind: a failed STR save (records the gap: no push)', () => {
+test('gust of wind: a failed STR save pushes the creature 15 ft away', () => {
   const { cast, place, q, tok } = setup(W5(['Gust of Wind']));
   const k = place(5, 1);
   q.push(2);
   cast('gust of wind', { dir: 'right' });
-  assert.deepEqual([tok(k.token).x, tok(k.token).y], [5, 1]); // PHB: pushed 15 ft away
+  assert.deepEqual([tok(k.token).x, tok(k.token).y], [8, 1]);
 });
 test('gust of wind: a 10 ft wide line (a creature beside the axis saves too)', () => {
   const { cast, place, q, rolls } = setup(W5(['Gust of Wind']));
@@ -794,7 +791,7 @@ test('gust of wind: a 10 ft wide line (a creature beside the axis saves too)', (
   cast('gust of wind', { dir: 'right' });
   assert.equal(rolls(/STR save/).length, 2);
 });
-test.todo('gust of wind: a failed STR save does nothing (PHB: pushed 15 ft away); no repeat each turn as a bonus action, no difficult terrain toward the caster');
+test.todo('gust of wind: no repeat each turn as a bonus action, no difficult terrain toward the caster');
 
 /* ------------------------------------------------------------------------------------------- healing */
 
@@ -810,7 +807,6 @@ test('prayer of healing: up to six creatures, 2d8 + mod each (3d8 at 3rd), out o
   cast('prayer of healing', { targets: ['tw'], slot: 3 });
   assert.equal(rolls(/Prayer Of Healing|Prayer of Healing/i)[1].expr, '3d8+3');
 });
-test.todo('prayer of healing: undead and constructs are healed too (PHB: no effect on them)');
 
 /* ------------------------------------------------------------------------------------------ movement */
 

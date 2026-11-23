@@ -29,6 +29,7 @@ import * as warlock from './classes/warlock.ts';
 import * as wizard from './classes/wizard.ts';
 import * as feats from './feats.ts';
 import * as items from './items.ts';
+import * as spellConds from './spell-conds.ts';
 
 /** What `use` passes on besides the targets (the rest of the `use` action). */
 export interface UseOpts {
@@ -59,6 +60,7 @@ export interface HitInfo extends AttackInfo {
   advantage: number; // +1, 0, -1 as rolled
   crit: boolean;
   extra(expr: string, label: string): void; // '+1d6', label: a key `extra.<label>` (shown in the log line)
+  typed?(expr: string, type: string, label: string): void; // more dice of their own damage type, resisted apart (Elemental Weapon)
   reroll: number; // damage dice showing this or less are rerolled once (Great Weapon Fighting: 2)
 }
 
@@ -186,7 +188,7 @@ export interface ClassModule {
 }
 
 export const MODULES: Record<ClassId, ClassModule> = { barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock, wizard };
-const all = (): ClassModule[] => [...CLASS_IDS.map(id => MODULES[id]), feats, items as ClassModule]; // feats (server/rules/feats.ts) after the classes, then magic items (server/rules/items.ts)
+const all = (): ClassModule[] => [...CLASS_IDS.map(id => MODULES[id]), feats, items as ClassModule, spellConds as ClassModule]; // spell conditions last (server/rules/spell-conds.ts) // feats (server/rules/feats.ts) after the classes, then magic items (server/rules/items.ts)
 
 /** Counts uses of a feature (Character.resources[f.id]). */
 export function spendUse(c: Character, f: Feature, n = 1) {

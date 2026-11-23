@@ -270,7 +270,7 @@ test('Banishment: CHA save or banished (concentration); upcast to 5th takes two 
   assert.ok(!conds(a.char).includes('banished'));
 });
 
-test.todo('banishment: a banished creature is still on the map: it takes damage and keeps its turns', () => {
+test('banishment: a banished creature is still on the map: it takes damage and keeps its turns', () => {
   const { place, cast, hp } = setup();
   const a = place(4, 1);
   cast('banishment', { targets: [a.token] });
@@ -349,7 +349,7 @@ test('Dimension Door: a teleport up to 500 ft to a free square, a 4th-level slot
 test.todo('dimension door: cannot bring a willing creature along (PHB: one willing creature within 5 ft)');
 
 test('Dominate Beast: WIS save or charmed (concentration)', () => {
-  const { place, cast, conds, q } = setup();
+  const { place, cast, conds, q } = setup({}, s => (s.library.kob.type = 'beast'));
   const a = place(5, 1), b = place(5, 3);
   q.push(20);
   cast('dominate beast', { targets: [a.token] });
@@ -406,7 +406,7 @@ test('Fire Shield: a 10-minute buff on the caster (no concentration)', () => {
   assert.ok(e && !e.conc && e.left === 100);
 });
 
-test.todo('fire shield: no 2d8 fire/cold to a creature that hits the caster in melee, no cold/fire resistance', () => {
+test('fire shield: no 2d8 fire/cold to a creature that hits the caster in melee, no cold/fire resistance', () => {
   const { place, cast, hp, q, table } = setup();
   const k = place(3, 1);
   cast('fire shield');
@@ -422,7 +422,7 @@ test('Freedom of Movement: ends restrained / grappled / paralyzed, speed stays w
   assert.ok(!conds('wen').includes('restrained') && !conds('wen').includes('grappled'));
 });
 
-test.todo('freedom of movement: magic can still paralyze or restrain the creature afterwards (Hold Person lands)', () => {
+test('freedom of movement: magic can still paralyze or restrain the creature afterwards (Hold Person lands)', () => {
   const { cast, conds } = setup({ spells: ['freedom of movement', 'hold person'] });
   cast('freedom of movement', { targets: ['tw'] });
   cast('hold person', { targets: ['tw'] });
@@ -439,7 +439,7 @@ test('Greater Invisibility: invisible (concentration), attacks with advantage', 
   assert.match(log(), /advantage/i);
 });
 
-test.todo('greater invisibility: attacking ends it like plain Invisibility (the attack drops "invisible")', () => {
+test('greater invisibility: attacking ends it like plain Invisibility (the attack drops "invisible")', () => {
   const { place, cast, conds, q, table } = setup();
   const k = place(1, 2);
   cast('greater invisibility', { targets: ['tw'] });
@@ -459,7 +459,7 @@ test('Ice Storm: a 20 ft radius within 300 ft, DEX save, 2d8+4d6, half on a save
   assert.equal(hp(a.char), 153);
 });
 
-test.todo('ice storm: all its damage is cold; the 2d8 (and upcast d8s) should be bludgeoning', () => {
+test('ice storm: all its damage is cold; the 2d8 (and upcast d8s) should be bludgeoning', () => {
   const { place, cast, hp, q } = setup({}, s => (s.library.kob.sheet.resist = ['cold']));
   const a = place(10, 5);
   q.push(8, 8, 6, 6, 6, 6); // 16 bludgeoning + 24 cold (halved: 12)
@@ -516,7 +516,6 @@ test('Staggering Smite: a bonus action; the next melee weapon hit adds 4d6 psych
   assert.equal(ch('zib').effects?.length, 0);
 });
 
-test.todo('staggering smite: no WIS save rider (failed: disadvantage on attacks and checks, no reactions until the end of its next turn)');
 
 test('Stoneskin: a buff on the touched creature (concentration)', () => {
   const { cast, conds, ch } = setup();
@@ -525,7 +524,7 @@ test('Stoneskin: a buff on the touched creature (concentration)', () => {
   assert.ok(ch('zib').effects?.some(e => e.spell === 'stoneskin' && e.conc));
 });
 
-test.todo('stoneskin: no resistance to nonmagical bludgeoning, piercing and slashing damage', () => {
+test('stoneskin: no resistance to nonmagical bludgeoning, piercing and slashing damage', () => {
   const { place, cast, hp, q, table } = setup();
   const k = place(1, 2);
   cast('stoneskin', { targets: ['tw'] });
@@ -630,7 +629,7 @@ test('Disintegrate: DEX save, 10d6+40 force, nothing on a save, +3d6 a slot leve
   assert.equal(hp(a.char), 97);
 });
 
-test.todo('disintegrate: a creature brought to 0 HP is disintegrated (dead, a PC too), not just down', () => {
+test('disintegrate: a creature brought to 0 HP is disintegrated (dead, a PC too), not just down', () => {
   const { cast, conds, q } = setup({}, s => (s.characters.wen.sheet.hp = { cur: 30, max: 100, temp: 0 }));
   q.push(...Array(10).fill(1)); // 50
   cast('disintegrate', { targets: ['tw'] });
@@ -649,7 +648,7 @@ test('Eyebite: WIS save or asleep; the action repeat takes no slot; damage wakes
   assert.ok(!conds(a.char).includes('asleep'));
 });
 
-test.todo('eyebite: only Asleep; the Panicked (frightened, flees) and Sickened (disadvantage, repeat save) options are missing');
+test.todo('eyebite: Panicked does not make the creature flee; Sickened has no repeat WIS save');
 
 test('Flesh to Stone: CON save or restrained, saving again at each turn end', () => {
   const { place, cast, conds, fight, next, q } = setup();
@@ -664,7 +663,7 @@ test('Flesh to Stone: CON save or restrained, saving again at each turn end', ()
   assert.ok(conds(a.char).includes('restrained'));
 });
 
-test.todo('flesh to stone: one successful save ends it (PHB: three successes end it, three failures petrify)', () => {
+test('flesh to stone: one successful save ends it (PHB: three successes end it, three failures petrify)', () => {
   const { place, cast, conds, fight, next, q } = setup();
   const a = place(5, 1);
   fight();
@@ -745,7 +744,7 @@ test("Otto's Irresistible Dance: no save on the cast, a WIS save at each turn's 
   assert.ok(!conds(k.char).includes('dancing'));
 });
 
-test.todo("otto's irresistible dance: 'dancing' changes no rolls (PHB: disadvantage on its DEX saves and attacks, advantage on attacks against it, all its movement spent); the save should take its action, not come free at the turn end");
+test.todo("otto's irresistible dance: the repeat save should take the creature's action (now a free end-of-turn save)");
 
 test('Sunbeam: a 60 ft line, CON save, 6d8 radiant and blinded, half on a save; the repeat takes no slot', () => {
   const { place, cast, conds, hp, q, used } = setup();
@@ -778,7 +777,7 @@ test('True Seeing: an hour-long buff on the touched creature (no concentration)'
   assert.ok(e && !e.conc && e.left === 600);
 });
 
-test.todo('true seeing: only a label; the creature still attacks invisible creatures at disadvantage and sees no better in magical darkness');
+test.todo('true seeing: no sight through magical darkness, illusions or into the Ethereal Plane');
 
 test('Wall of Ice: DEX save, 10d6 cold, half on a save, +2d6 a slot level', () => {
   const { place, cast, hp, q } = setup();

@@ -330,7 +330,7 @@ test('Hypnotic Pattern: WIS save or charmed and incapacitated in a 30-ft cube', 
   assert.ok(!ch(out.char).conditions.includes('charmed'));
 });
 
-test('Hypnotic Pattern: damage ends the effect on that creature', { todo: 'damage does not end the charm: the creature stays incapacitated' }, () => {
+test('Hypnotic Pattern: damage ends the effect on that creature', () => {
   const { place, cast, ch, q, table } = setup({ spells: ['Hypnotic Pattern'] });
   const a = place(10, 5);
   q.push(1);
@@ -363,7 +363,7 @@ test('Slow: only creatures of the caster\'s choice (allies in the cube are spare
   assert.ok(!ch('wen').conditions.includes('slowed'));
 });
 
-test('Slow: speed halved, -2 to DEX saves, no reactions', { todo: 'slowed only lowers AC by 2: speed, DEX saves, reactions, the one-attack and spell-failure limits are not applied' }, () => {
+test('Slow: speed halved, -2 to DEX saves, no reactions', () => {
   const { place, cast, ch, q } = setup({ spells: ['Slow'] });
   const a = place(10, 5);
   q.push(1);
@@ -506,7 +506,7 @@ test('Revivify: a dead creature comes back with 1 HP; a living one is refused', 
   assert.equal(slots(3), 1);
 });
 
-test('Revivify: only within a minute of death', { todo: 'no time of death is kept: a creature dead for hours comes back' }, () => {
+test('Revivify: only within a minute of death', () => {
   const { cast, ch, table } = setup({ cls: 'Cleric 17', spells: ['Revivify'] }, s => {
     s.characters.wen.conditions = ['dead'];
     s.characters.wen.sheet.hp.cur = 0;
@@ -530,13 +530,13 @@ test('Haste: +2 AC on a creature within 30 ft, concentration; a new concentratio
   assert.equal(acOf(ch('wen')), 13);
 });
 
-test('Haste: speed doubled', { todo: 'hasted does not change speed (speedOf)' }, () => {
+test('Haste: speed doubled', () => {
   const { cast, ch } = setup({ spells: ['Haste'] });
   cast('haste', { targets: ['tw'] });
   assert.equal(speedOf(ch('wen')), 50);
 });
 
-test('Haste: an extra action each turn, advantage on DEX saves, a lost turn when it ends', { todo: 'only the +2 AC is applied: no extra action, no DEX-save advantage, no lethargy when it ends' }, () => {
+test('Haste: an extra action each turn, advantage on DEX saves, a lost turn when it ends', () => {
   const { cast, place, fight, table } = setup({ spells: ['Haste'] });
   cast('haste', { targets: ['tw'] });
   const kb = place(20, 10);
@@ -552,7 +552,7 @@ test('Beacon of Hope: up to six (any number of) creatures within 30 ft get the e
   assert.ok(ch('zib').conditions.includes('concentrating'));
 });
 
-test('Beacon of Hope: healing is maximised; advantage on WIS saves and death saves', { todo: 'hopeful does nothing: healing is rolled normally, no advantage' }, () => {
+test('Beacon of Hope: healing is maximised; advantage on WIS saves and death saves', () => {
   const { cast, hp, q } = setup({ cls: 'Cleric 17', spells: ['Beacon of Hope', 'Mass Healing Word'] });
   cast('beacon of hope', { targets: ['tw'] });
   q.push(1);
@@ -598,7 +598,7 @@ test('Blink: self, a minute, no concentration', () => {
   assert.ok(!ch('zib').conditions.includes('concentrating'));
 });
 
-test('Blink: at the end of each turn a d20 of 11+ moves you to the Ethereal Plane', { todo: 'blinking has no effect (no roll, no untargetable state)' }, () => {
+test('Blink: at the end of each turn a d20 of 11+ moves you to the Ethereal Plane', () => {
   const { cast, place, fight, table, q, log } = setup({ spells: ['Blink'] });
   cast('blink');
   const kb = place(20, 10);
@@ -616,7 +616,7 @@ test('Fly: concentration, a willing creature; one more creature a slot level', (
   assert.equal(spellCount(SPELLS.fly, 3, 17), 1);
 });
 
-test('Fly: a flying speed of 60 ft', { todo: 'flying does not change the creature\'s movement (speedOf stays the walking speed)' }, () => {
+test('Fly: a flying speed of 60 ft', () => {
   const { cast, ch } = setup({ spells: ['Fly'] });
   cast('fly', { targets: ['tw'] });
   assert.equal(speedOf(ch('wen')), 60);
@@ -629,7 +629,7 @@ test('Gaseous Form: concentration, the creature becomes gaseous', () => {
   assert.ok(ch('zib').conditions.includes('concentrating'));
 });
 
-test('Gaseous Form: resistance to nonmagical damage, no attacks or spells, fly 10 ft', { todo: 'gaseous has no effect: the creature still attacks and takes full damage' }, () => {
+test('Gaseous Form: resistance to nonmagical damage, no attacks or spells, fly 10 ft', () => {
   const { cast, place, table, hp, q } = setup({ spells: ['Gaseous Form'] });
   cast('gaseous form', { targets: ['tw'] });
   const kb = place(1, 2);
@@ -645,7 +645,7 @@ test('Protection from Energy: a touched creature gets the ward, concentration', 
   assert.ok(ch('zib').conditions.includes('concentrating'));
 });
 
-test('Protection from Energy: resistance to the chosen type (fire)', { todo: 'energy ward gives no resistance; no damage type is chosen' }, () => {
+test('Protection from Energy: resistance to the chosen type (fire)', () => {
   const { cast, place, table, hp, q } = setup({ spells: ['Protection from Energy'] }, s => void (s.library.kob.sheet.attacks = [{ name: 'Firebrand', bonus: 4, damage: '1d4+2 fire' }]));
   cast('protection from energy', { targets: ['tw'] });
   const kb = place(1, 2);
@@ -723,10 +723,10 @@ test('Blinding Smite: bonus action; the next melee weapon hit adds 3d8 and the s
   table.act(DM, { type: 'use', char: 'zib', action: 'w:0', targets: [a.token] });
   assert.equal(hp(a.char), 21);
   assert.ok(!ch('zib').conditions.some(x => x.startsWith('mark:')));
-  assert.equal(ch('zib').effects?.length, 0);
+  assert.equal(ch('zib').effects?.length, 1); // the spell goes on (the target may be blinded)
 });
 
-test('Blinding Smite: the target makes a CON save or is blinded (repeat save each turn)', { todo: 'the smite never blinds: only the damage is added' }, () => {
+test('Blinding Smite: the target makes a CON save or is blinded (repeat save each turn)', () => {
   const { place, cast, q, table, ch } = setup({ spells: ['Blinding Smite'], attacks: [{ name: 'Longsword', bonus: 5, damage: '1d8+3 slashing' }] });
   const a = place(3, 1);
   cast('blinding smite');
@@ -735,7 +735,7 @@ test('Blinding Smite: the target makes a CON save or is blinded (repeat save eac
   assert.ok(ch(a.char).conditions.includes('blinded'));
 });
 
-test('Blinding Smite: only a melee weapon attack triggers it', { todo: 'a ranged weapon hit triggers the smite too (weaponOnly does not check melee)' }, () => {
+test('Blinding Smite: only a melee weapon attack triggers it', () => {
   const { place, cast, q, table, ch } = setup({ spells: ['Blinding Smite'], attacks: [{ name: 'Longbow', bonus: 5, damage: '1d8+3 piercing', range: '150/600' }] });
   const a = place(8, 1);
   cast('blinding smite');
@@ -744,18 +744,18 @@ test('Blinding Smite: only a melee weapon attack triggers it', { todo: 'a ranged
   assert.ok(ch('zib').conditions.some(x => x.startsWith('mark:blinding smite')));
 });
 
-test('Lightning Arrow: bonus action; the next weapon hit adds 4d8 and the spell ends', () => {
+test('Lightning Arrow: bonus action; the next ranged weapon hit deals 4d8 lightning instead and the spell ends', () => {
   const { place, cast, q, table, hp, ch, entry } = setup({ cls: 'Ranger 17', spells: ['Lightning Arrow'], attacks: [{ name: 'Longbow', bonus: 5, damage: '1d8+3 piercing', range: '150/600' }] });
   assert.equal(entry('lightning arrow')!.cost, 'bonus');
   const a = place(8, 1);
   cast('lightning arrow');
   q.push(15, 4, 4, 4, 4, 4);
   table.act(DM, { type: 'use', char: 'zib', action: 'w:0', targets: [a.token] });
-  assert.equal(hp(a.char), 17); // 4+3 + 16
+  assert.equal(hp(a.char), 24); // 16 lightning instead of the arrow's damage
   assert.equal(ch('zib').effects?.length, 0);
 });
 
-test('Lightning Arrow: 4d8 lightning instead of the weapon damage, half on a miss, 2d8 DEX save to creatures within 10 ft', { todo: 'the 4d8 is added to the weapon damage, a miss does nothing, no burst around the target, melee attacks trigger it too' }, () => {
+test('Lightning Arrow: 4d8 lightning instead of the weapon damage, half on a miss, 2d8 DEX save to creatures within 10 ft', () => {
   const { place, cast, q, table, hp } = setup({ cls: 'Ranger 17', spells: ['Lightning Arrow'], attacks: [{ name: 'Longbow', bonus: 5, damage: '1d8+3 piercing', range: '150/600' }] });
   const a = place(8, 1), b = place(9, 1);
   cast('lightning arrow');

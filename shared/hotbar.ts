@@ -167,12 +167,12 @@ export function actingChar(s: GameState, pid: Id | undefined): Character | undef
 
 /** Why the turn or the economy forbids this cost right now (in combat), else undefined. `weapon`: a weapon
  *  attack, which may still go when the Attack action has attacks left (Extra Attack, Economy.attacks). */
-export function turnBlock(s: GameState, c: Character, cost: HotbarEntry['cost'], weapon = false): string | undefined {
+export function turnBlock(s: GameState, c: Character, cost: HotbarEntry['cost'], weapon = false, haste = false): string | undefined {
   if (!s.combat) return;
   if (cost !== 'reaction' && turnInfo(s).charId !== c.id) return msg('err.notYourTurn'); // reactions come on any turn
   const e: Economy | undefined = s.combat.economy[c.id];
   if (!e) return;
-  if (cost === 'action' && !e.action && !(weapon && e.attacks)) return msg('err.actionUsed');
+  if (cost === 'action' && !e.action && !(weapon && e.attacks) && !(haste && e.hasteAction)) return msg('err.actionUsed');
   if (cost === 'bonus' && !e.bonus) return msg('err.bonusUsed');
   if (cost === 'reaction' && !e.reaction) return msg('err.reactionUsed');
 }
@@ -244,6 +244,7 @@ function spellEntry(c: Character, key: string, sp: SpellDef, s?: GameState): Hot
     const levels = max.map((m, i) => i + 1).filter(l => l >= sp.lvl && used(c, `slot${l}`) < max[l - 1]);
     if (levels.length > 1) e.upcast = levels;
   }
+  if (sp.picks && !again && !move) e.picks = sp.picks.map(id => ({ id, name: english(msg(`pick.${id}`)), nameMsg: msg(`pick.${id}`) })); // which type / form / condition
   const setup = sp.noFirst && !again; // Flame Blade, Aura of Vitality: the cast only sets it up
   switch (sp.kind) {
     case 'atk':
@@ -321,6 +322,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     out.push(e);
   }
   for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
+  if (c.effects?.some(e => e.spell === 'expeditious retreat')) out.push({ id: 'act:dash-bonus', name: 'Dash', nameMsg: msg('hb.dashBonus'), kind: 'action', cost: 'bonus', target: 'self', ...text(msg('hb.dashBonus.text')) });
   if (s && holdingSpell(s, c)) out.push({ id: 'act:escape', name: 'Escape', nameMsg: msg('hb.escape'), kind: 'action', cost: 'action', target: 'self', ...text(msg('hb.escape.text')) });
   // a door within 5 ft: open or close the nearest one (a free object interaction, server/rules/doors.ts)
   const sc = s?.scenes[s.activeScene], tok = sc && Object.values(sc.tokens).find(t => t.charId === c.id);
@@ -417,7 +419,7 @@ export function hotbarOf(s: GameState, charId: Id): Hotbar {
   if (c.conditions.includes('down')) return { ...base, entries: [], down: c.deathSaves || { ok: 0, fail: 0 } };
   const entries = buildEntries(c, s).map(e => {
     const key = e.kind === 'spell' ? entrySpell(e.id) : '';
-    const why = turnBlock(s, c, e.cost, e.kind === 'weapon') || (key ? spellBlock(s, c, key, e.cost) : undefined);
+    const why = turnBlock(s, c, e.cost, e.kind === 'weapon', e.kind === 'weapon' || ['act:dash', 'act:disengage', 'act:hide'].includes(e.id)) || (key ? spellBlock(s, c, key, e.cost) : undefined);
     return why && !e.disabled ? { ...e, ...block(why) } : e;
   });
   return { ...base, entries };

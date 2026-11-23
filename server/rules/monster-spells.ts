@@ -77,7 +77,7 @@ export function pickSpell(ctx: Ctx, c: Character, me: Token, foes: Token[], tac:
     const inReach = foes.filter(t => gap(s, me, t) <= range && boxesSee(sc, me, t));
     const condWorth = (t: Token) => {
       const x = charOf(t);
-      if (!sp.cond || !x || OUT.some(k => has(x, k)) || sp.cond.split(',').every(k => has(x, k) || immune(x, k))) return 0;
+      if (!sp.cond || sp.timed || !x || OUT.some(k => has(x, k)) || sp.cond.split(',').every(k => has(x, k) || immune(x, k))) return 0;
       return CONTROL * (round <= 2 || tac.boss ? 1 : 0.5) * (0.75 + (0.5 * threatOf(x)) / maxThreat);
     };
     // the most worth first (control on the dangerous, kills), then the nearest

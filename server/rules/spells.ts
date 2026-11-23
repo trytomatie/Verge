@@ -12,11 +12,14 @@ import { msg } from '../../shared/i18n/index.ts';
 import { answerOpportunity } from './opportunity.ts';
 import { giveAway } from '../sight.ts';
 import { zoneCast, zoneShift, zoneTurnEnd, zoneTurnStart } from './zones.ts';
+import { maxDice, typeOf } from './spell-conds.ts';
+import { boxesSee } from '../../shared/vision.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import {
   addCond, applyHit, attackRoll, bodies, checkRoll, dropConds, freeAt, ftPer, gap, pointFt, has, heal, hostile, inArea, isOut, name, rollEv,
-  rollMods, saveRoll, settle, signed, spellHooks, type Hit,
+  rollMods, saveRoll, settle, setDead, signed, spellHooks, stamp, walk, damage, adjFt, type Hit,
 } from './core.ts';
+import { scene } from '../table.ts';
 
 type Refusal = string;
 const isRefusal = (x: unknown): x is Refusal => typeof x === 'string';
@@ -51,7 +54,7 @@ export const activeOf = (c: Character, key: string) => c.effects?.find(e => e.sp
 export const concOf = (c: Character) => c.effects?.find(e => e.conc);
 
 /** Does another effect still put this condition on that creature? */
-export function condHeld(ctx: Ctx, charId: Id, cond: string, except: SpellEffect) {
+export function condHeld(ctx: Ctx, charId: Id, cond: string, except?: SpellEffect) {
   return Object.values(ctx.state.characters).some(x => x.effects?.some(e => e !== except && e.targets.includes(charId) && e.conds?.includes(cond)));
 }
 
@@ -63,6 +66,8 @@ export function endEffect(ctx: Ctx, caster: Character, e: SpellEffect, quiet = f
     const t = s.characters[id];
     if (!t) continue;
     for (const cond of e.conds || []) if (!condHeld(ctx, id, cond, e)) dropConds(t, x => x === cond);
+    if (e.spell === 'heroism') t.sheet.hp.temp = 0; // its temporary HP go with it
+    if (e.spell === 'haste' && !isOut(t) && s.combat && !t.conditions.includes('lethargic')) t.conditions.push('lethargic'); // a wave of lethargy
     if (e.hp) {
       t.sheet.hp.max = Math.max(1, t.sheet.hp.max - e.hp);
       t.sheet.hp.cur = Math.min(t.sheet.hp.cur, t.sheet.hp.max);
@@ -97,8 +102,10 @@ export function reapply(ctx: Ctx) {
 /** The start of a creature's turn: its effects count down (Shield ends here), Heroism tops up, zones act. */
 export function spellTurnStart(ctx: Ctx, c: Character) {
   const s = ctx.state;
-  for (const e of [...(c.effects || [])]) if (--e.left <= 0) endEffect(ctx, c, e);
+  for (const e of [...(c.effects || [])]) if (!e.until && --e.left <= 0) endEffect(ctx, c, e);
+  expireTimed(ctx, c.id, 'start');
   zoneTurnStart(ctx, c);
+  smiteTurnStart(ctx, c);
   if (isOut(c)) return;
   for (const x of Object.values(s.characters)) {
     for (const e of x.effects || []) if (e.spell === 'heroism' && e.targets.includes(c.id)) c.sheet.hp.temp = Math.max(c.sheet.hp.temp, statsOf(x).castMod);
@@ -109,11 +116,35 @@ export function spellTurnStart(ctx: Ctx, c: Character) {
 export function spellTurnEnd(ctx: Ctx, c: Character) {
   const s = ctx.state;
   zoneTurnEnd(ctx, c);
+  expireTimed(ctx, c.id, 'end');
+  // 1-round spells (Color Spray, Guiding Bolt, Blade Ward, True Strike) last until the end of the caster's next turn
+  for (const e of [...(c.effects || [])]) if (e.until === 'end' && e.set !== stamp(s)) endEffect(ctx, c, e);
   for (const x of Object.values(s.characters)) {
     for (const e of [...(x.effects || [])]) {
       if (!e.save || !e.targets.includes(c.id) || has(c, 'dead')) continue;
+      const sp0 = SPELLS[e.spell];
+      if (sp0?.unseen && seesIt(ctx, c, x)) continue; // Fear: only out of the caster's sight
       const sv = saveRoll(ctx, c, e.save.ab, e.conds, e.save.dc);
       const ok = sv >= e.save.dc;
+      if (sp0?.tally) {
+        // three successes end it, three failures make it last (Flesh to Stone: petrified, Contagion: the disease)
+        const n = ((e.tally ??= {})[c.id] ??= [0, 0]);
+        n[ok ? 0 : 1]++;
+        ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey(e.spell), sv, dc: e.save.dc, _ab: `ab.${e.save.ab}`, _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
+        if (n[1] >= 3) {
+          e.targets = e.targets.filter(id => id !== c.id);
+          for (const cond of e.conds || []) if (!condHeld(ctx, c.id, cond, e)) dropConds(c, y => y === cond);
+          addCond(c, sp0.tally, ctx);
+          ctx.log('act', msg('log.isCond', { name: name(c), _cond: `cond.${sp0.tally}` }));
+          if (!e.targets.length) endEffect(ctx, x, e);
+          continue;
+        }
+        if (n[0] < 3) continue;
+        e.targets = e.targets.filter(id => id !== c.id);
+        for (const cond of e.conds || []) if (!condHeld(ctx, c.id, cond, e)) dropConds(c, y => y === cond);
+        if (!e.targets.length) endEffect(ctx, x, e);
+        continue;
+      }
       ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey(e.spell), sv, dc: e.save.dc, _ab: `ab.${e.save.ab}`, _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
       if (!ok) {
         const sp = SPELLS[e.spell];
@@ -135,12 +166,24 @@ export function spellTurnEnd(ctx: Ctx, c: Character) {
 /** A fight ended: spells of a minute or less are over, the longer ones keep their conditions. */
 export function spellFightOver(ctx: Ctx) {
   for (const c of Object.values(ctx.state.characters)) for (const e of [...(c.effects || [])]) if (e.left <= 10) endEffect(ctx, c, e, true);
+  for (const c of Object.values(ctx.state.characters)) {
+    for (const tc of c.timed || []) if (!condHeld(ctx, c.id, tc.cond)) dropConds(c, y => y === tc.cond);
+    c.timed = undefined;
+  }
   for (const c of Object.values(ctx.state.characters)) c.ask = undefined;
   reapply(ctx);
 }
 
 /** A rest: a long one ends every spell of the resting casters, a short one (an hour) those up to an hour. */
 export function spellRested(ctx: Ctx, chars: Character[], kind: 'short' | 'long') {
+  for (const c of Object.values(ctx.state.characters)) if (has(c, 'dead')) (c.resources ??= {}).staleDead = 1; // more than a minute dead now
+  for (const c of chars) {
+    if (kind === 'long' && c.resources?.raised) c.resources.raised--;
+    if (c.resources?.harm) {
+      c.sheet.hp.max += c.resources.harm; // Harm's lower maximum lasts an hour
+      delete c.resources.harm;
+    }
+  }
   for (const c of chars) for (const e of [...(c.effects || [])]) if (kind === 'long' || e.left <= 600) endEffect(ctx, c, e, true);
   reapply(ctx);
 }
@@ -149,6 +192,7 @@ export function spellRested(ctx: Ctx, chars: Character[], kind: 'short' | 'long'
 
 /** Concentration: damage asks for a CON save (DC 10 or half the damage); 0 HP ends it. */
 spellHooks.damaged = (ctx, c, n) => {
+  if (n > 0) brokenByDamage(ctx, c, n);
   const e = concOf(c);
   if (!e || n <= 0) return;
   if (isOut(c) || INCAP.some(x => has(c, x))) return endConcentration(ctx, c, true);
@@ -179,18 +223,32 @@ spellHooks.cond = (ctx, c, cond) => {
 };
 
 /** Extra damage dice of the attacker's marks on a hit (Hex, Hunter's Mark, Divine Favor, smites). */
-spellHooks.marks = (ctx, att, targetTok, spell) => {
-  const out: { expr: string; names: string[] } = { expr: '', names: [] };
+spellHooks.marks = (ctx, att, targetTok, a) => {
+  const out: { expr: string; parts: { expr: string; type: string }[]; names: string[]; rider?: string; replace?: { expr: string; type: string } } = { expr: '', parts: [], names: [] };
   const spent: SpellEffect[] = [];
   for (const m of att.conditions.filter(x => x.startsWith('mark:'))) {
     const [, key, on] = m.split(':');
     const sp = SPELLS[key];
     if (!sp || (on !== '*' && on !== targetTok)) continue;
-    if (spell && (sp.weaponOnly || key !== 'hex')) continue; // only Hex adds to spell attacks
+    if (a.spell && (sp.weaponOnly || key !== 'hex')) continue; // only Hex adds to spell attacks
+    if ((sp.melee && !a.melee) || (sp.ranged && a.melee)) continue; // smites: melee; Hail of Thorns, Lightning Arrow: ranged
     const e = activeOf(att, key);
-    out.expr += `+${spellDice(sp, e?.slot ?? sp.lvl, 1, sp.dice || '1d4')}`;
+    const dice = spellDice(sp, e?.slot ?? sp.lvl, 1, sp.dice || '1d4');
+    if (!sp.dice) {
+      // Ensnaring Strike: no extra damage on the hit, only its rider
+    } else if (sp.onHit?.replace) out.replace = { expr: dice, type: sp.type || '' }; // Lightning Arrow: instead of the weapon's damage
+    else if (sp.onHit?.burst) {
+      // Hail of Thorns: no extra dice on the hit; its rider does it all
+    } else if (sp.type) out.parts.push({ expr: dice, type: sp.type }); // its own damage type (resisted apart)
+    else out.expr += `+${dice}`; // Hunter's Mark: the weapon's type
     out.names.push(key);
-    if (sp.once && e) spent.push(e);
+    if (sp.onHit) out.rider = key;
+    if (sp.once && e && !sp.onHit?.stays) spent.push(e);
+    else if (sp.once && e) {
+      // the smite is spent but the spell goes on (Searing burns, Blinding blinds): only the mark goes
+      dropConds(att, x => x === m);
+      e.self = e.self?.filter(x => x !== m);
+    }
   }
   for (const e of spent) endEffect(ctx, att, e);
   return out;
@@ -314,6 +372,7 @@ export function aimPoint(me: Token, a: { at?: [number, number]; dir?: string }):
 }
 
 export interface CastOpts {
+  pick?: string; // the option of a spell with `picks` (Chromatic Orb's type, Enlarge or Reduce): the bar sends it as `item`
   at?: [number, number];
   dir?: string;
   slot?: number; // the slot level to spend (upcasting); default: the lowest free one
@@ -353,7 +412,12 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
   const pre: CastingInfo = { ctx, c, me, key, sp: SPELLS[key], targets, slot: a.slot, meta: a.meta };
   const no = classHooks.casting(pre);
   if (no) return no;
-  const sp = a.fromItem?.noConc && pre.sp.conc ? { ...pre.sp, conc: false } : pre.sp; // Ring of Invisibility, potions: no concentration
+  const base = a.fromItem?.noConc && pre.sp.conc ? { ...pre.sp, conc: false } : pre.sp; // Ring of Invisibility, potions: no concentration
+  // no pick sent: the first option (Lesser Restoration: the first condition a target has)
+  const fits = (k: string) => base.pickAs !== 'cures' || targets.some(x => { const tc = charOfToken(s, x.id); return !!tc && has(tc, k); });
+  const pick = base.picks ? (a.pick && base.picks.includes(a.pick) ? a.pick : a.pick ? undefined : base.picks.find(fits) || base.picks[0]) : undefined;
+  if (base.picks && !pick) return refuse('err.badPick', { pick: String(a.pick), picks: base.picks.join(', ') });
+  const sp = pick ? picked(base, pick) : base;
   const active = activeOf(c, key);
   const again = !!(sp.again && active);
   const moveMark = sp.kind === 'mark' && !sp.self && markMovable(s, c, key);
@@ -386,6 +450,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
   }
   const alive = Object.values(s.characters).filter(x => !has(x, 'dead')).map(x => x.id);
   if (a.at || targets.some(t => t.id !== me.id)) giveAway(c, me); // casting at someone gives the caster's square away
+  reveal(ctx, c); // casting a spell ends Invisibility (not Greater Invisibility)
   const r = resolve(ctx, c, me, key, sp, slot, targets, a, again, moveMark);
   if (isRefusal(r)) return r;
   classHooks.cast({ ctx, c, key, slot, killed: alive.filter(id => s.characters[id] && has(s.characters[id], 'dead')) }); // Arcane Ward, Grim Harvest
@@ -408,6 +473,9 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
     if (sp.aura || sp.zone || sp.escape) e.dc = statsOf(c).spellDc;
     if (hold.on) e.on = hold.on;
     if (sp.zone) e.zone = { at: hold.at || [me.x, me.y], from: { x: me.x, y: me.y, size: me.size } };
+    if (pick) e.pick = pick;
+    if (sp.until) e.until = sp.until;
+    e.set = stamp(s);
     effectsOf(c).push(e);
     if (e.conc) addCond(c, 'concentrating');
     if (e.zone) zoneCast(ctx, c, e);
@@ -441,6 +509,9 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
     return bad ? refuse(sp.near ? 'err.tooFarFromFirst' : 'err.notInSphere', { name: nameOfTok(ctx, bad), ft: sp.near || sp.sphere || 0 }) : undefined;
   };
   const lineUp = up(sp, slot);
+  // Ice Storm, Flame Strike, Destructive Wave: the part of another type is rolled apart
+  const mainOf = (expr: string) => (sp.split ? expr.replace(`+${sp.split.dice}`, '') : expr);
+  const splitRoll = () => (sp.split ? { n: Math.max(0, rollEv(ctx, who, `${nm} ${sp.split.type}`, sp.split.dice).total), type: sp.split.type } : undefined);
   const conds = condsOf(sp);
   const none: Hold = { targets: [] };
 
@@ -451,6 +522,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         ctx.log('act', msg('log.spCasts', { _sp: spKey(key), ...lineUp }), { who });
         return { data: { ready: nm }, hold: none };
       }
+      if (again && sp.repeatDmg) return witchBolt(ctx, c, me, key, sp, nm);
       if (!targets.length) return refuse('err.pickTarget');
       if (targets.some(t => t.id === me.id)) return refuse('err.attackSelf');
       const ok = living(ctx, targets);
@@ -461,12 +533,18 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const rays = Array.from({ length: n }, (_, i) => targets[Math.min(i, targets.length - 1)]);
       const hits = rays.map(t => {
         const tc = charOfToken(s, t.id)!;
-        const h = attackRoll(ctx, c, me, tc, t, { name: nm, bonus: st.spellAtk, dmg: dmg || '0', type: sp.type || '', melee: (sp.range || 5) <= 5, spell: true });
-        if (!h.miss && !h.held && sp.cond) h.cond = sp.cond;
+        const h = attackRoll(ctx, c, me, tc, t, { name: nm, bonus: st.spellAtk, dmg: dmg || '0', type: sp.type || '', melee: sp.melee ?? (sp.range || 5) <= 5, spell: true });
+        if (!h.miss && !h.held && sp.cond) {
+          // Ray of Sickness: the hit also needs a failed save for its condition
+          const kept = !sp.rider || saveRoll(ctx, tc, sp.rider, sp.cond.split(','), st.spellDc) < st.spellDc;
+          if (kept) h.cond = sp.cond;
+          if (kept && sp.timed) h.timed = timedOf(sp, c.id, tc.id);
+        }
         return h;
       });
       settle(ctx, `${who}: ${nm} -> ${[...new Set(rays.map(t => nameOfTok(ctx, t)))].join(', ')}`, hits);
       const landed = hits.filter(h => !h.miss && !h.held);
+      if (sp.push) for (const h of landed) { const t = tokenOfChar(s, h.char); if (t) push(ctx, me, t, sp.push); } // Thorn Whip pulls
       if (sp.drain) {
         const back = Math.floor(landed.reduce((t, h) => t + h.damage, 0) / 2);
         if (back) heal(ctx, c, back, nm);
@@ -474,22 +552,26 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const data = rays.length === 1
         ? { target: nameOfTok(ctx, rays[0]), hit: !hits[0].miss, crit: !!hits[0].crit, damage: hits[0].damage }
         : { rays: hits.map((h, i) => ({ target: nameOfTok(ctx, rays[i]), hit: !h.miss, damage: h.damage })) };
-      return { data, hold: { targets: conds.length ? [...new Set(landed.map(h => h.char))] : [], on: rays[0].id } };
+      return { data, hold: { targets: conds.length && !sp.timed ? [...new Set(landed.filter(h => h.cond).map(h => h.char))] : [], on: rays[0].id } };
     }
     case 'save': {
       const list = unique();
       if (!list.length) return refuse('err.pickTarget');
       const far = inRange(list) || spread(list);
       if (far) return far;
-      const chars = living(ctx, list);
-      if (isRefusal(chars)) return chars;
+      const chars0 = living(ctx, list);
+      if (isRefusal(chars0)) return chars0;
+      // Animal Friendship, Dominate Beast: beasts only (Animal Friendship: INT 3 or less); others are unaffected
+      const chars = sp.beasts ? chars0.filter(x => /beast/.test(typeOf(s, x)) && (sp.beasts !== 'dull' || x.sheet.abilities.int < 4)) : chars0;
+      if (chars.length < chars0.length) ctx.log('act', msg('log.notBeast', { _sp: spKey(key), names: chars0.filter(x => !chars.includes(x)).map(name).join(', ') }), { who });
+      if (!chars.length) return { data: { saves: {} }, hold: none };
       let rolled = 0;
       if (dmg) {
         const wounded = sp.hurt && chars[0].sheet.hp.cur < chars[0].sheet.hp.max; // Toll the Dead
-        rolled = Math.max(0, rollEv(ctx, who, `${nm} damage`, wounded ? spellDice(sp, slot, st.castLevel, sp.hurt) : dmg).total);
+        rolled = Math.max(0, rollEv(ctx, who, `${nm} damage`, wounded ? spellDice(sp, slot, st.castLevel, sp.hurt) : mainOf(dmg)).total);
       }
       list.forEach(t => cast(t));
-      const r = saves(ctx, c, key, sp, chars, rolled, st.spellDc, slot);
+      const r = saves(ctx, c, key, sp, chars, rolled, st.spellDc, slot, splitRoll());
       return { data: r.data, hold: { targets: r.failed } };
     }
     case 'area': {
@@ -534,13 +616,13 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         settle(ctx, `${who}: ${nm}`, hits);
         return { data: { affected: names }, hold: { targets: hits.map(h => h.char) } };
       }
-      const rolled = dmg ? Math.max(0, rollEv(ctx, who, `${nm} damage`, dmg).total) : 0;
+      const rolled = dmg ? Math.max(0, rollEv(ctx, who, `${nm} damage`, mainOf(dmg)).total) : 0;
       if (!sp.save) {
         // no save (Cloud of Daggers, Hunger of Hadar): everyone inside takes it
         settle(ctx, `${who}: ${nm}`, inside.map(b => ({ char: b.c.id, damage: rolled, type: sp.type, cond: sp.cond, spell: true })));
         return { data: { affected: inside.map(b => name(b.c)), damage: rolled }, hold: { targets: conds.length ? inside.map(b => b.c.id) : [], at } };
       }
-      const r = saves(ctx, c, key, sp, inside.map(b => b.c), rolled, st.spellDc, slot);
+      const r = saves(ctx, c, key, sp, inside.map(b => b.c), rolled, st.spellDc, slot, splitRoll());
       return { data: r.data, hold: { targets: r.failed, at } };
     }
     case 'auto': {
@@ -553,8 +635,11 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const darts = Array.from({ length: n }, (_, i) => targets[Math.min(i, targets.length - 1)]);
       const each = rollEv(ctx, who, n > 1 ? `${nm} (each dart)` : nm, dmg).total;
       const per = new Map<Id, number>();
+      // Shield stops Magic Missile: creatures that can cast it do so at once (shortcut: a player isn't asked here)
+      for (const tc of new Set(darts.map(t => charOfToken(s, t.id)!))) if (key === 'magic missile' && !has(tc, 'shield') && !asks(ctx, tc) && canReact(ctx, tc, 'shield')) castReaction(ctx, tc, 'shield', []);
       for (const t of darts) {
         const tc = charOfToken(s, t.id)!;
+        if (key === 'magic missile' && has(tc, 'shield')) continue;
         per.set(tc.id, (per.get(tc.id) || 0) + each);
         cast(t);
       }
@@ -575,7 +660,11 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         const far = inRange([t]);
         if (far) return far;
         if (!has(tc, 'dead')) return refuse('err.notDead', { name: name(tc) });
+        if (tc.resources?.dust) return refuse('err.dust', { name: name(tc) }); // disintegrated
+        const late = !!tc.resources?.staleDead || (!!s.combat && s.combat.round - (tc.resources?.deadAt ?? s.combat.round) > 10);
+        if (key === 'revivify' && late) return refuse('err.tooLongDead', { name: name(tc) }); // Revivify: within a minute
         cast(t);
+        if (key === 'raise dead') (tc.resources ??= {}).raised = 4; // -4 to attacks, saves and checks, one less each long rest
         tc.sheet.hp.cur = 1;
         tc.deathSaves = undefined;
         dropConds(tc, x => x === 'dead' || x === 'down' || x === 'stable');
@@ -591,12 +680,15 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       if (dead) return refuse('err.isDead', { name: name(dead) });
       const bonus = sp.noMod ? 0 : st.castMod + (st.life ? 2 + slot : 0);
       const amount = Math.max(1, rollEv(ctx, who, `${nm} -> ${chars.map(x => name(x!)).join(', ')}`, `${dmg}${bonus ? signed(bonus) : ''}`).total);
+      const most = (chars as Character[]).some(x => has(x, 'hopeful')) ? Math.max(1, rollEv(ctx, who, `${nm} (Beacon of Hope)`, `${maxDice(dmg)}${bonus ? signed(bonus) : ''}`).total) : amount;
       list.forEach(t => cast(t));
       for (const x of chars as Character[]) {
-        heal(ctx, x, amount, nm);
+        if (sp.living && (/undead|construct/.test(typeOf(s, x)))) continue; // Prayer of Healing, Mass Heal: not undead or constructs
+        heal(ctx, x, has(x, 'hopeful') ? most : amount, nm); // Beacon of Hope: the most the dice can give
         for (const cond of sp.cures || []) {
           if (!has(x, cond)) continue;
           dropConds(x, y => y === cond);
+          release(ctx, x, cond);
           ctx.log('act', msg('log.spCured', { name: name(x), _cond: `cond.${cond}` }));
         }
       }
@@ -619,6 +711,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         for (const cond of sp.cures || []) {
           if (!has(x, cond)) continue;
           dropConds(x, y => y === cond);
+          release(ctx, x, cond);
           ctx.log('act', msg('log.spCured', { name: name(x), _cond: `cond.${cond}` }));
         }
         if (hp) {
@@ -677,11 +770,12 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
 }
 
 /** Saving throws against one damage roll: failed = full damage and the conditions, saved = half or none. */
-export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Character[], rolled: number, dc: number, slot = sp.lvl) {
+export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Character[], rolled: number, dc: number, slot = sp.lvl, split?: { n: number; type: string }) {
   const hits: Hit[] = [];
   const out: Record<string, string> = {};
   const failed: Id[] = []; // failed and caught by its condition
   const failedAll: Id[] = [];
+  const pushes: Id[] = []; // Thunderwave: pushed away on a failed save
   const spared = classHooks.spare({ ctx, c, key, slot, chars }); // Sculpt Spells: they succeed without a roll
   for (const x of chars) {
     if (!sp.save) {
@@ -702,14 +796,29 @@ export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: 
     const ok = sv >= dc;
     const dmg = classHooks.saveDamage({ ctx, c: x, ab: sp.save!, saved: ok, half: !!sp.half, rolled, amount: ok ? (sp.half ? Math.floor(rolled / 2) : 0) : rolled }); // Evasion
     const dealt = sp.noKill ? Math.min(dmg, Math.max(0, x.sheet.hp.cur + x.sheet.hp.temp - 1)) : dmg; // Harm leaves 1 HP
-    hits.push({ char: x.id, damage: dealt, type: sp.type, cond: !ok && sp.cond ? sp.cond : undefined, by: c.id });
+    hits.push({ char: x.id, damage: dealt, type: sp.type, cond: !ok && sp.cond ? sp.cond : undefined, by: c.id, ...(!ok && sp.cond && sp.timed ? { timed: timedOf(sp, c.id, x.id) } : {}), ...(split ? { parts: [{ damage: ok ? (sp.half ? Math.floor(split.n / 2) : 0) : split.n, type: split.type }] } : {}) });
+    if (!ok && sp.push) pushes.push(x.id);
     out[name(x)] = ok ? 'saved' : 'failed';
     if (!ok) failedAll.push(x.id);
-    if (!ok && sp.cond) failed.push(x.id);
+    if (!ok && sp.cond && !sp.timed) failed.push(x.id);
     ctx.log('roll', msg('log.spSave', { _sp: spKey(key), target: name(x), sv, dc, dmg: dealt, type: sp.type ? ' ' + sp.type : '', _ab: `ab.${sp.save}`, _res: ok ? 'frag.saved' : 'frag.failed', _dmg: dealt ? 'frag.saveDmg' : '' }), { who: name(c) });
   }
   for (const h of hits) h.spell = true; // spell damage, also at a turn start (Spirit Guardians): Aura of Warding
+  const before = new Map(chars.map(x => [x.id, x.sheet.hp.cur]));
   settle(ctx, `${name(c)}: ${title(key)}`, hits);
+  for (const x of chars) {
+    const lost = (before.get(x.id) || 0) - x.sheet.hp.cur;
+    if (sp.dust && x.sheet.hp.cur <= 0 && !has(x, 'dead') && lost > 0) {
+      setDead(ctx, x); // Disintegrate: dust, a PC too
+      (x.resources ??= {}).dust = 1;
+    }
+    if (sp.drainMax && lost > 0) {
+      x.sheet.hp.max = Math.max(1, x.sheet.hp.max - lost); // Harm: the maximum drops too, for an hour
+      (x.resources ??= {}).harm = (x.resources.harm || 0) + lost;
+    }
+  }
+  const from = tokenOfChar(ctx.state, c.id);
+  if (from && sp.push) for (const id of pushes) { const t = tokenOfChar(ctx.state, id); if (t && !has(ctx.state.characters[id], 'dead')) push(ctx, from, t, sp.push); }
   return { data: { saves: out, damage: rolled }, failed, failedAll };
 }
 
@@ -745,3 +854,240 @@ function dispel(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, sl
   return { data: { ended: ended.map(title) }, hold: { targets: [] } };
 }
 
+
+/* ------------------------------------------------- conditions over time */
+
+/** When a `timed` spell condition ends: the caster's next turn start/end, or the target's own. */
+function timedOf(sp: SpellDef, caster: Id, target: Id): NonNullable<Hit['timed']> {
+  const w = sp.timed!;
+  return w === 'start' || w === 'end' ? { end: w, of: caster } : { end: w === 'tstart' ? 'start' : 'end', of: target };
+}
+const NO_REACTION = ['shocked', 'staggered', 'slowed'];
+
+spellHooks.timed = (ctx, c, cond, t) => {
+  (c.timed ??= []).push({ cond, end: t.end, of: t.of, set: stamp(ctx.state) });
+};
+
+/** Timed conditions that end now (`id`'s turn starts or ends; not on the turn they came). */
+function expireTimed(ctx: Ctx, id: Id, when: 'start' | 'end') {
+  const now = stamp(ctx.state);
+  for (const c of Object.values(ctx.state.characters)) {
+    if (!c.timed?.length) continue;
+    const gone = c.timed.filter(t => t.of === id && t.end === when && t.set !== now);
+    if (!gone.length) continue;
+    c.timed = c.timed.filter(t => !gone.includes(t));
+    for (const t of gone) if (!c.timed.some(x => x.cond === t.cond) && !condHeld(ctx, c.id, t.cond)) dropConds(c, y => y === t.cond);
+    if (!c.timed.length) c.timed = undefined;
+  }
+}
+
+/** No reactions (Shocking Grasp, Arms of Hadar, Staggering Smite, Slow): the reaction goes at once. */
+const condHook = spellHooks.cond;
+spellHooks.cond = (ctx, c, cond) => {
+  condHook?.(ctx, c, cond);
+  const eco = ctx.state.combat?.economy[c.id];
+  if (eco && NO_REACTION.includes(cond)) eco.reaction = false;
+};
+
+/** Invisibility ends when the creature attacks or casts a spell, and stays ended (Greater Invisibility doesn't). */
+export function reveal(ctx: Ctx, c: Character) {
+  if (!has(c, 'invisible')) return;
+  for (const x of Object.values(ctx.state.characters)) {
+    for (const e of x.effects || []) {
+      if (e.spell === 'greater invisibility' || !e.conds?.includes('invisible') && !e.self?.includes('invisible')) continue;
+      if (e.targets.includes(c.id) && e.conds?.includes('invisible')) e.targets = e.targets.filter(id => id !== c.id);
+      if (x.id === c.id && e.self?.includes('invisible')) e.self = e.self.filter(k => k !== 'invisible'); // Mislead: the double lasts
+    }
+  }
+  if (!condHeld(ctx, c.id, 'invisible')) dropConds(c, k => k === 'invisible');
+}
+spellHooks.reveal = reveal;
+
+/** Before an attack roll: Sanctuary (the attacker saves WIS or loses the attack; the warded one attacking ends it)
+ *  and Mirror Image (a d20 sends the attack at a duplicate: AC 10 + DEX, destroyed on a hit). */
+spellHooks.block = (ctx, att, atok, tgt, ttok, a) => {
+  const s = ctx.state;
+  if (has(att, 'sanctuary') && hostile(att, tgt)) {
+    for (const x of Object.values(s.characters)) for (const e of [...(x.effects || [])]) if (e.spell === 'sanctuary' && e.targets.includes(att.id)) endEffect(ctx, x, e);
+  }
+  if (has(tgt, 'sanctuary') && hostile(att, tgt)) {
+    const x = Object.values(s.characters).find(y => y.effects?.some(e => e.spell === 'sanctuary' && e.targets.includes(tgt.id)));
+    const dc = x ? statsOf(x).spellDc : 13;
+    const sv = saveRoll(ctx, att, 'wis', undefined, dc);
+    ctx.log('roll', msg('log.repeatSave', { name: name(att), _sp: spKey('sanctuary'), sv, dc, _ab: 'ab.wis', _res: sv >= dc ? 'frag.saved' : 'frag.failed' }), { who: name(att) });
+    if (sv < dc) {
+      ctx.log('act', msg('log.attackLost', { name: name(att), target: name(tgt) }));
+      return true;
+    }
+  }
+  const left = 3 - (tgt.resources?.mirror || 0);
+  if (has(tgt, 'mirror image') && left > 0) {
+    const d = rollEv(ctx, name(tgt), 'Mirror Image', '1d20').total;
+    if (d >= (left === 3 ? 6 : left === 2 ? 8 : 11)) {
+      const ac = 10 + Math.floor((tgt.sheet.abilities.dex - 10) / 2);
+      const r = rollEv(ctx, name(att), `${a.name} -> duplicate`, `1d20${signed(a.bonus)}`).total;
+      if (r >= ac) {
+        (tgt.resources ??= {}).mirror = (tgt.resources.mirror || 0) + 1;
+        if (left === 1) for (const e of [...(tgt.effects || [])]) if (e.spell === 'mirror image') endEffect(ctx, tgt, e);
+      }
+      ctx.log('act', msg(r >= ac ? 'log.mirrorGone' : 'log.mirrorMiss', { name: name(tgt) }));
+      return true;
+    }
+  }
+  return false;
+};
+
+/** A condition cured by a spell (Lesser Restoration): the spell holding it lets the creature go. */
+function release(ctx: Ctx, c: Character, cond: string) {
+  for (const x of Object.values(ctx.state.characters)) {
+    for (const e of [...(x.effects || [])]) {
+      if (!e.targets.includes(c.id) || !e.conds?.includes(cond)) continue;
+      e.targets = e.targets.filter(id => id !== c.id);
+      for (const k of e.conds) if (!condHeld(ctx, c.id, k, e)) dropConds(c, y => y === k);
+      if (!e.targets.length) endEffect(ctx, x, e);
+    }
+  }
+}
+
+/** Does the caster see this creature (Fear: the repeat save only comes out of its sight)? */
+function seesIt(ctx: Ctx, c: Character, caster: Character) {
+  const a = tokenOfChar(ctx.state, caster.id), b = tokenOfChar(ctx.state, c.id);
+  return !!a && !!b && boxesSee(scene(ctx.state), a, b);
+}
+
+/** Damage breaks some spells: Hypnotic Pattern ends for that creature; Dominate Person, Tasha's Hideous Laughter
+ *  (with advantage) give a new save; Warding Bond hands the same damage to its caster. */
+function brokenByDamage(ctx: Ctx, c: Character, n: number) {
+  for (const x of Object.values(ctx.state.characters)) {
+    for (const e of [...(x.effects || [])]) {
+      const sp = SPELLS[e.spell];
+      if (!sp?.broken || !e.targets.includes(c.id)) continue;
+      let free = sp.broken === 'damage';
+      if (!free) {
+        const dc = e.save?.dc ?? statsOf(x).spellDc, ab = sp.save || 'wis';
+        const sv = sp.broken === 'adv' ? Math.max(saveRoll(ctx, c, ab, e.conds, dc), saveRoll(ctx, c, ab, e.conds, dc)) : saveRoll(ctx, c, ab, e.conds, dc);
+        free = sv >= dc;
+        ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey(e.spell), sv, dc, _ab: `ab.${ab}`, _res: free ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
+      }
+      if (!free) continue;
+      e.targets = e.targets.filter(id => id !== c.id);
+      for (const cond of e.conds || []) if (!condHeld(ctx, c.id, cond, e)) dropConds(c, y => y === cond);
+      if (!e.targets.length) endEffect(ctx, x, e);
+    }
+  }
+  // Warding Bond: the caster takes the same damage (not when it is the caster itself, nor beyond 60 ft)
+  const wb = has(c, 'warding bond') ? Object.values(ctx.state.characters).find(x => x.id !== c.id && x.effects?.some(e => e.spell === 'warding bond' && e.targets.includes(c.id))) : undefined;
+  const a = wb && tokenOfChar(ctx.state, wb.id), b = tokenOfChar(ctx.state, c.id);
+  if (wb && a && b && !isOut(wb) && gap(ctx.state, a, b) <= 60) {
+    ctx.log('act', msg('log.wardShare', { name: name(wb), n }));
+    damage(ctx, wb, n, { type: undefined });
+  }
+}
+
+/** A spell with a chosen option, for this cast: the damage type (Chromatic Orb), the condition (Enlarge/Reduce,
+ *  Eyebite, Blindness/Deafness) or what it cures (Lesser Restoration). */
+function picked(sp0: SpellDef, pick: string): SpellDef {
+  let sp = sp0;
+  if (sp.split?.type === 'pick') sp = { ...sp, split: { ...sp.split, type: pick } }; // Destructive Wave: radiant or necrotic
+  if (sp.pickAs === 'type') return { ...sp, type: pick };
+  if (sp.pickAs === 'cond') return { ...sp, cond: sp.pickCond?.[pick] ?? pick };
+  if (sp.pickAs === 'cures') return { ...sp, cures: [pick] };
+  return sp;
+}
+
+/** Pushes (or with negative feet pulls) a creature in a straight line, square by square until something is in the way. */
+export function push(ctx: Ctx, from: Token, t: Token, ft: number) {
+  const s = ctx.state, n = Math.round(Math.abs(ft) / ftPer(s));
+  const dx = t.x + t.size / 2 - (from.x + from.size / 2), dy = t.y + t.size / 2 - (from.y + from.size / 2), l = Math.hypot(dx, dy);
+  if (!l || !n) return;
+  const ux = (dx / l) * Math.sign(ft), uy = (dy / l) * Math.sign(ft);
+  let to: [number, number] = [t.x, t.y];
+  for (let i = 1; i <= n; i++) {
+    const q: [number, number] = [Math.round(t.x + ux * i), Math.round(t.y + uy * i)];
+    if (!freeAt(s, q[0], q[1], t.size, t.id)) break;
+    if (ft < 0 && gap(s, from, { x: q[0], y: q[1], size: t.size }) < adjFt(s)) break;
+    to = q;
+    if (ft < 0 && gap(s, from, { x: q[0], y: q[1], size: t.size }) <= adjFt(s)) break; // pulled up next to the caster
+  }
+  if (to[0] !== t.x || to[1] !== t.y) walk(ctx, t, to[0], to[1], false);
+}
+
+/** Witch Bolt's later turns: 1d12 lightning to the same creature, no attack roll (it ends beyond its range). */
+function witchBolt(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, nm: string): Resolved {
+  const e = activeOf(c, key)!;
+  const t = e.on ? tokenOf(ctx.state, e.on) : undefined;
+  const tc = t && charOfToken(ctx.state, t.id);
+  if (!t || !tc || isOut(tc) || gap(ctx.state, me, t) > (sp.range || 30)) {
+    endEffect(ctx, c, e);
+    return refuse('err.boltGone');
+  }
+  ctx.emit({ type: 'fx', fx: key, from: me.id, to: t.id });
+  const n = Math.max(0, rollEv(ctx, name(c), `${nm} damage`, sp.repeatDmg!).total);
+  settle(ctx, `${name(c)}: ${nm} -> ${name(tc)}`, [{ char: tc.id, damage: n, type: sp.type, by: c.id, spell: true }]);
+  return { data: { target: name(tc), damage: n }, hold: { targets: [] } };
+}
+
+/** A smite's rider once its hit is in: a save against a condition, a push, burning, banishment, a burst. */
+spellHooks.rider = (ctx, h) => {
+  const s = ctx.state, att = h.by ? s.characters[h.by] : undefined, tc = s.characters[h.char], sp = SPELLS[h.rider!.spell], o = sp?.onHit;
+  if (!att || !tc || !o) return;
+  const dc = statsOf(att).spellDc, key = h.rider!.spell, who = name(att);
+  const e = activeOf(att, key);
+  const ttok = tokenOfChar(s, tc.id), atok = tokenOfChar(s, att.id);
+  if (o.burst && ttok) {
+    // Hail of Thorns (the target and those within 5 ft), Lightning Arrow (those within 10 ft; the target got the bolt)
+    const n = Math.max(0, rollEv(ctx, who, `${title(key)} damage`, spellDice(sp, h.rider!.slot, 1, o.burst.dice)).total);
+    const near = bodies(s).filter(b => !has(b.c, 'dead') && gap(s, ttok, b.t) <= o.burst!.ft && (o.burst!.self || b.c.id !== tc.id) && b.c.id !== att.id).map(b => b.c);
+    saves(ctx, att, key, { ...sp, save: o.burst.save, half: true, dmg: o.burst.dice, type: o.burst.type, cond: undefined }, near, n, dc, h.rider!.slot);
+  }
+  if (isOut(tc)) return;
+  if (o.reveal) dropConds(tc, k => k === 'invisible'); // Branding Smite
+  if (o.banish && e && tc.sheet.hp.cur > o.banish) endEffect(ctx, att, e); // not banished: nothing left to hold
+  else if (o.banish && tc.sheet.hp.cur <= o.banish && addCond(tc, 'banished', ctx) && e) {
+    // Banishing Smite: 50 HP or fewer, gone while the spell lasts
+    e.targets = [...new Set([...e.targets, tc.id])];
+    e.conds = ['banished'];
+    ctx.log('act', msg('log.isCond', { name: name(tc), _cond: 'cond.banished' }));
+  }
+  let failed = !o.save;
+  if (o.save) {
+    const sv = saveRoll(ctx, tc, o.save, o.cond?.split(','), dc);
+    failed = sv < dc;
+    ctx.log('roll', msg('log.spSave', { _sp: spKey(key), target: name(tc), sv, dc, dmg: 0, type: '', _ab: `ab.${o.save}`, _res: failed ? 'frag.failed' : 'frag.saved', _dmg: '' }), { who });
+  }
+  if (!failed) return;
+  if (o.push && atok && ttok) push(ctx, atok, ttok, o.push);
+  if (o.prone) addCond(tc, 'prone', ctx);
+  if (o.cond) {
+    const conds = o.cond.split(',').filter(k => addCond(tc, k, ctx));
+    if (conds.length) ctx.log('act', msg('log.isCond', { name: name(tc), _cond: conds.map(k => `cond.${k}`).join(',') }));
+    if (o.timed) for (const k of conds) spellHooks.timed?.(ctx, tc, k, { end: 'end', of: tc.id });
+    else if (e) {
+      // the condition lasts with the spell (concentration): Wrathful, Blinding, Searing, Ensnaring
+      e.targets = [...new Set([...e.targets, tc.id])];
+      e.conds = o.cond.split(',');
+      if (o.repeat) e.save = { ab: o.repeat, dc };
+    }
+  }
+};
+
+/** Searing Smite, Ensnaring Strike: at the start of the held creature's turns, damage (Searing: a CON save ends it). */
+export function smiteTurnStart(ctx: Ctx, c: Character) {
+  for (const x of Object.values(ctx.state.characters)) {
+    for (const e of [...(x.effects || [])]) {
+      const sp = SPELLS[e.spell], burn = sp?.onHit?.burn;
+      if (!burn || !e.targets.includes(c.id) || isOut(c)) continue;
+      const dc = statsOf(x).spellDc;
+      if (sp.onHit!.burnSave) {
+        const sv = saveRoll(ctx, c, sp.onHit!.burnSave, e.conds, dc);
+        ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey(e.spell), sv, dc, _ab: `ab.${sp.onHit!.burnSave}`, _res: sv >= dc ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
+        if (sv >= dc) {
+          endEffect(ctx, x, e);
+          continue;
+        }
+      }
+      const n = Math.max(0, rollEv(ctx, name(x), `${title(e.spell)} damage`, spellDice(sp, e.slot, 1, burn)).total);
+      settle(ctx, `${name(x)}: ${title(e.spell)}`, [{ char: c.id, damage: n, type: sp.onHit!.burnType || sp.type, by: x.id, spell: true }]);
+    }
+  }
+}

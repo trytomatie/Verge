@@ -65,7 +65,7 @@ export function advance(ctx: Ctx) {
       ctx.log('sys', msg('log.round', { round: cb.round }));
     }
     const next = current(ctx);
-    if (next.tok && !(next.c && has(next.c, 'dead'))) break;
+    if (next.tok && !(next.c && (has(next.c, 'dead') || has(next.c, 'banished')))) break; // banished: no turns until it returns
   }
   startTurn(ctx);
   const n = current(ctx);
@@ -121,7 +121,8 @@ function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number, 
 }
 
 /** A weapon attack (players' bar and monsters alike): reach, range, long range, then the roll. */
-export function weaponAttack(ctx: Ctx, c: Character, me: Token, w: Attack, t: Token, opportunity = false): Result {
+export function weaponAttack(ctx: Ctx, c: Character, me: Token, w0: Attack, t: Token, opportunity = false): Result {
+  let w = w0;
   const tc = charOfToken(ctx.state, t.id);
   if (!tc) return refuse('err.notCreature');
   if (t.id === me.id) return refuse('err.attackSelf');
@@ -136,6 +137,11 @@ export function weaponAttack(ctx: Ctx, c: Character, me: Token, w: Attack, t: To
     longRange = dist > wi.range[0];
   }
   if (!boxesSee(scene(ctx.state), me, t)) return refuse('err.noSight', { name: name(tc) });
+  if (has(c, 'shillelagh') && /club|quarterstaff/i.test(w.name)) {
+    // Shillelagh: WIS for the attack and damage, a d8
+    const m = Math.floor((c.sheet.abilities.wis - 10) / 2);
+    w = { ...w, bonus: statsOf(c).prof + m, damage: `1d8${signed(m)} bludgeoning` };
+  }
   const { expr, type } = splitDmg(w.damage);
   const hit = attackRoll(ctx, c, me, tc, t, { name: w.name, bonus: w.bonus, dmg: expr, type, melee, finesse: wi.finesse, longRange, ...(opportunity ? { opportunity } : {}) });
   // stat block riders ("plus 1d6 necrotic"): their own roll and damage type on a hit, doubled dice on a crit
@@ -183,6 +189,10 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       ctx.log('act', msg('log.talksTo', { target: to }), { who });
       return { data: { talkTo: t.id, name: to } };
     }
+    case 'dash-bonus': // Expeditious Retreat
+      addCond(c, 'dashing');
+      ctx.log('act', msg('log.dash'), { who });
+      return { data: { done: 'dash' } };
     case 'dash':
     case 'dodge':
     case 'disengage':
@@ -258,6 +268,19 @@ const charOfActor = (ctx: Ctx, id?: Id) => {
   if (id) return ctx.state.characters[id];
   if (ctx.actor.role === 'player') return actingChar(ctx.state, ctx.actor.id); // with battle extras: the one whose turn it is
 };
+
+/** What Haste's extra action allows (PHB: one weapon attack, Dash, Disengage, Hide, Use an Object). */
+const hasteOk = (action: string) => action.startsWith('w:') || ['act:dash', 'act:disengage', 'act:hide'].includes(action);
+
+/** A target that can't be picked: a charmed creature's charmer (for anything hostile), a banished or ethereal one. */
+function targetBlock(s: Ctx['state'], c: Character, entry: HotbarEntry, tl: Token[]): Refusal | undefined {
+  for (const t of tl) {
+    const tc = charOfToken(s, t.id);
+    if (!tc || tc.id === c.id) continue;
+    if (has(tc, 'banished') || has(tc, 'ethereal')) return refuse('err.gone', { name: name(tc) });
+    if (!entry.ally && has(c, 'charmed') && tc.effects?.some(e => e.conds?.includes('charmed') && e.targets.includes(c.id))) return refuse('err.charmedBy', { name: name(tc) });
+  }
+}
 
 export const combatHandlers: Record<string, Handler> = {
   startCombat(ctx, a: { tokens?: Id[] }) {
@@ -410,7 +433,7 @@ export const combatHandlers: Record<string, Handler> = {
     }
     const player = ctx.actor.role === 'player';
     if (player) {
-      const why = turnBlock(s, c, entry.cost, entry.kind === 'weapon');
+      const why = turnBlock(s, c, entry.cost, entry.kind === 'weapon', hasteOk(a.action));
       if (why) return why;
       const stuck = ['asleep', 'paralyzed', 'stunned', 'incapacitated'].find(x => has(c, x));
       if (stuck) return refuse('err.stuck', { name: name(c), _cond: `cond.${stuck}` });
@@ -418,6 +441,8 @@ export const combatHandlers: Record<string, Handler> = {
     const targets = (a.targets || []).map(id => tokenOf(s, id));
     if (targets.some(t => !t)) return refuse('err.noToken');
     const tl = targets as Token[];
+    const no = targetBlock(s, c, entry, tl);
+    if (no) return no;
     const thrown = a.action === 'act:throw' ? pickThrowable(c, a.item) : undefined;
     if (a.action === 'act:throw' && !thrown) return refuse('err.noThrowable', { item: String(a.item ?? '') });
     const rangeFt = thrown ? thrown.longFt : entry.rangeFt;
@@ -436,13 +461,18 @@ export const combatHandlers: Record<string, Handler> = {
     if (kind === 'w') {
       if (!tl[0]) return refuse('err.pickTarget');
       r = weaponAttack(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]);
-    } else if (kind === 'spell') r = castSpell(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, ritual: a.ritual, meta: a.meta }); else if (thrown) r = throwIt(ctx, c, me, thrown, tl);
+    } else if (kind === 'spell') r = castSpell(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, ritual: a.ritual, meta: a.meta, pick: a.item }); else if (thrown) r = throwIt(ctx, c, me, thrown, tl);
     else if (kind === 'act') r = common(ctx, c, me, id, tl);
     else if (kind === 'item') r = useItem(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot });
     else r = feature(ctx, c, me, id, tl, { at: a.at, dir: a.dir, item: a.item });
     if (isRefusal(r)) return r;
     // Extra Attack: the Attack action's first weapon attack spends the action and leaves hooks.attacks - 1
     const eco = s.combat?.economy[c.id];
+    // Haste's extra action: one weapon attack, Dash, Disengage or Hide once the action is spent
+    if (eco && entry.cost === 'action' && !eco.action && eco.hasteAction && hasteOk(a.action) && !(kind === 'w' && eco.attacks)) {
+      eco.hasteAction = false;
+      return r;
+    }
     if (eco && kind === 'w' && entry.cost === 'action') {
       if (!eco.action && eco.attacks) {
         eco.attacks--;
@@ -503,7 +533,7 @@ export const combatHandlers: Record<string, Handler> = {
     for (const c of rested) {
       dropConds(c, isFightCond);
       if (a.kind === 'long') {
-        c.resources = Object.fromEntries(Object.entries(c.resources || {}).filter(([k]) => k.startsWith('chg:'))); // item charges come back by their dice (items.ts rest)
+        c.resources = Object.fromEntries(Object.entries(c.resources || {}).filter(([k]) => k.startsWith('chg:') || k === 'raised')); // item charges come back by their dice (items.ts rest); Raise Dead's penalty fades in spellRested
         Object.assign(c.sheet.hp, { cur: c.sheet.hp.max, temp: 0 });
         dropConds(c, x => x === 'down' || x === 'stable' || x === 'prone');
         c.deathSaves = undefined;

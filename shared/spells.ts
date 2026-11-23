@@ -181,6 +181,13 @@ export function speedOf(c: Character) {
   if (has('stopped')) return 0; // Sentinel: speed 0 for the rest of the turn
   if ((has('grappled') || has('restrained')) && !has('free moving')) return 0;
   const ft = cls ? CLASSES[cls].speed?.(c, c.sheet.speed) : undefined;
-  return Math.floor((ft ?? c.sheet.speed) / (has('halfspeed') ? 2 : 1)); // halfspeed: inside Spirit Guardians
+  // spells: Fly 60 ft, Gaseous Form 10 ft, Longstrider +10, Ray of Frost -10, Haste doubles, Slow and Spirit Guardians halve, Otto's dance stops it
+  if (has('dancing')) return 0;
+  let v = has('flying') ? Math.max(60, ft ?? c.sheet.speed) : has('gaseous') ? 10 : (ft ?? c.sheet.speed);
+  v += (has('longstrider') ? 10 : 0) - (has('chilled') ? 10 : 0);
+  if (has('hasted')) v *= 2;
+  if (has('slowed')) v /= 2;
+  if (has('halfspeed')) v /= 2; // inside Spirit Guardians
+  return Math.max(0, Math.floor(v));
 }
 

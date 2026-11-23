@@ -1,0 +1,190 @@
+// What spell conditions do to rolls: a hook module like a class's (server/rules/classes.ts all()), so attacks,
+// saves, checks, damage and immunities see them. The conditions come from the spell data (SpellDef.cond) and end
+// with their effect (server/rules/spells.ts). Kept here: compelled, mocked, staggered, dancing, true seeing, True
+// Strike, magic and elemental weapons, enlarged / reduced, enfeebled, cursed (Bestow Curse), Crusader's Mantle,
+// guidance and resistance, hasted / slowed, hopeful (Beacon of Hope), warding bond, enhanced (Enhance Ability),
+// gaseous, Raise Dead's -4, the resistances (Stoneskin, Protection from Poison / Energy, Fire Shield, Warding
+// Bond, Gaseous Form), damage back (Armor of Agathys, Fire Shield), Blink, immunities (Heroism, Freedom of
+// Movement, Calm Emotions) and the creature types some spells need.
+// shortcut: Protection from Evil and Good reads a creature's type from its library entry (no type = not one of
+// them); Bestow Curse's 'wasted turn' option and Enhance Ability's carrying are narrated.
+import type { Character, GameState, SpellEffect } from '../../shared/types.ts';
+import type { Ability } from '../../shared/types.ts';
+import { msg } from '../../shared/i18n/index.ts';
+import { tokenOfChar, type Ctx } from '../table.ts';
+import type { AttackedInfo, AttackInfo, DamageInfo, HitInfo, RollInfo } from './classes.ts';
+import { damage, dropConds, gap, has, hostile, isOut, name, rollEv } from './core.ts';
+
+/** The running effect of this spell that holds `c` (as a target, or on the caster itself), and its caster. */
+export function heldBy(s: GameState, c: Character, spell: string): { x: Character; e: SpellEffect } | undefined {
+  for (const x of Object.values(s.characters)) {
+    for (const e of x.effects || []) if (e.spell === spell && (e.targets.includes(c.id) || (x.id === c.id && !!e.self?.length))) return { x, e };
+  }
+}
+/** A creature's type from its library entry ("beast", "undead"...), else its race; '' when unknown. */
+export function typeOf(s: GameState, c: Character) {
+  return ((c.libraryId && s.library[c.libraryId]?.type) || (c.kind === 'pc' ? 'humanoid' : c.sheet.race || '')).toLowerCase();
+}
+const PROTECTED_FROM = /aberration|celestial|elemental|fey|fiend|undead/;
+/** The option picked when the spell was cast (Enlarge/Reduce, Enhance Ability, Bestow Curse...). */
+const pickOf = (s: GameState, c: Character, spell: string) => heldBy(s, c, spell)?.e.pick;
+/** Weapon bonus of Magic Weapon (+1, +2 at 4th, +3 at 6th) and Elemental Weapon (+1, +2 at 5th, +3 at 7th). */
+function weaponPlus(s: GameState, c: Character) {
+  const mw = has(c, 'magic weapon') ? heldBy(s, c, 'magic weapon')?.e.slot ?? 2 : 0;
+  const ew = has(c, 'elemental weapon') ? heldBy(s, c, 'elemental weapon')?.e.slot ?? 3 : 0;
+  return Math.max(mw ? (mw >= 6 ? 3 : mw >= 4 ? 2 : 1) : 0, ew ? (ew >= 7 ? 3 : ew >= 5 ? 2 : 1) : 0);
+}
+const raisedBy = (c: Character) => c.resources?.raised || 0; // Raise Dead: -4, one less each long rest
+
+export function attack(x: AttackInfo) {
+  const { ctx, att, tgt, a } = x, s = ctx.state;
+  if (has(att, 'compelled') && heldBy(s, att, 'compelled duel')?.x.id !== tgt.id) x.adv(-1, 'compelled');
+  if (has(att, 'mocked')) {
+    x.adv(-1, 'mocked'); // Vicious Mockery: the next attack only
+    dropConds(att, k => k === 'mocked');
+    if (att.timed) att.timed = att.timed.filter(t => t.cond !== 'mocked');
+  }
+  if (has(att, 'dancing') || has(att, 'staggered') || has(att, 'sickened')) x.adv(-1, 'hindered');
+  if (has(tgt, 'dancing')) x.adv(1, 'helpless target');
+  if (has(att, 'true seeing') && has(tgt, 'invisible')) x.adv(1, 'sees invisible'); // cancels the hidden target
+  const ts = att.effects?.find(e => e.spell === 'true strike' && e.targets.includes(tgt.id));
+  if (ts && s.combat && ts.set !== s.combat.round * 1000 + s.combat.turn) x.adv(1, 'true strike');
+  const cursed = heldBy(s, att, 'bestow curse');
+  if (cursed && cursed.e.pick === 'attacks' && cursed.x.id === tgt.id) x.adv(-1, 'cursed');
+  if (has(tgt, 'protected') && PROTECTED_FROM.test(typeOf(s, att))) x.adv(-1, 'protected');
+  if (!a.spell) {
+    const plus = weaponPlus(s, att);
+    if (plus) x.bonus += `+${plus}`;
+  }
+  if (raisedBy(att)) x.bonus += `-${raisedBy(att)}`;
+}
+
+export function hit(x: HitInfo) {
+  const { ctx, att, tgt, a } = x, s = ctx.state;
+  if (!a.spell) {
+    const plus = weaponPlus(s, att);
+    if (plus) x.extra(`+${plus}`, 'magic weapon');
+    if (has(att, 'elemental weapon')) {
+      const e = heldBy(s, att, 'elemental weapon')?.e;
+      const n = e && e.slot >= 7 ? 3 : e && e.slot >= 5 ? 2 : 1;
+      x.typed?.(`+${n}d4`, e?.pick || 'fire', 'elemental weapon');
+    }
+    if (has(att, 'enlarged')) x.extra('+1d4', 'enlarged');
+    if (has(att, 'reduced')) x.extra('-1d4', 'reduced');
+    // Crusader's Mantle: allies within 30 ft of the caster
+    const atok = tokenOfChar(s, att.id);
+    for (const p of Object.values(s.characters)) {
+      const pt = tokenOfChar(s, p.id);
+      if (!atok || !pt || hostile(p, att) || !p.effects?.some(e => e.spell === "crusader's mantle") || gap(s, pt, atok) > 30) continue;
+      x.typed?.('+1d4', 'radiant', "crusader's mantle");
+      break;
+    }
+  }
+  const cursed = heldBy(s, tgt, 'bestow curse');
+  if (cursed && cursed.e.pick === 'necrotic' && cursed.x.id === att.id) x.typed?.('+1d8', 'necrotic', 'bestow curse');
+}
+
+export function attacked(x: AttackedInfo) {
+  const { ctx, att, tgt, a } = x, s = ctx.state;
+  // True Strike: only the first attack against the target
+  const ts = att.effects?.find(e => e.spell === 'true strike' && e.targets.includes(tgt.id));
+  if (ts && s.combat && ts.set !== s.combat.round * 1000 + s.combat.turn) att.effects = att.effects!.filter(e => e !== ts);
+  // Ray of Enfeeblement: weapons that use Strength deal half damage (finesse and ranged weapons are left alone)
+  if (has(att, 'enfeebled') && !a.spell && a.melee && !a.finesse && x.hit) x.out.damage = Math.floor(x.out.damage / 2);
+  if (!x.hit || !a.melee || isOut(tgt)) return;
+  // damage back to a creature that hits in melee: Armor of Agathys (while its temporary HP last), Fire Shield
+  const ag = heldBy(s, tgt, 'armor of agathys');
+  if (ag && tgt.sheet.hp.temp > 0) {
+    const n = 5 * Math.max(1, ag.e.slot);
+    ctx.log('act', msg('log.hitsBack', { name: name(tgt), _sp: 'sp.armor of agathys' }));
+    damage(ctx, att, n, { type: 'cold', by: tgt.id, spell: true });
+  }
+  const fs = heldBy(s, tgt, 'fire shield');
+  if (fs && x.dist <= 5) {
+    const type = fs.e.pick === 'chill' ? 'cold' : 'fire';
+    const n = Math.max(0, rollEv(ctx, name(tgt), 'Fire Shield damage', '2d8').total);
+    ctx.log('act', msg('log.hitsBack', { name: name(tgt), _sp: 'sp.fire shield' }));
+    damage(ctx, att, n, { type, by: tgt.id, spell: true });
+  }
+}
+
+/** Saves and checks: +1d4 (Guidance, Resistance: then the spell ends), advantage and disadvantage from conditions. */
+export function roll(x: RollInfo) {
+  const { ctx, c, kind, ability } = x, s = ctx.state;
+  if (kind === 'init') return;
+  const once = (cond: string, spell: string) => {
+    if (!has(c, cond)) return;
+    x.bonus += '+1d4';
+    const h = heldBy(s, c, spell);
+    dropConds(c, k => k === cond);
+    if (h) h.e.targets = h.e.targets.filter(id => id !== c.id);
+  };
+  if (kind === 'check') once('guidance', 'guidance');
+  else once('resistance', 'resistance');
+  const ab = ability as Ability;
+  if (kind === 'save') {
+    if (ab === 'dex' && has(c, 'slowed')) x.bonus += '-2';
+    if (ab === 'dex' && has(c, 'hasted')) x.adv(1, 'hasted');
+    if (ab === 'dex' && has(c, 'dancing')) x.adv(-1, 'dancing');
+    if (ab === 'wis' && has(c, 'hopeful')) x.adv(1, 'hopeful');
+    if (has(c, 'warding bond')) x.bonus += '+1';
+    if (has(c, 'gaseous') && ['str', 'dex', 'con'].includes(ab)) x.adv(1, 'gaseous');
+  } else {
+    if (has(c, 'enhanced') && pickOf(s, c, 'enhance ability') === ab) x.adv(1, 'enhanced');
+    if (has(c, 'staggered') || has(c, 'sickened')) x.adv(-1, 'hindered');
+  }
+  if (ab === 'str' && has(c, 'enlarged')) x.adv(1, 'enlarged');
+  if (ab === 'str' && has(c, 'reduced')) x.adv(-1, 'reduced');
+  const cursed = heldBy(s, c, 'bestow curse');
+  if (cursed && cursed.e.pick === ab) x.adv(-1, 'cursed');
+  if (raisedBy(c)) x.bonus += `-${raisedBy(c)}`;
+}
+
+const PHYSICAL = /bludg|pierc|slash/;
+/** Spell resistances (once, and not on top of Rage's or Blade Ward's halving of the same blow). */
+export function damaged(x: DamageInfo): number {
+  const { ctx, c, amount, type = '' } = x, s = ctx.state;
+  if (!amount) return amount;
+  const resist =
+    (has(c, 'stoneskin') && PHYSICAL.test(type) && !x.spell) ||
+    (has(c, 'poison ward') && type === 'poison') ||
+    (has(c, 'energy ward') && type === (pickOf(s, c, 'protection from energy') || 'fire')) ||
+    (has(c, 'fire shield') && type === (pickOf(s, c, 'fire shield') === 'chill' ? 'fire' : 'cold')) ||
+    has(c, 'warding bond') ||
+    (has(c, 'gaseous') && !x.spell);
+  return resist && !(has(c, 'raging') && PHYSICAL.test(type)) ? Math.floor(amount / 2) : amount;
+}
+
+export function immune(c: Character, cond: string): boolean {
+  if (cond === 'frightened' && has(c, 'heroic')) return true; // Heroism
+  if ((cond === 'paralyzed' || cond === 'restrained') && has(c, 'free moving')) return true; // Freedom of Movement
+  if ((cond === 'charmed' || cond === 'frightened') && has(c, 'calmed')) return true; // Calm Emotions suppresses them
+  return false;
+}
+
+/** Blink: at the end of each of its turns a d20 of 11 or more takes it to the Ethereal Plane until its next turn. */
+export function turnEnd(ctx: Ctx, c: Character) {
+  if (!has(c, 'blinking') || isOut(c)) return;
+  const r = rollEv(ctx, name(c), 'Blink', '1d20').total;
+  if (r < 11) return;
+  if (!has(c, 'ethereal')) c.conditions.push('ethereal');
+  ctx.log('act', msg('log.blinks', { name: name(c) }));
+}
+export function turnStart(ctx: Ctx, c: Character) {
+  dropConds(c, k => k === 'ethereal');
+  const eco = ctx.state.combat?.economy[c.id];
+  if (!eco) return;
+  if (has(c, 'hasted')) eco.hasteAction = true; // one more (limited) action: one weapon attack, Dash, Disengage, Hide
+  if (has(c, 'lethargic')) {
+    // Haste ended: it can't move or take actions until after its next turn
+    Object.assign(eco, { action: false, bonus: false, moved: 1e4 });
+    dropConds(c, k => k === 'lethargic');
+    ctx.log('act', msg('log.lethargic', { name: name(c) }));
+  }
+  if (['shocked', 'staggered', 'slowed'].some(k => has(c, k))) eco.reaction = false;
+}
+
+/** Healing maximised by Beacon of Hope: the dice expression at its highest. */
+export function maxDice(expr: string) {
+  return expr.replace(/(\d*)d(\d+)/g, (_m, n, d) => String((Number(n) || 1) * Number(d)));
+}

@@ -63,6 +63,44 @@ export interface SpellDef {
   up?: { dmg?: string; count?: number; every?: number; hp?: number; temp?: number }; // per slot level above
   zone?: Zone; // the area stays on the map while the spell lasts (server/rules/zones.ts)
   escape?: 'str' | 'strdex'; // a creature it restrains escapes with its action: a STR (or STR/DEX) check against the DC
+  // --- timing and riders (server/rules/spells.ts)
+  until?: 'end'; // a 1-round spell lasts until the end of the caster's next turn (Color Spray, Guiding Bolt, Blade Ward)
+  timed?: 'start' | 'end' | 'tstart' | 'tend'; // its condition ends at the start/end of the caster's next turn (t: the target's)
+  rider?: Ability; // an attack's condition also needs a failed save of this ability (Ray of Sickness: CON)
+  melee?: boolean; // a melee spell attack whatever the range (Thorn Whip); marks: only melee weapon hits (smites)
+  ranged?: boolean; // marks: only ranged weapon hits (Hail of Thorns, Lightning Arrow)
+  push?: number; // ft a failed save or a hit pushes the creature away (negative: pulls it closer)
+  repeatDmg?: string; // `again` deals this automatically, no attack roll (Witch Bolt: 1d12)
+  onHit?: OnHit; // a mark's rider when its weapon hit lands (smites)
+  unseen?: boolean; // the repeat save only comes out of the caster's sight (Fear)
+  tally?: string; // repeat saves are counted: three successes end it, three failures bring this condition (Flesh to Stone)
+  beasts?: true | 'dull'; // only beasts are affected ('dull': with INT 3 or less, Animal Friendship)
+  living?: boolean; // heals neither undead nor constructs (Prayer of Healing)
+  broken?: 'damage' | 'save' | 'adv'; // damage ends it on that creature, or gives a new save (adv: with advantage)
+  split?: { dice: string; type: string }; // the part of `dmg` of another damage type, rolled and resisted apart (Ice Storm; 'pick' = the chosen one)
+  dust?: boolean; // a creature it drops to 0 HP is dead, a PC too (Disintegrate)
+  drainMax?: boolean; // the hit point maximum drops by the damage for an hour (Harm)
+  picks?: string[]; // options to choose when casting (the bar's "which one?" menu, sent as `item`); the first is the default
+  pickAs?: 'type' | 'cond' | 'cures'; // what the pick sets: the damage type, the condition (through pickCond), what it cures
+  pickCond?: Record<string, string>; // pick -> condition (Enlarge/Reduce: reduce -> reduced)
+}
+
+/** What a smite does once its weapon hit lands. */
+export interface OnHit {
+  save?: Ability; // the target saves against `cond`, `push`, `prone`
+  cond?: string;
+  push?: number;
+  prone?: boolean;
+  timed?: boolean; // the condition lasts until the end of the target's next turn (Staggering Smite)
+  repeat?: Ability; // a save at the end of each of its turns ends the condition (Blinding Smite)
+  stays?: boolean; // the spell goes on after the hit (concentration): the condition lasts with it
+  burn?: string; // damage at the start of each of the target's turns (Searing Smite, Ensnaring Strike)
+  burnSave?: Ability; // ... unless it saves, which ends the spell (Searing Smite: CON)
+  burnType?: string;
+  banish?: number; // a target left at this many HP or fewer is banished (Banishing Smite: 50)
+  reveal?: boolean; // an invisible target becomes visible (Branding Smite)
+  burst?: { ft: number; dice: string; save: Ability; type: string; self?: boolean }; // creatures near the target save (self: the target too)
+  replace?: boolean; // the mark's dice replace the weapon damage (Lightning Arrow)
 }
 
 /** A different effect of a zone at one moment (no `save` = it simply happens). */

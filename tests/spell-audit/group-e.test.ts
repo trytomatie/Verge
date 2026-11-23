@@ -141,8 +141,8 @@ test('data: mechanics of the damage, save and condition spells match the PHB', (
   assert.deepEqual(m('cloudkill'), { kind: 'area', dmg: '5d8', type: 'poison', save: 'con', half: true, cond: undefined, shape: 'circle', size: 20, origin: 'point', up: '1d8' });
   assert.deepEqual(m('insect plague'), { kind: 'area', dmg: '4d10', type: 'piercing', save: 'con', half: true, cond: undefined, shape: 'circle', size: 20, origin: 'point', up: '1d10' });
   assert.deepEqual(m('conjure volley'), { kind: 'area', dmg: '8d8', type: 'piercing', save: 'dex', half: true, cond: undefined, shape: 'circle', size: 40, origin: 'point', up: undefined });
-  assert.deepEqual(m('flame strike'), { kind: 'area', dmg: '8d6', type: 'fire', save: 'dex', half: true, cond: undefined, shape: 'circle', size: 10, origin: 'point', up: '1d6' });
-  assert.deepEqual(m('destructive wave'), { kind: 'area', dmg: '10d6', type: 'thunder', save: 'con', half: true, cond: 'prone', shape: 'circle', size: 30, origin: 'self', up: undefined });
+  assert.deepEqual(m('flame strike'), { kind: 'area', dmg: '4d6+4d6', type: 'fire', save: 'dex', half: true, cond: undefined, shape: 'circle', size: 10, origin: 'point', up: '1d6' });
+  assert.deepEqual(m('destructive wave'), { kind: 'area', dmg: '5d6+5d6', type: 'thunder', save: 'con', half: true, cond: 'prone', shape: 'circle', size: 30, origin: 'self', up: undefined });
   assert.equal(SPELLS['destructive wave'].foes, true); // "each creature you choose"
   assert.deepEqual([SPELLS["bigby's hand"].dmg, SPELLS["bigby's hand"].type, SPELLS["bigby's hand"].up?.dmg, SPELLS["bigby's hand"].again], ['4d8', 'force', '2d8', 'bonus']);
   assert.deepEqual([SPELLS['banishing smite'].dice, SPELLS['banishing smite'].type, SPELLS['banishing smite'].weaponOnly, SPELLS['banishing smite'].once], ['5d10', 'force', true, true]);
@@ -154,9 +154,10 @@ test('data: mechanics of the damage, save and condition spells match the PHB', (
   assert.equal(SPELLS.mislead.cond, 'invisible');
 });
 
-test('data: Flame Strike is 4d6 fire + 4d6 radiant, Destructive Wave 5d6 thunder + 5d6 radiant/necrotic', { todo: 'mixed damage counts as one type (8d6 fire, 10d6 thunder): resistances and immunities apply to all of it' }, () => {
-  assert.notEqual(SPELLS['flame strike'].type, 'fire');
-  assert.notEqual(SPELLS['destructive wave'].type, 'thunder');
+test('data: Flame Strike is 4d6 fire + 4d6 radiant, Destructive Wave 5d6 thunder + 5d6 radiant/necrotic (the caster picks)', () => {
+  assert.deepEqual(SPELLS['flame strike'].split, { dice: '4d6', type: 'radiant' });
+  assert.deepEqual(SPELLS['destructive wave'].split, { dice: '5d6', type: 'pick' });
+  assert.deepEqual(SPELLS['destructive wave'].picks, ['radiant', 'necrotic']);
 });
 
 /* ------------------------------------------------------------- narrated */
@@ -353,7 +354,8 @@ test('Flame Strike: 10-ft radius within 60 ft, DEX save, 8d6, half on a save, +1
   assert.equal(slot(5), 1);
   assert.equal(cast('flame strike', { at: [16, 1] }).errorKey, 'err.tooFarFor'); // 70 ft
   cast('flame strike', { at: [10, 1], slot: 6 });
-  assert.equal(exprs(/Flame Strike damage/).at(-1), '9d6');
+  assert.equal(exprs(/Flame Strike damage/).at(-1), '5d6'); // the fire half; the radiant 4d6 is rolled apart
+  assert.equal(exprs(/Flame Strike radiant/).at(-1), '4d6');
 });
 
 test('Destructive Wave: 30 ft around the caster, only foes, CON save, 10d6, prone on a fail, half and no prone on a save', () => {
@@ -418,7 +420,7 @@ test('Dominate Person: WIS save or charmed for the concentration; ends when conc
   assert.ok(!ch(a.char).conditions.includes('charmed'));
 });
 
-test('Dominate Person: each time the target takes damage it saves again', { todo: 'dominate person: no new WIS save on damage, no advantage while fighting, no longer duration when upcast (6th 10 min, 7th 1 h, 8th 8 h)' }, () => {
+test('Dominate Person: each time the target takes damage it saves again', () => {
   const { place, cast, q, ch, table } = setup();
   const a = place(3, 1);
   q.push(1);
@@ -457,7 +459,7 @@ test('Contagion: a melee spell attack; on a hit the target is poisoned (no damag
   assert.ok(!ch(b.char).conditions.includes('poisoned'));
 });
 
-test('Contagion: CON saves at each turn end, three successes cure it, three failures give the disease', { todo: 'contagion: no repeat CON saves; the target stays poisoned for 7 days and never gets (or recovers from) a disease' }, () => {
+test('Contagion: CON saves at each turn end, three successes cure it, three failures give the disease', () => {
   const { place, cast, q, ch, fight, toTurn, table } = setup();
   const a = place(3, 1);
   q.push(15);
@@ -482,7 +484,7 @@ test('Mislead: the caster turns invisible (concentration); attacking ends the in
   assert.ok(!ch('zib').conditions.includes('invisible'));
 });
 
-test('Mislead: casting a spell ends the invisibility too', { todo: 'mislead: casting a non-attack spell (e.g. Cone of Cold) keeps the caster invisible; only attack rolls drop it' }, () => {
+test('Mislead: casting a spell ends the invisibility too', () => {
   const { place, cast, ch } = setup();
   place(6, 1);
   cast('mislead', {});
@@ -490,7 +492,7 @@ test('Mislead: casting a spell ends the invisibility too', { todo: 'mislead: cas
   assert.ok(!ch('zib').conditions.includes('invisible'));
 });
 
-test('Mislead: invisibility dropped by an attack stays gone after the fight', { todo: 'mislead: the effect keeps cond "invisible", so reapply() after the fight (or a rest) turns the caster invisible again' }, () => {
+test('Mislead: invisibility dropped by an attack stays gone after the fight', () => {
   const { place, cast, q, ch, table, fight } = setup();
   const k = place(3, 1);
   cast('mislead', {});
@@ -599,7 +601,7 @@ test('Banishing Smite: a spell attack does not trigger it', () => {
   assert.equal(hp(k.char), 96);
 });
 
-test('Banishing Smite: a hit leaving the target at 50 HP or fewer banishes it', { todo: 'banishing smite: the banishment (50 HP or fewer: gone until the concentration ends) is missing' }, () => {
+test('Banishing Smite: a hit leaving the target at 50 HP or fewer banishes it', () => {
   const { place, cast, q, ch, table } = setup(s => (s.library.kob.sheet.hp = { cur: 60, max: 60, temp: 0 }));
   const k = place(3, 1);
   cast('banishing smite', {});

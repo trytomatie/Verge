@@ -32,7 +32,11 @@ export const spellHooks: {
   cond?: (ctx: Ctx, c: Character, cond: string) => void; // incapacitated: concentration ends
   hurt?: (ctx: Ctx, c: Character, by: Id) => void; // Hellish Rebuke
   hit?: (ctx: Ctx, att: Character, tgt: Character, total: number, ac: number) => 'miss' | 'ask' | undefined; // Shield
-  marks?: (ctx: Ctx, att: Character, targetTok: Id, spell: boolean) => { expr: string; names: string[] }; // Hex, smites
+  marks?: (ctx: Ctx, att: Character, targetTok: Id, a: AttackSpec) => { expr: string; parts: { expr: string; type: string }[]; names: string[]; rider?: string; replace?: { expr: string; type: string } }; // Hex, smites
+  reveal?: (ctx: Ctx, c: Character) => void; // attacking ends Invisibility (server/rules/spells.ts)
+  block?: (ctx: Ctx, att: Character, atok: Token, tgt: Character, ttok: Token, a: AttackSpec) => boolean; // the attack is lost (Sanctuary, Mirror Image)
+  rider?: (ctx: Ctx, h: Hit) => void; // a smite's rider after its hit landed (server/rules/spells.ts)
+  timed?: (ctx: Ctx, c: Character, cond: string, t: NonNullable<Hit['timed']>) => void; // a condition for a short while
   zero?: (ctx: Ctx, c: Character) => boolean; // damage would drop it to 0 HP: true = it stays at 1 (Death Ward)
   moved?: (ctx: Ctx, t: Token, path: Sq[]) => void; // a token walked or was pushed along this path (zones: server/rules/zones.ts)
 } = {};
@@ -114,19 +118,20 @@ export function bark(ctx: Ctx, c: Character, kind: string) {
 export function setDead(ctx: Ctx, c: Character) {
   dropConds(c, x => x === 'down' || x === 'stable');
   addCond(c, 'dead');
+  (c.resources ??= {}).deadAt = ctx.state.combat?.round ?? 0; // Revivify: within a minute
   ctx.log('act', msg('log.dies', { name: name(c) }));
 }
 
 /** Damage after resistances and temp HP; at 0 HP a PC fails death saves instead (two on a crit). */
 export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boolean; type?: string; by?: Id; spell?: boolean } = {}) {
-  if (has(c, 'dead')) return;
+  if (has(c, 'dead') || has(c, 'banished')) return; // banished: off this plane
   const hp = c.sheet.hp;
   const tok = tokenOfChar(ctx.state, c.id);
   let n = Math.max(0, Math.round(amount));
   n = Math.max(0, Math.round(hooks.damaged({ ctx, c, amount: n, type: o.type, crit: o.crit, spell: o.spell }))); // class resistances (Rage)
   if (!adeptIgnores(o.by ? ctx.state.characters[o.by] : undefined, o.type)) n = resisted(c.sheet, n, o.type); // a stat block's immunities, resistances, vulnerabilities (Elemental Adept ignores its element's resistance)
   // Blade Ward; resistances don't stack, so not on top of Rage's
-  if (has(c, 'blade ward') && !has(c, 'raging') && (!o.type || /bludg|pierc|slash/.test(o.type))) n = Math.floor(n / 2);
+  if (has(c, 'blade ward') && !has(c, 'raging') && !o.spell && (!o.type || /bludg|pierc|slash/.test(o.type))) n = Math.floor(n / 2); // weapon attacks only
   const type = o.type ? ` ${o.type}` : ''; // shortcut: damage types stay English in every language, translate when it bothers anyone
   if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: n, crit: o.crit || undefined });
   if (c.kind === 'pc' && hp.cur <= 0) {
@@ -161,6 +166,7 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
 
 export function heal(ctx: Ctx, c: Character, amount: number, why: string) {
   if (c.conditions.includes('dead')) return; // healing does not raise the dead (Revivify does)
+  if (c.conditions.includes('unhealing')) return void ctx.log('act', msg('log.noHeal', { name: name(c) })); // Chill Touch
   const hp = c.sheet.hp;
   const n = Math.max(0, Math.min(hp.max - hp.cur, Math.round(amount)));
   hp.cur += n;
@@ -182,6 +188,9 @@ export interface Hit {
   held?: boolean; // waits for a reaction (Shield): not applied now
   by?: Id; // the attacker (for Hellish Rebuke)
   spell?: boolean; // damage from a spell, also a lasting effect's tick or a hit held for a reaction (Aura of Warding)
+  parts?: { damage: number; type?: string }[]; // more damage of its own type (Hex necrotic, a smite's radiant), resisted apart
+  timed?: { end: 'start' | 'end'; of: Id }; // its condition ends at the start or end of that creature's next turn
+  rider?: { spell: string; by: Id; slot: number }; // a smite's rider (save, push...) once the hit is in
 }
 
 export function applyHit(ctx: Ctx, h: Hit, override?: number) {
@@ -195,12 +204,15 @@ export function applyHit(ctx: Ctx, h: Hit, override?: number) {
   }
   const dmg = override ?? h.damage;
   if (dmg > 0) damage(ctx, c, dmg, h);
+  if (override === undefined) for (const p of h.parts || []) if (p.damage > 0) damage(ctx, c, p.damage, { ...h, type: p.type }); // Hex, smites: their own type
   if (h.cond && !has(c, 'dead')) {
     const conds = h.cond.split(',').filter(x => addCond(c, x, ctx));
     if (conds.length) ctx.log('act', msg('log.isCond', { name: name(c), _cond: conds.map(x => `cond.${x}`).join(',') }));
     for (const x of conds) spellHooks.cond?.(ctx, c, x);
+    if (h.timed) for (const x of conds) spellHooks.timed?.(ctx, c, x, h.timed);
   }
-  if (dmg > 0 && h.by) spellHooks.hurt?.(ctx, c, h.by);
+  if (h.rider) spellHooks.rider?.(ctx, h);
+  if ((dmg > 0 || h.parts?.some(p => p.damage > 0)) && h.by) spellHooks.hurt?.(ctx, c, h.by);
 }
 
 export function settle(ctx: Ctx, title: string, hits: Hit[]) {
@@ -285,12 +297,15 @@ export function allyNextTo(s: GameState, att: Character, tgt: Character, ttok: T
  *  add advantage, to-hit, crit range and damage (Rage, Sneak Attack); spell marks add their dice. */
 export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character, ttok: Token, a: AttackSpec): Hit {
   const s = ctx.state;
+  if (spellHooks.block?.(ctx, att, atok, tgt, ttok, a)) return { char: tgt.id, damage: 0, miss: true, by: att.id };
   const base = advantage(s, att, atok, tgt, ttok, a);
   const { why, helpless, dist } = base;
   const x: AttackInfo = { ctx, att, atok, tgt, ttok, a, dist, helpless, adv: (d, w) => base.add(d, w), bonus: '', critOn: 20, ...(a.opportunity ? { opportunity: true } : {}) };
   hooks.attack(x);
   const adv = Math.sign(base.n);
-  dropConds(att, x => x === 'helped' || x === 'hidden' || x === 'invisible');
+  dropConds(att, x => x === 'helped' || x === 'hidden');
+  if (spellHooks.reveal) spellHooks.reveal(ctx, att);
+  else dropConds(att, x => x === 'invisible');
   dropConds(tgt, x => x === 'guided'); // Guiding Bolt: only the next attack
   const luck = (has(att, 'blessed') ? '+1d4' : '') + (has(att, 'baned') ? '-1d4' : '');
   giveAway(att, atok); // players learn where it is (and see the swing) even when it stands in the dark
@@ -310,21 +325,35 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   if (a.spell) ctx.emit({ type: 'fx', fx: a.name.toLowerCase(), from: atok.id, to: ttok.id });
   let expr = a.dmg;
   const extras: string[] = [];
-  const hx: HitInfo = { ...x, advantage: adv, crit, reroll: 0, extra: (e, label) => void ((expr += e), extras.push(label)) };
+  const typed: { expr: string; type: string }[] = [];
+  const hx: HitInfo = { ...x, advantage: adv, crit, reroll: 0, extra: (e, label) => void ((expr += e), extras.push(label)), typed: (e, type, label) => void (type === a.type ? (expr += e) : typed.push({ expr: e.replace(/^\+/, ''), type }), extras.push(label)) };
+  let rider: string | undefined;
+  let outType = a.type;
   if (hit) {
     hooks.hit(hx);
-    const marks = spellHooks.marks?.(ctx, att, ttok.id, !!a.spell);
-    if (marks?.expr) (expr += marks.expr), extras.push(...marks.names);
+    const marks = spellHooks.marks?.(ctx, att, ttok.id, a);
+    if (marks) {
+      expr += marks.expr;
+      typed.push(...marks.parts.filter(p => p.type !== a.type));
+      for (const p of marks.parts.filter(p => p.type === a.type)) expr += `+${p.expr}`;
+      extras.push(...marks.names);
+      rider = marks.rider;
+      if (marks.replace) (expr = marks.replace.expr), (outType = marks.replace.type); // Lightning Arrow
+    }
   }
   const total = hit ? Math.max(0, rollEv(ctx, name(att), `${a.name} damage`, expr, { crit, reroll: hx.reroll }).total) : 0;
+  // extra dice of another damage type: rolled apart (doubled on a crit), resisted apart
+  const parts = typed.map(p => ({ damage: Math.max(0, rollEv(ctx, name(att), `${a.name} ${p.type}`, p.expr, { crit }).total), type: p.type }));
   // one line of translatable pieces ("_" params name keys, see shared/i18n); a PC's AC is public, a monster's is not
   ctx.log('roll', msg('log.attack', {
-    atk: a.name, target: name(tgt), total: r.total, ac, dmg: total, type: a.type ? ' ' + a.type : '',
+    atk: a.name, target: name(tgt), total: r.total, ac, dmg: total + parts.reduce((n, p) => n + p.damage, 0), type: a.type ? ' ' + a.type : '',
     _adv: adv ? (adv > 0 ? 'frag.adv' : 'frag.dis') : '', _why: why.map(w => `why.${w}`).join(','),
     _ac: tgt.kind === 'pc' ? 'frag.vsAc' : '', _res: crit ? 'frag.crit' : hit ? 'frag.hit' : 'frag.miss', _dmg: hit ? 'frag.for' : '',
     _extra: extras.length ? 'frag.extras' : '', _extras: extras.map(x => `extra.${x}`).join(','),
   }), { who: name(att) });
-  const out: Hit = { char: tgt.id, damage: total, crit: crit || undefined, miss: !hit || undefined, type: a.type || undefined, by: att.id, spell: a.spell || undefined };
+  const out: Hit = { char: tgt.id, damage: total, crit: crit || undefined, miss: !hit || undefined, type: outType || undefined, by: att.id, spell: a.spell || undefined };
+  if (parts.length) out.parts = parts;
+  if (rider) out.rider = { spell: rider, by: att.id, slot: att.effects?.find(e => e.spell === rider)?.slot ?? 1 };
   if (react === 'ask' && tgt.ask) {
     tgt.ask.hit = { ...out };
     out.held = true;

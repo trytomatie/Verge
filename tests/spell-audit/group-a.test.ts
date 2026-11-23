@@ -183,11 +183,11 @@ test('group a data: damage dice, type, save, half, area, targets and upcasting m
   assert.deepEqual(bad, []);
 });
 
-test('Longstrider: data has no upcast (+1 creature per slot above 1st)', { todo: 'longstrider: up.count missing (narrated, but the bar never offers higher slots)' }, () => {
+test('Longstrider: data has no upcast (+1 creature per slot above 1st)', () => {
   assert.deepEqual(SPELLS.longstrider.up, { count: 1 });
 });
 
-test('Ensnaring Strike: data has no upcast (+1d6 per slot above 1st)', { todo: 'ensnaring strike: narrated util, no up.dmg' }, () => {
+test('Ensnaring Strike: data has no upcast (+1d6 per slot above 1st)', () => {
   assert.ok(SPELLS['ensnaring strike'].up);
 });
 
@@ -234,7 +234,7 @@ test('group a: the bar costs follow the casting time; 1-minute and longer casts 
 });
 
 test('narrated cantrips: cast cleanly and log their text; Dancing Lights and Friends hold concentration', () => {
-  const list = ['dancing lights', 'druidcraft', 'friends', 'light', 'mage hand', 'mending', 'message', 'minor illusion', 'prestidigitation', 'thaumaturgy', 'shillelagh', 'true strike'];
+  const list = ['dancing lights', 'druidcraft', 'friends', 'light', 'mage hand', 'mending', 'message', 'minor illusion', 'prestidigitation', 'thaumaturgy'];
   for (const k of list) {
     const { cast, log, ch } = setup({ spells: [k] });
     const r = cast(k);
@@ -271,7 +271,7 @@ test('Blade Ward: weapon damage (piercing) is halved while it lasts', () => {
   assert.equal(ch('zib').sheet.hp.cur, 18);
 });
 
-test('Blade Ward: spell damage of a weapon type is not halved (only weapon attacks)', { todo: 'blade ward: halves every bludgeoning/piercing/slashing damage, spells (Thorn Whip) and untyped damage too' }, () => {
+test('Blade Ward: spell damage of a weapon type is not halved (only weapon attacks)', () => {
   const { cast, ch, q, use } = setup({ spells: ['Blade Ward'] }, s => Object.assign(s.characters.wen.sheet, { cls: 'Druid 1', abilities: { ...s.characters.wen.sheet.abilities, wis: 16 }, spells: ['Thorn Whip'] }));
   cast('blade ward');
   q.push(15, 4);
@@ -287,7 +287,7 @@ test('Chill Touch: ranged spell attack, 1d8 necrotic', () => {
   assert.equal(ch(k.char).sheet.hp.cur, 15);
 });
 
-test('Chill Touch: the target cannot regain hit points until the start of your next turn', { todo: 'chill touch: no healing block (nor disadvantage for undead attacking the caster)' }, () => {
+test('Chill Touch: the target cannot regain hit points until the start of your next turn', () => {
   const { place, cast, ch, q, use } = setup({ spells: ['Chill Touch'] }, s => Object.assign(s.characters.wen.sheet, { cls: 'Cleric 1', abilities: { ...s.characters.wen.sheet.abilities, wis: 16 }, spells: ['Cure Wounds'] }));
   const k = place(5, 1);
   q.push(15, 5);
@@ -367,7 +367,7 @@ test('Sacred Flame: DEX save or 1d8 radiant, nothing on a save', () => {
   assert.equal(ch(k.char).sheet.hp.cur, 15);
 });
 
-test('Shillelagh: the club or quarterstaff uses WIS to hit and a d8 for damage', { todo: 'shillelagh: narrated only, the weapon attack is unchanged' }, () => {
+test('Shillelagh: the club or quarterstaff uses WIS to hit and a d8 for damage', () => {
   const { place, cast, use, q, rolls } = setup({ cls: 'Druid 1', spells: ['Shillelagh'], attacks: [{ name: 'Quarterstaff', bonus: 2, damage: '1d6 bludgeoning' }] });
   const k = place(3, 1);
   cast('shillelagh');
@@ -414,7 +414,7 @@ test('Thorn Whip: 1d6 piercing on a hit', () => {
   assert.equal(ch(k.char).sheet.hp.cur, 16);
 });
 
-test('Thorn Whip: a melee spell attack (no disadvantage next to an enemy)', { todo: 'thorn whip: treated as a ranged attack (range 30 > 5), so an adjacent enemy gives disadvantage' }, () => {
+test('Thorn Whip: a melee spell attack (no disadvantage next to an enemy)', () => {
   const { place, cast, q, advOf } = setup({ cls: 'Druid 1', spells: ['Thorn Whip'] });
   const k = place(3, 1);
   q.push(15, 15, 4);
@@ -422,7 +422,7 @@ test('Thorn Whip: a melee spell attack (no disadvantage next to an enemy)', { to
   assert.equal(advOf('Thorn Whip'), '');
 });
 
-test('Thorn Whip: a hit pulls the creature up to 10 ft closer', { todo: 'thorn whip: no pull' }, () => {
+test('Thorn Whip: a hit pulls the creature up to 10 ft closer', () => {
   const { place, cast, q, table } = setup({ cls: 'Druid 1', spells: ['Thorn Whip'] });
   const k = place(6, 1);
   q.push(15, 4);
@@ -430,7 +430,7 @@ test('Thorn Whip: a hit pulls the creature up to 10 ft closer', { todo: 'thorn w
   assert.equal(table.state.scenes.s1.tokens[k.token].x, 4);
 });
 
-test('True Strike: advantage on the first attack against the target on your next turn', { todo: 'true strike: narrated only (and a 1-round effect ends at the start of your next turn anyway)' }, () => {
+test('True Strike: advantage on the first attack against the target on your next turn', () => {
   const { place, cast, q, use, advOf, fight, nextUntil } = setup({ spells: ['True Strike'] });
   const k = place(3, 1);
   fight(1, 19, 1);
@@ -493,7 +493,7 @@ test('Guidance: the target holds the spell under concentration', () => {
   assert.ok(ch('wen').conditions.includes('guidance') && ch('zib').conditions.includes('concentrating'));
 });
 
-test('Guidance: +1d4 to one ability check, then the spell ends', { todo: 'guidance: the condition does nothing to checks' }, () => {
+test('Guidance: +1d4 to one ability check, then the spell ends', () => {
   const { cast, use, rolls, place } = setup({ cls: 'Cleric 1', spells: ['Guidance'] });
   place(8, 6);
   cast('guidance', { targets: ['tw'] });
@@ -501,7 +501,7 @@ test('Guidance: +1d4 to one ability check, then the spell ends', { todo: 'guidan
   assert.match(rolls(/Stealth/)[0].expr, /\+1d4/);
 });
 
-test('Resistance: +1d4 to one saving throw, then the spell ends', { todo: 'resistance: the condition does nothing to saves' }, () => {
+test('Resistance: +1d4 to one saving throw, then the spell ends', () => {
   const { cast, place, q, rolls, use } = setup({ cls: 'Cleric 1', spells: ['Resistance'] }, s => Object.assign(s.library.kob.sheet, { spells: ['Sacred Flame'], cls: 'Cleric 1' }));
   const k = place(5, 1);
   cast('resistance', { targets: ['tw'] });
@@ -521,7 +521,7 @@ test('Armor of Agathys: 5 temp HP, 10 with a 2nd-level slot', () => {
   assert.equal(b.ch('zib').sheet.hp.temp, 10);
 });
 
-test('Armor of Agathys: a creature hitting you in melee takes 5 cold damage', { todo: 'armor of agathys: no cold damage back' }, () => {
+test('Armor of Agathys: a creature hitting you in melee takes 5 cold damage', () => {
   const { place, cast, ch, q, use } = setup({ cls: 'Warlock 1', spells: ['Armor of Agathys'] });
   const k = place(3, 1);
   cast('armor of agathys');
@@ -538,7 +538,7 @@ test('Arms of Hadar: everyone within 10 ft (allies too) saves STR, 2d6 necrotic,
   assert.deepEqual([ch('wen').sheet.hp.cur, ch(a.char).sheet.hp.cur, ch(b.char).sheet.hp.cur, ch(c.char).sheet.hp.cur], [4, 17, 14, 20]);
 });
 
-test('Arms of Hadar: a failed save also costs the creature its reaction', { todo: 'arms of hadar: no reaction loss' }, () => {
+test('Arms of Hadar: a failed save also costs the creature its reaction', () => {
   const { place, cast, q, fight, table } = setup({ cls: 'Warlock 1', spells: ['Arms of Hadar'] });
   const a = place(3, 1);
   fight(1, 19, 1);
@@ -627,7 +627,6 @@ test('Chromatic Orb: 3d8, 4d8 with a 2nd-level slot', () => {
   assert.equal(rolls(/Chromatic Orb damage/)[0].expr, '4d8');
 });
 
-test.todo('chromatic orb: always fire; the caster should choose acid, cold, fire, lightning, poison or thunder');
 
 test('Color Spray: 6d10 HP of creatures in the cone are blinded, weakest first', () => {
   const { place, cast, ch, q, table } = setup({ spells: ['Color Spray'] });
@@ -669,7 +668,7 @@ test('Compelled Duel: a bonus action, WIS save or compelled, concentration', () 
   assert.ok(ch(k.char).conditions.includes('compelled') && ch('zib').conditions.includes('concentrating'));
 });
 
-test('Compelled Duel: disadvantage on attacks against anyone but the caster', { todo: 'compelled duel: the condition does nothing' }, () => {
+test('Compelled Duel: disadvantage on attacks against anyone but the caster', () => {
   const { place, cast, q, use, advOf } = setup({ cls: 'Paladin 2', level: 2, spells: ['Compelled Duel'] });
   const k = place(1, 2);
   q.push(2);
@@ -709,11 +708,12 @@ test('Divine Favor: +1d4 on weapon hits while it lasts, not just the first', () 
   use('zib', 'w:0', { targets: [k.token] });
   assert.equal(ch(k.char).sheet.hp.cur, 11);
   use('zib', 'w:0', { targets: [k.token] });
-  assert.equal(rolls(/Longsword damage/).at(-1)!.expr, '1d8+3+1d4');
+  assert.equal(rolls(/Longsword damage/).at(-1)!.expr, '1d8+3');
+  assert.equal(rolls(/Longsword radiant/).at(-1)!.expr, '1d4'); // its own type, rolled apart
   assert.equal(ch(k.char).sheet.hp.cur, 2);
 });
 
-test('mark dice keep their own damage type (Divine Favor radiant against a slashing-resistant target)', { todo: 'marks/smites: the extra dice take the weapon\'s damage type (resistances apply to the whole sum)' }, () => {
+test('mark dice keep their own damage type (Divine Favor radiant against a slashing-resistant target)', () => {
   const { place, cast, ch, q, use } = setup({ cls: 'Paladin 2', level: 2, spells: ['Divine Favor'], attacks: [{ name: 'Longsword', bonus: 5, damage: '1d8+3 slashing' }] }, s => (s.library.kob.sheet.resist = ['slashing']));
   const k = place(3, 1);
   cast('divine favor');
@@ -722,7 +722,6 @@ test('mark dice keep their own damage type (Divine Favor radiant against a slash
   assert.equal(ch(k.char).sheet.hp.cur, 15);
 });
 
-test.todo('ensnaring strike: narrated only; the next weapon hit should force a STR save or restrain, 1d6 piercing each turn');
 
 test('Entangle: a 20 ft square, STR save or restrained; escaping takes its action (STR check), no end-of-turn save', () => {
   const { place, cast, ch, q, fight, nextUntil, table } = setup({ cls: 'Druid 1', spells: ['Entangle'] });
@@ -748,7 +747,7 @@ test('Expeditious Retreat: a bonus action and concentration', () => {
   assert.ok(ch('zib').conditions.includes('concentrating'));
 });
 
-test('Expeditious Retreat: lets the caster Dash as a bonus action', { todo: 'expeditious retreat: narrated, no bonus-action Dash' }, () => {
+test('Expeditious Retreat: lets the caster Dash as a bonus action', () => {
   const { cast, table } = setup({ spells: ['Expeditious Retreat'] });
   cast('expeditious retreat');
   assert.ok(hotbarOf(table.state, 'zib').entries.some(e => /dash/i.test(e.id) && e.cost === 'bonus'));
@@ -830,7 +829,7 @@ test('Hail of Thorns: the next weapon hit adds 1d10 and the spell ends', () => {
   assert.equal(ch('zib').effects?.length, 0);
 });
 
-test('Hail of Thorns: the target and creatures within 5 ft of it save DEX against 1d10 piercing, half on a save', { todo: 'hail of thorns: added to the hit like a smite: no save, no 5 ft burst, and not limited to ranged weapons' }, () => {
+test('Hail of Thorns: the target and creatures within 5 ft of it save DEX against 1d10 piercing, half on a save', () => {
   const { place, cast, ch, q, use } = setup({ cls: 'Ranger 2', level: 2, spells: ['Hail of Thorns'], attacks: [{ name: 'Longbow', bonus: 5, damage: '1d8+3 piercing' }] });
   const k = place(6, 1), k2 = place(6, 2);
   cast('hail of thorns');
@@ -869,7 +868,7 @@ test('Heroism: temp HP equal to the modifier at the start of each of the target\
   assert.equal(ch('wen').sheet.hp.temp, 3);
 });
 
-test('Heroism: the target is immune to being frightened', { todo: 'heroism: no frightened immunity' }, () => {
+test('Heroism: the target is immune to being frightened', () => {
   const { cast, ch, q, use } = setup({ cls: 'Wizard 7', level: 7, spells: ['Phantasmal Killer'] }, s => Object.assign(s.characters.wen.sheet, { cls: 'Bard 1', abilities: { ...s.characters.wen.sheet.abilities, cha: 16 }, spells: ['Heroism'] }));
   use('wen', 'spell:heroism', { targets: ['tw'] });
   q.push(2);
@@ -877,7 +876,7 @@ test('Heroism: the target is immune to being frightened', { todo: 'heroism: no f
   assert.ok(!ch('wen').conditions.includes('frightened'));
 });
 
-test('Heroism: the temp HP go when the spell ends', { todo: 'heroism: leftover temp HP stay after the spell ends' }, () => {
+test('Heroism: the temp HP go when the spell ends', () => {
   const { cast, ch, fight, nextUntil, place, table } = setup({ cls: 'Bard 1', spells: ['Heroism'] });
   place(8, 6);
   fight(1, 19, 1);
@@ -894,7 +893,8 @@ test('Hex: a bonus action; +1d6 on every hit of the caster (spell attacks too)',
   cast('hex', { targets: [k.token] });
   q.push(15, 5, 3);
   cast('eldritch blast', { targets: [k.token] });
-  assert.equal(rolls(/Eldritch Blast damage/)[0].expr, '1d10+1d6');
+  assert.equal(rolls(/Eldritch Blast damage/)[0].expr, '1d10');
+  assert.equal(rolls(/Eldritch Blast necrotic/)[0].expr, '1d6'); // its own type, rolled apart
   assert.equal(ch(k.char).sheet.hp.cur, 12);
 });
 
@@ -933,7 +933,7 @@ test('Inflict Wounds: a melee spell attack, 3d10 necrotic, 4d10 with a 2nd-level
   assert.equal(rolls(/Inflict Wounds damage/).at(-1)!.expr, '4d10');
 });
 
-test('Longstrider: +10 ft speed for an hour', { todo: 'longstrider: narrated, speed unchanged' }, () => {
+test('Longstrider: +10 ft speed for an hour', () => {
   const { cast, ch } = setup({ spells: ['Longstrider'] });
   cast('longstrider', { targets: ['tw'] });
   assert.equal(speedOf(ch('wen')), 35);
@@ -966,7 +966,7 @@ test('Protection from Evil and Good: the target holds the spell', () => {
   assert.ok(ch('wen').conditions.includes('protected'));
 });
 
-test.todo('protection from evil and good: no effect; aberrations, celestials, elementals, fey, fiends and undead should attack the target at disadvantage, and it can\'t be charmed, frightened or possessed by them');
+test.todo('protection from evil and good: no immunity to being charmed, frightened or possessed by those creature types');
 
 test('Ray of Sickness: 2d8 poison on a hit', () => {
   const { place, cast, ch, q } = setup({ spells: ['Ray of Sickness'] });
@@ -976,7 +976,7 @@ test('Ray of Sickness: 2d8 poison on a hit', () => {
   assert.equal(ch(k.char).sheet.hp.cur, 12);
 });
 
-test('Ray of Sickness: poisoned only on a failed CON save', { todo: 'ray of sickness: a hit poisons with no CON save' }, () => {
+test('Ray of Sickness: poisoned only on a failed CON save', () => {
   const { place, cast, ch, q } = setup({ spells: ['Ray of Sickness'] });
   const k = place(5, 1);
   q.push(15, 4, 4, 19);
@@ -1004,7 +1004,7 @@ test('Sanctuary: a bonus action warding an ally', () => {
   assert.ok(ch('wen').conditions.includes('sanctuary'));
 });
 
-test('Sanctuary: an attacker must make a WIS save or pick another target', { todo: 'sanctuary: the condition does nothing (no save, not ended by the warded creature attacking)' }, () => {
+test('Sanctuary: an attacker must make a WIS save or pick another target', () => {
   const { place, cast, ch, q, use } = setup({ cls: 'Cleric 1', spells: ['Sanctuary'] });
   const k = place(1, 2);
   cast('sanctuary', { targets: ['tw'] });
@@ -1023,7 +1023,7 @@ test('Searing Smite: the next weapon hit adds 1d6 fire, then the smite is spent'
   assert.ok(!ch('zib').conditions.some(x => x.startsWith('mark:')));
 });
 
-test('Searing Smite: the target burns (CON save at the start of its turns, 1d6 fire on a fail)', { todo: 'searing smite: no burning; concentration ends with the first hit' }, () => {
+test('Searing Smite: the target burns (CON save at the start of its turns, 1d6 fire on a fail)', () => {
   const { place, cast, ch, q, use } = setup({ cls: 'Paladin 2', level: 2, spells: ['Searing Smite'], attacks: [{ name: 'Longsword', bonus: 5, damage: '1d8+3 slashing' }] });
   const k = place(3, 1);
   cast('searing smite');
@@ -1032,7 +1032,7 @@ test('Searing Smite: the target burns (CON save at the start of its turns, 1d6 f
   assert.ok(ch('zib').conditions.includes('concentrating'));
 });
 
-test('smites need a melee weapon hit (Searing/Thunderous/Wrathful), not a ranged one', { todo: 'smites trigger on ranged weapon hits too (weaponOnly does not check melee)' }, () => {
+test('smites need a melee weapon hit (Searing/Thunderous/Wrathful), not a ranged one', () => {
   const { place, cast, q, use, rolls } = setup({ cls: 'Paladin 2', level: 2, spells: ['Searing Smite'], attacks: [{ name: 'Longbow', bonus: 5, damage: '1d8+3 piercing' }] });
   const k = place(6, 1);
   cast('searing smite');
@@ -1051,7 +1051,7 @@ test('Shield: +5 AC as a reaction when a hit would miss with it', () => {
   assert.equal(acOf(ch('zib')), 18);
 });
 
-test('Shield: also blocks Magic Missile', { todo: 'shield: not offered against Magic Missile' }, () => {
+test('Shield: also blocks Magic Missile', () => {
   const { ch, q, use } = setup({ spells: ['Shield'] }, s => Object.assign(s.characters.wen.sheet, { cls: 'Wizard 1', abilities: { ...s.characters.wen.sheet.abilities, int: 16 }, spells: ['Magic Missile'] }));
   q.push(3);
   use('wen', 'spell:magic missile', { targets: ['tz'] });
@@ -1092,7 +1092,7 @@ test("Tasha's Hideous Laughter: WIS save or prone and incapacitated; saves again
   assert.ok(!ch('zib').conditions.includes('concentrating'));
 });
 
-test.todo("tasha's hideous laughter: damage should give a new save (with advantage); creatures with INT 4 or less are unaffected");
+test.todo("tasha's hideous laughter: creatures with INT 4 or less are still affected");
 
 test('Thunderous Smite: the next weapon hit adds 2d6 thunder', () => {
   const { place, cast, ch, q, use } = setup({ cls: 'Paladin 2', level: 2, spells: ['Thunderous Smite'], attacks: [{ name: 'Longsword', bonus: 5, damage: '1d8+3 slashing' }] });
@@ -1103,7 +1103,7 @@ test('Thunderous Smite: the next weapon hit adds 2d6 thunder', () => {
   assert.equal(ch(k.char).sheet.hp.cur, 7);
 });
 
-test('Thunderous Smite: STR save or pushed 10 ft and knocked prone', { todo: 'thunderous smite: no push, no prone' }, () => {
+test('Thunderous Smite: STR save or pushed 10 ft and knocked prone', () => {
   const { place, cast, ch, q, use } = setup({ cls: 'Paladin 2', level: 2, spells: ['Thunderous Smite'], attacks: [{ name: 'Longsword', bonus: 5, damage: '1d8+3 slashing' }] });
   const k = place(3, 1);
   cast('thunderous smite');
@@ -1120,7 +1120,7 @@ test('Thunderwave: a 15 ft cube from the caster, CON save, 2d8 thunder, half on 
   assert.deepEqual([ch(a.char).sheet.hp.cur, ch(b.char).sheet.hp.cur], [12, 16]);
 });
 
-test('Thunderwave: a failed save pushes the creature 10 ft away', { todo: 'thunderwave: no push' }, () => {
+test('Thunderwave: a failed save pushes the creature 10 ft away', () => {
   const { place, cast, q, table } = setup({ spells: ['Thunderwave'] });
   const a = place(3, 1);
   q.push(4, 4, 2);
@@ -1139,7 +1139,7 @@ test('Witch Bolt: a ranged spell attack for 1d12 lightning; while it lasts the b
   assert.ok(ch('zib').conditions.includes('concentrating'));
 });
 
-test('Witch Bolt: the repeat deals 1d12 automatically (no attack roll), not the upcast dice', { todo: 'witch bolt: the repeat rolls a new attack and uses the upcast dice' }, () => {
+test('Witch Bolt: the repeat deals 1d12 automatically (no attack roll), not the upcast dice', () => {
   const { place, cast, q, rolls } = setup({ cls: 'Wizard 3', level: 3, spells: ['Witch Bolt'] });
   const k = place(5, 1);
   q.push(15, 6, 6);
@@ -1159,7 +1159,7 @@ test('Wrathful Smite: the next weapon hit adds 1d6 psychic', () => {
   assert.equal(ch(k.char).sheet.hp.cur, 10);
 });
 
-test('Wrathful Smite: WIS save or frightened of the caster while the spell lasts', { todo: 'wrathful smite: no frightened' }, () => {
+test('Wrathful Smite: WIS save or frightened of the caster while the spell lasts', () => {
   const { place, cast, ch, q, use } = setup({ cls: 'Paladin 2', level: 2, spells: ['Wrathful Smite'], attacks: [{ name: 'Longsword', bonus: 5, damage: '1d8+3 slashing' }] });
   const k = place(3, 1);
   cast('wrathful smite');
@@ -1168,15 +1168,15 @@ test('Wrathful Smite: WIS save or frightened of the caster while the spell lasts
   assert.ok(ch(k.char).conditions.includes('frightened'));
 });
 
-test('Animal Friendship: WIS save or charmed for 24 hours', () => {
-  const { place, cast, ch, q } = setup({ cls: 'Druid 1', spells: ['Animal Friendship'] });
+test('Animal Friendship: WIS save or charmed for 24 hours (a beast with INT 3 or less)', () => {
+  const { place, cast, ch, q } = setup({ cls: 'Druid 1', spells: ['Animal Friendship'] }, s => Object.assign(s.library.kob, { type: 'beast' }, { sheet: { ...s.library.kob.sheet, abilities: { ...s.library.kob.sheet.abilities, int: 3 } } }));
   const k = place(5, 1);
   q.push(2);
   cast('animal friendship', { targets: [k.token] });
   assert.ok(ch(k.char).conditions.includes('charmed'));
 });
 
-test('Animal Friendship: only beasts with INT under 4 can be charmed', { todo: 'animal friendship: any creature (a kobold here) is charmed' }, () => {
+test('Animal Friendship: only beasts with INT under 4 can be charmed', () => {
   const { place, cast, ch, q } = setup({ cls: 'Druid 1', spells: ['Animal Friendship'] });
   const k = place(5, 1);
   q.push(2);

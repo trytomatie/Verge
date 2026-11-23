@@ -95,7 +95,16 @@ export interface Character {
   effects?: SpellEffect[]; // lasting spells this creature cast (server/rules/spells.ts)
   ask?: ReactionAsk; // a reaction the engine offers its player right now (Shield, Hellish Rebuke)
   form?: TempForm; // a temporary body (Wild Shape, Polymorph)
+  timed?: TimedCond[]; // conditions that end at the start or end of someone's next turn (server/rules/spells.ts)
   levelUps?: number; // levels the DM granted that the player hasn't taken yet (server/rules/create.ts)
+}
+
+/** A condition for a short while: it ends at the start or end of `of`'s next turn (`set`: the turn stamp it came on). */
+export interface TimedCond {
+  cond: string;
+  end: 'start' | 'end';
+  of: Id;
+  set: number;
 }
 
 /** A temporary body: meanwhile the sheet holds the form's stats; `saved` = the sheet fields it replaced,
@@ -122,6 +131,10 @@ export interface SpellEffect {
   dc?: number; // auras: the save DC
   on?: Id; // the token a repeatable spell first hit
   zone?: ZoneState; // an area that stays on the map (server/rules/zones.ts)
+  pick?: string; // the option chosen when cast (Enlarge/Reduce, a damage type, a curse)
+  until?: 'end'; // a 1-round spell: ends at the end of the caster's next turn (not at its start)
+  set?: number; // the turn stamp it was cast on (shared/hotbar.ts turnInfo)
+  tally?: Record<Id, [number, number]>; // repeat saves counted: successes, failures (Flesh to Stone, Contagion)
 }
 
 /** Where a lasting spell area is: the aimed square and the caster's square when it was cast (a wall stands
@@ -396,6 +409,7 @@ export interface Economy {
   moved: number; // feet moved this turn
   creative: number; // creative action charges left this fight
   attacks?: number; // weapon attacks left from this turn's Attack action (Extra Attack; server/rules/classes.ts hooks.attacks)
+  hasteAction?: boolean; // Haste: one more action this turn (one weapon attack, Dash, Disengage or Hide)
   spells?: ('A' | 'A0' | 'B')[]; // spells cast this turn: A = leveled with the action, A0 = action cantrip, B = bonus action (shared/hotbar.ts spellBlock)
 }
 
