@@ -241,6 +241,54 @@
    "w": 30,
    "h": 31
   },
+  "icon_dm_low": {
+   "w": 39,
+   "h": 36
+  },
+  "icon_dm_fog_auto": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_dm_light": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_dm_light_level": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_dm_vision": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_dm_entry": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_dm_music_tavern": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_dm_music_dungeon": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_dm_music_battle": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_dm_music_forest": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_dm_music_rain": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_dm_music_fire": {
+   "w": 37,
+   "h": 39
+  },
   "icon_dice_d4": {
    "w": 35,
    "h": 35

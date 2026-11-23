@@ -91,7 +91,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       case 'reveal': return brushTool('reveal', 'icon_dm_fog_reveal');
       case 'hide': return brushTool('hide', 'icon_dm_fog_hide');
       case 'wall': return brushTool('wall', 'icon_dm_wall');
-      case 'low': return brushTool('low', 'icon_dm_low'); // shortcut: no icon drawn yet, the slot shows its label
+      case 'low': return brushTool('low', 'icon_dm_low');
       case 'erase': return brushTool('erase', 'icon_dm_wall_erase');
       case 'light':
       case 'lightLevel':

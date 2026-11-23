@@ -108,18 +108,18 @@ export const emoteItems = (token: Id, send: Send): MenuItem[] =>
 export function musicTool(id: string, state: GameState, send: Send, openMixer: () => void) {
   const au = state.audio, [kind, m] = id.split(':');
   if (kind !== 'music' && kind !== 'amb') return undefined;
-  if (id === 'music:mixer') return { label: t('dm.music.mixer'), short: t('dm.music.mixerShort'), tip: t('dm.music.mixerTip'), run: openMixer };
+  if (id === 'music:mixer') return { icon: 'icon_dm_music_mixer', label: t('dm.music.mixer'), short: t('dm.music.mixerShort'), tip: t('dm.music.mixerTip'), run: openMixer };
   if (m === 'stop') {
     const off = kind === 'music' ? !au?.music : !au?.ambience.length;
-    return { label: t(`dm.music.stop.${kind}`), short: t('dm.music.stopShort'), tip: t(`dm.music.stop.${kind}Tip`), off, run: () => send(kind === 'music' ? { type: 'music', stop: true } : { type: 'ambience', stop: true }) };
+    return { icon: `icon_dm_${kind}_stop`, label: t(`dm.music.stop.${kind}`), short: t('dm.music.stopShort'), tip: t(`dm.music.stop.${kind}Tip`), off, run: () => send(kind === 'music' ? { type: 'music', stop: true } : { type: 'ambience', stop: true }) };
   }
   const src = `proc:${m}`, name = t(`proc.${m}`);
   if (kind === 'music') {
     const on = au?.music?.src === src;
-    return { label: t('dm.music.play', { name }), short: name, tip: t('dm.music.playTip'), on, sound: true, run: () => send(on ? { type: 'music', stop: true } : { type: 'music', src }) };
+    return { icon: `icon_dm_music_${m}`, label: t('dm.music.play', { name }), short: name, tip: t('dm.music.playTip'), on, sound: true, run: () => send(on ? { type: 'music', stop: true } : { type: 'music', src }) };
   }
   const on = !!au?.ambience.some(x => x.src === src);
-  return { label: t('dm.music.amb', { name }), short: name, tip: t('dm.music.ambTip'), on, sound: true, run: () => send({ type: 'ambience', src, on: !on }) };
+  return { icon: `icon_dm_music_${m}`, label: t('dm.music.amb', { name }), short: name, tip: t('dm.music.ambTip'), on, sound: true, run: () => send({ type: 'ambience', src, on: !on }) };
 }
 
 type Upload = { src: string; name: string };

@@ -8,6 +8,7 @@ import { t } from '../../../shared/i18n/index.ts';
 import { autoWalls, gridFit, gridFromBox, GRID_LIMITS, splitFurniture } from '../../../shared/scenes.ts';
 import type { GameState, Id } from '../../../shared/types.ts';
 import { send, toast } from '../ui.tsx';
+import { UiIcon } from '../toggle.tsx';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -188,7 +189,7 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
 
         <span className="ttl">{t('scn.entry')}</span>
         <div className="row wrap">
-          <button className={`chip ${picking ? 'on' : ''}`} disabled={!img} onClick={() => setPicking(!picking)} title={t('scn.entryTip')}>{t('scn.entrySet')}</button>
+          <button className={`chip ${picking ? 'on' : ''}`} disabled={!img} onClick={() => setPicking(!picking)} title={t('scn.entryTip')}><UiIcon id="icon_dm_entry" />{t('scn.entrySet')}</button>
           {entry && <button className="chip" onClick={() => setEntry('')}>{t('scn.entryClear')}</button>}
         </div>
         <span className="dim">{picking ? t('scn.entryTip') : entry ? t('scn.entryAt', { pos: entry }) : t('scn.entryNone')}</span>
