@@ -10,6 +10,10 @@ type P = { x: number; y: number };
 type ToScreen = (x: number, y: number) => P;
 
 interface Fx { name: string; x: number; y: number; from?: P; to?: P; t0: number; dur: number; rot: number; scale: number; end?: () => void; spr: Sprite }
+// a pixel particle (world px, ms); drawn as a square of `px` sprite pixels, colour c fading to c2
+interface Part { x: number; y: number; vx: number; vy: number; ay: number; t0: number; life: number; c: number; c2: number; px: number }
+// a spell projectile drawn in code: a glowing pixel head and a sparkle trail, `bend` = sideways arc (squares)
+interface Bolt { from: P; to: P; t0: number; dur: number; c: number; c2: number; bend: number; last: number; end?: () => void }
 interface Float { wx: number; wy: number; t0: number; dur: number; txt: Text; follow?: () => P | null }
 interface Ping { x: number; y: number; t0: number; color: number; g: Graphics; label: Text | null }
 interface Bubble { t0: number; ms: number; c: Container; txt: Text; lines: string[]; shown: number; head: () => P | null }
@@ -21,6 +25,10 @@ export class Effects {
   world = new Container(); // inside the camera
   screen = new Container(); // screen space
   private fx: Fx[] = [];
+  private parts: Part[] = [];
+  private bolts: Bolt[] = [];
+  private partG = new Graphics(); // opaque pixel squares: additive washed out on light maps
+  private unit = 100;
   private floats: Float[] = [];
   private pings: Ping[] = [];
   private bubbles = new Map<string, Bubble>();
@@ -30,6 +38,103 @@ export class Effects {
   private kit: SpriteKit;
   constructor(kit: SpriteKit) {
     this.kit = kit;
+    this.world.addChild(this.partG);
+  }
+
+  /* ---- spell particles (pixel squares drawn in code, additive so they glow under the bloom) ---- */
+
+  private spark(x: number, y: number, vx: number, vy: number, t0: number, life: number, c: number, c2: number, px = 1, ay = 0) {
+    this.parts.push({ x, y, vx, vy, ay, t0, life, c, c2, px });
+    if (this.parts.length > 1500) this.parts.splice(0, this.parts.length - 1500);
+  }
+  /** Sparkles drawn in toward the caster's hands (the wind-up of a cast). */
+  charge(x: number, y: number, c: number, c2: number, start: number, unit: number) {
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2, d = unit * (0.45 + Math.random() * 0.2), life = 320 + Math.random() * 120;
+      this.spark(x + Math.cos(a) * d, y + Math.sin(a) * d, (-Math.cos(a) * d) / life, (-Math.sin(a) * d) / life, start + Math.random() * 120, life, c2, c, 1);
+    }
+  }
+  /** A burst of sparks flying out from a point (`r` squares), with a bright core. */
+  burst(x: number, y: number, c: number, c2: number, start: number, unit: number, r = 0.6, n = 26) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = (unit * r * (0.5 + Math.random() * 0.6)) / 420;
+      this.spark(x, y, Math.cos(a) * sp, Math.sin(a) * sp, start + Math.random() * 60, 380 + Math.random() * 200, c2, c, Math.random() < 0.5 ? 2 : Math.random() < 0.3 ? 3 : 1);
+    }
+    for (let i = 0; i < 5; i++) this.spark(x + (Math.random() - 0.5) * unit * 0.15, y + (Math.random() - 0.5) * unit * 0.15, 0, 0, start, 160 + i * 30, 0xffffff, c2, 3);
+  }
+  /** Healing: green sparkles rising around a creature. */
+  rise(x: number, y: number, c: number, c2: number, start: number, unit: number) {
+    for (let i = 0; i < 40; i++) {
+      const dx = (Math.random() - 0.5) * unit * 0.7;
+      this.spark(x + dx, y + unit * (0.1 + Math.random() * 0.3), 0, -unit * (0.5 + Math.random() * 0.5) / 1000, start + Math.random() * 500, 700 + Math.random() * 400, c2, c, Math.random() < 0.5 ? 2 : 1);
+    }
+  }
+  /** Holy light: a column of sparkles falling onto a creature, then a burst. */
+  column(x: number, y: number, c: number, c2: number, start: number, unit: number) {
+    for (let i = 0; i < 26; i++) {
+      const dx = (Math.random() - 0.5) * unit * 0.4, h = unit * (0.9 + Math.random() * 0.6), life = 380 + Math.random() * 120;
+      this.spark(x + dx, y - h, 0, h / life, start + Math.random() * 260, life, c2, c, Math.random() < 0.3 ? 2 : 1);
+    }
+    this.burst(x, y, c, c2, start + 420, unit, 0.5, 18);
+  }
+  /** Buffs and utility: sparkles circling up around a creature. */
+  aura(x: number, y: number, c: number, c2: number, start: number, unit: number) {
+    for (let i = 0; i < 30; i++) {
+      const a = (i / 30) * Math.PI * 2, r = unit * 0.42;
+      this.spark(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.45 + unit * 0.2, -Math.sin(a) * unit * 0.0003, -unit * 0.0006, start + i * 14, 750, c2, c, i % 3 ? 1 : 2);
+    }
+  }
+  /** A wave: a ring of sparks rushing out to `r` squares. */
+  ring(x: number, y: number, c: number, c2: number, start: number, unit: number, r = 1) {
+    const n = Math.round(28 + r * 10);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, sp = (unit * Math.max(0.6, r)) / 360;
+      this.spark(x, y, Math.cos(a) * sp, Math.sin(a) * sp, start, 360, c2, c, 2);
+    }
+    this.burst(x, y, c, c2, start, unit, 0.4, 10);
+  }
+  /** A cone or line: sparks streaming from the caster toward a point. */
+  spray(from: P, to: P, c: number, c2: number, start: number, unit: number) {
+    const dx = to.x - from.x, dy = to.y - from.y, d = Math.hypot(dx, dy) || 1;
+    for (let i = 0; i < 40; i++) {
+      const spread = (Math.random() - 0.5) * 0.5, ux = dx / d, uy = dy / d, life = 420 + Math.random() * 160;
+      const vx = (ux - uy * spread) * d / life, vy = (uy + ux * spread) * d / life;
+      this.spark(from.x, from.y, vx, vy, start + Math.random() * 200, life, c2, c, Math.random() < 0.3 ? 2 : 1);
+    }
+  }
+  /** A spell projectile from -> to (`speed` squares a second); `end(at, time)` starts the impact. */
+  bolt(from: P, to: P, c: number, c2: number, start: number, unit: number, speed: number, bend = 0, end?: (p: P, t: number) => void) {
+    const dur = Math.max(160, (Math.hypot(to.x - from.x, to.y - from.y) / unit / speed) * 1000);
+    this.bolts.push({ from, to, t0: start, dur, c, c2, bend, last: start, end: () => end?.(to, start + dur) });
+  }
+  private tickParts(now: number) {
+    const u = this.unit, px = u / 40, g = this.partG;
+    g.clear();
+    // bolts: head position (with the arc), trail sparks behind it
+    this.bolts = this.bolts.filter(b => {
+      const t = now - b.t0;
+      if (t >= b.dur) return void b.end?.(), false;
+      if (t < 0) return true;
+      const k = t / b.dur, dx = b.to.x - b.from.x, dy = b.to.y - b.from.y, d = Math.hypot(dx, dy) || 1, s = Math.sin(k * Math.PI) * b.bend * u;
+      const x = b.from.x + dx * k - (dy / d) * s, y = b.from.y + dy * k + (dx / d) * s;
+      for (let i = 0; i < Math.max(1, Math.round((now - b.last) / 12)); i++)
+        this.spark(x + (Math.random() - 0.5) * px * 3, y + (Math.random() - 0.5) * px * 3, (Math.random() - 0.5) * u * 0.0004, (Math.random() - 0.5) * u * 0.0004, now, 260 + Math.random() * 160, b.c, b.c2, Math.random() < 0.5 ? 2 : 1);
+      b.last = now;
+      const snap = (v: number) => Math.round(v / px) * px;
+      g.rect(snap(x) - px * 3, snap(y) - px * 3, px * 6, px * 6).fill({ color: b.c, alpha: 0.6 });
+      g.rect(snap(x) - px * 2, snap(y) - px * 2, px * 4, px * 4).fill({ color: b.c2 });
+      g.rect(snap(x) - px, snap(y) - px, px * 2, px * 2).fill({ color: 0xffffff });
+      return true;
+    });
+    this.parts = this.parts.filter(p => {
+      const t = now - p.t0;
+      if (t >= p.life) return false;
+      if (t < 0) return true;
+      const k = t / p.life, x = p.x + p.vx * t, y = p.y + p.vy * t + 0.5 * p.ay * t * t;
+      const s = (p.px + 1) * px, snap = (v: number) => Math.round(v / px) * px;
+      g.rect(snap(x) - s / 2, snap(y) - s / 2, s, s).fill({ color: k < 0.35 ? p.c : p.c2, alpha: k < 0.6 ? 1 : (1 - k) / 0.4 });
+      return true;
+    });
   }
 
   /** An effect sheet animation at a world point (unit = grid size, 1 effect px = unit / 40). */
@@ -134,6 +239,8 @@ export class Effects {
 
   /** Per frame. `unit` = grid size in world px. */
   tick(now: number, unit: number, toScreen: ToScreen, W: number, H: number) {
+    this.unit = unit;
+    this.tickParts(now);
     // effects and projectiles
     const list = this.fx;
     this.fx = [];

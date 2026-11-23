@@ -134,6 +134,32 @@ function Harness() {
     ['cast', () => emit({ type: 'anim', token: 'ta', anim: 'cast', target: 't1' })],
     ['wave', () => emit({ type: 'anim', token: 'tz', anim: 'wave' })],
     ['fireball', () => { emit({ type: 'anim', token: 'ta', anim: 'cast', target: 'tboss' }); emit({ type: 'fx', fx: 'fireball', from: 'ta', to: 'tboss' }); }],
+    // spells as the engine sends them: 'anim' cast, then 'fx' named after the spell, then the result
+    ...([
+      ['magic missile', 'ta', ['t1', 't1', 't1'], { amount: 9 }], ['fire bolt', 'ta', ['t1'], { amount: 6 }], ['sacred flame', 'tz', ['t1'], { amount: 5 }],
+      ['ray of frost', 'ta', ['t1'], { amount: 4 }], ['cure wounds', 'tz', ['tw'], { amount: 5, heal: true }], ['healing word', 'tz', ['tw'], { amount: 3, heal: true }],
+      ['bless', 'tz', ['tw', 'ta', 'tb'], null], ['shield', 'ta', ['ta'], null], ['mage hand', 'ta', [], null],
+    ] as [string, string, string[], Partial<Extract<GameEvent, { type: 'damage' }>> | null][]).map(([fx, from, to, dmg]): [string, () => void] => [fx, () => {
+      for (const t of to.length ? to : [undefined]) emit({ type: 'anim', token: from, anim: 'cast', target: t }), emit({ type: 'fx', fx, from, to: t });
+      if (dmg) emit({ type: 'damage', token: to[0], amount: 0, ...dmg });
+    }]),
+    ...['thunderwave', 'sleep', 'fireball', 'burning hands'].map((fx): [string, () => void] => [fx, () => {
+      emit({ type: 'anim', token: 'ta', anim: 'cast', at: [8, 6] });
+      emit({ type: 'fx', fx, from: 'ta', at: [8, 6] });
+    }]),
+    // the engine's "walk into range, then attack" arrives in one go: the swing and the number must wait
+    ['walk+attack', () => setState(s => {
+      const n = structuredClone(s);
+      const t = n.scenes.s1.tokens.tb, to = n.scenes.s1.tokens.t1;
+      const x = to.x - 1, y = to.y, from: [number, number] = [t.x, t.y];
+      setTimeout(() => {
+        emit({ type: 'walk', token: 'tb', path: [from, [x, y]] });
+        emit({ type: 'anim', token: 'tb', anim: 'attack', target: 't1' });
+        emit({ type: 'damage', token: 't1', amount: 8 });
+      });
+      Object.assign(t, { x, y, facing: 'right' });
+      return n;
+    })],
     ['arrow', () => emit({ type: 'fx', fx: 'arrow', from: 'tz', to: 't1' })],
     ['fx at', () => emit({ type: 'fx', fx: 'fire', at: [8, 9] })],
     ['dmg 7', () => damage({})],

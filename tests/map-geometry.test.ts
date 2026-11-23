@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { areaSquares, facingTo, gapFeet, key, pathFeet, reachable, type AreaOpts } from '../client/src/map/geometry.ts';
+import { areaSquares, facingTo, fitStep, gapFeet, key, pathFeet, reachable, stepFrom, zoomSteps, type AreaOpts } from '../client/src/map/geometry.ts';
 
 const base: Omit<AreaOpts, 'shape' | 'sizeFt'> = { feet: 5, at: [5, 5], origin: { x: 5, y: 5, size: 1 }, dir: [1, 0], cols: 20, rows: 20 };
 const keys = (l: [number, number][]) => new Set(l.map(([x, y]) => key(x, y)));
@@ -16,6 +16,10 @@ test('facing follows the bigger axis', () => {
   assert.equal(facingTo(2, 1), 'right');
   assert.equal(facingTo(0, -1), 'up');
   assert.equal(facingTo(0, 0, 'left'), 'left');
+  // walking diagonally keeps the way it faced (no flip-flopping on rounding)
+  assert.equal(facingTo(-1, 1.1, 'left'), 'left');
+  assert.equal(facingTo(-1.1, 1, 'down'), 'down');
+  assert.equal(facingTo(-1, 1.1, 'right'), 'down');
 });
 
 test('reachable squares stay in range, in the grid and off other tokens', () => {
@@ -49,4 +53,15 @@ test('cone and line start at the caster and point at the pointer', () => {
   assert.deepEqual(line.map(([x, y]) => key(x, y)), ['6,5', '7,5', '8,5', '9,5', '10,5', '11,5']);
   const up = keys(areaSquares({ ...base, shape: 'line', sizeFt: 10, dir: [0, -1] }));
   assert.deepEqual([...up].sort(), ['5,3', '5,4']);
+});
+
+test('zoom rests on pixel-perfect steps: whole screen px per sprite px from 1:1 up', () => {
+  const st = zoomSteps(0.3, 6.4);
+  assert.deepEqual(st, [0.35, 0.5, 0.75, 1, 2, 3, 4, 5, 6]);
+  assert.equal(fitStep(st, 1.5), 1); // fit: the largest step that shows (nearly) the whole map
+  assert.equal(fitStep(st, 1.8), 2);
+  assert.equal(fitStep(st, 0.1), 0.35);
+  assert.equal(stepFrom(st, 2, 1), 3);
+  assert.equal(stepFrom(st, 1.9, -1), 1);
+  assert.equal(stepFrom(st, 6, 1), 6); // clamped
 });

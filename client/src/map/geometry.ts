@@ -26,6 +26,9 @@ export function gapFeet(a: Box, b: Box, feet: number) {
 /** The way to face for a step (dx, dy); keeps `prev` when there is no step. */
 export function facingTo(dx: number, dy: number, prev: Dir = 'down'): Dir {
   if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return prev;
+  // (nearly) diagonal: keep facing whichever of the two ways it already faced, no flipping between them
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  if (Math.abs(ax - ay) < 0.25 * Math.max(ax, ay) && (prev === (dx > 0 ? 'right' : 'left') || prev === (dy > 0 ? 'down' : 'up'))) return prev;
   return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
 }
 
@@ -100,4 +103,29 @@ export function areaSquares(o: AreaOpts): Sq[] {
       } else if (Math.hypot(px, py) <= L + edge + 1e-6 && Math.acos(Math.min(1, along / Math.hypot(px, py))) <= half) add(x, y);
     }
   return out;
+}
+
+/* ---- pixel-perfect zoom ---- */
+
+// Zoom levels as screen (device) pixels per sprite pixel: whole numbers from 1:1 up keep pixel art crisp;
+// below 1:1 sprites go smooth anyway, so a few halving-ish steps are enough.
+const SUB_STEPS = [0.75, 0.5, 0.35, 0.25, 0.18, 0.125, 0.09, 0.0625];
+
+/** The zoom steps between `min` and `max` (device px per sprite px), smallest first. */
+export function zoomSteps(min: number, max: number): number[] {
+  const out = SUB_STEPS.filter(s => s >= min * 0.999 && s <= max).reverse();
+  for (let s = 1; s <= max; s++) if (s >= min * 0.999) out.push(s);
+  return out.length ? out : [Math.min(1, max)];
+}
+
+/** The step for showing the whole map: the largest that fits, or crops at most ~15% (else the smallest). */
+export function fitStep(steps: number[], fit: number): number {
+  return [...steps].reverse().find(s => s <= fit * 1.15) ?? steps[0];
+}
+
+/** The step `dir` (+1 in, -1 out) from the one nearest to `s`. */
+export function stepFrom(steps: number[], s: number, dir: number): number {
+  let i = 0;
+  for (let j = 1; j < steps.length; j++) if (Math.abs(Math.log(steps[j] / s)) < Math.abs(Math.log(steps[i] / s))) i = j;
+  return steps[Math.max(0, Math.min(steps.length - 1, i + dir))];
 }

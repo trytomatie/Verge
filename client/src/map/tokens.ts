@@ -2,8 +2,8 @@
 // Rebuilt only when what it shows changes (signature); position, walking and actions update per frame.
 import { Assets, ColorMatrixFilter, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import type { Character, Side, Token } from '../../../shared/types.ts';
-import { actLen, along, animOf, cellFor, walkDur, type SpriteInfo } from './anim.ts';
-import type { Dir, Sq } from './geometry.ts';
+import { actLen, along, animOf, cellFor, walkDur, type Cell, type SpriteInfo } from './anim.ts';
+import { facingTo, type Dir, type Sq } from './geometry.ts';
 import type { SpriteKit } from './sprites.ts';
 
 export interface Grid { size: number; offsetX: number; offsetY: number; feet: number; cols: number; rows: number }
@@ -27,6 +27,7 @@ export function hsl(h: number, s: number, l: number) {
 
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?';
 const LUNGE = 0.22; // squares an attack without its own frames lunges forward
+const HOLD_MS = 120;
 
 export class TokenView {
   root = new Container();
@@ -34,8 +35,10 @@ export class TokenView {
   private sel = new Graphics();
   private body = new Container();
   private hp = new Graphics();
+  private conds = new Container(); // condition icons over the head, a constant size on screen
   spr: Sprite | null = null;
   info: SpriteInfo | undefined;
+  cell: Cell | null = null; // the sprite cell shown this frame
   private sig = '';
   private grey: ColorMatrixFilter | null = null;
   // where it stands (state) and where it is drawn (squares)
@@ -50,6 +53,7 @@ export class TokenView {
   // one walk clock across back-to-back segments (WASD sends ~8 a second): the legs keep their rhythm
   private walkClock0 = 0;
   private walkEnd = -1e9;
+  private walkedAt = -1e9; // last frame drawn walking
   // the local player's own WASD walk: drawn where the keys say, server echoes ignored meanwhile
   private steer: { x: number; y: number; until: number } | null = null;
   act: { a: string; d?: Dir; t0: number } | null = null;
@@ -63,7 +67,7 @@ export class TokenView {
     this.y = this.dy = d.t.y;
     this.facing = d.t.facing || 'down';
     this.stateFacing = d.t.facing;
-    this.root.addChild(this.sel, this.ring, this.body, this.hp);
+    this.root.addChild(this.sel, this.ring, this.body, this.hp, this.conds);
     layer.addChild(this.root);
   }
 
@@ -76,7 +80,7 @@ export class TokenView {
     this.data = d;
     const { t, c } = d;
     this.size = t.size || 1;
-    if (t.facing && t.facing !== this.stateFacing) (this.stateFacing = t.facing), !this.walk && (this.facing = t.facing);
+    if (t.facing && t.facing !== this.stateFacing) (this.stateFacing = t.facing), !this.walk && !this.steer && (this.facing = t.facing);
     if (t.x !== this.x || t.y !== this.y) {
       const end = this.walk?.path[this.walk.path.length - 1];
       if (!this.steer && (!end || end[0] !== t.x || end[1] !== t.y)) this.walkPath([[this.dx, this.dy], [t.x, t.y]], d.animMs, now);
@@ -88,7 +92,7 @@ export class TokenView {
     if (!down) this.downT0 = null;
     this.info = kit.info(c?.sheet.sprite);
     const hpPct = c && c.sheet.hp.max > 0 ? Math.round((100 * c.sheet.hp.cur) / c.sheet.hp.max) : -1;
-    const sig = [this.info?.id, c?.sheet.portrait, this.name, c?.side, down, t.hidden, d.selected, this.size, g.size, d.showHp && hpPct, kit.byId.size].join('|');
+    const sig = [this.info?.id, c?.sheet.portrait, this.name, c?.side, down, t.hidden, d.selected, this.size, g.size, d.showHp && hpPct, kit.byId.size, c?.conditions.join()].join('|');
     if (sig !== this.sig) {
       this.sig = sig;
       this.build(d, g, down, hpPct);
@@ -101,7 +105,7 @@ export class TokenView {
     if (path.length) path = [[this.dx, this.dy], ...path.slice(1)];
     const dur = walkDur(path, perSq);
     if (!dur) return void (this.walk = null);
-    if (!this.walk && now - this.walkEnd > 200) this.walkClock0 = now; // a fresh walk; else keep the rhythm
+    if (!this.walk && !this.steer && now - this.walkEnd > 200) this.walkClock0 = now; // a fresh walk; else keep the rhythm
     this.walk = { path, t0: now, dur, stepMs: Math.max(90, Math.min(150, perSq * 0.45)) };
     if (this.act && this.act.a !== 'atk' && this.act.a !== 'hurt') this.act = null; // moving stops emotes and casting
   }
@@ -111,10 +115,16 @@ export class TokenView {
     if (!this.steer && !this.walk && now - this.walkEnd > 200) this.walkClock0 = now;
     this.steer = { x, y, until: now + 150 };
     this.walk = null;
-    this.facing = Math.abs(vx) >= Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : vy > 0 ? 'down' : 'up';
+    this.facing = facingTo(vx, vy, this.facing);
   }
 
-  /** Keys released: from here the server position counts again (a short walk if it differs). */
+  get steering() { return !!this.steer; }
+  /** Keys released: stand still where the keys left it (until steerEnd hands back to the server). */
+  steerStop(now: number) {
+    if (this.steer && this.steer.until > now) (this.steer.until = now), (this.walkEnd = now);
+  }
+
+  /** From here the server position counts again (a short walk if it differs). */
   steerEnd(perSq: number, now: number) {
     if (!this.steer) return;
     const { x, y } = this.steer;
@@ -124,6 +134,9 @@ export class TokenView {
     this.walkEnd = now;
     if (Math.abs(this.x - x) > 0.01 || Math.abs(this.y - y) > 0.01) this.walkPath([[x, y], [this.x, this.y]], perSq, now);
   }
+
+  /** When the running walk animation ends (0: not walking). */
+  walkEndsAt() { return this.walk ? this.walk.t0 + this.walk.dur : 0; }
 
   walkingTo(): Sq | null {
     return this.walk ? this.walk.path[this.walk.path.length - 1] : null;
@@ -193,6 +206,16 @@ export class TokenView {
       }
       this.body.filters = [this.grey];
     } else this.body.filters = [];
+    // condition icons (assets/ui/1x/icon_cond_<key>.png, 40 px art) in a row over the head
+    for (const ch of this.conds.removeChildren()) ch.destroy();
+    const keys = down ? [] : [...new Set((c?.conditions || []).map(k => k.split(':')[0]))].slice(0, 6);
+    keys.forEach((k, i) => {
+      const s = new Sprite();
+      s.anchor.set(0.5, 1);
+      s.x = (i - (keys.length - 1) / 2) * 42; // in icon px (the row is scaled to the screen in tick)
+      this.conds.addChild(s);
+      Assets.load<Texture>(`/assets/ui/1x/icon_cond_${k}.png`).then(tex => !s.destroyed && (s.texture = tex), () => !s.destroyed && (s.visible = false));
+    });
     // HP bar under the feet
     this.hp.clear();
     if (d.showHp && hpPct >= 0 && !down) {
@@ -204,7 +227,8 @@ export class TokenView {
   }
 
   /** Per frame: walking, actions, death pose, position. */
-  tick(now: number, g: Grid, kit: SpriteKit) {
+  /** `icon`: world units per condition-icon pixel (keeps the icons a fixed, crisp size on screen). */
+  tick(now: number, g: Grid, kit: SpriteKit, icon = 0.5) {
     let walking = false;
     if (this.steer && now < this.steer.until) {
       this.dx = this.steer.x;
@@ -241,8 +265,13 @@ export class TokenView {
     const downT = this.downT0 === null ? null : now - this.downT0;
     if (downT !== null && this.hasAnim('death')) act = { a: 'death', t: downT };
     // the picture
-    if (this.spr && this.info) {
+    if (walking) this.walkedAt = now;
+    // just stopped: hold the stride a moment, so the next segment of a chained walk (WASD sends a few a
+    // second, they may arrive a little late) doesn't flicker to idle and back
+    const hold = !walking && !act && now - this.walkedAt < HOLD_MS;
+    if (this.spr && this.info && !hold) {
       const c = cellFor(this.info.anims, walking, this.facing, walking ? now - this.walkClock0 : now + this.idleOff, act, this.walk?.stepMs ?? Math.max(90, Math.min(150, this.data.animMs * 0.45)));
+      this.cell = c;
       const tex = c && kit.frame(this.info, c);
       if (tex && this.spr.texture !== tex) this.spr.texture = tex;
       this.spr.visible = !!tex;
@@ -256,6 +285,11 @@ export class TokenView {
     if (this.data?.selected) this.sel.alpha = 0.7 + 0.3 * Math.sin(now / 250);
     this.root.position.set(g.offsetX + (this.dx + this.size / 2) * g.size + ox, g.offsetY + (this.dy + this.size * 0.9) * g.size + oy);
     this.root.zIndex = this.dy + this.size;
+    if (this.conds.children.length) {
+      const u = this.size * g.size, h = this.info && !this.down ? (kit.head(this.info) * u) / 40 : u * 0.85;
+      this.conds.scale.set(icon);
+      this.conds.position.set(-ox, -h - oy - 2 * icon);
+    }
   }
 
   /** World point of the middle of its square(s) / just over the head. */

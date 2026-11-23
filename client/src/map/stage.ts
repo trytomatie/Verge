@@ -5,8 +5,8 @@ import { errorText, t } from '../../../shared/i18n/index.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
 import type { Character, GameState, Id, Scene, Token } from '../../../shared/types.ts';
 import type { MapViewProps } from './api.ts';
-import { normAnim } from './anim.ts';
-import { areaSquares, boxSquares, cheb, facingTo, gapFeet, key, reachable, type Sq } from './geometry.ts';
+import { eventTokens, normAnim, releaseAt, spellLook, type SpellLook } from './anim.ts';
+import { areaSquares, boxSquares, cheb, facingTo, fitStep, gapFeet, key, reachable, stepFrom, zoomSteps, type Sq } from './geometry.ts';
 import { Effects } from './effects.ts';
 import { spriteKit } from './sprites.ts';
 import { isDown, TokenView, VEC, type Grid } from './tokens.ts';
@@ -17,7 +17,9 @@ type Drag =
   | { kind: 'pan'; sx: number; sy: number; px: number; py: number }
   | { kind: 'token'; id: Id; sq: Sq; ghost: Container };
 
+type P = { x: number; y: number };
 const DRAG_PX = 5;
+const STRIKE_MS = 110; // an attack's wind-up before the hit lands (the slash effect starts here too)
 const FONT = '"Trebuchet MS", system-ui, sans-serif';
 const WASD: Record<string, [number, number]> = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
 const WASD_SEND_MS = 120; // position updates while walking with WASD (the walk animation fills the gaps)
@@ -43,6 +45,10 @@ export class MapStage {
   private mapUrl = '';
   private gridSig = '';
   private zoom = 1;
+  private zoomTo = 1; // the step the zoom is easing to
+  private zoomAt: { sx: number; sy: number; x: number; y: number } | null = null; // the point kept under the wheel
+  private wheelAcc = 0;
+  private lastTick = 0;
   private panX = 0;
   private panY = 0;
   private fitted = false;
@@ -60,6 +66,10 @@ export class MapStage {
   private picked: Id[] = [];
   private aimRef: unknown = null;
   private dead = false;
+  private queue: { at: number; e: GameEvent }[] = []; // events waiting for a walk to finish (see event())
+  private heldTill = new Map<Id, number>();
+  private incoming = new Map<Id, number>(); // token -> when a spell on its way hits it
+  private lastCast: { from?: Id; t: number; n: number } | null = null;
   private ro: ResizeObserver | null = null;
   private off: (() => void)[] = [];
 
@@ -87,6 +97,11 @@ export class MapStage {
         const g = this.grid, r = app.canvas.getBoundingClientRect();
         const p = this.toScreen(g.offsetX + (x + 0.5) * g.size, g.offsetY + (y + 0.5) * g.size);
         return { x: r.left + p.x, y: r.top + p.y };
+      },
+      // where a token is drawn this frame and which sprite cell it shows (frame-by-frame checks)
+      token: (id: Id) => {
+        const v = this.tokens.get(id);
+        return v && { x: v.root.x, y: v.root.y, dx: v.dx, dy: v.dy, facing: v.facing, cell: v.cell?.join(',') ?? '', zoom: this.zoom };
       },
     };
     const gl = (app.renderer as unknown as { gl?: WebGLRenderingContext }).gl;
@@ -265,11 +280,23 @@ export class MapStage {
     const sc = this.scene, g = this.grid;
     return { w: sc?.map?.w || g.offsetX + g.cols * g.size, h: sc?.map?.h || g.offsetY + g.rows * g.size };
   }
+  // Pixel-perfect zoom: the camera rests on steps where one sprite pixel (token width / 40) is a whole number
+  // of device pixels (see zoomSteps); the wheel animates between steps. Below 1:1 sprites go smooth.
+  private get res() { return this.app.renderer?.resolution || 1; }
+  private spx(z: number) { return (z * this.grid.size * this.res) / 40; } // device px per sprite px
+  private zoomOf(s: number) { return (40 * s) / (this.grid.size * this.res); }
+  private steps() {
+    const { w, h } = this.worldSize();
+    const fitS = this.spx(Math.min(this.app.screen.width / w, this.app.screen.height / h) * 0.96 || 1);
+    return { fitS, steps: zoomSteps(fitS * 0.5, Math.max(fitS, 10 * this.res)) }; // up to 400 css px per square
+  }
   private fit() {
     const { w, h } = this.worldSize();
     const W = this.app.screen.width, H = this.app.screen.height;
     this.fitted = W > 0 && H > 0;
-    this.zoom = Math.min(W / w, H / h) * 0.96 || 1;
+    const { fitS, steps } = this.steps();
+    this.zoom = this.zoomTo = this.zoomOf(fitStep(steps, fitS));
+    this.zoomAt = null;
     this.panX = (W - w * this.zoom) / 2;
     this.panY = (H - h * this.zoom) / 2;
   }
@@ -296,15 +323,26 @@ export class MapStage {
 
   private wheel(e: WheelEvent) {
     e.preventDefault();
+    // one step per mouse notch; small trackpad deltas add up to a step
+    const d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 300 : 1);
+    this.wheelAcc = Math.abs(d) >= 50 ? d : this.wheelAcc + d;
+    if (Math.abs(this.wheelAcc) < 50) return;
+    const dir = this.wheelAcc < 0 ? 1 : -1;
+    this.wheelAcc = 0;
     const { sx, sy } = this.local(e);
-    const before = this.toWorld(sx, sy);
-    const { w, h } = this.worldSize();
-    const fitZ = Math.min(this.app.screen.width / w, this.app.screen.height / h);
-    const maxZ = Math.max(fitZ, 400 / this.grid.size); // up to 400 screen px per square
-    const z = Math.max(fitZ * 0.5, Math.min(maxZ, this.zoom * Math.exp(-e.deltaY * 0.0015)));
-    this.zoom = z;
-    this.panX = sx - before.x * z;
-    this.panY = sy - before.y * z;
+    this.zoomTo = this.zoomOf(stepFrom(this.steps().steps, this.spx(this.zoomTo), dir));
+    this.zoomAt = { sx, sy, ...this.toWorld(sx, sy) };
+  }
+
+  /** Per frame: ease the zoom toward its step around the wheel point, landing exactly on it. */
+  private zoomStep(dt: number) {
+    const a = this.zoomAt;
+    if (!a || this.zoom === this.zoomTo) return;
+    const r = Math.log(this.zoomTo / this.zoom);
+    this.zoom = Math.abs(r) < 0.01 ? this.zoomTo : this.zoom * Math.exp(r * Math.min(1, dt / 70));
+    this.panX = a.sx - a.x * this.zoom;
+    this.panY = a.sy - a.y * this.zoom;
+    if (this.zoom === this.zoomTo) this.zoomAt = null;
     this.drawPointer();
   }
 
@@ -457,12 +495,19 @@ export class MapStage {
     for (const k of this.held) (vx += WASD[k][0]), (vy += WASD[k][1]);
     const len = Math.hypot(vx, vy);
     if (!len) return;
-    const w = (this.wasd ??= { x: tok.x, y: tok.y, last: now, sent: 0, sx: tok.x, sy: tok.y });
+    // the first send after one interval too: a tiny first segment made observers step, stop, then walk
+    // start where the token is drawn (pressed again right after a release, the server may not have the last bit yet)
+    const v0 = this.tokens.get(id), x0 = v0 ? v0.dx : tok.x, y0 = v0 ? v0.dy : tok.y;
+    const w = (this.wasd ??= { x: x0, y: y0, last: now, sent: now, sx: x0, sy: y0 });
     const per = this.state.settings.animMs || 280, dt = Math.min(100, now - w.last), g = this.grid, size = tok.size || 1;
     w.last = now;
+    const ox = w.x, oy = w.y;
     w.x = Math.max(0, Math.min(g.cols - size, w.x + (vx / len) * (dt / per)));
     w.y = Math.max(0, Math.min(g.rows - size, w.y + (vy / len) * (dt / per)));
-    this.tokens.get(id)?.steerTo(w.x, w.y, vx, vy, now); // our own token follows the keys at once
+    // our own token follows the keys at once; against the map edge it stands (no walking on the spot)
+    const moved = w.x !== ox || w.y !== oy;
+    if (moved || !dt) this.tokens.get(id)?.steerTo(w.x, w.y, moved ? w.x - ox : vx, moved ? w.y - oy : vy, now);
+    else this.tokens.get(id)?.steerStop(now);
     if (now - w.sent >= WASD_SEND_MS && !this.keyBusy) this.wasdSend(id);
   }
 
@@ -487,6 +532,7 @@ export class MapStage {
   private wasdFlush() {
     const id = this.p.myToken;
     if (id && this.wasd) {
+      this.tokens.get(id)?.steerStop(performance.now()); // stand still at once, not 150 ms later
       if (this.keyBusy) setTimeout(() => this.wasdFlush(), 40);
       else {
         this.wasdSend(id);
@@ -645,7 +691,25 @@ export class MapStage {
 
   /* ------------------------------------------------------------------ events */
 
+  /** A game event: played now, or queued while a token it involves is still walking (the engine sends
+   *  'walk up to the target, then attack' in one go: it should read walk, then swing, then the number). */
   event(e: GameEvent) {
+    if (this.dead) return;
+    const ids = eventTokens(e), now = performance.now();
+    if (ids.length) {
+      const at = releaseAt(ids, id => Math.max(this.tokens.get(id)?.walkEndsAt() ?? 0, this.heldTill.get(id) ?? 0), now);
+      // a swing: what happens to the target waits for the strike, not the wind-up
+      if (e.type === 'anim' && e.target && normAnim(e.anim) === 'atk') this.heldTill.set(e.target, Math.max(this.heldTill.get(e.target) ?? 0, at + STRIKE_MS));
+      if (at > now) {
+        for (const id of ids) if (!(e.type === 'anim' && id === e.target)) this.heldTill.set(id, at);
+        this.queue.push({ at, e });
+        return;
+      }
+    }
+    this.play(e);
+  }
+
+  private play(e: GameEvent) {
     if (this.dead) return;
     const now = performance.now(), g = this.grid;
     const view = (id?: Id) => (id ? this.tokens.get(id) : undefined);
@@ -658,6 +722,7 @@ export class MapStage {
         const v = view(e.token);
         if (!v || e.path.length < 2) return;
         const end = e.path[e.path.length - 1];
+        if (v.steering) return void ((v.x = end[0]), (v.y = end[1])); // our own WASD walk: the keys lead, echoes only update the truth
         const running = v.walkingTo();
         if (running && running[0] === end[0] && running[1] === end[1] && e.path.length === 2) return; // already walking there
         v.walkPath(e.path, this.state.settings.animMs, now);
@@ -683,25 +748,25 @@ export class MapStage {
         if (a === 'atk' && tv && gapFeet({ x: v.x, y: v.y, size: v.size }, { x: tv.x, y: tv.y, size: tv.size }, 1) <= 1) {
           // melee: the slash in front of the attacker at the strike
           const vec = VEC[d || v.facing], c = v.centre(g);
-          this.effects.at('fx_scoop', c.x + vec[0] * g.size * 0.7, c.y + vec[1] * g.size * 0.7, now + 110, g.size, Math.atan2(vec[1], vec[0]));
+          this.effects.at('fx_scoop', c.x + vec[0] * g.size * 0.7, c.y + vec[1] * g.size * 0.7, now + STRIKE_MS, g.size, Math.atan2(vec[1], vec[0]));
         }
-        if (a === 'cast') {
-          const c = v.centre(g);
-          this.effects.at('fire_charge', c.x, c.y - g.size * 0.2, now, g.size);
-        }
-        return;
+        return; // a cast's wind-up glow comes with its 'fx' event, in the spell's own look
       }
       case 'damage': {
         const v = view(e.token);
         if (!v) return;
         const h = v.head(g, this.kit), c = v.centre(g);
-        if (e.miss) this.effects.float(t('map.miss'), 0xe5e7eb, h.x, h.y, now, 18, 1200);
-        else if (e.heal) this.effects.float(`+${e.amount}`, 0x4ade80, h.x, h.y, now, 22);
+        // a spell on its way: the number and the flinch wait for the impact, which draws its own hit
+        const arrive = this.incoming.get(e.token);
+        const spell = !!arrive && arrive > now - 100, at = spell ? Math.max(now, arrive) : now;
+        if (e.miss) this.effects.float(t('map.miss'), 0xe5e7eb, h.x, h.y, at, 18, 1200);
+        else if (e.heal) this.effects.float(`+${e.amount}`, 0x4ade80, h.x, h.y, at, 22);
         else {
-          this.effects.float(e.crit ? `${e.amount}!` : `${e.amount}`, e.crit ? 0xff4d4d : 0xf87171, h.x, h.y, now, e.crit ? 32 : 22, e.crit ? 1700 : 1400);
-          this.effects.at(e.crit ? 'fx_crit' : 'fx_hit', c.x, c.y, now, g.size, 0, e.crit ? 1.3 : 1);
-          if (!v.down) v.play('hurt', undefined, now);
-          else v.shake(now);
+          this.effects.float(e.crit ? `${e.amount}!` : `${e.amount}`, e.crit ? 0xff4d4d : 0xf87171, h.x, h.y, at, e.crit ? 32 : 22, e.crit ? 1700 : 1400);
+          if (!spell || e.crit) this.effects.at(e.crit ? 'fx_crit' : 'fx_hit', c.x, c.y, at, g.size, 0, e.crit ? 1.3 : 1);
+          const flinch = () => (this.dead || !this.tokens.has(e.token) ? undefined : v.down ? v.shake(performance.now()) : v.play('hurt', undefined, performance.now()));
+          if (at > now) setTimeout(flinch, at - now);
+          else flinch();
         }
         return;
       }
@@ -713,8 +778,12 @@ export class MapStage {
         const at = e.at ? { x: g.offsetX + (e.at[0] + 0.5) * g.size, y: g.offsetY + (e.at[1] + 0.5) * g.size } : null;
         const from = pos(e.from), to = pos(e.to) || at;
         const name = e.fx.toLowerCase();
-        const fire = /fire|flame|burn|bolt|ball/.test(name);
+        const look = spellLook(name);
+        if (look && !look.fire) return this.spellFx(look, e, from, to, now);
+        const fire = look?.fire || /fire|flame|burn|ember/.test(name);
         const known = this.kit.fxHas(name) ? name : null;
+        if (look && from) this.effects.at('fire_charge', from.x, from.y - g.size * 0.2, now, g.size); // the fire sheet's wind-up
+        if (look && e.to && from && to) this.incoming.set(e.to, now + Math.max(140, (Math.hypot(to.x - from.x, to.y - from.y) / g.size / 9) * 1000));
         if (from && to && (from.x !== to.x || from.y !== to.y)) {
           const missile = known || (fire ? 'fire_ball' : /pebble|stone|sling|rock/.test(name) ? 'fx_pebble' : 'fx_dagger');
           this.effects.shot(missile, { x: from.x, y: from.y - g.size * 0.2 }, to, now, g.size, fire ? 9 : 12, (p, t) => {
@@ -742,19 +811,63 @@ export class MapStage {
     }
   }
 
+  /** A non-fire spell: a wind-up in its colours at the caster, then its own look (see spellLook). */
+  private spellFx(look: SpellLook, e: Extract<GameEvent, { type: 'fx' }>, from: P | null, to: P | null, now: number) {
+    const u = this.grid.size, fx = this.effects, { c, c2 } = look;
+    const hand = from && { x: from.x, y: from.y - u * 0.2 };
+    const target = (to || from)!;
+    if (!target) return;
+    // several darts / targets of one cast arrive together: stagger them
+    const k = this.lastCast && this.lastCast.from === e.from && now - this.lastCast.t < 60 ? this.lastCast.n + 1 : 0;
+    this.lastCast = { from: e.from, t: k ? this.lastCast!.t : now, n: k };
+    const t0 = now + k * 130;
+    if (hand && !k) fx.charge(hand.x, hand.y, c, c2, now, u);
+    const go = t0 + (hand ? 260 : 0); // after the wind-up
+    const hit = (at: number) => e.to && this.incoming.set(e.to, at);
+    switch (look.style) {
+      case 'bolt':
+      case 'darts':
+        if (hand && to && (hand.x !== to.x || hand.y !== to.y)) {
+          const darts = look.style === 'darts', speed = darts ? 11 : 13;
+          const dur = Math.max(160, (Math.hypot(to.x - hand.x, to.y - hand.y) / u / speed) * 1000);
+          hit(go + dur);
+          fx.bolt(hand, to, c, c2, go, u, speed, darts ? [0.6, -0.6, 0.3][k % 3] : 0, (p, t) => fx.burst(p.x, p.y, c, c2, t, u, darts ? 0.4 : 0.6, darts ? 14 : 26));
+        } else (hit(go), fx.burst(target.x, target.y, c, c2, go, u));
+        return;
+      case 'column': hit(go + 420); return fx.column(target.x, target.y, c, c2, go, u);
+      case 'rise': hit(go); return fx.rise(target.x, target.y, c, c2, go, u);
+      case 'burst': hit(go); return fx.burst(target.x, target.y, c, c2, go, u, Math.max(0.6, look.r || 0));
+      case 'ring': return fx.ring(target.x, target.y, c, c2, go, u, look.r);
+      case 'spray': return hand && to ? fx.spray(hand, to, c, c2, go, u) : fx.burst(target.x, target.y, c, c2, go, u);
+      case 'blink':
+        if (from) fx.burst(from.x, from.y, c, c2, go, u, 0.5);
+        if (to) fx.burst(to.x, to.y, c, c2, go + 80, u, 0.5);
+        return;
+      default: hit(go); return fx.aura(target.x, target.y, c, c2, go, u);
+    }
+  }
+
   /* ------------------------------------------------------------------- frame */
 
   private tick() {
     if (this.dead) return;
-    const now = performance.now(), g = this.grid;
+    const now = performance.now(), g = this.grid, res = this.res;
+    this.zoomStep(Math.min(100, now - (this.lastTick || now)));
+    this.lastTick = now;
     this.world.scale.set(this.zoom);
     // zoomed out: pixel sprites drawn smaller than 1:1 go smooth (nearest drops pixels and flickers),
     // and the grid fades out before its lines turn into moire
-    this.kit.smooth((this.zoom * g.size) / 40 < 1);
+    this.kit.smooth(this.spx(this.zoom) < 0.999);
     this.gridG.alpha = Math.max(0, Math.min(1, (this.zoom * g.size - 14) / 26));
-    this.world.position.set(Math.round(this.panX), Math.round(this.panY));
+    this.world.position.set(Math.round(this.panX * res) / res, Math.round(this.panY * res) / res); // whole device pixels
+    if (this.queue.length) {
+      const due = this.queue.filter(q => q.at <= now);
+      if (due.length) (this.queue = this.queue.filter(q => q.at > now)), due.forEach(q => this.play(q.e));
+    }
     this.wasdStep(now);
-    for (const v of this.tokens.values()) v.tick(now, g, this.kit);
+    // condition icons: 40 px art at half size in device px when that is whole (2x screens), else 20 css px
+    const icon = (res >= 2 ? Math.round(res / 2) / res : 0.5) / this.zoom;
+    for (const v of this.tokens.values()) v.tick(now, g, this.kit, icon);
     if (this.p.aim?.kind === 'token' && this.ptr.inside) this.drawPointer(); // targets may be walking
     this.effects.tick(now, g.size, this.toScreen, this.app.screen.width, this.app.screen.height);
   }
