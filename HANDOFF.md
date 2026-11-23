@@ -442,13 +442,38 @@ other PCs and runs the table).
   critRule (rollEv -> dice `critMax`), flanking (core.ts `flanked`), deathSavesPublic (viewFor),
   playersRollInit (startCombat: `Combatant.waiting`, handler `rollInitiative`). UI `client/src/dm/TableRules.tsx`.
 - **Campaigns** (`server/campaigns.ts`): list/create (empty or template, files copied into the save)/
-  duplicate/remove (never the active one)/export+import (one JSON, files base64). main.ts: `/api/campaigns`
+  duplicate/remove (never the active one)/export+import (one JSON, files base64). Seeds come from two folders:
+  **built-in** `campaigns/<id>/` (in git; the installer ships only the ids in `desktop/check-package.ts`
+  `SEEDS`) and **custom** (`campaigns-custom/`, gitignored; `--custom-campaigns <dir>`; the app's
+  `<data>/campaigns`), same shape, resolved by `store.ts campaignDir(id, [builtIn, custom])`; a built-in id wins
+  and the clash is logged once. `CampaignInfo.builtIn` drives the two groups in the UI and the MCP list. A
+  campaign's own sprites: `<seed>/sprites/index.json` + PNGs, merged into `/assets/sprites/index.json` and
+  served under `/assets/sprites/` while it is open (built-in ids win). The user's Grimgar campaign lives in
+  `campaigns-custom/grimgar` locally (from the `campaign/grimgar` branch, its `grim-*` sprites moved into
+  its `sprites/`); .gitignore also blocks `campaigns/grimgar/`, `assets/sprites/grim-*`, `tools/grimgar-*`. app.ts: `/api/campaigns`
   (DM, POST `{op}`), `/api/campaigns/export?id=`, `switchCampaign` (flush, `table.replace`, new saver,
   players follow by name via `joinPlayer`, old cookie ids mapped in memory, config file updated). MCP
   tools in `server/lobby-mcp.ts`. UI `client/src/dm/Campaigns.tsx`.
-- **Server** (`server/main.ts`): login (password + name -> player, cookie), `/dm?key=`, `/c/*` campaign
-  files, `/assets/*` sprites, websocket `/ws`, MCP, Vite middleware in `--dev`, cloudflared with `--tunnel`.
-  Saves: `saves/<campaign>/state.json` (atomic) + history; seed `campaigns/<id>/campaign.json`.
+- **Server** (`server/app.ts` `startServer(opts)`; `server/main.ts` is only the command line): login
+  (password + name -> player, cookie), `/dm?key=`, `/c/*` campaign files, `/assets/*` sprites, websocket
+  `/ws`, MCP, Vite middleware in `--dev`, cloudflared with `--tunnel`. Every folder is an option (config,
+  saves, built-in and custom seeds, dist, assets; defaults = the repo); port 0 = any free port. Returns
+  `{ url, port, cfg, publicUrl(), tunnel.open/close/running, campaigns.list/active/switchTo, dmCookie(), stop() }`;
+  `stop()` flushes the save first, then closes sockets and the port; a busy port rejects with EADDRINUSE.
+  Saves: `saves/<campaign>/state.json` (atomic) + history; seed `<seeds>/<id>/campaign.json`.
+- **Windows app** (`desktop/`): Electron 45 (bundled Node 24 would even strip types, but the main process is
+  bundled with esbuild anyway: `desktop/build.ts` -> `desktop/dist/main.mjs`, ESM with a createRequire banner;
+  externals electron, vite, ws's optional natives). `desktop/main.ts` runs `startServer` in the main process,
+  sets the DM cookie (`auth.token`) in the window's session (no key in a URL), tray menu, single instance,
+  window bounds (`%LOCALAPPDATA%\Verge\window.json`). Electron's userData is `%LOCALAPPDATA%\Verge`
+  (cache, `location.json` = the chosen data folder); the data folder (default `%APPDATA%\Verge`) holds only
+  `verge.config.json`, `campaigns\` (custom) and `saves\` (`desktop/data.ts`, no Electron, unit-tested; a
+  Verge checkout as data folder uses its `campaigns-custom/`). Packaged: `resources/app-files/{dist,assets,
+  campaigns/<built-in id>,icon.ico}`; asar holds only main.mjs + package.json. `desktop/electron-builder.json`
+  (NSIS, per user, Start menu + desktop shortcut). `npm run dist` ends with `desktop/check-package.ts`, which
+  fails on any campaign outside `SEEDS`, a custom campaign or its sprites, saves or a config. Strings:
+  `shared/i18n/desktop.*.ts` (`desk.*`). Icon: `node tools/make-icon.ts` (gold d20, nearest-neighbour, 16/32/48/256).
+  Test flags: `Verge.exe --data <dir> --port <n>` skips the first-start questions.
 - **Data:** `campaigns/guild-of-last-resort/` ported from the Mithos export by `tools/port-mithos.ts`
   (5 PCs, 15 library NPCs, 4 scenes with maps and placed tokens, story so far in DM notes). Sprites:
   `assets/sprites/` from MithosPlayerBridge via `tools/port-sprites.ts`.
@@ -458,6 +483,7 @@ other PCs and runs the table).
 | Feature | Status |
 |---|---|
 | Server core: actions, rollback, undo, saves, login, view filter, event filter | unit-tested |
+| Windows app (Electron, tray, installer), built-in vs custom campaigns | unit-tested; installer built, unpacked app checked live (signed in, quit, single instance, busy port) |
 | Rules engine (combat, spells, monsters, death saves, rests, creative, talk) | unit-tested; one live round played via MCP + bot |
 | MCP tools, roles, loose names, latency metrics | unit-tested (real MCP client); used live from `tools/ai.ts` |
 | Campaign seed | tested (sheets, tokens in grid, files exist) |
@@ -485,6 +511,9 @@ same icon sheet prompt; the DM screen uses the kit but isn't redesigned to the m
   (`tests/e2e/test-config.json`, saves in `tests/e2e/.saves`, fresh seed).
 - **A throwaway table:** `node server/main.ts --dev --config <cfg.json> --saves <dir> [--fresh]
   [--port N]` (a config like `tests/e2e/test-config.json` with another port).
+- **The Windows app:** `npm run app` (dev Electron on the repo), `npm run dist` (installer). A throwaway
+  run: `desktop/release/win-unpacked/Verge.exe --data <empty dir> --port 18410` (add
+  `--remote-debugging-port=N` to inspect the window over CDP).
 - `node tools/scenario.ts <name> --saves <dir>` writes a ready save built from real actions
   (`--list`: seed, wen-joined, cellar-fight, wen-down).
 - `node tools/bot.ts --config <cfg> --name Chris "claim char=Wen" "move token=Wen x=5 y=5" "use char=Wen
@@ -505,3 +534,4 @@ same icon sheet prompt; the DM screen uses the kit but isn't redesigned to the m
 3. DM comfort for the session: more sounds.
 4. Art: pixel UI frames, icons, monster sprites (kobold, doughling, ...) with the ChatGPT pipeline.
 5. Plan milestones 4-5 (`docs/plan.md`).
+6. Windows app later: auto-update, a portable zip, code signing (unsigned now: SmartScreen warns on install).

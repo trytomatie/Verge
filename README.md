@@ -21,6 +21,34 @@ prints the links. For the tunnel, install cloudflared once: `winget install --id
 goes to `saves/<campaign>/history/` every few minutes). Delete `saves/<campaign>` to start over from the
 campaign as ported.
 
+## Windows app
+
+The DM can run Verge as a normal Windows program instead of a terminal: install it with
+`Verge-Setup-<version>.exe` (Start menu entry and desktop shortcut "Verge"; no admin rights needed). Players
+still only need the link and the password in their browser.
+
+- **First start** asks where to keep your campaigns, saves and settings: the standard folder
+  `%APPDATA%\Verge` or a folder you choose. A folder that already holds a Verge table (with
+  `verge.config.json`) is used as it is. Otherwise it offers to copy an existing table in (pick the folder
+  you ran Verge from before): `verge.config.json` (the table password, DM key and AI token stay the same),
+  your custom campaigns and `saves/`. Nothing is ever kept in the install folder.
+- **Starting** Verge opens the DM screen, already signed in as DM. The window remembers its size and place.
+  Closing it keeps the table running in the tray (the d20 icon by the clock); click the icon to open the
+  DM screen again. Starting Verge a second time brings the running one to the front. If the port
+  (8090) is taken, for example by a Verge started from a terminal, a message says so; change `port` in
+  `verge.config.json` in the data folder or close the other program.
+- **Tray menu** (right-click the icon): Open DM screen; Copy player link (the internet link while it runs,
+  else this PC's address in your home network; the balloon shows the table password too); Start / Stop
+  internet link (needs cloudflared: `winget install --id Cloudflare.cloudflared`; Verge tells you if it is
+  missing); Campaign (switch); Open campaigns folder (your custom campaigns); Open saves folder;
+  Connect AI (the MCP URL and token, with buttons to copy them or the Claude Code command); Quit Verge
+  (saves first, then stops the table).
+- **Data folder** (default `%APPDATA%\Verge`): `verge.config.json`, `campaigns\` (custom campaigns) and
+  `saves\`, all plain files: back them up by copying the folder. The built-in campaigns come with the app.
+- **AI DM:** the MCP endpoint and token are the same as with `npm start` (`http://localhost:8090/mcp`,
+  token from the tray's Connect AI). To let Claude Code work on the campaign files, start it in the data
+  folder. To use another data folder later, delete `%LOCALAPPDATA%\Verge\location.json` and start Verge.
+
 ## Players
 
 Open the link, type your name and the table password, pick your character. If the DM asks for approval
@@ -318,10 +346,21 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   hits (double dice / max dice + a roll), feats (optional rule, on by default), gambits per fight.
   Defaults are the normal behaviour.
 - **Campaigns** tab: open (switch: saves this one, players at the table follow), **Copy**, **Export** (one
-  JSON with the maps and pictures), **Delete** (two clicks; never the open one; a built-in campaign only
-  loses its save: **Reset**), **New campaign** (empty or a copy of another), **Import a campaign file**.
-  The open campaign is remembered in `verge.config.json`. The AI has `list_campaigns`,
-  `switch_campaign`, `create_campaign`.
+  JSON with the maps and pictures), **Delete** (two clicks; never the open one; a campaign with its own
+  folder only loses its save: **Reset**), **New campaign** (empty or a copy of another), **Import a campaign
+  file**. The list has two groups: **Built-in** (ship with Verge, in `campaigns/`) and **Custom** (your own:
+  made here, or a campaign folder you added, see below). The open campaign is remembered in
+  `verge.config.json`. The AI has `list_campaigns` (marks built-in / custom), `switch_campaign`,
+  `create_campaign`.
+- **Custom campaigns:** a folder with a `campaign.json` and its files (maps, portraits; the same shape as
+  `campaigns/guild-of-last-resort`) dropped into the custom campaigns folder shows up in the list:
+  `campaigns-custom/` next to `package.json` (`npm start -- --custom-campaigns <dir>` picks another one), or
+  `campaigns\` in the Windows app's data folder (tray: **Open campaigns folder**). Its own token sprites go in
+  `<campaign>/sprites/` (the PNGs plus an `index.json` in the format of `assets/sprites/index.json`); they
+  join the sprite list while that campaign is open. If a custom folder has the same name as a built-in
+  campaign, the built-in one is used (the server log says so). Custom campaigns are never in git and never
+  in the installer; to delete one, remove its folder. Campaigns you make in the app (New, Copy, Import)
+  live in `saves/` and count as custom too.
 - **Undo** (top) takes back the last change.
 
 ## The AI DM
@@ -406,5 +445,8 @@ back to waiting.
 
 ## For developers
 
-`npm test` (unit), `npm run e2e` (browser), `npm run typecheck`. Testing tools for running a table
+`npm test` (unit), `npm run e2e` (browser), `npm run typecheck`. Windows app: `npm run app` (builds the
+client and the app, then starts it with Electron), `npm run dist` (the installer in
+`desktop/release/Verge-Setup-<version>.exe`; it fails if anything but the allowlisted built-in campaigns
+would ship). Code in `desktop/`, see `HANDOFF.md`. Testing tools for running a table
 without people: see `HANDOFF.md` section 4.
