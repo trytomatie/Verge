@@ -157,6 +157,8 @@ test('startServer: custom campaigns are listed, opened and served like built-in 
     assert.deepEqual(camps.list.map((x: { id: string; builtIn: boolean }) => [x.id, x.builtIn]), [['grim', false], ['guild-of-last-resort', true]]);
     assert.equal(camps.active, 'grim');
     assert.equal(await (await fetch(`${v.url}/c/maps/m.png`, dm)).text(), 'png!', 'its files under /c/');
+    write(path.join(c, 'dm-notes.md'), 'the twist');
+    for (const f of ['dm-notes.md', 'campaign.json', 'state.json']) assert.equal((await fetch(`${v.url}/c/${f}`, dm)).status, 404, `${f} is not served`);
     const sprites = await (await fetch(`${v.url}/assets/sprites/index.json`)).json();
     assert.equal(sprites.filter((x: { id: string }) => x.id === 'john').length, 1, 'a built-in sprite id wins');
     assert.equal(sprites.find((x: { id: string }) => x.id === 'john').name, 'John');

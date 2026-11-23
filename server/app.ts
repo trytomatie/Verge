@@ -191,6 +191,8 @@ export async function startServer(opts: ServerOptions = {}) {
     '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml',
     '.woff2': 'font/woff2', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.ico': 'image/x-icon',
   };
+  /** What /c/ hands to players: a campaign's pictures and sounds, never its state, campaign.json or notes. */
+  const PUBLIC_MEDIA = /\.(png|jpe?g|webp|gif|svg|mp3|ogg|wav)$/i;
 
   /** Serves a file from inside `base`; false if it isn't there (or tries to leave `base`). */
   function serveFile(res: http.ServerResponse, base: string, rel: string, cache = 'no-cache') {
@@ -312,6 +314,8 @@ export async function startServer(opts: ServerOptions = {}) {
       }
       if (p.startsWith('/c/')) {
         if (!who || !seated(who)) return void res.writeHead(401).end();
+        // pictures and sound only: the folders also hold state.json, campaign.json and the DM's notes (.md)
+        if (!PUBLIC_MEDIA.test(p)) return void res.writeHead(404).end();
         // seed files (campaigns/<id>/), then uploads (saves/<id>/)
         if (serveFile(res, campaignDir(cfg.campaign, seeds), p.slice(3), 'max-age=3600')) return;
         if (serveFile(res, path.join(savesDir, cfg.campaign), p.slice(3), 'max-age=3600')) return;
