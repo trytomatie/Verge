@@ -5,6 +5,8 @@
 // through an engine action; the views pass callbacks for things that only change the screen.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { hotbarOf } from '../../shared/hotbar.ts';
+import { boxFeet, cellsToSquares, isFine } from '../../shared/grid.ts';
+import { freeSpot } from '../../shared/scenes.ts';
 import { t, tm } from '../../shared/i18n/index.ts';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
 import { ABILITIES, type Character, type GameState, type Id, type Side, type Token } from '../../shared/types.ts';
@@ -185,6 +187,10 @@ const SIDES: Side[] = ['enemy', 'neutral', 'party'];
 /** The first free square around a token (rings outward), for a duplicate. */
 export function freeNear(state: GameState, tk: Token): [number, number] | undefined {
   const sc = state.scenes[state.activeScene];
+  if (isFine(sc.grid)) {
+    const p = freeSpot(sc, tk.x, tk.y, tk.size, 1); // 1 ft cells: a free spot for the whole token
+    return p && [p.x, p.y];
+  }
   const taken = new Set(Object.values(sc.tokens).map(o => `${Math.round(o.x)},${Math.round(o.y)}`));
   for (const w of sc.walls || []) taken.add(w);
   for (let r = 1; r < Math.max(sc.grid.cols, sc.grid.rows); r++)
@@ -271,7 +277,7 @@ export function dmTokenItems(state: GameState, tokenId: Id, h: { openCard: () =>
   const sq = freeNear(state, tk);
   out.push({ id: 'dup', label: t('tm.duplicate'), icon: uiIcon('icon_stat_slot'), sep: !(cb && cb.order.some(o => o.tokenId === tk.id)),
     disabled: !c?.libraryId || !state.library[c.libraryId] ? t('tm.notLibrary') : !sq ? t('tm.noRoom') : undefined,
-    on: () => sq && c?.libraryId && send({ type: 'placeToken', libraryId: c.libraryId, x: sq[0], y: sq[1], hidden: tk.hidden, size: tk.size }) });
+    on: () => sq && c?.libraryId && send({ type: 'placeToken', libraryId: c.libraryId, x: sq[0], y: sq[1], hidden: tk.hidden, size: cellsToSquares(tk.size, state.scenes[state.activeScene]?.grid) }) });
   out.push({ id: 'remove', label: t('tm.remove'), confirm: t('tm.removeSure'), icon: uiIcon('icon_cond_down'), on: () => send({ type: 'removeToken', token: tk.id }) });
   return out;
 }
@@ -280,11 +286,7 @@ export function dmTokenItems(state: GameState, tokenId: Id, h: { openCard: () =>
 
 const entryName = (e: HotbarEntry) => (e.nameMsg ? tm(e.nameMsg) : e.name);
 /** Feet between the nearest squares of two tokens (as the engine's gap()). */
-const gapFt = (state: GameState, a: Token, b: Token) => {
-  const dx = Math.max(0, b.x - (a.x + a.size - 1), a.x - (b.x + b.size - 1));
-  const dy = Math.max(0, b.y - (a.y + a.size - 1), a.y - (b.y + b.size - 1));
-  return Math.round(Math.max(dx, dy) * (state.scenes[state.activeScene]?.grid.feet || 5));
-};
+const gapFt = (state: GameState, a: Token, b: Token) => boxFeet(a, b, state.scenes[state.activeScene]?.grid.feet || 5);
 
 /** `after` gets each `use` result (PlayerView opens the say box after Talk, as with the bar). */
 export function playerTokenItems(state: GameState, tokenId: Id, mine: Character, h: { look: () => void; sheet: () => void; inventory: () => void; after: (e: HotbarEntry, res: Awaited<ReturnType<typeof send>>) => void }): MenuItem[] {

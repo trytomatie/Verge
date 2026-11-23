@@ -100,7 +100,8 @@ export class VisionLayer {
     for (let i = 0; i < vis.length; i++) if (vis[i] && !mem[i]) (mem[i] = 1), (grew = true);
     if (grew) this.saveMem(key, mem);
     // darkness: one alpha per square, scaled up smoothly to PX px per square, then dithered alpha steps (pixel art)
-    const W = cols * PX, H = rows * PX;
+    const px = g.feet === 1 ? 2 : PX; // fine scenes (1 ft cells): 2 px per cell is the same 10 px per 5 ft
+    const W = cols * px, H = rows * px;
     const raw = document.createElement('canvas');
     raw.width = cols;
     raw.height = rows;

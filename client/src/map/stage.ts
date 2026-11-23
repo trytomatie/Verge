@@ -7,7 +7,9 @@ import type { Character, GameState, Id, Scene, Token } from '../../../shared/typ
 import { holderOf } from '../../../shared/hotbar.ts';
 import { type MapViewProps, NPC_DRAG } from './api.ts';
 import { eventTokens, normAnim, releaseAt } from './anim.ts';
-import { areaSquares, boxSquares, cheb, facingTo, fitStep, gapFeet, key, reachable, stepFrom, zoomSteps, type Sq } from './geometry.ts';
+import { areaSquares, facingTo, fitStep, gapFeet, key, stepFrom, zoomSteps, type Sq } from './geometry.ts';
+import { reachable } from '../../../shared/collision.ts';
+import { cellFeet, isFine, nearFt, perSquare, unitPx } from '../../../shared/grid.ts';
 import { Effects } from './effects.ts';
 import { castFx, spellFxOf, type SpellFx } from './spellfx.ts';
 import { spriteKit } from './sprites.ts';
@@ -290,9 +292,11 @@ export class MapStage {
     const W = cols * size, H = rows * size;
     this.gridG.clear();
     if (!sc.map) this.gridG.rect(ox, oy, W, H).fill(0x262c38);
-    for (let c = 0; c <= cols; c++) this.gridG.moveTo(ox + c * size, oy).lineTo(ox + c * size, oy + H);
-    for (let r = 0; r <= rows; r++) this.gridG.moveTo(ox, oy + r * size).lineTo(ox + W, oy + r * size);
-    this.gridG.stroke({ width: 1, color: 0xffffff, alpha: sc.map ? 0.13 : 0.08, pixelLine: true });
+    // fine scenes (1 ft cells): no lines per cell, only a faint 5 ft line
+    const k = perSquare(sc.grid);
+    for (let c = 0; c <= cols; c += k) this.gridG.moveTo(ox + c * size, oy).lineTo(ox + c * size, oy + H);
+    for (let r = 0; r <= rows; r += k) this.gridG.moveTo(ox, oy + r * size).lineTo(ox + W, oy + r * size);
+    this.gridG.stroke({ width: 1, color: 0xffffff, alpha: (sc.map ? 0.13 : 0.08) * (k > 1 ? 0.6 : 1), pixelLine: true });
   }
 
   /** Fog: players get dark, opaque squares (their PCs stand on top; NPCs under it aren't sent at all); the
@@ -352,13 +356,29 @@ export class MapStage {
     this.reach.clear();
     this.groundG.clear();
     if (!sig || !t || !sc) return;
-    const g = sc.grid;
-    const blocked = new Set<string>();
-    for (const o of Object.values(sc.tokens)) if (o.id !== t.id && !isDown(this.charOf(o))) for (const [x, y] of boxSquares(o)) blocked.add(key(x, y));
-    for (const [x, y, ft] of reachable({ x: t.x, y: t.y, size: t.size || 1 }, left, g.feet, g.cols, g.rows, blocked)) {
-      this.reach.set(key(x, y), ft);
-      this.groundG.rect(g.offsetX + x * g.size + 1, g.offsetY + y * g.size + 1, g.size - 2, g.size - 2);
+    const g = sc.grid, size = t.size || 1;
+    // where the token can end its move: around the walls (shared/collision.ts, the server's rule), not on others
+    const others = Object.values(sc.tokens).filter(o => o.id !== t.id && !o.loot && !isDown(this.charOf(o)));
+    const overlaps = (x: number, y: number) => others.some(o => x < o.x + o.size && o.x < x + size && y < o.y + o.size && o.y < y + size);
+    const fine = isFine(g), gap = fine ? 0 : 1;
+    const ends = new Set<string>();
+    for (const p of reachable(sc, t, size, left)) {
+      if ((p.x === t.x && p.y === t.y) || overlaps(p.x, p.y)) continue;
+      this.reach.set(key(p.x, p.y), p.ft);
+      // the area the token's middle can reach (fine scenes: the cell under its centre, so the patch is round)
+      const m = fine ? Math.floor(size / 2) : 0;
+      ends.add(key(p.x + m, p.y + m));
+      if (!fine) this.groundG.rect(g.offsetX + p.x * g.size + gap, g.offsetY + p.y * g.size + gap, g.size - 2 * gap, g.size - 2 * gap);
     }
+    if (fine) // one rect per run of cells in a row
+      for (let y = 0; y < g.rows; y++)
+        for (let x = 0; x < g.cols; x++) {
+          if (!ends.has(key(x, y))) continue;
+          let n = 1;
+          while (ends.has(key(x + n, y))) n++;
+          this.groundG.rect(g.offsetX + x * g.size, g.offsetY + y * g.size, n * g.size, g.size);
+          x += n;
+        }
     this.groundG.fill({ color: 0x93c5fd, alpha: 0.14 });
   }
 
@@ -371,8 +391,17 @@ export class MapStage {
   // Pixel-perfect zoom: the camera rests on steps where one sprite pixel (token width / 40) is a whole number
   // of device pixels (see zoomSteps); the wheel animates between steps. Below 1:1 sprites go smooth.
   private get res() { return this.app.renderer?.resolution || 1; }
-  private spx(z: number) { return (z * this.grid.size * this.res) / 40; } // device px per sprite px
-  private zoomOf(s: number) { return (40 * s) / (this.grid.size * this.res); }
+  // a sprite is 40 px per 5 ft (one square, or 5 cells on a fine scene: shared/grid.ts unitPx)
+  private get unit() { return unitPx(this.grid); }
+  private spx(z: number) { return (z * this.unit * this.res) / 40; } // device px per sprite px
+  private zoomOf(s: number) { return (40 * s) / (this.unit * this.res); }
+  /** The top-left cell for token `v` when the pointer is on cell (x, y): the cell itself on 5 ft squares; on
+   *  fine scenes the token is centred on the pointer's foot. */
+  private cornerAt(v: { size: number }, x: number, y: number): Sq {
+    if (!isFine(this.grid)) return [x, y];
+    const m = Math.floor(v.size / 2), g = this.grid;
+    return [Math.max(0, Math.min(g.cols - v.size, x - m)), Math.max(0, Math.min(g.rows - v.size, y - m))];
+  }
   private steps() {
     const { w, h } = this.worldSize();
     const fitS = this.spx(Math.min(this.app.screen.width / w, this.app.screen.height / h) * 0.96 || 1);
@@ -510,7 +539,9 @@ export class MapStage {
   private async clickMove(id: Id, sx: number, sy: number) {
     const v = this.tokens.get(id), g = this.grid, w = this.toWorld(sx, sy);
     if (!v) return;
-    const x = Math.floor((w.x - g.offsetX) / g.size), y = Math.floor((w.y - g.offsetY) / g.size);
+    const cx = Math.floor((w.x - g.offsetX) / g.size), cy = Math.floor((w.y - g.offsetY) / g.size);
+    if (cx < 0 || cy < 0 || cx >= g.cols || cy >= g.rows) return;
+    const [x, y] = this.cornerAt(v, cx, cy);
     if (x < 0 || y < 0 || x + v.size > g.cols || y + v.size > g.rows || (x === v.x && y === v.y)) return;
     const r = await this.p.send({ type: 'move', token: id, x, y });
     if (!this.dead && !r.ok) this.error(id, errorText(r) || t('err.refused'));
@@ -607,8 +638,9 @@ export class MapStage {
     const per = this.state.settings.animMs || 280, dt = Math.min(100, now - w.last), g = this.grid, size = tok.size || 1;
     w.last = now;
     const ox = w.x, oy = w.y;
-    w.x = Math.max(0, Math.min(g.cols - size, w.x + (vx / len) * (dt / per)));
-    w.y = Math.max(0, Math.min(g.rows - size, w.y + (vy / len) * (dt / per)));
+    const k = perSquare(g); // walking pace: a square (5 ft) per animMs, also on fine scenes
+    w.x = Math.max(0, Math.min(g.cols - size, w.x + (vx / len) * (dt / per) * k));
+    w.y = Math.max(0, Math.min(g.rows - size, w.y + (vy / len) * (dt / per) * k));
     // our own token follows the keys at once; against the map edge it stands (no walking on the spot)
     const moved = w.x !== ox || w.y !== oy;
     if (moved || !dt) this.tokens.get(id)?.steerTo(w.x, w.y, moved ? w.x - ox : vx, moved ? w.y - oy : vy, now);
@@ -737,12 +769,12 @@ export class MapStage {
       for (const id of this.picked) counts.set(id, (counts.get(id) || 0) + 1);
       for (const id of counts.keys()) {
         const v = this.tokens.get(id);
-        if (v) reticle(v, 0xf97316, Math.max(3, g.size * 0.06));
+        if (v) reticle(v, 0xf97316, Math.max(3, this.unit * 0.06));
       }
       const v = this.ptr.inside ? this.tokenAt(this.ptr.sx, this.ptr.sy) : null;
       if (v) {
         const ok = this.aimTokenOk(v.id);
-        reticle(v, ok ? 0xfde047 : 0xef4444, Math.max(2, g.size * 0.045));
+        reticle(v, ok ? 0xfde047 : 0xef4444, Math.max(2, this.unit * 0.045));
         const hint = this.p.hint?.(v.id);
         const head = `${aim.label}: ${v.name}${aim.count > 1 ? ` (${this.picked.length}/${aim.count})` : ''}`;
         text = `${ok ? head : t('map.outOfRange', { label: head })}${hint ? `\n${hint}` : ''}`;
@@ -762,7 +794,7 @@ export class MapStage {
           this.aimG.rect(g.offsetX + x0 * g.size, g.offsetY + y0 * g.size, n * g.size, n * g.size);
         } else {
           const [ux, uy] = a.dir, edge = (a.origin.size / 2) * g.size, len = L + edge;
-          const half = aim.shape === 'cone' ? len * 0.5 : g.size / 2;
+          const half = aim.shape === 'cone' ? len * 0.5 : (2.5 / g.feet) * g.size; // a line is 5 ft wide
           const sx = cx + ux * edge, sy = cy + uy * edge, ex = cx + ux * len, ey = cy + uy * len;
           const s0 = aim.shape === 'cone' ? 0 : half;
           this.aimG.poly([sx - uy * s0, sy + ux * s0, ex - uy * half, ey + ux * half, ex + uy * half, ey - ux * half, sx + uy * s0, sy - ux * s0]);
@@ -791,17 +823,19 @@ export class MapStage {
       if (d?.kind === 'token') {
         const v = this.tokens.get(d.id);
         if (v) {
-          const ft = cheb(v.x, v.y, d.sq[0], d.sq[1]) * g.feet;
+          const ft = cellFeet(d.sq[0] - v.x, d.sq[1] - v.y, g.feet);
           const over = d.id === this.p.myToken && this.reachSig && !this.reach.has(key(d.sq[0], d.sq[1])) && ft > 0;
           text = t(over ? 'map.tooFar' : 'map.ft', { ft });
           this.label.style.fill = over ? 0xfca5a5 : 0xffffff;
         }
       } else if (this.ptr.inside && this.reach.size) {
-        const sq = this.sqAt(this.ptr.sx, this.ptr.sy);
-        const ft = this.reach.get(key(sq[0], sq[1]));
+        const sq = this.sqAt(this.ptr.sx, this.ptr.sy), me = this.p.myToken ? this.tokens.get(this.p.myToken) : undefined;
+        const c = me ? this.cornerAt(me, sq[0], sq[1]) : sq;
+        const ft = this.reach.get(key(c[0], c[1]));
         if (ft !== undefined) {
           text = t('map.ft', { ft });
-          square(sq[0], sq[1]);
+          if (me && isFine(g)) this.aimG.rect(g.offsetX + c[0] * g.size, g.offsetY + c[1] * g.size, me.size * g.size, me.size * g.size);
+          else square(sq[0], sq[1]);
           this.aimG.fill({ color: 0x93c5fd, alpha: 0.25 });
         }
       }
@@ -887,10 +921,10 @@ export class MapStage {
         const to = tv ? [tv.dx + tv.size / 2, tv.dy + tv.size / 2] : e.at ? [e.at[0] + 0.5, e.at[1] + 0.5] : null;
         const d = to ? facingTo(to[0] - (v.dx + v.size / 2), to[1] - (v.dy + v.size / 2), v.facing) : undefined;
         v.play(a, d, now);
-        if (a === 'atk' && tv && gapFeet({ x: v.x, y: v.y, size: v.size }, { x: tv.x, y: tv.y, size: tv.size }, 1) <= 1) {
+        if (a === 'atk' && tv && gapFeet({ x: v.x, y: v.y, size: v.size }, { x: tv.x, y: tv.y, size: tv.size }, g.feet) <= nearFt(g)) {
           // melee: the slash in front of the attacker at the strike
           const vec = VEC[d || v.facing], c = v.centre(g);
-          this.effects.at('fx_scoop', c.x + vec[0] * g.size * 0.7, c.y + vec[1] * g.size * 0.7, now + STRIKE_MS, g.size, Math.atan2(vec[1], vec[0]));
+          this.effects.at('fx_scoop', c.x + vec[0] * this.unit * 0.7, c.y + vec[1] * this.unit * 0.7, now + STRIKE_MS, this.unit, Math.atan2(vec[1], vec[0]));
         }
         return; // a cast's wind-up glow comes with its 'fx' event, in the spell's own look
       }
@@ -902,11 +936,11 @@ export class MapStage {
         const arrive = (this.areaLand && now - this.areaLand.now < 100 ? this.areaLand.at : undefined) ?? this.incoming.get(e.token);
         const spell = !!arrive && arrive > now - 100, at = spell ? Math.max(now, arrive) : now;
         if (e.miss) this.effects.float(t('map.miss'), 0xe5e7eb, h.x, h.y, at, 18, 1200);
-        else if (e.noNum) this.effects.at(e.crit ? 'fx_crit' : 'fx_hit', c.x, c.y, at, g.size, 0, e.crit ? 1.3 : 1); // table rule: no numbers
+        else if (e.noNum) this.effects.at(e.crit ? 'fx_crit' : 'fx_hit', c.x, c.y, at, this.unit, 0, e.crit ? 1.3 : 1); // table rule: no numbers
         else if (e.heal) this.effects.float(`+${e.amount}`, 0x4ade80, h.x, h.y, at, 22);
         else {
           this.effects.float(e.crit ? `${e.amount}!` : `${e.amount}`, e.crit ? 0xff4d4d : 0xf87171, h.x, h.y, at, e.crit ? 32 : 22, e.crit ? 1700 : 1400);
-          if (!spell || e.crit) this.effects.at(e.crit ? 'fx_crit' : 'fx_hit', c.x, c.y, at, g.size, 0, e.crit ? 1.3 : 1);
+          if (!spell || e.crit) this.effects.at(e.crit ? 'fx_crit' : 'fx_hit', c.x, c.y, at, this.unit, 0, e.crit ? 1.3 : 1);
           const flinch = () => (this.dead || !this.tokens.has(e.token) ? undefined : v.down ? v.shake(performance.now()) : v.play('hurt', undefined, performance.now()));
           if (at > now) setTimeout(flinch, at - now);
           else flinch();
@@ -925,21 +959,21 @@ export class MapStage {
         if (look && look.s !== 'sheet') return this.spellFx(look, e, from, to, now);
         const fire = !!look || /fire|flame|burn|ember/.test(name);
         const known = this.kit.fxHas(name) ? name : null;
-        if (look && from) this.effects.at('fire_charge', from.x, from.y - g.size * 0.2, now, g.size); // the fire sheet's wind-up
-        if (look && e.to && from && to) this.incoming.set(e.to, now + Math.max(140, (Math.hypot(to.x - from.x, to.y - from.y) / g.size / 9) * 1000));
+        if (look && from) this.effects.at('fire_charge', from.x, from.y - this.unit * 0.2, now, this.unit); // the fire sheet's wind-up
+        if (look && e.to && from && to) this.incoming.set(e.to, now + Math.max(140, (Math.hypot(to.x - from.x, to.y - from.y) / this.unit / 9) * 1000));
         if (from && to && (from.x !== to.x || from.y !== to.y)) {
           const missile = known || (fire ? 'fire_ball' : /pebble|stone|sling|rock/.test(name) ? 'fx_pebble' : 'fx_dagger');
-          this.effects.shot(missile, { x: from.x, y: from.y - g.size * 0.2 }, to, now, g.size, fire ? 9 : 12, (p, t) => {
+          this.effects.shot(missile, { x: from.x, y: from.y - this.unit * 0.2 }, to, now, this.unit, fire ? 9 : 12, (p, t) => {
             if (fire) {
-              this.effects.at('fire_explode', p.x, p.y, t, g.size, 0, 1.4);
-              this.effects.at('fire_ember', p.x, p.y, t + 120, g.size);
-            } else this.effects.at('fx_hit', p.x, p.y, t, g.size);
+              this.effects.at('fire_explode', p.x, p.y, t, this.unit, 0, 1.4);
+              this.effects.at('fire_ember', p.x, p.y, t + 120, this.unit);
+            } else this.effects.at('fx_hit', p.x, p.y, t, this.unit);
           });
         } else if (to || from) {
           const p = (to || from)!;
           const name2 = known || (fire ? 'fire_explode' : /slash|melee|cut/.test(name) ? 'fx_scoop' : /crit/.test(name) ? 'fx_crit' : 'fx_hit');
-          this.effects.at(name2, p.x, p.y, now, g.size, 0, name2 === 'fire_explode' ? 1.4 : 1);
-          if (name2 === 'fire_explode') this.effects.at('fire_ember', p.x, p.y, now + 120, g.size);
+          this.effects.at(name2, p.x, p.y, now, this.unit, 0, name2 === 'fire_explode' ? 1.4 : 1);
+          if (name2 === 'fire_explode') this.effects.at('fire_ember', p.x, p.y, now + 120, this.unit);
         }
         return;
       }
@@ -962,7 +996,7 @@ export class MapStage {
     // several darts / targets of one cast arrive together: stagger them
     const k = this.lastCast && this.lastCast.from === e.from && now - this.lastCast.t < 60 ? this.lastCast.n + 1 : 0;
     this.lastCast = { from: e.from, t: k ? this.lastCast!.t : now, n: k };
-    const hit = castFx(this.effects, look, { u: this.grid.size, from, to, t0: now + k * 130, k, point: !e.to && !!e.at });
+    const hit = castFx(this.effects, look, { u: this.unit, from, to, t0: now + k * 130, k, point: !e.to && !!e.at });
     if (hit !== undefined && e.to) this.incoming.set(e.to, hit);
     else if (hit !== undefined && !e.to) this.areaLand = { at: hit, now };
   }
@@ -978,7 +1012,7 @@ export class MapStage {
     // zoomed out: pixel sprites drawn smaller than 1:1 go smooth (nearest drops pixels and flickers),
     // and the grid fades out before its lines turn into moire
     this.kit.smooth(this.spx(this.zoom) < 0.999);
-    this.gridG.alpha = Math.max(0, Math.min(1, (this.zoom * g.size - 14) / 26));
+    this.gridG.alpha = Math.max(0, Math.min(1, (this.zoom * g.size * perSquare(g) - 14) / 26));
     this.world.position.set(Math.round(this.panX * res) / res, Math.round(this.panY * res) / res); // whole device pixels
     if (this.queue.length) {
       const due = this.queue.filter(q => q.at <= now);
@@ -993,7 +1027,7 @@ export class MapStage {
     const icon = (res >= 2 ? Math.round(res / 2) / res : 0.5) / this.zoom;
     for (const v of this.tokens.values()) v.tick(now, g, this.kit, icon);
     if (this.p.aim?.kind === 'token' && this.ptr.inside) this.drawPointer(); // targets may be walking
-    this.effects.tick(now, g.size, this.toScreen, this.app.screen.width, this.app.screen.height);
+    this.effects.tick(now, this.unit, this.toScreen, this.app.screen.width, this.app.screen.height);
     this.drawL.tick(now);
   }
 }

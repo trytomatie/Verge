@@ -4,6 +4,7 @@ import { Assets, ColorMatrixFilter, Container, Graphics, Sprite, Text, type Text
 import type { Character, Side, Token } from '../../../shared/types.ts';
 import { actLen, along, animOf, cellFor, walkDur, type Cell, type SpriteInfo } from './anim.ts';
 import { facingTo, type Dir, type Sq } from './geometry.ts';
+import { unitPx } from '../../../shared/grid.ts';
 import type { SpriteKit } from './sprites.ts';
 import { condIcon } from '../icons.ts';
 
@@ -50,6 +51,7 @@ export class TokenView {
   dx: number;
   dy: number;
   size = 1;
+  cellsPerSq = 1;
   facing: Dir = 'down';
   private stateFacing?: Dir;
   private walk: { path: Sq[]; t0: number; dur: number; stepMs: number } | null = null;
@@ -83,6 +85,7 @@ export class TokenView {
     this.data = d;
     const { t, c } = d;
     this.size = t.size || 1;
+    this.cellsPerSq = unitPx(g) / g.size; // 5 on fine scenes: walking pace stays a square per animMs
     if (t.facing && t.facing !== this.stateFacing) (this.stateFacing = t.facing), !this.walk && !this.steer && (this.facing = t.facing);
     if (t.x !== this.x || t.y !== this.y) {
       const end = this.walk?.path[this.walk.path.length - 1];
@@ -106,7 +109,7 @@ export class TokenView {
   walkPath(path: Sq[], perSq: number, now: number) {
     // start where the token is drawn now: a new move during a walk continues from mid-way, no jump
     if (path.length) path = [[this.dx, this.dy], ...path.slice(1)];
-    const dur = walkDur(path, perSq);
+    const dur = walkDur(path, perSq / this.cellsPerSq);
     if (!dur) return void (this.walk = null);
     if (!this.walk && !this.steer && now - this.walkEnd > 200) this.walkClock0 = now; // a fresh walk; else keep the rhythm
     this.walk = { path, t0: now, dur, stepMs: Math.max(90, Math.min(150, perSq * 0.45)) };
@@ -169,7 +172,7 @@ export class TokenView {
     this.turnArrow.clear();
     if (d.turn) {
       this.turnG.ellipse(0, -u * 0.02, u * 0.56, u * 0.23).fill({ color: 0xffd75e, alpha: 0.22 }).stroke({ width: Math.max(3, u * 0.08), color: 0xffd75e });
-      const a = Math.max(7, g.size * 0.2); // the arrow keeps a square's size, also on big tokens
+      const a = Math.max(7, unitPx(g) * 0.2); // the arrow keeps a square's size, also on big tokens
       this.turnArrow.poly([-a, -a * 1.2, a, -a * 1.2, 0, 0], true).fill({ color: 0xffd75e }).stroke({ width: Math.max(1.5, a * 0.22), color: 0x2a1a08 });
     }
     // body
@@ -267,9 +270,9 @@ export class TokenView {
         act = { a: this.act.a, t, d: this.act.d };
         if (this.act.a === 'atk' && !this.hasAnim('atk')) {
           const v = VEC[this.act.d || this.facing];
-          const s = Math.sin(Math.min(1, t / 300) * Math.PI) * LUNGE * g.size;
+          const s = Math.sin(Math.min(1, t / 300) * Math.PI) * LUNGE * unitPx(g);
           (ox += v[0] * s), (oy += v[1] * s);
-        } else if (this.act.a === 'cast' && !this.hasAnim('cast')) oy -= Math.sin(Math.min(1, t / 400) * Math.PI) * 0.12 * g.size; // a little hop
+        } else if (this.act.a === 'cast' && !this.hasAnim('cast')) oy -= Math.sin(Math.min(1, t / 400) * Math.PI) * 0.12 * unitPx(g); // a little hop
       }
     }
     const downT = this.downT0 === null ? null : now - this.downT0;
@@ -291,12 +294,12 @@ export class TokenView {
     else this.body.rotation = 0;
     // hit shake
     const st = now - this.shakeT0;
-    if (st >= 0 && st < 320) ox += Math.sin(st / 16) * g.size * 0.07 * (1 - st / 320);
+    if (st >= 0 && st < 320) ox += Math.sin(st / 16) * unitPx(g) * 0.07 * (1 - st / 320);
     if (this.data?.selected) this.sel.alpha = 0.7 + 0.3 * Math.sin(now / 250);
     if (this.data?.turn) {
       const u = this.size * g.size, h = this.info && !this.down ? (kit.head(this.info) * u) / 40 : u * 0.85;
       this.turnG.alpha = 0.75 + 0.25 * Math.sin(now / 200);
-      this.turnArrow.position.set(0, -h - g.size * (this.conds.children.length ? 0.55 : 0.2) - Math.abs(Math.sin(now / 260)) * g.size * 0.12);
+      this.turnArrow.position.set(0, -h - unitPx(g) * (this.conds.children.length ? 0.55 : 0.2) - Math.abs(Math.sin(now / 260)) * unitPx(g) * 0.12);
     }
     this.root.position.set(g.offsetX + (this.dx + this.size / 2) * g.size + ox, g.offsetY + (this.dy + this.size * 0.9) * g.size + oy);
     this.root.zIndex = this.dy + this.size;

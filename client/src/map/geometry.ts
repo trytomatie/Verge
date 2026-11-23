@@ -1,6 +1,8 @@
 // Pure grid geometry for the map: distances, reachable squares, area templates. Positions are in grid
 // squares; a square (x, y) covers [x, x+1) x [y, y+1). 5e default: a diagonal step costs one square.
 
+import { boxFeet, pathFeet as gridPathFeet } from '../../../shared/grid.ts';
+
 export type Sq = [number, number];
 export type Dir = 'down' | 'up' | 'left' | 'right';
 export interface Box { x: number; y: number; size: number }
@@ -9,19 +11,11 @@ export type Shape = 'circle' | 'cone' | 'line' | 'cube';
 export const key = (x: number, y: number) => `${x},${y}`;
 export const cheb = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
-/** Feet of a path (list of squares), step by step. */
-export function pathFeet(path: Sq[], feet: number) {
-  let n = 0;
-  for (let i = 1; i < path.length; i++) n += cheb(path[i - 1][0], path[i - 1][1], path[i][0], path[i][1]);
-  return n * feet;
-}
+/** Feet of a path (list of squares), step by step (straight-line feet on fine scenes: shared/grid.ts). */
+export const pathFeet = (path: Sq[], feet: number) => gridPathFeet(path, feet);
 
-/** Feet between two creatures (edge to edge, like 5e reach: adjacent = 1 square). */
-export function gapFeet(a: Box, b: Box, feet: number) {
-  const dx = Math.max(0, b.x - (a.x + a.size - 1), a.x - (b.x + b.size - 1));
-  const dy = Math.max(0, b.y - (a.y + a.size - 1), a.y - (b.y + b.size - 1));
-  return Math.max(dx, dy) * feet;
-}
+/** Feet between two creatures (edge to edge, like 5e reach: adjacent = 1 square; fine scenes: shared/grid.ts). */
+export const gapFeet = (a: Box, b: Box, feet: number) => boxFeet(a, b, feet);
 
 /** The way to face for a step (dx, dy); keeps `prev` when there is no step. */
 export function facingTo(dx: number, dy: number, prev: Dir = 'down'): Dir {

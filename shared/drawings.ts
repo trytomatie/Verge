@@ -2,6 +2,7 @@
 // (client/src/map/drawings.ts): the palette, the limits, the 5e template shapes and the distance rule.
 // Everything is in squares (0,0 = the grid's top left corner); a square is `feet` feet.
 import type { Drawing } from './types.ts';
+import { cellFeet } from './grid.ts';
 
 /** The pixel palette: parchment white, ink, blood, ember, gold, moss, sky, arcane. */
 export const PALETTE = ['#f1e7cf', '#1b1a20', '#d9473f', '#ef8f2f', '#f2cf4a', '#5fbf5a', '#4f9fdf', '#a26be0'] as const;
@@ -13,7 +14,7 @@ export const LIMITS = { perScene: 300, penPoints: 500, text: 120, sizeFt: [5, 30
 /** Distance in feet from the square under a to the square under b: 5e grid counting, diagonals cost the
  *  same as straight steps (the engine's movement rule, server/table.ts `feet`). */
 export function measureFeet(ax: number, ay: number, bx: number, by: number, feet = 5) {
-  return Math.max(Math.abs(Math.floor(bx) - Math.floor(ax)), Math.abs(Math.floor(by) - Math.floor(ay))) * feet;
+  return cellFeet(Math.floor(bx) - Math.floor(ax), Math.floor(by) - Math.floor(ay), feet); // straight-line feet on fine scenes
 }
 
 /** A template's size from a drag: whole multiples of 5 ft, at least 5. */

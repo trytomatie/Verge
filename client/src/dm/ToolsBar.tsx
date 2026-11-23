@@ -49,6 +49,7 @@ const dragOf = (ev: DragEvent): Drag | undefined => {
   }
 };
 const SIZES = [1, 3, 5];
+const FINE_SIZES = [1, 5, 15]; // fine scenes (1 ft cells): 1, 5 or 15 ft brushes
 
 /** `target`: the creature the DM has selected (Restore actions works on it). */
 export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setHidden, target, draw }: { state: GameState; dm: string; brush: Brush | null; setBrush: (b: Brush | null) => void; hidden: boolean; setHidden: (h: boolean) => void; target?: Character; draw?: DrawState }) {
@@ -72,11 +73,13 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
   const [mixer, setMixer] = useState(false); // the music mixer panel (music:mixer slot)
   const sc = state.scenes[state.activeScene];
   const preview = usePreview(); // the PC whose vision the DM previews (map/vision.ts)
+  const fine = sc?.grid.feet === 1;
+  const cells = (n: number) => (fine ? FINE_SIZES[Math.max(0, SIZES.indexOf(n))] : n); // brush cells for a size step
 
   const brushTool = (mode: Exclude<Brush['mode'], 'spawn'>, icon: string): Def => ({
     icon, label: t(`dm.tool.${mode}`), on: brush?.mode === mode,
     tip: t(`dm.tool.${mode}Tip`) + (mode === 'reveal' || mode === 'hide' ? (sc?.fog ? '' : ` (${t('dm.tool.fog')}: ${t('dm.tool.fogOff')})`) : ''),
-    run: () => setBrush(brush?.mode === mode ? null : { mode, size }),
+    run: () => setBrush(brush?.mode === mode ? null : { mode, size: cells(size) }),
   });
   const def = (id: string | null): Def | undefined => {
     if (!id) return undefined;
@@ -108,11 +111,11 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       case 'lightLevel':
       case 'vision': return lightTool(id, state, preview, brushTool('light', 'icon_dm_light'), send);
       case 'size': return {
-        icon: 'icon_dm_brush', label: `${size}×${size}`, badge: `${size}`, tip: t('dm.tool.sizeTip', { size }),
+        icon: 'icon_dm_brush', label: fine ? t('dm.tool.sizeFt', { ft: cells(size) }) : `${size}×${size}`, badge: `${cells(size)}`, tip: fine ? t('dm.tool.sizeTipFine', { ft: cells(size) }) : t('dm.tool.sizeTip', { size }),
         run: () => {
           const n = SIZES[(SIZES.indexOf(size) + 1) % SIZES.length];
           setSize(n);
-          if (brush && brush.mode !== 'spawn') setBrush({ ...brush, size: n });
+          if (brush && brush.mode !== 'spawn') setBrush({ ...brush, size: cells(n) });
         },
       };
       case 'revealAll': return { icon: 'icon_dm_reveal_all', label: t('dm.tool.revealAll'), tip: t('dm.tool.revealAllTip'), run: () => send({ type: 'fog', all: 'reveal' }) };

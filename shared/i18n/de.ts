@@ -345,6 +345,8 @@ export const de: Record<string, string> = {
   'dm.tool.sfxTip': 'Spielt dieses Geräusch für alle am Tisch',
   'dm.tool.hiddenTip': 'NSC, die du jetzt platzierst, sind vor den Spielern verborgen',
   'dm.tool.sizeTip': 'Pinselgröße {size}×{size}: Klick wechselt 1, 3, 5',
+  'dm.tool.sizeFt': '{ft} ft',
+  'dm.tool.sizeTipFine': 'Pinselgröße {ft} ft: Klick wechselt 1, 5, 15 ft',
   'dm.tool.spawnSlotTip': 'Klicken, dann ein Feld anklicken, um {name} zu platzieren; oder auf die Karte ziehen (Alt oder Umschalt: verborgen)',
   'dm.tool.slotHint': 'Ziehen zum Umsortieren; wegziehen oder Rechtsklick entfernt',
   'dm.tool.pages': 'Werkzeugseiten',

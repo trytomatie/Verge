@@ -346,6 +346,8 @@ export const en: Record<string, string> = {
   'dm.tool.sfxTip': 'Play this sound for everyone at the table',
   'dm.tool.hiddenTip': 'NPCs you place now arrive hidden from the players',
   'dm.tool.sizeTip': 'Brush size {size}×{size}: click to cycle 1, 3, 5',
+  'dm.tool.sizeFt': '{ft} ft',
+  'dm.tool.sizeTipFine': 'Brush size {ft} ft: click to cycle 1, 5, 15 ft',
   'dm.tool.spawnSlotTip': 'Click, then click a square to place {name}; or drag onto the map (Alt or Shift: hidden)',
   'dm.tool.slotHint': 'Drag to rearrange; drag off or right-click to remove',
   'dm.tool.pages': 'Tool pages',
