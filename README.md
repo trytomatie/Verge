@@ -60,7 +60,8 @@ Open the link, type your name and the table password, pick your character. If th
   on your sheet (no picking it up yet). Holy water only hurts fiends and undead.
 - **Gambit** (gold button): anything not on the bar ("throw flour in the kobold's eyes"). The DM rules
   on it; you have 2 per fight unless the DM changes that.
-- **Spells:** every PHB spell of levels 0-3 works or is narrated. A spell that does more with a higher slot
+- **Spells:** every PHB spell of levels 0-6 works or is narrated (summons, walls of stone and the like: the
+  DM narrates and places tokens; damaging walls hit a 10 ft block where you aim them). A spell that does more with a higher slot
   asks "Cast at which level?" first; ritual spells can be cast without a slot outside a fight. A sorcerer's
   cast menu also shows their Metamagic (sorcery point cost; greyed when it doesn't fit or points are short),
   cantrips included. Scorching

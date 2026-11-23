@@ -31,6 +31,7 @@ export const spellHooks: {
   hurt?: (ctx: Ctx, c: Character, by: Id) => void; // Hellish Rebuke
   hit?: (ctx: Ctx, att: Character, tgt: Character, total: number, ac: number) => 'miss' | 'ask' | undefined; // Shield
   marks?: (ctx: Ctx, att: Character, targetTok: Id, spell: boolean) => { expr: string; names: string[] }; // Hex, smites
+  zero?: (ctx: Ctx, c: Character) => boolean; // damage would drop it to 0 HP: true = it stays at 1 (Death Ward)
 } = {};
 export const ftPer = (s: GameState) => scene(s)?.grid.feet || 5;
 
@@ -109,7 +110,9 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   }
   const absorbed = Math.min(hp.temp, n);
   hp.temp -= absorbed;
-  const before = hp.cur, left = n - absorbed;
+  const before = hp.cur;
+  let left = n - absorbed;
+  if (left >= before && before > 0 && spellHooks.zero?.(ctx, c)) left = before - 1; // Death Ward
   hp.cur = Math.max(0, hp.cur - left);
   dropConds(c, x => x === 'asleep');
   const bloodied = hp.cur > 0 && hp.cur <= hp.max / 2 && before > hp.max / 2;

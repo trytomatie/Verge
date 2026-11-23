@@ -399,6 +399,7 @@ const MESSAGES: Record<string, string> = {
   'log.repeatSave': '{name} against {_sp}: {_ab} save {sv} vs DC {dc}, {_res}',
   'log.shieldUp': 'casts {_sp}: AC {ac}, the attack misses',
   'log.reactWait': '{name} may react with {_sp}',
+  'log.deathWard': '{name} stays at 1 HP: Death Ward ends',
   'log.revive': '{name} returns to life with 1 HP',
   'log.dispel': 'ends {_spells} on {name}',
   'log.dispelNone': 'finds no spell to end on {name}',

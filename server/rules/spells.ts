@@ -5,6 +5,7 @@
 // shortcut: zones hurt only when cast or repeated (no damage on entering / turn start for Moonbeam, Cloud of
 // Daggers, Spike Growth), Entangle/Web escape is an end-of-turn save, Chromatic Orb is always fire, sheets'
 // known/prepared limits aren't checked; upgrade with zones on the map and the class framework's spell lists.
+// Walls (Wall of Fire, Blade Barrier...) are zones too: a block where they are aimed, damage when cast.
 import type { Character, Id, ReactionAsk, SpellEffect, Token } from '../../shared/types.ts';
 import { SPELLS, dayKey, innateOf, rangeOf, spellCount, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
 import { used } from '../../shared/hotbar.ts';
@@ -121,7 +122,14 @@ export function spellTurnEnd(ctx: Ctx, c: Character) {
       const sv = saveRoll(ctx, c, e.save.ab, e.conds);
       const ok = sv >= e.save.dc;
       ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey(e.spell), sv, dc: e.save.dc, _ab: `ab.${e.save.ab}`, _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
-      if (!ok) continue;
+      if (!ok) {
+        const sp = SPELLS[e.spell];
+        if (sp?.tick) {
+          const n = Math.max(0, rollEv(ctx, name(x), `${title(e.spell)} damage`, spellDice(sp, e.slot, statsOf(x).castLevel, sp.tick)).total);
+          settle(ctx, `${name(x)}: ${title(e.spell)}`, [{ char: c.id, damage: n, type: sp.type, by: x.id }]);
+        }
+        continue;
+      }
       e.targets = e.targets.filter(id => id !== c.id);
       for (const cond of e.conds || []) if (!condHeld(ctx, c.id, cond, e)) dropConds(c, y => y === cond);
       if (!e.targets.length) endEffect(ctx, x, e);
@@ -155,6 +163,20 @@ spellHooks.damaged = (ctx, c, n) => {
   const sv = saveRoll(ctx, c, 'con');
   ctx.log('roll', msg('log.concSave', { _sp: spKey(e.spell), sv, dc, _res: sv >= dc ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
   if (sv < dc) endConcentration(ctx, c, true);
+};
+
+/** Death Ward: the first drop to 0 HP stops at 1, and the ward is gone. */
+spellHooks.zero = (ctx, c) => {
+  if (!has(c, 'death ward')) return false;
+  for (const x of Object.values(ctx.state.characters)) {
+    const e = x.effects?.find(y => y.spell === 'death ward' && y.targets.includes(c.id));
+    if (!e) continue;
+    e.targets = e.targets.filter(id => id !== c.id);
+    if (!e.targets.length) endEffect(ctx, x, e, true);
+  }
+  dropConds(c, x => x === 'death ward');
+  ctx.log('act', msg('log.deathWard', { name: name(c) }));
+  return true;
 };
 
 /** Incapacitated (asleep, paralyzed, stunned...) creatures stop concentrating. */
@@ -343,6 +365,12 @@ export function castSpell(ctx: Ctx, c: Character, me: Token, key: string, target
   classHooks.cast({ ctx, c, key, slot, killed: alive.filter(id => s.characters[id] && has(s.characters[id], 'dead')) }); // Arcane Ward, Grim Harvest
   if (a.ritual) ctx.log('act', msg('log.spRitual', { _sp: spKey(key) }), { who: name(c) });
   const hold = r.hold;
+  if (again && active && hold.targets.length) {
+    active.targets = [...new Set([...active.targets, ...hold.targets])];
+    const conds = condsOf(sp);
+    if (conds.length) active.conds = conds;
+    if (sp.repeat && active.conds) active.save ??= { ab: sp.repeat, dc: statsOf(c).spellDc };
+  }
   if (!again && !moveMark && sp.rounds > 0 && (sp.conc || hold.targets.length || hold.self?.length || hold.hp || sp.aura || sp.again)) {
     const e: SpellEffect = { id: newId('e'), spell: key, slot, left: sp.rounds, targets: hold.targets };
     if (sp.conc) e.conc = true;
@@ -515,7 +543,14 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const bonus = sp.noMod ? 0 : st.castMod + (st.life ? 2 + slot : 0);
       const amount = Math.max(1, rollEv(ctx, who, `${nm} -> ${chars.map(x => name(x!)).join(', ')}`, `${dmg}${bonus ? signed(bonus) : ''}`).total);
       list.forEach(t => cast(t));
-      for (const x of chars as Character[]) heal(ctx, x, amount, nm);
+      for (const x of chars as Character[]) {
+        heal(ctx, x, amount, nm);
+        for (const cond of sp.cures || []) {
+          if (!has(x, cond)) continue;
+          dropConds(x, y => y === cond);
+          ctx.log('act', msg('log.spCured', { name: name(x), _cond: `cond.${cond}` }));
+        }
+      }
       return { data: { targets: chars.map(x => name(x!)), healed: amount }, hold: none };
     }
     case 'buff': {
@@ -599,6 +634,13 @@ function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Charact
   const failed: Id[] = [];
   const spared = classHooks.spare({ ctx, c, key, slot, chars }); // Sculpt Spells: they succeed without a roll
   for (const x of chars) {
+    if (!sp.save) {
+      // no save on the cast (Otto's Irresistible Dance): it simply happens; the repeat saves come later
+      hits.push({ char: x.id, damage: rolled, type: sp.type, cond: sp.cond, by: c.id });
+      out[name(x)] = 'failed';
+      if (sp.cond) failed.push(x.id);
+      continue;
+    }
     if (spared.has(x.id)) {
       const dmg = spared.get(x.id) || !sp.half ? 0 : Math.floor(rolled / 2);
       if (dmg) hits.push({ char: x.id, damage: dmg, type: sp.type, by: c.id });
@@ -608,10 +650,11 @@ function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Charact
     const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','));
     const ok = sv >= dc;
     const dmg = classHooks.saveDamage({ ctx, c: x, ab: sp.save!, saved: ok, half: !!sp.half, rolled, amount: ok ? (sp.half ? Math.floor(rolled / 2) : 0) : rolled }); // Evasion
-    hits.push({ char: x.id, damage: dmg, type: sp.type, cond: !ok && sp.cond ? sp.cond : undefined, by: c.id });
+    const dealt = sp.noKill ? Math.min(dmg, Math.max(0, x.sheet.hp.cur + x.sheet.hp.temp - 1)) : dmg; // Harm leaves 1 HP
+    hits.push({ char: x.id, damage: dealt, type: sp.type, cond: !ok && sp.cond ? sp.cond : undefined, by: c.id });
     out[name(x)] = ok ? 'saved' : 'failed';
     if (!ok && sp.cond) failed.push(x.id);
-    ctx.log('roll', msg('log.spSave', { _sp: spKey(key), target: name(x), sv, dc, dmg, type: sp.type ? ' ' + sp.type : '', _ab: `ab.${sp.save}`, _res: ok ? 'frag.saved' : 'frag.failed', _dmg: dmg ? 'frag.saveDmg' : '' }), { who: name(c) });
+    ctx.log('roll', msg('log.spSave', { _sp: spKey(key), target: name(x), sv, dc, dmg: dealt, type: sp.type ? ' ' + sp.type : '', _ab: `ab.${sp.save}`, _res: ok ? 'frag.saved' : 'frag.failed', _dmg: dealt ? 'frag.saveDmg' : '' }), { who: name(c) });
   }
   settle(ctx, `${name(c)}: ${title(key)}`, hits);
   return { data: { saves: out, damage: rolled }, failed };

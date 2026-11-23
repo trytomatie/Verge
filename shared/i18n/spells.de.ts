@@ -397,6 +397,7 @@ const MESSAGES: Record<string, string> = {
   'log.repeatSave': '{name} gegen {_sp}: {_ab}-Rettungswurf {sv} gegen SG {dc}, {_res}',
   'log.shieldUp': 'wirkt {_sp}: RK {ac}, der Angriff verfehlt',
   'log.reactWait': '{name} kann mit {_sp} reagieren',
+  'log.deathWard': '{name} bleibt bei 1 TP: Todesschutz endet',
   'log.revive': '{name} kehrt mit 1 TP ins Leben zurück',
   'log.dispel': 'beendet {_spells} auf {name}',
   'log.dispelNone': 'findet keinen Zauber auf {name}',

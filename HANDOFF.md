@@ -70,7 +70,7 @@ other PCs and runs the table).
   `create_pc`), `autoLevel(sheet, given)` = a valid `LevelInput` (MCP `grant_level`); both pick from the data
   generically, the tables only order preferences. Tests: `tests/create.test.ts`, `tests/builds.test.ts`
   (every class 1-20, every race x background), `tests/e2e/create.spec.ts`. Not yet: no swapping a known spell on level-up; generic "a martial weapon" equipment becomes a fixed weapon (`GENERIC_WEAPONS`: longsword, spear...), no picker yet.
-- **Spells**: data in `shared/spells/level0-3.ts` (every PHB spell 0-3, row helper and `SpellDef` in
+- **Spells**: data in `shared/spells/level0-6.ts` (every PHB spell 0-6, row helper and `SpellDef` in
   `def.ts`; `classSpells(cls)`, `spellDice`/`spellCount` for cantrip tiers and upcasting in `index.ts`),
   names/descriptions as `sp.<key>`/`sp.<key>.text` in `shared/i18n/spells.{en,de}.ts`. Engine:
   `server/rules/spells.ts` (`castSpell` from `use` with `slot`/`ritual`; `spellTurnStart/End`,
@@ -80,7 +80,11 @@ other PCs and runs the table).
   targets come off when it ends; end-of-turn saves; auras); fights end minute-long ones, rests the rest.
   Reactions: the AI/NPCs cast at once, an online player gets `Character.ask` (toast in bar.tsx) answered
   with `react` (or a click on that spell's bar slot); unanswered = declined at the turn's end, so `monsterTurn` keeps the turn open (`waiting: 'reaction'`) while any `ask` is pending. `kind: 'util'` spells only log their text (the
-  DM narrates). Tests: `tests/spells.test.ts`.
+  DM narrates). Levels 4-6 added: `tick` (damage on a failed repeat save: Phantasmal Killer), `noKill` (Harm),
+  a save spell without `save` (Otto's Dance: no first save), constant upcast dice (Heal +10), `cures` on heals,
+  Death Ward (`spellHooks.zero` in core.ts `damage`), a repeat (`again`: Eyebite, Sunbeam) adds its new targets to
+  the running effect; walls are 10 ft blocks at the aimed point, summons/conjurations are narrated.
+  Tests: `tests/spells.test.ts`, `tests/spells-high.test.ts`.
 - **AI** (`server/mcp.ts`): stateless streamable-HTTP MCP at `/mcp` (Bearer token, or `/mcp/<token>` for
   app connectors). Tools act as `{role:'ai'}`, gated by `settings.aiRole`; names are matched loosely
   (`pick`: id, name, prefix or a word inside; case/punctuation ignored). Every tool's schema is strict
@@ -312,7 +316,8 @@ Known gaps: monster AI casts only damage/heal/control spells (no buffs, summons,
 swaps an attack for a spell and doesn't pause for a player's Shield prompt, a held hit's riders count as its main
 type; a carried torch is always lit (no light toggle) and the
 light/vision icons aren't drawn yet (text labels); spell shortcuts (ongoing damage at turn start of Moonbeam/Cloud of
-Daggers, Entangle/Web escape as an end-of-turn save, Chromatic Orb always fire, prepared/known limits) are
+Daggers, Entangle/Web escape as an end-of-turn save, Chromatic Orb always fire, walls as 10 ft blocks, mixed damage
+(Ice Storm, Flame Strike) as one type, no summoned creatures, prepared/known limits) are
 marked `shortcut:` or noted in the data;
 neutral NPCs on the map join initiative (DM can remove them, e.g. from the token right-click menu); the walk animation loop runs every frame;
 the DM can't place a token at a clicked square yet (Place puts it near the middle; drag it); monster
