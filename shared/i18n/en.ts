@@ -321,6 +321,8 @@ export const en: Record<string, string> = {
   'dm.ai': 'AI: {_role}',
   'dm.undo': 'Undo',
   'dm.undoTip': 'Undo the last change (Ctrl+Z)',
+  'dm.redo': 'Redo',
+  'dm.redoTip': 'Bring back what Undo took back (Ctrl+Y or Ctrl+Shift+Z)',
   'dm.barCloseTip': 'Close this action bar (click a token to open its bar again)',
   'dm.dock': 'Map dock',
   'dm.dock.party': 'Party',

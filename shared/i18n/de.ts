@@ -320,6 +320,8 @@ export const de: Record<string, string> = {
   'dm.ai': 'KI: {_role}',
   'dm.undo': 'Rückgängig',
   'dm.undoTip': 'Die letzte Änderung rückgängig machen (Strg+Z)',
+  'dm.redo': 'Wiederholen',
+  'dm.redoTip': 'Zurückholen, was Rückgängig zurückgenommen hat (Strg+Y oder Strg+Umschalt+Z)',
   'dm.barCloseTip': 'Diese Aktionsleiste schließen (ein Klick auf eine Spielfigur öffnet ihre Leiste wieder)',
   'dm.dock': 'Kartenleiste',
   'dm.dock.party': 'Gruppe',

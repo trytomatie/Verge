@@ -73,7 +73,11 @@ test('wall line: drag one line, undo takes it all back; a click chain walls a to
   await page.keyboard.up('Shift');
   const row = Array.from({ length: 8 }, (_, i) => `${2 + i},2`).sort();
   await expect.poll(() => walls(dm.state())).toEqual(row);
-  // one Undo (Ctrl+Z) removes the whole line
+  // one Undo (Ctrl+Z) removes the whole line, Redo (Ctrl+Y) brings it back, Ctrl+Z again
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => walls(dm.state())).toEqual([]);
+  await page.keyboard.press('Control+y');
+  await expect.poll(() => walls(dm.state())).toEqual(row);
   await page.keyboard.press('Control+z');
   await expect.poll(() => walls(dm.state())).toEqual([]);
 

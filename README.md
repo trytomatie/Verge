@@ -436,7 +436,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   campaign, the built-in one is used (the server log says so). Custom campaigns are never in git and never
   in the installer; to delete one, remove its folder. Campaigns you make in the app (New, Copy, Import)
   live in `saves/` and count as custom too.
-- **Undo** (top) takes back the last change.
+- **Undo** (top, or Ctrl+Z) takes back the last change; **Redo** (Ctrl+Y or Ctrl+Shift+Z) brings it back until
+  you change something new.
 
 ## The AI DM
 

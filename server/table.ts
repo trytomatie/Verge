@@ -51,7 +51,7 @@ export type ActResult = { ok: boolean; error?: string; errorKey?: string; errorP
 const LOG_KEEP = 300;
 const UNDO_KEEP = 40;
 // Frequent, harmless actions don't get an undo step each.
-const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'sfx', 'emote', 'measure', 'dmChat', 'aiReply', 'askDm', 'answerAsk', 'jobAdd', 'jobClaim', 'jobDone', 'jobFail', 'jobCancel', 'jobRetry',
+const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'redo', 'sfx', 'emote', 'measure', 'dmChat', 'aiReply', 'askDm', 'answerAsk', 'jobAdd', 'jobClaim', 'jobDone', 'jobFail', 'jobCancel', 'jobRetry',
   // memory: the AI writes it often, and its steps must not stand between the DM and the fight's undo
   'memoryRemember', 'memoryFeel', 'memoryForget', 'memoryEdit', 'memorySummary']);
 
@@ -497,6 +497,7 @@ export interface TableOpts {
 export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
+  const redoStack: string[] = []; // what undo took back; any new change clears it
   const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...askHandlers, ...jobHandlers, ...memoryHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
@@ -523,7 +524,19 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       if (actor.role !== 'dm') return { ok: false, error: 'Only the DM can undo' };
       const prev = undoStack.pop();
       if (!prev) return { ok: false, error: 'Nothing to undo' };
+      redoStack.push(JSON.stringify(state));
+      if (redoStack.length > UNDO_KEEP) redoStack.shift();
       state = JSON.parse(prev);
+      opts.onChange?.(state);
+      return { ok: true };
+    }
+    if (action.type === 'redo') {
+      if (actor.role !== 'dm') return { ok: false, error: 'Only the DM can redo' };
+      const next = redoStack.pop();
+      if (!next) return { ok: false, error: 'Nothing to redo' };
+      undoStack.push(JSON.stringify(state));
+      if (undoStack.length > UNDO_KEEP) undoStack.shift();
+      state = JSON.parse(next);
       opts.onChange?.(state);
       return { ok: true };
     }
@@ -548,6 +561,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
     if (!NO_UNDO.has(action.type)) {
       undoStack.push(before);
       if (undoStack.length > UNDO_KEEP) undoStack.shift();
+      redoStack.length = 0; // a new change: what was undone can't come back on top of it
     }
     liftFog(state); // the fog follows the party's sight (server/sight.ts)
     opts.onChange?.(state, action);
@@ -563,6 +577,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
     replace(s: GameState) {
       state = s;
       undoStack.length = 0;
+      redoStack.length = 0;
       opts.onChange?.(state);
     },
     handlerNames: () => Object.keys(handlers),

@@ -283,13 +283,15 @@ function TopBar({ state }: { state: GameState }) {
   const scenes = Object.values(state.scenes);
   const online = Object.values(state.players).filter(p => p.online);
   const [party, setParty] = useState(() => bringParty());
-  // Ctrl+Z (Cmd+Z): the Undo button; typing in a field keeps the field's own undo
+  // Ctrl+Z undoes, Ctrl+Y / Ctrl+Shift+Z redoes (Cmd on a Mac); typing in a field keeps the field's own undo
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'z' || e.repeat) return;
-      if ((e.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.repeat) return;
+      const k = e.key.toLowerCase();
+      const type = k === 'z' && !e.shiftKey ? 'undo' : (k === 'z' && e.shiftKey) || (k === 'y' && !e.shiftKey) ? 'redo' : null;
+      if (!type || (e.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable="true"]')) return;
       e.preventDefault();
-      send({ type: 'undo' });
+      send({ type });
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
@@ -308,6 +310,7 @@ function TopBar({ state }: { state: GameState }) {
         label={state.settings.prep ? t('dm.prepOn') : t('dm.prep')} />
       <DmJournalButton state={state} />
       <button className="chip" onClick={() => send({ type: 'undo' })} title={t('dm.undoTip')}>{t('dm.undo')}</button>
+      <button className="chip" onClick={() => send({ type: 'redo' })} title={t('dm.redoTip')}>{t('dm.redo')}</button>
     </div>
   );
 }
