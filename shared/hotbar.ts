@@ -221,11 +221,19 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     };
   });
   const spells = [...new Set([...c.sheet.spells, ...alwaysPrepared(c.sheet)].map(spellKey))].filter(k => SPELLS[k]).sort((a, b) => SPELLS[a].lvl - SPELLS[b].lvl || a.localeCompare(b));
+  // prepared casters with a prepared list (Sheet.prepared): unprepared leveled spells stay off the bar, but a
+  // spellbook caster (known + prepared: the wizard) keeps its book's rituals, to cast as rituals only
+  const cs = st.cls ? CLASSES[st.cls].spellcasting : undefined;
+  const prepared = cs?.prepared ? c.sheet.prepared?.map(spellKey) : undefined;
+  const always = alwaysPrepared(c.sheet).map(spellKey);
   for (const k of spells) {
     const sp = SPELLS[k];
+    const unprepared = !!prepared && sp.lvl > 0 && !prepared.includes(k) && !always.includes(k);
+    if (unprepared && !(sp.ritual && cs?.known && cs.ritual)) continue;
     const e = spellEntry(c, k, sp, s);
     // no slot: blocked, unless it repeats for free, or it's a ritual out of a fight
     if (e.slot && !slotFor(c, sp.lvl) && !(sp.ritual && s && !s.combat)) Object.assign(e, block(msg('err.noSlot')));
+    if (unprepared && !e.disabled) Object.assign(e, block(msg('err.notPrepared')));
     out.push(e);
   }
   for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });

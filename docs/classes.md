@@ -69,6 +69,8 @@ A class module exports any of these as `function` declarations (not `const`: imp
 | `damaged(x)` | damage about to be taken | return the new amount: Rage resistance, Relentless-style "drop to 1" |
 | `turnStart` / `turnEnd(ctx, c)` | each creature's turn | effects that end or tick |
 | `rest(ctx, c, kind)` | after a short / long rest | resources the engine doesn't restore (Pact slots) |
+| `cast(x)` | a spell was cast (`x.slot`, `x.killed`) | Arcane Ward, Grim Harvest |
+| `spare(x)` | saves against the caster's own spell | `x.spare(id, unharmed)`: Sculpt Spells |
 
 **Reactions** use the same mechanism as the spells (Shield, Hellish Rebuke): `Character.ask`, shown to
 the player as a "Use it?" prompt and answered with the `react` action. From any hook (e.g. `damaged`,
@@ -214,4 +216,11 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   your own turn). Great Old One: [tested] Awakened Mind (free, opens Talk). Expanded spells: data done
 
 ### Wizard
-- [-] Arcane Recovery - schools at 2 (Savant + one feature each): [-] all eight
+- [tested] Cantrips + Spellbook picks (6 at 1, 2 a level; `spellbookOf(sheet)` for the UI) - [tested] prepared
+  spells (`Sheet.prepared`: unprepared ones leave the bar) - [tested] Ritual Casting from the book, unprepared -
+  [tested] Arcane Recovery (after a short rest; `item` '1,1' picks slots; the AI's wizards recover by themselves)
+- Savants: [tested] sheet text (narrated). Abjuration: [tested] Arcane Ward. Conjuration: [tested] Minor
+  Conjuration (inventory item, vanishes). Divination: [tested] Portent (button + ask at each turn start, no
+  reaction). Enchantment: [tested] Hypnotic Gaze. Evocation: [tested] Sculpt Spells (allies picked by
+  themselves). Illusion: [tested] Improved Minor Illusion. Necromancy: [tested] Grim Harvest. Transmutation:
+  [tested] Minor Alchemy (narrated)
