@@ -1933,6 +1933,54 @@
    "w": 39,
    "h": 40
   },
+  "icon_lib_weapon_longbow": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_lib_weapon_hand_crossbow": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_lib_weapon_arrows": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_lib_weapon_bolts": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_weapon_quiver": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_lib_weapon_throwing_knives": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_weapon_shuriken": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_lib_weapon_net": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_lib_weapon_bone_club": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_lib_weapon_obsidian_dagger": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_lib_weapon_broken_sword": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_lib_weapon_sword_in_stone": {
+   "w": 39,
+   "h": 40
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
