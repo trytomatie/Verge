@@ -1933,6 +1933,54 @@
    "w": 39,
    "h": 40
   },
+  "icon_lib_herb_herb_green": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_herb_mandrake": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_lib_herb_nightshade": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_herb_mushroom_red": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_herb_glowcap": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_lib_herb_moss": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_lib_herb_flower_sun": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_lib_herb_lotus": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_lib_herb_garlic": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_herb_seeds": {
+   "w": 38,
+   "h": 31
+  },
+  "icon_lib_herb_thorn_vine": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_herb_four_leaf_clover": {
+   "w": 36,
+   "h": 38
+  },
   "icon_lib_weapon_longbow": {
    "w": 37,
    "h": 40
