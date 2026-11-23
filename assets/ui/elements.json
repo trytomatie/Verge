@@ -3273,6 +3273,54 @@
    "w": 38,
    "h": 37
   },
+  "icon_item_clockwork_amulet": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_clothes_of_mending": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_dark_shard_amulet": {
+   "w": 33,
+   "h": 40
+  },
+  "icon_item_dread_helm": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_ear_horn_of_hearing": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_item_enduring_spellbook": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_ersatz_eye": {
+   "w": 35,
+   "h": 35
+  },
+  "icon_item_hat_of_vermin": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_hat_of_wizardry": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_item_hewards_handy_spice_pouch": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_horn_of_silent_alarm": {
+   "w": 40,
+   "h": 35
+  },
+  "icon_item_instrument_of_illusions": {
+   "w": 40,
+   "h": 39
+  },
   "icon_item_trident_of_fish_command": {
    "w": 37,
    "h": 40
