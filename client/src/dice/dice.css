@@ -2,7 +2,7 @@
 .dice-layer { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
 
 .dice-big {
-  position: absolute; left: 50%; bottom: 210px; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: calc(var(--bar-h, 150px) + 60px); transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 4px;
 }
 .dice-big.fade { animation: dice-fade 350ms steps(4) forwards; }
@@ -48,8 +48,8 @@
 @keyframes dice-glint { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
 @keyframes dice-spark { to { transform: rotate(var(--a)) translateY(-110px); opacity: 0; } }
 
-/* other people's rolls: small chips above the log tab */
-.dice-chips { position: absolute; right: 8px; bottom: calc(66% + 8px); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+/* other people's rolls: small chips above the right end of the action bar */
+.dice-chips { position: absolute; right: 8px; bottom: calc(var(--bar-h, 150px) + 12px); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .dice-chip { padding: 2px 8px; font-size: 14px; white-space: nowrap; animation: dice-chip-in 200ms steps(3); }
 .dice-chip.nat20 { color: var(--gold); }
 .dice-chip.nat1 { color: #ff6a5a; }
