@@ -2365,6 +2365,54 @@
    "w": 36,
    "h": 38
   },
+  "icon_item_flame_tongue": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_frost_brand": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_vorpal_sword": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_holy_avenger": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_sun_blade": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_dancing_sword": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_defender": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_luck_blade": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_nine_lives_stealer": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_sword_of_sharpness": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_sword_of_life_stealing": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_sword_of_wounding": {
+   "w": 38,
+   "h": 40
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
