@@ -1035,6 +1035,28 @@ test('Magic Missile: three darts of 1d4+1 force that always hit; four with a 2nd
   assert.equal(ch(k.char).sheet.hp.cur, 4);
 });
 
+test('Magic Missile at a player who has Shield: asked first (the darts wait); yes stops them, no lets them hit', () => {
+  const { place, ch, q, table } = setup({ cls: 'Wizard 3', level: 3, spells: ['Shield'] }, s => {
+    s.players.p1 = { id: 'p1', name: 'Chris', charId: 'zib', online: true };
+    s.characters.zib.player = 'p1';
+    Object.assign(s.library.kob.sheet, { spells: ['Magic Missile'], slots: [4] });
+  });
+  const k = place(6, 1);
+  const P1 = { role: 'player', id: 'p1' } as const;
+  const shoot = () => table.act(DM, { type: 'use', char: k.char, action: 'spell:magic missile', targets: ['tz'] });
+  assert.deepEqual(shoot().data, { waiting: 'shield' });
+  assert.equal(ch('zib').ask?.missile?.key, 'magic missile');
+  table.act(P1, { type: 'react', char: 'zib', use: true });
+  assert.equal(ch('zib').sheet.hp.cur, 20);
+  assert.ok(ch('zib').conditions.includes('shield'));
+  table.act(DM, { type: 'setConditions', char: 'zib', conditions: [] });
+  ch('zib').resources = {};
+  shoot();
+  q.push(3);
+  table.act(P1, { type: 'react', char: 'zib', use: false });
+  assert.equal(ch('zib').sheet.hp.cur, 8); // three darts of 4
+});
+
 test('Protection from Evil and Good: the target holds the spell', () => {
   const { cast, ch } = setup({ cls: 'Cleric 1', spells: ['Protection from Evil and Good'] });
   cast('protection from evil and good', { targets: ['tw'] });

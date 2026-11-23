@@ -345,7 +345,7 @@ function ReactionAsk({ c }: { c: Character }) {
   const a = c.ask!;
   const answer = (use: boolean) => void send({ type: 'react', char: c.id, use });
   const title = t(a.feature ? `hb.${a.feature}` : `sp.${a.spell}`); // a class feature or a spell
-  const ask = a.oa ? 'pl.react.opportunity' : a.feature ? 'pl.react.feature' : a.spell === 'shield' ? 'pl.react.shield' : a.spell === 'counterspell' ? 'pl.react.counter' : 'pl.react.rebuke';
+  const ask = a.oa ? 'pl.react.opportunity' : a.feature ? 'pl.react.feature' : a.missile ? 'pl.react.missile' : a.spell === 'shield' ? 'pl.react.shield' : a.spell === 'counterspell' ? 'pl.react.counter' : 'pl.react.rebuke';
   return (
     <div className="win col throwmenu" role="alertdialog" aria-label={title}>
       <span className="ttl">{title}</span>

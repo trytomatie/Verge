@@ -385,6 +385,14 @@ function answer(ctx: Ctx, c: Character, yes: boolean, expired = false) {
   if (ask.oa) return answerOpportunity(ctx, c, ask.oa, yes, expired); // the walk goes on after it
   if (ask.feature) return void (yes && answerFeature(ctx, c, ask.feature, ask.by)); // a class reaction
   if (ask.counter) return answerCounter(ctx, c, ask, yes && canReact(ctx, c, 'counterspell'));
+  if (ask.missile) {
+    // Shield against Magic Missile: cast it (or not), then the darts fly
+    if (yes && canReact(ctx, c, 'shield')) castReaction(ctx, c, 'shield', []);
+    const caster = ctx.state.characters[ask.by], me = caster && tokenOfChar(ctx.state, caster.id);
+    if (!caster || !me) return;
+    const targets = ask.missile.targets.map(id => tokenOf(ctx.state, id)).filter((t): t is Token => !!t);
+    return void castSpell(ctx, caster, me, ask.missile.key, targets, { prepaid: ask.missile.slot, asked: true });
+  }
   const yesOk = yes && canReact(ctx, c, ask.spell);
   if (ask.spell === 'shield') {
     if (yesOk) {
@@ -454,6 +462,7 @@ export function aimPoint(me: Token, a: { at?: [number, number]; dir?: string }):
 
 export interface CastOpts {
   prepaid?: number; // the slot was already spent (a spell resumed after a Counterspell prompt): no slot, no new counter
+  asked?: boolean; // the targets were already asked about Shield (Magic Missile resumed after the prompt)
   pick?: string; // the option of a spell with `picks` (Chromatic Orb's type, Enlarge or Reduce): the bar sends it as `item`
   at?: [number, number];
   dir?: string;
@@ -785,8 +794,16 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const darts = Array.from({ length: n }, (_, i) => targets[Math.min(i, targets.length - 1)]);
       const each = rollEv(ctx, who, n > 1 ? `${nm} (each dart)` : nm, dmg).total;
       const per = new Map<Id, number>();
-      // Shield stops Magic Missile: creatures that can cast it do so at once (shortcut: a player isn't asked here)
-      for (const tc of new Set(darts.map(t => charOfToken(s, t.id)!))) if (key === 'magic missile' && !has(tc, 'shield') && !asks(ctx, tc) && canReact(ctx, tc, 'shield')) castReaction(ctx, tc, 'shield', []);
+      // Shield stops Magic Missile: creatures that can cast it do so at once; a player is asked first (the darts wait)
+      for (const tc of new Set(darts.map(t => charOfToken(s, t.id)!))) {
+        if (key !== 'magic missile' || has(tc, 'shield') || tc.ask || !canReact(ctx, tc, 'shield')) continue;
+        if (!asks(ctx, tc)) castReaction(ctx, tc, 'shield', []);
+        else if (!a.asked) {
+          tc.ask = { id: newId('r'), spell: 'shield', by: c.id, byName: name(c), missile: { key, targets: targets.map(t => t.id), slot } };
+          ctx.log('act', msg('log.reactWait', { name: name(tc), _sp: spKey('shield') }));
+          return { data: { waiting: 'shield' }, hold: none };
+        }
+      }
       for (const t of darts) {
         const tc = charOfToken(s, t.id)!;
         if (key === 'magic missile' && has(tc, 'shield')) continue;
