@@ -96,4 +96,6 @@ export function loadBar(charId: string): Bar | undefined {
 }
 export const saveBar = (charId: string, bar: Bar) => save(`verge.bar.${charId}`, bar);
 export const loadTab = (charId: string): Tab => (t => (TABS.includes(t as Tab) ? (t as Tab) : 'custom'))(load<string>(`verge.bartab.${charId}`));
-export const saveTab = (charId: string, tab: Tab) => save(`verge.bartab.${charId}`, tab);
+export const loadHidden = (charId: string) => load<boolean>(`verge.barhide.${charId}`) === true;
+export const saveHidden = (charId: string, hidden: boolean) => save(`verge.barhide.${charId}`, hidden);
+export const saveTab =(charId: string, tab: Tab) => save(`verge.bartab.${charId}`, tab);

@@ -312,6 +312,8 @@ export const de: Record<string, string> = {
   'pl.bar': 'Aktionsleiste: Symbole ziehen zum Umsortieren',
   'tip.cost.action': 'Aktion',
   'tip.cost.bonus': 'Bonusaktion',
+  'pl.barHide': 'Aktionsleiste einklappen (H)',
+  'pl.barShow': 'Aktionsleiste ausklappen (H)',
   'tip.cost.reaction': 'Reaktion',
   'tip.cost.free': 'Frei',
   'tip.level': ' · Grad {level}',

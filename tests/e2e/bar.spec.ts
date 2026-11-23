@@ -86,3 +86,15 @@ test('the portrait opens the sheet; Esc opens the options; the inventory has its
   await page.getByRole('button', { name: 'Inventory', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Close (I)' })).toBeVisible();
 });
+
+test('H slides the bar away and back; it stays hidden after a reload', async ({ page }) => {
+  await joinAsMop(page);
+  const bar = page.locator('.actionbar');
+  await page.locator('canvas').click({ position: { x: 5, y: 5 } }); // keys go to the page, not an input
+  await page.keyboard.press('h');
+  await expect(bar).toHaveClass(/down/);
+  await page.reload();
+  await expect(page.locator('.actionbar')).toHaveClass(/down/);
+  await page.getByRole('button', { name: 'Show the action bar (H)' }).click();
+  await expect(page.locator('.actionbar')).not.toHaveClass(/down/);
+});

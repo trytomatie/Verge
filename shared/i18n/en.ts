@@ -312,6 +312,8 @@ export const en: Record<string, string> = {
   'pl.bar': 'Action bar: drag icons to rearrange',
   'tip.cost.action': 'Action',
   'tip.cost.bonus': 'Bonus action',
+  'pl.barHide': 'Hide the action bar (H)',
+  'pl.barShow': 'Show the action bar (H)',
   'tip.cost.reaction': 'Reaction',
   'tip.cost.free': 'Free',
   'tip.level': ' · level {level}',

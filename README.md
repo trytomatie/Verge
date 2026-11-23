@@ -30,7 +30,8 @@ Open the link, type your name and the table password, pick your character.
 - **Action bar** (bottom): your portrait with HP on the left (click: sheet), then tabs over a 3 x 10 grid:
   **Custom** is your own page (drag icons to rearrange; drop icons from the other tabs on its tab to add
   them; drag one off the bar or right-click it to remove it; remembered in this browser), **Actions /
-  Bonus actions / Free actions / Reactions** list that kind. Keys 1-9, 0 use the first row of the open tab.
+  Bonus actions / Free actions / Reactions** list that kind. Keys 1-9, 0 use the first row of the open tab. H (or the
+  handle on top) slides the bar away; it comes back by itself when your turn starts.
   Pick one, then click the target (the hit chance shows on hover) or place the area template; Esc or right
   click cancels. The gems on the tabs light up while action, bonus action and reaction are free. The engine
   rolls and applies everything.

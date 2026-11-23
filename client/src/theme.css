@@ -125,7 +125,7 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 .pip { font-size: 14px; padding: 1px 6px; color: #111; box-shadow: 0 0 0 var(--s) #0a080d; }
 .pip.off { background: #3a3a3a !important; color: #8a8a8a; }
 /* system messages sit just above the action bar, where the player is looking, never over the turn order */
-.toast { position: fixed; left: 50%; bottom: 200px; transform: translateX(-50%); z-index: 50; max-width: min(520px, 90vw); text-align: center; overflow: hidden;
+.toast { position: fixed; left: 50%; bottom: calc(var(--bar-h, 188px) + 12px); /* --bar-h: set by the player's action bar */ transform: translateX(-50%); z-index: 50; max-width: min(520px, 90vw); text-align: center; overflow: hidden;
   animation: toast-in .32s cubic-bezier(.2, 1.7, .45, 1) both, toast-shake .3s .3s steps(6) both, toast-out .35s ease-in 3.12s forwards; }
 .toast::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(255, 228, 150, .45) 50%, transparent 65%); transform: translateX(-120%); animation: toast-glint .7s .15s ease-out both; pointer-events: none; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 18px) scale(.85); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
@@ -163,6 +163,11 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 .bartab.on { border-image-source: url('/assets/ui/1x/button_gold.png'); color: #fff3d0; text-shadow: 0 1px 0 #3a2508; }
 .optbtn { position: absolute; top: 8px; right: 8px; z-index: 6; }
 /* a fixed grid of 10 columns (3 rows; it only grows when a character has more than 30 entries) */
+/* retractable: slides down out of view (H or the handle on its top edge), the handle stays peeking */
+.actionbar { transition: transform .18s ease-out; }
+.actionbar.down { transform: translate(-50%, calc(100% + 8px)); }
+.barhandle { position: absolute; left: 50%; top: 0; transform: translate(-50%, -100%); font-size: 12px; line-height: 1; padding: 0 6px; z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .actionbar { transition: none; } }
 .icongrid { display: grid; grid-template-columns: repeat(10, 56px); grid-auto-rows: 56px; gap: calc(2 * var(--s)); max-width: 100%; overflow-x: auto; }
 .islot.empty, .islot.empty:hover { cursor: default; opacity: .55; border-image-source: url('/assets/ui/1x/slot.png'); filter: none; }
 .islot[draggable='true']:active { cursor: grabbing; }

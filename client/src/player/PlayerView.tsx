@@ -3,7 +3,7 @@
 // Free, Reactions; the economy gems on theirs) over a fixed 3 x 10 slot grid, Custom arranged by drag & drop; the log is a tab on the right that opens on hover; the
 // sheet (C) and the inventory (I) are drawers; the options menu (Esc) sits top right.
 import { type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { add, arrange, type Bar, COLS, loadBar, loadTab, page, place, remove, saveBar, saveTab, type Tab, TABS } from './barLayout.ts';
+import { add, arrange, type Bar, COLS, loadBar, loadHidden, loadTab, page, place, remove, saveBar, saveHidden, saveTab, type Tab, TABS } from './barLayout.ts';
 import { diceRange, splitDamage } from './dice.ts';
 import uiElements from '../../../assets/ui/elements.json';
 import { hotbarOf } from '../../../shared/hotbar.ts';
@@ -190,6 +190,35 @@ function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInventory }:
   const bar = useMemo(() => arrange(saved, hb.entries.map(e => e.id)), [saved, hb]);
   const commit = (next: Bar) => (setSaved(next), saveBar(mine.id, next));
   const custom = tab === 'custom';
+  // retractable (H or the handle): slides down leaving the handle; comes back up when the turn is yours
+  const [hidden, setHiddenState] = useState(() => loadHidden(mine.id));
+  const setHidden = (h: boolean) => (setHiddenState(h), saveHidden(mine.id, h));
+  // --bar-h on :root: how much of the screen bottom the bar covers, so toasts and dice sit just above it
+  const barRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const set = () => document.documentElement.style.setProperty('--bar-h', `${hidden ? 24 : el.offsetHeight + 8}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      document.documentElement.style.removeProperty('--bar-h');
+    };
+  }, [hidden]);
+  const myTurnNow = !!state.combat && hb.myTurn;
+  useEffect(() => {
+    if (myTurnNow) setHidden(false);
+  }, [myTurnNow]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const key = (ev: KeyboardEvent) => {
+      if ((ev.target as HTMLElement)?.closest('input, textarea, select') || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      if (ev.key === 'h' || ev.key === 'H') setHiddenState(h => (saveHidden(mine.id, !h), !h));
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [mine.id]);
   const slots = useMemo(() => {
     const byId = new Map(hb.entries.map(e => [e.id, e]));
     return (tab === 'custom' ? bar.slots : page(hb.entries, tab)).map(id => (id ? byId.get(id) : undefined));
@@ -206,8 +235,9 @@ function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInventory }:
   } : {});
 
   return (
-    <div className="win row actionbar">
-      {tip && <Tooltip e={tip} />}
+    <div ref={barRef} className={`win row actionbar ${hidden ? 'down' : ''}`}>
+      <button className="bartab barhandle" onClick={() => setHidden(!hidden)} aria-expanded={!hidden} aria-label={t(hidden ? 'pl.barShow' : 'pl.barHide')} title={t(hidden ? 'pl.barShow' : 'pl.barHide')}>{hidden ? '▲' : '▼'}</button>
+      {tip && !hidden && <Tooltip e={tip} />}
       <button className="col barpor" onClick={onSheet} title={t('pl.sheetTip')} aria-label={`${s.name} · ${t('pl.sheetTip')}`}>
         <Portrait c={mine} size={72} /* + the 2x frame inset (4 px a side) = 80 = the 20 px frame at 4x */ />
         <HpBar c={mine} width={72} />
