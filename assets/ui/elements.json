@@ -481,6 +481,54 @@
    "w": 31,
    "h": 33
   },
+  "icon_item_potion_healing": {
+   "w": 31,
+   "h": 40
+  },
+  "icon_item_rope": {
+   "w": 37,
+   "h": 36
+  },
+  "icon_item_torch": {
+   "w": 34,
+   "h": 39
+  },
+  "icon_item_rations": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_item_waterskin": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_bedroll": {
+   "w": 40,
+   "h": 32
+  },
+  "icon_item_backpack": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_lantern": {
+   "w": 27,
+   "h": 40
+  },
+  "icon_item_oil": {
+   "w": 34,
+   "h": 39
+  },
+  "icon_item_tinderbox": {
+   "w": 38,
+   "h": 36
+  },
+  "icon_item_crowbar": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_item_thieves_tools": {
+   "w": 40,
+   "h": 38
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
