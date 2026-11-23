@@ -48,6 +48,7 @@ export interface Sheet {
   attacks: Attack[];
   spells: string[]; // spell names; rules look them up
   slots?: number[]; // max spell slots per level, index 0 = level 1
+  spellcasting?: CreatureCasting; // creatures (Creature Editor): DC, attack and innate spells; slot spells stay in spells/slots
   features: string[];
   inventory: string[];
   gold: number; // gp; decimals are silver and copper (shared/items.ts coins)
@@ -57,6 +58,18 @@ export interface Sheet {
   resist?: string[]; // damage types taken at half ("fire"); NPC stat blocks
   immune?: string[]; // damage types ignored
   vulnerable?: string[]; // damage types taken double
+}
+
+/** A creature's own spellcasting (NPC stat blocks; PCs get theirs from the class). Spells cast with slots are
+ *  `Sheet.spells` + `Sheet.slots` like a PC's; innate spells need no slot (per day, 0 = at will; used up in
+ *  `Character.resources["day:<key>"]`, back on a long rest). */
+export interface CreatureCasting {
+  ability: 'int' | 'wis' | 'cha';
+  dc: number; // spell save DC: 8 + proficiency by CR + ability modifier unless `fixed` (shared/statblock.ts cleanTemplate)
+  atk: number; // spell attack bonus, likewise
+  fixed?: boolean; // dc/atk were set by hand (or an imported stat block differs)
+  level?: number; // caster level: cantrip damage tiers (default: the sheet's level)
+  innate?: { per: number; spells: string[] }[];
 }
 
 /** A creature in the campaign: a PC or one placed copy of an NPC (each copy has its own HP). */

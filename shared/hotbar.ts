@@ -3,7 +3,7 @@
 import { english, msg } from './i18n/index.ts';
 import type { Hotbar, HotbarEntry, Throwable } from './rules-api.ts';
 import type { Attack, Character, Economy, GameState, Id } from './types.ts';
-import { SPELLS, mod, rangeOf, spellCount, spellDice, spellKey, splitDmg, statsOf, title, upcasts, weaponInfo, type SpellDef } from './spells.ts';
+import { SPELLS, dayKey, innateOf, innateSpells, mod, rangeOf, spellCount, spellDice, spellKey, splitDmg, statsOf, title, upcasts, weaponInfo, type SpellDef } from './spells.ts';
 
 import { CLASSES, FEATURES, alwaysPrepared, type Feature } from './classes/index.ts';
 import { usableItems } from './items.ts';
@@ -153,7 +153,7 @@ function spellEntry(c: Character, key: string, sp: SpellDef, s?: GameState): Hot
   const active = c.effects?.some(e => e.spell === key);
   const again = !!(sp.again && active); // Spiritual Weapon & co.: repeat without a slot while it lasts
   const move = sp.kind === 'mark' && !sp.self && active && markFree(s, c, key);
-  const dice = spellDice(sp, sp.lvl, st.level);
+  const dice = spellDice(sp, sp.lvl, st.castLevel);
   const dmg = dice ? dice + (sp.mod && st.castMod ? `+${st.castMod}` : '') : undefined;
   const cost: HotbarEntry['cost'] = again ? sp.again! : move || sp.time === 'bonus' ? 'bonus' : sp.time === 'reaction' ? 'reaction' : 'action';
   const named = { _sp: `sp.${key}` };
@@ -162,7 +162,7 @@ function spellEntry(c: Character, key: string, sp: SpellDef, s?: GameState): Hot
     ...text(again ? msg('hb.again', named) : move ? msg('hb.moveMark', named) : msg(`sp.${key}.text`)),
   };
   if (sp.range) e.rangeFt = rangeOf(c, key);
-  const n = spellCount(sp, sp.lvl, st.level);
+  const n = spellCount(sp, sp.lvl, st.castLevel);
   if (n > 1) e.count = n;
   if (sp.save) e.save = { ability: sp.save, dc: st.spellDc };
   if (dmg && sp.type) e.damage = `${dmg} ${sp.type}`;
@@ -221,7 +221,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
       ...text(wi.range && !wi.reach ? msg('hb.ranged', { near: wi.range[0], far: wi.range[1] }) : msg('hb.melee', { reach: wi.reach })),
     };
   });
-  const spells = [...new Set([...c.sheet.spells, ...alwaysPrepared(c.sheet)].map(spellKey))].filter(k => SPELLS[k]).sort((a, b) => SPELLS[a].lvl - SPELLS[b].lvl || a.localeCompare(b));
+  const spells = [...new Set([...c.sheet.spells, ...alwaysPrepared(c.sheet)].map(spellKey).concat(innateSpells(c.sheet)))].filter(k => SPELLS[k]).sort((a, b) => SPELLS[a].lvl - SPELLS[b].lvl || a.localeCompare(b));
   // prepared casters with a prepared list (Sheet.prepared): unprepared leveled spells stay off the bar, but a
   // spellbook caster (known + prepared: the wizard) keeps its book's rituals, to cast as rituals only
   const cs = st.cls ? CLASSES[st.cls].spellcasting : undefined;
@@ -232,6 +232,17 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     const unprepared = !!prepared && sp.lvl > 0 && !prepared.includes(k) && !always.includes(k);
     if (unprepared && !(sp.ritual && cs?.known && cs.ritual)) continue;
     const e = spellEntry(c, k, sp, s);
+    const per = innateOf(c.sheet, k);
+    if (per !== undefined) {
+      // a creature's innate spell: no slot, N per day (or at will)
+      Object.assign(e, { slot: 0, innate: true, upcast: undefined });
+      if (per > 0) {
+        e.uses = { left: Math.max(0, per - used(c, dayKey(k))), max: per };
+        if (!e.uses.left) Object.assign(e, block(msg('err.noneLeft')));
+      }
+      out.push(e);
+      continue;
+    }
     // no slot: blocked, unless it repeats for free, or it's a ritual out of a fight
     if (e.slot && !slotFor(c, sp.lvl) && !(sp.ritual && s && !s.combat)) Object.assign(e, block(msg('err.noSlot')));
     if (unprepared && !e.disabled) Object.assign(e, block(msg('err.notPrepared')));

@@ -12,6 +12,7 @@ import {
 import { ABILITIES, type Ability, type GameState, type Id, type NpcTemplate } from '../../../shared/types.ts';
 import { animOf, type SpriteInfo } from '../map/anim.ts';
 import { CharCard, mod, send, sign } from '../ui.tsx';
+import { SpellBlock, SpellcastingGroup } from './CreatureSpells.tsx';
 
 type AtkRow = { name: string; ab: '' | Ability; bonus: number; dice: string; type: string; range: string };
 type Trait = { name: string; text: string };
@@ -249,6 +250,10 @@ function CreatureEditor({ state, mode, onClose }: { state: GameState; mode: NonN
         ))}
       </Group>
 
+      <Group title={t('ce.spellcasting')}>
+        <SpellcastingGroup tpl={tpl} setSh={setSh} />
+      </Group>
+
       <Group title={t('ce.tactics')}>
         <span className="dim ce-hint">{t('ce.tacticsHint')}</span>
         <div className="row wrap ce-chips">
@@ -301,6 +306,7 @@ function CreatureEditor({ state, mode, onClose }: { state: GameState; mode: NonN
               {(['resist', 'immune', 'vulnerable'] as const).map(k => out.sheet[k]?.length ? <span key={k}>{t(`ce.dmg.${k}`)}: {out.sheet[k]!.join(', ')}</span> : null)}
               {out.condImmune?.length ? <span>{t('ce.condImmune')}: {out.condImmune.map(c => t(`cond.${c}`)).join(', ')}</span> : null}
             </div>
+            <SpellBlock tpl={out} />
             <CharCard state={state} c={{ id: 'preview', kind: 'npc', side: out.side, sheet: out.sheet, conditions: [] }} dm readOnly />
           </div>
         </div>

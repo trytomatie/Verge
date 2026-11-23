@@ -298,7 +298,7 @@ const typeName = (ty: string) => (s => (s === `dmg.${ty}` ? ty : s))(t(`dmg.${ty
 
 /** The BG3-like description window: name, category, damage range, dice, text, stats, cost. */
 function Tooltip({ e }: { e: HotbarEntry }) {
-  const cat = e.kind === 'weapon' ? t('tip.cat.weapon') : e.kind === 'spell' ? (e.slot ? t('tip.cat.spell', { level: e.slot }) : t('tip.cat.cantrip')) : t(`tip.cat.${e.kind}`);
+  const cat = e.kind === 'weapon' ? t('tip.cat.weapon') : e.kind === 'spell' ? (e.innate ? t('tip.cat.innate') : e.slot ? t('tip.cat.spell', { level: e.slot }) : t('tip.cat.cantrip')) : t(`tip.cat.${e.kind}`);
   const dmg = e.damage ? splitDamage(e.damage) : undefined;
   const range = dmg && diceRange(dmg.expr);
   const stats: [string, string][] = [];

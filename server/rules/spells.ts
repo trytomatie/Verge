@@ -6,7 +6,7 @@
 // Daggers, Spike Growth), Entangle/Web escape is an end-of-turn save, Chromatic Orb is always fire, sheets'
 // known/prepared limits aren't checked; upgrade with zones on the map and the class framework's spell lists.
 import type { Character, Id, ReactionAsk, SpellEffect, Token } from '../../shared/types.ts';
-import { SPELLS, rangeOf, spellCount, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
+import { SPELLS, dayKey, innateOf, rangeOf, spellCount, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
 import { used } from '../../shared/hotbar.ts';
 import { answerFeature, hooks as classHooks, type CastingInfo } from './classes.ts';
 import { msg } from '../../shared/i18n/index.ts';
@@ -105,7 +105,7 @@ export function spellTurnStart(ctx: Ctx, c: Character) {
       if (!sp?.aura || x.id === c.id || !hostile(x, c) || isOut(x)) continue;
       const xt = tokenOfChar(s, x.id), ct = tokenOfChar(s, c.id);
       if (!xt || !ct || gap(s, xt, ct) > sp.aura) continue;
-      const rolled = Math.max(0, rollEv(ctx, name(x), `${title(e.spell)} damage`, spellDice(sp, e.slot, statsOf(x).level)).total);
+      const rolled = Math.max(0, rollEv(ctx, name(x), `${title(e.spell)} damage`, spellDice(sp, e.slot, statsOf(x).castLevel)).total);
       saves(ctx, x, e.spell, sp, [c], rolled, e.dc ?? statsOf(x).spellDc, e.slot);
     }
   }
@@ -181,9 +181,11 @@ spellHooks.marks = (ctx, att, targetTok, spell) => {
 
 /** Can this creature cast this reaction spell right now (known, a slot, its reaction, awake)? */
 function canReact(ctx: Ctx, c: Character, key: string) {
-  if (!c.sheet.spells.some(x => x.trim().toLowerCase() === key) || isOut(c) || INCAP.some(x => has(c, x))) return false;
+  const per = innateOf(c.sheet, key);
+  if ((per === undefined && !c.sheet.spells.some(x => x.trim().toLowerCase() === key)) || isOut(c) || INCAP.some(x => has(c, x))) return false;
   const eco = ctx.state.combat?.economy[c.id];
   if (eco && !eco.reaction) return false;
+  if (per !== undefined) return !per || used(c, dayKey(key)) < per;
   return !isRefusal(pickSlot(c, SPELLS[key].lvl));
 }
 /** A player at the table answers their own reactions; everyone else (AI, NPCs) decides at once. */
@@ -315,7 +317,13 @@ export function castSpell(ctx: Ctx, c: Character, me: Token, key: string, target
   } else if (again || moveMark) slot = active!.slot;
   else {
     if (s.combat && !['action', 'bonus', 'reaction'].includes(sp.time)) return refuse('err.castTimeFight');
-    if (sp.lvl) {
+    const per = innateOf(c.sheet, key);
+    if (per !== undefined) {
+      // a creature's innate spell: no slot, at its own level, one of today's uses
+      if (per > 0 && used(c, dayKey(key)) >= per) return refuse('err.noneLeft');
+      if (per > 0) (c.resources ??= {})[dayKey(key)] = used(c, dayKey(key)) + 1;
+      slot = sp.lvl;
+    } else if (sp.lvl) {
       const r = pickSlot(c, sp.lvl, a.slot);
       if (isRefusal(r)) return r;
       slot = r;
@@ -359,9 +367,9 @@ type Resolved = { data: unknown; hold: Hold } | Refusal;
 
 function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, slot: number, targets: Token[], a: CastOpts, again: boolean, moveMark: boolean): Resolved {
   const s = ctx.state, st = statsOf(c), who = name(c), nm = title(key);
-  let dmg = spellDice(sp, slot, st.level);
+  let dmg = spellDice(sp, slot, st.castLevel);
   if (dmg && sp.mod && st.castMod) dmg += signed(st.castMod);
-  const n = spellCount(sp, slot, st.level);
+  const n = spellCount(sp, slot, st.castLevel);
   const cast = (target?: Token, at?: [number, number]) => {
     ctx.emit({ type: 'anim', token: me.id, anim: 'cast', target: target?.id, at });
     ctx.emit({ type: 'fx', fx: key, from: me.id, to: target?.id, at });
@@ -414,7 +422,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       let rolled = 0;
       if (dmg) {
         const wounded = sp.hurt && chars[0].sheet.hp.cur < chars[0].sheet.hp.max; // Toll the Dead
-        rolled = Math.max(0, rollEv(ctx, who, `${nm} damage`, wounded ? spellDice(sp, slot, st.level, sp.hurt) : dmg).total);
+        rolled = Math.max(0, rollEv(ctx, who, `${nm} damage`, wounded ? spellDice(sp, slot, st.castLevel, sp.hurt) : dmg).total);
       }
       list.forEach(t => cast(t));
       const r = saves(ctx, c, key, sp, chars, rolled, st.spellDc, slot);

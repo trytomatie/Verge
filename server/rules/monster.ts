@@ -2,7 +2,11 @@
 // with `tactics`). Keywords: "casters first", "weakest", "flee at half" / "flee below 5" / "flee below 30%",
 // "keep distance" (ranged), "hold" (no moving), "finish the downed". Default: approach the nearest enemy
 // within speed and use the best attack; monsters whose first attack is ranged keep their distance.
+// Spellcasters (sheet spells / spellcasting) weigh their spells against the attack (monster-spells.ts pickSpell);
+// "spells first" / "caster" makes spells count more and keeps it at range, "support" / "heal allies" heals sooner.
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
+import { HIT, pickSpell, type SpellPlan } from './monster-spells.ts';
+import { castSpell } from './spells.ts';
 import { weaponsOf } from '../../shared/hotbar.ts';
 import { avgDice, speedOf, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
@@ -19,7 +23,9 @@ export function parseTactics(text = '') {
   const t = text.toLowerCase();
   const flee = /flee\s*(?:at|below|under|when)?\s*(half|\d+\s*%?)/.exec(t);
   return {
-    casters: /caster/.test(t),
+    casters: /casters/.test(t),
+    spells: /spells? first|\bcaster\b/.test(t), // plays as a caster: spells count more, keeps its distance
+    support: /support|heal/.test(t), // heals allies sooner
     weakest: /weak|lowest|wounded/.test(t),
     distance: /keep (?:their |its )?distance|ranged|snipe/.test(t),
     hold: /\bhold\b|\bguard\b|stay put/.test(t),
@@ -104,7 +110,8 @@ export const monsterHandlers: Record<string, Handler> = {
     }
 
     const attacks = weaponsOf(c);
-    const ranged = tac.distance || weaponInfo(attacks[0]).reach === 0;
+    const casts = c.sheet.spells.length > 0 || !!c.sheet.spellcasting?.innate?.length;
+    const ranged = tac.distance || weaponInfo(attacks[0]).reach === 0 || (casts && tac.spells);
     const caster = (x: Character) => x.sheet.spells.length > 0 || !!statsOf(x).castAb;
     const near = (b: { t: Token }) => gap(s, tok, b.t);
     // it goes for those it can see (shared/vision.ts); unseen ones only when it sees nobody (it heard them)
@@ -133,6 +140,32 @@ export const monsterHandlers: Record<string, Handler> = {
       pick = plan(budget * 2);
       pick.atk = undefined;
       dashed = true;
+    }
+
+    // a spell instead of the attack (from where it stands); a bonus-action spell comes on top of the turn
+    const spellFoes = (seen.length ? seen : foes).filter(b => !isOut(b.c)).map(b => b.t);
+    const castNow = (p: SpellPlan) => {
+      const keep = JSON.stringify({ r: c.resources, e: c.effects, k: c.conditions });
+      const r = castSpell(ctx, c, tok, p.key, p.targets, { at: p.at });
+      if (typeof r === 'string') {
+        const k = JSON.parse(keep);
+        Object.assign(c, { resources: k.r, effects: k.e, conditions: k.k });
+        return undefined;
+      }
+      if (eco) eco[p.cost] = false;
+      return { name: p.key, ...((r as { data?: object }).data || {}) };
+    };
+    let spell = casts ? pickSpell(ctx, c, tok, spellFoes, tac, eco) : undefined;
+    if (spell?.cost === 'bonus') {
+      const done = castNow(spell);
+      if (done) out.bonusSpell = done;
+      spell = casts ? pickSpell(ctx, c, tok, spellFoes, tac, eco) : undefined;
+      if (spell?.cost === 'bonus') spell = undefined;
+    }
+    if (spell && (!eco || eco.action) && spell.value >= (pick.atk && !dashed ? pick.atk.value * HIT : 0)) {
+      if (cb?.round === 1) bark(ctx, c, 'taunt');
+      const done = castNow(spell);
+      if (done) return finish({ ...out, spell: done });
     }
     if (pick.p.x !== tok.x || pick.p.y !== tok.y) out.at = [pick.p.x, pick.p.y];
     const w = cut(walkTo(ctx, tok, pick.p, again));

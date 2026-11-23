@@ -93,6 +93,7 @@ export interface Stats {
   spellDc: number;
   spellAtk: number;
   castMod: number;
+  castLevel: number; // the level spells scale with (cantrip tiers): the class level, or a creature's caster level
   slotsMax: number[]; // index 0 = level 1
   life: boolean; // Life domain cleric
 }
@@ -108,11 +109,26 @@ export function statsOf(c: Character): Stats {
   const def = cls ? CLASSES[cls] : undefined;
   const sub = def?.subclasses.find(x => x.id === sh.subclass);
   const sc = def?.spellcasting || sub?.spellcasting;
-  const castAb = sc?.ability || def?.dcAbility;
+  const own = sh.spellcasting; // a creature's own (stat block) spellcasting wins
+  const castAb = own?.ability || sc?.ability || def?.dcAbility;
   const castMod = castAb ? mod(sh.abilities[castAb]) : 0;
   const slotsMax = sh.slots || (sc ? slotsFor(sc.kind, level) : []);
-  return { cls, sub: sub?.id || '', level, prof, castAb, castMod, spellDc: 8 + prof + castMod, spellAtk: prof + castMod, slotsMax, life: sub?.id === 'life' || /\blife\b/.test(clsText) };
+  return {
+    cls, sub: sub?.id || '', level, prof, castAb, castMod, spellDc: own?.dc ?? 8 + prof + castMod, spellAtk: own?.atk ?? prof + castMod,
+    castLevel: Math.max(1, Math.min(20, own?.level || level)), slotsMax, life: sub?.id === 'life' || /\blife\b/.test(clsText),
+  };
 }
+
+/** A creature's innate spell (no slot): its uses per day (0 = at will), when the spell isn't also one it casts
+ *  with slots (those come first). */
+export function innateOf(sh: Sheet, key: string): number | undefined {
+  if (sh.spells.some(x => spellKey(x) === key)) return;
+  return sh.spellcasting?.innate?.find(g => g.spells.some(x => spellKey(x) === key))?.per;
+}
+/** Every innate spell key of a creature. */
+export const innateSpells = (sh: Sheet) => (sh.spellcasting?.innate || []).flatMap(g => g.spells.map(spellKey));
+/** The resource that counts an innate spell's uses today. */
+export const dayKey = (key: string) => `day:${key}`;
 
 /** Saving throw bonus: the sheet's total when given, else the modifier plus proficiency. */
 export function saveBonus(c: Character, ab: Ability) {

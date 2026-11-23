@@ -45,7 +45,8 @@ export interface HotbarEntry {
   upcast?: number[]; // slot levels it can be cast with now (only when a higher slot does more)
   ritual?: boolean; // can be cast as a ritual: no slot, out of a fight
   conc?: boolean; // concentration
-  uses?: { left: number; max: number }; // feature uses (Rage 2/2)
+  uses?: { left: number; max: number }; // feature uses (Rage 2/2), a creature's innate spell per day
+  innate?: boolean; // a creature's innate spell: no slot (at will, or `uses` per day)
   disabled?: string; // why it can't be used right now (no slot left, action spent, not your turn)
   text?: string; // one-line description for the tooltip
   options?: Throwable[]; // Throw: what can be thrown (send the id as `item`)

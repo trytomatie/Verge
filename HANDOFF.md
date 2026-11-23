@@ -145,6 +145,14 @@ other PCs and runs the table).
   tactics (added to the fight's tactics in `monsterTurn`); `Sheet.resist/immune/vulnerable` are applied in
   `damage()` (`resisted`). Traits and multiattack are `"Name. text"` in `sheet.features`. `parseCreature`
   reads 2014/2024 stat blocks (also run-together PDF copies) or library JSON (tests: `tests/statblock.test.ts`).
+  Optional creature spellcasting: `Sheet.spellcasting` (`CreatureCasting`: ability, dc/atk recomputed from
+  ability + CR by `cleanTemplate` unless `fixed`, caster `level` for cantrip tiers, `innate` groups `{per, spells}`,
+  per 0 = at will) next to the PC-style `Sheet.spells` + `Sheet.slots`; `statsOf` reads it (`castLevel`), `innateOf`
+  makes hotbar entries `innate` (no slot, `uses` per day from `resources["day:<key>"]`, cleared by a long rest) and
+  `castSpell` spends them. `readCasting`/`matchSpell` import "Spellcasting."/"Innate Spellcasting." traits (unknown
+  spells stay as a "Not in Verge" note). Editor section: `client/src/dm/CreatureSpells.tsx` (+ `creature-spells.css`).
+  Monster AI: `server/rules/monster-spells.ts` `pickSpell` rates castable bar spells against the weapon (tactics
+  "spells first"/"caster", "heal allies"/"support"). Tests: `tests/creature-spells.test.ts`.
   MCP `create_npc` (statblock and/or fields, request) and `ai_request_done`.
 - **DM -> AI requests** (shared, `server/library.ts`): action `aiRequest {kind, text}` (human DM only) adds
   `state.requests[]` (`AiRequest`: id `r-N`, kind, text, status open/done/failed, result, reason; DM-only in
@@ -239,7 +247,8 @@ other PCs and runs the table).
 | DM screen, player screen | e2e: join, claim, WASD, sheet, NPC card, start fight; screenshots checked |
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |
 
-Known gaps: monsters have no multiattack/spells; a carried torch is always lit (no light toggle) and the
+Known gaps: monsters have no multiattack; monster AI casts only damage/heal/control spells from where it stands
+(no buffs, summons, upcasting or walking into spell range); a carried torch is always lit (no light toggle) and the
 light/vision icons aren't drawn yet (text labels); spell shortcuts (ongoing damage at turn start of Moonbeam/Cloud of
 Daggers, Entangle/Web escape as an end-of-turn save, Chromatic Orb always fire, prepared/known limits) are
 marked `shortcut:` or noted in the data;

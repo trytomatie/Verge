@@ -2,10 +2,10 @@
 // actions and the AI's create_npc tool. parseCreature() reads a pasted 5e stat block (2014 Monster
 // Manual style or the 2024 style, also mangled PDF copies) or JSON in our library format; cleanTemplate()
 // validates and normalises a library entry (the server trusts nothing else).
-import type { Ability, Attack, NpcTemplate, Sheet, Side } from './types.ts';
+import type { Ability, Attack, CreatureCasting, NpcTemplate, Sheet, Side } from './types.ts';
 import { ABILITIES } from './types.ts';
 import { SKILLS, mod } from './classes/common.ts';
-import { avgDice } from './spells.ts';
+import { SPELLS, avgDice } from './spells.ts';
 
 export const SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const;
 export type Size = (typeof SIZES)[number];
@@ -19,6 +19,7 @@ export const CRS = ['0', '1/8', '1/4', '1/2', ...Array.from({ length: 30 }, (_, 
 export const TACTICS: [string, string][] = [
   ['casters', 'casters first'], ['weakest', 'weakest first'], ['distance', 'keep distance'], ['hold', 'hold'],
   ['finish', 'finish the downed'], ['fleeHalf', 'flee at half'], ['flee30', 'flee below 30%'],
+  ['spells', 'spells first'], ['support', 'heal allies'],
 ];
 /** Bark kinds the engine speaks (server/rules: taunt on round 1, hurt when bloodied, death at 0 HP). */
 export const BARK_KINDS = ['taunt', 'hurt', 'death'];
@@ -64,6 +65,48 @@ export function blankTemplate(name = ''): NpcTemplate {
       hp: { cur: 9, max: 9, temp: 0 }, saves: {}, saveProf: [], skills: {}, attacks: [], spells: [], features: [], inventory: [], gold: 0,
     },
   };
+}
+
+/* ------------------------------------------------------------------------- spellcasting */
+
+export const CAST_ABILITIES = ['int', 'wis', 'cha'] as const;
+/** Innate uses per day offered in the editor (0 = at will). */
+export const INNATE_PER = [0, 1, 2, 3];
+
+const norm = (s: string) => s.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[*^†]/g, '').replace(/[^a-z]+/g, ' ').trim();
+const SPELL_NORM = Object.keys(SPELLS).map(k => ({ k, n: norm(k) }));
+/** A spell name from a stat block -> a SPELLS key, loosely: case, punctuation, "(self only)" and the 2024 names
+ *  without their wizard ("Acid Arrow" -> melf's acid arrow) don't matter. Undefined = not in Verge. */
+export function matchSpell(name: string): string | undefined {
+  const n = norm(name);
+  if (!n) return;
+  return SPELL_NORM.find(x => x.n === n)?.k || SPELL_NORM.find(x => x.n.endsWith(' ' + n))?.k;
+}
+
+/** The DC and attack bonus a creature's spellcasting gets from its ability and CR (5e: 8 + prof + mod). */
+export function castingNumbers(t: Pick<NpcTemplate, 'cr' | 'sheet'>, ab: Ability) {
+  const atk = profByCr(t.cr) + mod(t.sheet.abilities[ab]);
+  return { dc: 8 + atk, atk };
+}
+
+/** A creature's spellcasting from anything: known spells only, numbers clamped; DC/attack follow the ability and
+ *  CR unless they were set by hand (`fixed`, kept only when they differ). Undefined = none. */
+function cleanCasting(x: unknown, t: Pick<NpcTemplate, 'cr' | 'sheet'>): CreatureCasting | undefined {
+  if (!x || typeof x !== 'object') return;
+  const sc = x as Record<string, any>;
+  const ability = (CAST_ABILITIES as readonly string[]).includes(sc.ability) ? (sc.ability as CreatureCasting['ability']) : 'int';
+  const auto = castingNumbers(t, ability);
+  const dc = num(sc.dc, 1, 40, auto.dc), atk = num(sc.atk, -10, 30, auto.atk);
+  const fixed = !!sc.fixed && (dc !== auto.dc || atk !== auto.atk);
+  const out: CreatureCasting = { ability, dc: fixed ? dc : auto.dc, atk: fixed ? atk : auto.atk };
+  if (fixed) out.fixed = true;
+  if (sc.level !== undefined && sc.level !== null && sc.level !== '') out.level = num(sc.level, 1, 20, 1);
+  const innate = (Array.isArray(sc.innate) ? sc.innate : []).slice(0, 8).flatMap((g: any) => {
+    const spells = [...new Set(strs(g?.spells, 40, 60).map(s => matchSpell(s)).filter(Boolean) as string[])];
+    return spells.length ? [{ per: num(g.per, 0, 9, 0), spells }] : [];
+  });
+  if (innate.length) out.innate = innate;
+  return out;
 }
 
 /* ------------------------------------------------------------------------- validation */
@@ -127,6 +170,11 @@ export function cleanTemplate(x: unknown): NpcTemplate | string {
     const w = words(sh[k], DAMAGE_TYPES);
     if (w.length) sheet[k] = w;
   }
+  const slots = (Array.isArray(sh.slots) ? sh.slots : []).slice(0, 9).map((v: unknown) => num(v, 0, 9, 0));
+  while (slots.length && !slots[slots.length - 1]) slots.pop();
+  if (slots.length) sheet.slots = slots;
+  const cast = cleanCasting(sh.spellcasting, { cr: CRS.includes(String(t.cr ?? '').trim()) ? String(t.cr).trim() : undefined, sheet });
+  if (cast) sheet.spellcasting = cast;
   const out: NpcTemplate = { id: str(t.id, 60), sheet, side };
   const opt = (k: 'description' | 'secrets' | 'voice' | 'type' | 'hpDice' | 'senses' | 'languages' | 'tactics', max: number) => {
     const v = str(t[k], max).trim();
@@ -253,6 +301,7 @@ export function parseStatBlock(text: string): Record<string, any> {
   // the body: named entries ("Scimitar. Melee Weapon Attack: ..."), wrapped lines join the entry before
   let section = 'traits';
   const entries: { section: string; name: string; text: string }[] = [];
+  let list = false; // the line before was a spell list ("1/day each: darkness"): it ends without a full stop
   for (const l of lines.slice(bodyFrom)) {
     if (HEADINGS.test(l)) {
       section = l.toLowerCase();
@@ -260,16 +309,65 @@ export function parseStatBlock(text: string): Record<string, any> {
     }
     const m = /^([A-Z][^.:]{0,60})\.\s+(.+)$/.exec(l);
     const last = entries[entries.length - 1];
-    if (m && m[1].split(' ').length <= 7 && (!last || /[.!?)"]$/.test(last.text))) entries.push({ section, name: m[1].trim(), text: m[2] });
+    if (m && m[1].split(' ').length <= 7 && (!last || list || /[.!?)"]$/.test(last.text))) entries.push({ section, name: m[1].trim(), text: m[2] });
     else if (last && last.section === section) last.text += ' ' + l;
     // text before the first entry of a section (the legendary actions preamble) is skipped
+    list = /^(cantrips|\d(?:st|nd|rd|th)[- ]level|at will|\d\s*\/\s*day)/i.test(l);
   }
   for (const e of entries) {
     const atk = e.section === 'actions' && attackOf(e.name, e.text);
     if (atk) sheet.attacks.push(atk);
-    else sheet.features.push(joinFeat(e.section === 'traits' || e.section === 'actions' ? e.name : `${e.name} (${e.section})`, e.text));
+    else if (/^(innate )?spellcasting\b/i.test(e.name) && readCasting(e.text, sheet)) {
+      // read into sheet.spellcasting/spells/slots; spells Verge doesn't know stay as a note
+      const miss = sheet._missing as string[];
+      if (miss.length) sheet.features.push(joinFeat(e.name, `Not in Verge: ${miss.join(', ')}.`));
+      delete sheet._missing;
+    } else sheet.features.push(joinFeat(e.section === 'traits' || e.section === 'actions' ? e.name : `${e.name} (${e.section})`, e.text));
   }
   return out;
+}
+
+const CAST_AB: Record<string, CreatureCasting['ability']> = { intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
+// a spell list heading: "Cantrips (at will):", "1st level (4 slots):", "At will:", "3/day each:", 2024 "1/Day Each:"
+const LIST_RE = /(cantrips\s*\(at will\)|(\d)(?:st|nd|rd|th)[- ]level\s*\((\d+)\s*slots?\)|at will|(\d)\s*\/\s*day(?:\s+each)?)\s*:/gi;
+
+/** A "Spellcasting." or "Innate Spellcasting." trait (2014 or 2024) into the sheet: ability, DC, attack, caster
+ *  level, slot spells and per-day groups. Returns false when it holds no spell list. Leaves `_missing`. */
+export function readCasting(text: string, sheet: Record<string, any>): boolean {
+  const heads = [...text.matchAll(LIST_RE)];
+  if (!heads.length) return false;
+  const sc: Record<string, any> = sheet.spellcasting || { innate: [] };
+  const lvl = /(\d+)(?:st|nd|rd|th)-level spellcaster/i.exec(text);
+  const main = !!lvl || heads.some(h => h[2]); // the slot caster's numbers win over an innate trait's
+  const ab = /(intelligence|wisdom|charisma)/i.exec(text);
+  if (ab && (main || !sheet.spellcasting)) sc.ability = CAST_AB[ab[1].toLowerCase()];
+  const dc = /spell save DC\s*(\d+)/i.exec(text), atk = /([+-]\d+)\s*to hit with spell/i.exec(text);
+  if (dc && (main || sc.dc === undefined)) Object.assign(sc, { dc: +dc[1], atk: atk ? +atk[1] : +dc[1] - 8, fixed: true });
+  if (lvl) sc.level = +lvl[1];
+  const missing: string[] = [];
+  const spells: string[] = sheet.spells || [];
+  const slots: number[] = sheet.slots || [];
+  heads.forEach((h, i) => {
+    const end = i + 1 < heads.length ? heads[i + 1].index : text.length;
+    const names = text.slice(h.index + h[0].length, end).replace(/\.\s+[A-Z*][^,]*$/, '').split(/[,;]/).map(x => x.trim()).filter(Boolean);
+    const keys: string[] = [];
+    for (const n of names) {
+      const k = matchSpell(n);
+      if (k) keys.push(k);
+      else missing.push(n.replace(/[.*]+$/, '').trim());
+    }
+    if (h[2]) {
+      slots[+h[2] - 1] = +h[3];
+      spells.push(...keys);
+    } else if (/^cantrips/i.test(h[1])) spells.push(...keys);
+    else sc.innate.push({ per: h[4] ? +h[4] : 0, spells: keys });
+  });
+  for (let l = 0; l < slots.length; l++) slots[l] ||= 0;
+  sheet.spells = [...new Set(spells)];
+  if (slots.length) sheet.slots = slots;
+  sheet.spellcasting = sc;
+  sheet._missing = missing.filter(Boolean);
+  return true;
 }
 
 /** "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) slashing damage." -> an Attack. */
