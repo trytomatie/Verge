@@ -183,8 +183,10 @@ Open the link, type your name and the table password, pick your character. If th
 - **Journal** (**J**, or the **Journal** button by the menu): tabs Quests (objectives, rewards, the quest's
   story), Notes (your own, **Private** or **Shared with the party**; the DM reads shared ones), People,
   Places and Recap (session summaries). A new or updated quest pops a "Journal updated" banner.
-- **Say** (bottom right): talk in character; `/r 1d20+3` rolls dice. Conversations with NPCs pop up
-  with answer options (some with a skill check) or your own words.
+- **Say** (bottom right): talk in character; `/r 1d20+3` rolls dice. Conversations with NPCs (Talk on a
+  creature, or an NPC speaking to you) happen in one window: the lines said so far, the NPC's answer options
+  (some with a skill check) and a box for your own words. It stays open while you talk; ✕ hides it until the
+  NPC says something new.
 - **Log** (the tab on the right edge): opens while the mouse is on it (or with Enter, for the Say box). The
   **Pin** switch in its header keeps it open. Drag the header to move it, the dotted bottom right corner
   to resize it (moving or resizing the open tab pins it too); double-click the header to put it back on the
