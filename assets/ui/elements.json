@@ -977,6 +977,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_compelled_duel": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_comprehend_languages": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_create_or_destroy_water": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_detect_evil_and_good": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_detect_magic": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_detect_poison_and_disease": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_disguise_self": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_dissonant_whispers": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_divine_favor": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_ensnaring_strike": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_entangle": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_expeditious_retreat": {
+   "w": 39,
+   "h": 36
+  },
   "panel_main": {
    "w": 46,
    "h": 39,
