@@ -1,8 +1,11 @@
 // Ranger behaviour (data: shared/classes/ranger.ts). Hooks: server/rules/classes.ts.
 // Favored Enemy (advantage on checks while one is on the scene), Fighting Style (Archery, Dueling,
 // Two-Weapon Fighting here; Defense is `ac` in the data), Primeval Awareness, Hunter's Prey (Colossus
-// Slayer, Giant Killer, Horde Breaker) and the Beast Master's companion with its commands.
+// Slayer, Giant Killer, Horde Breaker) and the Beast Master's companion with its commands. Levels 4-12:
+// Extra Attack (`attacks`), the second Favored Enemy, Land's Stride and Steel Will (saves), Hide in Plain
+// Sight, Defensive Tactics, Volley / Whirlwind Attack, Exceptional Training and Bestial Fury.
 import { COMPANIONS, companionSheet } from '../../../shared/classes/ranger.ts';
+import { PLANT_SPELLS } from '../../../shared/classes/druid.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { pathFeet, reachable } from '../../../shared/collision.ts';
@@ -10,9 +13,9 @@ import { hasFeature, slotFor, used, weaponsOf } from '../../../shared/hotbar.ts'
 import { avgDice, mod, speedOf, splitDmg, statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Attack, Character, GameState, Token } from '../../../shared/types.ts';
 import { charOfToken, newId, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { offerReaction, type AttackInfo, type HitInfo, type RollInfo, type UseOpts } from '../classes.ts';
+import { offerReaction, type AttackedInfo, type AttackInfo, type CastingInfo, type HitInfo, type RolledInfo, type RollInfo, type UseOpts } from '../classes.ts';
 import { common, isRefusal, weaponAttack } from '../combat.ts';
-import { bodies, dropConds, freeAt, ftPer, gap, has, hostile, isOut, name, route, stamp, walk } from '../core.ts';
+import { addCond, bodies, dropConds, freeAt, ftPer, gap, has, hostile, isOut, name, route, stamp, walk } from '../core.ts';
 
 const pick = (c: Character, id: string) => {
   const v = c.sheet.choices?.[id];
@@ -20,6 +23,12 @@ const pick = (c: Character, id: string) => {
 };
 const styleOf = (c: Character) => (hasFeature(c, 'fighting-style-ranger') ? pick(c, 'fighting-style-ranger') : undefined);
 const preyOf = (c: Character) => (hasFeature(c, 'hunters-prey') ? pick(c, 'hunters-prey') : undefined);
+const tacticOf = (c: Character) => (hasFeature(c, 'defensive-tactics') ? pick(c, 'defensive-tactics') : undefined);
+
+/** Extra Attack: two weapon attacks per Attack action (the engine's hooks.attacks takes the highest). */
+export function attacks(c: Character) {
+  return hasFeature(c, 'extra-attack-ranger') ? 2 : 1;
+}
 const res = (c: Character) => (c.resources ??= {});
 const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious'];
 /** A player at the table answers their own reactions; the AI and NPCs decide at once (as in spells.ts). */
@@ -57,14 +66,50 @@ export function isOfType(s: GameState, c: Character, kind: string) {
   return !!TYPE_WORDS[kind]?.test(`${c.sheet.race || ''} ${c.sheet.name} ${c.sheet.notes || ''}`.toLowerCase());
 }
 
-/** Favored Enemy: advantage on Survival checks (tracking) and INT checks (lore) while one is on the scene.
+/** Favored Enemy (and the second one at 6): advantage on Survival checks (tracking) and INT checks (lore) while
+ *  one is on the scene. Hide in Plain Sight: +10 Stealth. Saves: Steel Will, Land's Stride.
  *  shortcut: the check doesn't say what it is about, so a favored enemy in sight stands for "about them". */
 export function roll(x: RollInfo) {
   const { c, ctx } = x;
-  if (x.kind !== 'check' || !(x.key === 'survival' || x.ability === 'int') || !hasFeature(c, 'favored-enemy')) return;
-  const kind = pick(c, 'favored-enemy');
-  if (!kind) return;
-  if (bodies(ctx.state).some(b => b.c.id !== c.id && !b.t.hidden && !has(b.c, 'dead') && isOfType(ctx.state, b.c, kind))) x.adv(1, 'ranger favored enemy');
+  if (x.kind === 'save') return save(x);
+  if (x.kind !== 'check') return;
+  if (x.key === 'stealth' && camouflaged(ctx, c)) x.bonus += '+10';
+  if (!(x.key === 'survival' || x.ability === 'int')) return;
+  const kinds = (['favored-enemy', 'favored-enemy-2'] as const).filter(id => hasFeature(c, id)).map(id => pick(c, id)).filter(Boolean) as string[];
+  if (!kinds.length) return;
+  if (bodies(ctx.state).some(b => b.c.id !== c.id && !b.t.hidden && !has(b.c, 'dead') && kinds.some(k => isOfType(ctx.state, b.c, k)))) x.adv(1, 'ranger favored enemy');
+}
+
+// Land's Stride: the action in which a plant spell (the druid's list) is being cast (casting -> cast)
+let plantCast: Ctx | undefined;
+
+/** Steel Will: advantage on saves against being frightened (the save says what a failure brings: RollInfo.against).
+ *  Land's Stride: advantage on saves against plant spells, the first save (in the cast) and the repeats
+ *  (a lasting plant spell holds the ranger), as for the druid's Land's Stride. */
+function save(x: RollInfo) {
+  if (x.against?.includes('frightened') && tacticOf(x.c) === 'steel-will') x.adv(1, 'ranger steel will');
+  if (!hasFeature(x.c, 'lands-stride')) return;
+  const held = Object.values(x.ctx.state.characters).some(o => o.effects?.some(e => PLANT_SPELLS.includes(e.spell) && e.targets.includes(x.c.id) && e.save?.ab === x.ability));
+  if (plantCast === x.ctx || held) x.adv(1, 'ranger lands stride');
+}
+
+export function casting(x: CastingInfo) {
+  plantCast = PLANT_SPELLS.includes(x.key) ? x.ctx : undefined;
+  dropConds(x.c, k => k === 'camouflaged'); // casting gives the hider away
+}
+export function cast() {
+  plantCast = undefined;
+}
+
+/* ----------------------------------------------------------- hide in plain sight */
+
+/** Camouflaged and still on the square it was made on (moving ends it). */
+function camouflaged(ctx: Ctx, c: Character) {
+  if (!has(c, 'camouflaged')) return false;
+  const t = tokenOfChar(ctx.state, c.id), r = c.resources || {};
+  if (t && t.x === r._hipX && t.y === r._hipY) return true;
+  dropConds(c, k => k === 'camouflaged');
+  return false;
 }
 
 /* ----------------------------------------------------------- attacks */
@@ -86,6 +131,22 @@ export function attack(x: AttackInfo) {
     if (i >= 0) Object.assign(r, { _hbAt: stamp(ctx.state), _hbW: i, _hbX: x.ttok.x, _hbY: x.ttok.y, _hbS: x.ttok.size });
   }
   giantKiller(x);
+  // Escape the Horde: opportunity attacks against the hunter have disadvantage
+  if (x.opportunity && tacticOf(x.tgt) === 'escape-the-horde') x.adv(-1, 'ranger escape the horde');
+  dropConds(att, k => k === 'camouflaged'); // attacking ends Hide in Plain Sight
+}
+
+/** Multiattack Defense: +4 AC against a creature that already hit the hunter this turn. */
+export function rolled(x: RolledInfo) {
+  const st = stamp(x.ctx.state);
+  if (st >= 0 && tacticOf(x.tgt) === 'multiattack-defense' && x.tgt.resources?.[`_mad:${x.att.id}`] === st) x.ac += 4;
+}
+
+export function attacked(x: AttackedInfo) {
+  const st = stamp(x.ctx.state), key = `_mad:${x.att.id}`;
+  if (!x.hit || st < 0 || tacticOf(x.tgt) !== 'multiattack-defense' || x.tgt.resources?.[key] === st) return;
+  res(x.tgt)[key] = st;
+  x.ctx.log('act', msg('log.ranger.mad', { name: name(x.att) }), { who: name(x.tgt) });
 }
 
 /** Giant Killer: a Large or bigger creature within 5 ft attacks the hunter, who strikes back with the reaction.
@@ -193,8 +254,19 @@ function moveBeast(ctx: Ctx, b: Character, t: Token, x: number, y: number): Resu
   walk(ctx, t, x, y, false, path);
 }
 
-/** Command: Attack. The companion runs into reach (within its movement) and uses its best attack. */
-function beastAttack(ctx: Ctx, b: Character, t: Token, foe: Token): Result {
+/** Command: Attack. The companion runs into reach (within its movement) and uses its best attack; with Bestial
+ *  Fury it attacks twice. shortcut: the second attack goes at the same creature (none when it fell). */
+function beastAttack(ctx: Ctx, c: Character, b: Character, t: Token, foe: Token): Result {
+  const r = beastStrike(ctx, b, t, foe);
+  if (isRefusal(r)) return r;
+  res(b)._atkAt = stamp(ctx.state);
+  const fc = charOfToken(ctx.state, foe.id);
+  if (!hasFeature(c, 'bestial-fury') || !fc || has(fc, 'dead')) return r;
+  const r2 = beastStrike(ctx, b, t, foe);
+  return isRefusal(r2) ? r : { data: { ...(r as { data: object }).data, second: (r2 as { data?: unknown })?.data } };
+}
+
+function beastStrike(ctx: Ctx, b: Character, t: Token, foe: Token): Result {
   const s = ctx.state;
   const fc = charOfToken(s, foe.id);
   if (!fc || foe.id === t.id) return refuse('err.pickTarget');
@@ -254,6 +326,42 @@ function callCompanion(ctx: Ctx, c: Character, me: Token): Result {
   return { data: { companion: id, name: name(b), hp: b.sheet.hp.cur } };
 }
 
+/* ----------------------------------------------------------- hunter's multiattack */
+
+/** Volley: a ranged attack at every foe within 10 ft of a point in range. Whirlwind Attack: a melee attack at
+ *  every foe within reach. One roll each, with the sheet's first ranged / melee weapon.
+ *  shortcut: "any number of creatures" = every hostile one (allies are spared); no ammunition count. */
+function manyAttacks(ctx: Ctx, c: Character, me: Token, volley: boolean, at?: [number, number]): Result {
+  const s = ctx.state, fp = ftPer(s), ws = weaponsOf(c);
+  const w = volley ? ws.find(x => !weaponInfo(x).reach && !!weaponInfo(x).range) : ws.find(x => weaponInfo(x).reach > 0 && !/unarmed/i.test(x.name)) || ws.find(x => weaponInfo(x).reach > 0);
+  if (!w) return refuse(volley ? 'err.ranger.noRanged' : 'err.ranger.noMelee');
+  const wi = weaponInfo(w);
+  let near: (t: Token) => boolean;
+  if (volley) {
+    if (!at) return refuse('err.ranger.companionWhere');
+    const pt = { x: at[0], y: at[1], size: 1 }, d = gap(s, me, pt), far = wi.range![1];
+    if (d > far) return refuse('err.ranger.volleyFar', { d, what: w.name, ft: far });
+    near = t => gap(s, pt, t) <= 2 * fp;
+  } else near = t => gap(s, me, t) <= Math.max(wi.reach, fp);
+  const foes = bodies(s).filter(b => b.c.id !== c.id && hostile(c, b.c) && !has(b.c, 'dead') && near(b.t)).map(b => b.t);
+  if (!foes.length) return refuse('err.ranger.noFoes');
+  const done: unknown[] = [];
+  let first: Result | undefined;
+  inner = true;
+  try {
+    for (const t of foes) {
+      const r = weaponAttack(ctx, c, me, w, t);
+      if (isRefusal(r)) first ??= r;
+      else done.push((r as { data?: unknown })?.data);
+    }
+  } finally {
+    inner = false;
+  }
+  if (!done.length) return first;
+  ctx.log('act', msg(volley ? 'log.ranger.volley' : 'log.ranger.whirlwind', { n: done.length }), { who: name(c) });
+  return { data: { weapon: w.name, attacks: done } };
+}
+
 /* ----------------------------------------------------------- features */
 
 export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[], opts: UseOpts): Result {
@@ -303,30 +411,53 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
     case 'command-disengage':
     case 'command-dodge':
     case 'command-help':
-    case 'companion-move': {
+    case 'companion-move':
+    case 'training-dash':
+    case 'training-disengage':
+    case 'training-dodge':
+    case 'training-help': {
       const bt = beast(ctx, c);
       if (isRefusal(bt)) return bt;
       const { b, t } = bt;
       const p = picked(ctx, targets, opts.at);
-      if (f.id === 'command-attack') {
+      // Exceptional Training: a bonus-action command only on a turn the companion doesn't attack
+      const trained = f.id.startsWith('training-'), cmd = trained ? `command-${f.id.slice(9)}` : f.id;
+      const st = stamp(s), br = b.resources || {};
+      if (s.combat && trained && br._atkAt === st) return refuse('err.ranger.beastAttacked', { name: name(b) });
+      if (s.combat && cmd === 'command-attack' && br._trainAt === st) return refuse('err.ranger.beastTrained', { name: name(b) });
+      let out: Result;
+      if (cmd === 'command-attack') {
         if (!p.tok) return refuse('err.pickTarget');
-        return beastAttack(ctx, b, t, p.tok);
+        return beastAttack(ctx, c, b, t, p.tok);
       }
-      if (f.id === 'command-help') {
+      if (cmd === 'command-help') {
         if (!p.tok) return refuse('err.pickAlly');
-        return common(ctx, b, t, 'help', [p.tok]);
+        out = common(ctx, b, t, 'help', [p.tok]);
+      } else {
+        if (cmd === 'companion-move' && !p.at) return refuse('err.ranger.companionWhere');
+        if (cmd !== 'companion-move') {
+          const r = common(ctx, b, t, cmd.slice(8), []); // dash / disengage / dodge
+          if (isRefusal(r)) return r;
+        }
+        if (p.at && cmd !== 'command-dodge') {
+          const m = moveBeast(ctx, b, t, p.at[0], p.at[1]);
+          if (isRefusal(m)) return m;
+        }
+        out = { data: { done: f.id, companion: name(b), at: [t.x, t.y] } };
       }
-      if (f.id === 'companion-move' && !p.at) return refuse('err.ranger.companionWhere');
-      if (f.id !== 'companion-move') {
-        const r = common(ctx, b, t, f.id.slice(8), []); // dash / disengage / dodge
-        if (isRefusal(r)) return r;
-      }
-      if (p.at && f.id !== 'command-dodge') {
-        const m = moveBeast(ctx, b, t, p.at[0], p.at[1]);
-        if (isRefusal(m)) return m;
-      }
-      return { data: { done: f.id, companion: name(b), at: [t.x, t.y] } };
+      if (!isRefusal(out) && trained) res(b)._trainAt = st;
+      return out;
     }
+    case 'hide-in-plain-sight': {
+      if (s.combat) return refuse('err.ranger.hipFight');
+      addCond(c, 'camouflaged');
+      Object.assign(res(c), { _hipX: me.x, _hipY: me.y });
+      ctx.log('act', msg('log.ranger.camouflage'), { who });
+      return { data: { camouflaged: true, stealthBonus: 10 } };
+    }
+    case 'volley':
+    case 'whirlwind-attack':
+      return manyAttacks(ctx, c, me, f.id === 'volley', opts.at);
   }
   return refuse('err.featPassive', { name: f.name });
 }
