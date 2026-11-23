@@ -14,6 +14,7 @@ import { animOf, type SpriteInfo } from '../map/anim.ts';
 import { CharCard, mod, send, sign } from '../ui.tsx';
 import { SpellBlock, SpellcastingGroup } from './CreatureSpells.tsx';
 import { IconPickButton } from '../IconPicker.tsx';
+import { distText, getUnits, metres } from '../../../shared/units.ts';
 
 type AtkRow = { name: string; ab: '' | Ability; bonus: number; dice: string; type: string; plus?: string; range: string; icon?: string }; // plus: riders, "1d6 necrotic"
 type Trait = { name: string; text: string };
@@ -160,7 +161,9 @@ function CreatureEditor({ state, mode, onClose }: { state: GameState; mode: NonN
           </L>
           <L k="ce.prof"><span className="ce-val">{sign(p)}</span></L>
           <L k="ce.ac"><input className="field ce-num" type="number" value={sh.ac} onChange={e => setSh({ ac: num(e.target.value, 1, 40) })} /></L>
-          <L k="ce.speed"><input className="field ce-num" type="number" step={5} value={sh.speed} onChange={e => setSh({ speed: num(e.target.value, 0, 200) })} /></L>
+          {getUnits() === 'm'
+            ? <L k="ce.speedM"><input className="field ce-num" type="number" step={1.5} value={metres(sh.speed)} onChange={e => setSh({ speed: Math.round(Math.max(0, Math.min(60, Number(e.target.value) || 0)) / 0.3 / 5) * 5 })} /></L>
+            : <L k="ce.speed"><input className="field ce-num" type="number" step={5} value={sh.speed} onChange={e => setSh({ speed: num(e.target.value, 0, 200) })} /></L>}
         </div>
         <div className="row wrap">
           <L k="ce.hp"><input className="field ce-num" type="number" value={sh.hp.max} onChange={e => setSh({ hp: { cur: 0, max: num(e.target.value, 1, 5000), temp: 0 } })} /></L>
@@ -306,7 +309,7 @@ function CreatureEditor({ state, mode, onClose }: { state: GameState; mode: NonN
             <span className="dim">{t('ce.preview')}</span>
             <div className="ce-meta">
               <i>{[t(`ce.size.${out.size || 'medium'}`), out.type].filter(Boolean).join(' ')}{out.cr ? ` · ${t('ce.cr')} ${out.cr}` : ''}</i>
-              {out.senses && <span>{t('ce.senses')}: {out.senses}</span>}
+              {out.senses && <span>{t('ce.senses')}: {distText(out.senses)}</span>}
               {out.languages && <span>{t('ce.languages')}: {out.languages}</span>}
               {(['resist', 'immune', 'vulnerable'] as const).map(k => out.sheet[k]?.length ? <span key={k}>{t(`ce.dmg.${k}`)}: {out.sheet[k]!.join(', ')}</span> : null)}
               {out.condImmune?.length ? <span>{t('ce.condImmune')}: {out.condImmune.map(c => t(`cond.${c}`)).join(', ')}</span> : null}

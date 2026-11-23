@@ -118,6 +118,12 @@ export const de: Record<string, string> = {
   'camp.created': 'Kampagne erstellt',
   'camp.import': 'Kampagnendatei importieren',
   'lang.label': 'Sprache',
+  'units.label': 'Einheiten',
+  'units.ft': 'Fuß',
+  'units.m': 'm',
+  'scn.pxPerM': 'Pixel pro Meter',
+  'scn.lineM': 'Linienlänge (m)',
+  'scn.metres': 'Meter pro Feld',
 
   /* ------------------------------------------------------------ shared ui */
   'ui.round': 'Rd. {round}',

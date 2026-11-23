@@ -20,6 +20,8 @@ import { VoiceRow } from './audio/VoiceRow.tsx';
 import { MemorySection } from './dm/MemorySection.tsx';
 import { Bag } from './shop/Bag.tsx';
 import './sheet.css';
+import { UnitsPicker } from './units.tsx';
+import { distNum, distText } from '../../shared/units.ts';
 
 /* ------------------------------------------------------------------ language */
 
@@ -48,12 +50,15 @@ export function LangPicker() {
     } catch {}
   };
   return (
-    <label className="row">
-      {t('lang.label')}
-      <select className="field" value={lang} onChange={e => pick(e.target.value as Lang)}>
-        {(Object.keys(LANGS) as Lang[]).map(l => <option key={l} value={l}>{LANGS[l]}</option>)}
-      </select>
-    </label>
+    <>
+      <label className="row">
+        {t('lang.label')}
+        <select className="field" value={lang} onChange={e => pick(e.target.value as Lang)}>
+          {(Object.keys(LANGS) as Lang[]).map(l => <option key={l} value={l}>{LANGS[l]}</option>)}
+        </select>
+      </label>
+      <UnitsPicker />
+    </>
   );
 }
 
@@ -286,7 +291,7 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
       {!isNpcView && (
         <div className="sh-stats">
           <Stat icon="icon_stat_ac" label={t('card.ac')} value={s.ac} on={statTip('ac', String(s.ac))} />
-          <Stat icon="icon_stat_speed" label={t('card.speed')} value={s.speed} on={statTip('speed', t('card.ft', { n: s.speed }))} />
+          <Stat icon="icon_stat_speed" label={t('card.speed')} value={distNum(s.speed)} on={statTip('speed', t('card.ft', { n: s.speed }))} />
           <Stat icon="icon_stat_init" label={t('card.init')} value={sign(s.initBonus)} on={statTip('init', sign(s.initBonus))} />
           {c.kind === 'pc' && <Stat icon="icon_stat_prof" label={t('card.prof')} value={sign(prof)} on={statTip('prof', sign(prof))} />}
         </div>
@@ -406,7 +411,7 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
             const fk = featKey(f);
             const known = hasKey(`sh.feat.${fk.key}`);
             // the sheet's own text is campaign content (English); a known feature also gets our summary
-            return <li key={i} {...tip.on({ title: fk.name || f, lines: [known ? t(`sh.feat.${fk.key}`) : '', f !== fk.name ? f : ''] })}>{f}</li>;
+            return <li key={i} {...tip.on({ title: distText(fk.name || f), lines: [known ? t(`sh.feat.${fk.key}`) : '', f !== fk.name ? distText(f) : ''] })}>{distText(f)}</li>;
           })}</ul></SheetSection>}
           {s.notes && <SheetSection title={t('card.notes')}><span className="sh-text" style={{ whiteSpace: 'pre-line' }}>{s.notes}</span></SheetSection>}
         </>
@@ -475,7 +480,7 @@ function spellLines(name: string): string[] {
   const dmgType = d.type && hasKey(`dmg.${d.type}`) ? ` ${t(`dmg.${d.type}`)}` : '';
   return [
     `${d.lvl ? t('tip.cat.spell', { level: d.lvl }) : t('tip.cat.cantrip')} · ${t(d.bonus ? 'tip.cost.bonus' : d.reaction ? 'tip.cost.reaction' : 'tip.cost.action')}${d.conc ? ` · ${t('tip.conc')}` : ''}${d.ritual ? ` · ${t('tip.ritual')}` : ''}`,
-    [d.shape && d.size ? `${d.size} ft ${t(`shape.${d.shape}`)}` : '', d.range ? t('sh.atk.range', { range: t('tip.rangeFt', { ft: d.range }) }) : ''].filter(Boolean).join(' · '),
+    [d.shape && d.size ? distText(`${d.size} ft ${t(`shape.${d.shape}`)}`) : '', d.range ? t('sh.atk.range', { range: t('tip.rangeFt', { ft: d.range }) }) : ''].filter(Boolean).join(' · '),
     d.kind === 'atk' ? t('sh.sp.atk') : '',
     d.save ? t('sh.save.t', { name: abbr(d.save) }) + (d.half ? ` (${t('sh.sp.half')})` : '') : '',
     d.kind === 'heal' && d.dmg ? t('hb.heal.text', { dice: d.dmg }) : d.dmg && !d.cond ? t('sh.sp.dmg', { dmg: `${d.count ? `${d.count} x ` : ''}${d.dmg}${dmgType}` }) : '',

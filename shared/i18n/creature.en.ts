@@ -36,6 +36,7 @@ export const creatureEn: Record<string, string> = {
   'ce.profShort': 'prof',
   'ce.ac': 'Armor class',
   'ce.speed': 'Speed (ft)',
+  'ce.speedM': 'Speed (m)',
   'ce.hp': 'Hit points',
   'ce.hpDice': 'Hit dice',
   'ce.roll': 'Roll',

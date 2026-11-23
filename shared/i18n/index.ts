@@ -13,6 +13,7 @@
 import { de } from './de.ts';
 import { en } from './en.ts';
 import { MARK, msg } from './msg.ts';
+import { distText, unitsLang } from '../units.ts';
 
 export type Params = Record<string, string | number>;
 export type Lang = 'en' | 'de';
@@ -29,6 +30,7 @@ export function setLang(l: string) {
   const next = isLang(l) ? l : 'en';
   if (next === lang) return;
   lang = next;
+  unitsLang(next); // the default units follow the language (shared/units.ts)
   subs.forEach(f => f());
 }
 /** Called whenever the language changes; returns the unsubscribe function. */
@@ -62,8 +64,9 @@ export function tr(l: Lang, key: string, params?: Params): string {
   });
 }
 
-/** A text in the current language. */
-export const t = (key: string, params?: Params) => tr(lang, key, params);
+/** A text in the current language, distances in the chosen units (shared/units.ts: feet stay feet unless
+ *  metres are chosen; the AI and the server's English use tr / english, always feet). */
+export const t = (key: string, params?: Params) => distText(tr(lang, key, params));
 
 /* ------------------------------------------------------------------ messages */
 

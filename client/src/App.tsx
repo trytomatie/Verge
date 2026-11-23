@@ -8,6 +8,7 @@ import { LobbyScreen } from './lobby/Lobby.tsx';
 import { useSfx } from './sfx.tsx';
 import { useAudio } from './audio/ui.tsx';
 import { useLang } from './ui.tsx';
+import { useUnits } from './units.tsx';
 
 type Session = { role?: 'dm' | 'player'; campaign: string } | null;
 
@@ -15,6 +16,7 @@ export function App() {
   const [session, setSession] = useState<Session>(null);
   const [loaded, setLoaded] = useState(false);
   useLang(); // the whole tree re-renders in the new language
+  useUnits(); // and in the chosen units (feet / metres)
 
   useEffect(() => {
     fetch('/api/session')

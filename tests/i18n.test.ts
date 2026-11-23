@@ -72,8 +72,8 @@ test('i18n: t() interpolates, nests "_" keys, falls back to English and to the k
   assert.equal(english(m), 'Too far: 10 ft left');
   assert.equal(english('plain text'), 'plain text');
   setLang('de');
-  assert.equal(tm(m), 'Zu weit: noch 10 ft');
-  assert.equal(errorText({ error: 'Too far', errorKey: 'err.tooFarLeft', errorParams: { ft: 10 } }), 'Zu weit: noch 10 ft');
+  assert.equal(tm(m), 'Zu weit: noch 3 m'); // German shows metres unless the browser chose feet (shared/units.ts)
+  assert.equal(errorText({ error: 'Too far', errorKey: 'err.tooFarLeft', errorParams: { ft: 10 } }), 'Zu weit: noch 3 m');
   assert.equal(errorText({ error: 'Only the DM rules' }), 'Only the DM rules');
   setLang('en');
 });

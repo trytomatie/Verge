@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { hotbarOf } from '../../shared/hotbar.ts';
 import { boxFeet, cellsToSquares, isFine } from '../../shared/grid.ts';
 import { freeSpot } from '../../shared/scenes.ts';
+import { distText } from '../../shared/units.ts';
 import { t, tm } from '../../shared/i18n/index.ts';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
 import { ABILITIES, type Character, type GameState, type Id, type Side, type Token } from '../../shared/types.ts';
@@ -326,7 +327,7 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
       // Throw: a submenu of what to throw; beyond long range it can't reach (no walking up for a throw)
       out.push(item(e, { sep: i === 0, sub: e.options.map(o => ({
         id: `throw:${o.id}`, label: o.nameMsg ? tm(o.nameMsg) : o.name, icon: throwIconFor(o).src,
-        hint: `${o.rangeFt}/${o.longFt} ft · ${o.dmg}`,
+        hint: distText(`${o.rangeFt}/${o.longFt} ft · ${o.dmg}`),
         disabled: ft > o.longFt ? t('tm.tooFar', { ft }) : undefined,
         on: () => void send({ type: 'use', char: mine.id, action: e.id, item: o.id, targets: [tk.id] }).then(res => h.after(e, res)),
       })) }));

@@ -11,6 +11,8 @@ import { autoWalls, gridFit, gridFromBox, GRID_LIMITS, scaleFromLine, splitFurni
 import type { GameState, Id } from '../../../shared/types.ts';
 import { send, toast } from '../ui.tsx';
 import { Toggle, UiIcon } from '../toggle.tsx';
+import { useUnits } from '../units.tsx';
+import { metres } from '../../../shared/units.ts';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -68,6 +70,7 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
 
   // squares follow the picture: whole squares that fit with this size and offset
   const fine = g.feet === 1;
+  const m = useUnits() === 'm'; // the DM's display units (scale and feet per square shown in metres)
   const fit = img ? gridFit(img.naturalWidth, img.naturalHeight, g.size, g.offsetX, g.offsetY, fine) : { cols: g.cols, rows: g.rows };
   const grid: G = { ...g, ...fit };
   const set = (patch: Partial<G>) => setG(o => {
@@ -205,8 +208,11 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
           </>
         ) : fine ? (
           <>
-            <Num label={t('scn.pxPerFt')} value={g.size} step={0.5} onChange={v => set({ size: v })} />
-            <Num label={t('scn.lineFt')} value={lineFt} step={5} onChange={v => setLineFt(Math.max(1, Math.min(500, Math.round(v))))} />
+            {/* shown in the chosen units (shared/units.ts), kept in feet: 1 m = 1 / 0.3 ft */}
+            {m ? <Num label={t('scn.pxPerM')} value={Math.round((g.size / 0.3) * 10) / 10} step={1} onChange={v => set({ size: v * 0.3 })} />
+              : <Num label={t('scn.pxPerFt')} value={g.size} step={0.5} onChange={v => set({ size: v })} />}
+            {m ? <Num label={t('scn.lineM')} value={metres(lineFt)} step={1.5} onChange={v => setLineFt(Math.max(1, Math.min(500, Math.round(v / 0.3))))} />
+              : <Num label={t('scn.lineFt')} value={lineFt} step={5} onChange={v => setLineFt(Math.max(1, Math.min(500, Math.round(v))))} />}
             <div className="row wrap">
               <button className={`chip ${helper === 'line' ? 'on' : ''}`} disabled={!img} onClick={() => setHelper(helper === 'line' ? 0 : 'line')} title={t('scn.lineTip', { ft: lineFt })}>{t('scn.line')}</button>
             </div>
@@ -224,7 +230,8 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
             {typeof helper === 'number' && helper > 0 && <span className="dim">{t('scn.boxTip', { n: helper })}</span>}
           </>
         )}
-        {!fine && <Num label={t('scn.feet')} value={g.feet} step={5} onChange={v => set({ feet: Math.max(5, Math.min(100, Math.round(v))) })} />}
+        {!fine && (m ? <Num label={t('scn.metres')} value={metres(g.feet)} step={1.5} onChange={v => set({ feet: Math.max(5, Math.min(100, Math.round(v / 0.3 / 5) * 5)) })} />
+          : <Num label={t('scn.feet')} value={g.feet} step={5} onChange={v => set({ feet: Math.max(5, Math.min(100, Math.round(v))) })} />)}
         <span className="dim">{t(fine ? 'scn.cells' : 'scn.squares', { cols: grid.cols, rows: grid.rows, w: W(grid.cols), h: W(grid.rows) })}</span>
 
         <span className="ttl">{t('scn.walls')}</span>
