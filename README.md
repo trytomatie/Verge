@@ -198,6 +198,10 @@ Open the link, type your name and the table password, pick your character. If th
 - **Language:** English or Deutsch, in the menu (or on the character pick screen). Verge starts in your
   browser's language; `?lang=de` / `?lang=en` in the link picks one. Each player sees the table in their
   own language; names and what people type stay as they are.
+- **Units:** feet or metres (5 ft = 1.5 m, the German D&D convention), next to the language: a switch
+  **ft | m**. It starts with the language (Deutsch: metres) and is remembered per browser; `?units=m` in
+  the link picks one. Only the display changes: ranges, reach, speed, areas, walk and measure labels, the
+  log, spell and feature texts. The rules, saves and the AI DM stay in feet.
 
 ## The DM
 
@@ -326,11 +330,22 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   block movement, not sight). Click a square to switch wall / furniture / none; they're saved when you
   create or save (fix the rest later with the brushes). **Set entry**, then click a square: the party
   arrives there (green). Tick **Start fully fogged** and **Set as active scene** if you like.
+- **Fine grid (1 ft):** a switch in the scene editor for free movement. The map is cut into 1 ft cells
+  instead of 5 ft squares: a medium creature covers 5 x 5 cells (large 10 x 10, tiny 3 x 3) and walks to
+  the foot you click. There are no squares to line up: set **Pixels per foot**, or **Measure a line**:
+  type how long something on the picture is (a door is about 5 ft), click the button and drag along it.
+  Grid lines show every 5 ft. Every rule works in feet: distances are straight lines, so a diagonal step
+  costs 1.4 ft, and between creatures they are measured edge to edge (within 5 ft = next to you, a 5 ft
+  reach hits a creature up to 5 ft away). A spell area catches a creature when any part of it is inside.
+  The wall and fog brushes paint 1, 5 or 15 ft (the brush size slot), **Suggest walls** and clicks in the
+  editor work on 5 ft blocks. Switching an existing scene converts it when you save (tokens, walls, fog,
+  entry: one square = 5 x 5 cells, and back); the PCs brought to a fine scene get their 5 x 5 size.
+  5 ft scenes play exactly as before.
 - **Switching scenes** (the scene list in the top bar, a scene's card, or the editor): with **Bring the
   party** ticked (top bar, on by default) the PCs on the old scene come along, placed together at the new
   scene's entry, or near its middle, never behind a wall. Untick it to move only the map. The AI uses
   `scene` (`bring_party=false` leaves them) and `set_entry`. **Ask the AI** instead: describe the map, the connected AI DM draws it and adds it with
-  `create_scene`, and it opens here for review. A scene's card has **Edit scene / grid** (rename, regrid,
+  `create_scene` (`fine=true` for a fine grid), and it opens here for review. A scene's card has **Edit scene / grid** (rename, regrid,
   walls, set active, delete: never the active scene; its tokens go with it). All undoable.
 - **Creatures (Creature Creator):** in the **npcs** tab, **+ New creature**; an NPC's card has **Edit** and
   **Duplicate**. The editor shows the stat block live on the right while you fill in name, side, size
@@ -394,6 +409,9 @@ The AI runs on your own Claude or Codex and connects to the table over MCP. In t
 the Claude app, Codex), then paste the DM prompt. Everything the AI does is marked "AI" in the log and can
 be undone. With Claude Code in this folder: set `VERGE_MCP_TOKEN` to `mcpToken` from `verge.config.json`,
 start Claude Code here and use `/dm` (see `.claude/skills/dm/SKILL.md`).
+The AI works in grid cells and feet: on a fine-grid scene `look_at_table` says so ("cells of 1 ft, a medium
+creature covers 5x5, x,y is the top-left cell") and lists each token's size; `move_token`, `set_walls`, `set_fog`
+and loot take those cells. The AI always talks in feet, whatever units the players chose.
 
 **Is the AI DM there?** While the AI has a role, a small badge shows everyone how fast it will react: top
 left on the player screen, in the DM screen's top bar (hover it for more). It reads only the AI's MCP traffic:

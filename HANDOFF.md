@@ -19,7 +19,8 @@ other PCs and runs the table).
   succeed. DM/AI actions get an undo step (`NO_UNDO` lists the frequent harmless ones).
 - **State** (`shared/types.ts`): scenes (map image + grid in squares, tokens), characters (PCs and every
   placed NPC copy, each with its own sheet/HP), NPC library, players, combat (order, turn, economy per
-  character, tactics), log, queue, talk. Positions are grid squares.
+  character, tactics), log, queue, talk. Positions are grid cells: 5 ft squares, or 1 ft cells on fine
+  scenes (see Fine grid).
 - **Clients** get `viewFor(state, who)` (`server/view.ts`) on every change (whole filtered state,
   coalesced per tick) and animation events filtered by `eventFor`. Players never get: hidden or fogged NPC
   tokens or events about them, NPC stats except name/looks/AC/HP %, DM notes, memories, secrets, the library, secret
@@ -229,6 +230,31 @@ other PCs and runs the table).
   count per creature and item kind (`chg:<key>`, `iday:<key>|<spell>`); flying, gaseous form, growth etc. are
   conditions the engine doesn't move by; items casting spells above 6th level only describe them;
   Adamantine also stops a natural 20 from auto-hitting; a manual's raised maximum is 22.
+- **Fine grid** (`shared/grid.ts`, tests `tests/fine-grid.test.ts`, e2e `fine-grid.spec.ts`): a scene with
+  `grid.feet = 1` has 1 ft cells (the scene editor's Fine grid switch, `sceneUpdate {fine}`, MCP
+  `create_scene fine`). `Token.size` is in cells of the scene: `sizeCells(squares, grid)` (medium 5, large
+  10, tiny 3; statblock `sizeSquares` tiny = 0.5), `cellsToSquares` back (core `sizeSq` for size-category
+  checks, `cellsFor` for new tokens). Distances: `boxFeet` (5 ft scenes: squares counted, next to = one
+  square; fine: straight line between the edges, rounded, touching = 0), `cellFeet` (point to point),
+  `pathFeet` (fine: sqrt 2 diagonals, rounded once). Rules convert at the edges: core `gap` = boxFeet,
+  `adjFt(s)` (nearFt) for every "within 5 ft / next to" check (never `ftPer`, which is feet per cell for
+  pushes and walks), `pointFt` for a spell point or landing, `inArea` counts any part of a token on fine
+  scenes. `convertScene` switches a scene (x5 / /5: tokens, walls, low, fog, entry, lights, drawings);
+  `switchScene` resizes PCs for the new unit. Wire: `packScene` / `unpackScene` run-length pack walls, low,
+  fog and vis of scenes with 4000+ cells (app.ts `stateFor`, client net.ts, tools/bot.ts); the state itself
+  keeps "x,y" lists. Performance on 200 x 150 cells (asserted < 150 ms, target 50): collision on a cached
+  typed wall grid + summed-area table, vision on a cached wall grid with one eye cell per token (boxesSee:
+  centre + corners), monster turns rate every 5th cell; measured move 11-16 ms, monster turns 3-10 ms, far
+  path 10-21 ms, fresh vision 6 ms. Client: `unitPx` (px per 5 ft) scales sprites, effects, zoom and the
+  walk pace; grid lines every 5 ft; click-walk centres the token on the clicked foot (stage `cornerAt`);
+  movement range from shared `reachable` (around walls); brushes 1 / 5 / 15 ft; darkness overlay 2 px per
+  cell. shortcut: spawn brush and DM drops place the token's corner at the clicked cell.
+- **Display units** (`shared/units.ts`, client `units.tsx`, tests `tests/units.test.ts`): feet or metres
+  (1 ft = 0.3 m), display only. `t()` / `tm()` run `distText` over every text (N ft / feet / -foot / Fuß,
+  ranges "80/320 ft", "30 x 40 ft"), `fmtDist` / `distNum` for bare numbers; `english()` and the AI stay in
+  feet. Default by language (de: m, decimal comma), the Units switch next to LangPicker saves localStorage
+  `verge.units` (`?units=`). Free texts shown outside t() need `distText` (sheet features, creature senses,
+  spell area line, throw hint); number inputs convert both ways (creature speed, scene editor scale).
 - **Collision** (`shared/collision.ts`): `Scene.walls` = blocked squares "x,y"; moves take the straight
   line if clear, else an A* path (8-way, no corner cutting); approach and monster turns path around
   walls; the human DM may drag anywhere; MCP `set_walls`. `Scene.low` (a subset of the walls: tables,
