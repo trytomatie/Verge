@@ -241,6 +241,54 @@
    "w": 30,
    "h": 31
   },
+  "icon_dice_d4": {
+   "w": 35,
+   "h": 35
+  },
+  "icon_dice_d6": {
+   "w": 33,
+   "h": 34
+  },
+  "icon_dice_d8": {
+   "w": 31,
+   "h": 37
+  },
+  "icon_dice_d10": {
+   "w": 28,
+   "h": 35
+  },
+  "icon_dice_d12": {
+   "w": 36,
+   "h": 34
+  },
+  "icon_dice_d20": {
+   "w": 34,
+   "h": 35
+  },
+  "icon_dice_d100": {
+   "w": 33,
+   "h": 29
+  },
+  "icon_dice_adv": {
+   "w": 30,
+   "h": 35
+  },
+  "icon_dice_dis": {
+   "w": 38,
+   "h": 31
+  },
+  "icon_dice_secret": {
+   "w": 35,
+   "h": 32
+  },
+  "icon_dice_custom": {
+   "w": 33,
+   "h": 31
+  },
+  "icon_dice_cup": {
+   "w": 30,
+   "h": 33
+  },
   "icon_draw_pen": {
    "w": 36,
    "h": 37
