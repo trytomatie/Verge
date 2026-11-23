@@ -172,6 +172,16 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   Tactics, prone and poison bites; no beast sprites yet, no duration in hours, form picked by `item` or the favourite pick)
 - Land: [tested] Bonus Cantrip (pick), [tested] Natural Recovery, [tested] Circle Spells (pick terrain, `pickSpells` -> `alwaysPrepared`).
   Moon: [tested] Combat Wild Shape (bonus action, shared uses; mending with a slot), [tested] Circle Forms (CR 1)
+- Levels 4-12 (`tests/classes/druid-12.test.ts`): [tested] Wild Shape Improvement 4 / 8 (sheet lines; CR 1/2 + swim, CR 1 + fly),
+  cantrips 3 / 4, slots to 6th level, ASIs (shared). Land: [tested] circle spells at 5 / 7 / 9 (`CIRCLE_SPELLS`; 4th-5th
+  level keys come from the spells work), [tested] Land's Stride (advantage on saves vs `PLANT_SPELLS`: the cast's own
+  saves through `casting`/`cast` keyed by ctx, repeats through the lasting effect; the bar button logs "unhindered" for
+  the DM: no difficult terrain on the map yet), [tested] Nature's Ward (poison damage 0; poisoned / diseased dropped at
+  turn start / end and rests, no condition-immunity hook yet; the button ends charmed / frightened, DM checks the source).
+  Moon: [tested] Circle Forms CR 2-4 (6 new SRD beasts: polar bear, saber-toothed tiger, rhinoceros, giant scorpion,
+  ankylosaurus, elephant; `rider` attacks), Primal Strike (description only: the engine doesn't tell magical attacks
+  apart), [tested] Elemental Wild Shape (`ELEMENTALS`, two uses, bonus action; the form's resist / immune / vulnerable
+  on the sheet, counted in the 0-HP check; Whirlwind, Earth Glide, Fire Form, Whelm are for the DM)
 
 ### Fighter
 - [tested] Fighting Style (pick): Archery, Defense (armour guessed from the inventory; "included" on the
