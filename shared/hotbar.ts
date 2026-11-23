@@ -5,7 +5,7 @@ import type { Hotbar, HotbarEntry, Throwable } from './rules-api.ts';
 import type { Attack, Character, Economy, GameState, Id } from './types.ts';
 import { SPELLS, mod, spellCount, spellDice, spellKey, splitDmg, statsOf, title, upcasts, weaponInfo, type SpellDef } from './spells.ts';
 
-import { CLASSES, FEATURES, type Feature } from './classes/index.ts';
+import { CLASSES, FEATURES, alwaysPrepared, type Feature } from './classes/index.ts';
 
 // Class features live in shared/classes (one file per class); names and texts are translated: the name key
 // is `hb.<id>`, the texts are keys in the class's dictionaries.
@@ -220,7 +220,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
       ...text(wi.range && !wi.reach ? msg('hb.ranged', { near: wi.range[0], far: wi.range[1] }) : msg('hb.melee', { reach: wi.reach })),
     };
   });
-  const spells = [...new Set(c.sheet.spells.map(spellKey))].filter(k => SPELLS[k]).sort((a, b) => SPELLS[a].lvl - SPELLS[b].lvl || a.localeCompare(b));
+  const spells = [...new Set([...c.sheet.spells, ...alwaysPrepared(c.sheet)].map(spellKey))].filter(k => SPELLS[k]).sort((a, b) => SPELLS[a].lvl - SPELLS[b].lvl || a.localeCompare(b));
   for (const k of spells) {
     const sp = SPELLS[k];
     const e = spellEntry(c, k, sp, s);
