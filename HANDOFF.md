@@ -110,7 +110,9 @@ other PCs and runs the table).
   armor/heavy STR only warn (speed -10 applies), Unarmored Defense isn't recomputed when armor goes on.
 - **Collision** (`shared/collision.ts`): `Scene.walls` = blocked squares "x,y"; moves take the straight
   line if clear, else an A* path (8-way, no corner cutting); approach and monster turns path around
-  walls; the human DM may drag anywhere; MCP `set_walls`.
+  walls; the human DM may drag anywhere; MCP `set_walls`. Only WASD leaves tokens between squares;
+  `approach` (walk into range) always ends on the nearest free whole square in range, and loading a save
+  (`server/store.ts` migrate) rounds every token to its square.
 - **Opportunity attacks** (`server/rules/opportunity.ts`): `provokingWalk` walks a token and splits the
   path where the creature whose turn it is leaves a hostile's reach (not Disengaged; pushes/teleports don't
   go through it). Used by `move` (click and WASD; free positions count by the square they're on), `approach`

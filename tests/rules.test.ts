@@ -153,6 +153,29 @@ test('out of range: you walk into range first (BG3), using your movement', () =>
   assert.ok(events.some(e => e.type === 'walk' && e.token === 'tw'));
 });
 
+test('out of range at an odd angle: the walk into range ends on a whole square (playtest: 8.04, 8.68)', () => {
+  const { table, q, place, fight } = setup();
+  const k = place('kob', 4, 3); // 3 right, 2 down: a straight slide used to stop between squares
+  fight(15, 10, 5);
+  q.push(15, 4);
+  const r = table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
+  assert.equal(r.ok, true, r.error ?? '');
+  const wen = table.state.scenes.s1.tokens.tw;
+  assert.ok(Number.isInteger(wen.x) && Number.isInteger(wen.y), `${wen.x},${wen.y}`);
+  assert.deepEqual([wen.x, wen.y], [3, 2]); // two diagonal steps: next to the kobold
+  assert.equal(table.state.combat!.economy.wen.moved, 10);
+});
+
+test('out of range from between squares (an old save, WASD): the walk still ends on a square', () => {
+  const { table, q, place, fight } = setup(s => Object.assign(s.scenes.s1.tokens.tw, { x: 1.04, y: 1.68 }));
+  const k = place('kob', 6, 1);
+  fight(15, 10, 5);
+  q.push(15, 4);
+  assert.equal(table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] }).ok, true);
+  const wen = table.state.scenes.s1.tokens.tw;
+  assert.ok(Number.isInteger(wen.x) && Number.isInteger(wen.y), `${wen.x},${wen.y}`);
+});
+
 test('out of range behind a wall: you walk around it into range, not through it', () => {
   const { table, q, place, fight, events } = setup(s => (s.scenes.s1.walls = ['3,0', '3,1']));
   const k = place('kob', 4, 1);

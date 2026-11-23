@@ -46,6 +46,18 @@ test('seed: tokens sit inside their grid and point at existing characters', () =
   }
 });
 
+test('load: tokens left between squares (an older walk into range) go to the nearest square', () => {
+  const s = structuredClone(state);
+  const sc = s.scenes[s.activeScene];
+  const t = Object.values(sc.tokens)[0];
+  Object.assign(t, { x: 8.04, y: 8.68 });
+  const saves = fs.mkdtempSync(path.join(os.tmpdir(), 'verge-saves-'));
+  fs.mkdirSync(path.join(saves, ID));
+  fs.writeFileSync(path.join(saves, ID, 'state.json'), JSON.stringify(s));
+  const back = load(ID, saves).scenes[s.activeScene].tokens[t.id];
+  assert.deepEqual([back.x, back.y], [8, 9]);
+});
+
 test('seed: every map and portrait url points to a file', () => {
   const urls = [
     ...Object.values(state.scenes).map(s => s.map?.url),

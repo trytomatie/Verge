@@ -9,7 +9,7 @@ import { useItem } from './items.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { MODULES, hooks, type UseOpts } from './classes.ts';
 import { charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
-import { pathFeet, reachable, segmentClear } from '../../shared/collision.ts';
+import { pathFeet, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
 import { boxesSee } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 import {
@@ -89,9 +89,10 @@ export const tooFar = (ctx: Ctx, me: Token, t: Token, ft: number, what: string) 
 };
 export const nameOfTok = (ctx: Ctx, t: Token) => charOfToken(ctx.state, t.id)?.sheet.name || t.name || '?';
 
-/** BG3-style: a target out of range makes you walk straight toward it (around walls on the shortest square
- *  path) until it is in range, within the movement you have left (in a fight; out of one, up to twice your
- *  speed). Refuses if that's not enough;
+/** BG3-style: a target out of range makes you walk to the nearest free square from which it is in range
+ *  (straight when nothing is in the way, else around walls on the shortest square path), within the
+ *  movement you have left (in a fight; out of one, up to twice your speed). The walk always ends on a whole
+ *  square (5e grid; a straight slide used to stop between squares). Refuses if that's not enough;
  *  the table rolls the walk back with the refusal. */
 function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number, then?: WalkOpts['then']): Result {
   const s = ctx.state;
@@ -100,31 +101,19 @@ function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number, 
   const eco = s.combat?.economy[c.id];
   const speed = speedOf(c) * (has(c, 'dashing') ? 2 : 1);
   const budget = s.combat ? Math.max(0, speed - (eco?.moved || 0)) : speed * 2; // feet
-  const dx = t.x + (t.size - 1) / 2 - (me.x + (me.size - 1) / 2), dy = t.y + (t.size - 1) / 2 - (me.y + (me.size - 1) / 2);
-  const len = Math.hypot(dx, dy) || 1;
-  const p = { x: me.x, y: me.y, size: me.size };
-  for (let i = 0; i * 0.05 <= budget / fp + 1e-9; i++) {
-    const k = i / 20; // integer steps: no floating drift past the stopping point
-    p.x = Math.round((me.x + (dx / len) * k) * 100) / 100;
-    p.y = Math.round((me.y + (dy / len) * k) * 100) / 100;
-    if (gap(s, p, t) <= rangeFt) break;
-  }
-  if (gap(s, p, t) <= rangeFt && segmentClear(scene(s), me, p, me.size)) {
-    const { x, y } = p;
-    if (eco) eco.moved += Math.hypot(x - me.x, y - me.y) * fp;
-    return provokingWalk(ctx, me, [[me.x, me.y], [x, y]], { free: true, then }); // opportunity attacks on the way
-  }
-  // a wall in the way (or the grid's diagonals reach further): the shortest square path into range
+  // fewest squares first; among those the one closest to the straight line (looks like walking at it)
+  const along = (q: { x: number; y: number }) => Math.hypot(q.x - me.x, q.y - me.y);
   const to = reachable(scene(s), me, me.size, budget)
-    .filter(q => gap(s, { ...q, size: me.size }, t) <= rangeFt)
-    .sort((a, b) => a.steps - b.steps)[0];
+    .filter(q => gap(s, { ...q, size: me.size }, t) <= rangeFt && freeAt(s, q.x, q.y, me.size, me.id))
+    .sort((a, b) => a.steps - b.steps || along(a) - along(b))[0];
   if (!to) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: Math.floor(budget) });
-  const path = to.path();
-  if (path[0][0] !== me.x || path[0][1] !== me.y) path.unshift([me.x, me.y]);
-  const feet = pathFeet(path, fp);
+  const squares = to.path();
+  if (squares[0][0] !== me.x || squares[0][1] !== me.y) squares.unshift([me.x, me.y]);
+  const feet = pathFeet(squares, fp);
   if (feet > budget + 0.01) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: Math.floor(budget) });
   if (eco) eco.moved += feet;
-  return provokingWalk(ctx, me, path, { then });
+  const path: Sq[] = segmentClear(scene(s), me, to, me.size) ? [[me.x, me.y], [to.x, to.y]] : squares;
+  return provokingWalk(ctx, me, path, { then }); // opportunity attacks on the way
 }
 
 /** A weapon attack (players' bar and monsters alike): reach, range, long range, then the roll. */

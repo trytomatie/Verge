@@ -17,9 +17,13 @@ export function load(id: string, savesDir = path.join(ROOT, 'saves')): GameState
   return migrate(JSON.parse(fs.readFileSync(file, 'utf8')));
 }
 
-/** Brings an older state up to date: PCs get their class data (shared/classes migrateSheet). */
+/** Brings an older state up to date: PCs get their class data (shared/classes migrateSheet); tokens left
+ *  between squares (an older walk-into-range, WASD) go to the nearest square, which their box already
+ *  covers, so it can't land in a wall. */
 export function migrate(s: GameState): GameState {
   for (const c of Object.values(s.characters)) if (c.kind === 'pc') migrateSheet(c.sheet);
+  for (const sc of Object.values(s.scenes || {}))
+    for (const t of Object.values(sc.tokens || {})) Object.assign(t, { x: Math.round(t.x), y: Math.round(t.y) });
   return s;
 }
 
