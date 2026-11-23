@@ -1137,6 +1137,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_nondetection": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_phantom_steed": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_plant_growth": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_protection_from_energy": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_remove_curse": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_revivify": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_sending": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_sleet_storm": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_slow": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_speak_with_dead": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_speak_with_plants": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_spirit_guardians": {
+   "w": 40,
+   "h": 40
+  },
   "icon_eldritch_blast": {
    "w": 36,
    "h": 38
