@@ -694,9 +694,12 @@ input[type='checkbox']:disabled { opacity: .45; cursor: default; }
 .islot .lamp.lit { background: #8cf06a; box-shadow: inset -2px -2px 0 #3c9a2a, inset 2px 2px 0 #e0ffd0, 0 0 0 1px #000; filter: drop-shadow(0 0 4px rgba(140, 240, 106, .9)); }
 .islot.togslot.lit img { filter: drop-shadow(0 0 3px rgba(140, 240, 106, .6)); }
 /* dice buttons: the die's icon over a small label; a count badge in the tray */
-.diebtn { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 52px; min-height: 28px; padding: 0 2px; line-height: 1; }
-.diebtn.drawn { height: 56px; justify-content: flex-end; padding-bottom: 3px; }
-.diebtn .uiico { display: block; }
+.dicerow { display: grid; grid-template-columns: repeat(7, minmax(0, 48px)); gap: 4px; }
+.dicetray .dicerow { gap: 6px; }
+.diebtn { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 28px; padding: 0 1px; line-height: 1; }
+.diebtn.drawn { height: 44px; justify-content: flex-end; padding-bottom: 2px; }
+/* shortcut: the dice icons (about 35 px) are drawn at most 28 px high here so seven fit one row; redraw them at 28 px for crisp 1:1 */
+.diebtn .uiico { display: block; max-height: 28px; max-width: 32px; object-fit: contain; }
 .diebtn .dl { font-size: 11px; color: var(--ink-dim); margin-top: 1px; }
 .diebtn:not(.drawn) .dl { font-size: 16px; color: var(--ink); }
 .diebtn .dn { position: absolute; top: -2px; right: 0; font-size: 12px; color: var(--gold); text-shadow: 0 1px 0 #000; }

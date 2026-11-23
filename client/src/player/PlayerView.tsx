@@ -195,7 +195,7 @@ function DiceTray({ onClose }: { onClose: () => void }) {
   return (
     <div className="win col dicetray" role="dialog" aria-label={t('pl.dice')}>
       <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">{t('pl.dice')}</span><button className="icon-btn" onClick={onClose} aria-label={t('ui.close')}>✕</button></div>
-      <div className="row wrap" style={{ gap: 4 }}>
+      <div className="dicerow">
         {DICE.map(d => <DieButton key={d} d={d} count={n[d]} onClick={() => add(d, 1)} onContextMenu={e => (e.preventDefault(), add(d, -1))} title={t('pl.dieTip')} />)}
       </div>
       <div className="row" style={{ gap: 6 }}>
