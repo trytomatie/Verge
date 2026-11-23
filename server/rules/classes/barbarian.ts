@@ -1,16 +1,20 @@
 // Barbarian behaviour (data: shared/classes/barbarian.ts). Hooks: server/rules/classes.ts.
 // Scratch values in Character.resources (cleared by a long rest): _rageLeft (rounds), _rageAt (turn stamp the
-// rage began), _fed (attacked a foe or took damage since the last turn end), _atk (stamp of the last own attack).
-import { exhaustionOf, rageBonus, totemOf, wearsHeavy } from '../../../shared/classes/barbarian.ts';
+// rage began), _fed (attacked a foe or took damage since the last turn end), _atk (stamp of the last own attack),
+// _relentless (Relentless Rage tries since the last rest), `_ipx:<char id>` (that creature saved against Intimidating
+// Presence: immune until a long rest). On the frightened creature: `_ipBy:<barbarian id>` (the round it was last
+// frightened or kept frightened; on the target so a long rest of the barbarian doesn't lose it).
+import { aspectOf, brutalDice, exhaustionOf, rageBonus, totemOf, wearsHeavy } from '../../../shared/classes/barbarian.ts';
+import { mod } from '../../../shared/classes/common.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
 import { hasFeature, turnInfo, weaponsOf } from '../../../shared/hotbar.ts';
 import { msg, nest } from '../../../shared/i18n/index.ts';
 import { statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Character, Token } from '../../../shared/types.ts';
-import { refuse, type Ctx, type Result } from '../../table.ts';
+import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { spendUse, type AttackInfo, type DamageInfo, type HitInfo, type RollInfo } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
-import { addCond, bodies, dropConds, ftPer, gap, has, hostile, isOut, name, setDead, stamp } from '../core.ts';
+import { addCond, bodies, dropConds, ftPer, gap, has, hostile, isOut, name, rollEv, saveRoll, setDead, stamp } from '../core.ts';
 import type { AttackSpec } from '../core.ts';
 import { endConcentration } from '../spells.ts';
 
@@ -33,6 +37,13 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       addCond(c, 'raging');
       spendUse(c, f);
       Object.assign(r, { _rageLeft: RAGE_ROUNDS, _rageAt: stamp(s) });
+      // Feral Instinct: a surprised barbarian who rages first acts normally
+      // shortcut: the engine doesn't stop surprised creatures acting, so this only ends 'surprised' (Assassinate crits)
+      if (has(c, 'surprised') && hasFeature(c, 'feral-instinct')) {
+        dropConds(c, x => x === 'surprised');
+        ctx.log('act', msg('log.feralInstinct', { name: who }));
+      }
+      calm(ctx, c);
       endConcentration(ctx, c, true); // no concentration while raging
       // shortcut: casting spells while raging isn't blocked (barbarians have none); block it in castSpell when a race or feat gives one
       ctx.emit({ type: 'anim', token: me.id, anim: 'rage' });
@@ -58,6 +69,30 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       if (isRefusal(t)) return t;
       return weaponAttack(ctx, c, me, w, t.t);
     }
+    case 'intimidating-presence': {
+      const t = liveTarget(ctx, targets);
+      if (isRefusal(t)) return t;
+      const tc = t.c, key = `_ipBy:${c.id}`;
+      if (tc.id === c.id) return refuse('err.pickTarget');
+      if (key in res(tc) && has(tc, 'frightened')) {
+        res(tc)[key] = s.combat?.round ?? 0; // kept frightened until the end of your next turn
+        ctx.log('act', msg('log.intimidateMore', { name: name(tc) }), { who });
+        return { data: { done: f.id, frightened: true } };
+      }
+      if (r[`_ipx:${tc.id}`]) return refuse('err.intimidateImmune', { name: name(tc) });
+      const dc = 8 + statsOf(c).prof + mod(c.sheet.abilities.cha);
+      const immune = !!(tc.libraryId && s.library[tc.libraryId]?.condImmune?.includes('frightened'));
+      const sv = immune ? 99 : saveRoll(ctx, tc, 'wis');
+      const ok = sv >= dc;
+      ctx.log('roll', msg('log.intimidate', { name: name(tc), sv, dc, _res: ok ? 'frag.saved' : 'frag.failed' }), { who });
+      if (ok) r[`_ipx:${tc.id}`] = 1;
+      else {
+        addCond(tc, 'frightened');
+        res(tc)[key] = s.combat?.round ?? 0;
+      }
+      return { data: { done: f.id, frightened: !ok } };
+    }
+    case 'ritual-commune-nature':
     case 'ritual-beast-sense':
     case 'ritual-speak-animals':
       if (s.combat) return refuse('err.ritualFight');
@@ -97,6 +132,46 @@ function setExhaustion(ctx: Ctx, c: Character, n: number) {
   if (n >= 6) setDead(ctx, c);
 }
 
+/** Mindless Rage: a raging berserker sheds charmed and frightened.
+ *  shortcut: there is no condition-immunity hook, so the condition lands and is shed at the next hook (rage start,
+ *  turn start / end, own attack, own roll); add one in addCond when a second feature needs immunity. */
+function calm(ctx: Ctx, c: Character) {
+  if (!has(c, 'raging') || !hasFeature(c, 'mindless-rage')) return;
+  for (const k of ['charmed', 'frightened']) {
+    if (!has(c, k)) continue;
+    dropConds(c, x => x === k);
+    ctx.log('act', msg('log.mindless', { name: name(c), _cond: `cond.${k}` }));
+  }
+}
+
+/** Intimidating Presence ends: creature `tc` is no longer frightened of barbarian `byId`. */
+function endFright(ctx: Ctx, tc: Character, byId: string) {
+  delete res(tc)[`_ipBy:${byId}`];
+  if (!has(tc, 'frightened')) return;
+  dropConds(tc, x => x === 'frightened');
+  const by = ctx.state.characters[byId];
+  ctx.log('act', msg('log.intimidateEnds', { name: name(tc), by: by ? name(by) : '?' }));
+}
+
+/** At the end of creature `c`'s turn: frights `c` caused that are over (set before this round), and frights on
+ *  `c` whose barbarian is gone or more than 60 ft away. shortcut: line of sight isn't checked. */
+function fears(ctx: Ctx, c: Character) {
+  const s = ctx.state, round = s.combat?.round ?? 0, me = tokenOfChar(s, c.id);
+  for (const o of Object.values(s.characters)) {
+    const v = o.resources?.[`_ipBy:${c.id}`];
+    if (v !== undefined && v !== round) endFright(ctx, o, c.id); // older: over; newer: left over from another fight
+  }
+  for (const k of Object.keys(c.resources || {}).filter(x => x.startsWith('_ipBy:'))) {
+    const bt = tokenOfChar(s, k.slice(6));
+    if (!bt || !me || gap(s, bt, me) > 60) endFright(ctx, c, k.slice(6));
+  }
+}
+
+/** Extra Attack (5th level): two weapon attacks per Attack action (hooks.attacks in classes.ts). */
+export function attacks(c: Character) {
+  return hasFeature(c, 'extra-attack-barbarian') ? 2 : 1;
+}
+
 /** Rage stays only while you attack foes or get hurt: remember that it happened since the last turn end. */
 const feed = (c: Character) => void (hasFeature(c, 'rage') && (res(c)._fed = 1));
 
@@ -104,6 +179,10 @@ const feed = (c: Character) => void (hasFeature(c, 'rage') && (res(c)._fed = 1))
 export function attack(x: AttackInfo) {
   const { att, tgt, a, ctx } = x, s = ctx.state;
   if (hostile(att, tgt)) feed(att);
+  if (has(att, 'frightened') && has(att, 'raging') && hasFeature(att, 'mindless-rage')) {
+    if (!has(att, 'blinded')) x.adv(1, 'mindless rage'); // the engine already counted the fear against this attack
+    calm(ctx, att);
+  }
   const mine = !s.combat || turnInfo(s).charId === att.id;
   if (mine && hasFeature(att, 'reckless-attack')) res(att)._atk = stamp(s);
   if (has(tgt, 'reckless')) x.adv(1, 'reckless target');
@@ -117,9 +196,16 @@ export function attack(x: AttackInfo) {
   if (exhaustionOf(att) >= 3) x.adv(-1, 'exhausted');
 }
 
-/** Rage: extra damage on Strength melee weapon hits. */
+/** Rage: extra damage on Strength melee weapon hits. Brutal Critical: extra weapon dice on a melee crit, rolled
+ *  apart and added as a number (the crit would double them otherwise). */
 export function hit(x: HitInfo) {
   if (has(x.att, 'raging') && strMelee(x.att, x.a)) x.extra(`+${rageBonus(statsOf(x.att).level)}`, 'rage');
+  const die = /d(\d+)/.exec(x.a.dmg)?.[1];
+  if (x.crit && x.a.melee && !x.a.spell && die && hasFeature(x.att, 'brutal-critical')) {
+    const n = brutalDice(statsOf(x.att).level);
+    const r = rollEv(x.ctx, name(x.att), 'Brutal Critical', `${n}d${die}`);
+    x.extra(`+${r.total}`, 'brutal');
+  }
 }
 
 /** Rage: resistance to bludgeoning, piercing and slashing (Bear totem: everything but psychic). */
@@ -133,14 +219,31 @@ export function damaged(x: DamageInfo) {
   }
   const bear = totemOf(c) === 'bear' && hasFeature(c, 'totem-spirit');
   const resists = bear ? !/psychic/.test(x.type || '') : !x.type || /bludg|pierc|slash/.test(x.type);
-  return resists ? Math.floor(x.amount / 2) : x.amount;
+  const n = resists ? Math.floor(x.amount / 2) : x.amount;
+  return relentless(x.ctx, c, n);
+}
+
+/** Relentless Rage: a raging barbarian dropped to 0 HP (not killed outright) makes a CON save, DC 10 and 5 more
+ *  for each try since the last rest, and stays at 1 HP on a success. Returns the damage to take. */
+function relentless(ctx: Ctx, c: Character, n: number) {
+  const hp = c.sheet.hp, left = n - hp.temp;
+  if (!hasFeature(c, 'relentless-rage') || hp.cur <= 0 || left < hp.cur || left - hp.cur >= hp.max) return n;
+  const r = res(c), dc = 10 + 5 * (r._relentless || 0);
+  r._relentless = (r._relentless || 0) + 1;
+  const sv = saveRoll(ctx, c, 'con');
+  ctx.log('roll', msg(sv >= dc ? 'log.relentless' : 'log.relentlessFail', { sv, dc }), { who: name(c) });
+  return sv >= dc ? hp.temp + hp.cur - 1 : n;
 }
 
 /** Rage: advantage on STR checks and saves. Danger Sense: advantage on DEX saves. Exhaustion. */
 export function roll(x: RollInfo) {
   const c = x.c;
   settleFrenzy(x.ctx, c);
+  calm(x.ctx, c);
   if (has(c, 'raging') && x.ability === 'str') x.adv(1, 'rage');
+  if (x.kind === 'init' && hasFeature(c, 'feral-instinct')) x.adv(1, 'feral instinct');
+  // Aspect of the Bear: plain STR checks (push, pull, lift, break), not Athletics
+  if (x.kind === 'check' && x.key === 'str' && aspectOf(c) === 'bear' && hasFeature(c, 'aspect-of-the-beast')) x.adv(1, 'bear aspect');
   if (x.kind === 'save' && x.ability === 'dex' && hasFeature(c, 'danger-sense') && !NO_SENSE.some(k => has(c, k))) x.adv(1, 'danger sense');
   const e = exhaustionOf(c);
   if ((e >= 1 && x.kind === 'check') || (e >= 3 && x.kind === 'save')) x.adv(-1, 'exhausted');
@@ -150,6 +253,7 @@ export function roll(x: RollInfo) {
 export function turnStart(ctx: Ctx, c: Character) {
   dropConds(c, x => x === 'reckless');
   settleFrenzy(ctx, c);
+  calm(ctx, c);
   if (!has(c, 'raging')) return;
   const r = res(c);
   r._rageLeft = (r._rageLeft ?? RAGE_ROUNDS) - 1;
@@ -158,14 +262,20 @@ export function turnStart(ctx: Ctx, c: Character) {
 
 /** A rage fades when your turn ends without an attack on a foe or damage taken since your last turn. */
 export function turnEnd(ctx: Ctx, c: Character) {
+  fears(ctx, c);
+  calm(ctx, c);
   if (!hasFeature(c, 'rage')) return;
   const r = res(c);
   if (has(c, 'raging') && !r._fed) endRage(ctx, c, true);
   delete r._fed;
 }
 
-/** A frenzy that outlasted the fight costs its exhaustion now; a long rest removes one level. */
+/** A frenzy that outlasted the fight costs its exhaustion now; a long rest removes one level. A rest ends
+ *  Intimidating Presence (yours and on you) and resets Relentless Rage's DC. */
 export function rest(ctx: Ctx, c: Character, kind: 'short' | 'long') {
   settleFrenzy(ctx, c);
+  delete res(c)._relentless;
+  for (const o of Object.values(ctx.state.characters)) if (o.resources && `_ipBy:${c.id}` in o.resources) endFright(ctx, o, c.id);
+  for (const k of Object.keys(c.resources || {}).filter(x => x.startsWith('_ipBy:'))) endFright(ctx, c, k.slice(6));
   if (kind === 'long' && exhaustionOf(c)) setExhaustion(ctx, c, exhaustionOf(c) - 1);
 }

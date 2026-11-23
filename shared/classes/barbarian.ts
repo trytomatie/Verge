@@ -24,6 +24,12 @@ export const exhaustionOf = (c: Character) => {
 
 /** The totem picked for Totem Spirit ('bear' | 'eagle' | 'wolf'), if any. */
 export const totemOf = (c: Character) => c.sheet.choices?.['totem-spirit'] as string | undefined;
+/** The animal picked for Aspect of the Beast (level 6), if any. */
+export const aspectOf = (c: Character) => c.sheet.choices?.['aspect-of-the-beast'] as string | undefined;
+/** Brutal Critical: extra weapon damage dice on a melee critical hit. */
+export const brutalDice = at({ 9: 1, 13: 2, 17: 3 });
+/** Barbarian level of a creature (0 when it isn't one). */
+const barbLevel = (c: Character) => (c.sheet.classId === 'barbarian' ? c.sheet.level || 1 : 0);
 
 const d = (id: string) => () => msg(`hb.${id}.text`);
 
@@ -44,8 +50,9 @@ export const barbarian: ClassDef = {
     const a = c.sheet.abilities, shield = c.sheet.inventory.some(i => /\bshield\b/i.test(i)) ? 2 : 0;
     return Math.max(ac, 10 + mod(a.dex) + mod(a.con) + shield);
   },
-  // exhaustion (from Frenzy): level 2 halves speed, level 5 makes it 0
+  // Fast Movement (5th level): +10 ft without heavy armor; exhaustion (from Frenzy): level 2 halves speed, level 5 makes it 0
   speed: (c, ft) => {
+    if (barbLevel(c) >= 5 && !wearsHeavy(c)) ft += 10;
     const e = exhaustionOf(c);
     return e >= 5 ? 0 : e >= 2 ? Math.floor(ft / 2) : ft;
   },
@@ -55,6 +62,11 @@ export const barbarian: ClassDef = {
     feat('unarmored-defense', 'Unarmored Defense', 1, { text: d('unarmored-defense') }),
     feat('reckless-attack', 'Reckless Attack', 2, { cost: 'free', target: 'self', text: d('reckless-attack') }),
     feat('danger-sense', 'Danger Sense', 2, { text: d('danger-sense') }),
+    feat('extra-attack-barbarian', 'Extra Attack', 5, { text: d('extra-attack-barbarian') }),
+    feat('fast-movement', 'Fast Movement', 5, { text: d('fast-movement') }),
+    feat('feral-instinct', 'Feral Instinct', 7, { text: d('feral-instinct') }),
+    feat('brutal-critical', 'Brutal Critical', 9, { cost: 'free', target: 'none', passive: true, text: L => msg('hb.brutal-critical.text', { n: brutalDice(L) }) }),
+    feat('relentless-rage', 'Relentless Rage', 11, { cost: 'free', target: 'none', passive: true, text: d('relentless-rage') }),
   ],
   subclasses: [
     {
@@ -63,6 +75,8 @@ export const barbarian: ClassDef = {
       features: [
         feat('frenzy', 'Frenzy', 3, { cost: 'free', target: 'self', text: d('frenzy') }),
         feat('frenzy-attack', 'Frenzied Strike', 3, { cost: 'bonus', target: 'token', text: d('frenzy-attack') }),
+        feat('mindless-rage', 'Mindless Rage', 6, { text: d('mindless-rage') }),
+        feat('intimidating-presence', 'Intimidating Presence', 10, { cost: 'action', target: 'token', rangeFt: 30, text: d('intimidating-presence') }),
       ],
     },
     {
@@ -74,6 +88,9 @@ export const barbarian: ClassDef = {
         feat('ritual-speak-animals', 'Speak with Animals (ritual)', 3, { cost: 'action', target: 'self', text: d('ritual-speak-animals') }),
         feat('totem-spirit', 'Totem Spirit', 3, { text: d('totem-spirit'), choices: { count: 1, options: ['bear', 'eagle', 'wolf'], key: 'totem' } }),
         feat('eagle-dash', 'Eagle Dash', 3, { cost: 'bonus', target: 'self', text: d('eagle-dash') }),
+        feat('aspect-of-the-beast', 'Aspect of the Beast', 6, { text: d('aspect-of-the-beast'), choices: { count: 1, options: ['bear', 'eagle', 'wolf'], key: 'aspect' } }),
+        feat('spirit-walker', 'Spirit Walker', 10, { text: d('spirit-walker') }),
+        feat('ritual-commune-nature', 'Commune with Nature (ritual)', 10, { cost: 'action', target: 'self', text: d('ritual-commune-nature') }),
       ],
     },
   ],
@@ -103,6 +120,43 @@ export const barbarian: ClassDef = {
     'hb.totem-spirit.text': 'A totem animal guides your rage. Bear: resist all damage but psychic while raging. Eagle: while raging (no heavy armor) Dash as a bonus action, opportunity attacks against you have disadvantage. Wolf: while raging, allies have advantage on melee attacks against foes next to you.',
     'hb.eagle-dash': 'Eagle Dash',
     'hb.eagle-dash.text': 'Eagle totem, while raging and not in heavy armor: Dash as a bonus action.',
+    'hb.extra-attack-barbarian': 'Extra Attack',
+    'hb.extra-attack-barbarian.text': 'When you take the Attack action, you attack twice: the first weapon attack spends the action, the second is free this turn.',
+    'hb.fast-movement': 'Fast Movement',
+    'hb.fast-movement.text': 'Your speed is 10 ft higher while you are not wearing heavy armor.',
+    'hb.feral-instinct': 'Feral Instinct',
+    'hb.feral-instinct.text': 'Advantage on initiative rolls. If you are surprised, entering your rage first lets you act normally (the surprise ends).',
+    'hb.brutal-critical': 'Brutal Critical',
+    'hb.brutal-critical.text': 'Added by itself: a critical hit with a melee weapon rolls {n} more weapon damage die (dice).',
+    'hb.relentless-rage': 'Relentless Rage',
+    'hb.relentless-rage.text': 'Added by itself: if you drop to 0 HP while raging and don\'t die outright, a DC 10 CON save leaves you at 1 HP instead. Each further try adds 5 to the DC until a short or long rest.',
+    'hb.mindless-rage': 'Mindless Rage',
+    'hb.mindless-rage.text': 'While raging you can\'t be charmed or frightened; starting a rage ends those effects on you.',
+    'hb.intimidating-presence': 'Intimidating Presence',
+    'hb.intimidating-presence.text': 'Action: a creature within 30 ft makes a WIS save (DC 8 + proficiency + CHA) or is frightened of you until the end of your next turn. Use it again on the frightened creature to extend it. A creature that saves is immune for 24 hours; the fear ends if it gets more than 60 ft away.',
+    'hb.aspect-of-the-beast': 'Aspect of the Beast',
+    'hb.aspect-of-the-beast.text': 'A totem animal\'s gift that lasts beyond the rage. Bear: twice the carrying capacity, advantage on plain STR checks to push, pull, lift or break. Eagle: you see up to a mile clearly, dim light doesn\'t hinder your Perception. Wolf: you track at a fast pace and sneak at a normal pace (the DM narrates).',
+    'hb.spirit-walker': 'Spirit Walker',
+    'hb.spirit-walker.text': 'You can cast Commune with Nature, but only as a ritual: a spirit animal brings you knowledge of the land around you.',
+    'hb.ritual-commune-nature': 'Commune with Nature (ritual)',
+    'hb.ritual-commune-nature.text': 'Ritual, out of combat: learn up to three facts about the land within 3 miles (terrain, water, plants, animals, creatures, influences). The DM answers.',
+    'aspect.bear': 'Bear',
+    'aspect.eagle': 'Eagle',
+    'aspect.wolf': 'Wolf',
+    'aspect.bear.text': 'Bear: twice the carrying capacity; advantage on plain STR checks to push, pull, lift or break things.',
+    'aspect.eagle.text': 'Eagle: see up to 1 mile as if it were 100 ft; dim light doesn\'t give disadvantage on Perception.',
+    'aspect.wolf.text': 'Wolf: track creatures at a fast pace, move stealthily at a normal pace.',
+    'log.feralInstinct': '{name} shakes off the surprise in a rage',
+    'log.mindless': '{name} rages through it: no longer {_cond}',
+    'log.relentless': 'refuses to fall (CON {sv} vs DC {dc}): 1 HP left!',
+    'log.relentlessFail': 'tries to keep standing (CON {sv} vs DC {dc}) and falls',
+    'log.intimidate': 'glares at {name}: WIS {sv} vs DC {dc}, {_res}',
+    'log.intimidateMore': 'keeps {name} frightened',
+    'log.intimidateEnds': '{name} is no longer frightened of {by}',
+    'err.intimidateImmune': '{name} already resisted your presence today',
+    'extra.brutal': 'brutal critical',
+    'why.feral instinct': 'feral instinct',
+    'why.bear aspect': 'bear aspect',
     'totem.bear': 'Bear',
     'totem.eagle': 'Eagle',
     'totem.bear.text': 'Bear: while raging, resistance to every damage type except psychic.',
@@ -162,6 +216,43 @@ export const barbarian: ClassDef = {
     'hb.totem-spirit.text': 'Ein Totemtier lenkt deinen Kampfrausch. Bär: im Kampfrausch Resistenz gegen jeden Schaden außer psychischem. Adler: im Kampfrausch (ohne schwere Rüstung) Spurt als Bonusaktion, Gelegenheitsangriffe gegen dich haben Nachteil. Wolf: im Kampfrausch haben Verbündete Vorteil auf Nahkampfangriffe gegen Feinde neben dir.',
     'hb.eagle-dash': 'Adlerspurt',
     'hb.eagle-dash.text': 'Adlertotem, im Kampfrausch und ohne schwere Rüstung: Spurt als Bonusaktion.',
+    'hb.extra-attack-barbarian': 'Zusätzlicher Angriff',
+    'hb.extra-attack-barbarian.text': 'Wenn du die Aktion Angriff ausführst, greifst du zweimal an: der erste Waffenangriff verbraucht die Aktion, der zweite ist in diesem Zug frei.',
+    'hb.fast-movement': 'Schnelle Bewegung',
+    'hb.fast-movement.text': 'Deine Bewegungsrate steigt um 3 m (10 ft), solange du keine schwere Rüstung trägst.',
+    'hb.feral-instinct': 'Wilder Instinkt',
+    'hb.feral-instinct.text': 'Vorteil auf Initiativewürfe. Bist du überrascht, kannst du normal handeln, wenn du zuerst in Kampfrausch gerätst (die Überraschung endet).',
+    'hb.brutal-critical': 'Brutaler Kritischer Treffer',
+    'hb.brutal-critical.text': 'Von selbst: ein kritischer Treffer mit einer Nahkampfwaffe würfelt {n} Waffenschadenswürfel zusätzlich.',
+    'hb.relentless-rage': 'Unerbittlicher Kampfrausch',
+    'hb.relentless-rage.text': 'Von selbst: sinkst du im Kampfrausch auf 0 TP und stirbst nicht sofort, bleibst du mit einem KO-Rettungswurf SG 10 bei 1 TP. Jeder weitere Versuch erhöht den SG um 5 bis zur nächsten kurzen oder langen Rast.',
+    'hb.mindless-rage': 'Blinder Kampfrausch',
+    'hb.mindless-rage.text': 'Im Kampfrausch kannst du nicht bezaubert oder verängstigt werden; ein neuer Kampfrausch beendet solche Effekte auf dir.',
+    'hb.intimidating-presence': 'Einschüchternde Präsenz',
+    'hb.intimidating-presence.text': 'Aktion: eine Kreatur im Umkreis von 9 m (30 ft) legt einen WE-Rettungswurf ab (SG 8 + Übung + CH) oder ist bis zum Ende deines nächsten Zugs verängstigt. Erneut auf die verängstigte Kreatur benutzen, um es zu verlängern. Wer den Wurf schafft, ist 24 Stunden immun; die Angst endet, wenn sie sich mehr als 18 m (60 ft) entfernt.',
+    'hb.aspect-of-the-beast': 'Aspekt des Tieres',
+    'hb.aspect-of-the-beast.text': 'Die Gabe eines Totemtiers, auch außerhalb des Kampfrauschs. Bär: doppelte Tragkraft, Vorteil auf reine ST-Proben zum Schieben, Ziehen, Heben oder Zerbrechen. Adler: du siehst bis zu 1,5 km weit deutlich, Dämmerlicht behindert deine Wahrnehmung nicht. Wolf: du verfolgst Spuren in schnellem Tempo und schleichst in normalem Tempo (die SL erzählt).',
+    'hb.spirit-walker': 'Geistwanderer',
+    'hb.spirit-walker.text': 'Du kannst Einswerden mit der Natur wirken, aber nur als Ritual: ein Geistertier bringt dir Wissen über das Land um dich.',
+    'hb.ritual-commune-nature': 'Einswerden mit der Natur (Ritual)',
+    'hb.ritual-commune-nature.text': 'Ritual, außerhalb des Kampfs: erfahre bis zu drei Dinge über das Land im Umkreis von 5 km (Gelände, Gewässer, Pflanzen, Tiere, Kreaturen, Einflüsse). Die SL antwortet.',
+    'aspect.bear': 'Bär',
+    'aspect.eagle': 'Adler',
+    'aspect.wolf': 'Wolf',
+    'aspect.bear.text': 'Bär: doppelte Tragkraft; Vorteil auf reine ST-Proben zum Schieben, Ziehen, Heben oder Zerbrechen.',
+    'aspect.eagle.text': 'Adler: sieh bis zu 1,5 km weit wie auf 30 m; Dämmerlicht gibt keinen Nachteil auf Wahrnehmung.',
+    'aspect.wolf.text': 'Wolf: Spuren in schnellem Tempo verfolgen, in normalem Tempo schleichen.',
+    'log.feralInstinct': '{name} schüttelt die Überraschung im Kampfrausch ab',
+    'log.mindless': '{name} rast hindurch: nicht mehr {_cond}',
+    'log.relentless': 'weigert sich zu fallen (KO {sv} gegen SG {dc}): 1 TP übrig!',
+    'log.relentlessFail': 'versucht stehen zu bleiben (KO {sv} gegen SG {dc}) und fällt',
+    'log.intimidate': 'starrt {name} an: WE {sv} gegen SG {dc}, {_res}',
+    'log.intimidateMore': 'hält {name} in Angst',
+    'log.intimidateEnds': '{name} hat keine Angst mehr vor {by}',
+    'err.intimidateImmune': '{name} hat deiner Präsenz heute schon widerstanden',
+    'extra.brutal': 'brutaler Kritischer',
+    'why.feral instinct': 'wilder Instinkt',
+    'why.bear aspect': 'Bärenaspekt',
     'totem.bear': 'Bär',
     'totem.eagle': 'Adler',
     'totem.bear.text': 'Bär: im Kampfrausch Resistenz gegen jede Schadensart außer psychischem Schaden.',
