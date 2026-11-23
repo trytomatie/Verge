@@ -276,7 +276,6 @@ function TopBar({ state }: { state: GameState }) {
   );
 }
 
-function Narrate({ state, selected }: { state: GameState; selected: Id | null }) {
 /** The bottom panel's left half: the Log, or the private chat with the AI DM (a badge counts unread replies). */
 function LogOrChat({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
   const [tab, setTab] = useState<'log' | 'chat'>('log');
@@ -301,6 +300,7 @@ function LogOrChat({ state, open }: { state: GameState; open: (c: CardRef) => vo
   );
 }
 
+function Narrate({ state, selected }: { state: GameState; selected: Id | null }) {
   const [text, setText] = useState('');
   const speaker = charOfToken(state, selected);
   const go = (type: 'narrate' | 'say') => {

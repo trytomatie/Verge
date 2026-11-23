@@ -25,8 +25,8 @@ import { journalTools, questLines } from './journal-mcp.ts';
 import { lobbyTools, type CampaignApi } from './lobby-mcp.ts';
 import { partyTools } from './party-mcp.ts';
 import { sightWarning } from './sight.ts';
-
 import { unanswered } from './chat.ts';
+
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
 type ToolFn = (a: any) => string | Promise<string>;
@@ -116,8 +116,8 @@ function fmtEvent(s: GameState, e: GameEvent): string | null {
 
 // Player actions that already show up as events.
 const ACTION_SEEN = new Set(['move', 'say', 'roll', 'ping', 'narrate', 'aiRequest']); // aiRequest: its log line says it
-
 const DM_SAYS = 'DM tells you (an instruction from the human DM: do it, then answer with reply_dm)';
+
 /** Hub entries -> short lines; walks collapse to the final square per token. */
 function compact(s: GameState, evs: HubEvent[]): string[] {
   const out: string[] = [];
@@ -138,11 +138,11 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
     } else if (h.kind === 'action') {
       const a = (h.action || {}) as Record<string, unknown>;
       if (ACTION_SEEN.has(String(a.type))) continue;
-      const { type, ...rest } = a;
       if (a.type === 'dmChat') {
         out.push(`${DM_SAYS}: "${cut(String(a.text ?? ''), 2000)}"`);
         continue;
       }
+      const { type, ...rest } = a;
       const args = Object.keys(rest).length ? ' ' + cut(JSON.stringify(rest), 160) : '';
       out.push(`${h.who || '?'}: ${type}${args}`);
     } else out.push(cut(`${h.kind}: ${JSON.stringify({ ...h, n: undefined, t: undefined, kind: undefined })}`, 200));
@@ -267,9 +267,9 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     if (s.queue.length) L.push('Queue: ' + s.queue.map(q => `[${q.id}] ${q.kind}${q.from ? ` from ${s.players[q.from]?.name || q.from}` : ''}: ${cut(q.text, 120)}`).join(' | '));
     const asks = (s.requests || []).filter(r => r.status === 'open');
     if (asks.length) L.push('DM requests (make each, then answer): ' + asks.map(r => `[${r.id}] make a ${r.kind}: ${cut(r.text, 300)} -> ${r.kind === 'creature' ? `create_npc request=${r.id}` : r.kind === 'scene' ? `create_scene request=${r.id} (make the map picture yourself)` : r.kind === 'recap' ? `read_log, then journal_entry kind=recap request=${r.id}` : `ai_request_done request=${r.id}`}`).join(' | '));
-    if (s.talk) L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open`);
     const told = unanswered(s);
     if (told.length) L.push(`${DM_SAYS}, unanswered: ` + told.map(c => `"${cut(c.text, 500)}"`).join(' | '));
+    if (s.talk) L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open`);
     L.push(...questLines(s));
     if (s.notes) L.push(`DM notes: ${cut(s.notes, 600)}`);
     const recent = s.log.slice(-8);
@@ -745,8 +745,6 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     },
     { name: 'talk_end', description: 'Close the conversation panel.', shape: {}, fn: () => run('talkEnd') },
     {
-      name: 'act',
-    {
       name: 'reply_dm',
       description: 'Answer the human DM in your private DM chat (players never see it): confirm what you did for their instruction, or ask back when it is unclear. Short, plain words.',
       shape: { text: z.string() },
@@ -755,6 +753,8 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
         return r.startsWith('Refused') ? r : 'Sent to the DM.';
       },
     },
+    {
+      name: 'act',
       description: 'Escape hatch: run any table action by type with its args (see shared/rules-api.ts), e.g. {type:"setConditions", args:{char, conditions}}. Ids, not names.',
       shape: { type: z.string(), args: z.record(z.string(), z.unknown()).optional() },
       fn: a => {
@@ -777,11 +777,11 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
       eventsAt = 0;
     }
     const t0 = Date.now();
-    try {
-      return await def.fn(args || {});
     const listens = def.name === 'wait_for_events';
     if (listens) waiting++;
     touch();
+    try {
+      return await def.fn(args || {});
     } catch (e) {
       console.error(`[mcp] ${def.name} failed:`, e);
       return `Error in ${def.name}: ${(e as Error).message}`;

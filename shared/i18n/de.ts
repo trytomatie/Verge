@@ -12,13 +12,13 @@ export const de: Record<string, string> = {
   ...createDe, // character creation, level-up, races, backgrounds
   ...classTexts.de,
   ...creatureDe, // Kreaturen-Editor
+  ...chatDe, // Chat der SL mit der KI-SL
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
   'app.connecting': 'Verbinde...',
   'app.reconnecting': 'Verbinde neu...',
   'login.name': 'Dein Name',
   'login.password': 'Tisch-Passwort',
-  ...chatDe, // Chat der SL mit der KI-SL
   'login.join': 'An den Tisch',
   'login.failed': 'Anmeldung fehlgeschlagen',
   // lobby, table rules, campaigns (server/lobby.ts, client/src/lobby, dm/TableRules.tsx, dm/Campaigns.tsx)

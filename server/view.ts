@@ -120,8 +120,8 @@ export function viewFor(s: GameState, who: Who): GameState {
     handouts: playerHandouts(s, who), // only the ones shown to this player
     journal: journalFor(s, who), // no hidden quests/entries, DM notes or others' private notes
     requests: undefined, // DM -> AI requests
-    shops: playerShops(s, who.id), // only open ones this player's PC may trade with
-  };
     chat: undefined, // the DM <-> AI DM chat
     aiLink: undefined,
+    shops: playerShops(s, who.id), // only open ones this player's PC may trade with
+  };
 }

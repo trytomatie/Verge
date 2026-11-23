@@ -13,13 +13,13 @@ export const en: Record<string, string> = {
   ...createEn, // character creation, level-up, races, backgrounds
   ...classTexts.en,
   ...creatureEn, // Creature Creator
+  ...chatEn, // the DM's chat with the AI DM
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
   'app.connecting': 'Connecting...',
   'app.reconnecting': 'Reconnecting...',
   'login.name': 'Your name',
   'login.password': 'Table password',
-  ...chatEn, // the DM's chat with the AI DM
   'login.join': 'Join the table',
   'login.failed': 'Login failed',
   // lobby, table rules, campaigns (server/lobby.ts, client/src/lobby, dm/TableRules.tsx, dm/Campaigns.tsx)
