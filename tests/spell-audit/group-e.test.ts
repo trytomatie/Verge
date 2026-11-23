@@ -253,7 +253,7 @@ test("Bigby's Hand: a spell attack for 4d8 force, a bonus action repeat without 
   void exprs;
 });
 
-test("Bigby's Hand: the hand's Clenched Fist is a melee spell attack (no disadvantage from a foe next to the caster)", { todo: "bigby's hand: rolled as a ranged spell attack from the caster (range 120 > 5): a foe adjacent to the wizard gives disadvantage" }, () => {
+test("Bigby's Hand: the hand's Clenched Fist is a melee spell attack (no disadvantage from a foe next to the caster)", () => {
   const { place, cast, q, hp } = setup();
   place(3, 1); // next to Zib
   const k = place(20, 1);
