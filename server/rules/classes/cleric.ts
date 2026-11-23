@@ -1,15 +1,16 @@
 // Cleric behaviour (data: shared/classes/cleric.ts). Hooks: server/rules/classes.ts.
 // Channel Divinity is one pool (CHANNEL_IDS): every option spends it with spendChannel.
-import { CHANNEL_IDS } from '../../../shared/classes/cleric.ts';
+import { CHANNEL_IDS, STRIKES, destroyCr, strikeDice } from '../../../shared/classes/cleric.ts';
 import { FEATURES, alwaysPrepared, type Feature } from '../../../shared/classes/index.ts';
 import { preparedFull } from '../../../shared/classes/common.ts';
 import { pathFeet } from '../../../shared/collision.ts';
 import { hasFeature, turnInfo, used, usesLeft, weaponsOf } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { SKILLS, SPELLS, checkBonus, classSpells, mod, speedOf, spellDice, statsOf, weaponInfo } from '../../../shared/spells.ts';
-import type { Character, GameState, Token } from '../../../shared/types.ts';
+import { crNum, resisted } from '../../../shared/statblock.ts';
+import type { Character, GameState, Id, Token } from '../../../shared/types.ts';
 import { charOfToken, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { offerReaction, spendUse, type AttackInfo, type DamageInfo, type HitInfo, type RollInfo, type UseOpts } from '../classes.ts';
+import { offerReaction, spendUse, type AttackInfo, type AttackedInfo, type CastInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo, type RolledInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
 import { addCond, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, route, saveRoll, settle, stamp, walk, type Hit } from '../core.ts';
 
@@ -44,7 +45,7 @@ export const maxOf = (expr: string) =>
 
 /** Saves for everyone in `list`; a failed save gets `cond` for a minute (counted in resources[counter]). */
 function massSave(ctx: Ctx, c: Character, list: { c: Character }[], cond: string, counter: string, logKey: string) {
-  const dc = statsOf(c).spellDc, out: string[] = [];
+  const dc = statsOf(c).spellDc, out: Character[] = [];
   for (const b of list) {
     const sv = saveRoll(ctx, b.c, 'wis');
     const ok = sv >= dc;
@@ -52,10 +53,58 @@ function massSave(ctx: Ctx, c: Character, list: { c: Character }[], cond: string
     if (ok) continue;
     addCond(b.c, cond);
     (b.c.resources ??= {})[counter] = ROUNDS;
-    out.push(name(b.c));
+    out.push(b.c);
   }
   return out;
 }
+
+/** A creature's challenge rating from its stat block (undefined when it has none). */
+const crOf = (s: GameState, c: Character) => {
+  const cr = c.libraryId ? s.library[c.libraryId]?.cr : undefined;
+  return cr === undefined || cr === '' ? undefined : crNum(cr);
+};
+
+/** Destroy Undead: turned undead of a low enough CR are destroyed instead (no CR known: only turned). */
+function destroyUndead(ctx: Ctx, c: Character, turned: Character[]) {
+  const max = destroyCr(statsOf(c).level), s = ctx.state;
+  const list = max ? turned.filter(x => (crOf(s, x) ?? Infinity) <= max) : [];
+  for (const x of list) {
+    dropConds(x, k => k === 'turned');
+    delete x.resources!._turned;
+    ctx.log('act', msg('log.cleric.destroyed', { name: name(x) }), { who: name(c) });
+  }
+  if (list.length) settle(ctx, `${name(c)}: Destroy Undead`, list.map(x => ({ char: x.id, damage: x.sheet.hp.cur + x.sheet.hp.temp, by: c.id })));
+  return list;
+}
+
+/** Pushes a Large or smaller creature straight away from `from`, up to `ft`, stopping at walls and creatures. */
+function pushAway(ctx: Ctx, from: Token, t: Token, ft: number) {
+  const s = ctx.state;
+  if (t.size > 2) return 0;
+  const dx = Math.sign(t.x - from.x), dy = Math.sign(t.y - from.y);
+  let moved = 0;
+  for (let i = 0; i < Math.round(ft / ftPer(s)) && (dx || dy); i++) {
+    if (!freeAt(s, t.x + dx, t.y + dy, t.size, t.id)) break;
+    walk(ctx, t, t.x + dx, t.y + dy, false);
+    moved += ftPer(s);
+  }
+  return moved;
+}
+
+/** Thunderbolt Strike: `c` dealt lightning damage to `tc`: pushed 10 ft away. */
+function thunderbolt(ctx: Ctx, c: Character, tc: Character) {
+  const me = tokenOfChar(ctx.state, c.id), t = tokenOfChar(ctx.state, tc.id);
+  if (!me || !t || tc.id === c.id || has(tc, 'dead')) return;
+  const ft = pushAway(ctx, me, t, 10);
+  if (ft) ctx.log('act', msg('log.cleric.thunderbolt', { target: name(tc), ft }), { who: name(c) });
+}
+
+const strikeOf = (c: Character) => Object.keys(STRIKES).find(id => hasFeature(c, id));
+const ELEMENTS = ['cold', 'fire', 'lightning'];
+/** Set by `hit` for a Divine Strike of its own damage type, dealt in `attacked` once the hit stands. */
+let strikeDue: { att: Id; dice: number; type: string } | undefined;
+/** Set by `casting`, read by `cast` (same action): Blessed Healer and Thunderbolt Strike. */
+let castDue: { c: Id; others: boolean; hp?: Map<Id, number> } | undefined;
 
 export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[], opts: UseOpts): Result {
   const s = ctx.state, who = name(c), st = statsOf(c);
@@ -65,14 +114,67 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       spendChannel(c);
       ctx.emit({ type: 'anim', token: me.id, anim: 'cast' });
       if (!list.length) ctx.log('act', msg('log.cleric.turnNone'), { who });
-      return { data: { turned: massSave(ctx, c, list, 'turned', '_turned', 'log.cleric.turnSave') } };
+      const failed = massSave(ctx, c, list, 'turned', '_turned', 'log.cleric.turnSave');
+      const gone = destroyUndead(ctx, c, failed);
+      return { data: { turned: failed.filter(x => !gone.includes(x)).map(name), ...(gone.length ? { destroyed: gone.map(name) } : {}) } };
     }
     case 'charm-animals-and-plants': {
       const list = bodies(s).filter(b => b.c.id !== c.id && !isOut(b.c) && isBeastOrPlant(s, b.c) && gap(s, me, b.t) <= 30);
       spendChannel(c);
       ctx.emit({ type: 'anim', token: me.id, anim: 'cast' });
       if (!list.length) ctx.log('act', msg('log.cleric.charmNone'), { who });
-      return { data: { charmed: massSave(ctx, c, list, 'charmed', '_natureCharm', 'log.cleric.charmSave') } };
+      return { data: { charmed: massSave(ctx, c, list, 'charmed', '_natureCharm', 'log.cleric.charmSave').map(name) } };
+    }
+    case 'divine-intervention': {
+      // the roll is the engine's; what the god does is the DM's (shortcut: the 7 days after a success aren't tracked)
+      const roll = rollEv(ctx, who, 'Divine Intervention', '1d100').total;
+      const ok = roll <= st.level;
+      const ask = String(opts.item || '').trim().slice(0, 200);
+      spendUse(c, f);
+      ctx.emit({ type: 'anim', token: me.id, anim: 'cast' });
+      const p = { roll, L: st.level, _res: ok ? 'frag.cleric.answered' : 'frag.cleric.unanswered' };
+      ctx.log('act', ask ? msg('log.cleric.interveneAsk', { ...p, ask }) : msg('log.cleric.intervene', p), { who });
+      return { data: { roll, success: ok, ...(ask ? { ask } : {}) } };
+    }
+    case 'read-thoughts': {
+      const r = liveTarget(ctx, targets);
+      if (isRefusal(r)) return r;
+      if (r.c.id === c.id) return refuse('err.cleric.notSelf');
+      spendChannel(c);
+      ctx.emit({ type: 'anim', token: me.id, anim: 'cast', target: r.t.id });
+      const read = massSave(ctx, c, [r], 'read-thoughts', '_thoughts', 'log.cleric.readSave').length > 0;
+      return { data: { target: name(r.c), read } };
+    }
+    case 'read-thoughts-suggest': {
+      const r = liveTarget(ctx, targets);
+      if (isRefusal(r)) return r;
+      if (!has(r.c, 'read-thoughts')) return refuse('err.cleric.notRead', { name: name(r.c) });
+      // shortcut: Suggestion as "charmed until hurt or a rest", no concentration link; the DM plays the course of action
+      dropConds(r.c, k => k === 'read-thoughts');
+      delete r.c.resources!._thoughts;
+      addCond(r.c, 'charmed');
+      r.c.resources!._suggested = 1;
+      ctx.emit({ type: 'anim', token: me.id, anim: 'cast', target: r.t.id });
+      ctx.log('act', msg('log.cleric.suggest', { target: name(r.c) }), { who });
+      return { data: { target: name(r.c) } };
+    }
+    case 'cloak-of-shadows-trickery':
+      addCond(c, 'invisible');
+      (c.resources ??= {})._shadowCloak = 2; // until the end of your next turn
+      spendChannel(c);
+      ctx.log('act', msg('log.cleric.cloak'), { who });
+      return { data: { done: f.id } };
+    case 'war-gods-blessing': {
+      // a toggle: ready now, the Channel Divinity and the reaction go when an attack needs it (rolled)
+      const r = (c.resources ??= {});
+      if (r._wgb) {
+        delete r._wgb;
+        ctx.log('act', msg('log.cleric.wgbOff'), { who });
+        return { data: { ready: false } };
+      }
+      r._wgb = 1;
+      ctx.log('act', msg('log.cleric.wgbReady'), { who });
+      return { data: { ready: true } };
     }
     case 'preserve-life': {
       // the chosen creatures (else every non-hostile one) within 30 ft; nobody healed above half its maximum
@@ -200,6 +302,7 @@ function storm(ctx: Ctx, c: Character, att: Character, type: 'lightning' | 'thun
   if (me && them) ctx.emit({ type: 'fx', fx: 'witch bolt', from: me.id, to: them.id });
   ctx.log('roll', msg('log.cleric.storm', { target: name(att), sv, dc, _res: res(ok), dmg, type }), { who });
   settle(ctx, `${who}: Wrath of the Storm`, [{ char: att.id, damage: dmg, type, by: c.id }]);
+  if (type === 'lightning' && dmg > 0 && hasFeature(c, 'thunderbolt-strike') && !ctx.state.settings.dmCalcs) thunderbolt(ctx, c, att);
   return { target: name(att), damage: dmg, saved: ok };
 }
 
@@ -214,18 +317,25 @@ export function attack(x: AttackInfo) {
   if (!x.a.spell && hasFeature(x.att, 'war-priest') && turnInfo(s).charId === x.att.id) (x.att.resources ??= {})._attacked = stamp(s);
   const dup = dupOf(s, x.att);
   if (dup && x.dist <= ftPer(s) && gap(s, dup, x.ttok) <= ftPer(s)) x.adv(1, 'duplicity');
+  if (x.att.resources?._shadowCloak) delete x.att.resources._shadowCloak; // attacking ends Cloak of Shadows (the engine drops 'invisible')
   // shortcut: Warding Flare goes off by itself (the roll can't wait for an answer); add an auto/ask setting per player when wanted
   const t = x.tgt, f = FEAT.get('warding-flare')!;
-  if (t.id === x.att.id || x.dist > 30 || !hasFeature(t, f.id) || !canReact(x.ctx, t) || !usesLeft(t, f)) return;
-  spendUse(t, f);
-  const eco = s.combat?.economy[t.id];
+  if (t.id === x.att.id) return;
+  const ready = (c: Character) => hasFeature(c, f.id) && canReact(x.ctx, c) && !!usesLeft(c, f);
+  // the target's own flare, else Improved Flare: a light cleric within 30 ft of the attacker shields the target
+  const by = x.dist <= 30 && ready(t) ? t
+    : bodies(s).find(b => b.c.id !== t.id && b.c.id !== x.att.id && hasFeature(b.c, 'improved-flare') && !hostile(b.c, t) && hostile(b.c, x.att) && gap(s, b.t, x.atok) <= 30 && ready(b.c))?.c;
+  if (!by) return;
+  spendUse(by, f);
+  const eco = s.combat?.economy[by.id];
   if (eco) eco.reaction = false;
   x.adv(-1, 'warding flare');
-  x.ctx.log('act', msg('log.cleric.flare', { target: name(x.att) }), { who: name(t) });
+  x.ctx.log('act', msg('log.cleric.flare', { target: name(x.att) }), { who: name(by) });
 }
 
 /** Wrath of the Storm: hit from within 5 ft -> an online player is asked, anyone else strikes back at once. */
 export function hit(x: HitInfo) {
+  divineStrike(x);
   const t = x.tgt, f = FEAT.get('wrath-of-the-storm')!;
   if (t.id === x.att.id || x.dist > 5 || !hasFeature(t, f.id) || !canReact(x.ctx, t) || !usesLeft(t, f)) return;
   if (asks(x.ctx, t)) return void offerReaction(x.ctx, t, f.id, x.att);
@@ -233,6 +343,50 @@ export function hit(x: HitInfo) {
   const eco = x.ctx.state.combat?.economy[t.id];
   if (eco) eco.reaction = false;
   storm(x.ctx, t, x.att, 'lightning');
+}
+
+/** Divine Strike: once on each of your turns (no limit out of a fight), a weapon hit deals 1d8 (2d8 at 14)
+ *  more. War: in the weapon's type (added to its roll); the others in their own type, dealt in `attacked`. */
+function divineStrike(x: HitInfo) {
+  const att = x.att, s = x.ctx.state, id = x.a.spell ? undefined : strikeOf(att);
+  strikeDue = undefined;
+  if (!id || (s.combat && (turnInfo(s).charId !== att.id || att.resources?._strike === stamp(s)))) return;
+  if (s.combat) (att.resources ??= {})._strike = stamp(s);
+  const n = strikeDice(statsOf(att).level);
+  const kind = STRIKES[id];
+  if (kind === 'weapon') return void x.extra(`+${n}d8`, 'divine strike');
+  // Nature: cold, fire or lightning, whichever hurts the target most
+  const type = kind === 'element' ? ELEMENTS.reduce((a, b) => (resisted(x.tgt.sheet, 10, b) > resisted(x.tgt.sheet, 10, a) ? b : a)) : kind;
+  strikeDue = { att: att.id, dice: x.crit ? 2 * n : n, type };
+}
+
+/** A Divine Strike of its own type lands once its hit stands (shortcut: lost when the hit waits for a Shield answer). */
+export function attacked(x: AttackedInfo) {
+  const due = strikeDue;
+  if (!due || due.att !== x.att.id) return;
+  strikeDue = undefined;
+  if (!x.hit || x.out.held || has(x.tgt, 'dead')) return;
+  const who = name(x.att);
+  const dmg = rollEv(x.ctx, who, 'Divine Strike', `${due.dice}d8`).total;
+  x.ctx.log('roll', msg('log.cleric.strike', { target: name(x.tgt), dmg, type: due.type }), { who });
+  settle(x.ctx, `${who}: Divine Strike`, [{ char: x.tgt.id, damage: dmg, type: due.type, by: x.att.id }]);
+  if (due.type === 'lightning' && hasFeature(x.att, 'thunderbolt-strike') && !x.ctx.state.settings.dmCalcs) thunderbolt(x.ctx, x.att, x.tgt);
+}
+
+/** War God's Blessing: an attack by the war cleric or an ally within 30 ft misses by 10 or less -> +10 (the
+ *  cleric's reaction and a Channel Divinity). Players ready it from the bar first; NPC and AI clerics by themselves. */
+export function rolled(x: RolledInfo) {
+  if (x.nat === 1 || x.nat >= x.critOn || x.total >= x.ac || x.total + 10 < x.ac) return;
+  const s = x.ctx.state, f = FEAT.get('war-gods-blessing')!;
+  const b = bodies(s).find(b => hasFeature(b.c, f.id) && (b.c.resources?._wgb || !asks(x.ctx, b.c)) && !hostile(b.c, x.att) && hostile(b.c, x.tgt)
+    && gap(s, b.t, x.atok) <= 30 && canReact(x.ctx, b.c) && !!usesLeft(b.c, f));
+  if (!b) return;
+  x.total += 10;
+  spendChannel(b.c);
+  delete b.c.resources!._wgb;
+  const eco = s.combat?.economy[b.c.id];
+  if (eco) eco.reaction = false;
+  x.ctx.log('act', msg('log.cleric.wgb', { target: name(x.att) }), { who: name(b.c) });
 }
 
 /** Blessings of Knowledge (expertise) and Acolyte of Nature (proficiency) top a check up to what the pick
@@ -252,10 +406,28 @@ export function roll(x: RollInfo) {
 /** Turned and nature-charmed creatures snap out of it when hurt; Destructive Wrath maxes lightning and thunder. */
 export function damaged(x: DamageInfo) {
   const c = x.c;
-  const n = x.type && /lightning|thunder/.test(x.type) ? wrathMax(x.ctx, c, x.amount, x.type) : x.amount;
+  let n = x.type && /lightning|thunder/.test(x.type) ? wrathMax(x.ctx, c, x.amount, x.type) : x.amount;
+  if (n > 0) n = dampen(x.ctx, c, n, x.type);
   if (n > 0 && has(c, 'turned') && c.resources?._turned) endTurned(x.ctx, c);
   if (n > 0 && has(c, 'charmed') && c.resources?._natureCharm) endCharm(x.ctx, c);
+  if (n > 0 && has(c, 'charmed') && c.resources?._suggested) endSuggestion(x.ctx, c);
   return n;
+}
+
+/** Dampen Elements: a nature cleric within 30 ft (or the creature itself) gives resistance to acid, cold, fire,
+ *  lightning or thunder damage with its reaction. shortcut: used by itself (damage can't wait for an answer),
+ *  not when the creature already resists the type. */
+function dampen(ctx: Ctx, c: Character, n: number, type?: string) {
+  const ty = String(type || '').toLowerCase();
+  if (!/^(acid|cold|fire|lightning|thunder)$/.test(ty) || resisted(c.sheet, 2, ty) < 2) return n;
+  const s = ctx.state, t = tokenOfChar(s, c.id);
+  if (!t) return n;
+  const b = bodies(s).find(b => hasFeature(b.c, 'dampen-elements') && !hostile(b.c, c) && gap(s, b.t, t) <= 30 && canReact(ctx, b.c));
+  if (!b) return n;
+  const eco = s.combat?.economy[b.c.id];
+  if (eco) eco.reaction = false;
+  ctx.log('act', msg('log.cleric.dampen', { name: name(c), type: ty }), { who: name(b.c) });
+  return Math.floor(n / 2);
 }
 
 /** Destructive Wrath: the primed caster's spell (the latest one in the log) at its maximum; half that when a
@@ -286,6 +458,53 @@ function endCharm(ctx: Ctx, c: Character) {
   if (c.resources) delete c.resources._natureCharm;
   ctx.log('act', msg('log.cleric.charmEnds', { name: name(c) }));
 }
+function endSuggestion(ctx: Ctx, c: Character) {
+  dropConds(c, k => k === 'charmed');
+  if (c.resources) delete c.resources._suggested;
+  ctx.log('act', msg('log.cleric.suggestEnds', { name: name(c) }));
+}
+function endRead(ctx: Ctx, c: Character) {
+  dropConds(c, k => k === 'read-thoughts');
+  if (c.resources) delete c.resources._thoughts;
+  ctx.log('act', msg('log.cleric.readEnds', { name: name(c) }));
+}
+function endCloak(ctx: Ctx, c: Character) {
+  if (c.resources) delete c.resources._shadowCloak;
+  if (!has(c, 'invisible')) return;
+  dropConds(c, k => k === 'invisible');
+  ctx.log('act', msg('log.cleric.cloakEnds', { name: name(c) }));
+}
+
+/** Potent Spellcasting: WIS onto cleric cantrip damage (a changed copy of the spell for this cast). Remembers
+ *  what Blessed Healer and Thunderbolt Strike need to know after the cast. */
+export function casting(x: CastingInfo) {
+  const c = x.c, sp = x.sp, s = x.ctx.state;
+  castDue = undefined;
+  const m = mod(c.sheet.abilities.wis);
+  if (sp.lvl === 0 && sp.dmg && m > 0 && (hasFeature(c, 'potent-spellcasting') || hasFeature(c, 'potent-spellcasting-light')) && SPELLS[x.key]?.classes.includes('cleric')) {
+    x.sp = { ...sp, dmg: `${sp.dmg}+${m}`, ...(sp.hurt ? { hurt: `${sp.hurt}+${m}` } : {}) };
+  }
+  const healer = sp.kind === 'heal' && hasFeature(c, 'blessed-healer');
+  const bolt = !!sp.type?.includes('lightning') && hasFeature(c, 'thunderbolt-strike') && !s.settings.dmCalcs;
+  if (!healer && !bolt) return;
+  castDue = {
+    c: c.id,
+    others: healer && x.targets.some(t => t.charId && t.charId !== c.id),
+    ...(bolt ? { hp: new Map(bodies(s).map(b => [b.c.id, b.c.sheet.hp.cur + b.c.sheet.hp.temp])) } : {}),
+  };
+}
+
+/** After a spell: Cloak of Shadows ends; Blessed Healer heals the caster; Thunderbolt Strike pushes the
+ *  creatures its lightning hurt. */
+export function cast(x: CastInfo) {
+  const c = x.c, due = castDue;
+  if (c.resources?._shadowCloak) endCloak(x.ctx, c);
+  if (!due || due.c !== c.id) return;
+  castDue = undefined;
+  if (due.others && x.slot >= 1 && !has(c, 'dead')) heal(x.ctx, c, 2 + x.slot, 'Blessed Healer');
+  if (due.hp) for (const b of bodies(x.ctx.state)) if (b.c.id !== c.id && b.c.sheet.hp.cur + b.c.sheet.hp.temp < (due.hp.get(b.c.id) ?? 0)) thunderbolt(x.ctx, c, b.c);
+}
+
 function endDuplicity(ctx: Ctx, c: Character) {
   const sc = scene(ctx.state);
   if (c.resources) delete c.resources._dup;
@@ -324,6 +543,8 @@ export function turnEnd(ctx: Ctx, c: Character) {
   if (r._turned && --r._turned <= 0) endTurned(ctx, c);
   if (r._natureCharm && --r._natureCharm <= 0) endCharm(ctx, c);
   if (r._dup && --r._dup <= 0) endDuplicity(ctx, c);
+  if (r._thoughts && --r._thoughts <= 0) endRead(ctx, c);
+  if (r._shadowCloak && --r._shadowCloak <= 0) endCloak(ctx, c);
 }
 
 /** Rests end the minute-long effects (shortcut: a fight's end doesn't, the next rest does); a long rest ends the
@@ -333,7 +554,10 @@ export function rest(ctx: Ctx, c: Character, kind: 'short' | 'long') {
   if (has(c, 'turned') && c.resources?._turned) endTurned(ctx, c);
   if (has(c, 'charmed') && c.resources?._natureCharm) endCharm(ctx, c);
   endDuplicity(ctx, c);
-  if (c.resources) for (const k of Object.keys(c.resources)) if (k === '_attacked' || k.startsWith('_dwSlot')) delete c.resources[k];
+  if (has(c, 'read-thoughts') && c.resources?._thoughts) endRead(ctx, c);
+  if (c.resources?._shadowCloak || hasFeature(c, 'cloak-of-shadows-trickery')) endCloak(ctx, c); // a long rest has cleared the counter already
+  if (kind === 'long' && has(c, 'charmed') && c.resources?._suggested) endSuggestion(ctx, c); // Suggestion: 8 hours
+  if (c.resources) for (const k of Object.keys(c.resources)) if (k === '_attacked' || k === '_strike' || k === '_wgb' || k.startsWith('_dwSlot')) delete c.resources[k];
 }
 
 /** What the spell preparation screen offers a cleric: how many to prepare (WIS mod + level, at least 1), the
