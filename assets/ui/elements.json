@@ -1073,6 +1073,54 @@
    "w": 40,
    "h": 39
   },
+  "icon_identify": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_illusory_script": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_inflict_wounds": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_jump": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_longstrider": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_protection_from_evil_and_good": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_purify_food_and_drink": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_ray_of_sickness": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_sanctuary": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_searing_smite": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_silent_image": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_speak_with_animals": {
+   "w": 40,
+   "h": 39
+  },
   "panel_main": {
    "w": 46,
    "h": 39,
