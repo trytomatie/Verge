@@ -1,4 +1,5 @@
 // WebSocket messages between the server and clients. JSON, one object per message.
+import type { Emote } from './audio.ts';
 import type { SfxName } from './sfx.ts';
 import type { GameState, Id } from './types.ts';
 
@@ -21,7 +22,8 @@ export type GameEvent =
   | { type: 'ping'; x: number; y: number; who: string }
   | { type: 'measure'; a: [number, number]; b: [number, number]; ft: number; who: string } // a shared measure (squares; not from/to: those name tokens)
   | { type: 'turn'; token: Id; name: string }
-  | { type: 'sfx'; name: SfxName };
+  | { type: 'sfx'; name: SfxName }
+  | { type: 'emote'; token: Id; emote: Emote };
 
 export type ClientMsg =
   | { t: 'act'; id?: number; a: Action }

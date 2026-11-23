@@ -22,7 +22,7 @@ const write = (k: string, v: number) => {
 let volume = read(VOL, 0.6); // 0 = muted
 
 let ctx: AudioContext | null = null;
-function audio() {
+export function audio() {
   ctx ??= new AudioContext();
   if (ctx.state === 'suspended') void ctx.resume(); // browsers start it suspended until a click
   return ctx;
@@ -30,7 +30,7 @@ function audio() {
 
 /** White noise, 2 s, made once per context. */
 let noiseBuf: AudioBuffer | null = null;
-function noise(a: AudioContext) {
+export function noise(a: AudioContext) {
   if (!noiseBuf || noiseBuf.sampleRate !== a.sampleRate) {
     noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -51,7 +51,7 @@ function env(a: AudioContext, out: AudioNode, at: number, peak: number, att: num
   return g;
 }
 
-function tone(a: AudioContext, out: AudioNode, type: OscillatorType, f: number, at: number, peak: number, att: number, len: number, f2?: number) {
+export function tone(a: AudioContext, out: AudioNode, type: OscillatorType, f: number, at: number, peak: number, att: number, len: number, f2?: number) {
   const o = a.createOscillator();
   o.type = type;
   o.frequency.setValueAtTime(f, at);
@@ -62,7 +62,7 @@ function tone(a: AudioContext, out: AudioNode, type: OscillatorType, f: number, 
   return o;
 }
 
-function noiseHit(a: AudioContext, out: AudioNode, at: number, peak: number, len: number, filter: BiquadFilterType, f: number, f2?: number) {
+export function noiseHit(a: AudioContext, out: AudioNode, at: number, peak: number, len: number, filter: BiquadFilterType, f: number, f2?: number) {
   const n = noise(a), bq = a.createBiquadFilter();
   bq.type = filter;
   bq.frequency.setValueAtTime(f, at);

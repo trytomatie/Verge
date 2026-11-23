@@ -19,7 +19,9 @@ interface Bolt { from: P; to: P; t0: number; dur: number; c: number; c2: number;
 interface Beam { from: P; to: P; t0: number; dur: number; c: number; c2: number; w: number; jag: number; grow: number; seed: number }
 interface Float { wx: number; wy: number; t0: number; dur: number; txt: Text; follow?: () => P | null; spin?: { ms: number; final: string; sides: number } }
 interface Ping { x: number; y: number; t0: number; color: number; g: Graphics; label: Text | null }
-interface Bubble { t0: number; ms: number; c: Container; txt: Text; lines: string[]; shown: number; head: () => P | null }
+interface Bubble { t0: number; ms: number; c: Container; txt: Text; lines: string[]; shown: number; head: () => P | null; onLetter?: (ch: string) => void }
+interface EmoteIcon { t0: number; c: Graphics; head: () => P | null }
+const EMOTE_MS = 2600;
 
 const TYPE_MS = 38; // ms per letter while a bubble types itself in
 const FONT = '"Trebuchet MS", system-ui, sans-serif';
@@ -36,6 +38,7 @@ export class Effects {
   private floats: Float[] = [];
   private pings: Ping[] = [];
   private bubbles = new Map<string, Bubble>();
+  private emotes = new Map<string, EmoteIcon>();
   private banner: { t0: number; ms: number; c: Container } | null = null;
   private flashT: { t0: number; txt: Text } | null = null;
 
@@ -260,8 +263,18 @@ export class Effects {
     this.pings.push({ x, y, t0: now, color, g, label });
   }
 
-  /** Speech bubble over a token: sized for the whole line up front, pops in, then types itself in. */
-  say(id: string, text: string, ms: number, now: number, head: () => P | null) {
+  /** An emote icon (a 12 x 12 pixel grid, client/src/audio/emotes.ts) bobbing over a token's head. */
+  emote(id: string, grid: string[], palette: Record<string, number>, now: number, head: () => P | null) {
+    this.emotes.get(id)?.c.destroy();
+    const px = 3, g = new Graphics();
+    grid.forEach((row, y) => [...row].forEach((ch, x) => palette[ch] !== undefined && g.rect((x - 6) * px, (y - 12) * px, px, px).fill(palette[ch])));
+    this.screen.addChild(g);
+    this.emotes.set(id, { t0: now, c: g, head });
+  }
+
+  /** Speech bubble over a token: sized for the whole line up front, pops in, then types itself in
+   *  (`onLetter` hears each letter as it appears: the speech blips). */
+  say(id: string, text: string, ms: number, now: number, head: () => P | null, onLetter?: (ch: string) => void) {
     this.bubbles.get(id)?.c.destroy({ children: true });
     const fs = 13, lh = Math.round(fs * 1.3), maxW = 190, padX = 9, padY = 6, r = 7, tail = 9, bw = 2.5;
     const style = new TextStyle({ fontFamily: FONT, fontWeight: '700', fontSize: fs, lineHeight: lh, fill: 0x231c2b, wordWrap: true, wordWrapWidth: maxW });
@@ -284,7 +297,7 @@ export class Effects {
     c.addChild(shadow, box, txt);
     c.visible = false;
     this.screen.addChild(c);
-    this.bubbles.set(id, { t0: now, ms: Math.max(ms, text.length * TYPE_MS + 1500), c, txt, lines, shown: -1, head });
+    this.bubbles.set(id, { t0: now, ms: Math.max(ms, text.length * TYPE_MS + 1500), c, txt, lines, shown: -1, head, onLetter });
   }
 
   /** Narration banner at the top of the map. */
@@ -425,8 +438,22 @@ export class Effects {
           left -= l.length + 1;
         }
         b.txt.text = out.join('\n');
+        if (b.onLetter && typed > 0 && left <= 0) b.onLetter(b.txt.text.at(-1) || '');
         if (left > 0) b.shown = 1e9; // all typed: stop updating
       }
+    }
+    // emote icons: pop in, bob over the head, fade
+    for (const [id, m] of this.emotes) {
+      const t = now - m.t0, head = m.head();
+      if (t >= EMOTE_MS || !head) {
+        m.c.destroy();
+        this.emotes.delete(id);
+        continue;
+      }
+      const s = toScreen(head.x, head.y);
+      m.c.position.set(Math.round(s.x), Math.round(s.y - 6 - Math.abs(Math.sin(t / 180)) * 6));
+      m.c.scale.set(t < 150 ? 0.5 + t / 300 : 1);
+      m.c.alpha = t > EMOTE_MS - 400 ? (EMOTE_MS - t) / 400 : 1;
     }
     // narration banner
     if (this.banner) {

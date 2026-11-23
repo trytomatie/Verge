@@ -1,0 +1,83 @@
+// Table audio shared by the server and the clients: emotes, character voices (speech blips) and the
+// music / ambience the DM plays for everyone. The clients synthesize all of it (client/src/audio/);
+// uploaded tracks are the only files.
+import type { Character, GameState } from './types.ts';
+
+/** Emotes a token can do (action `emote`): a sprite animation where the sheet has one, else an icon. */
+export const EMOTES = ['wave', 'cheer', 'laugh', 'bow', 'shrug', 'angry', 'cry', 'think', 'heart', 'sleep', 'point', 'dance'] as const;
+export type Emote = (typeof EMOTES)[number];
+
+/** Procedural loops the clients synthesize: `proc:<id>` as a music or ambience src. */
+export const PROCS = ['tavern', 'dungeon', 'forest', 'battle', 'rain', 'fire', 'night'] as const;
+export type Proc = (typeof PROCS)[number];
+/** Which loops the DM tools offer as music and which as ambience layers (any proc works as either). */
+export const MUSIC_MOODS: Proc[] = ['tavern', 'dungeon', 'battle', 'forest'];
+export const AMBIENCES: Proc[] = ['rain', 'fire', 'night', 'forest', 'dungeon'];
+export const MAX_AMBIENCE = 4;
+
+/** One playing loop: `proc:<id>` or an uploaded file under /c/audio/. */
+export interface Track {
+  src: string;
+  volume: number; // 0..1
+  loop: boolean;
+}
+export interface AudioState {
+  music?: Track;
+  ambience: Track[];
+}
+
+/** A src the clients can play: a known proc or an uploaded file's url; null otherwise. */
+export function normSrc(src: unknown): string | null {
+  const s = String(src ?? '').trim();
+  if (/^proc:/.test(s)) return (PROCS as readonly string[]).includes(s.slice(5)) ? s : null;
+  return /^\/c\/audio\/[a-z0-9-]{1,60}\.(mp3|ogg|wav)$/.test(s) ? s : null;
+}
+
+/* ------------------------------------------------------------------- voices */
+
+export const WAVES = ['square', 'triangle', 'sawtooth', 'noise'] as const;
+export type Wave = (typeof WAVES)[number];
+/** A character's speech blip: pitch in Hz, waveform, speed (1 = normal, 2 = blips twice as often). */
+export interface Voice {
+  pitch: number;
+  wave: Wave;
+  rate: number;
+}
+export const VOICE_LIMITS = { pitch: [60, 1400], rate: [0.5, 2] } as const;
+/** The narrator: low, soft, unhurried. */
+export const NARRATOR: Voice = { pitch: 150, wave: 'triangle', rate: 0.8 };
+
+const clamp = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, v));
+
+/** A voice from untrusted input, or null when it isn't one. */
+export function normVoice(v: unknown): Voice | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const pitch = Number(o.pitch), rate = Number(o.rate ?? 1);
+  if (!Number.isFinite(pitch) || !Number.isFinite(rate) || !(WAVES as readonly string[]).includes(String(o.wave))) return null;
+  return { pitch: Math.round(clamp(pitch, VOICE_LIMITS.pitch)), wave: o.wave as Wave, rate: Math.round(clamp(rate, VOICE_LIMITS.rate) * 100) / 100 };
+}
+
+const SIZE_PITCH: Record<string, number> = { tiny: 900, small: 560, medium: 300, large: 170, huge: 110, gargantuan: 75 };
+const SMALL_RACE = /halfling|gnome|goblin|kobold|pixie|sprite|fairy/i;
+
+/** The voice a character gets until someone sets one: pitch from its size (small creatures higher, big ones
+ *  lower) moved up to half an octave either way by a hash of its name; waveform and speed from the name and
+ *  its creature type (undead hiss, constructs buzz, beasts are soft). The same name always sounds the same. */
+export function defaultVoice(name: string, size?: string, type?: string): Voice {
+  let h = 2166136261;
+  for (const ch of String(name).toLowerCase()) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const sz = size && SIZE_PITCH[size] ? size : SMALL_RACE.test(type || '') ? 'small' : 'medium';
+  const pitch = SIZE_PITCH[sz] * 2 ** (((h % 13) - 6) / 12);
+  const ty = String(type || '').toLowerCase();
+  const wave: Wave = /undead|elemental|ooze/.test(ty) ? 'noise' : /construct|fiend/.test(ty) ? 'sawtooth' : /beast|fey|plant/.test(ty) ? 'triangle' : (['square', 'triangle', 'square', 'sawtooth'] as const)[(h >>> 4) % 4];
+  const rate = 0.8 + ((h >>> 8) % 5) * 0.1;
+  return normVoice({ pitch, wave, rate })!;
+}
+
+/** The voice a character speaks with: its own, else the default from its name, its template's size and
+ *  type (or its race). Players get NPC voices filled in by the server (they have no library). */
+export function voiceOf(s: Pick<GameState, 'library'>, c: Pick<Character, 'sheet' | 'libraryId'>): Voice {
+  const tpl = c.libraryId ? s.library[c.libraryId] : undefined;
+  return c.sheet.voice || defaultVoice(c.sheet.name, tpl?.size, tpl?.type || c.sheet.race);
+}

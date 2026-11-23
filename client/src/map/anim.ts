@@ -7,7 +7,7 @@ export type Cell = [number, number]; // top-left of a frame in the atlas, in px
 export type Anims = Record<string, Cell[]>;
 export interface SpriteInfo { id: string; name: string; kind: 'player' | 'npc' | 'fx'; w: number; h: number; anims: Anims }
 
-export const EMOTES = ['wave', 'laugh', 'angry', 'cheer', 'beer'];
+export const EMOTES = ['wave', 'laugh', 'angry', 'cheer', 'beer', 'bow', 'shrug', 'cry', 'think', 'heart', 'sleep', 'point', 'dance', 'emote']; // sheet anims that loop for 3 s
 
 /** Event anim names -> kit names: atk, cast, hurt, death or an emote. */
 export function normAnim(a: string): string {

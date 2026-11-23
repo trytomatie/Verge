@@ -1,6 +1,7 @@
 // The game state. The server owns it; clients get a filtered copy (see server/view.ts).
 // Positions are in grid squares (integers); the map image lines up through Scene.grid.
 import type { ClassId } from './classes/types.ts';
+import type { AudioState, Voice } from './audio.ts';
 
 export type Id = string;
 export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
@@ -32,6 +33,7 @@ export interface Sheet {
   role?: string; // one line: "the city's worst pickpocket"
   portrait?: string; // asset url
   sprite?: string; // sprite id (assets/sprites/index.json)
+  voice?: Voice; // speech blips (shared/audio.ts); unset = defaultVoice from name and size
   abilities: Record<Ability, number>;
   ac: number;
   speed: number;
@@ -286,6 +288,7 @@ export interface GameState {
   notes?: string; // campaign notes, DM-only
   requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
   handouts?: Handout[]; // players get the ones shown to them (view.ts)
+  audio?: AudioState; // the music and ambience every client plays (server/audio.ts)
   logN: number;
 }
 
