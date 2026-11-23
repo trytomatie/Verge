@@ -23,7 +23,6 @@
   --ui: url('/assets/ui/1x/');
   color-scheme: dark;
 }
-:root.plain-font { --font: system-ui, sans-serif; --font-head: system-ui, sans-serif; --font-label: system-ui, sans-serif; }
 
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
@@ -148,14 +147,14 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 }
 .statusbar b { font-weight: normal; color: var(--ink); }
 .statusbar .cond { width: auto; height: auto; image-rendering: pixelated; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .8)); } /* condition icons at 1:1 */
-.actionbar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); gap: 10px; max-width: calc(100vw - 16px); align-items: center; padding: 6px 8px; }
+.actionbar { --s: 2px; /* the bar's kit frames at an integer 2x so slots and edges read; icons stay 1:1 */ position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); gap: 10px; max-width: calc(100vw - 16px); align-items: center; padding: 6px 8px; }
 /* the BG3 portrait: square pixel frame, HP bar and numbers under it; a click opens the sheet */
 .barpor { background: none; border: 0; padding: 4px 2px; gap: 6px; align-items: center; cursor: pointer; flex: none; color: var(--ink); }
 .barpor:hover .por::after { filter: drop-shadow(0 0 4px rgba(242, 192, 88, .7)); }
 .barpor .hpn { font-size: 14px; line-height: 1; margin-top: -2px; }
 /* the bar's page tabs (small pixel buttons); the economy tabs carry their gem, lit or spent */
 .bartab {
-  display: inline-flex; align-items: center; gap: 4px; padding: 0 3px; min-height: calc(20 * var(--s)); font-size: 14px; color: var(--ink-dim); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 2px; min-height: 0; font-size: 14px; color: var(--ink-dim); cursor: pointer;
   border-style: solid; border-width: calc(6 * var(--s)) calc(7 * var(--s));
   border-image: url('/assets/ui/1x/button.png') 6 7 fill / calc(6 * var(--s)) calc(7 * var(--s)) stretch;
   image-rendering: pixelated; background: none;
@@ -164,17 +163,17 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 .bartab.on { border-image-source: url('/assets/ui/1x/button_gold.png'); color: #fff3d0; text-shadow: 0 1px 0 #3a2508; }
 .optbtn { position: absolute; top: 8px; right: 8px; z-index: 6; }
 /* a fixed grid of 10 columns (3 rows; it only grows when a character has more than 30 entries) */
-.icongrid { display: grid; grid-template-columns: repeat(10, 48px); grid-auto-rows: 48px; gap: calc(2 * var(--s)); max-width: 100%; overflow-x: auto; }
+.icongrid { display: grid; grid-template-columns: repeat(10, 56px); grid-auto-rows: 56px; gap: calc(2 * var(--s)); max-width: 100%; overflow-x: auto; }
 .islot.empty, .islot.empty:hover { cursor: default; opacity: .55; border-image-source: url('/assets/ui/1x/slot.png'); filter: none; }
 .islot[draggable='true']:active { cursor: grabbing; }
 .islot {
-  position: relative; width: 48px; height: 48px; padding: 0; cursor: pointer; display: grid; place-items: center;
+  position: relative; width: 56px; height: 56px; padding: 0; cursor: pointer; display: grid; place-items: center;
   border-style: solid; border-width: calc(4 * var(--s));
   border-image: url('/assets/ui/1x/slot.png') 4 fill / calc(4 * var(--s)) stretch;
   image-rendering: pixelated; background: none;
 }
-.islot img { width: calc(12 * var(--s)); height: calc(12 * var(--s)); image-rendering: pixelated; pointer-events: none; }
-.islot img.big { width: 40px; height: 40px; } /* our 40 px icons at 1:1 fill the inside exactly (48 - 2 x 4) */
+.islot img { width: auto; height: auto; max-width: 40px; max-height: 40px; object-fit: contain; image-rendering: pixelated; pointer-events: none; } /* every icon whole, at 1:1, centred */
+/* the slot: 40 px inside for the icons + the 2x frame (2 x 8 px) = 56 */
 .gem { width: calc(10 * var(--s)); height: auto; image-rendering: pixelated; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .25)); }
 .islot:hover { border-image-source: url('/assets/ui/1x/slot_hover.png'); filter: drop-shadow(0 0 4px rgba(242, 192, 88, .7)); z-index: 1; }
 .islot.on { border-image-source: url('/assets/ui/1x/slot_selected.png'); filter: drop-shadow(0 0 6px rgba(242, 192, 88, .9)); z-index: 1; }
@@ -197,8 +196,8 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 .tip .tip-foot { gap: 2px; margin-top: 2px; padding-top: 4px; border-top: var(--s) solid var(--gold-dim); color: var(--ink); }
 .tip .sym { width: auto; height: auto; max-height: 40px; image-rendering: pixelated; } /* symbols at 1:1 */
 .tip .tip-foot .sym[src*='pip_'] { width: calc(20 * var(--s)); } /* gems at 2x */
-.tip .tip-icon { position: absolute; top: -22px; right: -18px; width: 48px; height: 48px; image-rendering: pixelated; filter: drop-shadow(0 0 6px rgba(242, 192, 88, .85)); } /* borrowed 24 px icons at 2x */
-.tip .tip-icon.big { width: 40px; height: 40px; } /* our 40 px icons at 1:1 */
+.tip .tip-icon { position: absolute; top: -22px; right: -18px; width: auto; height: auto; image-rendering: pixelated; filter: drop-shadow(0 0 6px rgba(242, 192, 88, .85)); } /* borrowed 24 px icons at 2x */
+.tip .tip-icon:not(.big) { transform: scale(2); transform-origin: top right; } /* borrowed ~24 px icons at 2x; ours at 1:1 */
 .logtab { position: absolute; right: 0; top: 34%; display: flex; align-items: flex-start; z-index: 4; }
 .logtab-handle {
   writing-mode: vertical-rl; padding: 6px 2px; color: var(--gold);

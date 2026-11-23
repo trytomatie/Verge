@@ -379,6 +379,7 @@ export const en: Record<string, string> = {
   'pl.roll': "Roll",
   'dm.adv': "Adv",
   'dm.dis': "Dis",
+  'set.font': 'Font',
   'hb.help': 'Help',
   'hb.help.text': 'An ally gets advantage on their next attack (an enemy within 5 ft of you)',
   'hb.shove': 'Shove',

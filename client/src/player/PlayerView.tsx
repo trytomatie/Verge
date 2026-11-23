@@ -11,6 +11,7 @@ import { t, tm } from '../../../shared/i18n/index.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
 import type { Aim, AimResult } from '../map/api.ts';
+import { FontPicker } from '../fonts.tsx';
 import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { iconFor } from '../icons.ts';
@@ -108,6 +109,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
         <div className="win col" style={{ position: 'absolute', right: 8, top: 52, width: 240, zIndex: 7, gap: 8 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">{t('pl.options')}</span><button className="icon-btn" onClick={() => setOptsOpen(false)}>{t('pl.closeEsc')}</button></div>
           <LangPicker />
+          <FontPicker />
           <button className="btn" onClick={() => (setOptsOpen(false), send({ type: 'release' }))}>{t('pl.switch')}</button>
         </div>
       )}
@@ -207,8 +209,8 @@ function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInventory }:
     <div className="win row actionbar">
       {tip && <Tooltip e={tip} />}
       <button className="col barpor" onClick={onSheet} title={t('pl.sheetTip')} aria-label={`${s.name} · ${t('pl.sheetTip')}`}>
-        <Portrait c={mine} size={64} />
-        <HpBar c={mine} width={64} />
+        <Portrait c={mine} size={72} /* + the 2x frame inset (4 px a side) = 80 = the 20 px frame at 4x */ />
+        <HpBar c={mine} width={72} />
         <span className="hpn">{s.hp.cur}/{s.hp.max}</span>
       </button>
       <SpellSlots c={mine} />

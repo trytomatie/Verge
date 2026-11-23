@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { t } from '../../../shared/i18n/index.ts';
 import type { GameState, Id, LogEntry, QueueItem } from '../../../shared/types.ts';
+import { FontPicker } from '../fonts.tsx';
 import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { charOfToken, CharCard, condName, currentTokenId, Dice, HpBar, LangPicker, LogList, logText, Portrait, Section, send, Toasts, tokensOf } from '../ui.tsx';
@@ -343,14 +344,13 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
 function SettingsPanel({ state }: { state: GameState }) {
   const st = state.settings;
   const set = (patch: Partial<GameState['settings']>) => send({ type: 'settings', patch });
-  const [plain, setPlain] = useState(() => document.documentElement.classList.contains('plain-font'));
   return (
     <div className="col">
       <LangPicker />
       <label className="row">{t('set.gambits')} <input className="field" type="number" min={0} max={9} style={{ width: 56 }} value={st.creativeCharges} onChange={e => set({ creativeCharges: Number(e.target.value) })} /></label>
       <label className="row"><input type="checkbox" checked={st.dmCalcs} onChange={e => set({ dmCalcs: e.target.checked })} /> {t('set.dmCalcs')}</label>
       <label className="row">{t('set.anim')} <input className="field" type="number" min={0} max={300} step={10} style={{ width: 64 }} value={st.animMs} onChange={e => set({ animMs: Number(e.target.value) })} /></label>
-      <label className="row"><input type="checkbox" checked={plain} onChange={e => (document.documentElement.classList.toggle('plain-font', e.target.checked), setPlain(e.target.checked))} /> {t('set.plainFont')}</label>
+      <FontPicker />
     </div>
   );
 }

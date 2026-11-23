@@ -46,7 +46,7 @@ test('i18n: every key used in client/, server/ and shared/ exists in en.ts', () 
   assert.deepEqual(unknown, []);
   // keys built at run time
   const built = [
-    ...COMMON.flatMap(a => [`hb.${a.id}`, `hb.${a.id}.text`, `log.${a.id}`].filter(k => k !== 'log.hide' && k !== 'log.help' && k !== 'log.shove')),
+    ...COMMON.flatMap(a => [`hb.${a.id}`, `hb.${a.id}.text`, `log.${a.id}`].filter(k => k !== 'log.hide' && k !== 'log.help' && k !== 'log.shove' && k !== 'log.talk')),
     ...FEATURES.map(f => `hb.${f.id}`),
     ...Object.keys(SKILLS).map(k => `skill.${k}`),
     ...ABILITIES.map(a => `ab.${a}`),

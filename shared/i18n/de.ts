@@ -379,6 +379,7 @@ export const de: Record<string, string> = {
   'pl.roll': "Würfeln",
   'dm.adv': "Vorteil",
   'dm.dis': "Nachteil",
+  'set.font': 'Schrift',
   'hb.help': 'Helfen',
   'hb.help.text': 'Ein Verbündeter hat Vorteil auf seinen nächsten Angriff (ein Feind höchstens 5 ft von dir entfernt)',
   'hb.shove': 'Stoßen',
