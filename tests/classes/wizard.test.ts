@@ -30,7 +30,7 @@ test('wizard data: every feature named and described in both languages, costs, u
   }
   assert.equal(W.subclasses.length, 8);
   for (const s of W.subclasses) {
-    assert.deepEqual(s.features.map(f => f.level), [2, 2], s.id);
+    assert.deepEqual(s.features.map(f => f.level).slice(0, 4), [2, 2, 6, 10], s.id); // Savant, the level-2 feature, 6, 10
     assert.ok(s.features[0].id.endsWith('-savant') && !s.features[0].cost, `${s.id}: Savant is sheet only`);
   }
   const by = (id: string) => all.find(f => f.id === id)!;

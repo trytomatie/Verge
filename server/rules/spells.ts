@@ -16,7 +16,7 @@ import { giveAway } from '../sight.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import {
   addCond, applyHit, attackRoll, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, inArea, isOut, name, rollEv,
-  saveRoll, settle, signed, spellHooks, type Hit,
+  rollMods, saveRoll, settle, signed, spellHooks, type Hit,
 } from './core.ts';
 
 type Refusal = string;
@@ -159,6 +159,7 @@ spellHooks.damaged = (ctx, c, n) => {
   const e = concOf(c);
   if (!e || n <= 0) return;
   if (isOut(c) || INCAP.some(x => has(c, x))) return endConcentration(ctx, c, true);
+  if (classHooks.keepFocus(ctx, c, e.spell)) return; // Focused Conjuration
   const dc = Math.max(10, Math.floor(n / 2));
   const sv = saveRoll(ctx, c, 'con');
   ctx.log('roll', msg('log.concSave', { _sp: spKey(e.spell), sv, dc, _res: sv >= dc ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
@@ -676,7 +677,9 @@ function dispel(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, sl
       if (!e.targets.includes(tc.id) && !(x.id === tc.id && e.self?.length)) continue;
       if (e.slot > slot) {
         const dc = 10 + e.slot;
-        const total = rollEv(ctx, name(c), `Dispel ${title(e.spell)} (DC ${dc})`, `1d20${signed(statsOf(c).castMod)}`).total;
+        // a spellcasting ability check: class roll hooks apply (Improved Abjuration, Jack of All Trades)
+        const m = rollMods(ctx, c, 'check', statsOf(c).castAb || 'int');
+        const total = rollEv(ctx, name(c), `Dispel ${title(e.spell)} (DC ${dc})`, `1d20${signed(statsOf(c).castMod)}${m.bonus}`, { adv: m.adv }).total;
         if (total < dc) {
           ctx.log('roll', msg('log.dispelFail', { _sp: spKey(e.spell), total, dc }), { who: name(c) });
           continue;

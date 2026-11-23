@@ -1,25 +1,123 @@
 // Wizard behaviour (data: shared/classes/wizard.ts). Hooks: server/rules/classes.ts.
-// shortcut: no line-of-sight or "can hear you" checks (Portent, Hypnotic Gaze treat every creature on the map as
-// seen), and the gaze only ends by distance at the wizard's turn end; add them with vision on the map.
+// shortcut: no line-of-sight or "can hear you" checks (Portent, Hypnotic Gaze, Instinctive Charm treat every
+// creature on the map as seen), and the gaze only ends by distance at the wizard's turn end; add them with
+// vision on the map.
+// Reactions to a hit (Projected Ward, Illusory Self, Instinctive Charm) work like the fighter's Parry: NPCs and
+// AI-played wizards decide at once; an online player is asked after the hit landed, and a yes gives it back.
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
-import { portentDice, recoveryBudget, wardMax } from '../../../shared/classes/wizard.ts';
-import { hasFeature, used, usesLeft } from '../../../shared/hotbar.ts';
+import { SHAPES, STONE, THIRD_EYE, portentDice, recoveryBudget, wardMax } from '../../../shared/classes/wizard.ts';
+import { hasFeature, slotFor, used, usesLeft } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
-import { SPELLS, statsOf } from '../../../shared/spells.ts';
+import { SPELLS, spellCount, statsOf, type SpellDef } from '../../../shared/spells.ts';
 import type { Character, Id, Token } from '../../../shared/types.ts';
-import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { offerReaction, spendUse, type AttackInfo, type CastInfo, type DamageInfo, type RollInfo, type SpareInfo } from '../classes.ts';
+import { darkvisionOf } from '../../../shared/vision.ts';
+import { charOfToken, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
+import { offerReaction, spendUse, type AttackedInfo, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type RollInfo, type SpareInfo } from '../classes.ts';
 import { isRefusal, target } from '../combat.ts';
-import { addCond, dropConds, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, spellHooks, stamp } from '../core.ts';
+import { addCond, attackRoll, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, spellHooks, stamp, type AttackSpec, type Hit } from '../core.ts';
 import { castSpell } from '../spells.ts';
+import { revert, shapeInto } from './druid.ts';
 
 const res = (c: Character) => (c.resources ??= {});
 const feature = (id: string) => FEATURES.find(f => f.id === id)!;
 const online = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious'];
+const canReact = (ctx: Ctx, c: Character) => !isOut(c) && !INCAP.some(x => has(c, x)) && !c.ask && ctx.state.combat?.economy[c.id]?.reaction !== false;
+const spendReaction = (ctx: Ctx, c: Character) => {
+  const eco = ctx.state.combat?.economy[c.id];
+  if (eco) eco.reaction = false;
+};
+/** A hit that waits for the player's answer: its damage, this turn only. */
+const stash = (ctx: Ctx, c: Character, id: string, n: number, on: Id) => {
+  Object.assign(res(c), { [`_${id}`]: n, [`_${id}At`]: stamp(ctx.state) });
+  dropConds(c, x => x.startsWith(`${id}:`));
+  c.conditions.push(`${id}:${on}`);
+};
+/** Takes the waiting hit's damage back out (undefined: nothing waits from / for this creature this turn). */
+const unstash = (ctx: Ctx, c: Character, id: string, on: Id | undefined) => {
+  const n = c.resources?.[`_${id}`] || 0, ok = c.resources?.[`_${id}At`] === stamp(ctx.state) && c.conditions.includes(`${id}:${on}`);
+  delete res(c)[`_${id}`];
+  delete res(c)[`_${id}At`];
+  dropConds(c, x => x.startsWith(`${id}:`));
+  return ok ? n : undefined;
+};
+const charOf = (ctx: Ctx, t?: Token) => (t ? charOfToken(ctx.state, t.id) : undefined);
+const EYE_LINE = 'Darkvision 60 ft (The Third Eye)';
+const STONE_LINE = "Darkvision 60 ft (Transmuter's Stone)";
 
 export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[], opts: { at?: [number, number]; dir?: string; item?: string }): Result {
-  const who = name(c);
+  const who = name(c), s = ctx.state;
   switch (f.id) {
+    case 'projected-ward': {
+      const tc = charOf(ctx, targets[0]);
+      const n = unstash(ctx, c, 'pward', tc?.id);
+      if (!tc || !n) return refuse('err.wiz.noTrigger');
+      const took = soak(ctx, c, tc, n);
+      if (!took) return refuse('err.wiz.noWard');
+      heal(ctx, tc, took, 'Projected Ward'); // the player was asked after the hit landed: the ward's part comes back
+      return { data: { absorbed: took } };
+    }
+    case 'illusory-self': {
+      const n = unstash(ctx, c, 'illusory', charOf(ctx, targets[0])?.id);
+      if (n === undefined) return refuse('err.wiz.noTrigger');
+      spendUse(c, f);
+      ctx.log('act', msg('log.wiz.illusorySelf', { name: who }));
+      if (n) heal(ctx, c, n, 'Illusory Self');
+      return { data: { missed: true } };
+    }
+    case 'instinctive-charm': {
+      const att = charOf(ctx, targets[0]);
+      const n = unstash(ctx, c, 'icharm', att?.id), spec = SPECS.get(c.id);
+      SPECS.delete(c.id);
+      if (!att || n === undefined) return refuse('err.wiz.noTrigger');
+      return { data: { diverted: divert(ctx, c, att, spec, undefined, n) } };
+    }
+    case 'benign-transposition':
+      return transpose(ctx, c, me, f, opts.at);
+    case 'third-eye': {
+      const opt = opts.item || 'darkvision';
+      if (!THIRD_EYE.includes(opt)) return refuse('err.wiz.badPick', { list: THIRD_EYE.join(', ') });
+      closeEye(c);
+      c.conditions.push(`third-eye:${opt}`);
+      if (opt === 'darkvision' && darkvisionOf(s, c) < 60) c.sheet.features.push(EYE_LINE);
+      spendUse(c, f);
+      ctx.log('act', msg('log.wiz.eye', { _eye: `wiz.eye.${opt}` }), { who });
+      return { data: { sight: opt } };
+    }
+    case 'malleable-illusions': {
+      const item = String(opts.item || '').trim().slice(0, 80) || 'the illusion changes';
+      ctx.log('act', msg('log.wiz.malleable', { item }), { who });
+      return { data: { item } };
+    }
+    case 'transmuters-stone': {
+      if (s.combat) return refuse('err.wiz.notInFight');
+      const opt = opts.item || 'con';
+      if (!STONE.includes(opt)) return refuse('err.wiz.badPick', { list: STONE.join(', ') });
+      const r = targets.length ? target(ctx, targets) : { t: me, c };
+      if (isRefusal(r)) return r;
+      if (r.c.id !== c.id && (hostile(c, r.c) || gap(s, me, r.t) > ftPer(s))) return refuse('err.pickTarget');
+      dropStone(ctx, c);
+      c.conditions.push(`stone:${r.c.id}:${opt}`);
+      if (opt === 'speed') r.c.sheet.speed += 10;
+      if (opt === 'darkvision' && darkvisionOf(s, r.c) < 60) r.c.sheet.features.push(STONE_LINE);
+      ctx.log('act', msg('log.wiz.stone', { target: name(r.c), _stone: `wiz.stone.${opt}` }), { who });
+      return { data: { holder: name(r.c), benefit: opt } };
+    }
+    case 'shapechanger': {
+      if (c.form) return refuse('err.wiz.shaped', { name: who });
+      const said = String(opts.item || '').toLowerCase().trim();
+      const b = said ? SHAPES().find(x => x.id === said.replace(/[\s_]+/g, '-') || x.name.toLowerCase() === said) : SHAPES().reduce((a, x) => (x.cr > a.cr || (x.cr === a.cr && x.hp > a.hp) ? x : a));
+      if (!b) return refuse('err.wiz.badPick', { list: SHAPES().map(x => x.id).join(', ') });
+      shapeInto(c, me, b);
+      res(c)._shape = 1;
+      spendUse(c, f);
+      ctx.log('act', msg('log.wiz.shape', { _beast: `beast.${b.id}` }), { who });
+      return { data: { form: b.id } };
+    }
+    case 'end-shapechange':
+      if (!c.form || !c.resources?._shape) return refuse('err.wiz.notShaped');
+      unshape(ctx, c);
+      return { data: { done: f.id } };
     case 'arcane-recovery': {
       if (!c.resources?._arRest) return refuse('err.wiz.noShortRest');
       const picks = opts.item ? String(opts.item).split(/[^0-9]+/).filter(Boolean).map(Number) : autoPicks(c);
@@ -123,14 +221,22 @@ function portent(ctx: Ctx, roller: Character) {
   }
 }
 
-/** Portent on attack rolls. */
+/** Portent on attack rolls; The Third Eye sees invisible creatures within 10 ft. */
 export function attack(x: AttackInfo) {
   portent(x.ctx, x.att);
+  const sees = (c: Character) => c.conditions.includes('third-eye:see-invisibility') && x.dist <= 10;
+  if (has(x.tgt, 'invisible') && sees(x.att)) x.adv(1, 'seesInvisible');
+  if (has(x.att, 'invisible') && sees(x.tgt)) x.adv(-1, 'seesInvisible');
 }
 
-/** Portent on saves and checks (initiative too). */
+/** Portent on saves and checks (initiative too); Transmuter's Stone (CON saves); Improved Abjuration (the
+ *  ability check of the abjuration spell being cast: Dispel Magic). */
 export function roll(x: RollInfo) {
-  portent(x.ctx, x.c);
+  const { ctx, c } = x;
+  portent(ctx, c);
+  if (x.kind === 'save' && x.ability === 'con' && !c.sheet.saveProf?.includes('con') && holdsStone(ctx, c, 'con')) x.bonus += `+${statsOf(c).prof}`;
+  const now = CASTING.get(ctx);
+  if (x.kind === 'check' && now?.id === c.id && SPELLS[now.key]?.school === 'abj' && hasFeature(c, 'improved-abjuration')) x.bonus += `+${statsOf(c).prof}`;
 }
 
 /* ------------------------------------------------------- Hypnotic Gaze */
@@ -180,14 +286,168 @@ function endGaze(ctx: Ctx, w: Character, id: Id, immune = true) {
   ctx.log('act', msg('log.wiz.gazeEnds', { target: name(t) }));
 }
 
+/* ------------------------------------------------- levels 6 and 10 */
+
+/** Projected Ward / Arcane Ward: the ward of `w` takes up to `n` damage meant for `tc`; returns what it took. */
+function soak(ctx: Ctx, w: Character, tc: Character, n: number) {
+  const f = feature('arcane-ward'), left = usesLeft(w, f), took = Math.min(left, n);
+  if (took <= 0) return 0;
+  spendUse(w, f, took);
+  ctx.log('act', msg('log.wiz.pward', { target: name(tc), n: took, cur: left - took, max: wardMax(statsOf(w).level, w) }), { who: name(w) });
+  return took;
+}
+
+/** Instinctive Charm: the attack spec waiting for an online player's answer (by wizard id). */
+const SPECS = new Map<Id, AttackSpec>();
+
+/** The creature an attack can be diverted to: the closest one to the attacker in its reach (not the wizard
+ *  or the attacker). shortcut: a ranged attack reaches 60 ft or as far as it went, weapon ranges aren't here. */
+function divertTo(ctx: Ctx, w: Character, att: Character, a: AttackSpec | undefined) {
+  const s = ctx.state, atok = tokenOfChar(s, att.id), wtok = tokenOfChar(s, w.id);
+  if (!atok || !wtok) return;
+  const reach = Math.max(a?.melee ? ftPer(s) : 60, gap(s, atok, wtok));
+  return bodies(s)
+    .filter(b => b.c.id !== w.id && b.c.id !== att.id && !has(b.c, 'dead') && gap(s, atok, b.t) <= reach)
+    .sort((x, y) => gap(s, atok, x.t) - gap(s, atok, y.t))[0];
+}
+
+/** Instinctive Charm: the attacker saves (WIS); a failure sends the attack at the closest other creature.
+ *  `out` is the hit still to be applied (decided at once), `back` the damage to give back (asked later). */
+function divert(ctx: Ctx, w: Character, att: Character, a: AttackSpec | undefined, out?: Hit, back = 0) {
+  const dc = statsOf(w).spellDc, sv = saveRoll(ctx, att, 'wis', ['charmed']);
+  if (sv >= dc) {
+    res(w)[`charm:${att.id}`] = 1; // immune until the wizard's long rest
+    ctx.log('roll', msg('log.wiz.charmSave', { target: name(att), sv, dc }), { who: name(w) });
+    return false;
+  }
+  const other = divertTo(ctx, w, att, a), atok = tokenOfChar(ctx.state, att.id);
+  if (out) Object.assign(out, { miss: true, damage: 0, cond: undefined, crit: undefined });
+  else if (back) heal(ctx, w, back, 'Instinctive Charm');
+  ctx.log('roll', msg('log.wiz.charmFail', { target: name(att), sv, dc, other: other ? name(other.c) : '-' }), { who: name(w) });
+  if (!other || !atok || !a || isOut(att)) return true;
+  const h = attackRoll(ctx, att, atok, other.c, other.t, a);
+  settle(ctx, `${name(att)}: ${a.name} -> ${name(other.c)}`, [h]);
+  return true;
+}
+
+/** Benign Transposition: teleport up to 30 ft, or swap with a willing Small or Medium ally on that square. */
+function transpose(ctx: Ctx, c: Character, me: Token, f: Feature, at?: [number, number]): Result {
+  const s = ctx.state;
+  if (!Array.isArray(at) || at.length !== 2) return refuse('err.pickSquare');
+  const x = Math.round(Number(at[0])), y = Math.round(Number(at[1]));
+  const d = Math.max(Math.abs(x - me.x), Math.abs(y - me.y)) * ftPer(s);
+  if (d > 30) return refuse('err.tooFarFor', { d, what: f.name, ft: 30 });
+  const there = bodies(s).find(b => b.t.id !== me.id && !has(b.c, 'dead') && x >= b.t.x && x < b.t.x + b.t.size && y >= b.t.y && y < b.t.y + b.t.size);
+  ctx.emit({ type: 'fx', fx: 'misty step', from: me.id, at: [x, y] });
+  if (there) {
+    if (hostile(c, there.c) || there.c.side !== c.side || there.t.size > 1 || me.size > 1) return refuse('err.wiz.swap');
+    const [ox, oy] = [me.x, me.y];
+    Object.assign(me, { x: there.t.x, y: there.t.y });
+    Object.assign(there.t, { x: ox, y: oy });
+    ctx.log('act', msg('log.wiz.transposeSwap', { target: name(there.c) }), { who: name(c) });
+  } else {
+    if (!freeAt(s, x, y, me.size, me.id)) return refuse('err.squareTaken');
+    Object.assign(me, { x, y }); // a teleport: no walk, no movement used
+    ctx.log('act', msg('log.wiz.transpose'), { who: name(c) });
+  }
+  spendUse(c, f);
+  return { data: { at: [me.x, me.y] } };
+}
+
+/** The Third Eye closes (a rest, or a new sight). */
+function closeEye(c: Character) {
+  dropConds(c, x => x.startsWith('third-eye:'));
+  c.sheet.features = c.sheet.features.filter(x => x !== EYE_LINE);
+}
+
+/** A stone held by `c` with this benefit (from any transmuter). */
+const holdsStone = (ctx: Ctx, c: Character, opt: string) => Object.values(ctx.state.characters).some(w => w.conditions.includes(`stone:${c.id}:${opt}`));
+
+/** The wizard's old Transmuter's Stone stops working (a new one is made). */
+function dropStone(ctx: Ctx, w: Character) {
+  for (const cond of w.conditions.filter(x => x.startsWith('stone:'))) {
+    const [, id, opt] = cond.split(':'), h = ctx.state.characters[id];
+    if (h && opt === 'speed') h.sheet.speed -= 10;
+    if (h && opt === 'darkvision') h.sheet.features = h.sheet.features.filter(x => x !== STONE_LINE);
+  }
+  dropConds(w, x => x.startsWith('stone:'));
+}
+
+/** Shapechanger ends: back to the wizard's own body and hit points. */
+function unshape(ctx: Ctx, c: Character) {
+  delete res(c)._shape;
+  if (!c.form) return;
+  revert(ctx, c);
+  ctx.log('act', msg('log.wiz.shapeEnd'), { who: name(c) });
+}
+
+/** Spell slots spent so far (slot1..slot9), to tell a cast with a slot from a ritual. */
+const spent = (c: Character) => Array.from({ length: 9 }, (_, i) => used(c, `slot${i + 1}`));
+/** The cast running now (per action): who, which spell, the slots before it. */
+const CASTING = new WeakMap<Ctx, { id: Id; key: string; before: number[] }>();
+
+/** Before a cast: Potent Cantrip (half on a save), Empowered Evocation (+INT to one damage roll), Split
+ *  Enchantment (a second target); the slots are noted for Expert Divination. */
+export function casting(x: CastingInfo) {
+  const { c, sp } = x;
+  CASTING.set(x.ctx, { id: c.id, key: x.key, before: spent(c) });
+  if (!sp || statsOf(c).cls !== 'wizard') return;
+  const slot = x.slot ?? (sp.lvl ? slotFor(c, sp.lvl) || sp.lvl : 0), n = spellCount(sp, slot, statsOf(c).castLevel);
+  let copy: SpellDef | undefined;
+  const edit = () => (copy ??= { ...x.sp });
+  if (!sp.lvl && sp.save && sp.dmg && !sp.half && hasFeature(c, 'potent-cantrip')) edit().half = true;
+  if (sp.school === 'evo' && sp.dmg && ['atk', 'save', 'area'].includes(sp.kind) && !sp.mod && n === 1 && hasFeature(c, 'empowered-evocation')) edit().mod = true;
+  const two = x.targets.length === 2 && x.targets[0].id !== x.targets[1].id;
+  if (sp.school === 'enc' && sp.lvl >= 1 && ['save', 'buff'].includes(sp.kind) && n === 1 && two && hasFeature(c, 'split-enchantment')) Object.assign(edit(), { count: 2, up: sp.up && { ...sp.up, count: 0 } });
+  if (copy) x.sp = copy;
+}
+
+/** Focused Conjuration: damage doesn't break concentration on a conjuration spell. */
+export function keepFocus(ctx: Ctx, c: Character, key: string) {
+  if (SPELLS[key]?.school !== 'con' || !hasFeature(c, 'focused-conjuration')) return false;
+  ctx.log('act', msg('log.wiz.focus', { name: name(c), _sp: `sp.${key}` }));
+  return true;
+}
+
+/** A hit on the wizard: Illusory Self makes it miss; Instinctive Charm sends it at someone else. */
+export function attacked(x: AttackedInfo) {
+  const { ctx, att, tgt, out } = x;
+  if (out.miss || out.held || att.id === tgt.id || isOut(tgt) || !canReact(ctx, tgt)) return;
+  const self = feature('illusory-self');
+  if (hasFeature(tgt, self.id) && usesLeft(tgt, self) > 0) {
+    if (online(ctx, tgt)) {
+      stash(ctx, tgt, 'illusory', out.damage, att.id);
+      return void offerReaction(ctx, tgt, self.id, att);
+    }
+    spendUse(tgt, self);
+    spendReaction(ctx, tgt);
+    Object.assign(out, { miss: true, damage: 0, cond: undefined, crit: undefined });
+    ctx.log('act', msg('log.wiz.illusorySelf', { name: name(tgt) }));
+    return;
+  }
+  if (!hasFeature(tgt, 'instinctive-charm') || tgt.resources?.[`charm:${att.id}`] || x.dist > 30 || !divertTo(ctx, tgt, att, x.a)) return;
+  if (online(ctx, tgt)) {
+    stash(ctx, tgt, 'icharm', out.damage, att.id);
+    SPECS.set(tgt.id, { ...x.a });
+    return void offerReaction(ctx, tgt, 'instinctive-charm', att);
+  }
+  spendReaction(ctx, tgt);
+  divert(ctx, tgt, att, { ...x.a }, out);
+}
+
 /* ------------------------------------------------- damage, casts, turns */
 
-/** Arcane Ward takes the damage first; damage breaks a Hypnotic Gaze on the creature. */
+/** Resistances (Inured to Undeath, Transmuter's Stone); Arcane Ward takes the damage first, a nearby
+ *  abjurer's Projected Ward for an ally; damage breaks a Hypnotic Gaze on the creature. */
 export function damaged(x: DamageInfo) {
   const { ctx, c } = x;
   let n = x.amount;
+  const type = (x.type || '').toLowerCase();
+  if (n > 0 && type.includes('necrotic') && hasFeature(c, 'inured-to-undeath')) n = Math.floor(n / 2);
+  if (n > 0 && STONE.slice(3).some(t => type.includes(t) && holdsStone(ctx, c, t))) n = Math.floor(n / 2);
   if (n > 0) for (const w of Object.values(ctx.state.characters)) if (gazeOf(w) === c.id) endGaze(ctx, w, c.id);
-  if (n > 0 && c.resources?._ward && hasFeature(c, 'arcane-ward')) {
+  if (n > 0 && c.sheet.hp.cur > 0) n -= projectWard(ctx, c, n);
+  if (n > 0 && c.resources?._arcaneWard && hasFeature(c, 'arcane-ward')) {
     const f = feature('arcane-ward'), max = wardMax(statsOf(c).level, c), left = usesLeft(c, f);
     const took = Math.min(left, n);
     if (took > 0) {
@@ -199,17 +459,55 @@ export function damaged(x: DamageInfo) {
   return n;
 }
 
-const SOULLESS = /undead|construct|zombie|skeleton|ghoul|ghast|ghost|wight|wraith|vampire|lich|mummy|spect|golem|animated|homunculus/i;
+/** Projected Ward: an abjurer within 30 ft lets the ward take damage meant for an ally (its reaction).
+ *  Returns what the ward took now (an online player is asked instead: 0 now, given back on a yes). */
+function projectWard(ctx: Ctx, c: Character, n: number) {
+  const s = ctx.state, me = tokenOfChar(s, c.id);
+  if (!me) return 0;
+  for (const w of Object.values(s.characters)) {
+    if (w.id === c.id || hostile(w, c) || !w.resources?._arcaneWard || !hasFeature(w, 'projected-ward') || !canReact(ctx, w)) continue;
+    const wt = tokenOfChar(s, w.id);
+    if (!wt || gap(s, wt, me) > 30 || usesLeft(w, feature('arcane-ward')) <= 0) continue;
+    if (online(ctx, w)) {
+      stash(ctx, w, 'pward', n, c.id);
+      offerReaction(ctx, w, 'projected-ward', c);
+      return 0;
+    }
+    spendReaction(ctx, w);
+    return soak(ctx, w, c, n);
+  }
+  return 0;
+}
 
-/** Arcane Ward comes up with (and is fed by) abjuration spells; Grim Harvest heals on a kill. */
+const SOULLESS =/undead|construct|zombie|skeleton|ghoul|ghast|ghost|wight|wraith|vampire|lich|mummy|spect|golem|animated|homunculus/i;
+
+/** Arcane Ward comes up with (and is fed by) abjuration spells; Grim Harvest heals on a kill; conjuration
+ *  spells bring Benign Transposition back; Expert Divination returns a lower slot; Undead Thralls. */
 export function cast(x: CastInfo) {
   const { ctx, c, key, slot } = x;
   const sp = SPELLS[key], who = name(c);
+  const was = CASTING.get(ctx);
+  CASTING.delete(ctx);
   if (!sp || slot < 1) return;
+  const bt = feature('benign-transposition');
+  if (sp.school === 'con' && used(c, bt.id) && hasFeature(c, bt.id)) {
+    res(c)[bt.id] = 0;
+    ctx.log('act', msg('log.wiz.transposeBack', { name: who }));
+  }
+  if (sp.school === 'div' && was?.id === c.id && hasFeature(c, 'expert-divination')) {
+    const now = spent(c), lvl = now.findIndex((n, i) => n > was.before[i]) + 1; // the slot this cast spent (0: none, a ritual)
+    for (let l = Math.min(lvl - 1, 5); lvl >= 2 && l >= 1; l--) {
+      if (!used(c, `slot${l}`)) continue;
+      res(c)[`slot${l}`] = used(c, `slot${l}`) - 1;
+      ctx.log('act', msg('log.wiz.expertDiv', { n: l }), { who });
+      break;
+    }
+  }
+  if (key === 'animate dead' && hasFeature(c, 'undead-thralls')) ctx.log('act', msg('log.wiz.thralls', { hp: statsOf(c).level, prof: statsOf(c).prof }), { who });
   if (sp.school === 'abj' && hasFeature(c, 'arcane-ward')) {
     const f = feature('arcane-ward'), L = statsOf(c).level;
-    if (!c.resources?._ward) {
-      res(c)._ward = 1;
+    if (!c.resources?._arcaneWard) {
+      res(c)._arcaneWard = 1;
       res(c)[f.id] = 0;
       ctx.log('act', msg('log.wiz.wardUp', { n: wardMax(L, c) }), { who });
     } else {
@@ -276,6 +574,8 @@ function vanish(ctx: Ctx, c: Character) {
 
 export function rest(ctx: Ctx, c: Character, kind: 'short' | 'long') {
   vanish(ctx, c);
+  closeEye(c);
+  if (c.resources?._shape) unshape(ctx, c); // Polymorph lasts an hour at most (a long rest: the druid module reverts any form)
   const gazing = gazeOf(c);
   if (gazing) endGaze(ctx, c, gazing, kind === 'short');
   if (kind === 'long') {

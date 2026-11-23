@@ -164,6 +164,7 @@ export interface ClassModule {
   casting?(x: CastingInfo): string | void;
   entry?(ctx: Ctx, c: Character, e: HotbarEntry, a: { meta?: unknown }): void; // a bar entry about to be used: change it for this use (Quickened: cost, Distant: range)
   attacks?(c: Character): number; // weapon attacks per Attack action (Extra Attack: 2; the engine takes the highest, default 1)
+  keepFocus?(ctx: Ctx, c: Character, key: string): boolean; // damage would ask for a concentration save on spell `key`: true keeps it without one (Focused Conjuration)
 }
 
 export const MODULES: Record<ClassId, ClassModule> = { barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock, wizard };
@@ -191,6 +192,8 @@ export const hooks = {
   entry: (ctx: Ctx, c: Character, e: HotbarEntry, a: { meta?: unknown }) => all().forEach(m => m.entry?.(ctx, c, e, a)),
   /** Weapon attacks per Attack action (combat.ts use: the first spends the action, the rest go free). */
   attacks: (c: Character) => Math.max(1, ...all().map(m => m.attacks?.(c) ?? 1)),
+  /** Concentration survives damage without a save (spells.ts, before the CON save). */
+  keepFocus: (ctx: Ctx, c: Character, key: string) => all().some(m => m.keepFocus?.(ctx, c, key)),
   /** Creature id -> unharmed, for the creatures spared from this spell's saves. */
   spare: (x: Omit<SpareInfo, 'spare'>) => {
     const out = new Map<Id, boolean>();
