@@ -1169,6 +1169,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_beast_sense": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_blindness_deafness": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_blur": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_branding_smite": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_calm_emotions": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_cloud_of_daggers": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_continual_flame": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_cordon_of_arrows": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_crown_of_madness": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_darkness": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_darkvision": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_detect_thoughts": {
+   "w": 40,
+   "h": 39
+  },
   "panel_main": {
    "w": 46,
    "h": 39,
