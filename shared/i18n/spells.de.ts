@@ -322,6 +322,7 @@ const SPELLS: [string, string, string][] = [
 
 const CONDS: [string, string, string][] = [
   ['blade ward', 'gebannt', 'Klingenbann: halber Schaden durch Waffentreffer.'],
+  ['halfspeed', 'halbe Bewegung', 'In den Geisterwächtern: Bewegungsrate halbiert.'],
   ['guidance', 'geführt', 'Göttliche Führung: +1W4 auf einen Attributswurf.'],
   ['resistance', 'resistent', 'Resistenz: +1W4 auf einen Rettungswurf.'],
   ['commanded', 'befehligt', 'Muss im nächsten Zug einem Befehl aus einem Wort folgen.'],
@@ -383,6 +384,14 @@ const MESSAGES: Record<string, string> = {
   'log.spOn': 'wirkt {_sp}{_up} auf {targets}',
   'log.spSelf': 'wirkt {_sp}{_up} auf sich selbst',
   'log.spNobody': 'wirkt {_sp}{_up}: niemand im Bereich',
+  'log.escapeOk': 'befreit sich aus {_sp} ({total} gegen SG {dc})',
+  'log.escapeFail': 'kommt nicht frei aus {_sp} ({total} gegen SG {dc})',
+  'err.nothingToEscape': 'Nichts hält dich, aus dem du dich befreien kannst',
+  'hb.escape': 'Befreien',
+  'hb.escape.text': 'Nutze deine Aktion, um dich aus dem Zauber zu befreien, der dich festhält: ein Stärkewurf gegen seinen SG.',
+  'log.zoneUp': 'wirkt {_sp}{_up}: der Bereich bleibt',
+  'log.zoneMoved': 'bewegt {_sp}',
+  'log.zoneLose': '{name} verliert die Aktion an {_sp}',
   'log.spDarts': 'wirkt {_sp}{_up}: {hits} {type}',
   'log.spPool': 'wirkt {_sp}{_up}, {_cond}: {names}',
   'log.spPoolNone': 'wirkt {_sp}{_up}: niemand ist betroffen',

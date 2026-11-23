@@ -178,7 +178,7 @@ test('bonus-action spell rule: after a leveled action spell no bonus-action spel
 
 const NARRATED = ['alter self', 'animal messenger', 'arcane lock', 'augury', 'beast sense', 'continual flame', 'cordon of arrows', 'darkness', 'darkvision',
   'detect thoughts', 'find steed', 'find traps', 'gentle repose', 'knock', 'locate animals or plants', 'locate object', 'magic mouth', "nystul's magic aura",
-  'pass without trace', 'rope trick', 'see invisibility', 'silence', 'spider climb', 'spike growth', 'zone of truth'];
+  'pass without trace', 'rope trick', 'see invisibility', 'silence', 'spider climb', 'zone of truth'];
 
 for (const k of NARRATED) {
   test(`${k}: narrated: casts out of a fight, spends a 2nd-level slot, logs its text${SPELLS[k].conc ? ', concentration' : ''}`, () => {
@@ -210,7 +210,17 @@ test('long cast times (Augury, Magic Mouth, Find Steed, Prayer of Healing) are r
   for (const k of ['augury', 'magic mouth', 'find steed', 'prayer of healing']) assert.equal(cast(k, { targets: ['tw'] }).errorKey, 'err.castTimeFight', k);
 });
 
-test.todo('spike growth: narrated only; no 2d4 piercing per 5 ft moved, no difficult terrain (spells.ts header even lists it as a zone)');
+test('spike growth: a 20 ft zone, 2d4 piercing for every 5 ft a creature moves inside it, concentration', () => {
+  const { cast, place, q, hp, conds, table, fight } = setup(W5(['Spike Growth']));
+  const k = place(11, 4);
+  assert.equal(cast('spike growth', { at: [6, 4] }).ok, true);
+  assert.ok(conds('zib').includes('concentrating'));
+  assert.equal(hp(k.char), 20); // nothing on the cast
+  fight(5, 1, 15); // the kobold first
+  q.push(1, 1, 1, 1, 1, 1); // 15 ft inside (10,4 9,4 8,4): 6d4 = 6
+  table.act(DM, { type: 'move', token: k.token, x: 8, y: 4 });
+  assert.equal(hp(k.char), 14);
+});
 test.todo('darkness: narrated only; the vision system (shared/vision.ts) gets no magical darkness area');
 test.todo('darkvision: narrated only; the target gets no 60 ft darkvision although vision.ts supports darkvision');
 test.todo('knock: narrated only; a locked door (doors.ts) stays locked');
@@ -649,14 +659,34 @@ test('shatter: a point beyond 60 ft is refused', () => {
   assert.equal(cast('shatter', { at: [16, 1] }).errorKey, 'err.tooFarFor');
 });
 
-test('web: DEX save or restrained (advantage against it, speed 0), concentration, repeat STR save', () => {
-  const { cast, place, q, conds, ch } = setup(W5(['Web']));
+test('web: DEX save or restrained (advantage against it, speed 0), concentration; escaping takes the action (STR check)', () => {
+  const { cast, place, q, conds, ch, table, fight, entry } = setup(W5(['Web']));
   const k = place(5, 4);
   q.push(2);
   cast('web', { at: [5, 4] });
   assert.ok(conds(k.char).includes('restrained') && conds('zib').includes('concentrating'));
   assert.equal(speedOf(ch(k.char)), 0);
-  assert.equal(ch('zib').effects?.[0].save?.ab, 'str');
+  assert.equal(ch('zib').effects?.[0].save, undefined); // no free end-of-turn save
+  assert.ok(hotbarOf(table.state, k.char).entries.some(e => e.id === 'act:escape'));
+  fight(5, 1, 15); // the kobold first
+  q.push(2);
+  table.act(DM, { type: 'use', char: k.char, action: 'act:escape' }); // STR -1 + 2: fails
+  assert.ok(conds(k.char).includes('restrained'));
+  assert.equal(table.state.combat!.economy[k.char].action, false);
+  table.act(DM, { type: 'restoreEconomy', char: k.char, what: 'action' });
+  q.push(20);
+  table.act(DM, { type: 'use', char: k.char, action: 'act:escape' });
+  assert.ok(!conds(k.char).includes('restrained'));
+  assert.ok(entry('web'));
+});
+test('web: a creature entering it saves (DEX) or is caught', () => {
+  const { cast, place, q, conds, table, fight } = setup(W5(['Web']));
+  const k = place(10, 4);
+  cast('web', { at: [5, 4] });
+  fight(5, 1, 15);
+  q.push(1);
+  table.act(DM, { type: 'move', token: k.token, x: 7, y: 4 });
+  assert.ok(conds(k.char).includes('restrained'));
 });
 test('web: a 20 ft cube covers 4x4 squares (the aimed one and one more right and down)', () => {
   const { cast, place, q, conds } = setup(W5(['Web']));
@@ -665,69 +695,81 @@ test('web: a 20 ft cube covers 4x4 squares (the aimed one and one more right and
   cast('web', { at: [5, 4] });
   assert.ok(!conds(w.char).includes('restrained') && conds(e.char).includes('restrained')); // 4..7 x 3..6, as the client's template
 });
-test.todo('web: escaping is an end-of-turn STR save, PHB: an action and a STR check; no difficult terrain');
 
-test('cloud of daggers: 5 ft cube, 4d4 slashing to the creature in it (6d4 at 3rd), concentration', () => {
-  const { cast, place, q, hp, conds, rolls } = setup(W5(['Cloud of Daggers']));
+test('cloud of daggers: 5 ft cube, nothing on the cast; 4d4 slashing (6d4 at 3rd) on entering it, concentration', () => {
+  const { cast, place, q, hp, conds, rolls, table, fight } = setup(W5(['Cloud of Daggers']));
   const k = place(5, 1), next = place(6, 1);
-  q.push(1, 2, 3, 4);
   cast('cloud of daggers', { at: [5, 1] });
-  assert.deepEqual([hp(k.char), hp(next.char)], [10, 20]);
+  assert.deepEqual([hp(k.char), hp(next.char)], [20, 20]);
   assert.ok(conds('zib').includes('concentrating'));
-  cast('cloud of daggers', { at: [5, 1], slot: 3 });
-  assert.equal(rolls(/Cloud Of Daggers damage|Cloud of Daggers damage/i)[1].expr, '6d4');
+  cast('cloud of daggers', { at: [4, 1], slot: 3 });
+  fight(5, 1, 15, 1); // the kobold first
+  q.push(1, 2, 3, 4, 1, 1);
+  table.act(DM, { type: 'move', token: k.token, x: 4, y: 1 });
+  assert.equal(rolls(/Cloud Of Daggers damage|Cloud of Daggers damage/i)[0].expr, '6d4');
+  assert.equal(hp(k.char), 8); // 6d4 = 12
 });
-test('cloud of daggers: a creature starting its turn in it (records the gap: no damage)', () => {
+test('cloud of daggers: a creature starting its turn in it takes 4d4, once a turn', () => {
   const { cast, place, q, hp, fight, next } = setup(W5(['Cloud of Daggers']));
   const k = place(5, 1);
   fight(5, 15, 1);
-  q.push(1, 1, 1, 1);
   cast('cloud of daggers', { at: [5, 1] });
-  assert.equal(hp(k.char), 16);
+  assert.equal(hp(k.char), 20);
   next();
+  q.push(1, 1, 1, 1);
   next(); // the kobold starts its turn inside
-  assert.equal(hp(k.char), 16); // PHB: 4d4 again
+  assert.equal(hp(k.char), 16);
 });
-test.todo('cloud of daggers: damage only on the cast (PHB: when a creature enters it for the first time on a turn or starts its turn there, not on the cast); the cube cannot be moved');
 
-test('moonbeam: 5 ft radius, CON save, 2d10 radiant, half on a save; an action moves it without a slot', () => {
+test('moonbeam: 5 ft radius, nothing on the cast; an action moves it (no slot) and those it lands on save (CON, 2d10 radiant, half)', () => {
   const { cast, place, q, hp, entry, ch } = setup({ cls: 'Druid 5', level: 5, spells: ['Moonbeam'] });
-  const a = place(5, 4), b = place(6, 4), out = place(7, 5);
-  q.push(5, 5, 2, 20); // 10; a fails, b saves
+  const a = place(5, 4), b = place(6, 4), out = place(8, 5);
   cast('moonbeam', { at: [5, 4] });
-  assert.deepEqual([hp(a.char), hp(b.char), hp(out.char)], [10, 15, 20]);
+  assert.deepEqual([hp(a.char), hp(b.char), hp(out.char)], [20, 20, 20]);
   assert.equal(entry('moonbeam').cost, 'action');
   q.push(1, 1, 2);
-  cast('moonbeam', { at: [7, 5] });
+  cast('moonbeam', { at: [8, 5] });
   assert.equal(hp(out.char), 18);
   assert.equal(ch('zib').resources?.slot2, 1);
 });
-test('moonbeam: a creature starting its turn in the beam (records the gap: no damage)', () => {
+test('moonbeam: a creature starting its turn in the beam saves (CON) for 2d10 radiant', () => {
   const { cast, place, q, hp, fight, next } = setup({ cls: 'Druid 5', level: 5, spells: ['Moonbeam'] });
   const k = place(5, 4);
   fight(5, 15, 1);
-  q.push(1, 1, 2);
   cast('moonbeam', { at: [5, 4] });
+  assert.equal(hp(k.char), 20);
+  next();
+  q.push(1, 1, 2);
+  next();
   assert.equal(hp(k.char), 18);
-  next();
-  next();
-  assert.equal(hp(k.char), 18); // PHB: a CON save for 2d10 at its turn start
 });
-test.todo('moonbeam: no save at the start of a creature\'s turn in the beam or on entering it; damage comes on the cast instead (PHB: not on the cast)');
 
-test('flaming sphere: DEX save, 2d6 fire, half on a save; a bonus action rams again without a slot', () => {
+test('flaming sphere: nothing on the cast; a bonus action rams it into a creature (DEX save, 2d6 fire, half) without a slot', () => {
   const { cast, place, q, hp, entry, ch } = setup(W5(['Flaming Sphere']));
-  const k = place(5, 1);
-  q.push(3, 3, 2); // 6, DEX 2+2 fails
-  cast('flaming sphere', { targets: [k.token] });
-  assert.equal(hp(k.char), 14);
+  const k = place(8, 1);
+  cast('flaming sphere', { at: [5, 1] });
+  assert.equal(hp(k.char), 20);
   assert.equal(entry('flaming sphere').cost, 'bonus');
+  q.push(3, 3, 2); // 6, DEX 2+2 fails
+  cast('flaming sphere', { at: [8, 1] });
+  assert.equal(hp(k.char), 14);
   q.push(3, 3, 20); // saves: 3
-  cast('flaming sphere', { targets: [k.token] });
+  cast('flaming sphere', { at: [8, 1] });
   assert.equal(hp(k.char), 11);
   assert.equal(ch('zib').resources?.slot2, 1);
+  assert.equal(cast('flaming sphere', { at: [20, 1] }).errorKey, 'err.tooFarFor'); // 60 ft from the sphere, 30 allowed
 });
-test.todo('flaming sphere: the cast itself deals damage (PHB: none on the cast); no save for creatures ending their turn within 5 ft of the sphere; the sphere has no position');
+test('flaming sphere: a creature ending its turn within 5 ft of it saves (DEX) for 2d6 fire', () => {
+  const { cast, place, q, hp, fight, next } = setup(W5(['Flaming Sphere']));
+  const k = place(6, 1);
+  fight(5, 15, 1);
+  cast('flaming sphere', { at: [5, 1] });
+  next();
+  next(); // the kobold's turn
+  q.push(3, 3, 2);
+  next(); // it ends next to the sphere
+  assert.equal(hp(k.char), 14);
+});
 
 test('gust of wind: 60 ft line from the caster, STR save, concentration', () => {
   const { cast, place, q, conds, rolls } = setup(W5(['Gust of Wind']));

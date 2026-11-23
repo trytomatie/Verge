@@ -5,7 +5,7 @@ import type { Ability } from '../types.ts';
 
 /** How the engine resolves a spell. 'util' = the DM narrates; the cast is logged with its description. */
 export type SpellKind = 'atk' | 'save' | 'auto' | 'heal' | 'buff' | 'mark' | 'area' | 'move' | 'util';
-export type Shape = 'circle' | 'cone' | 'line' | 'cube';
+export type Shape = 'circle' | 'cone' | 'line' | 'cube' | 'wall'; // wall: across the aim, centred on the aimed square
 export type School = 'abj' | 'con' | 'div' | 'enc' | 'evo' | 'ill' | 'nec' | 'tra';
 /** The eight PHB spellcasting classes (Eldritch Knights and Arcane Tricksters use the wizard list). */
 export type CasterClass = 'bard' | 'cleric' | 'druid' | 'paladin' | 'ranger' | 'sorcerer' | 'warlock' | 'wizard';
@@ -61,6 +61,34 @@ export interface SpellDef {
   special?: 'shield' | 'rebuke' | 'dispel' | 'revivify' | 'counter';
   foes?: boolean; // an area that only touches the caster's foes (with `count`: at most that many, Slow)
   up?: { dmg?: string; count?: number; every?: number; hp?: number; temp?: number }; // per slot level above
+  zone?: Zone; // the area stays on the map while the spell lasts (server/rules/zones.ts)
+  escape?: 'str' | 'strdex'; // a creature it restrains escapes with its action: a STR (or STR/DEX) check against the DC
+}
+
+/** A different effect of a zone at one moment (no `save` = it simply happens). */
+export interface ZoneHit {
+  dmg?: string;
+  type?: string;
+  save?: Ability;
+  half?: boolean;
+}
+
+/** A spell area that stays: when the spell's own effect (dmg, type, save, half, cond) hits a creature inside. */
+export interface Zone {
+  on: ('cast' | 'enter' | 'start' | 'end')[]; // cast = everyone inside when it appears; enter = the first time on a turn
+  enter?: ZoneHit; // entering does this instead (Wall of Ice, Wall of Thorns)
+  end?: ZoneHit; // ending a turn inside (or within `near`) does this too (Hunger of Hadar's acid, Wall of Fire)
+  near?: number; // ft around the area that count for ending a turn (Wall of Fire 10, Flaming Sphere 5)
+  follow?: boolean; // centred on the caster (Spirit Guardians); else where it was aimed
+  move?: string; // damage dice for every 5 ft a creature moves inside (Spike Growth)
+  inside?: string; // a condition only while inside (Hunger of Hadar: blinded; Spirit Guardians: half speed)
+  conc?: boolean; // a concentrating creature starting its turn inside saves (CON) or loses it (Sleet Storm)
+  drift?: number; // ft it rolls away from the caster at the start of the caster's turns (Cloudkill)
+  lose?: boolean; // a failed save costs the creature that turn's action (Stinking Cloud)
+  pool?: number; // the damage it can deal in all before it vanishes (Guardian of Faith)
+  held?: boolean; // a creature it already holds takes the damage at its turn start without a save (Black Tentacles)
+  shift?: number; // ft the caster may move it with `again` (Moonbeam 60, Flaming Sphere 30)
+  ram?: boolean; // moved onto a creature, that creature saves against it (Flaming Sphere)
 }
 
 export type Row = Partial<Omit<SpellDef, 'lvl' | 'kind' | 'school' | 'time' | 'comp' | 'dur' | 'rounds' | 'classes'>>;

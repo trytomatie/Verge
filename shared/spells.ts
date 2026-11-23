@@ -6,7 +6,7 @@ import { CLASSES } from './classes/index.ts';
 import { CLASS_IDS, type ClassId } from './classes/types.ts';
 
 export { ALL_SPELLS as SPELLS, addDice, cantripScale, classSpells, scaleDice, spellCount, spellDice, upcasts } from './spells/index.ts';
-export type { CasterClass, CastTime, School, Shape, SpellDef, SpellKind } from './spells/index.ts';
+export type { CasterClass, CastTime, School, Shape, SpellDef, SpellKind, Zone, ZoneHit } from './spells/index.ts';
 import { featSpells } from './feats.ts';
 import { itemFx } from './magic.ts';
 import { ALL_SPELLS as SPELLS, type SpellDef } from './spells/index.ts';
@@ -181,6 +181,6 @@ export function speedOf(c: Character) {
   if (has('stopped')) return 0; // Sentinel: speed 0 for the rest of the turn
   if ((has('grappled') || has('restrained')) && !has('free moving')) return 0;
   const ft = cls ? CLASSES[cls].speed?.(c, c.sheet.speed) : undefined;
-  return ft ?? c.sheet.speed;
+  return Math.floor((ft ?? c.sheet.speed) / (has('halfspeed') ? 2 : 1)); // halfspeed: inside Spirit Guardians
 }
 

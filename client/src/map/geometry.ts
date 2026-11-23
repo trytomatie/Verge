@@ -6,7 +6,7 @@ import { boxFeet, pathFeet as gridPathFeet } from '../../../shared/grid.ts';
 export type Sq = [number, number];
 export type Dir = 'down' | 'up' | 'left' | 'right';
 export interface Box { x: number; y: number; size: number }
-export type Shape = 'circle' | 'cone' | 'line' | 'cube';
+export type Shape = 'circle' | 'cone' | 'line' | 'cube' | 'wall'; // wall: across the aim, centred on the aimed square
 
 export const key = (x: number, y: number) => `${x},${y}`;
 export const cheb = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -72,6 +72,18 @@ export function areaSquares(o: AreaOpts): Sq[] {
     const n = Math.max(1, Math.round(L));
     const x0 = o.at[0] - Math.floor((n - 1) / 2), y0 = o.at[1] - Math.floor((n - 1) / 2);
     for (let y = y0; y < y0 + n; y++) for (let x = x0; x < x0 + n; x++) add(x, y);
+    return out;
+  }
+  if (o.shape === 'wall') {
+    // across the line from the caster to the aimed square, centred on it (server/rules/core.ts inArea)
+    const px = o.at[0] + 0.5, py = o.at[1] + 0.5, ox = o.origin.x + o.origin.size / 2, oy = o.origin.y + o.origin.size / 2;
+    const l = Math.hypot(px - ox, py - oy), [ux, uy] = l ? [(px - ox) / l, (py - oy) / l] : [1, 0];
+    const thick = (o.widthFt || o.feet) / o.feet / 2 + 0.21, r = Math.ceil(L / 2) + 1;
+    for (let y = o.at[1] - r; y <= o.at[1] + r; y++)
+      for (let x = o.at[0] - r; x <= o.at[0] + r; x++) {
+        const dx = x + 0.5 - px, dy = y + 0.5 - py;
+        if (Math.abs(-dx * uy + dy * ux) <= L / 2 + 1e-6 && Math.abs(dx * ux + dy * uy) <= thick) add(x, y);
+      }
     return out;
   }
   if (o.shape === 'circle') {

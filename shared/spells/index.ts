@@ -9,7 +9,7 @@ import { LEVEL4 } from './level4.ts';
 import { LEVEL5 } from './level5.ts';
 import { LEVEL6 } from './level6.ts';
 
-export type { CasterClass, CastTime, School, Shape, SpellDef, SpellKind } from './def.ts';
+export type { CasterClass, CastTime, School, Shape, SpellDef, SpellKind, Zone, ZoneHit } from './def.ts';
 
 /** Spell key (lower-case English name) -> definition. */
 export const ALL_SPELLS: Record<string, SpellDef> = { ...LEVEL0, ...LEVEL1, ...LEVEL2, ...LEVEL3, ...LEVEL4, ...LEVEL5, ...LEVEL6 };

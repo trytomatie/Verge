@@ -281,7 +281,7 @@ test('Sleet Storm: a 20-ft radius (a creature 30 ft from the point is outside)',
   assert.ok(!ch(far.char).conditions.includes('prone'));
 });
 
-test('Sleet Storm: a creature starting its turn in the storm saves again or falls prone; casters inside check concentration', { todo: 'zones act only on the cast: no save at the start of a turn, no concentration check for casters in the storm' }, () => {
+test('Sleet Storm: a creature starting its turn in the storm saves again or falls prone; casters inside check concentration', () => {
   const { place, cast, ch, q, table } = setup({ spells: ['Sleet Storm'] });
   const a = place(10, 5);
   q.push(20);
@@ -371,21 +371,22 @@ test('Slow: speed halved, -2 to DEX saves, no reactions', { todo: 'slowed only l
   assert.equal(speedOf(ch(a.char)), 15);
 });
 
-test('Stinking Cloud: CON save or incapacitated, repeat CON save at the end of its turns', () => {
-  const { place, cast, ch, q, table } = setup({ spells: ['Stinking Cloud'] });
+test('Stinking Cloud: a creature starting its turn inside saves (CON) or loses that turn\'s action; a save keeps it', () => {
+  const { place, cast, q, table } = setup({ spells: ['Stinking Cloud'] });
   const a = place(10, 5);
-  q.push(1);
   cast('stinking cloud', { at: [10, 5] });
-  assert.ok(ch(a.char).conditions.includes('incapacitated'));
   q.push(15, 1);
   table.act(DM, { type: 'startCombat', tokens: ['tz', a.token] });
+  q.push(1);
+  table.act(DM, { type: 'nextTurn' });
+  assert.equal(table.state.combat!.economy[a.char].action, false);
   table.act(DM, { type: 'nextTurn' });
   q.push(20);
   table.act(DM, { type: 'nextTurn' });
-  assert.ok(!ch(a.char).conditions.includes('incapacitated'));
+  assert.equal(table.state.combat!.economy[a.char].action, true);
 });
 
-test('Stinking Cloud: the save comes at the start of each turn in the cloud (no save on the cast)', { todo: 'it saves once on the cast and stays incapacitated until a save at its turn end; PHB: a CON save at the start of each turn inside, losing that turn\'s action' }, () => {
+test('Stinking Cloud: the save comes at the start of each turn in the cloud (no save on the cast)', () => {
   const { place, cast, ch, q } = setup({ spells: ['Stinking Cloud'] });
   const a = place(10, 5);
   q.push(1);
@@ -401,7 +402,7 @@ test('Hunger of Hadar: everyone in the 20-ft sphere is blinded', () => {
   assert.ok(!ch(out.char).conditions.includes('blinded'));
 });
 
-test('Hunger of Hadar: 2d6 cold at the start of a turn inside, DEX save or 2d6 acid at its end', { todo: 'no damage at all (the data has no dice; zones only act on the cast)' }, () => {
+test('Hunger of Hadar: 2d6 cold at the start of a turn inside, DEX save or 2d6 acid at its end', () => {
   const { place, cast, hp, q, table } = setup({ spells: ['Hunger of Hadar'] });
   const a = place(10, 5);
   cast('hunger of hadar', { at: [10, 5] });
@@ -412,7 +413,7 @@ test('Hunger of Hadar: 2d6 cold at the start of a turn inside, DEX save or 2d6 a
   assert.equal(hp(a.char), 34);
 });
 
-test('Wind Wall: STR save, 3d8 bludgeoning (half on a save) on creatures in the wall when it appears', { todo: 'narrated: no damage, though the README says damaging walls hit a 10-ft block where aimed' }, () => {
+test('Wind Wall: STR save, 3d8 bludgeoning (half on a save) on creatures in the wall when it appears', () => {
   const { place, cast, hp, q } = setup({ spells: ['Wind Wall'] });
   const a = place(10, 5);
   q.push(4, 4, 4, 1);
@@ -698,7 +699,7 @@ test('Spirit Guardians upcast: 4d8 at 4th', () => {
   assert.equal(spellDice(SPELLS['spirit guardians'], 5, 17), '5d8');
 });
 
-test('Spirit Guardians: a foe entering the area on its turn saves too; its speed is halved there', { todo: 'only a turn start in the aura triggers it; entering does not, and speed is not halved' }, () => {
+test('Spirit Guardians: a foe entering the area on its turn saves too; its speed is halved there', () => {
   const { place, cast, hp, q, table } = setup({ cls: 'Cleric 17', spells: ['Spirit Guardians'] });
   const a = place(10, 1);
   cast('spirit guardians');

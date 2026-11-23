@@ -4,7 +4,7 @@ import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
 import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, pickThrowable, slotFor, turnBlock, turnInfo, used, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
 import { checkBonus, ridersOf, skillKey, skillLabel, speedOf, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
-import { castSpell, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
+import { castSpell, escapeSpell, reapply, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
 import { useItem } from './items.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { MODULES, hooks, type UseOpts } from './classes.ts';
@@ -172,6 +172,8 @@ function throwIt(ctx: Ctx, c: Character, me: Token, o: Throwable, targets: Token
 export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[]): Result {
   const s = ctx.state, who = name(c);
   switch (id) {
+    case 'escape': // out of a Web, Entangle or Black Tentacles (server/rules/spells.ts)
+      return escapeSpell(ctx, c);
     case 'door': // open or close the nearest door within 5 ft (server/rules/doors.ts)
       return useDoor(ctx, c, me);
     case 'talk': {
@@ -280,6 +282,7 @@ export const combatHandlers: Record<string, Handler> = {
       return { tokenId: t.id, init, dex: c.sheet.abilities.dex, c, waiting };
     });
     rolled.sort((x, y) => Number(x.waiting) - Number(y.waiting) || y.init - x.init || y.dex - x.dex);
+    reapply(ctx); // spells cast before the fight keep their conditions (a Web stays a web)
     s.combat = { round: 1, turn: 0, order: rolled.map(r => ({ tokenId: r.tokenId, init: r.init, ...(r.waiting ? { waiting: true } : {}) })), economy: Object.fromEntries(rolled.map(r => [r.c.id, freshEconomy(s)])) };
     ctx.log('sys', msg('log.initiative', { order: rolled.map(r => `${name(r.c)} ${r.waiting ? '?' : r.init}`).join(', ') }));
     startTurn(ctx);

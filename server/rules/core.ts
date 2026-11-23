@@ -34,6 +34,7 @@ export const spellHooks: {
   hit?: (ctx: Ctx, att: Character, tgt: Character, total: number, ac: number) => 'miss' | 'ask' | undefined; // Shield
   marks?: (ctx: Ctx, att: Character, targetTok: Id, spell: boolean) => { expr: string; names: string[] }; // Hex, smites
   zero?: (ctx: Ctx, c: Character) => boolean; // damage would drop it to 0 HP: true = it stays at 1 (Death Ward)
+  moved?: (ctx: Ctx, t: Token, path: Sq[]) => void; // a token walked or was pushed along this path (zones: server/rules/zones.ts)
 } = {};
 /** Feet per grid cell (5, or 1 on fine scenes): turns feet into cells for pushes and walks. */
 export const ftPer = (s: GameState) => scene(s)?.grid.feet || 5;
@@ -385,6 +386,14 @@ export function inArea(s: GameState, shape: string, sizeFt: number, origin: 'sel
   // (a 20 ft cube = 4x4 squares, the same squares the client's template shows)
   const even = shape === 'cube' && origin === 'point' && !fine && Math.round(cell) % 2 === 0 ? 0.5 : 0;
   const px = at[0] + 0.5 + even, py = at[1] + 0.5 + even;
+  if (shape === 'wall') {
+    // a wall stands across the line from the caster to the aimed square, centred on it, `widthFt` thick
+    // (a diagonal wall takes the squares the line passes through: a little slack)
+    const l = Math.hypot(px - cx, py - cy);
+    const [ux, uy] = l ? [(px - cx) / l, (py - cy) / l] : [1, 0];
+    const dx = x - px, dy = y - py;
+    return Math.abs(-dx * uy + dy * ux) <= cell / 2 + half && Math.abs(dx * ux + dy * uy) <= widthFt / ftPer(s) / 2 + (fine ? half : 0.21);
+  }
   if (origin === 'point') {
     if (shape === 'circle') return Math.hypot(Math.max(0, Math.abs(x - px) - half), Math.max(0, Math.abs(y - py) - half)) <= cell + 0.01;
     return Math.abs(x - px) < cell / 2 + half && Math.abs(y - py) < cell / 2 + half; // cube centred on the point
@@ -427,4 +436,5 @@ export function walk(ctx: Ctx, t: Token, x: number, y: number, count = true, pat
   t.facing = Math.abs(x - lx) >= Math.abs(y - ly) ? (x > lx ? 'right' : 'left') : y > ly ? 'down' : 'up';
   t.x = x;
   t.y = y;
+  spellHooks.moved?.(ctx, t, path);
 }

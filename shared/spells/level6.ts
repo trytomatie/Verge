@@ -6,7 +6,7 @@ import { spell as S, type SpellDef } from './def.ts';
 
 export const LEVEL6: Record<string, SpellDef> = {
   'arcane gate': S(6, 'util', 'con', 'A', 500, 'VS', 'C10m', 'KSW'),
-  'blade barrier': S(6, 'area', 'evo', 'A', 90, 'VS', 'C10m', 'C', { shape: 'cube', size: 10, origin: 'point', save: 'dex', dmg: '6d10', type: 'slashing', half: true }),
+  'blade barrier': S(6, 'area', 'evo', 'A', 90, 'VS', 'C10m', 'C', { shape: 'wall', size: 100, origin: 'point', save: 'dex', dmg: '6d10', type: 'slashing', half: true, zone: { on: ['enter', 'start'] } }),
   'chain lightning': S(6, 'save', 'evo', 'A', 150, 'VSM', 'inst', 'SW', { save: 'dex', dmg: '10d8', type: 'lightning', half: true, count: 4, near: 30, up: { count: 1 } }),
   'circle of death': S(6, 'area', 'nec', 'A', 150, 'VSM', 'inst', 'KSW', { shape: 'circle', size: 60, origin: 'point', save: 'con', dmg: '8d6', type: 'necrotic', half: true, up: { dmg: '2d6' } }),
   'conjure fey': S(6, 'util', 'con', '1m', 90, 'VS', 'C1h', 'DK'),
@@ -33,8 +33,8 @@ export const LEVEL6: Record<string, SpellDef> = {
   'sunbeam': S(6, 'area', 'evo', 'A', 'self', 'VSM', 'C1m', 'DSW', { shape: 'line', size: 60, origin: 'self', save: 'con', dmg: '6d8', type: 'radiant', half: true, cond: 'blinded', again: 'action' }),
   'transport via plants': S(6, 'util', 'con', 'A', 10, 'VSM', '1r', 'D'),
   'true seeing': S(6, 'buff', 'div', 'A', 'touch', 'VSM', '1h', 'BCKSW', { cond: 'true seeing' }),
-  'wall of ice': S(6, 'area', 'evo', 'A', 120, 'VSM', 'C10m', 'W', { shape: 'cube', size: 10, origin: 'point', save: 'dex', dmg: '10d6', type: 'cold', half: true, up: { dmg: '2d6' } }),
-  'wall of thorns': S(6, 'area', 'con', 'A', 120, 'VSM', 'C10m', 'D', { shape: 'cube', size: 10, origin: 'point', save: 'dex', dmg: '7d8', type: 'piercing', half: true, up: { dmg: '1d8' } }),
+  'wall of ice': S(6, 'area', 'evo', 'A', 120, 'VSM', 'C10m', 'W', { shape: 'wall', size: 100, origin: 'point', save: 'dex', dmg: '10d6', type: 'cold', half: true, up: { dmg: '2d6' }, zone: { on: ['cast'], enter: { dmg: '5d6', type: 'cold', save: 'con', half: true } } }),
+  'wall of thorns': S(6, 'area', 'con', 'A', 120, 'VSM', 'C10m', 'D', { shape: 'wall', size: 60, origin: 'point', save: 'dex', dmg: '7d8', type: 'piercing', half: true, up: { dmg: '1d8' }, zone: { on: ['cast'], enter: { dmg: '7d8', type: 'slashing', save: 'dex', half: true } } }),
   'wind walk': S(6, 'util', 'tra', '1m', 30, 'VSM', '8h', 'D'),
   'word of recall': S(6, 'util', 'con', 'A', 5, 'V', 'inst', 'C'),
 };

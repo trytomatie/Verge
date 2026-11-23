@@ -736,7 +736,7 @@ export class MapStage {
     dx /= len;
     dy /= len;
     const squares = areaSquares({ shape: aim.shape, sizeFt: aim.sizeFt, widthFt: aim.widthFt, feet: g.feet, at, origin, dir: [dx, dy], cols: g.cols, rows: g.rows });
-    const placed = aim.shape === 'circle' || aim.shape === 'cube';
+    const placed = aim.shape === 'circle' || aim.shape === 'cube' || aim.shape === 'wall';
     const ok = !placed || !aim.rangeFt || gapFeet(origin, { x: at[0], y: at[1], size: 1 }, g.feet) <= aim.rangeFt;
     return { squares, ok, at, dir: [dx, dy] as [number, number], origin, placed };
   }
@@ -821,9 +821,9 @@ export class MapStage {
         else if (aim.shape === 'cube') {
           const n = Math.max(1, Math.round(aim.sizeFt / g.feet)), x0 = a.at[0] - Math.floor((n - 1) / 2), y0 = a.at[1] - Math.floor((n - 1) / 2);
           this.aimG.rect(g.offsetX + x0 * g.size, g.offsetY + y0 * g.size, n * g.size, n * g.size);
-        } else {
+        } else if (aim.shape !== 'wall') { // a wall shows its squares only
           const [ux, uy] = a.dir, edge = (a.origin.size / 2) * g.size, len = L + edge;
-          const half = aim.shape === 'cone' ? len * 0.5 : (2.5 / g.feet) * g.size; // a line is 5 ft wide
+          const half = aim.shape === 'cone' ? len * 0.5 : ((aim.widthFt || 5) / 2 / g.feet) * g.size; // a line is 5 ft wide unless it says
           const sx = cx + ux * edge, sy = cy + uy * edge, ex = cx + ux * len, ey = cy + uy * len;
           const s0 = aim.shape === 'cone' ? 0 : half;
           this.aimG.poly([sx - uy * s0, sy + ux * s0, ex - uy * half, ey + ux * half, ex + uy * half, ey - ux * half, sx + uy * s0, sy - ux * s0]);

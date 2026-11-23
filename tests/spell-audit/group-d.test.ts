@@ -150,13 +150,13 @@ test('group d data: saves, damage, half on a save, conditions, areas and upcasti
     blight: { save: 'con', dmg: '8d8', type: 'necrotic', half: true, up: { dmg: '1d8' } },
     compulsion: { save: 'wis', cond: 'compulsion', repeat: 'wis', shape: 'circle', size: 30 },
     'dominate beast': { save: 'wis', cond: 'charmed' },
-    "evard's black tentacles": { save: 'dex', dmg: '3d6', type: 'bludgeoning', cond: 'restrained', repeat: 'str', shape: 'cube', size: 20 },
+    "evard's black tentacles": { save: 'dex', dmg: '3d6', type: 'bludgeoning', cond: 'restrained', shape: 'cube', size: 20 },
     "otiluke's resilient sphere": { save: 'dex', cond: 'sphered' },
     'phantasmal killer': { save: 'wis', cond: 'frightened', repeat: 'wis', tick: '4d10', type: 'psychic', up: { dmg: '1d10' } },
     polymorph: { save: 'wis', cond: 'polymorphed' },
     'staggering smite': { type: 'psychic' },
-    'wall of fire': { save: 'dex', dmg: '5d8', type: 'fire', half: true, shape: 'cube', size: 10, up: { dmg: '1d8' } },
-    'blade barrier': { save: 'dex', dmg: '6d10', type: 'slashing', half: true, shape: 'cube', size: 10 },
+    'wall of fire': { save: 'dex', dmg: '5d8', type: 'fire', half: true, shape: 'wall', size: 60, up: { dmg: '1d8' } },
+    'blade barrier': { save: 'dex', dmg: '6d10', type: 'slashing', half: true, shape: 'wall', size: 100 },
     'chain lightning': { save: 'dex', dmg: '10d8', type: 'lightning', half: true, count: 4, up: { count: 1 } },
     'circle of death': { save: 'con', dmg: '8d6', type: 'necrotic', half: true, shape: 'circle', size: 60, up: { dmg: '2d6' } },
     disintegrate: { save: 'dex', dmg: '10d6+40', type: 'force', up: { dmg: '3d6' } },
@@ -168,8 +168,8 @@ test('group d data: saves, damage, half on a save, conditions, areas and upcasti
     "otiluke's freezing sphere": { save: 'con', dmg: '10d6', type: 'cold', half: true, shape: 'circle', size: 60, up: { dmg: '1d6' } },
     "otto's irresistible dance": { cond: 'dancing', repeat: 'wis' },
     sunbeam: { save: 'con', dmg: '6d8', type: 'radiant', half: true, cond: 'blinded', shape: 'line', size: 60 },
-    'wall of ice': { save: 'dex', dmg: '10d6', type: 'cold', half: true, shape: 'cube', size: 10, up: { dmg: '2d6' } },
-    'wall of thorns': { save: 'dex', dmg: '7d8', type: 'piercing', half: true, shape: 'cube', size: 10, up: { dmg: '1d8' } },
+    'wall of ice': { save: 'dex', dmg: '10d6', type: 'cold', half: true, shape: 'wall', size: 100, up: { dmg: '2d6' } },
+    'wall of thorns': { save: 'dex', dmg: '7d8', type: 'piercing', half: true, shape: 'wall', size: 60, up: { dmg: '1d8' } },
   };
   for (const [k, w] of Object.entries(want)) assert.deepEqual(pick(k), w, k);
   assert.equal(SPELLS['staggering smite'].dice, '4d6');
@@ -202,7 +202,7 @@ test('group d hotbar: every spell costs an action, except the bonus-action Grasp
 const NARRATED = LIST.filter(k => SPELLS[k].kind === 'util');
 
 test('narrated spells (util): cast cleanly out of a fight, log their text and spend a slot of their level', () => {
-  assert.equal(NARRATED.length, 34);
+  assert.equal(NARRATED.length, 33);
   for (const k of NARRATED) {
     const { cast, used, log, place } = setup();
     const kob = place(4, 1);
@@ -232,7 +232,23 @@ test('spells that take a minute or longer to cast are refused in a fight', () =>
   assert.equal(used(4) + used(6), 0);
 });
 
-test.todo('guardian of faith: narrated only; the guardian should deal 20 radiant (DEX half) to foes entering or starting within 10 ft, 60 in all');
+test('Guardian of Faith: foes entering or starting their turn within 10 ft save (DEX) against 20 radiant, half on a save; gone after 60', () => {
+  const { place, cast, hp, q, table, fight, ch } = setup();
+  const a = place(12, 1);
+  assert.equal(cast('guardian of faith', { at: [6, 1] }).ok, true);
+  assert.equal(hp('wen'), 20); // allies are safe
+  fight();
+  table.act(DM, { type: 'nextTurn' }); // Wen
+  q.push(1);
+  table.act(DM, { type: 'nextTurn' }); // the kobold's turn
+  table.act(DM, { type: 'move', token: a.token, x: 8, y: 1 }); // enters: fails, 20
+  assert.equal(hp(a.char), 180);
+  for (let i = 0; i < 3; i++) table.act(DM, { type: 'nextTurn' }); // its next turn start: 20 more (40 dealt)
+  assert.equal(hp(a.char), 160);
+  for (let i = 0; i < 3; i++) table.act(DM, { type: 'nextTurn' }); // 60 dealt: the guardian vanishes
+  assert.equal(hp(a.char), 140);
+  assert.equal(ch('zib').effects?.some(e => e.spell === 'guardian of faith'), false);
+});
 test.todo('aura of life / aura of purity: narrated only; no necrotic resistance or 1 HP to downed allies, no poison resistance / advantage on condition saves');
 test.todo('globe of invulnerability: narrated only; spells of 5th level or lower (+1 a slot) from outside do not stop at the globe');
 test.todo('grasping vine: narrated only; no DEX save and 20 ft pull as a bonus action each turn');
@@ -351,7 +367,7 @@ test.todo('dominate beast: only beasts (a kobold is refused); the beast comes un
 
 test("Evard's Black Tentacles: a 20 ft square, DEX save or 3d6 bludgeoning and restrained, nothing on a save", () => {
   const { place, cast, conds, hp, q, ch } = setup();
-  const a = place(10, 5), b = place(11, 6), out = place(13, 5);
+  const a = place(10, 5), b = place(11, 6), out = place(14, 5);
   q.push(6, 6, 6, 1, 20);
   cast("evard's black tentacles", { at: [10, 5] });
   assert.equal(hp(a.char), 182);
@@ -359,10 +375,28 @@ test("Evard's Black Tentacles: a 20 ft square, DEX save or 3d6 bludgeoning and r
   assert.equal(hp(b.char), 200);
   assert.ok(!conds(b.char).includes('restrained'));
   assert.equal(hp(out.char), 200);
-  assert.equal(ch('zib').effects?.find(e => e.spell === "evard's black tentacles")?.save?.ab, 'str');
+  assert.equal(ch('zib').effects?.find(e => e.spell === "evard's black tentacles")?.save, undefined); // escape is an action
 });
 
-test.todo("evard's black tentacles: no 3d6 to a restrained creature at the start of its turns or to creatures entering; escape is an end-of-turn STR save, not an action STR/DEX check");
+test("Evard's Black Tentacles: a restrained creature takes 3d6 at its turn start (no save); one entering saves or is caught; escape is an action (STR or DEX check)", () => {
+  const { place, cast, conds, hp, q, table, fight } = setup();
+  const a = place(10, 5), b = place(16, 5);
+  q.push(6, 6, 6, 1);
+  cast("evard's black tentacles", { at: [10, 5] }); // a: 18, restrained
+  fight();
+  table.act(DM, { type: 'nextTurn' }); // Wen
+  q.push(2, 2, 2);
+  table.act(DM, { type: 'nextTurn' }); // a starts its turn held: 6
+  assert.equal(hp(a.char), 176);
+  q.push(20);
+  table.act(DM, { type: 'use', char: a.char, action: 'act:escape' }); // DEX +2 (acrobatics) beats STR
+  assert.ok(!conds(a.char).includes('restrained'));
+  table.act(DM, { type: 'nextTurn' }); // b
+  q.push(3, 3, 3, 1);
+  table.act(DM, { type: 'move', token: b.token, x: 12, y: 5 }); // the square covers 9..12
+  assert.equal(hp(b.char), 191);
+  assert.ok(conds(b.char).includes('restrained'));
+});
 
 test('Fire Shield: a 10-minute buff on the caster (no concentration)', () => {
   const { cast, conds, ch } = setup();
@@ -500,28 +534,56 @@ test.todo('stoneskin: no resistance to nonmagical bludgeoning, piercing and slas
   assert.equal(hp('wen'), 17);
 });
 
-test('Wall of Fire: DEX save, 5d8 fire, half on a save, +1d8 a slot level, within 120 ft', () => {
+test('Wall of Fire: a 60 ft wall across the aim; DEX save, 5d8 fire, half on a save, +1d8 a slot level, within 120 ft', () => {
   const { place, cast, hp, q } = setup();
-  const a = place(6, 1);
-  cast('wall of fire', { at: [6, 1] }); // 5d8 = 20, fails
-  assert.equal(hp(a.char), 180);
-  q.push(...Array(6).fill(4), 20); // 5th: 6d8 = 24, saves: 12
+  const a = place(6, 1), b = place(6, 6), off = place(8, 1);
+  q.push(...Array(5).fill(4), 1, 1); // 20: a and b fail
+  cast('wall of fire', { at: [6, 1] });
+  assert.deepEqual([hp(a.char), hp(b.char), hp(off.char)], [180, 180, 200]);
+  q.push(...Array(6).fill(4), 20, 20); // 5th: 6d8 = 24, both save: 12
   cast('wall of fire', { at: [6, 1], slot: 5 });
-  assert.equal(hp(a.char), 168);
+  assert.deepEqual([hp(a.char), hp(b.char)], [168, 168]);
   assert.equal(cast('wall of fire', { at: [39, 29] }).errorKey, 'err.tooFarFor');
 });
-
-test.todo('walls (Wall of Fire, Blade Barrier, Wall of Ice, Wall of Thorns): a 10 ft block hurt once when cast, not a 60-100 ft wall that hurts on entering / ending a turn near it');
+test('Wall of Fire: a creature ending its turn within 10 ft of the wall takes 5d8 fire (no save)', () => {
+  const { place, cast, hp, q, table, fight } = setup();
+  const a = place(8, 1);
+  cast('wall of fire', { at: [6, 1] });
+  assert.equal(hp(a.char), 200); // not in the wall when it appeared
+  fight();
+  table.act(DM, { type: 'nextTurn' }); // Wen
+  table.act(DM, { type: 'nextTurn' }); // the kobold
+  q.push(...Array(5).fill(2));
+  table.act(DM, { type: 'nextTurn' }); // its turn ends 10 ft from the wall
+  assert.equal(hp(a.char), 190);
+});
+test('Wall of Thorns: moving into the wall hurts (7d8 slashing, DEX half)', () => {
+  const { place, cast, hp, q, table, fight } = setup();
+  const a = place(9, 1);
+  cast('wall of thorns', { at: [6, 1] });
+  fight();
+  table.act(DM, { type: 'nextTurn' });
+  table.act(DM, { type: 'nextTurn' }); // the kobold
+  q.push(...Array(7).fill(2), 1);
+  table.act(DM, { type: 'move', token: a.token, x: 6, y: 1 });
+  assert.equal(hp(a.char), 186);
+});
 
 /* ---------------------------------------------------------------- level 6 */
 
-test('Blade Barrier: DEX save, 6d10 slashing, half on a save', () => {
-  const { place, cast, hp, q } = setup();
-  const a = place(6, 1), b = place(6, 4);
-  cast('blade barrier', { at: [6, 1] }); // 30
+test('Blade Barrier: a 100 ft wall, nothing when it appears; entering or starting a turn in it: DEX save, 6d10 slashing, half on a save', () => {
+  const { place, cast, hp, q, table, fight } = setup();
+  const a = place(6, 1), b = place(9, 4);
+  cast('blade barrier', { at: [6, 1] });
+  assert.equal(hp(a.char), 200);
+  fight();
+  table.act(DM, { type: 'nextTurn' }); // Wen
+  table.act(DM, { type: 'nextTurn' }); // a starts its turn in the wall: 30, fails
+  assert.equal(hp(a.char), 170);
+  table.act(DM, { type: 'nextTurn' }); // b
   q.push(...Array(6).fill(5), 20); // saves: 15
-  cast('blade barrier', { at: [6, 4] });
-  assert.deepEqual([hp(a.char), hp(b.char)], [170, 185]);
+  table.act(DM, { type: 'move', token: b.token, x: 6, y: 4 });
+  assert.equal(hp(b.char), 185);
   assert.equal(SPELLS['blade barrier'].up, undefined);
 });
 

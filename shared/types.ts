@@ -121,6 +121,16 @@ export interface SpellEffect {
   hp?: number; // Aid: maximum HP added to each target
   dc?: number; // auras: the save DC
   on?: Id; // the token a repeatable spell first hit
+  zone?: ZoneState; // an area that stays on the map (server/rules/zones.ts)
+}
+
+/** Where a lasting spell area is: the aimed square and the caster's square when it was cast (a wall stands
+ *  across that line); `hits` = the turn stamp a creature was last hit on (once a turn); `dealt` = damage so far. */
+export interface ZoneState {
+  at: [number, number];
+  from: { x: number; y: number; size: number };
+  hits?: Record<Id, number>;
+  dealt?: number;
 }
 
 /** "Use Shield?": a reaction offered to a player; a held hit waits for the answer. */

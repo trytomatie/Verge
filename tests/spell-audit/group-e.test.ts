@@ -267,30 +267,33 @@ test('Bigby\'s Hand: out of range (120 ft) is refused', () => {
   assert.equal(slot(5), 0);
 });
 
-test('Cloudkill: 20-ft sphere within 120 ft, CON save, 5d8 poison, half on a save, concentration, +1d8 a level', () => {
-  const { place, cast, q, hp, slot, ch, exprs } = setup();
+test('Cloudkill: 20-ft sphere within 120 ft, nothing when it appears; CON save, 5d8 poison, half on a save, concentration, +1d8 a level', () => {
+  const { place, cast, q, hp, slot, ch, exprs, fight, toTurn } = setup();
   const a = place(20, 5), b = place(23, 5), out = place(25, 5);
-  q.push(8, 8, 8, 8, 8, 1, 20); // 40: A fails, B saves (20)
   const r = cast('cloudkill', { at: [20, 5] });
   assert.equal(r.error, undefined, String(r.error));
-  assert.deepEqual([hp(a.char), hp(b.char), hp(out.char)], [60, 80, 100]);
+  assert.deepEqual([hp(a.char), hp(b.char), hp(out.char)], [100, 100, 100]);
   assert.equal(slot(5), 1);
   assert.ok(ch('zib').conditions.includes('concentrating'));
   assert.equal(ch('zib').effects?.[0]?.spell, 'cloudkill');
   assert.equal(cast('cloudkill', { at: [40, 5] }).errorKey, 'err.tooFarFor'); // 190 ft
   cast('cloudkill', { at: [20, 5], slot: 7 });
+  fight(3);
+  q.push(8, 8, 8, 8, 8, 8, 8, 1);
+  toTurn(a.char); // the cloud drifted 10 ft away from Zib (to 22,5): A is still inside
   assert.equal(exprs(/Cloudkill damage/).at(-1), '7d8');
+  assert.equal(hp(a.char), 44);
 });
 
-test('Cloudkill: a creature starting its turn in the cloud saves and takes the damage', { todo: 'cloudkill: zone damage only when cast; no damage on entering or at a turn start, the cloud never moves 10 ft away' }, () => {
-  const { place, cast, q, hp, fight, toTurn } = setup();
-  const a = place(20, 5);
-  cast('cloudkill', { at: [30, 5] }); // nobody in it yet
+test('Cloudkill: a creature starting its turn in the cloud saves and takes the damage; the cloud rolls 10 ft away from the caster each round', () => {
+  const { place, cast, q, hp, fight, toTurn, ch } = setup();
+  const a = place(24, 5);
+  cast('cloudkill', { at: [20, 5] });
   fight(1);
-  const kob = a.char;
+  assert.deepEqual(ch('zib').effects?.[0]?.zone?.at, [22, 5]); // drifted at Zib's turn start
   q.push(1, 1, 1, 1, 1, 1);
-  toTurn(kob);
-  assert.ok(hp(kob) < 100);
+  toTurn(a.char);
+  assert.ok(hp(a.char) < 100);
 });
 
 test('Insect Plague: 20-ft sphere within 300 ft, CON save, 4d10 piercing, half on a save, +1d10 a level', () => {
@@ -305,14 +308,16 @@ test('Insect Plague: 20-ft sphere within 300 ft, CON save, 4d10 piercing, half o
   assert.equal(exprs(/Insect Plague damage/).at(-1), '7d10');
 });
 
-test('Insect Plague: a creature starting its turn in the swarm takes the damage', { todo: 'insect plague: zone damage only when cast; no damage on entering or at a turn start' }, () => {
+test('Insect Plague: a creature starting its turn in the swarm takes the damage again', () => {
   const { place, cast, q, hp, fight, toTurn } = setup();
   const a = place(50, 5);
-  cast('insect plague', { at: [60, 5] });
+  q.push(1, 1, 1, 1, 20); // 4 on the cast, saved: 2
+  cast('insect plague', { at: [52, 5] });
+  assert.equal(hp(a.char), 98);
   fight(1);
   q.push(1, 1, 1, 1, 1);
   toTurn(a.char);
-  assert.ok(hp(a.char) < 100);
+  assert.equal(hp(a.char), 94);
 });
 
 test('Cone of Cold: 60-ft cone, CON save, 8d8 cold, half on a save, only inside the cone, +1d8 a level', () => {

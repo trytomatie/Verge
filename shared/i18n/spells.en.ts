@@ -324,6 +324,7 @@ const SPELLS: [string, string, string][] = [
 // Conditions spells add: the short name and the sheet tooltip.
 const CONDS: [string, string, string][] = [
   ['blade ward', 'warded', 'Blade Ward: half damage from weapon hits.'],
+  ['halfspeed', 'half speed', 'Inside Spirit Guardians: speed halved.'],
   ['guidance', 'guidance', 'Guidance: +1d4 to one ability check.'],
   ['resistance', 'resisting', 'Resistance: +1d4 to one saving throw.'],
   ['commanded', 'commanded', 'Must follow a one-word command on its next turn.'],
@@ -385,6 +386,14 @@ const MESSAGES: Record<string, string> = {
   'log.spOn': 'casts {_sp}{_up} on {targets}',
   'log.spSelf': 'casts {_sp}{_up} on themself',
   'log.spNobody': 'casts {_sp}{_up}: nobody in the area',
+  'log.escapeOk': 'breaks free of {_sp} ({total} vs DC {dc})',
+  'log.escapeFail': 'fails to break free of {_sp} ({total} vs DC {dc})',
+  'err.nothingToEscape': 'Nothing holds you that you can escape',
+  'hb.escape': 'Escape',
+  'hb.escape.text': 'Use your action to break free of the spell holding you: a Strength check against its save DC.',
+  'log.zoneUp': 'casts {_sp}{_up}: the area stays',
+  'log.zoneMoved': 'moves {_sp}',
+  'log.zoneLose': '{name} loses the action to {_sp}',
   'log.spDarts': 'casts {_sp}{_up}: {hits} {type}',
   'log.spPool': 'casts {_sp}{_up}, {_cond}: {names}',
   'log.spPoolNone': 'casts {_sp}{_up}: nobody is affected',

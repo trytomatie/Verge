@@ -196,6 +196,13 @@ export function spellBlock(s: GameState, c: Character, key: string, cost: Hotbar
   const tag = castTag(c, key, cost, s);
   if ((tag === 'B' && done.includes('A')) || (tag === 'A' && done.includes('B'))) return msg('err.bonusSpellRule');
 }
+/** The spell holding this creature that it may escape with its action (Web, Entangle, Black Tentacles). */
+export function holdingSpell(s: GameState, c: Character) {
+  for (const x of Object.values(s.characters)) {
+    for (const e of x.effects || []) if (e.targets.includes(c.id) && SPELLS[e.spell]?.escape && e.conds?.some(k => c.conditions.includes(k))) return { x, e };
+  }
+}
+
 /** The spell key of a bar entry ('spell:<key>' or an item's 'item:<item>|<key>'). */
 export const entrySpell = (id: string) => (id.startsWith('spell:') ? id.slice(6) : id.startsWith('item:') && id.includes('|') ? id.slice(id.indexOf('|') + 1) : '');
 
@@ -314,6 +321,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     out.push(e);
   }
   for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
+  if (s && holdingSpell(s, c)) out.push({ id: 'act:escape', name: 'Escape', nameMsg: msg('hb.escape'), kind: 'action', cost: 'action', target: 'self', ...text(msg('hb.escape.text')) });
   // a door within 5 ft: open or close the nearest one (a free object interaction, server/rules/doors.ts)
   const sc = s?.scenes[s.activeScene], tok = sc && Object.values(sc.tokens).find(t => t.charId === c.id);
   const door = tok && sc.doors?.length ? doorsNear(sc, tok)[0] : undefined;

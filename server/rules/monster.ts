@@ -13,8 +13,8 @@
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
 import { perSquare } from '../../shared/grid.ts';
 import { HIT, pickSpell, type SpellPlan } from './monster-spells.ts';
-import { castSpell } from './spells.ts';
-import { buildEntries, castTag, humanHolder, weaponsOf } from '../../shared/hotbar.ts';
+import { castSpell, escapeSpell } from './spells.ts';
+import { buildEntries, castTag, holdingSpell, humanHolder, weaponsOf } from '../../shared/hotbar.ts';
 import { avgHit, speedOf, statsOf, weaponInfo } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { reachable } from '../../shared/collision.ts';
@@ -133,6 +133,12 @@ export const monsterHandlers: Record<string, Handler> = {
       return finish({ ...out, stuck });
     }
 
+    // held by a Web, Entangle or Black Tentacles: the action goes on breaking free
+    if (holdingSpell(s, c) && (!eco || eco.action)) {
+      const r = escapeSpell(ctx, c);
+      if (eco) eco.action = false;
+      out.escape = (r as { data?: unknown }).data;
+    }
     const foes = bodies(s).filter(b => hostile(c, b.c) && !has(b.c, 'dead') && (tac.finish || !isOut(b.c)) && (!has(b.c, 'hidden') || gap(s, tok, b.t) <= adjFt(s)));
     const foeToks = foes.filter(b => !isOut(b.c)).map(b => b.t);
     if (!foes.length) {

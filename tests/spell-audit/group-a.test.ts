@@ -724,7 +724,7 @@ test('mark dice keep their own damage type (Divine Favor radiant against a slash
 
 test.todo('ensnaring strike: narrated only; the next weapon hit should force a STR save or restrain, 1d6 piercing each turn');
 
-test('Entangle: a 20 ft square, STR save or restrained; the creature saves again at the end of its turns (shortcut for the action check)', () => {
+test('Entangle: a 20 ft square, STR save or restrained; escaping takes its action (STR check), no end-of-turn save', () => {
   const { place, cast, ch, q, fight, nextUntil, table } = setup({ cls: 'Druid 1', spells: ['Entangle'] });
   const k = place(5, 1), out = place(8, 1);
   fight(1, 19, 1, 1);
@@ -734,11 +734,13 @@ test('Entangle: a 20 ft square, STR save or restrained; the creature saves again
   assert.ok(!ch(out.char).conditions.includes('restrained'));
   nextUntil(k.token);
   q.push(19);
-  table.act(DM, { type: 'nextTurn' });
+  table.act(DM, { type: 'nextTurn' }); // no save at its turn end
+  assert.ok(ch(k.char).conditions.includes('restrained'));
+  nextUntil(k.token);
+  q.push(19);
+  assert.equal(table.act(DM, { type: 'use', char: k.char, action: 'act:escape' }).ok, true);
   assert.ok(!ch(k.char).conditions.includes('restrained'));
 });
-
-test.todo('entangle: escaping should take the creature\'s action (STR check), not a free end-of-turn save; the area stays difficult terrain');
 
 test('Expeditious Retreat: a bonus action and concentration', () => {
   const { cast, ch } = setup({ spells: ['Expeditious Retreat'] });

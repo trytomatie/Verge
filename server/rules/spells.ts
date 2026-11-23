@@ -2,20 +2,19 @@
 // end-of-turn saves, auras, marks and smites, repeatable spells (Spiritual Weapon), reactions (Shield,
 // Hellish Rebuke) and Dispel Magic. Spell data: shared/spells/; combat.ts calls in through castSpell and
 // the turn/rest hooks, core.ts through `spellHooks` (damage, conditions, attack rolls).
-// shortcut: zones hurt only when cast or repeated (no damage on entering / turn start for Moonbeam, Cloud of
-// Daggers, Spike Growth), Entangle/Web escape is an end-of-turn save, Chromatic Orb is always fire, sheets'
-// known/prepared limits aren't checked; upgrade with zones on the map and the class framework's spell lists.
-// Walls (Wall of Fire, Blade Barrier...) are zones too: a block where they are aimed, damage when cast.
+// Areas that stay (Moonbeam, Cloudkill, Spirit Guardians, the walls...) are zones: server/rules/zones.ts.
+// shortcut: sheets' known/prepared limits aren't checked; upgrade with the class framework's spell lists.
 import type { Character, Id, ReactionAsk, SpellEffect, Token } from '../../shared/types.ts';
-import { SPELLS, dayKey, innateOf, rangeOf, spellCount, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
-import { used, humanPlays } from '../../shared/hotbar.ts';
+import { SPELLS, checkBonus, dayKey, innateOf, rangeOf, spellCount, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
+import { holdingSpell, used, humanPlays } from '../../shared/hotbar.ts';
 import { answerFeature, hooks as classHooks, type CastingInfo } from './classes.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { answerOpportunity } from './opportunity.ts';
 import { giveAway } from '../sight.ts';
+import { zoneCast, zoneShift, zoneTurnEnd, zoneTurnStart } from './zones.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import {
-  addCond, applyHit, attackRoll, bodies, dropConds, freeAt, ftPer, gap, pointFt, has, heal, hostile, inArea, isOut, name, rollEv,
+  addCond, applyHit, attackRoll, bodies, checkRoll, dropConds, freeAt, ftPer, gap, pointFt, has, heal, hostile, inArea, isOut, name, rollEv,
   rollMods, saveRoll, settle, signed, spellHooks, type Hit,
 } from './core.ts';
 
@@ -52,7 +51,7 @@ export const activeOf = (c: Character, key: string) => c.effects?.find(e => e.sp
 export const concOf = (c: Character) => c.effects?.find(e => e.conc);
 
 /** Does another effect still put this condition on that creature? */
-function condHeld(ctx: Ctx, charId: Id, cond: string, except: SpellEffect) {
+export function condHeld(ctx: Ctx, charId: Id, cond: string, except: SpellEffect) {
   return Object.values(ctx.state.characters).some(x => x.effects?.some(e => e !== except && e.targets.includes(charId) && e.conds?.includes(cond)));
 }
 
@@ -83,7 +82,7 @@ export function endConcentration(ctx: Ctx, c: Character, lost = false) {
 }
 
 /** Puts every remaining effect's conditions back (after a fight or a rest swept the fight conditions). */
-function reapply(ctx: Ctx) {
+export function reapply(ctx: Ctx) {
   for (const c of Object.values(ctx.state.characters)) {
     for (const e of c.effects || []) {
       for (const id of e.targets) for (const cond of e.conds || []) if (ctx.state.characters[id]) addCond(ctx.state.characters[id], cond);
@@ -95,27 +94,21 @@ function reapply(ctx: Ctx) {
 
 /* ------------------------------------------------------------ turn hooks */
 
-/** The start of a creature's turn: its effects count down (Shield ends here), Heroism tops up, auras bite. */
+/** The start of a creature's turn: its effects count down (Shield ends here), Heroism tops up, zones act. */
 export function spellTurnStart(ctx: Ctx, c: Character) {
   const s = ctx.state;
   for (const e of [...(c.effects || [])]) if (--e.left <= 0) endEffect(ctx, c, e);
+  zoneTurnStart(ctx, c);
   if (isOut(c)) return;
   for (const x of Object.values(s.characters)) {
-    for (const e of x.effects || []) {
-      if (e.spell === 'heroism' && e.targets.includes(c.id)) c.sheet.hp.temp = Math.max(c.sheet.hp.temp, statsOf(x).castMod);
-      const sp = SPELLS[e.spell];
-      if (!sp?.aura || x.id === c.id || !hostile(x, c) || isOut(x)) continue;
-      const xt = tokenOfChar(s, x.id), ct = tokenOfChar(s, c.id);
-      if (!xt || !ct || gap(s, xt, ct) > sp.aura) continue;
-      const rolled = Math.max(0, rollEv(ctx, name(x), `${title(e.spell)} damage`, spellDice(sp, e.slot, statsOf(x).castLevel)).total);
-      saves(ctx, x, e.spell, sp, [c], rolled, e.dc ?? statsOf(x).spellDc, e.slot);
-    }
+    for (const e of x.effects || []) if (e.spell === 'heroism' && e.targets.includes(c.id)) c.sheet.hp.temp = Math.max(c.sheet.hp.temp, statsOf(x).castMod);
   }
 }
 
 /** The end of a creature's turn: it saves again against effects that allow it (Hold Person). */
 export function spellTurnEnd(ctx: Ctx, c: Character) {
   const s = ctx.state;
+  zoneTurnEnd(ctx, c);
   for (const x of Object.values(s.characters)) {
     for (const e of [...(x.effects || [])]) {
       if (!e.save || !e.targets.includes(c.id) || has(c, 'dead')) continue;
@@ -272,6 +265,22 @@ function answer(ctx: Ctx, c: Character, yes: boolean, expired = false) {
   }
 }
 
+/** Escape (an action): a STR check (Black Tentacles: STR or DEX, the better) against the spell's DC frees the creature. */
+export function escapeSpell(ctx: Ctx, c: Character): Result {
+  const h = holdingSpell(ctx.state, c);
+  if (!h) return refuse('err.nothingToEscape');
+  const dc = h.e.dc ?? statsOf(h.x).spellDc;
+  const key = SPELLS[h.e.spell].escape === 'strdex' && checkBonus(c.sheet, 'acrobatics') > checkBonus(c.sheet, 'athletics') ? 'acrobatics' : 'athletics';
+  const total = checkRoll(ctx, c, key, `Escape ${title(h.e.spell)} (DC ${dc})`).total;
+  const ok = total >= dc;
+  ctx.log('roll', msg(ok ? 'log.escapeOk' : 'log.escapeFail', { _sp: spKey(h.e.spell), total, dc }), { who: name(c) });
+  if (ok) {
+    h.e.targets = h.e.targets.filter(id => id !== c.id);
+    for (const k of h.e.conds || []) if (!condHeld(ctx, c.id, k, h.e)) dropConds(c, y => y === k);
+  }
+  return { data: { escaped: ok, total } };
+}
+
 export const spellHandlers: Record<string, Handler> = {
   /** A player answers "Use Shield?" / "Hellish Rebuke?": { char, use }. */
   react(ctx, a: { char: Id; use: boolean }) {
@@ -388,7 +397,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
     if (conds.length) active.conds = conds;
     if (sp.repeat && active.conds) active.save ??= { ab: sp.repeat, dc: statsOf(c).spellDc };
   }
-  if (!again && !moveMark && sp.rounds > 0 && (sp.conc || hold.targets.length || hold.self?.length || hold.hp || sp.aura || sp.again)) {
+  if (!again && !moveMark && sp.rounds > 0 && (sp.conc || hold.targets.length || hold.self?.length || hold.hp || sp.aura || sp.again || sp.zone)) {
     const e: SpellEffect = { id: newId('e'), spell: key, slot, left: sp.rounds, targets: hold.targets };
     if (sp.conc) e.conc = true;
     const conds = condsOf(sp);
@@ -396,10 +405,12 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
     if (hold.self?.length) e.self = hold.self;
     if (sp.repeat && e.conds) e.save = { ab: sp.repeat, dc: statsOf(c).spellDc };
     if (hold.hp) e.hp = hold.hp;
-    if (sp.aura) e.dc = statsOf(c).spellDc;
+    if (sp.aura || sp.zone || sp.escape) e.dc = statsOf(c).spellDc;
     if (hold.on) e.on = hold.on;
+    if (sp.zone) e.zone = { at: hold.at || [me.x, me.y], from: { x: me.x, y: me.y, size: me.size } };
     effectsOf(c).push(e);
     if (e.conc) addCond(c, 'concentrating');
+    if (e.zone) zoneCast(ctx, c, e);
   }
   return { data: r.data };
 }
@@ -409,6 +420,7 @@ interface Hold {
   self?: string[];
   hp?: number;
   on?: Id;
+  at?: [number, number]; // where a zone was aimed
 }
 type Resolved = { data: unknown; hold: Hold } | Refusal;
 
@@ -487,12 +499,26 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         const d = pointFt(s, me, at);
         if (d > (sp.range || 0)) return refuse('err.tooFarFor', { d, what: nm, ft: sp.range || 0 });
       }
+      if (sp.zone && again) {
+        // Moonbeam, Flaming Sphere: move the zone (and ram); no slot
+        const moved = zoneShift(ctx, c, me, activeOf(c, key)!, at);
+        if (isRefusal(moved)) return moved;
+        cast(undefined, at);
+        ctx.log('act', msg('log.zoneMoved', { _sp: spKey(key) }), { who });
+        return { data: { moved: at, hit: moved }, hold: none };
+      }
+      if (sp.zone && !sp.zone.on.includes('cast')) {
+        // it appears and acts later (entering, a turn start or end inside)
+        cast(undefined, at);
+        ctx.log('act', msg('log.zoneUp', { _sp: spKey(key), ...lineUp }), { who });
+        return { data: { zone: at }, hold: { targets: [], at } };
+      }
       let inside = bodies(s).filter(b => !has(b.c, 'dead') && inArea(s, sp.shape!, sp.size!, sp.origin!, me, at, b.t, sp.width) && (!sp.foes || hostile(c, b.c)));
       if (sp.foes && sp.count) inside = inside.slice(0, n); // Slow: up to six of the caster's choice
       cast(undefined, at);
       if (!inside.length) {
         ctx.log('act', msg('log.spNobody', { _sp: spKey(key), ...lineUp }), { who });
-        return { data: { targets: [] }, hold: none };
+        return { data: { targets: [] }, hold: { targets: [], at } };
       }
       if (sp.pool) {
         // Sleep, Color Spray: rolled hit points worth of creatures, the weakest first
@@ -512,10 +538,10 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       if (!sp.save) {
         // no save (Cloud of Daggers, Hunger of Hadar): everyone inside takes it
         settle(ctx, `${who}: ${nm}`, inside.map(b => ({ char: b.c.id, damage: rolled, type: sp.type, cond: sp.cond, spell: true })));
-        return { data: { affected: inside.map(b => name(b.c)), damage: rolled }, hold: { targets: conds.length ? inside.map(b => b.c.id) : [] } };
+        return { data: { affected: inside.map(b => name(b.c)), damage: rolled }, hold: { targets: conds.length ? inside.map(b => b.c.id) : [], at } };
       }
       const r = saves(ctx, c, key, sp, inside.map(b => b.c), rolled, st.spellDc, slot);
-      return { data: r.data, hold: { targets: r.failed } };
+      return { data: r.data, hold: { targets: r.failed, at } };
     }
     case 'auto': {
       // Magic Missile: one dart per pick (repeats allowed; the last pick gets the rest), one damage roll
@@ -651,16 +677,18 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
 }
 
 /** Saving throws against one damage roll: failed = full damage and the conditions, saved = half or none. */
-function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Character[], rolled: number, dc: number, slot = sp.lvl) {
+export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Character[], rolled: number, dc: number, slot = sp.lvl) {
   const hits: Hit[] = [];
   const out: Record<string, string> = {};
-  const failed: Id[] = [];
+  const failed: Id[] = []; // failed and caught by its condition
+  const failedAll: Id[] = [];
   const spared = classHooks.spare({ ctx, c, key, slot, chars }); // Sculpt Spells: they succeed without a roll
   for (const x of chars) {
     if (!sp.save) {
       // no save on the cast (Otto's Irresistible Dance): it simply happens; the repeat saves come later
       hits.push({ char: x.id, damage: rolled, type: sp.type, cond: sp.cond, by: c.id });
       out[name(x)] = 'failed';
+      failedAll.push(x.id);
       if (sp.cond) failed.push(x.id);
       continue;
     }
@@ -676,12 +704,13 @@ function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Charact
     const dealt = sp.noKill ? Math.min(dmg, Math.max(0, x.sheet.hp.cur + x.sheet.hp.temp - 1)) : dmg; // Harm leaves 1 HP
     hits.push({ char: x.id, damage: dealt, type: sp.type, cond: !ok && sp.cond ? sp.cond : undefined, by: c.id });
     out[name(x)] = ok ? 'saved' : 'failed';
+    if (!ok) failedAll.push(x.id);
     if (!ok && sp.cond) failed.push(x.id);
     ctx.log('roll', msg('log.spSave', { _sp: spKey(key), target: name(x), sv, dc, dmg: dealt, type: sp.type ? ' ' + sp.type : '', _ab: `ab.${sp.save}`, _res: ok ? 'frag.saved' : 'frag.failed', _dmg: dealt ? 'frag.saveDmg' : '' }), { who: name(c) });
   }
   for (const h of hits) h.spell = true; // spell damage, also at a turn start (Spirit Guardians): Aura of Warding
   settle(ctx, `${name(c)}: ${title(key)}`, hits);
-  return { data: { saves: out, damage: rolled }, failed };
+  return { data: { saves: out, damage: rolled }, failed, failedAll };
 }
 
 /** Dispel Magic on a creature: spells on it of the slot's level or lower end; higher ones need a check. */
