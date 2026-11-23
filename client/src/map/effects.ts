@@ -29,6 +29,7 @@ const FONT = '"Trebuchet MS", system-ui, sans-serif';
 export class Effects {
   world = new Container(); // inside the camera
   screen = new Container(); // screen space
+  talk = new Container(); // speech bubbles (screen space), kept out of the bloom: the white box glowed and the text blurred
   private fx: Fx[] = [];
   private parts: Part[] = [];
   private bolts: Bolt[] = [];
@@ -298,7 +299,7 @@ export class Effects {
     txt.position.set(bx + padX, by + padY);
     c.addChild(shadow, box, txt);
     c.visible = false;
-    this.screen.addChild(c);
+    this.talk.addChild(c);
     this.bubbles.set(id, { t0: now, ms: Math.max(ms, text.length * TYPE_MS + 1500), c, txt, lines, shown: -1, head, onLetter });
   }
 
@@ -485,5 +486,6 @@ export class Effects {
   destroy() {
     this.world.destroy({ children: true });
     this.screen.destroy({ children: true });
+    this.talk.destroy({ children: true });
   }
 }

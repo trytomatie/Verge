@@ -1,7 +1,7 @@
 // Post-processing for the map ("post processing is king"): bloom on bright pixels (torches, fire, spell
 // effects, glowing UI accents on the map), a warm colour grade and a vignette. Screen-space, so the cost
 // doesn't grow with the map. Off with localStorage verge.fx = 'off' (slow GPUs).
-import { ColorMatrixFilter, Sprite, Texture, type Application } from 'pixi.js';
+import { ColorMatrixFilter, Sprite, Texture, type Application, type Container } from 'pixi.js';
 import { AdvancedBloomFilter } from 'pixi-filters';
 
 export const fxOn = () => {
@@ -25,8 +25,9 @@ function vignetteTexture() {
   return Texture.from(c);
 }
 
-/** Adds the effects to the app; call the returned function on every frame (it follows the screen size). */
-export function addPostFx(app: Application) {
+/** Adds the effects to `scene` (the map and its overlay, at the screen's origin; what sits outside it, like
+ *  the speech bubbles, is drawn clean on top); call the returned function on every frame (it follows the screen size). */
+export function addPostFx(app: Application, scene: Container) {
   if (!fxOn()) return () => {};
   const grade = new ColorMatrixFilter();
   grade.saturate(0.12, true);
@@ -36,14 +37,14 @@ export function addPostFx(app: Application) {
   const bloom = new AdvancedBloomFilter({ threshold: 0.62, bloomScale: 0.8, brightness: 1, blur: 6, quality: 5 });
   // at the screen's own resolution: the default (1) drew the whole map at half size on 2x screens and blurred the pixel art
   grade.resolution = bloom.resolution = 'inherit';
-  app.stage.filters = [grade, bloom];
+  scene.filters = [grade, bloom];
   const vignette = new Sprite(vignetteTexture());
   vignette.eventMode = 'none';
-  app.stage.addChild(vignette);
+  scene.addChild(vignette);
   return () => {
-    app.stage.filterArea = app.screen;
+    scene.filterArea = app.screen;
     vignette.width = app.screen.width;
     vignette.height = app.screen.height;
-    if (vignette.parent && app.stage.children.at(-1) !== vignette) app.stage.addChild(vignette); // stay on top
+    if (vignette.parent && scene.children.at(-1) !== vignette) scene.addChild(vignette); // stay on top
   };
 }

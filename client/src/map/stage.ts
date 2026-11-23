@@ -132,8 +132,11 @@ export class MapStage {
     this.off.push(onPreview(() => this.update()));
     this.world.addChild(this.mapSprite, this.gridG, this.fogG, this.vision.root, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.effects.world);
     this.overlay.addChild(this.drawL.screen, this.effects.screen, this.label);
-    app.stage.addChild(this.world, this.overlay);
-    const post = addPostFx(app);
+    // bloom and grade on the map and its overlay; the speech bubbles go on top, clean, so they stay readable
+    const scene = new Container();
+    scene.addChild(this.world, this.overlay);
+    app.stage.addChild(scene, this.effects.talk);
+    const post = addPostFx(app, scene);
     app.ticker.add(() => (this.tick(), post()));
     this.ro = new ResizeObserver(() => {
       app.resize();
