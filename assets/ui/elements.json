@@ -289,6 +289,54 @@
    "w": 37,
    "h": 39
   },
+  "icon_dm_music_night": {
+   "w": 36,
+   "h": 36
+  },
+  "icon_dm_music_stop": {
+   "w": 35,
+   "h": 37
+  },
+  "icon_dm_amb_stop": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_dm_music_mixer": {
+   "w": 36,
+   "h": 35
+  },
+  "icon_cond_deafened": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_cond_exhaustion": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_cond_grappled": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_cond_incapacitated": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_cond_petrified": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_cond_unconscious": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_cond_dead": {
+   "w": 33,
+   "h": 37
+  },
+  "icon_dmg_acid": {
+   "w": 38,
+   "h": 40
+  },
   "icon_dice_d4": {
    "w": 35,
    "h": 35
