@@ -41,6 +41,14 @@ Open the link, type your name and the table password, pick your character. If th
 - **Level up:** when the DM grants a level, a gold "Level up ready" button appears (also on the sheet):
   roll the hit die or take the average, pick the subclass when it's due, the new features' picks, the
   Ability Score Improvement at 4, new spells and the prepared list; a summary, then Level up.
+- **Feats:** at an Ability Score Improvement level the switch "Ability scores | Feat" offers every official
+  feat instead (the 42 of the Player's Handbook, Xanathar's racial feats, Tasha's). Hover a feat for its
+  rule, its +1 (half-feats), its prerequisite (unmet ones are greyed out) and how much the engine does for
+  you; then pick its ability and options. Taken feats are listed on the sheet under Feats. Some bring bar
+  entries: Great Weapon Master / Sharpshooter (-5 to hit, +10 damage toggle), Lucky (ready a luck point:
+  advantage on the next roll), Polearm Strike, Shield Shove, Healer's Kit, Inspiring Speech; feat spells
+  (Magic Initiate, Fey Touched...) sit on the bar without a slot, at will or once per long rest. The DM
+  can switch feats off in the table rules.
 
 - **Move:** click the square to walk to (or drag your token, or WASD / arrow keys). In a fight you move on your
   turn, within your speed, by clicking or dragging (no WASD in a fight); the squares you can still reach are shown, with the cost in feet.
@@ -253,7 +261,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   aiming, everyone sees death saves, flanking (optional rule: melee advantage with an ally opposite),
   players roll their own initiative (a Roll initiative button; until then they wait at the end of the
   order), DM rulings instead of the engine, enemy HP for players (percent / bar only / hidden), critical
-  hits (double dice / max dice + a roll), gambits per fight. Defaults are the normal behaviour.
+  hits (double dice / max dice + a roll), feats (optional rule, on by default), gambits per fight.
+  Defaults are the normal behaviour.
 - **Campaigns** tab: open (switch: saves this one, players at the table follow), **Copy**, **Export** (one
   JSON with the maps and pictures), **Delete** (two clicks; never the open one; a built-in campaign only
   loses its save: **Reset**), **New campaign** (empty or a copy of another), **Import a campaign file**.
@@ -278,6 +287,9 @@ PCs nobody has claimed are played by the AI.
 - `grant_level char=<PC> n=` levels a PC up: one a player plays gets the levels to take on their screen
   (`auto=true` levels it now); others level right away with sensible picks (subclass, feature picks, the
   ASI on the main ability, new spells, average HP), or the subclass/choices/asi/spells you give.
+  `feat=` (id or name, e.g. "Great Weapon Master") takes a feat at the first ASI level on the way, with
+  `feat_ability` (the half-feat's +1) and `feat_picks` (e.g. `{"element":["fire"]}`); `create_pc` takes the
+  same with a `level` of 4 or more. Prerequisites are checked.
 - `encounter` gives the party's 5e XP budget (easy / medium / hard / deadly) and rates a planned group
   (`creatures=["Goblin x3", "CR 1/2 x2"]`) or the enemies on the map, with warnings (a creature above
   the party's level, far past deadly, a party of one or two). Creatures need a CR (creature editor) to count.

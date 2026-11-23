@@ -380,6 +380,10 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
               </div>
             </SheetSection>
           )}
+          {!!s.feats?.length && <SheetSection title={t('card.feats')}><ul className="sh-feats">{s.feats.map(f => {
+            const picks = Object.values(f.picks || {}).flat().map(x => x.replace(/[-_]/g, ' ')).join(', ');
+            return <li key={f.id} {...tip.on({ title: t(`feat.${f.id}`), lines: [t(`feat.${f.id}.text`), picks] })}>{t(`feat.${f.id}`)}{f.ab ? ` (${abbr(f.ab)} +1)` : ''}{picks ? `: ${picks}` : ''}</li>;
+          })}</ul></SheetSection>}
           {s.features.length > 0 && <SheetSection title={t('card.features')}><ul className="sh-feats">{s.features.map((f, i) => {
             const fk = featKey(f);
             const known = hasKey(`sh.feat.${fk.key}`);

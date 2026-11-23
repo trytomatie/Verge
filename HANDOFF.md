@@ -77,6 +77,22 @@ other PCs and runs the table).
   `create_pc`), `autoLevel(sheet, given)` = a valid `LevelInput` (MCP `grant_level`); both pick from the data
   generically, the tables only order preferences. Tests: `tests/create.test.ts`, `tests/builds.test.ts`
   (every class 1-20, every race x background), `tests/e2e/create.spec.ts`. Not yet: no swapping a known spell on level-up; generic "a martial weapon" equipment becomes a fixed weapon (`GENERIC_WEAPONS`: longsword, spear...), no picker yet.
+- **Feats** (optional rule, `Settings.feats` false = off): all 72 official feats (42 PHB, 15 XGtE racial,
+  15 TCE) as data in `shared/feats.ts` (`FeatDef`: half-feat `ab`, `pre` (ability / armor / martial /
+  caster / race / Small), `choices` by source (skills, tools, languages, weapons, maneuvers, spells from a
+  list or the picked class...), fixed `spells`, armor, speed, Tough's `hpPerLevel`, resistances, `auto` =
+  how much is automated; texts `feat.<id>`, `featc.<choice>` en/de in the same file). `Sheet.feats` =
+  `SheetFeat {id, ab, picks}`. Rules in `shared/feat-rules.ts` (`featOptions`, `preOk`/`preText`,
+  `validateFeat`, `applyFeat`, `autoFeat` for the AI); `LevelInput.feat` replaces the asi
+  (`validateLevel(sh, inp, {noFeats})`). Feat spells are innate (`featSpells` -> shared/spells.ts
+  `innateOf`). Engine: `server/rules/feats.ts` is one more hook module run after the classes'
+  (`classes.ts all()`), its bar entries are `FEAT_ACTIONS` (`feat:feat-*`, dispatched by combat.ts
+  `feature()`); core.ts `damage()` asks `adeptIgnores`, opportunity.ts `sentinelIgnoresDisengage` /
+  `mobileSafe`, condition `stopped` = speed 0 (Sentinel). UI: `client/src/create/FeatPick.tsx` in the
+  level-up's ASI group, Feats section in `CharCard`, Table rules toggle. MCP `grant_level` / `create_pc`
+  `feat`, `feat_ability`, `feat_picks`. Not automated (narrated, listed in feats.ts' header): reaction
+  feats, GWM's bonus attack, Elemental Adept's 1s as 2s, the class options of Fighting Initiate / Martial /
+  Metamagic / Eldritch Adept; Artificer Initiate picks from the wizard list. Tests: `tests/feats.test.ts`.
 - **Spells**: data in `shared/spells/level0-6.ts` (every PHB spell 0-6, row helper and `SpellDef` in
   `def.ts`; `classSpells(cls)`, `spellDice`/`spellCount` for cantrip tiers and upcasting in `index.ts`),
   names/descriptions as `sp.<key>`/`sp.<key>.text` in `shared/i18n/spells.{en,de}.ts`. Engine:
