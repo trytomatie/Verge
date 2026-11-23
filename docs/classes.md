@@ -270,6 +270,19 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 - Hunter: [tested] Hunter's Prey: Colossus Slayer, Giant Killer (reaction), Horde Breaker (bar entry, pick the creature).
   Beast Master: [tested] Ranger's Companion (own token `<ranger id>-companion`, played by the ranger's player, out of
   the initiative order; bar: call, Command: Attack/Dash/Disengage/Dodge/Help, Companion: Move; long rest heals it)
+- Levels 4-12 (`tests/classes/ranger-12.test.ts`, incl. 1 -> 12 level-ups per archetype): [tested] Extra Attack (5,
+  `attacks` hook) - [tested] Favored Enemy (2nd) (6, own pick `favored-enemy-2`, counts for the advantage) - Natural
+  Explorer 2nd / 3rd terrain (6 / 10, picks, narrated) - [tested] Land's Stride (8: advantage on saves against the
+  druid's `PLANT_SPELLS`, first save and repeats; terrain and thorns narrated) - [tested] Hide in Plain Sight (10:
+  out of a fight, condition `camouflaged`, +10 Stealth until the ranger moves, attacks or casts) - spells: slots to
+  3rd level at 9, known 7 at 11 (4th-level ranger spells come at 13)
+- Hunter: [tested] Defensive Tactics (7, pick: Escape the Horde = disadvantage on `opportunity` attacks, Multiattack
+  Defense = +4 AC in `rolled` after a hit this turn, Steel Will = `RollInfo.against` 'frightened'), [tested] Multiattack
+  (11, pick; `when`-gated bar entries Volley = every hostile creature within 10 ft of a square in range, Whirlwind
+  Attack = every hostile creature in reach; one roll each, allies spared, no ammunition).
+  Beast Master: [tested] Exceptional Training (7: Training: Dash/Disengage/Dodge/Help as bonus actions, refused after
+  the companion attacked this turn and blocking its attack after; "magical attacks" text only), [tested] Bestial Fury
+  (11: Command: Attack makes two attacks, the second at the same creature if it still stands)
 
 ### Rogue
 - [tested] Expertise (pick of 2 incl. thieves' tools; totals live in the sheet, `toolsBonus` for tools) -
