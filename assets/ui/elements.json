@@ -601,6 +601,50 @@
    "w": 40,
    "h": 40
   },
+  "icon_the_third_eye": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_hypnotic_gaze": {
+   "w": 39,
+   "h": 34
+  },
+  "icon_instinctive_charm": {
+   "w": 39,
+   "h": 34
+  },
+  "icon_improved_minor_illusion": {
+   "w": 38,
+   "h": 33
+  },
+  "icon_malleable_illusions": {
+   "w": 40,
+   "h": 35
+  },
+  "icon_illusory_self": {
+   "w": 40,
+   "h": 35
+  },
+  "icon_minor_alchemy": {
+   "w": 40,
+   "h": 33
+  },
+  "icon_transmuter_s_stone": {
+   "w": 39,
+   "h": 32
+  },
+  "icon_shapechanger": {
+   "w": 40,
+   "h": 34
+  },
+  "icon_end_shapechange": {
+   "w": 40,
+   "h": 34
+  },
+  "icon_turn_undead": {
+   "w": 40,
+   "h": 34
+  },
   "icon_divine_intervention": {
    "w": 40,
    "h": 40
