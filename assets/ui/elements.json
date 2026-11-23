@@ -669,6 +669,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_patient_defense": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_step_of_the_wind": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_deflect_missiles": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_slow_fall": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_stunning_strike": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_stillness_of_mind": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_topple": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_push": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_addle": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_wholeness_of_body": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_shadow_step": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_elemental_attunement": {
+   "w": 39,
+   "h": 40
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
