@@ -239,7 +239,7 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   const react = hit && nat < x.critOn ? spellHooks.hit?.(ctx, att, tgt, r.total, ac) : undefined;
   if (react === 'miss') hit = false;
   // 5e: a hit on an unconscious or paralyzed creature from within 5 ft is a crit
-  const crit = hit && (nat >= x.critOn || (helpless && dist <= ftPer(s)));
+  const crit = hit && (nat >= x.critOn || !!x.critHit || (helpless && dist <= ftPer(s)));
   if (a.spell) ctx.emit({ type: 'fx', fx: a.name.toLowerCase(), from: atok.id, to: ttok.id });
   let expr = a.dmg;
   const extras: string[] = [];

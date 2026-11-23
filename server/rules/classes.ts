@@ -45,6 +45,7 @@ export interface AttackInfo {
   adv(d: 1 | -1, why: string): void; // why: a key `why.<why>` (shown in the log line)
   bonus: string; // extra to-hit terms, e.g. '+1d4'
   critOn: number; // lowest natural d20 that crits (20; Improved Critical 19)
+  critHit?: boolean; // every hit is a crit (Assassinate against a surprised creature)
 }
 
 /** An attack that hit: add damage (Sneak Attack, Rage, Divine Smite) before it is rolled. */
