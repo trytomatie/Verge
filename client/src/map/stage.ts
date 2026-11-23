@@ -12,6 +12,7 @@ import { castFx, spellFxOf, type SpellFx } from './spellfx.ts';
 import { spriteKit } from './sprites.ts';
 import { isDown, TokenView, VEC, type Grid } from './tokens.ts';
 import { addPostFx } from './post.ts';
+import { DrawLayer } from './drawings.ts';
 
 type Drag =
   | { kind: 'maybe'; target: Id | null; sx: number; sy: number }
@@ -42,6 +43,7 @@ export class MapStage {
   private aimG = new Graphics();
   private tokenLayer = new Container({ sortableChildren: true });
   private effects = new Effects(this.kit);
+  private drawL = new DrawLayer({ grid: () => this.grid, zoom: () => this.zoom, toWorld: (x, y) => this.toWorld(x, y), toScreen: (x, y) => this.toScreen(x, y), props: () => this.p, canvas: () => this.app.canvas });
   private overlay = new Container();
   private label: Text; // pointer label: feet, aim hint
   private tokens = new Map<Id, TokenView>();
@@ -116,8 +118,8 @@ export class MapStage {
     app.canvas.style.display = 'block';
     app.canvas.style.touchAction = 'none';
     this.host.appendChild(app.canvas);
-    this.world.addChild(this.mapSprite, this.gridG, this.fogG, this.groundG, this.aimG, this.tokenLayer, this.effects.world);
-    this.overlay.addChild(this.effects.screen, this.label);
+    this.world.addChild(this.mapSprite, this.gridG, this.fogG, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.effects.world);
+    this.overlay.addChild(this.drawL.screen, this.effects.screen, this.label);
     app.stage.addChild(this.world, this.overlay);
     const post = addPostFx(app);
     app.ticker.add(() => (this.tick(), post()));
@@ -159,6 +161,7 @@ export class MapStage {
     this.ro?.disconnect();
     for (const v of this.tokens.values()) v.destroy();
     this.tokens.clear();
+    this.drawL.destroy();
     this.app.destroy(true, { children: true });
   }
 
@@ -229,6 +232,7 @@ export class MapStage {
       this.aimRef = this.p.aim;
       this.picked = [];
     }
+    this.drawL.sync(sc);
     this.computeReach();
     this.drawPointer();
   }
@@ -418,6 +422,7 @@ export class MapStage {
     }
     if (e.button === 2) return this.rightClick(e, sx, sy);
     if (e.button !== 0) return;
+    if (!this.p.aim && this.drawL.down(sx, sy, e)) return;
     if (this.p.brush && !this.p.aim) {
       this.drag = { kind: 'brush', painted: new Set() };
       return this.move(e);
@@ -433,6 +438,7 @@ export class MapStage {
   private move(e: PointerEvent) {
     const { sx, sy } = this.local(e);
     this.ptr = { sx, sy, inside: true };
+    if (this.drawL.move(sx, sy, e)) return;
     const d = this.drag;
     if (d?.kind === 'maybe' && Math.hypot(sx - d.sx, sy - d.sy) > DRAG_PX) {
       if (d.target && !this.p.aim && this.canControl(d.target) && !this.pending) this.startTokenDrag(d.target);
@@ -459,6 +465,7 @@ export class MapStage {
   }
 
   private up(e: PointerEvent) {
+    if (this.drawL.up(0, 0, e)) return;
     const d = this.drag;
     this.drag = null;
     if (!d) return;
@@ -486,6 +493,7 @@ export class MapStage {
   }
 
   private cancelDrag() {
+    this.drawL.cancel();
     if (this.drag?.kind === 'token') this.drag.ghost.destroy({ children: true });
     this.drag = null;
     this.drawPointer();
@@ -530,6 +538,7 @@ export class MapStage {
 
   private key(e: KeyboardEvent, down: boolean) {
     if (typing()) return;
+    if (this.drawL.key(e, down)) return;
     if (e.key === ' ') {
       if (down && this.ptr.inside) e.preventDefault();
       this.space = down;
@@ -903,6 +912,9 @@ export class MapStage {
         this.effects.ping(g.offsetX + x * g.size, g.offsetY + y * g.size, e.who, now);
         return;
       }
+      case 'measure':
+        this.drawL.showMeasure(e, now);
+        return;
       case 'turn':
         this.effects.flash(t('map.turn', { name: e.name }), now);
         return;
@@ -946,5 +958,6 @@ export class MapStage {
     for (const v of this.tokens.values()) v.tick(now, g, this.kit, icon);
     if (this.p.aim?.kind === 'token' && this.ptr.inside) this.drawPointer(); // targets may be walking
     this.effects.tick(now, g.size, this.toScreen, this.app.screen.width, this.app.screen.height);
+    this.drawL.tick(now);
   }
 }

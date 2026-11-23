@@ -117,6 +117,18 @@ other PCs and runs the table).
   `shared/sfx.ts` names, `client/src/sfx.tsx` synthesizes them with WebAudio; volume in localStorage
   `verge.sfxVol`), fight/rest/`restoreEconomy` (on the selected creature) slots. MapView `onGroundMenu`:
   right-click on empty ground (DM: drop the brush, else deselect; player: stop looking).
+- **Drawing, measuring, handouts:** `Scene.drawings` (`Drawing`: owner, layer players|dm, kind pen/line/rect/
+  circle/text/template, points in squares, palette colour, width in sprite px, 5e template shape + sizeFt);
+  geometry, palette, limits and `measureFeet` (Chebyshev, the movement rule) in `shared/drawings.ts`;
+  actions `draw`/`eraseDrawing`/`clearDrawings`/`measure` (event `measure` {a, b}: never from/to, eventFor
+  reads those as tokens) in `server/drawings.ts` (cap 300 per scene; players: own only, players layer,
+  `settings.noPlayerDraw`); view.ts drops the DM layer. Map: `client/src/map/drawings.ts` (`DrawLayer`: world
+  layer under the tokens, labels in screen space, takes pointer/keys first while MapView `draw` is set or M
+  is held). Tools: `client/src/draw/` (`useDrawTool`, `DrawPalette`; DM slots `draw_*` in barLayout, icons
+  `icon_draw_*` fall back to labels). Handouts: `GameState.handouts`, `server/handouts.ts` (handoutCreate/
+  Show/Remove; pictures uploaded through `/api/maps`, `/c/...` only), players get those shown to them without
+  `to`; MCP `handout` (`server/handouts-mcp.ts`); UI `client/src/handouts/Handouts.tsx` (popup = newest shown
+  since localStorage `verge.handoutsSeen`).
 - **Languages** (`shared/i18n/`): `t(key, params)` with flat dictionaries, `en.ts` the source of truth,
   `de.ts` German (5e terms of the German books); `tests/i18n.test.ts` checks both match and that every key
   used in the code exists. The server stays English for the AI but sends keys: log entries carry

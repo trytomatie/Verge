@@ -19,6 +19,7 @@ export type GameEvent =
   | { type: 'damage'; token: Id; amount: number; heal?: boolean; crit?: boolean; miss?: boolean; noNum?: boolean } // noNum: table rule hides the number
   | { type: 'fx'; fx: string; from?: Id; to?: Id; at?: [number, number] }
   | { type: 'ping'; x: number; y: number; who: string }
+  | { type: 'measure'; a: [number, number]; b: [number, number]; ft: number; who: string } // a shared measure (squares; not from/to: those name tokens)
   | { type: 'turn'; token: Id; name: string }
   | { type: 'sfx'; name: SfxName };
 

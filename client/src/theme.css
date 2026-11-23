@@ -411,3 +411,32 @@ button.tmenu-row:hover, button.tmenu-row:focus-visible, button.tmenu-row:focus {
 
 /* "Roll initiative" over the player's bar (player/RollInit.tsx) */
 .roll-init { position: fixed; left: 50%; bottom: calc(var(--bar-h, 188px) + 56px); transform: translateX(-50%); z-index: 45; animation: toast-in .25s ease-out both; }
+
+/* map drawing palette (client/src/draw): next to the Dice button on the player screen, over the tools dock for the DM */
+.drawbtn { position: absolute; right: 8px; top: 140px; z-index: 6; }
+.drawpal { position: absolute; right: 8px; top: 184px; width: min(406px, calc(100vw - 16px)); z-index: 7; gap: 6px; }
+.toolsbar ~ .drawpal { top: auto; right: 8px; bottom: calc(var(--bar-h, 160px) + 34px); width: 316px; }
+.drawtools { flex-wrap: wrap; gap: 4px; }
+.drawtools .islot { width: 44px; height: 44px; }
+.drawtools .islot .lbl { font-size: 10px; line-height: 1.05; text-align: center; max-width: 40px; overflow: hidden; word-break: break-word; pointer-events: none; }
+.drawtools .islot:disabled { cursor: default; }
+.drawhint { font-size: 13px; min-height: 2.5em; }
+.swatch { width: 26px; height: 26px; padding: 0; cursor: pointer; border: 0; box-shadow: inset 0 0 0 2px #0a080d, 0 0 0 2px var(--gold-dim); }
+.swatch.on { box-shadow: inset 0 0 0 2px #0a080d, 0 0 0 2px var(--gold), 0 0 6px 1px rgba(242, 192, 88, .7); }
+.wbtn { width: 38px; display: grid; place-items: center; }
+.wbtn i { display: block; width: 22px; }
+
+/* handouts (client/src/handouts): a pixel window over everything; pictures fit (zoom scrolls), texts on parchment */
+.handout-back { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(8, 6, 12, .6); }
+.handout { width: min(820px, calc(100vw - 32px)); max-height: calc(100vh - 48px); gap: 8px; animation: toast-in .2s ease-out; }
+.handout-img { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; overflow: hidden; background: #0c0a10; box-shadow: inset 0 0 0 var(--s) var(--gold-dim); }
+.handout-img.zoomed { display: block; overflow: auto; cursor: grab; }
+.handout-img img { display: block; max-width: 100%; max-height: calc(100vh - 160px); object-fit: contain; image-rendering: auto; }
+.parchment { overflow: auto; max-height: calc(100vh - 160px); white-space: pre-wrap; padding: 22px 26px; color: #3a2a18; font-size: 17px; line-height: 1.45;
+  background: radial-gradient(circle at 30% 20%, #f3e6c4 0, transparent 60%), #e9d8b0;
+  box-shadow: inset 0 0 0 3px #b8955a, inset 0 0 0 5px #5a3f1e, inset 0 0 34px rgba(110, 70, 20, .45); }
+.handout-img + .parchment { max-height: 30vh; }
+.handoutlist { position: absolute; right: 8px; top: 52px; width: 280px; max-height: calc(100vh - 210px); overflow: auto; z-index: 8; }
+.handoutrow { gap: 4px; padding: 4px 6px; cursor: default; }
+.handoutrow .row { gap: 6px; }
+.handout-thumb { width: 40px; height: 40px; object-fit: cover; box-shadow: 0 0 0 var(--s) var(--gold-dim); }

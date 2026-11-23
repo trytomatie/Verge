@@ -3,6 +3,8 @@
 import type { GameEvent } from '../shared/protocol.ts';
 import type { GameState, Id, Sheet } from '../shared/types.ts';
 import type { Who } from './auth.ts';
+import { playerDrawings } from './drawings.ts';
+import { playerHandouts } from './handouts.ts';
 
 const fogged = (s: GameState, x: number, y: number) => {
   const fog = s.scenes[s.activeScene]?.fog;
@@ -71,7 +73,7 @@ export function viewFor(s: GameState, who: Who): GameState {
   return {
     ...s,
     // while the DM prepares, players get no map at all (the client shows a curtain)
-    scenes: sc && !s.settings.prep ? { [sc.id]: { ...sc, tokens, notes: undefined } } : {},
+    scenes: sc && !s.settings.prep ? { [sc.id]: { ...sc, tokens, notes: undefined, drawings: playerDrawings(sc) } } : {},
     characters,
     players: Object.fromEntries(Object.entries(s.players).filter(([, p]) => !p.lobby)), // not the ones waiting in the lobby
     library: {},
@@ -85,6 +87,7 @@ export function viewFor(s: GameState, who: Who): GameState {
       turn: s.combat.order.filter(c => tokens[c.tokenId]).findIndex(c => c.tokenId === s.combat!.order[s.combat!.turn]?.tokenId),
     },
     notes: undefined,
+    handouts: playerHandouts(s, who), // only the ones shown to this player
     requests: undefined, // DM -> AI requests
   };
 }

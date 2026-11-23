@@ -159,7 +159,33 @@ export interface Scene {
   // Blocked squares "x,y" (walls, pillars, deep water): tokens can't stand on or walk through them; every
   // other square is walkable. Part of the map, so players see them too. Rules: shared/collision.ts.
   walls?: string[];
+  drawings?: Drawing[]; // pen, shapes, spell templates, text labels (shared/drawings.ts); layer 'dm' is DM-only
   notes?: string; // DM-only
+}
+
+/** A drawing on a scene. Points are in squares (fractions allowed, 0,0 = the grid's top left corner). */
+export interface Drawing {
+  id: Id;
+  owner: Id; // the player's id, or 'dm' (the DM and the AI)
+  layer: 'players' | 'dm'; // 'players': everyone sees it; 'dm': players never get it (view.ts)
+  kind: 'pen' | 'line' | 'rect' | 'circle' | 'text' | 'template';
+  pts: number[]; // x0,y0,x1,y1,...: pen = the stroke; line/rect/circle/template = start, end; text = where
+  color: string; // one of PALETTE
+  width: number; // sprite pixels (a square is 40)
+  text?: string; // text labels
+  shape?: 'sphere' | 'cube' | 'cone' | 'line'; // templates: the 5e area, sizeFt from the start point
+  sizeFt?: number;
+}
+
+/** A handout the DM shows players: a picture (uploaded under /c/) and/or a text (letter, note, poster). */
+export interface Handout {
+  id: Id;
+  title: string;
+  text?: string;
+  image?: string; // url
+  shown?: number; // ms when last shown (players get it from then on; a newer time pops it up again)
+  to?: Id[]; // player ids it was shown to; undefined = everyone. DM-only (stripped for players)
+  t: number;
 }
 
 export interface Combatant {
@@ -218,6 +244,7 @@ export interface Settings {
   dmCalcs: boolean; // true = the DM rules on verdicts instead of the engine
   animMs: number; // walk animation per square, 0 = off
   prep?: boolean; // "preparing the scene": players see a curtain, no map, tokens or map events
+  noPlayerDraw?: boolean; // true = players may not draw on the map
   // lobby (server/lobby.ts)
   approval?: boolean; // new names wait for the DM's OK (switched on at start when tunnelled)
   aiApproves?: boolean; // the AI may approve/deny joins
@@ -258,6 +285,7 @@ export interface GameState {
   talk?: Talk | null;
   notes?: string; // campaign notes, DM-only
   requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
+  handouts?: Handout[]; // players get the ones shown to them (view.ts)
   logN: number;
 }
 

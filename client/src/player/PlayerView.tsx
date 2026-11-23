@@ -11,6 +11,9 @@ import { SoundPicker } from '../sfx.tsx';
 import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { playerTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
+import { DrawPalette } from '../draw/DrawPalette.tsx';
+import { useDrawTool } from '../draw/tool.ts';
+import { HandoutList, HandoutWindow, useHandoutPopup } from '../handouts/Handouts.tsx';
 import { RollInit } from './RollInit.tsx';
 import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, LangPicker, LogList, Portrait, send, skillLabel, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
 
@@ -24,6 +27,13 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const [diceOpen, setDiceOpen] = useState(false);
   const [talkTo, setTalkTo] = useState<{ id: Id; name: string } | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null); // the token right-click menu
+  const ds = useDrawTool(); // drawing on the map: the Draw button opens the palette
+  const [drawOpen, setDrawOpen] = useState(false);
+  const drawRef = useRef(false);
+  drawRef.current = drawOpen;
+  const closeDraw = () => (setDrawOpen(false), ds.setTool(null));
+  const ho = useHandoutPopup(state); // a handout the DM just showed pops up
+  const [handoutsOpen, setHandoutsOpen] = useState(false);
   const afterUse: NonNullable<Parameters<typeof useAim>[2]> = (e, res) => {
     // Talk: the engine noted who we address; now let the player say it
     const d = res.data as { talkTo?: Id; name?: string } | undefined;
@@ -45,7 +55,8 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       if (e.key === 'i' || e.key === 'I') setInvOpen(o => !o);
       // Esc: the map cancels aiming first; otherwise it closes the open drawers, or opens the options
       if (e.key === 'Escape' && !aimRef.current) {
-        if (panelsRef.current) (setSheetOpen(false), setInvOpen(false), setOptsOpen(false));
+        if (drawRef.current) (setDrawOpen(false), ds.setTool(null));
+        else if (panelsRef.current) (setSheetOpen(false), setInvOpen(false), setOptsOpen(false));
         else setOptsOpen(true);
       }
       // Enter opens the chat (unless aiming: then the map uses Enter to confirm the targets)
@@ -67,7 +78,8 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
         <div className="curtain"><span className="win ttl">{t('pl.preparing')}</span></div>
       ) : (
         <MapView state={state} me={me} myToken={myToken?.id} send={send} selected={selected} onSelect={setSelected}
-          aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} onGroundMenu={() => setSelected(null)} />
+          aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} onGroundMenu={() => (setSelected(null), ds.setTool(null))}
+          draw={drawOpen ? ds.draw : null} />
       )}
       {menu && (
         <TokenMenu key={`${menu.token}:${menu.x}:${menu.y}`} at={menu} title={charOfToken(state, menu.token)?.sheet.name || ''} onClose={() => setMenu(null)}
@@ -92,7 +104,9 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
         </div>
       )}
       <button className="btn optbtn" onClick={() => setOptsOpen(o => !o)} title={t('pl.optionsTip')} aria-expanded={optsOpen}>{t('pl.menu')}</button>
-      <button className="btn dicebtn" onClick={() => setDiceOpen(o => !o)} title={t('pl.diceTip')} aria-expanded={diceOpen}>{t('pl.dice')}</button>
+      <button className="btn dicebtn" onClick={() => (setDiceOpen(o => !o), closeDraw())} title={t('pl.diceTip')} aria-expanded={diceOpen}>{t('pl.dice')}</button>
+      <button className="btn drawbtn" onClick={() => (drawOpen ? closeDraw() : (setDrawOpen(true), setDiceOpen(false), ds.setTool(ds.tool || 'pen')))} title={t('draw.btnTip')} aria-expanded={drawOpen}>{t('draw.btn')}</button>
+      {drawOpen && <DrawPalette state={state} dm={false} ds={ds} onClose={closeDraw} />}
       {diceOpen && <DiceTray onClose={() => setDiceOpen(false)} />}
       {optsOpen && (
         <div className="win col" style={{ position: 'absolute', right: 8, top: 52, width: 240, zIndex: 7, gap: 8 }}>
@@ -100,6 +114,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
           <LangPicker />
           <FontPicker />
           <SoundPicker />
+          <button className="btn" onClick={() => (setOptsOpen(false), setHandoutsOpen(true))}>{t('ho.title')} ({state.handouts?.length || 0})</button>
           <button className="btn" onClick={() => (setOptsOpen(false), send({ type: 'release' }))}>{t('pl.switch')}</button>
         </div>
       )}
@@ -110,6 +125,8 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
         </div>
       )}
 
+      {handoutsOpen && <HandoutList state={state} onOpen={id => ho.open(id)} onClose={() => setHandoutsOpen(false)} />}
+      {ho.handout && <HandoutWindow h={ho.handout} onClose={() => ho.open(null)} />}
       {state.talk && <TalkPanel state={state} mine={mine} />}
       {talkTo && <TalkPopup state={state} to={talkTo} onClose={() => setTalkTo(null)} />}
       <RollInit state={state} charId={mine.id} />

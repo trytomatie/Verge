@@ -6,6 +6,8 @@ import { SFX, type SfxName } from '../shared/sfx.ts';
 import { cryptoRng, roll, type Rng } from './dice.ts';
 import { rulesHandlers } from './rules/index.ts';
 import { sceneHandlers } from './scenes.ts';
+import { drawingHandlers } from './drawings.ts';
+import { handoutHandlers } from './handouts.ts';
 import { libraryHandlers } from './library.ts';
 import { lobbyHandlers } from './lobby.ts';
 import { sizeSquares } from '../shared/statblock.ts';
@@ -32,7 +34,7 @@ export type ActResult = { ok: boolean; error?: string; errorKey?: string; errorP
 const LOG_KEEP = 300;
 const UNDO_KEEP = 40;
 // Frequent, harmless actions don't get an undo step each.
-const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'sfx']);
+const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'sfx', 'measure']);
 
 /* ------------------------------------------------------------ helpers (used by rules too) */
 
@@ -388,7 +390,7 @@ export interface TableOpts {
 export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
-  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...libraryHandlers, ...lobbyHandlers, ...lobbyHandlers, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...libraryHandlers, ...lobbyHandlers, ...lobbyHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
     return {

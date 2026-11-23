@@ -17,6 +17,9 @@ import { JoinActions, JoinToast, LobbySettings } from '../lobby/Lobby.tsx';
 import { CreatureButtons, NewCreatureButton } from './CreatureEditor.tsx';
 import { openSceneEditor, SceneEditorHost } from './SceneEditor.tsx';
 import { DockTabs, npcDrag, ToolsBar } from './ToolsBar.tsx';
+import { DrawPalette } from '../draw/DrawPalette.tsx';
+import { useDrawTool } from '../draw/tool.ts';
+import { HandoutsPanel } from '../handouts/Handouts.tsx';
 import type { Brush } from '../map/api.ts';
 import { SoundPicker } from '../sfx.tsx';
 import { dmTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
@@ -56,7 +59,8 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
   const [dock, setDock] = useState<'party' | 'tools'>('party');
   const [brush, setBrush] = useState<Brush | null>(null);
   const [spawnHidden, setSpawnHidden] = useState(false);
-  const setDockMode = (m: 'party' | 'tools') => (setDock(m), m === 'party' && setBrush(null));
+  const ds = useDrawTool(); // the drawing tool (pen, shapes, measure...), armed from the tool slots
+  const setDockMode = (m: 'party' | 'tools') => (setDock(m), m === 'party' && (setBrush(null), ds.setTool(null)));
   const turn = turnInfo(state);
   useEffect(() => {
     if (!state.combat) return;
@@ -65,7 +69,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
     if (c && dmRuns(state, c)) setDockMode('party');
   }, [turn.stamp]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setBrush(null);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && (setBrush(null), ds.setTool(null));
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, []);
@@ -91,6 +95,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
   // right-click on empty ground: put the tool away, or else let go of the selected creature (its bar and card)
   const groundMenu = () => {
     if (brush) return setBrush(null);
+    if (ds.tool) return ds.setTool(null);
     setSelected(null);
     pickBar(null);
     setFocus(f => (f && (f.kind === 'token' || f.kind === 'char') ? null : f));
@@ -110,7 +115,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
         <div className="win grow" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>
           <MapView state={state} me={me} send={send} selected={selected} onSelect={id => (setSelected(id), id && open({ kind: 'token', id }))}
             aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} onGroundMenu={groundMenu}
-            brush={dock === 'tools' ? brush : null} onBrush={paint}
+            brush={dock === 'tools' ? brush : null} onBrush={paint} draw={dock === 'tools' ? ds.draw : null}
             onDropNpc={(libraryId, x, y, hidden) => send({ type: 'placeToken', libraryId, x, y, hidden: hidden || spawnHidden || undefined })} />
           {menu && (
             <TokenMenu key={`${menu.token}:${menu.x}:${menu.y}`} at={menu} title={charOfToken(state, menu.token)?.sheet.name || state.scenes[state.activeScene]?.tokens[menu.token]?.name || ''}
@@ -122,7 +127,8 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           )}
           <DockTabs mode={dock} setMode={setDockMode} />
           <SceneEditorHost state={state} />
-          {dock === 'tools' && <ToolsBar state={state} dm={me.id || 'dm'} target={charOfToken(state, selected)} brush={brush} setBrush={setBrush} hidden={spawnHidden} setHidden={setSpawnHidden} />}
+          {dock === 'tools' && <ToolsBar state={state} dm={me.id || 'dm'} target={charOfToken(state, selected)} brush={brush} setBrush={setBrush} hidden={spawnHidden} setHidden={setSpawnHidden} draw={ds} />}
+          {dock === 'tools' && ds.tool && <DrawPalette state={state} dm ds={ds} onClose={() => ds.setTool(null)} />}
           {dock === 'party' && barChar && (
             <ActionBar key={barChar.id} compact state={state} mine={barChar} aim={aim?.entry.id} onPick={start} onCancel={() => setAim(null)}
               onSheet={() => open({ kind: 'char', id: barChar.id })} onClose={() => pickBar(null)} />
@@ -367,13 +373,13 @@ function placeNear(state: GameState, libraryId: Id) {
 }
 
 function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
-  const [tab, setTab] = useState<'npcs' | 'scenes' | 'party' | 'notes' | 'ai' | 'settings' | 'campaigns'>('npcs');
+  const [tab, setTab] = useState<'npcs' | 'scenes' | 'party' | 'notes' | 'handouts' | 'ai' | 'settings' | 'campaigns'>('npcs');
   const [notes, setNotes] = useState(state.notes || '');
   const pcs = Object.values(state.characters).filter(c => c.kind === 'pc');
   return (
     <div className="win col" style={{ flex: 'none' }}>
       <div className="row wrap" style={{ gap: 0 }}>
-        {(['npcs', 'scenes', 'party', 'notes', 'ai', 'settings', 'campaigns'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
+        {(['npcs', 'scenes', 'party', 'notes', 'handouts', 'ai', 'settings', 'campaigns'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
       </div>
       {tab === 'npcs' && (
         <div className="col">
@@ -419,6 +425,7 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
         <textarea className="field" rows={12} value={notes} onChange={e => setNotes(e.target.value)} onBlur={() => notes !== (state.notes || '') && send({ type: 'notes', text: notes })} aria-label={t('dm.campaignNotes')} />
       )}
       {tab === 'ai' && <ConnectAi state={state} />}
+      {tab === 'handouts' && <HandoutsPanel state={state} />}
       {tab === 'settings' && <SettingsPanel state={state} />}
       {tab === 'campaigns' && <Campaigns />}
     </div>
@@ -433,6 +440,7 @@ function SettingsPanel({ state }: { state: GameState }) {
       <LangPicker />
       <LobbySettings state={state} />
       <TableRules state={state} />
+      <label className="row"><input type="checkbox" checked={!st.noPlayerDraw} onChange={e => set({ noPlayerDraw: !e.target.checked })} /> {t('set.playerDraw')}</label>
       <label className="row">{t('set.anim')} <input className="field" type="number" min={0} max={300} step={10} style={{ width: 64 }} value={st.animMs} onChange={e => set({ animMs: Number(e.target.value) })} /></label>
       <FontPicker />
       <SoundPicker />

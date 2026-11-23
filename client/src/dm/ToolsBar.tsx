@@ -9,6 +9,7 @@ import { type Brush, NPC_DRAG } from '../map/api.ts';
 import { uiHave } from '../player/bar.tsx';
 import { addTool, clearTool, DM_TOOLS, loadToolPage, loadTools, saveToolPage, saveTools, setTool, isSoundPage, TOOL_PAGES, type ToolPages } from '../player/barLayout.ts';
 import { Portrait, send } from '../ui.tsx';
+import { toolIcon, type DrawState, type ToolId } from '../draw/tool.ts';
 
 /** Party (the action bar) or DM tools: the tab pair that sits on top of the dock. */
 export function DockTabs({ mode, setMode }: { mode: 'party' | 'tools'; setMode: (m: 'party' | 'tools') => void }) {
@@ -46,7 +47,13 @@ const dragOf = (ev: DragEvent): Drag | undefined => {
 const SIZES = [1, 3, 5];
 
 /** `target`: the creature the DM has selected (Restore actions works on it). */
-export function ToolsBar({ state, dm, brush, setBrush, hidden, setHidden, target }: { state: GameState; dm: string; brush: Brush | null; setBrush: (b: Brush | null) => void; hidden: boolean; setHidden: (h: boolean) => void; target?: Character }) {
+export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setHidden, target, draw }: { state: GameState; dm: string; brush: Brush | null; setBrush: (b: Brush | null) => void; hidden: boolean; setHidden: (h: boolean) => void; target?: Character; draw?: DrawState }) {
+  // a brush and a drawing tool exclude each other
+  const setBrush = (b: Brush | null) => (b && draw?.setTool(null), setBrushRaw(b));
+  const drawTool = (x: ToolId): Def => ({
+    icon: toolIcon(x), label: t(`draw.tool.${x}`), short: x === 'template' ? t('draw.short.template') : undefined, tip: t(`draw.tip.${x}`), on: draw?.tool === x,
+    run: () => (setBrushRaw(null), draw?.setTool(draw.tool === x ? null : x)),
+  });
   const [size, setSize] = useState(brush && brush.mode !== 'spawn' ? brush.size : 1);
   const [pages, setPages] = useState<ToolPages>(() => loadTools(dm));
   const [pg, setPgState] = useState(() => loadToolPage(dm));
@@ -96,6 +103,12 @@ export function ToolsBar({ state, dm, brush, setBrush, hidden, setHidden, target
       case 'endFight': return { icon: 'icon_dm_end_fight', label: t('dm.endFight'), tip: t('dm.tool.endFightTip'), off: !state.combat, run: () => send({ type: 'endCombat' }) };
       case 'shortRest': return { icon: 'icon_dm_short_rest', label: t('dm.tool.shortRest'), tip: t('dm.tool.shortRestTip'), off: !!state.combat, run: () => send({ type: 'rest', kind: 'short' }) };
       case 'longRest': return { icon: 'icon_dm_long_rest', label: t('dm.tool.longRest'), tip: t('dm.tool.longRestTip'), off: !!state.combat, run: () => send({ type: 'rest', kind: 'long' }) };
+      case 'draw_pen': case 'draw_line': case 'draw_rect': case 'draw_circle': case 'draw_text': case 'draw_template': case 'draw_measure': case 'draw_erase':
+        return drawTool(id.slice(5) as ToolId);
+      case 'draw_layer': {
+        const l = draw?.opts.layer === 'dm' ? 'dm' : 'players';
+        return { icon: 'icon_draw_layer', label: t('draw.layer'), short: t(`draw.layer.${l}`), on: l === 'dm', tip: `${t('draw.layerTip')} (${t(`draw.layer.${l}`)})`, run: () => draw?.patch({ layer: l === 'dm' ? 'players' : 'dm' }) };
+      }
       case 'restore': return {
         icon: 'icon_dm_restore', label: t('dm.tool.restore'), off: !target,
         tip: target ? t('dm.tool.restoreTip', { name: target.sheet.name }) : t('dm.tool.restorePick'),

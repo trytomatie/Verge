@@ -31,8 +31,21 @@ export interface MapViewProps {
   onBrush?: (squares: string[]) => void;
   /** An NPC dragged from the DM's library (data type NPC_DRAG) and dropped on a square; Alt/Shift = hidden. */
   onDropNpc?: (libraryId: Id, x: number, y: number, hidden: boolean) => void;
+  /** The drawing tool (pen, shapes, text, template, measure, eraser): left-drag draws (map/drawings.ts). */
+  draw?: DrawTool | null;
 }
 
 /** spawn: a one-square brush that places library NPC `npc` where it's clicked. */
 export type Brush = { mode: 'reveal' | 'hide' | 'wall' | 'erase' | 'spawn'; size: number; npc?: Id };
 export const NPC_DRAG = 'application/x-verge-npc';
+
+/** A drawing tool and its options (client/src/draw). sizeFt 0 = a template sized by the drag. */
+export type DrawTool = {
+  tool: 'pen' | 'line' | 'rect' | 'circle' | 'text' | 'template' | 'measure' | 'erase';
+  color: string;
+  width: number;
+  layer: 'players' | 'dm';
+  text?: string;
+  shape?: 'sphere' | 'cube' | 'cone' | 'line';
+  sizeFt?: number;
+};

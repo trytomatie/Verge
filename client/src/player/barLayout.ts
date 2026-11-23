@@ -110,8 +110,10 @@ export const TOOL_PAGES = 5;
 const ROW1 = ['reveal', 'hide', 'size', 'revealAll', 'fogAll', 'wall', 'erase', 'prep', 'hidden', 'startFight', 'nextTurn', 'endFight'];
 const ROW2 = ['restore', 'shortRest', 'longRest'];
 const SOUNDS = SFX.map(s => `sfx:${s}`);
+// map drawing (client/src/draw): the tools, then the layer switch (everyone / DM only); page 1, row 3
+const DRAW = ['draw_pen', 'draw_line', 'draw_rect', 'draw_circle', 'draw_text', 'draw_template', 'draw_measure', 'draw_erase', 'draw_layer'];
 /** Every DM tool (the "All tools" drawer's order). */
-export const DM_TOOLS = [...ROW1, ...ROW2, ...SOUNDS];
+export const DM_TOOLS = [...ROW1, ...ROW2, ...DRAW, ...SOUNDS];
 export type ToolPages = Layout[];
 
 /** A page holding only sounds is labelled "Sounds" instead of its number. */
@@ -122,7 +124,7 @@ const fit = (l: unknown): Layout => empty(TOOL_SLOTS).map((_, i) => (Array.isArr
 
 /** Saved pages, fitted to the current size (unknown ids dropped); nothing saved = the default pages. */
 export function toolPages(saved?: unknown): ToolPages {
-  if (!Array.isArray(saved)) return [fit([...ROW1, ...ROW2]), fit(SOUNDS), ...Array.from({ length: TOOL_PAGES - 2 }, () => empty(TOOL_SLOTS))];
+  if (!Array.isArray(saved)) return [fit([...ROW1, ...ROW2, ...empty(TOOL_COLS - ROW2.length), ...DRAW]), fit(SOUNDS), ...Array.from({ length: TOOL_PAGES - 2 }, () => empty(TOOL_SLOTS))];
   return Array.from({ length: TOOL_PAGES }, (_, p) => fit(saved[p]));
 }
 

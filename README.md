@@ -56,6 +56,19 @@ Open the link, type your name and the table password, pick your character. If th
   maths); every number can be rolled with a click. **Inventory:** the button on the bar or I. **Menu**
   (top right, or Esc): language, font and switching characters. **Dice** (top right): roll any dice with a
   modifier and advantage. Every roll tumbles a 3D die. Spell slots: the gems next to your portrait.
+- **Draw** (under Dice): pen, line, box, circle, text labels and 5e spell areas (sphere, cube, cone, line;
+  a fixed size or sized by the drag) in a colour and width; everyone sees them. **Measure** (or hold **M**
+  anywhere) and drag: the distance in feet, diagonals count 5 ft like movement; hold **Shift** when you
+  let go and everyone sees it for a moment. The **Eraser** deletes your own drawings (click or drag over
+  them), **Clear mine** all of them. The DM can turn player drawing off.
+- **Emote** (under Draw, or **E**; also on your own token's right-click menu): a wheel of 12 (wave, cheer,
+  laugh, bow, shrug, angry, cry, think, heart, sleep, point, dance). Your sprite plays it where it has the
+  animation, else a pixel icon bobs over your head, with a little jingle in your voice.
+- **Voices and music:** speech bubbles, the talk panel and the narration beep letter by letter in each
+  character's voice (Undertale-style). Your PC's voice: the **Voice** row in your sheet (pitch, speed,
+  sound, Test). **Menu:** your own Music / Ambience / Voices volumes and mutes, narrator voice on or off.
+- **Handouts:** a letter, a note or a picture the DM shows you pops up (pictures zoom with the wheel or
+  +/-; Esc closes); **Menu > Handouts** opens them again.
 - **Say** (bottom right): talk in character; `/r 1d20+3` rolls dice. Conversations with NPCs pop up
   with answer options (some with a skill check) or your own words.
 - Click any token to look at it. **Right-click a token** for a menu: Look, Talk, and the bar's actions that
@@ -109,6 +122,14 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   - **Sounds** (a note in the corner): door, thunder, clash, coin, magic, growl, bell, played for everyone
     (made in the browser, no sound files; the AI uses `sfx`). Volume and mute: Settings (DM) or the menu
     (players).
+  - **Drawing** (page 1, row 3): pen, line, box, circle, text, spell area, measure, eraser; a slot opens the
+    palette (colour, width, area shape and size, label text, **Clear mine** / **Clear all**). **Layer**
+    (the last slot or the palette): draw for **Everyone** or **DM only** (players never receive those;
+    you see them paler). The eraser deletes any drawing. **Settings > Players may draw on the map**. Hold
+    **M** to measure, Shift on release shares it.
+- **Handouts** (the **Handouts** tab): a title, a text (letter, note, wanted poster) and/or an uploaded
+  picture; **Keep for later** or **Show everyone**, or tick players and **Show to** them. Showing again pops
+  it up again; **Remove** takes it away. The AI uses `handout`.
 - **Scenes (Map Creator):** in the **scenes** tab, **+ New scene** opens the scene editor over the map.
   Drop a map picture on it or click to pick one (PNG, JPG or WEBP, up to 25 MB; stored in
   `saves/<campaign>/maps/`), name it, then line the grid up on the picture: square size (type it, -/+, or
