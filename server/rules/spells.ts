@@ -8,7 +8,7 @@
 // Walls (Wall of Fire, Blade Barrier...) are zones too: a block where they are aimed, damage when cast.
 import type { Character, Id, ReactionAsk, SpellEffect, Token } from '../../shared/types.ts';
 import { SPELLS, dayKey, innateOf, rangeOf, spellCount, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
-import { used } from '../../shared/hotbar.ts';
+import { used, humanPlays } from '../../shared/hotbar.ts';
 import { answerFeature, hooks as classHooks, type CastingInfo } from './classes.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { answerOpportunity } from './opportunity.ts';
@@ -213,7 +213,7 @@ function canReact(ctx: Ctx, c: Character, key: string) {
   return !isRefusal(pickSlot(c, SPELLS[key].lvl));
 }
 /** A player at the table answers their own reactions; everyone else (AI, NPCs) decides at once. */
-const asks = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const asks = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 
 /** Shield: when a hit would miss against AC + 5. Returns 'miss' (cast at once), 'ask' (the player is
  *  asked; the hit waits in `c.ask`) or nothing. */

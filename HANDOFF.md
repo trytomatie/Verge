@@ -124,12 +124,29 @@ other PCs and runs the table).
   Death Ward (`spellHooks.zero` in core.ts `damage`), a repeat (`again`: Eyebite, Sunbeam) adds its new targets to
   the running effect; walls are 10 ft blocks at the aimed point, summons/conjurations are narrated.
   Tests: `tests/spells.test.ts`, `tests/spells-high.test.ts`.
+- **Who plays a PC.** Each player has one PC of their own (`Player.charId` <-> `Character.player`, kept in
+  step by `bind()` in `server/table.ts`; claim / release / assign). During a fight the DM side can hand a
+  player more PCs: **battle extras**, `Combat.extra: {charId: playerId}`, action `assignBattle {char,
+  player?}` (no player = take it back; refused outside a fight, for a PC its online player is using, for
+  the player's own PC), MCP `assign_battle`, DM token menu "Give to player (this fight)" and a second
+  dropdown per PC in the Party tab. It lives in the fight, so `endCombat` (log line per extra: back to its
+  own player or the AI DM) and anything else that ends the fight clear it; claims and `charId` stay single.
+  Ask the helpers in `shared/hotbar.ts`, not `c.player`: `holderOf` (extra first, else own player; used by
+  `controls()`, the view's vision and death saves, rewards, the map's drag check), `heldBy` (a player's
+  PCs, own first), `actingChar` (the one whose turn it is, else their own: say / roll / talkReply / combat
+  `charOfActor`), `humanPlays` (an online player plays it: every reaction prompt's "asks" check), and
+  `humanHolder` (whom the AI must not act for: `use_action`, `monsterTurn`, the heavy board lock; an
+  offline player's extra falls back to the AI, other offline-held PCs stay locked as before). Kicking a
+  player hands their extras back. Player screen: `PlayerView` shows a PC row (`PcSwitch`) with more than
+  one PC and picks the shown PC: one asked for a reaction, else one clicked this turn, else the turn's,
+  else the last click, else their own. Tests: `tests/battle-extras.test.ts`, e2e `battle-extras.spec.ts`.
 - **AI** (`server/mcp.ts`): stateless streamable-HTTP MCP at `/mcp` (Bearer token, or `/mcp/<token>` for
   app connectors). Tools act as `{role:'ai'}`, gated by `settings.aiRole`; names are matched loosely
   (`pick`: id, name, prefix or a word inside; case/punctuation ignored). Every tool's schema is strict
   (`strictInput`): unknown argument names are refused with the valid ones listed. Party tools in
   `server/party-mcp.ts`: `create_pc`, `grant_level`, `encounter` (DMG XP thresholds, CR XP and group
-  multipliers in `shared/encounter.ts`; CR from the library entry, creatures without one aren't counted).
+  multipliers in `shared/encounter.ts`; CR from the library entry, creatures without one aren't counted),
+  `assign_battle {char, player?}` (battle extras, below).
   Tests: `tests/mcp.test.ts`, `tests/mcp-party.test.ts`. `wait_for_events` long-polls the
   hub (`server/events.ts`). Connect texts: `shared/connect.ts`; DM skill: `.claude/skills/dm/SKILL.md`.
 - **Client** (`client/`): React + Vite; `net.ts` (websocket store, `act`), `ui.tsx` (shared pieces, the

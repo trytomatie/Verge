@@ -77,6 +77,9 @@ while a question is open; they may have pressed "Later".
 - PCs shown as `unclaimed -> you play it` are yours. Play their turns **at once**, never wait for anyone:
   `hotbar` (what they can do), `move_token`, `use_action` (char, action, targets / at). Slots, uses and the
   action economy count like for a player. One character at a time, never a batch.
+- Small group, big party: in a fight `assign_battle char=<PC> player=<name>` hands a PC to a player until
+  the fight ends (no `player` takes it back). It shows as `<name> (this fight)`: theirs, don't act for it;
+  `(this fight, offline -> you play it)` means you play it until they're back.
 - Give them a voice and simple goals; help, joke, follow. The humans decide the big things.
 
 ## Combat

@@ -7,7 +7,7 @@
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import { METAMAGIC, SLOT_COST, ancestryType, metaCost, metaFits, metaKnown, pointsLeft } from '../../../shared/classes/sorcerer.ts';
 import { msg } from '../../../shared/i18n/index.ts';
-import { hasFeature, slotFor, used } from '../../../shared/hotbar.ts';
+import { hasFeature, slotFor, used, humanPlays } from '../../../shared/hotbar.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import { SPELLS, mod, statsOf } from '../../../shared/spells.ts';
 import type { Character, Token } from '../../../shared/types.ts';
@@ -245,7 +245,7 @@ export function roll(x: RollInfo) {
 
 const STUCK = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'potted-plant'];
 /** A player at the table decides for their own sorcerer (from the bar); NPCs and the AI's decide at once. */
-const atTable = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const atTable = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 
 /** Bend Luck: a readied one on the attacker's roll; an NPC / AI wild sorcerer turns a foe's hit on a friend
  *  into a miss when 1d4 can do it. */

@@ -9,7 +9,7 @@
 import type { Attack, Character, OpportunityPause, Token } from '../../shared/types.ts';
 import type { Sq } from '../../shared/collision.ts';
 import { pathFeet } from '../../shared/collision.ts';
-import { weaponsOf } from '../../shared/hotbar.ts';
+import { weaponsOf, humanPlays } from '../../shared/hotbar.ts';
 import { avgDice, splitDmg, weaponInfo } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { sees } from '../../shared/vision.ts';
@@ -33,7 +33,7 @@ function ready(ctx: Ctx, c: Character) {
   return !!eco && eco.reaction && !c.ask && !isOut(c) && !INCAP.some(x => has(c, x));
 }
 /** A player at the table answers for their PC; everyone else (monsters, AI-run PCs) decides at once. */
-const asksPlayer = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const asksPlayer = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 /** Tactics may tell monsters to let people go ("no opportunity attacks"). */
 function holdsBack(ctx: Ctx, c: Character) {
   if (c.kind === 'pc') return false;

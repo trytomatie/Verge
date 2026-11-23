@@ -9,7 +9,7 @@ import { PLANT_SPELLS } from '../../../shared/classes/druid.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { pathFeet, reachable } from '../../../shared/collision.ts';
-import { hasFeature, slotFor, used, weaponsOf } from '../../../shared/hotbar.ts';
+import { hasFeature, slotFor, used, weaponsOf, humanPlays } from '../../../shared/hotbar.ts';
 import { avgDice, mod, speedOf, splitDmg, statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Attack, Character, GameState, Token } from '../../../shared/types.ts';
 import { charOfToken, newId, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
@@ -32,7 +32,7 @@ export function attacks(c: Character) {
 const res = (c: Character) => (c.resources ??= {});
 const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious'];
 /** A player at the table answers their own reactions; the AI and NPCs decide at once (as in spells.ts). */
-const asks = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const asks = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 // set while this module makes an attack of its own (Horde Breaker, Giant Killer), so it isn't recorded as the turn's first
 let inner = false;
 

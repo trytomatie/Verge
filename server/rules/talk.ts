@@ -2,6 +2,7 @@
 // locked when the line is sent. The AI/DM sends the next line after reading the result.
 import type { Character, Id, Talk } from '../../shared/types.ts';
 import { skillKey, skillLabel } from '../../shared/spells.ts';
+import { actingChar } from '../../shared/hotbar.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { controls, isDmSide, newId, refuse, sayMs, tokenOf, tokenOfChar, type Ctx, type Handler } from '../table.ts';
 import { bodies, checkRoll, gap, name, skillMsg } from './core.ts';
@@ -50,7 +51,7 @@ export const talkHandlers: Record<string, Handler> = {
     const c: Character | undefined = a.char
       ? s.characters[a.char]
       : ctx.actor.role === 'player'
-        ? Object.values(s.characters).find(x => x.player === (ctx.actor as { id: Id }).id)
+        ? actingChar(s, ctx.actor.id) // with battle extras: the one whose turn it is
         : t.to ? s.characters[t.to] : undefined;
     if (!c) return refuse('err.noCharacter');
     if (!controls(ctx, c.id)) return refuse('err.notYourChar');

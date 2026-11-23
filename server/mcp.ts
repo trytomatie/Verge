@@ -14,6 +14,7 @@ import { z } from 'zod';
 import type { GameEvent } from '../shared/protocol.ts';
 import type { Hotbar } from '../shared/rules-api.ts';
 import { SFX } from '../shared/sfx.ts';
+import { holderOf, humanHolder } from '../shared/hotbar.ts';
 import { EMOTES, MAX_AMBIENCE, PROCS } from '../shared/audio.ts';
 import type { AiSession, Character, GameState, LogEntry, Token } from '../shared/types.ts';
 import type { Hub, HubEvent } from './events.ts';
@@ -287,8 +288,10 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
         'Party: ' +
           pcs
             .map(c => {
-              const p = c.player ? s.players[c.player] : undefined;
-              return `${c.sheet.name} (${c.id}, ${c.sheet.cls || 'lvl ' + c.sheet.level}) - ${p ? `${p.name}${p.online ? '' : ' (offline)'}` : 'unclaimed -> you play it'}`;
+              const h = holderOf(s, c), p = h ? s.players[h] : undefined;
+              // a battle extra (this fight only): while its player is offline, it falls back to you
+              const who = !p ? 'unclaimed -> you play it' : s.combat?.extra?.[c.id] ? `${p.name} (this fight${p.online ? '' : ', offline -> you play it'})` : `${p.name}${p.online ? '' : ' (offline)'}`;
+              return `${c.sheet.name} (${c.id}, ${c.sheet.cls || 'lvl ' + c.sheet.level}) - ${who}`;
             })
             .join('; '),
       );
@@ -383,7 +386,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     ...rewardTools({ run, st, findChar }), // reward, reward_draft
     ...journalTools({ run, st, pick }), // add_quest, update_quest, complete_objective, journal_entry, read_log
     ...lobbyTools({ run, st, campaigns }), // approve_player, deny_player, list/switch/create_campaign
-    ...partyTools({ run, st, findChar, pick }), // create_pc, grant_level, encounter
+    ...partyTools({ run, st, findChar, pick }), // create_pc, grant_level, encounter, assign_battle
     ...jobTools({ run, st }), // job_create, job_list, job_take, job_done, job_fail
     ...askTools({ run, st, hub, mine: n => own.add(n) }), // ask_dm (every AI role: NPC_TOOLS)
     {
@@ -680,7 +683,8 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
         const c = findChar(a.char);
         if (err(c)) return c;
         const s = st();
-        if (c.player && s.players[c.player]) return `${c.sheet.name} is played by ${s.players[c.player].name}: never act for them`;
+        const human = humanHolder(s, c); // battle extras too (offline, they fall back to you)
+        if (human) return `${c.sheet.name} is played by ${human.name}: never act for them`;
         let action = a.action, item = a.item;
         const hb = await hotbarOf(c.id);
         if (hb) {

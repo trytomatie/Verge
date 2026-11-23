@@ -147,6 +147,13 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 }
 .statusbar b { font-weight: normal; color: var(--ink); }
 .statusbar .cond { width: auto; height: auto; image-rendering: pixelated; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .8)); } /* condition icons at 1:1 */
+/* battle extras: the PCs a player plays in this fight, to switch between (PlayerView PcSwitch) */
+.pcswitch { gap: 4px; padding: 4px 6px; }
+.pcswitch-pc { display: flex; align-items: center; gap: 6px; padding: 2px 8px 2px 2px; background: none; border: 2px solid transparent; color: var(--ink-dim); cursor: pointer; font: inherit; }
+.pcswitch-pc.on { border-color: var(--gold); color: var(--ink); }
+.pcswitch-pc:hover { color: var(--ink); }
+.pcswitch-tag { font-size: 11px; padding: 0 4px; background: var(--gold-dim); color: var(--ink); }
+.pcswitch-tag.ask { background: var(--react); }
 .actionbar { --s: 2px; /* the bar's kit frames at an integer 2x so slots and edges read; icons stay 1:1 */ position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); gap: 10px; width: max-content; max-width: calc(100vw - 16px); /* left: 50% would cap its shrink-to-fit width at half the screen (German tabs squeezed the grid) */ align-items: center; padding: 6px 8px; }
 /* the BG3 portrait: square pixel frame, HP bar and numbers under it; a click opens the sheet */
 .barpor { background: none; border: 0; padding: 4px 2px; gap: 6px; align-items: center; cursor: pointer; flex: none; color: var(--ink); }

@@ -1,6 +1,7 @@
 // Pure helpers for the dice overlay: which die showed what (from the server's roll event) and whose roll it is.
 // The server's numbers are the truth; this only splits them back into dice for the animation.
 import type { GameState, Id } from '../../../shared/types.ts';
+import { heldBy } from '../../../shared/hotbar.ts';
 
 export type Die = { sides: number; value: number; dropped?: boolean };
 export type ShownRoll = { dice: Die[]; nat: 20 | 1 | null };
@@ -50,5 +51,7 @@ export function isMine(state: GameState, me: { role: 'dm' | 'player'; id?: Id },
   if (me.role === 'dm') return !Object.values(state.characters).some(c => c.kind === 'pc' && c.sheet.name === who);
   const pl = me.id ? state.players[me.id] : undefined;
   if (!pl) return false;
-  return who === ((pl.charId && state.characters[pl.charId]?.sheet.name) || pl.name);
+  const own = pl.charId ? state.characters[pl.charId] : undefined;
+  const names = [own, ...heldBy(state, pl.id)].flatMap(c => (c ? [c.sheet.name] : [])); // their own PC and their battle extras
+  return names.length ? names.includes(who) : who === pl.name;
 }

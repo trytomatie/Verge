@@ -9,6 +9,7 @@
 import type { AiSession, GameState, Job } from '../shared/types.ts';
 import type { HubEvent } from './events.ts';
 import { aiModeOf, requeueStale } from './jobs.ts';
+import { humanHolder } from '../shared/hotbar.ts';
 
 export type HeavyRole = 'dispatch' | 'live' | 'worker';
 export type SessionRole = HeavyRole | 'main';
@@ -78,7 +79,7 @@ export function boardHolder(s: GameState, liveTurnCalls: number): string {
   const cur = cb.order[cb.turn];
   const tok = cur && s.scenes[s.activeScene]?.tokens[cur.tokenId];
   const c = tok?.charId ? s.characters[tok.charId] : undefined;
-  if (c && c.kind === 'pc' && c.player && s.players[c.player]) return ''; // a player's turn: the board is free
+  if (c && c.kind === 'pc' && humanHolder(s, c)) return ''; // a player's turn (battle extras too): the board is free
   return `it is ${c?.sheet.name || tok?.name || 'an NPC'}'s turn (the live DM or the human DM runs it)`;
 }
 

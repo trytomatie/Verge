@@ -14,7 +14,7 @@ import type { Feature } from '../../shared/classes/index.ts';
 import { defOf, findItem } from '../../shared/items.ts';
 import { equipOf } from '../../shared/equip.ts';
 import { featPick, hasFeat } from '../../shared/feats.ts';
-import { turnInfo, weaponsOf } from '../../shared/hotbar.ts';
+import { turnInfo, weaponsOf, humanPlays } from '../../shared/hotbar.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { mod, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
@@ -29,7 +29,7 @@ const res = (c: Character) => (c.resources ??= {});
 const POLEARM = /glaive|halberd|quarterstaff|\bspear\b/i;
 const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'petrified'];
 /** A player at the table answers their own reactions; everyone else (AI, NPCs) decides at once. */
-const asks = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const asks = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 const canReact = (ctx: Ctx, c: Character) => !isOut(c) && !INCAP.some(x => has(c, x)) && !c.ask && ctx.state.combat?.economy[c.id]?.reaction !== false;
 const spendReaction = (ctx: Ctx, c: Character) => {
   const eco = ctx.state.combat?.economy[c.id];

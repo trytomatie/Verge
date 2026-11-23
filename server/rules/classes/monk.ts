@@ -5,7 +5,7 @@
 import type { Feature } from '../../../shared/classes/index.ts';
 import { kiCap, kiLeft } from '../../../shared/classes/monk.ts';
 import { msg } from '../../../shared/i18n/index.ts';
-import { hasFeature, turnInfo, weaponsOf } from '../../../shared/hotbar.ts';
+import { hasFeature, turnInfo, weaponsOf, humanPlays } from '../../../shared/hotbar.ts';
 import { mod, statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Attack, Character, GameState, Token } from '../../../shared/types.ts';
 import { lightLevels } from '../../../shared/vision.ts';
@@ -75,7 +75,7 @@ function canReact(ctx: Ctx, c: Character) {
 }
 
 /** Is a player at the table to answer a "Use it?" prompt for this creature? */
-const asks = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const asks = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 
 /** Light on a square of the active scene: 0 dark, 1 dim, 2 bright (shared/vision.ts). */
 function lightAt(s: GameState, x: number, y: number) {

@@ -2,7 +2,7 @@
 import type { Feature } from '../../../shared/classes/index.ts';
 import { sneakDice } from '../../../shared/classes/rogue.ts';
 import { msg } from '../../../shared/i18n/index.ts';
-import { hasFeature } from '../../../shared/hotbar.ts';
+import { hasFeature, humanPlays } from '../../../shared/hotbar.ts';
 import { SKILLS, mod, speedOf, spellKey, statsOf } from '../../../shared/spells.ts';
 import type { Character, GameState, Id, Token } from '../../../shared/types.ts';
 import { sees } from '../../../shared/vision.ts';
@@ -13,7 +13,7 @@ import { allyNextTo, checkRoll, dropConds, has, heal, isOut, name, natOf, rollEv
 
 const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious'];
 /** A player at the table answers their own reactions; everyone else (AI, NPCs) decides at once. */
-const asks = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const asks = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 const canReact = (ctx: Ctx, c: Character) => !isOut(c) && !INCAP.some(x => has(c, x)) && !c.ask && ctx.state.combat?.economy[c.id]?.reaction !== false;
 
 export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[], opts: UseOpts): Result {

@@ -2,7 +2,7 @@
 // it, the engine (server/rules) resolves `use` through the same entries, so both agree on what exists.
 import { english, msg } from './i18n/index.ts';
 import type { Hotbar, HotbarEntry, Throwable } from './rules-api.ts';
-import type { Attack, Character, Economy, GameState, Id } from './types.ts';
+import type { Attack, Character, Economy, GameState, Id, Player } from './types.ts';
 import { SPELLS, dayKey, innateOf, innateSpells, mod, rangeOf, ridersOf, spellCount, spellDice, spellKey, splitDmg, statsOf, title, upcasts, weaponInfo, type SpellDef } from './spells.ts';
 
 import { CLASSES, FEATURES, alwaysPrepared, type Feature } from './classes/index.ts';
@@ -125,6 +125,43 @@ export function turnInfo(s: GameState): { charId?: Id; stamp: number } {
   const tokenId = cb.order[cb.turn]?.tokenId;
   const t = tokenId ? s.scenes[s.activeScene]?.tokens[tokenId] : undefined;
   return { charId: t?.charId, stamp: cb.round * 1000 + cb.turn };
+}
+
+/* Who plays a PC. A player has one PC of their own (Character.player / Player.charId); during a fight the DM
+   may hand them more (Combat.extra, "battle extras"), which go back when the fight ends. */
+
+/** The player who plays this character right now: a battle extra's player first, else its own player. */
+export const holderOf = (s: GameState, c: Character | undefined): Id | undefined => (c ? s.combat?.extra?.[c.id] ?? c.player : undefined);
+
+/** Is this a PC an online player plays right now (so they get its prompts; else the AI DM plays it)? */
+export function humanPlays(s: GameState, c: Character | undefined): boolean {
+  const p = holderOf(s, c);
+  return !!c && c.kind === 'pc' && !!p && !!s.players[p]?.online;
+}
+
+/** The player the AI must not act for: a battle extra's player while online (offline, the extra falls back
+ *  to the AI), else the PC's own player (online or not, as before). */
+export function humanHolder(s: GameState, c: Character): Player | undefined {
+  const x = s.combat?.extra?.[c.id];
+  if (x) return s.players[x]?.online ? s.players[x] : undefined;
+  return c.player ? s.players[c.player] : undefined;
+}
+
+/** The characters a player plays: their own PC first, then their battle extras. */
+export function heldBy(s: GameState, pid: Id | undefined): Character[] {
+  if (!pid) return [];
+  const own = s.players[pid]?.charId;
+  return Object.values(s.characters)
+    .filter(c => holderOf(s, c) === pid)
+    .sort((a, b) => Number(b.id === own) - Number(a.id === own));
+}
+
+/** The character a player acts as by default: the one whose turn it is if they play it, else their own PC. */
+export function actingChar(s: GameState, pid: Id | undefined): Character | undefined {
+  const held = heldBy(s, pid);
+  const turn = turnInfo(s).charId;
+  const own = pid ? s.players[pid]?.charId : undefined;
+  return held.find(c => c.id === turn) || held[0] || (own ? s.characters[own] : undefined);
 }
 
 /** Why the turn or the economy forbids this cost right now (in combat), else undefined. `weapon`: a weapon

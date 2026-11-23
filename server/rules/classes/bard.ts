@@ -15,7 +15,7 @@ import { COUNTERCHARM_FT, inspirationDie, songDie } from '../../../shared/classe
 import { mod } from '../../../shared/classes/common.ts';
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import { msg, nest } from '../../../shared/i18n/index.ts';
-import { hasFeature, usesLeft } from '../../../shared/hotbar.ts';
+import { hasFeature, usesLeft, humanPlays } from '../../../shared/hotbar.ts';
 import { checkBonus, SKILLS, statsOf } from '../../../shared/spells.ts';
 import type { Ability, Character, Token } from '../../../shared/types.ts';
 import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
@@ -32,7 +32,7 @@ const spendReaction = (ctx: Ctx, c: Character) => {
   if (eco) eco.reaction = false;
 };
 /** A player at the table decides for their own bard; everyone else (AI, NPCs) decides at once. */
-const atTable = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const atTable = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 const picks = (c: Character, id: string): string[] => {
   const v = c.sheet.choices?.[id];
   return v && hasFeature(c, id) ? (Array.isArray(v) ? v : [v]) : [];

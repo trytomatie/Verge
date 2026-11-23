@@ -6,7 +6,7 @@
 // AI-played wizards decide at once; an online player is asked after the hit landed, and a yes gives it back.
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import { SHAPES, STONE, THIRD_EYE, portentDice, recoveryBudget, wardMax } from '../../../shared/classes/wizard.ts';
-import { hasFeature, slotFor, used, usesLeft } from '../../../shared/hotbar.ts';
+import { hasFeature, slotFor, used, usesLeft, humanPlays } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { SPELLS, spellCount, statsOf, type SpellDef } from '../../../shared/spells.ts';
 import type { Character, Id, Token } from '../../../shared/types.ts';
@@ -20,7 +20,7 @@ import { revert, shapeInto } from './druid.ts';
 
 const res = (c: Character) => (c.resources ??= {});
 const feature = (id: string) => FEATURES.find(f => f.id === id)!;
-const online = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const online = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious'];
 const canReact = (ctx: Ctx, c: Character) => !isOut(c) && !INCAP.some(x => has(c, x)) && !c.ask && ctx.state.combat?.economy[c.id]?.reaction !== false;
 const spendReaction = (ctx: Ctx, c: Character) => {

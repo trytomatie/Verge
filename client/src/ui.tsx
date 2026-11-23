@@ -7,6 +7,7 @@ import { ABILITIES, type Ability, type Character, type GameState, type Id, type 
 import { createPortal } from 'react-dom';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
 import { SKILLS, spellKey, spellOf, title } from '../../shared/spells.ts';
+import { holderOf } from '../../shared/hotbar.ts';
 import { grantHow, openGrantSpell, spellIcon } from './dm/GrantSpell.tsx';
 import { openGiveItem } from './dm/GiveItem.tsx';
 import { bonusParts, featKey } from './sheetTips.ts';
@@ -234,7 +235,7 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
   const rollD20 = (label: string, bonus: number) => !readOnly && send({ type: 'roll', expr: `1d20${sign(bonus)}`, label: `${label}`, as, secret: dm && secret });
   const isNpcView = !dm && c.kind === 'npc'; // players see NPCs as name + rough HP only
   const tok = tokenOfChar(state, c.id);
-  const player = c.player ? state.players[c.player]?.name : undefined;
+  const holder = holderOf(state, c), player = holder ? state.players[holder]?.name : undefined; // a battle extra: who plays it this fight
 
   const prof = 2 + Math.floor((Math.max(1, s.level || 1) - 1) / 4);
   const skillKeys = c.kind === 'pc' ? Object.keys(SKILLS) : Object.keys(s.skills); // stat blocks list only theirs
