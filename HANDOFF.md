@@ -41,6 +41,9 @@ other PCs and runs the table).
   old sheets are migrated on load (`server/store.ts migrate`). Tests: `tests/classes/` with `helper.ts`.
   Rogue is done to level 12 (Uncanny Dodge, Evasion through hook `saveDamage`, Reliable Talent through
   `RollInfo.min`, Supreme Sneak, Magical Ambush); Infiltration Expertise is text + a DM log line.
+  Monk is done to level 12 (Extra Attack, Stunning Strike as a free toggle, Evasion, Stillness of Mind, Purity of
+  Body, Wholeness of Body, Tranquility, Shadow Step, Cloak of Shadows, disciplines at 6 / 11 with a ki menu for
+  extra ki); Slow Fall, Ki-Empowered Strikes and wall / water running only tell the DM.
   Extra Attack for every class: hook `attacks(c)`, the rest of the Attack action in `Economy.attacks`.
   Paladin is done to level 12 (Extra Attack, Auras of Protection / Courage / Devotion / Warding, Improved
   Divine Smite, oath spells to 9); Relentless Avenger only tells the DM (no out-of-turn moves for players).

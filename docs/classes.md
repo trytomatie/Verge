@@ -227,6 +227,22 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   (2 ki spells, minor illusion). Four Elements: [tested] Disciple of the Elements (pick), Elemental
   Attunement, all seven level-3 disciplines (Shape the Flowing River narrated; Fangs' reach only for
   Martial Arts / Flurry; no push from thunderwave / gust of wind yet)
+- Levels 4-12 (`tests/classes/monk-12.test.ts`, incl. 1 -> 12 level-ups per tradition): [tested] Slow Fall
+  (reaction, logs 5 x level less for the DM: no falling in the engine) - [tested] Extra Attack (`attacks`) -
+  [tested] Stunning Strike (free toggle `stunning strike`; the next melee weapon hit pays 1 ki, CON save, stunned
+  until the end of the monk's next turn via `resources._stun:<id>`; a fight ending doesn't clear it, a rest does)
+  - Ki-Empowered Strikes (text: no magical-damage flag) - [tested] Evasion (`evasion-monk`, the rogue's
+  `saveDamage`) - [tested] Stillness of Mind - Unarmored Movement on walls / water (text) - [tested] Purity of Body
+  (poison damage 0; poisoned dropped at turn start and before the monk's attacks, not the moment it lands)
+- Open Hand: [tested] Wholeness of Body, [tested] Tranquility (condition after a long rest; a hostile attack roll
+  asks a WIS save vs the ki DC, a failure misses; a natural 20 and non-attack spells ignore it; ends on attacking or
+  casting). Shadow: [tested] Shadow Step (dark/dim to dark/dim within 60 ft by `lightLevels`, teleport,
+  advantage on the next melee attack this turn), [tested] Cloak of Shadows (`invisible` in the dark; ends on an
+  attack, a spell or a turn ending in bright light). Four Elements: [tested] discipline picks `elemental-discipline-6`
+  / `-11` (key `discipline`, already known ones not offered), Clench of the North Wind, Gong of the Summit, Flames of
+  the Phoenix, Mist Stance, Ride the Wind; [tested] extra ki: the bar's ki menu (`picks`, sent as `item`) up to
+  `kiCap` (3 at 5, 4 at 9) raises the spell level, or +1d10 per ki for Fist of Unbroken Air / Water Whip.
+  `ClassFeature.picks` may return undefined (no menu while only the base cost fits)
 
 ### Paladin
 - [tested] Divine Sense (counts in the log, names for the DM only) - [tested] Lay on Hands (`item`: HP to spend
