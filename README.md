@@ -59,6 +59,10 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   and DC, or no).
 - **Centre:** the map (drag any token), the log, dice (Adv / Dis / Secret, or type `2d6+3`), narration
   (Banner shows it over the map; Say speaks as the selected token).
+- **Action bar:** clicking a creature's token (or its initiative row) opens a compact version of the
+  player's bar for it on the map's bottom edge: pick an action, aim on the map, as a player would; spell
+  slots, Gambit, End turn and death saves included (keys 1-8, H hides it, Close). In a fight it follows
+  the turn to every creature you run (monsters, and PCs no online player has); a player's turn closes it.
 - **Right:** cards. Clicking a token, an initiative row, a log line or an NPC opens its card (HP change,
   conditions, hide/reveal, rollable stat block). **Pin** keeps a card on the side. Below: NPC library (Place
   on map), scenes, party (who plays which PC), campaign notes, the AI, settings (language English /

@@ -186,6 +186,25 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 .islot.off img { filter: grayscale(1) brightness(.6); }
 .islot .k { position: absolute; top: -6px; left: -4px; font-size: 12px; color: var(--ink-dim); text-shadow: 0 1px 0 #000; }
 .islot .n { position: absolute; bottom: -6px; right: -4px; font-size: 12px; color: var(--gold); text-shadow: 0 1px 0 #000; }
+/* the DM's compact bar, docked on the map's bottom edge between the side rails: 1x frames, 48 px slots
+   (40 px icons at 1:1 + the 1x frame), 8 columns with two rows in view (the rest scrolls), tabs stacked
+   on the left, at most ~110 px tall */
+.actionbar.compact { --s: 1px; bottom: 0; gap: 6px; padding: 4px 6px; max-width: calc(100% - 8px); align-items: stretch; }
+.actionbar.compact .barmain { flex-direction: row; gap: 4px; min-width: 0; }
+/* compact tabs: a stacked list of pixel-font labels (no button frames, they would not fit), the open one gold */
+.actionbar.compact .bartabs { flex-direction: column; flex-wrap: nowrap; gap: 0; justify-content: center; }
+.actionbar.compact .bartab { font-size: 12px; line-height: 18px; padding: 0 4px; border: 0; border-image: none; white-space: nowrap; justify-content: flex-start; }
+.actionbar.compact .bartab:hover { color: var(--ink); background: rgba(214, 178, 106, .1); }
+.actionbar.compact .bartab.on { color: var(--gold); text-shadow: 0 1px 0 #000; background: rgba(214, 178, 106, .16); }
+.actionbar.compact .barhandle { border-style: solid; border-width: calc(6 * var(--s)) calc(7 * var(--s)); border-image: url('/assets/ui/1x/button.png') 6 7 fill / calc(6 * var(--s)) calc(7 * var(--s)) stretch; line-height: 1; }
+.actionbar.compact .icongrid { grid-template-columns: repeat(8, 48px); grid-auto-rows: 48px; width: 406px; height: 98px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+.actionbar.compact .islot { width: 48px; height: 48px; }
+.actionbar.compact .islot .k { top: -2px; left: 1px; font-size: 11px; }
+.actionbar.compact .barpor { padding: 2px 0; gap: 3px; justify-content: center; }
+.actionbar.compact .barpor .hpn { font-size: 12px; }
+.actionbar.compact .slots { max-height: 98px; overflow: hidden; justify-content: center; }
+.actionbar.compact .barbtns { gap: 2px; justify-content: center; }
+.actionbar.compact .barbtns .btn { font-size: 12px; padding: 1px 6px; min-height: 0; }
 .tip {
   position: absolute; bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%); min-width: 260px; max-width: 360px; gap: 4px; pointer-events: none; z-index: 8;
   border-image-source: url('/assets/ui/1x/panel_tooltip.png'); border-image-slice: 8 fill; border-width: calc(8 * var(--s)); border-image-width: calc(8 * var(--s));
@@ -231,3 +250,8 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
   background: repeating-linear-gradient(90deg, #3a0f14 0 22px, #4a141a 22px 30px, #2c0b10 30px 44px); }
 .curtain .ttl { padding: 10px 18px; animation: curtain-pulse 2.4s ease-in-out infinite; }
 @keyframes curtain-pulse { 50% { opacity: .6; } }
+
+/* the Talk action's popup: centred over a dimmed map */
+.talkpop-back { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(8, 6, 12, .45); }
+.talkpop { width: min(460px, calc(100vw - 32px)); gap: 10px; animation: toast-in .18s ease-out; }
+.talkpop textarea { resize: none; width: 100%; font: inherit; }

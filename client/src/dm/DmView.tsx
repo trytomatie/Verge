@@ -2,8 +2,10 @@
 // the map in the middle with the log, dice and narration under it, info cards on the right.
 // Clicking anything (token, tracker row, log line, queue item, NPC) opens its card; cards can be pinned.
 import { useEffect, useState } from 'react';
+import { turnInfo } from '../../../shared/hotbar.ts';
 import { t } from '../../../shared/i18n/index.ts';
-import type { GameState, Id, LogEntry, QueueItem } from '../../../shared/types.ts';
+import { ActionBar, useAim } from '../player/bar.tsx';
+import type { Character, GameState, Id, LogEntry, QueueItem } from '../../../shared/types.ts';
 import { FontPicker } from '../fonts.tsx';
 import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
@@ -33,9 +35,26 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
   const [focus, setFocus] = useState<CardRef | null>(null);
   const [pins, setPins] = usePins();
   const [selected, setSelected] = useState<Id | null>(null);
+  // the action bar of the character the DM acts for: picked by clicking its token; in a fight it follows
+  // the turn (however it advanced) to every combatant the DM runs: NPCs and PCs no online player has
+  // (unclaimed, offline, or the AI's); an online player's turn closes it
+  const [barId, setBarId] = useState<Id | null>(null);
+  const { aim, setAim, start, onAim, hint } = useAim(state, barId || undefined);
+  const barChar = barId ? state.characters[barId] : undefined;
+  const pickBar = (id: Id | null) => (setAim(null), setBarId(id));
+  const turn = turnInfo(state);
+  useEffect(() => {
+    if (!state.combat) return;
+    const c = turn.charId ? state.characters[turn.charId] : undefined;
+    pickBar(c && dmRuns(state, c) ? c.id : null);
+  }, [turn.stamp]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = (c: CardRef) => {
     setFocus(c);
-    if (c.kind === 'token') setSelected(c.id);
+    if (c.kind === 'token') {
+      setSelected(c.id);
+      const ch = charOfToken(state, c.id);
+      if (ch && ch.id !== barId) pickBar(ch.id);
+    }
   };
   const pinned = (c: CardRef) => pins.some(p => keyOf(p) === keyOf(c));
   const togglePin = (c: CardRef) => setPins(pinned(c) ? pins.filter(p => keyOf(p) !== keyOf(c)) : [...pins, c]);
@@ -50,7 +69,12 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
       <div className="col" style={{ gap: 10 }}>
         <TopBar state={state} />
         <div className="win grow" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>
-          <MapView state={state} me={me} send={send} selected={selected} onSelect={id => (setSelected(id), id && open({ kind: 'token', id }))} />
+          <MapView state={state} me={me} send={send} selected={selected} onSelect={id => (setSelected(id), id && open({ kind: 'token', id }))}
+            aim={aim} onAim={onAim} hint={hint} />
+          {barChar && (
+            <ActionBar key={barChar.id} compact state={state} mine={barChar} aim={aim?.entry.id} onPick={start} onCancel={() => setAim(null)}
+              onSheet={() => open({ kind: 'char', id: barChar.id })} onClose={() => pickBar(null)} />
+          )}
         </div>
         <div className="win row" style={{ height: 176, alignItems: 'stretch', gap: 12 }}>
           <div className="col grow">
@@ -75,6 +99,9 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
     </div>
   );
 }
+
+/** Does the DM run this character's turns? NPCs always; PCs when no online player has them. */
+const dmRuns = (state: GameState, c: Character) => c.kind === 'npc' || !(c.player && state.players[c.player]?.online);
 
 /* ------------------------------------------------------------------- left rail */
 

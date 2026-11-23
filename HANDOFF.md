@@ -33,7 +33,7 @@ other PCs and runs the table).
   (`pick`: id, name, prefix or a word inside; case/punctuation ignored). `wait_for_events` long-polls the
   hub (`server/events.ts`). Connect texts: `shared/connect.ts`; DM skill: `.claude/skills/dm/SKILL.md`.
 - **Client** (`client/`): React + Vite; `net.ts` (websocket store, `act`), `ui.tsx` (shared pieces, the
-  info card), `dm/DmView.tsx` (GM screen with pinnable cards), `player/PlayerView.tsx` (BG3 bar, sheet
+  info card), `dm/DmView.tsx` (GM screen with pinnable cards; the compact action bar of the creature it acts for, following the turn), `player/bar.tsx` (the BG3 bar + `useAim`, shared by both screens), `player/PlayerView.tsx` (sheet
   drawer, talk panel, claim screen), `map/` (PixiJS renderer: `MapView` + stage/tokens/effects/sprites;
   contract in `map/api.ts`; `map/post.ts` = post-processing: bloom, colour grade, vignette, off with
   localStorage `verge.fx=off`). Theme: `theme.css` = the pixel-art UI kit (`assets/ui/1x`, made in
