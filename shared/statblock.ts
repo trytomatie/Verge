@@ -262,7 +262,8 @@ export function parseStatBlock(text: string): Record<string, any> {
   const nums = table ? [...table[1].matchAll(/(\d{1,2})\s*\(\s*[+-]?\d+\s*\)/g)].map(m => +m[1]) : [];
   if (nums.length >= 6) ABILITIES.forEach((a, i) => (sheet.abilities[a] = nums[i]));
   else
-    for (const m of all.matchAll(/\b(str|dex|con|int|wis|cha)\w*\s+(\d{1,2})\b(?:\s*\(?([+-]\d+)\)?)?(?:\s+([+-]\d+))?/gi)) {
+    // whole ability names only: "Challenge 1/2" must not read as CHA 1
+    for (const m of all.matchAll(/\b(str|dex|con|int|wis|cha)(?:ength|terity|stitution|elligence|dom|risma)?\s+(\d{1,2})\b(?:\s*\(?([+-]\d+)\)?)?(?:\s+([+-]\d+))?/gi)) {
       const a = ABBR[m[1].toLowerCase()];
       sheet.abilities[a] = +m[2];
       if (m[4] !== undefined && +m[4] !== mod(+m[2])) sheet.saves[a] = +m[4];

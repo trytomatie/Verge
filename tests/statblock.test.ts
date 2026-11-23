@@ -128,6 +128,12 @@ test('statblock: a mangled PDF copy still comes through', () => {
   assert.deepEqual(s.features, ['Swarm Sense. The king knows where every rat within 30 feet is.']);
 });
 
+test('statblock: abilities on one line next to "Challenge 1/2" (CHA is not read from Challenge)', () => {
+  const s = ok(parseCreature('Ashen Cultist\nMedium humanoid (human), chaotic evil\nArmor Class 13\nHit Points 22 (4d8 + 4)\nSpeed 30 ft.\n' +
+    'STR 11 (+0) DEX 14 (+2) CON 12 (+1) INT 10 (+0) WIS 13 (+1) CHA 14 (+2)\nChallenge 1/2 (100 XP)\nActions\nSickle. Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 4 (1d4 + 2) slashing damage.')).sheet;
+  assert.deepEqual(s.abilities, { str: 11, dex: 14, con: 12, int: 10, wis: 13, cha: 14 });
+});
+
 test('statblock: JSON in our library format, and validation', () => {
   const t = ok(parseCreature(JSON.stringify({ id: 'x', side: 'ally', sheet: { name: 'Pip', ac: 99, hp: { max: 5 }, abilities: { str: 50 }, attacks: [{ name: 'Poke', bonus: 2, damage: '1d4' }, { bonus: 3 }], sprite: '../evil' }, barks: { taunt: ['Hey!'], 'bad key': ['x'] } })));
   assert.equal(t.side, 'party');
