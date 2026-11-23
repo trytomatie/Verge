@@ -71,10 +71,9 @@ A class module exports any of these as `function` declarations (not `const`: imp
 | `hit(x)` | an attack hit, before damage | `x.extra('+2', 'rage')`: Sneak Attack, Divine Smite, Hunter's Prey; `x.reroll = 2` (Great Weapon Fighting) |
 | `rolled(x)` | an attack was rolled, hit or miss not decided | change `x.total` / `x.ac`: Bardic Inspiration, Cutting Words, Combat Inspiration, Precision Attack |
 | `attacked(x)` | the attack is decided and logged, damage not applied yet | lower `x.out.damage`, riders, reactions to a miss: Parry, Riposte, maneuver saves |
-| `roll(x)` | before a save or check (`kind 'init'`: initiative) | `x.adv`, `x.bonus`: Danger Sense, Jack of All Trades, Rage (STR); `x.against` = the conditions a failed save brings (spell saves; `saveRoll(ctx, c, ab, against)`): Countercharm; `x.min` = checks: a lower natural d20 counts as this (Reliable Talent) |
+| `roll(x)` | before a save or check (`kind 'init'`: initiative) | `x.adv`, `x.bonus`: Danger Sense, Jack of All Trades, Rage (STR); `x.against` = the conditions a failed save brings (spell saves; `saveRoll(ctx, c, ab, against)`): Countercharm |
 | `attacks(c)` | a weapon attack with the action | weapon attacks per Attack action (Extra Attack: 2; the highest wins). The first spends the action, the rest count down in `Economy.attacks` and stay usable on the bar |
 | `damaged(x)` | damage about to be taken | return the new amount: Rage resistance, Relentless-style "drop to 1" |
-| `saveDamage(x)` | a spell's damage after the target's save (`x.saved`, `x.half`, `x.rolled`) | return the new amount: Evasion (rogue, monk) |
 | `turnStart` / `turnEnd(ctx, c)` | each creature's turn | effects that end or tick |
 | `rest(ctx, c, kind)` | after a short / long rest | resources the engine doesn't restore (Pact slots) |
 | `casting(x)` | a spell is about to be cast (before the slot) | refuse, or set `x.sp` to a changed copy for this cast (Metamagic; `x.meta` = the `use` action's `meta`) |
@@ -202,6 +201,14 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 - [tested] oath spells always prepared (`alwaysPrepared`). Devotion: [tested] Sacred Weapon, [tested] Turn the
   Unholy. Ancients: [tested] Nature's Wrath, [tested] Turn the Faithless. Vengeance: [tested] Abjure Enemy
   (speed not enforced), [tested] Vow of Enmity. Turned creatures' fleeing is up to the monster AI / DM
+- Levels 4-12 (`tests/classes/paladin-12.test.ts`): [tested] Extra Attack (5, `attacks` hook) - [tested] Aura of
+  Protection (6: +best CHA, min +1, to saves of the same side within 10 ft of a conscious paladin) - [tested] Aura
+  of Courage (10) / Aura of Devotion (Devotion 7): frightened / charmed swept off creatures in the aura (each turn
+  start and end, before their saves and attacks; not prevented up front) - [tested] Improved Divine Smite (11, in
+  the weapon's damage type) - [tested] Aura of Warding (Ancients 7: damage taken while a spell resolves, between
+  `casting` and `cast`, is halved; lasting effects' ticks are not seen) - [tested] Relentless Avenger (Vengeance 7:
+  logged after an opportunity hit, the DM moves the token) - [tested] oath spells at 5 and 9, slots up to 3rd level
+  (4th-level paladin spells come at 13)
 
 ### Ranger
 - [tested] Favored Enemy (pick; advantage on Survival/INT checks while one is on the scene) - [tested] Natural Explorer
@@ -222,15 +229,6 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   first turn; the engine doesn't yet stop surprised creatures acting).
   Arcane Trickster: [tested] spellcasting (`schools` enc/ill, `anySchool`, `always: mage hand` for the
   level-up screen), [tested] Mage Hand Legerdemain (bonus action, needs the cantrip, Sleight of Hand roll)
-- Levels 4-12 (`tests/classes/rogue-12.test.ts`, incl. 1 -> 12 level-ups per archetype): [tested] Sneak Attack
-  scaling (6d6 at 12) - [tested] Uncanny Dodge (5; reaction on a hit by an attacker it sees: the AI halves at
-  once, a player is asked like Parry and gets half back) - [tested] Expertise 6 (`expertise-rogue`, 2 more) -
-  [tested] Evasion (7; `saveDamage` hook, spell saves only) - [tested] Reliable Talent (11; proficient checks
-  and thieves' tools, `RollInfo.min`). Thief: [tested] Supreme Sneak (9; Stealth advantage after moving at most
-  half speed, always out of a fight). Assassin: [tested] Infiltration Expertise (9; description + a free bar
-  entry that logs it for the DM). Arcane Trickster: [tested] Magical Ambush (9; casting while `hidden`: saves of
-  that cast at disadvantage), [tested] slots/known/cantrips by the third-caster tables (2nd-level spells at 12).
-  Limits: "hidden" is one condition, not per creature; Evasion doesn't cover monster abilities outside spells
 
 ### Sorcerer
 - [tested] Spellcasting (CHA, spells known) - [tested] Font of Magic (sorcery points = level; bar: make a slot,

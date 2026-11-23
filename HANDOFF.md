@@ -42,6 +42,8 @@ other PCs and runs the table).
   Rogue is done to level 12 (Uncanny Dodge, Evasion through hook `saveDamage`, Reliable Talent through
   `RollInfo.min`, Supreme Sneak, Magical Ambush); Infiltration Expertise is text + a DM log line.
   Extra Attack for every class: hook `attacks(c)`, the rest of the Attack action in `Economy.attacks`.
+  Paladin is done to level 12 (Extra Attack, Auras of Protection / Courage / Devotion / Warding, Improved
+  Divine Smite, oath spells to 9); Relentless Avenger only tells the DM (no out-of-turn moves for players).
   Bard is done to level 12 (Countercharm, Magical Secrets as level-up spell picks, Valor Extra Attack).
 - **Character creation and level-up** (`shared/create.ts` rules + checks shared by client and server;
   `server/rules/create.ts` actions `rollAbilities`, `createCharacter {input, override?}`, `grantLevel {char, n?}`,
