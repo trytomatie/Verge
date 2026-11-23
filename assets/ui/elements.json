@@ -1981,6 +1981,54 @@
    "w": 39,
    "h": 40
   },
+  "icon_lib_armor_leather_armor": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_lib_armor_chainmail": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_armor_breastplate": {
+   "w": 34,
+   "h": 38
+  },
+  "icon_lib_armor_plate_armor": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_armor_scale_mail": {
+   "w": 34,
+   "h": 38
+  },
+  "icon_lib_armor_hide_armor": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_armor_round_shield": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_armor_kite_shield": {
+   "w": 32,
+   "h": 40
+  },
+  "icon_lib_armor_tower_shield": {
+   "w": 27,
+   "h": 39
+  },
+  "icon_lib_armor_buckler": {
+   "w": 34,
+   "h": 34
+  },
+  "icon_lib_armor_great_helm": {
+   "w": 30,
+   "h": 38
+  },
+  "icon_lib_armor_horned_helm": {
+   "w": 38,
+   "h": 36
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
