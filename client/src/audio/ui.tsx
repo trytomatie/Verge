@@ -6,6 +6,8 @@ import { t } from '../../../shared/i18n/index.ts';
 import type { Action } from '../../../shared/protocol.ts';
 import type { GameState, Id } from '../../../shared/types.ts';
 import { onEvent } from '../net.ts';
+import { bloomLevel, BLOOM_MAX, setBloom } from '../map/bloom.ts';
+import { fxOn } from '../map/post.ts';
 import { audio } from '../sfx.tsx';
 import { Toggle } from '../toggle.tsx';
 import type { MenuItem } from '../tokenmenu.tsx';
@@ -56,6 +58,21 @@ function VolumeRow({ ch }: { ch: Channel }) {
   );
 }
 
+/** The map's bloom (glow around torches, fire and spells), this browser only: 0 = none, 1 = normal, 2 = double.
+ *  Disabled while every map effect is off (localStorage verge.fx = 'off'). */
+export function BloomRow() {
+  const [v, setV] = useState(bloomLevel);
+  const on = fxOn();
+  const label = t('set.bloom');
+  return (
+    <label className="row" style={{ gap: 6 }} title={on ? t('set.bloomTip') : t('set.bloomFxOff')}>
+      <span style={{ minWidth: 64 }}>{label}</span>
+      <input type="range" min={0} max={BLOOM_MAX} step={0.1} value={v} disabled={!on} onChange={e => (setBloom(Number(e.target.value)), setV(Number(e.target.value)))} aria-label={label} style={{ flex: 1, minWidth: 60 }} />
+      <span className="dim" style={{ minWidth: 44, textAlign: 'right' }}>{on ? `${Math.round(v * 100)}%` : t('set.bloomOff')}</span>
+    </label>
+  );
+}
+
 /** Music, ambience and voice volumes plus the narrator toggle, for the player menu and the DM settings. */
 export function AudioSettings() {
   const [narr, setNarr] = useState(narratorOn);
@@ -64,6 +81,7 @@ export function AudioSettings() {
       <VolumeRow ch="music" />
       <VolumeRow ch="ambience" />
       <VolumeRow ch="voices" />
+      <BloomRow />
       <label className="row"><input type="checkbox" checked={narr} onChange={e => (setNarratorOn(e.target.checked), setNarr(e.target.checked))} /> {t('set.narrator')}</label>
     </>
   );

@@ -1,8 +1,12 @@
 // Post-processing for the map ("post processing is king"): bloom on bright pixels (torches, fire, spell
 // effects, glowing UI accents on the map), a warm colour grade and a vignette. Screen-space, so the cost
-// doesn't grow with the map. Off with localStorage verge.fx = 'off' (slow GPUs).
+// doesn't grow with the map. Off with localStorage verge.fx = 'off' (slow GPUs). The bloom's strength
+// follows the settings slider live (bloom.ts: 0 takes the bloom filter off, 1 = the look below, 2 = double).
 import { ColorMatrixFilter, Sprite, Texture, type Application, type Container } from 'pixi.js';
 import { AdvancedBloomFilter } from 'pixi-filters';
+import { currentBloom } from './bloom.ts';
+
+const BLOOM_SCALE = 0.8; // bloomScale at level 1
 
 export const fxOn = () => {
   try {
@@ -34,14 +38,20 @@ export function addPostFx(app: Application, scene: Container) {
   grade.contrast(0.06, true);
   // a touch warmer: lift red, ease blue
   grade.matrix = grade.matrix.map((v, i) => (i === 0 ? v * 1.04 : i === 12 ? v * 0.95 : v)) as typeof grade.matrix;
-  const bloom = new AdvancedBloomFilter({ threshold: 0.62, bloomScale: 0.8, brightness: 1, blur: 6, quality: 5 });
+  const bloom = new AdvancedBloomFilter({ threshold: 0.62, bloomScale: BLOOM_SCALE, brightness: 1, blur: 6, quality: 5 });
   // at the screen's own resolution: the default (1) drew the whole map at half size on 2x screens and blurred the pixel art
   grade.resolution = bloom.resolution = 'inherit';
   scene.filters = [grade, bloom];
   const vignette = new Sprite(vignetteTexture());
   vignette.eventMode = 'none';
   scene.addChild(vignette);
+  let level = -1;
   return () => {
+    if (currentBloom() !== level) {
+      level = currentBloom();
+      bloom.bloomScale = BLOOM_SCALE * level;
+      scene.filters = level > 0 ? [grade, bloom] : [grade];
+    }
     scene.filterArea = app.screen;
     vignette.width = app.screen.width;
     vignette.height = app.screen.height;
