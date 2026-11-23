@@ -2749,6 +2749,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_item_robe_of_the_archmagi": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_robe_of_useful_items": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_scarab_of_protection": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_wings_of_flying": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_talisman_of_pure_good": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_talisman_of_the_sphere": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_talisman_of_ultimate_evil": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_ioun_stone_absorption": {
+   "w": 38,
+   "h": 34
+  },
+  "icon_item_ioun_stone_agility": {
+   "w": 38,
+   "h": 33
+  },
+  "icon_item_ioun_stone_awareness": {
+   "w": 36,
+   "h": 36
+  },
+  "icon_item_ioun_stone_fortitude": {
+   "w": 38,
+   "h": 35
+  },
+  "icon_item_ioun_stone_greater_absorption": {
+   "w": 39,
+   "h": 35
+  },
   "icon_item_dragon_slayer": {
    "w": 39,
    "h": 40
