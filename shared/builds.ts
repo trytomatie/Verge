@@ -82,7 +82,7 @@ export const STARTERS: Record<ClassId, StarterBuild> = {
   sorcerer: {
     name: 'Vex', race: 'dragonborn', background: 'sage', abilities: ['cha', 'con', 'dex', 'wis', 'int', 'str'],
     skills: ['persuasion', 'insight', 'deception', 'intimidation'], subclass: 'draconic', equipment: [0, 1, 0, 0],
-    picks: { ancestry: ['red'], dragon: ['red'], meta: ['quickened', 'twinned'] },
+    picks: { ancestry: ['red'], dragon: ['red'], meta: ['quickened', 'twinned'], 'metamagic-10': ['empowered'] },
     spells: ['fire bolt', 'ray of frost', 'light', 'mage hand', 'prestidigitation', 'magic missile', 'shield', 'sleep', 'burning hands', 'scorching ray', 'misty step', 'hold person', 'fireball', 'haste', 'counterspell'],
     why: 'Red Dragonborn Draconic sorcerer: natural armour, fire blasts, Shield for safety.',
   },

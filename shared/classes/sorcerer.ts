@@ -9,6 +9,18 @@ import type { ClassDef, PickOption } from './types.ts';
 
 const DRAGONS = ['black', 'blue', 'brass', 'bronze', 'copper', 'gold', 'green', 'red', 'silver', 'white'];
 
+/** The damage type of each dragon ancestor (Elemental Affinity). */
+export const DRAGON_TYPE: Record<string, string> = { black: 'acid', blue: 'lightning', brass: 'fire', bronze: 'lightning', copper: 'acid', gold: 'fire', green: 'poison', red: 'fire', silver: 'cold', white: 'cold' };
+
+/** The damage type of a Draconic sorcerer's ancestor ('' without a pick). */
+export const ancestryType = (c: Character) => DRAGON_TYPE[String([c.sheet.choices?.['dragon-ancestor']].flat()[0])] || '';
+
+/** The Metamagic options a sorcerer knows: two at 3, a third at 10 (feature metamagic-10), no repeats. */
+export function metaKnown(c: Character): string[] {
+  const ch = c.sheet.choices || {};
+  return [...new Set([ch.metamagic, c.sheet.level >= 10 ? ch['metamagic-10'] : undefined].flat().filter((x): x is string => !!x))];
+}
+
 /** The eight PHB Metamagic options; label `meta.<id>`, description `meta.<id>.text`. */
 export const METAMAGIC = ['careful', 'distant', 'empowered', 'extended', 'heightened', 'quickened', 'subtle', 'twinned'];
 
@@ -52,8 +64,7 @@ export const pointsLeft = (c: Character) => (c.sheet.classId === 'sorcerer' && c
 export function metaOptions(c: Character, sp: SpellDef, slot = sp.lvl): { id: string; cost: number; ok: boolean }[] {
   const sh = c.sheet;
   if (sh.classId !== 'sorcerer' || sh.level < 3) return [];
-  const picks = sh.choices?.metamagic;
-  const known = Array.isArray(picks) ? picks : picks ? [picks] : [];
+  const known = metaKnown(c);
   const left = pointsLeft(c);
   return METAMAGIC.filter(id => known.includes(id) && metaFits(id, sp, slot, sh.level)).map(id => ({ id, cost: metaCost(id, sp.lvl), ok: metaCost(id, sp.lvl) <= left }));
 }
@@ -101,6 +112,9 @@ export const sorcerer: ClassDef = {
     feat('font-of-magic', 'Font of Magic', 2, { cost: 'bonus', max: L => (L < 2 ? 0 : L), rest: 'long', picks: slotPicks, text: () => msg('hb.font-of-magic.text') }),
     feat('flexible-casting', 'Flexible Casting', 2, { cost: 'free', picks: pointPicks, text: () => msg('hb.flexible-casting.text') }),
     feat('metamagic', 'Metamagic', 3, { choices: { count: 2, options: METAMAGIC, key: 'meta' }, text: () => msg('hb.metamagic.text') }),
+    // shortcut: Choice.count is fixed, so the third option (level 10; the fourth at 17) is its own pick; the
+    // level-up screen may offer an option already known (metaKnown drops repeats). Upgrade with a level-based count.
+    feat('metamagic-10', 'Metamagic (third option)', 10, { choices: { count: 1, options: METAMAGIC, key: 'meta' }, text: () => msg('hb.metamagic-10.text') }),
   ],
   subclasses: [
     {
@@ -108,6 +122,7 @@ export const sorcerer: ClassDef = {
       features: [
         feat('dragon-ancestor', 'Dragon Ancestor', 1, { choices: { count: 1, options: DRAGONS, key: 'dragon' }, text: () => msg('hb.dragon-ancestor.text') }),
         feat('draconic-resilience', 'Draconic Resilience', 1, { text: () => msg('hb.draconic-resilience.text') }),
+        feat('elemental-affinity', 'Elemental Affinity', 6, { cost: 'free', text: () => msg('hb.elemental-affinity.text') }),
       ],
     },
     {
@@ -115,6 +130,7 @@ export const sorcerer: ClassDef = {
       features: [
         feat('wild-magic-surge', 'Wild Magic Surge', 1, { text: () => msg('hb.wild-magic-surge.text') }),
         feat('tides-of-chaos', 'Tides of Chaos', 1, { cost: 'free', max: () => 1, rest: 'long', text: () => msg('hb.tides-of-chaos.text') }),
+        feat('bend-luck', 'Bend Luck', 6, { cost: 'reaction', target: 'token', rangeFt: 60, text: () => msg('hb.bend-luck.text') }),
       ],
     },
   ],
@@ -136,6 +152,21 @@ export const sorcerer: ClassDef = {
     'hb.wild-magic-surge.text': 'After you cast a spell of 1st level or higher, roll a d20: on a 1 the Wild Magic table strikes',
     'hb.tides-of-chaos': 'Tides of Chaos',
     'hb.tides-of-chaos.text': 'Advantage on your next attack, check or save. Comes back after your next 1st+ level spell, which surges for sure',
+    'hb.metamagic-10': 'Metamagic: third option',
+    'hb.metamagic-10.text': 'Learn one more Metamagic option',
+    'hb.elemental-affinity': 'Elemental Affinity',
+    'hb.elemental-affinity.text': 'Spells of your ancestor\'s damage type add your CHA modifier to their damage (by itself). Right after casting one: 1 sorcery point for resistance to that type for an hour',
+    'hb.bend-luck': 'Bend Luck',
+    'hb.bend-luck.text': 'Reaction, 2 sorcery points: a creature\'s next attack roll, check or save gets +1d4 (ally) or -1d4 (foe) this turn',
+    'cond.affinity-resist': 'elemental resistance',
+    'sh.cond.affinity-resist': 'Resistance to your dragon ancestor\'s damage type for an hour (Elemental Affinity)',
+    'err.affinityNone': 'Cast a damaging spell of your ancestor\'s type first (this turn)',
+    'err.affinityPoints': 'Elemental Affinity needs 1 sorcery point',
+    'err.bendPoints': 'Bend Luck needs 2 sorcery points, you have {left}',
+    'err.bendSelf': 'Bend Luck works on other creatures',
+    'log.affinity': 'resists {type} damage for an hour (Elemental Affinity, 1 sorcery point)',
+    'log.bendReady': 'bends the luck of {target} (2 sorcery points)',
+    'log.bend': 'Bend Luck: {target} {n}',
     'meta.careful': 'Careful Spell',
     'meta.careful.text': 'Up to CHA mod (min 1) friendly creatures automatically succeed on the save (1 point)',
     'meta.distant': 'Distant Spell',
@@ -282,6 +313,21 @@ export const sorcerer: ClassDef = {
     'hb.wild-magic-surge.text': 'Nach einem Zauber ab Grad 1 wirfst du einen W20: Bei einer 1 schlägt die Tabelle der wilden Magie zu',
     'hb.tides-of-chaos': 'Gezeiten des Chaos',
     'hb.tides-of-chaos.text': 'Vorteil auf deinen nächsten Angriff, Attributs- oder Rettungswurf. Kehrt nach deinem nächsten Zauber ab Grad 1 zurück, der dann sicher eine Woge auslöst',
+    'hb.metamagic-10': 'Metamagie: dritte Option',
+    'hb.metamagic-10.text': 'Lerne eine weitere Metamagie-Option',
+    'hb.elemental-affinity': 'Elementare Affinität',
+    'hb.elemental-affinity.text': 'Zauber mit der Schadensart deines Vorfahren addieren deinen CHA-Modifikator zum Schaden (von selbst). Direkt danach: 1 Zauberpunkt für eine Stunde Resistenz gegen diese Art',
+    'hb.bend-luck': 'Glück beugen',
+    'hb.bend-luck.text': 'Reaktion, 2 Zauberpunkte: Der nächste Angriffs-, Attributs- oder Rettungswurf einer Kreatur erhält in diesem Zug +1W4 (Verbündete) oder -1W4 (Feinde)',
+    'cond.affinity-resist': 'Elementarresistenz',
+    'sh.cond.affinity-resist': 'Eine Stunde Resistenz gegen die Schadensart deines Drachenvorfahren (Elementare Affinität)',
+    'err.affinityNone': 'Wirke zuerst einen Schadenszauber mit der Schadensart deines Vorfahren (in diesem Zug)',
+    'err.affinityPoints': 'Elementare Affinität braucht 1 Zauberpunkt',
+    'err.bendPoints': 'Glück beugen braucht 2 Zauberpunkte, du hast {left}',
+    'err.bendSelf': 'Glück beugen wirkt nur auf andere Kreaturen',
+    'log.affinity': 'widersteht eine Stunde lang {type}-Schaden (Elementare Affinität, 1 Zauberpunkt)',
+    'log.bendReady': 'beugt das Glück von {target} (2 Zauberpunkte)',
+    'log.bend': 'Glück beugen: {target} {n}',
     'meta.careful': 'Vorsichtiger Zauber',
     'meta.careful.text': 'Bis zu CHA-Mod (mind. 1) befreundete Kreaturen bestehen den Rettungswurf automatisch (1 Punkt)',
     'meta.distant': 'Weitreichender Zauber',

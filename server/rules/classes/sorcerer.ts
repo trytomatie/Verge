@@ -2,29 +2,33 @@
 // Font of Magic / Flexible Casting (bar features, `item` = slot level), Metamagic (the `meta` cast option:
 // `entry` changes the bar entry, `casting` checks, pays and bends the spell, `spare` / `roll` / the dice do
 // the rest), Tides of Chaos and the Wild Magic Surge table (automated where the engine can, else narrated).
+// Level 6: Elemental Affinity (CHA onto ancestor-type spell damage, resistance for a point) and Bend Luck
+// (readied +-1d4 on a creature's next roll this turn; NPC / AI wild sorcerers use it by themselves).
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
-import { METAMAGIC, SLOT_COST, metaCost, metaFits, pointsLeft } from '../../../shared/classes/sorcerer.ts';
+import { METAMAGIC, SLOT_COST, ancestryType, metaCost, metaFits, metaKnown, pointsLeft } from '../../../shared/classes/sorcerer.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { hasFeature, slotFor, used } from '../../../shared/hotbar.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import { SPELLS, mod, statsOf } from '../../../shared/spells.ts';
 import type { Character, Token } from '../../../shared/types.ts';
 import { charOfToken, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { spendUse, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type RollInfo, type SpareInfo, type UseOpts } from '../classes.ts';
-import { addCond, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, name, rollEv, saveRoll, settle, type Hit } from '../core.ts';
+import { spendUse, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type RolledInfo, type RollInfo, type SpareInfo, type UseOpts } from '../classes.ts';
+import { isRefusal, target } from '../combat.ts';
+import { addCond, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, type Hit } from '../core.ts';
 
 const metaList = (m: unknown) => (Array.isArray(m) ? [...new Set(m.map(String))] : []);
 const chaMod = (c: Character) => Math.max(1, mod(c.sheet.abilities.cha));
-const picks = (c: Character) => {
-  const p = c.sheet.choices?.metamagic;
-  return Array.isArray(p) ? p : p ? [p] : [];
+/** A damaging spell of the Draconic sorcerer's ancestor type (Elemental Affinity). */
+const affine = (c: Character, key: string) => {
+  const sp = SPELLS[key], type = hasFeature(c, 'elemental-affinity') ? ancestryType(c) : '';
+  return !!type && !!sp?.dmg && sp.type === type && ['atk', 'save', 'area', 'auto'].includes(sp.kind);
 };
 const font = () => FEATURES.find(f => f.id === 'font-of-magic')!;
 const spendSlot = (c: Character, l: number, n = 1) => void ((c.resources ??= {})[`slot${l}`] = used(c, `slot${l}`) + n);
 
 /* --------------------------------------------------------------- features */
 
-export function use(ctx: Ctx, c: Character, _me: Token, f: Feature, _targets: Token[], opts: UseOpts): Result {
+export function use(ctx: Ctx, c: Character, _me: Token, f: Feature, targets: Token[], opts: UseOpts): Result {
   const who = name(c), max = statsOf(c).slotsMax;
   switch (f.id) {
     case 'font-of-magic': {
@@ -56,6 +60,27 @@ export function use(ctx: Ctx, c: Character, _me: Token, f: Feature, _targets: To
       spendUse(c, f);
       ctx.log('act', msg('log.tides'), { who });
       return { data: { done: f.id } };
+    case 'elemental-affinity': {
+      // right after an ancestor-type spell (cast hook sets _affinity, gone at the next turn start)
+      if (!c.resources?._affinity) return refuse('err.affinityNone');
+      if (pointsLeft(c) < 1) return refuse('err.affinityPoints');
+      spendUse(c, font());
+      delete c.resources._affinity;
+      timed(c, 'affinity-resist', 600); // an hour; a rest ends it too
+      ctx.log('act', msg('log.affinity', { type: ancestryType(c) }), { who });
+      return { data: { resist: ancestryType(c) } };
+    }
+    case 'bend-luck': {
+      const r = target(ctx, targets);
+      if (isRefusal(r)) return r;
+      if (r.c.id === c.id) return refuse('err.bendSelf');
+      const left = pointsLeft(c);
+      if (left < 2) return refuse('err.bendPoints', { left });
+      spendUse(c, font(), 2);
+      (r.c.resources ??= {})._bend = hostile(c, r.c) ? -1 : 1;
+      ctx.log('act', msg('log.bendReady', { target: name(r.c) }), { who });
+      return { data: { bend: name(r.c), sign: r.c.resources._bend } };
+    }
   }
   return refuse('err.featPassive', { name: f.name });
 }
@@ -96,11 +121,14 @@ export function casting(x: CastingInfo): string | void {
   const meta = metaList(x.meta);
   const dis = has(c, 'surge-dis') && !!sp.save;
   const max = has(c, 'surge-max') && !!sp.dmg && !!sp.type && sp.kind !== 'heal';
-  if (!meta.length && !dis && !max) return;
-  const copy = { ...sp };
+  // Elemental Affinity: the spell adds the casting (CHA) modifier to its damage.
+  // shortcut: rays and twinned targets each get it (the PHB: one damage roll), fine for the few multi-roll spells
+  const aff = affine(c, x.key) && !sp.mod;
+  if (!meta.length && !dis && !max && !aff) return;
+  const copy = { ...sp, ...(aff ? { mod: true } : {}) };
   const cast: Cast = { c, key: x.key, save: sp.save, careful: 0, allDis: dis, empower: 0, max };
   if (meta.length) {
-    const known = hasFeature(c, 'metamagic') ? picks(c) : [];
+    const known = hasFeature(c, 'metamagic') ? metaKnown(c) : [];
     const bad = meta.find(m => !METAMAGIC.includes(m) || !known.includes(m));
     if (bad) return refuse('err.metaUnknown', { id: bad });
     if (meta.length > 2 || (meta.length === 2 && !meta.includes('empowered'))) return refuse('err.metaOne');
@@ -169,6 +197,7 @@ export function cast(x: CastInfo) {
     CASTS.delete(ctx);
     dropConds(c, y => y === 'distant');
   }
+  if (affine(c, x.key)) (c.resources ??= {})._affinity = 1; // Elemental Affinity's resistance may follow
   if (!hasFeature(c, 'wild-magic-surge') || !SPELLS[x.key]?.lvl) return;
   const who = name(c);
   if (used(c, 'tides-of-chaos')) {
@@ -198,6 +227,13 @@ export function roll(x: RollInfo) {
     dropConds(x.c, y => y === 'tides');
   }
   if (x.kind === 'check' && x.key === 'perception' && has(x.c, 'third-eye')) x.adv(1, 'third eye');
+  const bend = x.kind !== 'init' && x.c.resources?._bend;
+  if (bend) {
+    // a readied Bend Luck (shortcut: added before the d20, not after it like the PHB's reaction)
+    delete x.c.resources!._bend;
+    x.bonus += `${bend > 0 ? '+' : '-'}1d4`;
+    x.ctx.log('act', msg('log.bend', { target: name(x.c), n: `${bend > 0 ? '+' : '-'}d4` }));
+  }
   const cast = CASTS.get(x.ctx);
   if (!cast || x.kind !== 'save' || x.c === cast.c || x.ability !== cast.save) return;
   if (cast.allDis) x.adv(-1, 'wild magic');
@@ -207,24 +243,56 @@ export function roll(x: RollInfo) {
   }
 }
 
-/** Wild Magic: resistance to everything (71-72), the potted plant (41-42), piercing vulnerability (95-96). */
+const STUCK = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'potted-plant'];
+/** A player at the table decides for their own sorcerer (from the bar); NPCs and the AI's decide at once. */
+const atTable = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+
+/** Bend Luck: a readied one on the attacker's roll; an NPC / AI wild sorcerer turns a foe's hit on a friend
+ *  into a miss when 1d4 can do it. */
+export function rolled(x: RolledInfo) {
+  const { ctx, att, tgt } = x;
+  const bend = att.resources?._bend;
+  if (bend) {
+    delete att.resources!._bend;
+    const n = rollEv(ctx, name(att), 'Bend Luck', '1d4').total * bend;
+    x.total += n;
+    ctx.log('act', msg('log.bend', { target: name(att), n: n > 0 ? `+${n}` : n }));
+  }
+  if (x.nat === 1 || x.nat >= x.critOn || x.total < x.ac || x.total - 4 >= x.ac) return;
+  for (const b of bodies(ctx.state)) {
+    const s = b.c, eco = ctx.state.combat?.economy[s.id];
+    if (!hasFeature(s, 'bend-luck') || atTable(ctx, s) || isOut(s) || STUCK.some(y => has(s, y)) || eco?.reaction === false) continue;
+    if (!hostile(s, att) || hostile(s, tgt) || pointsLeft(s) < 2 || gap(ctx.state, b.t, x.atok) > 60) continue;
+    const n = rollEv(ctx, name(s), 'Bend Luck', '1d4').total;
+    x.total -= n;
+    spendUse(s, font(), 2);
+    if (eco) eco.reaction = false;
+    ctx.log('act', msg('log.bend', { target: name(att), n: -n }), { who: name(s) });
+    break;
+  }
+}
+
+/** Wild Magic: resistance to everything (71-72), the potted plant (41-42), piercing vulnerability (95-96);
+ *  Elemental Affinity's resistance (not on top of another one). */
 export function damaged(x: DamageInfo) {
   let n = x.amount;
-  if (has(x.c, 'surge-resist')) n = Math.floor(n / 2);
+  if (has(x.c, 'surge-resist') || (has(x.c, 'affinity-resist') && !!x.type && x.type.includes(ancestryType(x.c)))) n = Math.floor(n / 2);
   if (has(x.c, 'potted-plant')) n *= 2;
   if (has(x.c, 'pierce-vulnerable') && /pierc/.test(x.type || '')) n *= 2;
   return n;
 }
 
 export function turnStart(ctx: Ctx, c: Character) {
+  if (c.resources?._affinity) delete c.resources._affinity;
   if (has(c, 'potted-plant')) dropConds(c, y => y === 'potted-plant' || y === 'incapacitated');
   if (has(c, 'surge-regen')) heal(ctx, c, 5, 'Wild Magic');
   if (has(c, 'surging')) surge(ctx, c, true);
 }
 
 /** Wild Magic effects counted in turns (`_t:<condition>` in resources, ticking at the creature's turn end). */
-export function turnEnd(_ctx: Ctx, c: Character) {
+export function turnEnd(ctx: Ctx, c: Character) {
   dropConds(c, y => y === 'surge-action');
+  for (const x of Object.values(ctx.state.characters)) if (x.resources?._bend) delete x.resources._bend; // Bend Luck lasts this turn
   for (const k of Object.keys(c.resources || {})) {
     if (!k.startsWith('_t:') || --c.resources![k] > 0) continue;
     delete c.resources![k];
@@ -233,9 +301,10 @@ export function turnEnd(_ctx: Ctx, c: Character) {
 }
 
 // shortcut: minute-long surge effects only tick in a fight (no fight-end hook for classes); a rest ends them
-const TEMP = ['tides', 'surging', 'surge-regen', 'third-eye', 'surge-quick', 'spectral-shield', 'surge-resist', 'pierce-vulnerable', 'potted-plant', 'surge-dis', 'surge-max', 'distant', 'surge-action'];
+const TEMP = ['tides', 'surging', 'surge-regen', 'third-eye', 'surge-quick', 'spectral-shield', 'surge-resist', 'pierce-vulnerable', 'potted-plant', 'surge-dis', 'surge-max', 'distant', 'surge-action', 'affinity-resist'];
 export function rest(_ctx: Ctx, c: Character) {
   dropConds(c, y => TEMP.includes(y));
+  if (c.resources) for (const k of ['_affinity', '_bend']) delete c.resources[k];
   for (const k of Object.keys(c.resources || {})) if (k.startsWith('_t:')) delete c.resources![k];
 }
 
