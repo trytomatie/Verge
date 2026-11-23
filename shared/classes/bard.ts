@@ -1,7 +1,14 @@
 // Bard (PHB p. 51). Behaviour: server/rules/classes/bard.ts. Checklist: docs/classes.md.
 import { msg } from '../i18n/msg.ts';
+// the spell data imports nothing back (no i18n, no classes), so this is no import cycle
+import { ALL_SPELLS } from '../spells/index.ts';
 import { SKILL_KEYS, at, feat, mod } from './common.ts';
 import type { ClassDef } from './types.ts';
+
+/** Magical Secrets: spells of any class up to this spell level, cantrips too (the level-up screen offers them). */
+export const secretsUpTo = (lvl: number) => Object.keys(ALL_SPELLS).filter(k => ALL_SPELLS[k].lvl <= lvl).sort((a, b) => ALL_SPELLS[a].lvl - ALL_SPELLS[b].lvl || a.localeCompare(b));
+/** Countercharm reaches allies this close (ft). */
+export const COUNTERCHARM_FT = 30;
 
 /** Bardic Inspiration die by bard level: d6, d8 at 5, d10 at 10, d12 at 15. */
 export const inspirationDie = at({ 1: 6, 5: 8, 10: 10, 15: 12 });
@@ -24,7 +31,9 @@ export const bard: ClassDef = {
     kind: 'full',
     list: 'bard',
     cantrips: at({ 1: 2, 4: 3, 10: 4 }),
-    known: at({ 1: 4, 2: 5, 3: 6, 4: 7, 5: 8, 6: 9, 7: 10, 8: 11, 9: 12, 10: 14, 11: 15, 13: 16, 14: 18, 15: 19, 17: 20, 18: 22 }),
+    // PHB table minus the 2 Magical Secrets of level 10: those are feature picks that come on top
+    // (shared/create.ts featureSpells). shortcut: Magical Secrets 14 / 18 are still in the table, take them out with those features
+    known: at({ 1: 4, 2: 5, 3: 6, 4: 7, 5: 8, 6: 9, 7: 10, 8: 11, 9: 12, 10: 12, 11: 13, 13: 14, 14: 16, 15: 17, 17: 18, 18: 20 }),
     ritual: true,
   },
   subclassLevel: 3,
@@ -37,6 +46,10 @@ export const bard: ClassDef = {
     feat('jack-of-all-trades', 'Jack of All Trades', 2, { text: () => msg('hb.jack-of-all-trades.text') }),
     feat('song-of-rest', 'Song of Rest', 2, { text: L => msg('hb.song-of-rest.text', { die: songDie(L) }) }),
     feat('expertise-bard', 'Expertise', 3, { choices: { count: 2, options: SKILL_KEYS, key: 'skill' }, text: () => msg('hb.expertise-bard.text') }),
+    feat('font-of-inspiration', 'Font of Inspiration', 5, { text: () => msg('hb.font-of-inspiration.text') }),
+    feat('countercharm', 'Countercharm', 6, { cost: 'action', target: 'self', text: () => msg('hb.countercharm.text') }),
+    feat('expertise-bard-10', 'Expertise', 10, { choices: { count: 2, options: SKILL_KEYS, key: 'skill' }, text: () => msg('hb.expertise-bard-10.text') }),
+    feat('magical-secrets', 'Magical Secrets', 10, { choices: { count: 2, options: secretsUpTo(5), key: 'sp' }, text: () => msg('hb.magical-secrets.text', { lvl: 5 }) }),
   ],
   subclasses: [
     {
@@ -46,6 +59,8 @@ export const bard: ClassDef = {
         feat('lore-proficiencies', 'Bonus Proficiencies', 3, { choices: { count: 3, options: SKILL_KEYS, key: 'skill' }, text: () => msg('hb.lore-proficiencies.text') }),
         // uses Bardic Inspiration (no uses of its own); also comes by itself when an enemy's hit could miss
         feat('cutting-words', 'Cutting Words', 3, { cost: 'reaction', target: 'token', rangeFt: 60, text: L => msg('hb.cutting-words.text', { die: inspirationDie(L) }) }),
+        // on top of the spells known (create.ts featureSpells), any class, up to 3rd level
+        feat('additional-magical-secrets', 'Additional Magical Secrets', 6, { choices: { count: 2, options: secretsUpTo(3), key: 'sp' }, text: () => msg('hb.additional-magical-secrets.text', { lvl: 3 }) }),
       ],
     },
     {
@@ -55,6 +70,7 @@ export const bard: ClassDef = {
       features: [
         feat('valor-proficiencies', 'Bonus Proficiencies', 3, { text: () => msg('hb.valor-proficiencies.text') }),
         feat('combat-inspiration', 'Combat Inspiration', 3, { text: () => msg('hb.combat-inspiration.text') }),
+        feat('extra-attack-valor', 'Extra Attack', 6, { text: () => msg('hb.extra-attack-valor.text') }),
       ],
     },
   ],
@@ -79,6 +95,22 @@ export const bard: ClassDef = {
     'hb.combat-inspiration': 'Combat Inspiration',
     'hb.combat-inspiration.text': 'Your inspiration die can also go on weapon damage, or as a reaction onto AC against a hit',
     'extra.combat-inspiration': 'Combat Inspiration',
+    'hb.font-of-inspiration': 'Font of Inspiration',
+    'hb.font-of-inspiration.text': 'Your Bardic Inspiration uses come back on a short rest too',
+    'hb.countercharm': 'Countercharm',
+    'hb.countercharm.text': 'Until the end of your next turn, you and allies within 30 ft have advantage on saves against being charmed or frightened',
+    'hb.expertise-bard-10': 'Expertise',
+    'hb.expertise-bard-10.text': 'Double proficiency bonus on two more skills you are proficient in',
+    'hb.magical-secrets': 'Magical Secrets',
+    'hb.magical-secrets.text': 'Two spells (or cantrips) from any class, up to level {lvl}: bard spells for you',
+    'hb.additional-magical-secrets': 'Additional Magical Secrets',
+    'hb.additional-magical-secrets.text': 'Two spells from any class, up to level {lvl}, on top of your spells known',
+    'hb.extra-attack-valor': 'Extra Attack',
+    'hb.extra-attack-valor.text': 'Attack twice when you take the Attack action',
+    'cond.countercharm': 'countercharm',
+    'sh.cond.countercharm': 'Countercharm: allies within 30 ft have advantage on saves against charmed and frightened.',
+    'log.countercharm': 'starts a Countercharm performance (allies within 30 ft)',
+    'why.countercharm': 'Countercharm',
     'log.inspires': 'inspires {target} ({_text})',
     'log.inspireUsed': 'adds Bardic Inspiration: +{n}',
     'log.inspireAc': 'raises AC with Combat Inspiration: +{n} (AC {ac})',
@@ -110,6 +142,22 @@ export const bard: ClassDef = {
     'hb.combat-inspiration': 'Kampfinspiration',
     'hb.combat-inspiration.text': 'Dein Inspirationswürfel kann auch auf Waffenschaden oder als Reaktion auf die RK gegen einen Treffer',
     'extra.combat-inspiration': 'Kampfinspiration',
+    'hb.font-of-inspiration': 'Quell der Inspiration',
+    'hb.font-of-inspiration.text': 'Deine Bardischen Inspirationen kommen auch bei einer kurzen Rast zurück',
+    'hb.countercharm': 'Gegenbezauberung',
+    'hb.countercharm.text': 'Bis zum Ende deines nächsten Zuges haben du und Verbündete in 9 m Vorteil auf Rettungswürfe gegen bezaubert und verängstigt',
+    'hb.expertise-bard-10': 'Expertise',
+    'hb.expertise-bard-10.text': 'Doppelter Übungsbonus auf zwei weitere Fertigkeiten, in denen du geübt bist',
+    'hb.magical-secrets': 'Magische Geheimnisse',
+    'hb.magical-secrets.text': 'Zwei Zauber (oder Zaubertricks) beliebiger Klassen bis Grad {lvl}: für dich Bardenzauber',
+    'hb.additional-magical-secrets': 'Zusätzliche magische Geheimnisse',
+    'hb.additional-magical-secrets.text': 'Zwei Zauber beliebiger Klassen bis Grad {lvl}, zusätzlich zu deinen bekannten Zaubern',
+    'hb.extra-attack-valor': 'Zusätzlicher Angriff',
+    'hb.extra-attack-valor.text': 'Zwei Angriffe, wenn du die Angriffsaktion nutzt',
+    'cond.countercharm': 'Gegenbezauberung',
+    'sh.cond.countercharm': 'Gegenbezauberung: Verbündete in 9 m haben Vorteil auf Rettungswürfe gegen bezaubert und verängstigt.',
+    'log.countercharm': 'beginnt eine Gegenbezauberung (Verbündete in 9 m)',
+    'why.countercharm': 'Gegenbezauberung',
     'log.inspires': 'inspiriert {target} ({_text})',
     'log.inspireUsed': 'nutzt Bardische Inspiration: +{n}',
     'log.inspireAc': 'erhöht die RK mit Kampfinspiration: +{n} (RK {ac})',

@@ -143,6 +143,14 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   next attack roll or check; NPC / AI bards by themselves when it turns a hit into a miss).
   Valor: [tested] Bonus Proficiencies (`profs`), [tested] Combat Inspiration (weapon damage, or AC as a reaction)
 - Engine hooks the bard added: `rolled` (an attack's number before hit/miss), roll kind `'init'` (`initRoll`)
+- Levels 4-12 (`tests/classes/bard-12.test.ts`): inspiration d8 / d10 and Song of Rest d8 (text and rolls follow the
+  level), cantrips 3 / 4, slots to 6th level, ASIs (shared). [tested] Font of Inspiration (sheet line; uses back on a
+  short rest), [tested] Countercharm (action; condition on the bard to the end of its next turn; friends within 30 ft
+  get advantage on saves whose failure brings charmed / frightened, through `RollInfo.against`; out of a fight it
+  lasts to the next rest; ending an existing charm is for the DM), [tested] Expertise 10 (pick 2),
+  [tested] Magical Secrets (2 picks of any class's spells up to 5th level or cantrips, key `sp`; they come on top,
+  so the spells-known table leaves out its +2 at 10). Lore: [tested] Additional Magical Secrets (2 picks up to 3rd
+  level, on top). Valor: [tested] Extra Attack (`attacks` hook, engine-wide: `Economy.attacks`)
 
 ### Cleric
 - [tested] Channel Divinity (one pool, short rest; every option counts it) - [tested] Turn Undead (WIS save,

@@ -39,6 +39,8 @@ other PCs and runs the table).
   Shield); the engine knows no class. `statsOf` derives class, subclass,
   proficiency, casting and slots from it; `Sheet.classId/subclass/choices/profs/hitDiceUsed/prepared`;
   old sheets are migrated on load (`server/store.ts migrate`). Tests: `tests/classes/` with `helper.ts`.
+  Extra Attack for every class: hook `attacks(c)`, the rest of the Attack action in `Economy.attacks`.
+  Bard is done to level 12 (Countercharm, Magical Secrets as level-up spell picks, Valor Extra Attack).
 - **Character creation and level-up** (`shared/create.ts` rules + checks shared by client and server;
   `server/rules/create.ts` actions `rollAbilities`, `createCharacter {input, override?}`, `grantLevel {char, n?}`,
   `levelUp {char, input, override?}`; screens `client/src/create/`; tooltips for every pick in `create/tips.tsx` on the shared `client/src/pixeltip.tsx` (`PixelTip`/`TipBox`/`usePixelTip`: the bar's `.tip` look, portal into body, kept on screen, `on(render, past)` keeps it clear of an element: the race/class/background lists' tips go past `.cc-detail` over the live sheet; also used by `ItemTip`); data `shared/races.ts`, `shared/backgrounds.ts`,

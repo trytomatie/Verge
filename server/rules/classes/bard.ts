@@ -8,14 +8,17 @@
 // Cutting Words: a bard at the table readies it from the bar on a creature (resources._cut = die, taken
 // off its next attack roll or ability check, gone at the end of its turn); NPC and AI-played bards use it
 // by themselves when it can turn an enemy's hit on them or an ally into a miss.
-import { inspirationDie, songDie } from '../../../shared/classes/bard.ts';
+// Countercharm (6): condition 'countercharm' on the bard until the end of its next turn (resources._cc counts
+// the turn ends); friendly creatures within 30 ft get advantage on saves whose failure charms or frightens
+// (RollInfo.against). Valor Extra Attack (6): hooks.attacks. Magical Secrets: level-up picks only.
+import { COUNTERCHARM_FT, inspirationDie, songDie } from '../../../shared/classes/bard.ts';
 import { mod } from '../../../shared/classes/common.ts';
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import { msg, nest } from '../../../shared/i18n/index.ts';
 import { hasFeature, usesLeft } from '../../../shared/hotbar.ts';
 import { checkBonus, SKILLS, statsOf } from '../../../shared/spells.ts';
 import type { Ability, Character, Token } from '../../../shared/types.ts';
-import { refuse, type Ctx, type Result } from '../../table.ts';
+import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { spendUse, type HitInfo, type RolledInfo, type RollInfo } from '../classes.ts';
 import { isRefusal, target, tooFar } from '../combat.ts';
 import { addCond, bodies, dropConds, gap, has, heal, hostile, isOut, name, rollEv } from '../core.ts';
@@ -75,6 +78,12 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       spendUse(c, BI());
       ctx.log('act', msg('log.cuttingReady', { target: name(r.c), die }), { who: name(c) });
       return { data: { cut: name(r.c), die: `d${die}` } };
+    }
+    case 'countercharm': {
+      addCond(c, 'countercharm');
+      (c.resources ??= {})._cc = 1;
+      ctx.log('act', msg('log.countercharm'), { who: name(c) });
+      return { data: { countercharm: true, ft: COUNTERCHARM_FT } };
     }
   }
   return refuse('err.featPassive', { name: f.name });
@@ -138,7 +147,7 @@ export function hit(x: HitInfo) {
  *  proficient, initiative too), Lore's bonus skills and Expertise (stored totals may already have them). */
 function bardCheckBonus(c: Character, key: string, init: boolean) {
   const jack = hasFeature(c, 'jack-of-all-trades');
-  const lore = picks(c, 'lore-proficiencies'), expert = picks(c, 'expertise-bard');
+  const lore = picks(c, 'lore-proficiencies'), expert = [...picks(c, 'expertise-bard'), ...picks(c, 'expertise-bard-10')];
   if (!jack && !lore.length && !expert.length) return 0;
   const sh = c.sheet, p = statsOf(c).prof;
   const ab = (init ? 'dex' : SKILLS[key] || key) as Ability;
@@ -159,6 +168,7 @@ export function roll(x: RollInfo) {
     if (n) x.bonus += `+${n}`;
   }
   if (x.kind === 'init') return;
+  if (x.kind === 'save' && x.against?.some(k => k === 'charmed' || k === 'frightened') && countercharmed(x.ctx, c)) x.adv(1, 'countercharm');
   const die = dieOf(c);
   if (die) {
     x.bonus += `+1d${die}`;
@@ -173,16 +183,36 @@ export function roll(x: RollInfo) {
   }
 }
 
-/** A readied Cutting Words lasts until the end of the creature's turn. */
+/** Is a friendly Countercharm performance (its bard able to act) within 30 ft of c? */
+function countercharmed(ctx: Ctx, c: Character) {
+  const me = tokenOfChar(ctx.state, c.id);
+  return !!me && bodies(ctx.state).some(b => has(b.c, 'countercharm') && canAct(b.c) && !hostile(b.c, c) && gap(ctx.state, b.t, me) <= COUNTERCHARM_FT);
+}
+function endCountercharm(c: Character) {
+  dropConds(c, x => x === 'countercharm');
+  if (c.resources) delete c.resources._cc;
+}
+
+/** A readied Cutting Words lasts until the end of the creature's turn; Countercharm until the end of the bard's next one. */
 export function turnEnd(_ctx: Ctx, c: Character) {
   if (c.resources?._cut) delete c.resources._cut;
+  if (c.resources?._cc) {
+    if (c.resources._cc >= 2) endCountercharm(c);
+    else c.resources._cc = 2;
+  }
+}
+
+/** Valor bards attack twice with the Attack action from level 6. */
+export function attacks(c: Character) {
+  return hasFeature(c, 'extra-attack-valor') ? 2 : 1;
 }
 
 /** Song of Rest on a short rest; Font of Inspiration (level 5): inspiration back on a short rest. */
 export function rest(ctx: Ctx, c: Character, kind: 'short' | 'long') {
   if (c.resources) delete c.resources._cut;
+  endCountercharm(c);
   if (kind !== 'short') return;
-  if (statsOf(c).level >= 5 && hasFeature(c, 'bardic-inspiration') && c.resources) delete c.resources['bardic-inspiration'];
+  if (hasFeature(c, 'font-of-inspiration') && c.resources) delete c.resources['bardic-inspiration'];
   // shortcut: the engine spends no hit dice yet, so everyone resting below full HP counts as healing with them;
   // a conscious friendly PC bard counts as singing (the rest list isn't passed to the hook)
   const hp = c.sheet.hp;
