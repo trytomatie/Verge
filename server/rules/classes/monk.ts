@@ -266,11 +266,11 @@ function flurry(ctx: Ctx, c: Character, me: Token, targets: Token[], tech: strin
 function technique(ctx: Ctx, c: Character, me: Token, t: Token, tc: Character, tech: string) {
   const dc = statsOf(c).spellDc, p = { name: name(tc), dc };
   if (tech === 'topple') {
-    const sv = saveRoll(ctx, tc, 'dex');
+    const sv = saveRoll(ctx, tc, 'dex', ['prone'], dc);
     if (sv < dc) addCond(tc, 'prone');
     ctx.log('roll', msg(sv < dc ? 'log.monkToppleFail' : 'log.monkToppleOk', { ...p, sv }), { who: name(c) });
   } else if (tech === 'push') {
-    const sv = saveRoll(ctx, tc, 'str');
+    const sv = saveRoll(ctx, tc, 'str', undefined, dc);
     const ft = sv < dc ? shove(ctx, me, t, 15) : 0;
     ctx.log('roll', msg(sv < dc ? 'log.monkPushFail' : 'log.monkPushOk', { ...p, sv, ft }), { who: name(c) });
   } else if (tech === 'addle') {
@@ -315,7 +315,7 @@ function elementalBlow(ctx: Ctx, c: Character, me: Token, f: Feature, targets: T
   const air = f.id === 'fist-of-unbroken-air', dc = statsOf(c).spellDc;
   ctx.emit({ type: 'anim', token: me.id, anim: 'cast', target: r.t.id });
   const rolled = rollEv(ctx, name(c), `${f.name} damage`, `${1 + k}d10`).total;
-  const sv = saveRoll(ctx, r.c, air ? 'str' : 'dex');
+  const sv = saveRoll(ctx, r.c, air ? 'str' : 'dex', undefined, dc);
   const failed = sv < dc, dmg = failed ? rolled : Math.floor(rolled / 2);
   ctx.log('roll', msg(air ? 'log.monkUnbrokenAir' : 'log.monkWaterWhip', { target: name(r.c), sv, dc, dmg }), { who: name(c) });
   const pull = !air && opts.item === 'pull';
@@ -379,7 +379,7 @@ export function attack(x: AttackInfo) {
 export function rolled(x: RolledInfo) {
   const { ctx, att, tgt } = x;
   if (!has(tgt, 'tranquility') || !hostile(att, tgt) || x.nat === 20) return;
-  const dc = statsOf(tgt).spellDc, sv = saveRoll(ctx, att, 'wis');
+  const dc = statsOf(tgt).spellDc, sv = saveRoll(ctx, att, 'wis', undefined, dc);
   const p = { name: name(att), target: name(tgt), sv, dc };
   if (sv >= dc) ctx.log('roll', msg('log.monkTranqOk', p), { who: name(tgt) });
   else {
@@ -396,7 +396,7 @@ export function attacked(x: AttackedInfo) {
   if (kiOf(att) < 1) return;
   att.resources!.ki = (att.resources!.ki || 0) + 1;
   dropConds(att, y => y === 'stunning strike');
-  const dc = statsOf(att).spellDc, sv = saveRoll(ctx, tgt, 'con', ['stunned']);
+  const dc = statsOf(att).spellDc, sv = saveRoll(ctx, tgt, 'con', ['stunned'], dc);
   if (sv < dc) {
     addCond(tgt, 'stunned');
     att.resources![`_stun:${tgt.id}`] = stamp(ctx.state);

@@ -206,9 +206,9 @@ export function hit(x: HitInfo) {
   const f = x.att.form && !x.a.spell ? beastOf(x.att.form.id) : undefined;
   const b = f && x.a.name === (f.rider || 'Bite') ? f : undefined;
   if (!b) return;
-  if (b.prone && !has(x.tgt, 'prone') && saveRoll(x.ctx, x.tgt, 'str') < b.prone) addCond(x.tgt, 'prone');
+  if (b.prone && !has(x.tgt, 'prone') && saveRoll(x.ctx, x.tgt, 'str', ['prone'], b.prone) < b.prone) addCond(x.tgt, 'prone');
   if (b.poison) {
-    const ok = saveRoll(x.ctx, x.tgt, 'con') >= b.poison;
+    const ok = saveRoll(x.ctx, x.tgt, 'con', undefined, b.poison) >= b.poison;
     const n = rollEv(x.ctx, name(x.att), 'Poison', b.poisonDice || '2d8').total;
     const dmg = ok ? Math.floor(n / 2) : n;
     if (dmg) x.extra(`+${dmg}`, 'poison'); // shortcut: added to the bite as its type, not as poison damage

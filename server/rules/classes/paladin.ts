@@ -157,7 +157,7 @@ function channel(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[]
   spendChannel(c);
   ctx.emit({ type: 'anim', token: me.id, anim: 'cast', ...(r ? { target: r.t.id } : {}) });
   ctx.log('act', msg('log.palChannel', { name: who, _feat: `hb.${f.id}` }), { who });
-  const fails = (t: Character, ab: Ability) => saveRoll(ctx, t, ab) < dc;
+  const fails = (t: Character, ab: Ability) => saveRoll(ctx, t, ab, undefined, dc) < dc;
   const isCond = (t: Character, conds: string[]) => ctx.log('act', msg('log.isCond', { name: name(t), _cond: conds.map(x => `cond.${x}`).join(',') }));
   const better = (t: Character): Ability => (saveBonus(t, 'str') >= saveBonus(t, 'dex') ? 'str' : 'dex'); // Nature's Wrath: it picks
   switch (f.id) {
@@ -356,7 +356,7 @@ export function turnEnd(ctx: Ctx, c: Character) {
   ward(ctx, c);
   const dc = c.resources?.[DC + 'restrained'];
   if (!dc || !has(c, 'restrained')) return;
-  if (saveRoll(ctx, c, saveBonus(c, 'str') >= saveBonus(c, 'dex') ? 'str' : 'dex') >= dc) untime(ctx, c, 'restrained');
+  if (saveRoll(ctx, c, saveBonus(c, 'str') >= saveBonus(c, 'dex') ? 'str' : 'dex', undefined, dc) >= dc) untime(ctx, c, 'restrained');
 }
 
 /** A rest outlasts every minute-long effect. */

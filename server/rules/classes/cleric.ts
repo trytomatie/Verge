@@ -47,7 +47,7 @@ export const maxOf = (expr: string) =>
 function massSave(ctx: Ctx, c: Character, list: { c: Character }[], cond: string, counter: string, logKey: string) {
   const dc = statsOf(c).spellDc, out: Character[] = [];
   for (const b of list) {
-    const sv = saveRoll(ctx, b.c, 'wis');
+    const sv = saveRoll(ctx, b.c, 'wis', [cond], dc);
     const ok = sv >= dc;
     ctx.log('roll', msg(logKey, { target: name(b.c), sv, dc, _res: res(ok) }), { who: name(c) });
     if (ok || !addCond(b.c, cond, ctx)) continue;
@@ -204,7 +204,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       }
       const rolled = rollEv(ctx, who, 'Radiance of the Dawn', `2d10+${st.level}`).total;
       const hits: Hit[] = list.map(b => {
-        const sv = saveRoll(ctx, b.c, 'con');
+        const sv = saveRoll(ctx, b.c, 'con', undefined, dc);
         const ok = sv >= dc;
         const dmg = ok ? Math.floor(rolled / 2) : rolled;
         ctx.log('roll', msg('log.cleric.radiance', { target: name(b.c), sv, dc, _res: res(ok), dmg }), { who });
@@ -293,7 +293,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
 function storm(ctx: Ctx, c: Character, att: Character, type: 'lightning' | 'thunder') {
   const who = name(c), dc = statsOf(c).spellDc;
   const rolled = has(c, 'destructive-wrath') ? 16 : rollEv(ctx, who, 'Wrath of the Storm', '2d8').total;
-  const sv = saveRoll(ctx, att, 'dex');
+  const sv = saveRoll(ctx, att, 'dex', undefined, dc);
   const ok = sv >= dc;
   const dmg = ok ? Math.floor(rolled / 2) : rolled;
   const me = tokenOfChar(ctx.state, c.id), them = tokenOfChar(ctx.state, att.id);

@@ -82,7 +82,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       if (r[`_ipx:${tc.id}`]) return refuse('err.intimidateImmune', { name: name(tc) });
       const dc = 8 + statsOf(c).prof + mod(c.sheet.abilities.cha);
       const immune = !!(tc.libraryId && s.library[tc.libraryId]?.condImmune?.includes('frightened'));
-      const sv = immune ? 99 : saveRoll(ctx, tc, 'wis');
+      const sv = immune ? 99 : saveRoll(ctx, tc, 'wis', ['frightened'], dc);
       const ok = sv >= dc;
       ctx.log('roll', msg('log.intimidate', { name: name(tc), sv, dc, _res: ok ? 'frag.saved' : 'frag.failed' }), { who });
       const scared = !ok && addCond(tc, 'frightened', ctx); // an aura or Mindless Rage may stop it
@@ -228,7 +228,7 @@ function relentless(ctx: Ctx, c: Character, n: number) {
   if (!hasFeature(c, 'relentless-rage') || hp.cur <= 0 || left < hp.cur || left - hp.cur >= hp.max) return n;
   const r = res(c), dc = 10 + 5 * (r._relentless || 0);
   r._relentless = (r._relentless || 0) + 1;
-  const sv = saveRoll(ctx, c, 'con');
+  const sv = saveRoll(ctx, c, 'con', undefined, dc);
   ctx.log('roll', msg(sv >= dc ? 'log.relentless' : 'log.relentlessFail', { sv, dc }), { who: name(c) });
   return sv >= dc ? hp.temp + hp.cur - 1 : n;
 }

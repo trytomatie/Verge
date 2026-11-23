@@ -331,7 +331,7 @@ function burst(ctx: Ctx, c: Character, list: Character[], ab: 'dex', dice: strin
   const dc = statsOf(c).spellDc;
   const rolled = dice ? rollEv(ctx, name(c), 'Wild Magic', dice).total : 0;
   const hits: Hit[] = list.map(x => {
-    const ok = saveRoll(ctx, x, ab) >= dc;
+    const ok = saveRoll(ctx, x, ab, cond ? [cond] : undefined, dc) >= dc;
     return { char: x.id, damage: ok ? Math.floor(rolled / 2) : rolled, type, cond: ok ? undefined : cond, by: c.id };
   });
   settle(ctx, `${name(c)}: Wild Magic`, hits);

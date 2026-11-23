@@ -259,7 +259,7 @@ function gaze(ctx: Ctx, c: Character, me: Token, targets: Token[]): Result {
   if (c.resources?.[`gaze:${r.c.id}`]) return refuse('err.wiz.gazeImmune', { name: name(r.c) });
   const old = gazeOf(c);
   if (old) endGaze(ctx, c, old);
-  const dc = statsOf(c).spellDc, sv = saveRoll(ctx, r.c, 'wis');
+  const dc = statsOf(c).spellDc, sv = saveRoll(ctx, r.c, 'wis', ['charmed'], dc);
   ctx.emit({ type: 'anim', token: me.id, anim: 'cast', target: r.t.id });
   if (sv >= dc) {
     res(c)[`gaze:${r.c.id}`] = 1;
@@ -314,7 +314,7 @@ function divertTo(ctx: Ctx, w: Character, att: Character, a: AttackSpec | undefi
 /** Instinctive Charm: the attacker saves (WIS); a failure sends the attack at the closest other creature.
  *  `out` is the hit still to be applied (decided at once), `back` the damage to give back (asked later). */
 function divert(ctx: Ctx, w: Character, att: Character, a: AttackSpec | undefined, out?: Hit, back = 0) {
-  const dc = statsOf(w).spellDc, sv = saveRoll(ctx, att, 'wis', ['charmed']);
+  const dc = statsOf(w).spellDc, sv = saveRoll(ctx, att, 'wis', ['charmed'], dc);
   if (sv >= dc) {
     res(w)[`charm:${att.id}`] = 1; // immune until the wizard's long rest
     ctx.log('roll', msg('log.wiz.charmSave', { target: name(att), sv, dc }), { who: name(w) });
