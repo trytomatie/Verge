@@ -176,6 +176,9 @@ function TopBar({ state }: { state: GameState }) {
       <span className="dim">{online.length ? t('dm.online', { names: online.map(p => p.name).join(', ') }) : t('dm.nobodyOnline')}</span>
       <span className="grow" />
       <span className="dim" style={{ color: state.settings.aiRole === 'off' ? undefined : '#9cf09c' }}>{t('dm.ai', { _role: `ai.short.${state.settings.aiRole}` })}</span>
+      <button className={`chip ${state.settings.prep ? 'on' : ''}`} aria-pressed={!!state.settings.prep} onClick={() => send({ type: 'settings', patch: { prep: !state.settings.prep } })} title={t('dm.prepTip')}>
+        {state.settings.prep ? t('dm.prepOn') : t('dm.prep')}
+      </button>
       <button className="chip" onClick={() => send({ type: 'undo' })} title={t('dm.undoTip')}>{t('dm.undo')}</button>
     </div>
   );

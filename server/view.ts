@@ -11,6 +11,7 @@ const fogged = (s: GameState, x: number, y: number) => {
 
 /** Can players see this token? Not hidden, and PCs always, NPCs only outside the fog. */
 export function tokenVisible(s: GameState, tokenId: Id) {
+  if (s.settings.prep) return false; // behind the curtain
   const t = s.scenes[s.activeScene]?.tokens[tokenId];
   if (!t || t.hidden) return false;
   return (t.charId && s.characters[t.charId]?.kind === 'pc') || !fogged(s, t.x, t.y);
@@ -60,7 +61,8 @@ export function viewFor(s: GameState, who: Who): GameState {
   );
   return {
     ...s,
-    scenes: sc ? { [sc.id]: { ...sc, tokens, notes: undefined } } : {},
+    // while the DM prepares, players get no map at all (the client shows a curtain)
+    scenes: sc && !s.settings.prep ? { [sc.id]: { ...sc, tokens, notes: undefined } } : {},
     characters,
     library: {},
     log: s.log.filter(e => !e.secret),

@@ -53,6 +53,8 @@ export const en: Record<string, string> = {
   'card.check': '{name} check',
   'card.save': '{name} save',
   'card.empty': 'Nothing carried',
+
+  /* ------------------------------------------------------------ sheet tooltips (short 5e summaries) */
   'sh.click': 'Click: roll {expr}',
   'sh.score': 'Score {score}, modifier {mod}',
   'sh.ab.str': 'Strength: raw power. Athletics, melee attacks and damage with most weapons, lifting, shoving.',
@@ -238,7 +240,7 @@ export const en: Record<string, string> = {
   'set.gambits': 'Gambits per fight',
   'set.dmCalcs': 'DM rules on hits and saves (instead of the engine)',
   'set.anim': 'Walk animation per square (ms)',
-  'set.plainFont': 'Plain font (easier to read)',
+  'set.font': 'Font',
 
   /* ------------------------------------------------------------ connect the AI */
   'ai.roleLabel': 'AI role',
@@ -310,10 +312,10 @@ export const en: Record<string, string> = {
   'pl.inventoryTip': 'Inventory (I)',
   'pl.closeI': 'Close (I)',
   'pl.bar': 'Action bar: drag icons to rearrange',
-  'tip.cost.action': 'Action',
-  'tip.cost.bonus': 'Bonus action',
   'pl.barHide': 'Hide the action bar (H)',
   'pl.barShow': 'Show the action bar (H)',
+  'tip.cost.action': 'Action',
+  'tip.cost.bonus': 'Bonus action',
   'tip.cost.reaction': 'Reaction',
   'tip.cost.free': 'Free',
   'tip.level': ' · level {level}',
@@ -384,7 +386,10 @@ export const en: Record<string, string> = {
   'pl.roll': "Roll",
   'dm.adv': "Adv",
   'dm.dis': "Dis",
-  'set.font': 'Font',
+  'dm.prep': "Prepare scene",
+  'dm.prepOn': "Preparing… (players see a curtain)",
+  'dm.prepTip': "Hide the map from the players while you set up the scene",
+  'pl.preparing': "The DM is preparing the scene…",
   'hb.help': 'Help',
   'hb.help.text': 'An ally gets advantage on their next attack (an enemy within 5 ft of you)',
   'hb.shove': 'Shove',

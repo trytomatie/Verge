@@ -91,6 +91,20 @@ test('player view hides DM things', () => {
   assert.equal(Object.keys(viewFor(table.state, { role: 'dm' }).scenes).length, 2);
 });
 
+test('preparing the scene: players get no map, tokens or map events; the AI may toggle it, players not', async () => {
+  const { eventFor } = await import('../server/view.ts');
+  const { table } = setup();
+  assert.ok(table.act({ role: 'player', id: 'p1' }, { type: 'settings', patch: { prep: true } }).error);
+  assert.ok(table.act({ role: 'ai' }, { type: 'settings', patch: { aiRole: 'off' } }).error); // only the curtain
+  assert.equal(table.act({ role: 'ai' }, { type: 'settings', patch: { prep: true } }).ok, true);
+  const v = viewFor(table.state, { role: 'player', id: 'p1' });
+  assert.deepEqual(v.scenes, {});
+  assert.equal(eventFor(table.state, { type: 'walk', token: 'tw', path: [[1, 1], [2, 1]] }), null);
+  assert.equal(Object.keys(viewFor(table.state, { role: 'dm' }).scenes).length, 2); // the DM keeps working
+  table.act(DM, { type: 'settings', patch: { prep: false } });
+  assert.equal(Object.keys(viewFor(table.state, { role: 'player', id: 'p1' }).scenes).length, 1);
+});
+
 test('players get no events about unseen tokens, and no secret rolls', async () => {
   const { eventFor } = await import('../server/view.ts');
   const { table } = setup();

@@ -256,7 +256,9 @@ const core: Record<string, Handler> = {
   },
 
   settings(ctx, a: { patch: Partial<GameState['settings']> }) {
-    if (ctx.actor.role !== 'dm') return 'Only the DM changes settings';
+    // the AI may raise/lower the curtain; everything else is the human DM's
+    const onlyPrep = Object.keys(a.patch || {}).every(k => k === 'prep');
+    if (ctx.actor.role !== 'dm' && !(onlyPrep && isDmSide(ctx.actor))) return 'Only the DM changes settings';
     Object.assign(ctx.state.settings, a.patch);
   },
 

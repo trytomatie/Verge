@@ -53,6 +53,8 @@ export const de: Record<string, string> = {
   'card.check': '{name}-Probe',
   'card.save': '{name}-Rettungswurf',
   'card.empty': 'Nichts dabei',
+
+  /* ------------------------------------------------------------ Bogen-Tooltips (kurze 5e-Zusammenfassungen) */
   'sh.click': 'Klick: würfelt {expr}',
   'sh.score': 'Wert {score}, Modifikator {mod}',
   'sh.ab.str': 'Stärke: rohe Kraft. Athletik, Nahkampfangriffe und Schaden mit den meisten Waffen, Heben, Stoßen.',
@@ -238,7 +240,7 @@ export const de: Record<string, string> = {
   'set.gambits': 'Gambits pro Kampf',
   'set.dmCalcs': 'Der SL entscheidet über Treffer und Rettungswürfe (statt der Engine)',
   'set.anim': 'Laufanimation pro Feld (ms)',
-  'set.plainFont': 'Schlichte Schrift (leichter lesbar)',
+  'set.font': 'Schrift',
 
   /* ------------------------------------------------------------ connect the AI */
   'ai.roleLabel': 'Rolle der KI',
@@ -310,10 +312,10 @@ export const de: Record<string, string> = {
   'pl.inventoryTip': 'Inventar (I)',
   'pl.closeI': 'Schließen (I)',
   'pl.bar': 'Aktionsleiste: Symbole ziehen zum Umsortieren',
-  'tip.cost.action': 'Aktion',
-  'tip.cost.bonus': 'Bonusaktion',
   'pl.barHide': 'Aktionsleiste einklappen (H)',
   'pl.barShow': 'Aktionsleiste ausklappen (H)',
+  'tip.cost.action': 'Aktion',
+  'tip.cost.bonus': 'Bonusaktion',
   'tip.cost.reaction': 'Reaktion',
   'tip.cost.free': 'Frei',
   'tip.level': ' · Grad {level}',
@@ -384,7 +386,10 @@ export const de: Record<string, string> = {
   'pl.roll': "Würfeln",
   'dm.adv': "Vorteil",
   'dm.dis': "Nachteil",
-  'set.font': 'Schrift',
+  'dm.prep': "Szene vorbereiten",
+  'dm.prepOn': "Vorbereitung… (Spieler sehen einen Vorhang)",
+  'dm.prepTip': "Die Karte vor den Spielern verbergen, während du die Szene aufbaust",
+  'pl.preparing': "Der SL bereitet die Szene vor…",
   'hb.help': 'Helfen',
   'hb.help.text': 'Ein Verbündeter hat Vorteil auf seinen nächsten Angriff (ein Feind höchstens 5 ft von dir entfernt)',
   'hb.shove': 'Stoßen',

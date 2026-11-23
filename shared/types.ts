@@ -142,6 +142,7 @@ export interface Settings {
   aiRole: 'off' | 'full' | 'codm' | 'npcs';
   dmCalcs: boolean; // true = the DM rules on verdicts instead of the engine
   animMs: number; // walk animation per square, 0 = off
+  prep?: boolean; // "preparing the scene": players see a curtain, no map, tokens or map events
 }
 
 export interface Talk {

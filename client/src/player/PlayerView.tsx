@@ -82,8 +82,12 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
 
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
-      <MapView state={state} me={me} myToken={myToken?.id} send={send} selected={selected} onSelect={setSelected}
-        aim={aim} onAim={onAim} hint={aim ? id => hitHint(state, aim.entry, id) : undefined} />
+      {state.settings.prep || !state.scenes[state.activeScene] ? (
+        <div className="curtain"><span className="win ttl">{t('pl.preparing')}</span></div>
+      ) : (
+        <MapView state={state} me={me} myToken={myToken?.id} send={send} selected={selected} onSelect={setSelected}
+          aim={aim} onAim={onAim} hint={aim ? id => hitHint(state, aim.entry, id) : undefined} />
+      )}
 
       <div className="col" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', alignItems: 'center', gap: 6 }}>
         {state.combat && <div className="win" style={{ padding: '5px 10px' }}><TurnStrip state={state} size={34} onPick={setSelected} /></div>}
