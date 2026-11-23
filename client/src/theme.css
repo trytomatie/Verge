@@ -697,9 +697,9 @@ input[type='checkbox']:disabled { opacity: .45; cursor: default; }
 .dicerow { display: grid; grid-template-columns: repeat(7, minmax(0, 48px)); gap: 4px; }
 .dicetray .dicerow { gap: 6px; }
 .diebtn { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 28px; padding: 0 1px; line-height: 1; }
-.diebtn.drawn { height: 44px; justify-content: flex-end; padding-bottom: 2px; }
-/* shortcut: the dice icons (about 35 px) are drawn at most 28 px high here so seven fit one row; redraw them at 28 px for crisp 1:1 */
-.diebtn .uiico { display: block; max-height: 28px; max-width: 32px; object-fit: contain; }
+.diebtn.drawn { height: 54px; justify-content: flex-end; padding-bottom: 2px; }
+/* the dice icons at their own pixel size (1:1, crisp); a 48 px column fits them */
+.diebtn .uiico { display: block; image-rendering: pixelated; }
 .diebtn .dl { font-size: 11px; color: var(--ink-dim); margin-top: 1px; }
 .diebtn:not(.drawn) .dl { font-size: 16px; color: var(--ink); }
 .diebtn .dn { position: absolute; top: -2px; right: 0; font-size: 12px; color: var(--gold); text-shadow: 0 1px 0 #000; }
