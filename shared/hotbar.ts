@@ -11,6 +11,7 @@ import { activeItems, chargesLeft, scrollDc, scrollSpell } from './magic.ts';
 import { featActionsOf } from './feats.ts';
 import { doorsNear } from './doors.ts';
 import { BEASTS, crText } from './classes/druid.ts';
+import { summonable } from './summons.ts';
 import { boxFeet, nearFt } from './grid.ts';
 
 // Class features live in shared/classes (one file per class); names and texts are translated: the name key
@@ -289,6 +290,11 @@ function spellEntry(c: Character, key: string, sp: SpellDef, s?: GameState): Hot
       break;
     case 'util':
       if (sp.special === 'dispel' || (sp.quiver && again)) e.target = 'token';
+      if (sp.control === 'summon') {
+        // which creature (the strongest allowed at the spell's own level first), then where they appear
+        e.target = 'area';
+        e.picks = summonable(sp.summon!.from).filter(x => x.cr <= sp.summon!.cr).map(x => ({ id: x.id, name: x.name, hint: `CR ${crText(x.cr)}` }));
+      }
       if (sp.quiver && again) e.rangeFt = 600;
       break;
   }

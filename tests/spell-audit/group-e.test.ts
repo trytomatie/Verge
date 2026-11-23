@@ -164,7 +164,7 @@ test('data: Flame Strike is 4d6 fire + 4d6 radiant, Destructive Wave 5d6 thunder
 
 // Utility spells the engine only narrates: cast out of a fight, a log line, a slot spent, concentration held.
 const NARRATED = [
-  'animate objects', 'awaken', 'commune', 'commune with nature', 'conjure elemental', 'contact other plane',
+  'animate objects', 'awaken', 'commune', 'commune with nature', 'contact other plane',
   'creation', 'dream', 'geas', 'hallow', 'legend lore', 'passwall', 'planar binding', "rary's telepathic bond",
   'reincarnate', 'scrying', 'seeming', 'telekinesis', 'teleportation circle', 'tree stride', 'wall of force', 'wall of stone',
 ];

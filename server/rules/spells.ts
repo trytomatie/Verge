@@ -16,7 +16,7 @@ import { globeBlocks, inSilence, shellBlocks, zoneCast, zoneShift, zoneTurnEnd, 
 import { maxDice, typeOf } from './spell-conds.ts';
 import {
   afterCast, arrowAfter, banishToken, controlTurnEnd, controlTurnStart, effectGone, fleeWhispers, heatAfter, keepUp, landNear, metalOf, reachBlock, ridersTurnEnd, ridersTurnStart,
-  roundsFor, sealed, sleepless, targetFreed, unaffected, vineAt, weaponStrike,
+  roundsFor, sealed, sleepless, summon, targetFreed, unaffected, vineAt, weaponStrike,
 } from './control.ts';
 import { boxesSee } from '../../shared/vision.ts';
 import { doorGap } from '../../shared/doors.ts';
@@ -203,7 +203,7 @@ export function spellRested(ctx: Ctx, chars: Character[], kind: 'short' | 'long'
       delete c.resources.harm;
     }
   }
-  for (const c of chars) for (const e of [...(c.effects || [])]) if (kind === 'long' || e.left <= 600) endEffect(ctx, c, e, true);
+  for (const c of chars) for (const e of [...(c.effects || [])]) if ((kind === 'long' && !(e.summoned && e.left > 4800)) || e.left <= 600) endEffect(ctx, c, e, true); // a familiar, raised undead: longer than a rest
   reapply(ctx);
 }
 
@@ -562,8 +562,10 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
     if (pick) for (const id of hold.targets) (active.picks ??= {})[id] = pick;
     if (sp.repeat && active.conds) active.save ??= { ab: sp.repeat, dc: statsOf(c).spellDc };
   }
-  if (!again && !moveMark && sp.rounds > 0 && (sp.conc || hold.targets.length || hold.self?.length || hold.hp || sp.aura || sp.again || sp.zone)) {
-    const e: SpellEffect = { id: newId('e'), spell: key, slot, left: roundsFor(sp, slot), targets: hold.targets };
+  if (!again && !moveMark && (sp.rounds > 0 || hold.summoned?.length) && (sp.conc || hold.targets.length || hold.self?.length || hold.hp || sp.aura || sp.again || sp.zone || hold.summoned?.length)) {
+    // a lasting summon from an instant spell: raised undead obey for 24 hours, a familiar or steed until dismissed
+    const left = sp.rounds ? roundsFor(sp, slot) : /undead|ghoul/.test(sp.summon?.from || '') ? 14400 : 1e9;
+    const e: SpellEffect = { id: newId('e'), spell: key, slot, left, targets: hold.targets };
     if (sp.conc) e.conc = true;
     const conds = condsOf(sp);
     if (conds.length && hold.targets.length) e.conds = conds;
@@ -573,6 +575,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
     if (sp.aura || sp.zone || sp.escape) e.dc = statsOf(c).spellDc;
     if (hold.on) e.on = hold.on;
     if (hold.marker) e.marker = hold.marker;
+    if (hold.summoned?.length) e.summoned = hold.summoned;
     if (sp.zone) e.zone = { at: hold.at || [me.x, me.y], from: { x: me.x, y: me.y, size: me.size }, ...(sp.up?.size && slot > sp.lvl ? { size: (sp.size || 0) + (slot - sp.lvl) * sp.up.size } : {}) }; // Fog Cloud: wider from a higher slot
     if (pick) e.pick = pick;
     if (pick && hold.targets.length) e.picks = Object.fromEntries(hold.targets.map(id => [id, pick]));
@@ -593,6 +596,7 @@ interface Hold {
   on?: Id;
   at?: [number, number]; // where a zone was aimed
   marker?: Id; // its token on the map (Spiritual Weapon, Grasping Vine)
+  summoned?: Id[]; // creatures it brought (control.ts summon)
 }
 type Resolved = { data: unknown; hold: Hold } | Refusal;
 
@@ -954,6 +958,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         ctx.log('act', msg('log.knock', { _sp: spKey(key) }), { who });
         return { data: { opened: d.id }, hold: none };
       }
+      if (sp.control === 'summon') return summon(ctx, c, me, key, sp, slot, a); // Conjure Animals, Find Familiar, Animate Dead...
       if (sp.item) {
         // Goodberry: the berries go into the caster's pack (one line, counted)
         const inv = c.sheet.inventory, i = inv.findIndex(l => parseLine(l).name.toLowerCase() === sp.item!.name.toLowerCase());

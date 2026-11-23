@@ -1,0 +1,90 @@
+// Creatures summoning spells bring (SpellDef.summon, server/rules/control.ts summon): the druid's beast and
+// elemental stat blocks (shared/classes/druid.ts) plus the SRD 5.1 creatures the other spells call. A summon is
+// a real library creature: the campaign's own library entry of that name wins, else one is made from here.
+import type { Attack, Character, NpcTemplate, Sheet } from './types.ts';
+import { BEASTS, ELEMENTALS, crText, type Beast } from './classes/druid.ts';
+
+export interface Summonable extends Beast {
+  group: string; // 'familiar' | 'steed' | 'undead' | 'ghoul' | 'minor elemental' | 'fey' | 'insect'
+  int?: number;
+  wis?: number;
+  cha?: number;
+  type?: string; // the library type ("beast", "undead"...)
+}
+
+const atk = (name: string, bonus: number, damage: string): Attack => ({ name, bonus, damage });
+type Row = Omit<Summonable, 'group'>;
+const of = (group: string, rows: Row[]): Summonable[] => rows.map(r => ({ ...r, group }));
+
+export const SUMMONS: Summonable[] = [
+  ...of('familiar', [
+    { id: 'bat', name: 'Bat', cr: 0, size: 0.5, ac: 12, hp: 1, speed: 30, fly: true, str: 2, dex: 15, con: 8, attacks: [atk('Bite', 0, '1 piercing')], type: 'beast' },
+    { id: 'owl', name: 'Owl', cr: 0, size: 0.5, ac: 11, hp: 1, speed: 60, fly: true, str: 3, dex: 13, con: 8, attacks: [atk('Talons', 3, '1 slashing')], skills: { perception: 3, stealth: 3 }, type: 'beast' },
+    { id: 'rat', name: 'Rat', cr: 0, size: 0.5, ac: 10, hp: 1, speed: 20, str: 2, dex: 11, con: 9, attacks: [atk('Bite', 0, '1 piercing')], type: 'beast' },
+    { id: 'raven', name: 'Raven', cr: 0, size: 0.5, ac: 12, hp: 1, speed: 50, fly: true, str: 2, dex: 14, con: 8, attacks: [atk('Beak', 4, '1 piercing')], type: 'beast' },
+    { id: 'hawk', name: 'Hawk', cr: 0, size: 0.5, ac: 13, hp: 1, speed: 60, fly: true, str: 5, dex: 16, con: 8, attacks: [atk('Talons', 5, '1 slashing')], type: 'beast' },
+    { id: 'spider', name: 'Spider', cr: 0, size: 0.5, ac: 12, hp: 1, speed: 20, str: 2, dex: 14, con: 8, attacks: [atk('Bite', 4, '1 piercing')], type: 'beast' },
+  ]),
+  ...of('steed', [
+    { id: 'warhorse', name: 'Warhorse', cr: 0.5, size: 2, ac: 11, hp: 19, speed: 60, str: 18, dex: 12, con: 13, attacks: [atk('Hooves', 6, '2d6+4 bludgeoning')], type: 'celestial' },
+    { id: 'pony', name: 'Pony', cr: 0.125, size: 1, ac: 10, hp: 11, speed: 40, str: 15, dex: 10, con: 13, attacks: [atk('Hooves', 4, '2d4+2 bludgeoning')], type: 'celestial' },
+    { id: 'elk', name: 'Elk', cr: 0.25, size: 2, ac: 10, hp: 13, speed: 50, str: 16, dex: 10, con: 12, attacks: [atk('Ram', 5, '1d6+3 bludgeoning')], type: 'celestial' },
+    { id: 'mastiff', name: 'Mastiff', cr: 0.125, size: 1, ac: 12, hp: 5, speed: 40, str: 13, dex: 14, con: 12, attacks: [atk('Bite', 3, '1d6+1 piercing')], type: 'celestial' },
+  ]),
+  ...of('undead', [
+    { id: 'skeleton', name: 'Skeleton', cr: 0.25, size: 1, ac: 13, hp: 13, speed: 30, str: 10, dex: 14, con: 15, int: 6, wis: 8, cha: 5, attacks: [atk('Shortsword', 4, '1d6+2 piercing'), atk('Shortbow', 4, '1d6+2 piercing')], vulnerable: ['bludgeoning'], immune: ['poison'], type: 'undead' },
+    { id: 'zombie', name: 'Zombie', cr: 0.25, size: 1, ac: 8, hp: 22, speed: 20, str: 13, dex: 6, con: 16, int: 3, wis: 6, cha: 5, attacks: [atk('Slam', 3, '1d6+1 bludgeoning')], immune: ['poison'], type: 'undead' },
+  ]),
+  ...of('ghoul', [
+    { id: 'ghoul', name: 'Ghoul', cr: 1, size: 1, ac: 12, hp: 22, speed: 30, str: 13, dex: 15, con: 10, int: 7, wis: 10, cha: 6, attacks: [atk('Claws', 4, '2d4+2 slashing'), atk('Bite', 2, '2d6+2 piercing')], immune: ['poison'], type: 'undead' },
+  ]),
+  ...of('minor elemental', [
+    { id: 'magma-mephit', name: 'Magma Mephit', cr: 0.5, size: 0.5, ac: 11, hp: 22, speed: 30, fly: true, str: 8, dex: 12, con: 12, attacks: [atk('Claws', 3, '1d4+1 slashing')], immune: ['fire', 'poison'], vulnerable: ['cold'], type: 'elemental' },
+    { id: 'ice-mephit', name: 'Ice Mephit', cr: 0.5, size: 0.5, ac: 11, hp: 21, speed: 30, fly: true, str: 7, dex: 13, con: 10, attacks: [atk('Claws', 3, '1d4+1 slashing')], immune: ['cold', 'poison'], vulnerable: ['fire'], type: 'elemental' },
+    { id: 'dust-mephit', name: 'Dust Mephit', cr: 0.5, size: 0.5, ac: 12, hp: 17, speed: 30, fly: true, str: 5, dex: 14, con: 10, attacks: [atk('Claws', 4, '1d4+2 slashing')], immune: ['poison'], vulnerable: ['fire'], type: 'elemental' },
+    { id: 'azer', name: 'Azer', cr: 2, size: 1, ac: 17, hp: 39, speed: 30, str: 17, dex: 12, con: 15, attacks: [atk('Warhammer', 5, '1d8+3 bludgeoning')], immune: ['fire', 'poison'], type: 'elemental' },
+  ]),
+  ...of('fey', [
+    { id: 'sprite', name: 'Sprite', cr: 0.25, size: 0.5, ac: 15, hp: 2, speed: 40, fly: true, str: 3, dex: 18, con: 10, int: 14, wis: 13, cha: 11, attacks: [atk('Longsword', 2, '1 slashing'), atk('Shortbow', 6, '1 piercing')], type: 'fey' },
+    { id: 'blink-dog', name: 'Blink Dog', cr: 0.25, size: 1, ac: 13, hp: 22, speed: 40, str: 12, dex: 17, con: 12, attacks: [atk('Bite', 3, '1d6+1 piercing')], type: 'fey' },
+    { id: 'satyr', name: 'Satyr', cr: 0.5, size: 1, ac: 14, hp: 31, speed: 40, str: 12, dex: 16, con: 11, int: 12, wis: 10, cha: 14, attacks: [atk('Ram', 3, '2d4+1 bludgeoning'), atk('Shortsword', 5, '1d6+3 piercing')], type: 'fey' },
+    { id: 'dryad', name: 'Dryad', cr: 1, size: 1, ac: 11, hp: 22, speed: 30, str: 10, dex: 12, con: 11, int: 14, wis: 15, cha: 18, attacks: [atk('Club', 2, '1d4 bludgeoning')], type: 'fey' },
+  ]),
+  ...of('insect', [
+    { id: 'giant-centipede', name: 'Giant Centipede', cr: 0.25, size: 0.5, ac: 13, hp: 4, speed: 30, str: 5, dex: 14, con: 12, attacks: [atk('Bite', 4, '1d4+2 piercing')], type: 'beast' },
+    { id: 'giant-wasp', name: 'Giant Wasp', cr: 0.5, size: 1, ac: 12, hp: 13, speed: 50, fly: true, str: 10, dex: 14, con: 10, attacks: [atk('Sting', 4, '1d6+2 piercing')], type: 'beast' },
+  ]),
+];
+
+/** The creatures a summon group offers, strongest first: SUMMONS of that group, the druid's beasts ('beast'; Conjure
+ *  Fey's beast spirits too) or elementals ('elemental'). */
+export function summonable(group: string): Summonable[] {
+  const beasts = BEASTS.map(b => ({ ...b, group: 'beast', type: 'beast' }));
+  const list = group === 'beast' ? beasts
+    : group === 'elemental' ? ELEMENTALS.map(b => ({ ...b, group: 'elemental', type: 'elemental' }))
+    : group === 'fey' ? [...SUMMONS.filter(x => x.group === 'fey'), ...beasts]
+    : group === 'insect' ? [...SUMMONS.filter(x => x.group === 'insect'), ...BEASTS.filter(b => /spider|scorpion/.test(b.id)).map(b => ({ ...b, group: 'insect', type: 'beast' }))]
+    : SUMMONS.filter(x => x.group === group);
+  return list.sort((a, b) => b.cr - a.cr || b.hp - a.hp);
+}
+
+const mod = (n: number) => Math.floor((n - 10) / 2);
+const SIZE: NpcTemplate['size'][] = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'];
+/** A library entry for a summonable creature (side and owner are set when it is summoned). */
+export function summonTemplate(x: Summonable, side: Character['side']): NpcTemplate {
+  const sheet: Sheet = {
+    name: x.name, level: Math.max(1, Math.round(x.cr)), abilities: { str: x.str, dex: x.dex, con: x.con, int: x.int ?? 3, wis: x.wis ?? 12, cha: x.cha ?? 6 },
+    ac: x.ac, speed: x.speed, initBonus: mod(x.dex), hp: { cur: x.hp, max: x.hp, temp: 0 }, saves: {}, saveProf: [], skills: { ...(x.skills || {}) },
+    attacks: x.attacks.map(a => ({ ...a })), spells: [], features: x.multi ? [`Multiattack. The ${x.name.toLowerCase()} makes ${x.attacks.length} attacks.`] : [], inventory: [], gold: 0,
+    ...(x.resist ? { resist: [...x.resist] } : {}), ...(x.immune ? { immune: [...x.immune] } : {}), ...(x.vulnerable ? { vulnerable: [...x.vulnerable] } : {}),
+  };
+  const size = x.size <= 0.5 ? 'tiny' : x.size >= 3 ? 'huge' : x.size >= 2 ? 'large' : 'medium';
+  return { id: `summon-${x.id}`, side, sheet, size: SIZE.includes(size) ? size : 'medium', type: x.type || x.group, cr: x.cr === 0.125 ? '1/8' : crText(x.cr) };
+}
+
+/** How many creatures of this CR a "conjure" spell brings (PHB: one of CR 2, two of CR 1, four of CR 1/2, eight
+ *  of CR 1/4 or lower), times `more` for a higher slot. */
+export function summonCount(top: number, cr: number, n = 1, mult = 1) {
+  const k = top === 2 ? (cr <= 0.25 ? 8 : cr <= 0.5 ? 4 : cr <= 1 ? 2 : 1) : 1;
+  return Math.max(1, Math.round(k * n * mult));
+}

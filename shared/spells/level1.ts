@@ -31,7 +31,7 @@ export const LEVEL1: Record<string, SpellDef> = {
   'faerie fire': S(1, 'area', 'evo', 'A', 60, 'V', 'C1m', 'BD', { shape: 'cube', size: 20, origin: 'point', save: 'dex', cond: 'outlined' }),
   'false life': S(1, 'buff', 'nec', 'A', 'self', 'VSM', '1h', 'SW', { temp: '1d4+4', up: { temp: 5 } }),
   'feather fall': S(1, 'util', 'tra', 'R', 60, 'VM', '1m', 'BSW', { count: 5 }),
-  'find familiar': S(1, 'util', 'con', '1h+r', 10, 'VSM', 'inst', 'W'),
+  'find familiar': S(1, 'util', 'con', '1h+r', 10, 'VSM', 'inst', 'W', { control: 'summon', summon: { from: 'familiar', cr: 0, n: 1, stay: true } }),
   'fog cloud': S(1, 'area', 'con', 'A', 120, 'VS', 'C1h', 'DRSW', { shape: 'circle', size: 20, origin: 'point', up: { size: 20 }, obscure: 'fog', zone: { on: [] } }),
   'goodberry': S(1, 'util', 'tra', 'A', 'touch', 'VSM', 'inst', 'DR', { item: { name: 'Goodberry', n: 10 } }),
   'grease': S(1, 'area', 'con', 'A', 60, 'VSM', '1m', 'W', { shape: 'cube', size: 10, origin: 'point', save: 'dex', cond: 'prone', zone: { on: ['cast', 'enter', 'end'] }, difficult: true }),

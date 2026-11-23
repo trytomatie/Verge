@@ -1,0 +1,107 @@
+// Summoning spells place real library creatures under the caster's command (server/rules/control.ts summon).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { GameState, Sheet } from '../shared/types.ts';
+import { createTable } from '../server/table.ts';
+import { hotbarOf } from '../shared/hotbar.ts';
+import { makeState } from './fixture.ts';
+
+const DM = { role: 'dm' } as const;
+const P1 = { role: 'player', id: 'p1' } as const;
+
+/** Zib the caster (WIS/INT 16, the given class) at 2,1, Wen at 1,1 on a 30x20 map; kobolds in the library. */
+function setup(zib: Partial<Sheet>, mut?: (s: GameState) => void) {
+  const s = makeState();
+  Object.assign(s.scenes.s1.grid, { cols: 30, rows: 20 });
+  Object.assign(s.characters.zib.sheet, { abilities: { ...s.characters.zib.sheet.abilities, int: 16, wis: 16 }, hp: { cur: 40, max: 40, temp: 0 }, ...zib });
+  mut?.(s);
+  const q: number[] = [];
+  const table = createTable(s, { rng: sides => (q.length ? q.shift()! : Math.ceil(sides / 2)) });
+  const cast = (spell: string, o: Record<string, unknown> = {}) => table.act(DM, { type: 'use', char: 'zib', action: `spell:${spell}`, ...o });
+  const mine = () => Object.values(table.state.characters).filter(c => c.owner === 'zib');
+  return { table, q, cast, mine, s: () => table.state };
+}
+
+test('conjure animals: eight CR 1/4 beasts (the pick), on the caster\'s side and under its command; gone when concentration ends', () => {
+  const { cast, mine, s, table } = setup({ cls: 'Druid 5', level: 5, spells: ['Conjure Animals', 'Moonbeam'] });
+  const bar = hotbarOf(s(), 'zib').entries.find(e => e.id === 'spell:conjure animals')!;
+  assert.equal(bar.target, 'area');
+  assert.ok(bar.picks!.some(p => p.id === 'wolf') && !bar.picks!.some(p => p.id === 'elephant'));
+  assert.equal(cast('conjure animals', { item: 'wolf', at: [8, 5] }).ok, true);
+  assert.equal(mine().length, 8);
+  assert.ok(mine().every(c => c.side === 'party' && c.libraryId === 'summon-wolf'));
+  assert.ok(s().library['summon-wolf'], 'a library entry for the summon');
+  const toks = Object.values(s().scenes.s1.tokens).filter(t => mine().some(c => c.id === t.charId));
+  assert.equal(toks.length, 8);
+  cast('moonbeam', { at: [20, 15] }); // another concentration spell
+  assert.equal(mine().length, 0);
+  assert.equal(Object.values(table.state.scenes.s1.tokens).length, 2);
+});
+
+test('conjure animals: the default is the strongest beast; a 5th-level slot brings twice as many; out of range is refused', () => {
+  const { cast, mine } = setup({ cls: 'Druid 9', level: 9, spells: ['Conjure Animals'] });
+  cast('conjure animals');
+  assert.equal(mine().length, 1);
+  assert.equal(mine()[0].sheet.name, 'Saber-Toothed Tiger');
+  cast('conjure animals', { item: 'giant spider', slot: 5 }); // CR 1: two, twice
+  assert.equal(mine().length, 4);
+  assert.equal(cast('conjure animals', { item: 'wolf', at: [29, 19] }).errorKey, 'err.tooFarFor');
+  assert.equal(cast('conjure animals', { item: 'elephant' }).errorKey, 'err.noSummon');
+});
+
+test('summons in a fight act right after the caster; its player commands them, the AI or the engine when the player is away', () => {
+  const { cast, mine, s, table, q } = setup({ cls: 'Druid 5', level: 5, spells: ['Conjure Animals'] }, st => {
+    st.players.p1 = { id: 'p1', name: 'Chris', charId: 'zib', online: true };
+    st.characters.zib.player = 'p1';
+  });
+  const k = table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 12, y: 1 }).data as { token: string; char: string };
+  q.push(5, 15, 1);
+  table.act(DM, { type: 'startCombat' });
+  cast('conjure animals', { item: 'brown bear', at: [10, 1] });
+  const bear = mine()[0], order = s().combat!.order.map(o => s().scenes.s1.tokens[o.tokenId]?.charId);
+  assert.equal(order[order.indexOf('zib') + 1], bear.id);
+  table.act(DM, { type: 'nextTurn' }); // the bear's turn
+  assert.match(String(table.act(DM, { type: 'monsterTurn' }).error), /played by a player/);
+  q.push(15, 4, 4);
+  assert.equal(table.act(P1, { type: 'use', char: bear.id, action: 'w:0', targets: [k.token] }).ok, true);
+  table.state.players.p1.online = false;
+  q.push(15, 4, 4);
+  assert.equal(table.act(DM, { type: 'monsterTurn' }).ok, true); // player away: the engine plays it for its side
+});
+
+test('animate dead: undead that stay; when control ends they turn on everyone; a long rest doesn\'t end it; more with a higher slot', () => {
+  const { cast, mine, s, table } = setup({ cls: 'Cleric 7', level: 7, spells: ['Animate Dead'] });
+  cast('animate dead', { item: 'skeleton' });
+  assert.equal(mine().length, 1);
+  table.act(DM, { type: 'rest', kind: 'long' });
+  assert.equal(mine().length, 1);
+  cast('animate dead', { item: 'zombie', slot: 4 });
+  assert.equal(mine().length, 4);
+  const e = s().characters.zib.effects!.find(x => x.spell === 'animate dead')!;
+  table.state.characters.zib.effects = s().characters.zib.effects!.filter(x => x !== e);
+  // the end of control, as when its 24 hours run out
+  e.left = 1;
+  table.state.characters.zib.effects!.push(e);
+  table.act(DM, { type: 'startCombat' });
+  for (let i = 0; i < 10 && s().characters.zib.effects?.includes(e); i++) table.act(DM, { type: 'nextTurn' });
+  const freed = Object.values(s().characters).filter(c => c.libraryId === 'summon-skeleton');
+  assert.ok(freed.length && freed.every(c => c.side === 'enemy' && !c.owner));
+});
+
+test('conjure elemental and find familiar: elementals of CR 5 (6 from a 6th-level slot); a familiar stays through rests', () => {
+  const { cast, mine, table } = setup({ cls: 'Wizard 11', level: 11, spells: ['Conjure Elemental', 'Find Familiar'] });
+  cast('conjure elemental', { item: 'fire elemental' });
+  assert.equal(mine()[0].sheet.name, 'Fire Elemental');
+  cast('find familiar', { item: 'owl' });
+  assert.ok(mine().some(c => c.sheet.name === 'Owl'));
+  table.act(DM, { type: 'rest', kind: 'long' });
+  assert.ok(mine().some(c => c.sheet.name === 'Owl'));
+});
+
+test('a library creature of that name wins over the built-in one', () => {
+  const { cast, mine } = setup({ cls: 'Druid 5', level: 5, spells: ['Conjure Animals'] }, st => {
+    st.library.wolf = { id: 'wolf', side: 'enemy', cr: '1/4', type: 'beast', sheet: { ...structuredClone(st.library.kob.sheet), name: 'Wolf' } };
+  });
+  cast('conjure animals', { item: 'Wolf' });
+  assert.ok(mine().length === 8 && mine().every(c => c.libraryId === 'wolf' && c.side === 'party'));
+});

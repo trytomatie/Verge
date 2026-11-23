@@ -15,7 +15,7 @@ export const LEVEL5: Record<string, SpellDef> = {
   'commune': S(5, 'util', 'div', '1m+r', 'self', 'VSM', '1m', 'C'),
   'commune with nature': S(5, 'util', 'div', '1m+r', 'self', 'VS', 'inst', 'DR'),
   'cone of cold': S(5, 'area', 'evo', 'A', 'self', 'VSM', 'inst', 'SW', { shape: 'cone', size: 60, origin: 'self', save: 'con', dmg: '8d8', type: 'cold', half: true, up: { dmg: '1d8' } }),
-  'conjure elemental': S(5, 'util', 'con', '1m', 90, 'VSM', 'C1h', 'DW'),
+  'conjure elemental': S(5, 'util', 'con', '1m', 90, 'VSM', 'C1h', 'DW', { control: 'summon', summon: { from: 'elemental', cr: 5, n: 1, up: { 6: 6, 7: 7, 8: 8, 9: 9 } } }),
   'conjure volley': S(5, 'area', 'con', 'A', 150, 'VSM', 'inst', 'R', { shape: 'circle', size: 40, origin: 'point', save: 'dex', dmg: '8d8', type: 'piercing', half: true }),
   'contact other plane': S(5, 'util', 'div', '1m+r', 'self', 'V', '1m', 'KW'),
   'contagion': S(5, 'atk', 'nec', 'A', 'touch', 'VS', '7d', 'CD', { cond: 'poisoned', repeat: 'con', tally: 'diseased' }),

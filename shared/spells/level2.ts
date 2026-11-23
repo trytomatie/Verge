@@ -23,7 +23,7 @@ export const LEVEL2: Record<string, SpellDef> = {
   'enhance ability': S(2, 'buff', 'tra', 'A', 'touch', 'VSM', 'C1h', 'BCDS', { cond: 'enhanced', count: 1, picks: ['con', 'str', 'dex', 'cha', 'int', 'wis'], up: { count: 1 }, pickTemp: { con: '2d6' } }),
   'enlarge/reduce': S(2, 'save', 'tra', 'A', 30, 'VSM', 'C1m', 'SW', { save: 'con', willing: true, control: 'size', cond: 'enlarged', picks: ['enlarge', 'reduce'], pickAs: 'cond', pickCond: { enlarge: 'enlarged', reduce: 'reduced' } }),
   'enthrall': S(2, 'save', 'enc', 'A', 60, 'VS', '1m', 'BK', { save: 'wis', cond: 'enthralled', count: 20, fightAdv: true }),
-  'find steed': S(2, 'util', 'con', '10m', 30, 'VS', 'inst', 'P'),
+  'find steed': S(2, 'util', 'con', '10m', 30, 'VS', 'inst', 'P', { control: 'summon', summon: { from: 'steed', cr: 0.5, n: 1, stay: true } }),
   'find traps': S(2, 'util', 'div', 'A', 120, 'VS', 'inst', 'CDR'),
   'flame blade': S(2, 'atk', 'evo', 'B', 'touch', 'VSM', 'C10m', 'D', { dmg: '3d6', type: 'fire', again: 'action', noFirst: true, up: { dmg: '1d6', every: 2 } }),
   'flaming sphere': S(2, 'area', 'con', 'A', 60, 'VSM', 'C1m', 'DW', { shape: 'cube', size: 5, origin: 'point', save: 'dex', dmg: '2d6', type: 'fire', half: true, again: 'bonus', up: { dmg: '1d6' }, zone: { on: ['end'], near: 5, shift: 30, ram: true } }),

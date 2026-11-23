@@ -159,7 +159,7 @@ for (const k of LIST) {
 
 // The engine logs the spell's description and the DM narrates (summons, utility, walls without damage).
 const NARRATED = [
-  'animate dead', 'clairvoyance', 'conjure animals', 'create food and water', 'daylight', 'feign death', 'glyph of warding',
+  'clairvoyance', 'create food and water', 'daylight', 'feign death', 'glyph of warding',
   "leomund's tiny hut", 'magic circle', 'major image', 'meld into stone', 'nondetection', 'phantom steed', 'plant growth',
   'sending', 'speak with dead', 'speak with plants', 'tongues', 'water breathing', 'water walk',
 ];

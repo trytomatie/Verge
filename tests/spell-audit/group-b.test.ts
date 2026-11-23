@@ -179,7 +179,7 @@ test('bonus-action spell rule: after a leveled action spell no bonus-action spel
 /* ------------------------------------------------------------------------------------- narrated spells */
 
 const NARRATED = ['alter self', 'animal messenger', 'arcane lock', 'augury', 'beast sense', 'continual flame', 'cordon of arrows',
-  'detect thoughts', 'find steed', 'find traps', 'gentle repose', 'locate animals or plants', 'locate object', 'magic mouth', "nystul's magic aura",
+  'detect thoughts', 'find traps', 'gentle repose', 'locate animals or plants', 'locate object', 'magic mouth', "nystul's magic aura",
   'rope trick', 'spider climb', 'zone of truth'];
 
 for (const k of NARRATED) {

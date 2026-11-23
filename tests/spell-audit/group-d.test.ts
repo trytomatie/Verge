@@ -200,10 +200,10 @@ test('group d hotbar: every spell costs an action, except the bonus-action Grasp
 
 /* ------------------------------------------------------------ narrated ones */
 
-const NARRATED = LIST.filter(k => SPELLS[k].kind === 'util');
+const NARRATED = LIST.filter(k => SPELLS[k].kind === 'util' && !SPELLS[k].control);
 
 test('narrated spells (util): cast cleanly out of a fight, log their text and spend a slot of their level', () => {
-  assert.equal(NARRATED.length, 29);
+  assert.equal(NARRATED.length, 24);
   for (const k of NARRATED) {
     const { cast, used, log, place } = setup();
     const kob = place(4, 1);

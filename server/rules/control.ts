@@ -19,6 +19,9 @@ import { weaponAttack } from './combat.ts';
 import { revert, shapeInto } from './classes/druid.ts';
 import { BEASTS, type Beast } from '../../shared/classes/druid.ts';
 import { sizeCells } from '../../shared/grid.ts';
+import { crText } from '../../shared/classes/druid.ts';
+import { summonCount, summonTemplate, summonable } from '../../shared/summons.ts';
+import { sizeSquares } from '../../shared/statblock.ts';
 
 const spKey = (key: string) => `sp.${key}`;
 
@@ -393,11 +396,97 @@ function bodiesAfterCast(ctx: Ctx, c: Character, e: SpellEffect) {
   }
 }
 
-/** The spell is over: its markers leave the map, the creatures it brought go (server/rules/spells.ts endEffect). */
+/** The spell is over: its markers leave the map, the creatures it brought go (server/rules/spells.ts endEffect);
+ *  raised undead stay and turn on everyone, a familiar or steed stays free. */
 export function effectGone(ctx: Ctx, c: Character, e: SpellEffect) {
   const s = ctx.state;
   if (e.marker) for (const sc of Object.values(s.scenes)) delete sc.tokens[e.marker];
-  void c;
+  if (!e.summoned?.length) return;
+  const sm = SPELLS[e.spell]?.summon, names: string[] = [];
+  for (const id of e.summoned) {
+    const x = s.characters[id];
+    if (!x) continue;
+    names.push(name(x));
+    if (sm?.stay) {
+      delete x.owner;
+      if (/undead|ghoul/.test(sm.from)) x.side = 'enemy'; // Animate Dead: no longer under control, they attack the living
+      continue;
+    }
+    removeCreature(ctx, id);
+  }
+  if (names.length) ctx.log('act', msg(sm?.stay ? 'log.summonFree' : 'log.summonGone', { names: names.join(', ') }), { who: name(c) });
+}
+
+/** Takes a creature off the map and out of the game (a summon that vanishes), out of the fight's order too. */
+function removeCreature(ctx: Ctx, id: Id) {
+  const s = ctx.state;
+  for (const sc of Object.values(s.scenes)) for (const t of Object.values(sc.tokens)) {
+    if (t.charId !== id) continue;
+    delete sc.tokens[t.id];
+    if (s.combat) {
+      const cur = s.combat.order[s.combat.turn]?.tokenId;
+      s.combat.order = s.combat.order.filter(o => o.tokenId !== t.id);
+      const i = s.combat.order.findIndex(o => o.tokenId === cur);
+      s.combat.turn = i >= 0 ? i : Math.min(s.combat.turn, Math.max(0, s.combat.order.length - 1));
+      delete s.combat.economy[id];
+    }
+  }
+  delete s.characters[id];
+}
+
+/** The highest CR and the count multiplier a summon spell gets from this slot. */
+export function summonLimits(sp: SpellDef, slot: number) {
+  const sm = sp.summon!;
+  let top = sm.cr, mult = 1;
+  for (const [l, v] of Object.entries(sm.up || {})) if (slot >= Number(l)) top = v;
+  for (const [l, v] of Object.entries(sm.more || {})) if (slot >= Number(l)) mult = v;
+  return { top, mult };
+}
+
+/** A summoning spell: real creatures from the library (the campaign's own entry of that name, else one made from
+ *  shared/summons.ts) appear around the aimed square (or the caster), on the caster's side and under its command
+ *  (Character.owner: its player, else the AI or the engine plays them); in a fight they act right after the caster. */
+export function summon(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, slot: number, a: { at?: [number, number]; pick?: string }) {
+  const s = ctx.state, sm = sp.summon!, { top, mult } = summonLimits(sp, slot), g = scene(s).grid;
+  const list = summonable(sm.from).filter(x => x.cr <= top);
+  const said = a.pick?.toLowerCase().trim();
+  const lib = said ? Object.values(s.library).find(t => (t.id === said || t.sheet.name.toLowerCase() === said) && (crValue(t.cr) ?? 99) <= top) : undefined;
+  const x = lib ? undefined : said ? list.find(y => y.id === said.replace(/[\s_]+/g, '-') || y.name.toLowerCase() === said) : list[0];
+  if (!lib && !x) return refuse('err.noSummon', { cr: crText(top), list: list.slice(0, 12).map(y => y.name).join(', ') });
+  let at: [number, number] = [me.x, me.y];
+  if (a.at) {
+    at = [Math.round(a.at[0]), Math.round(a.at[1])];
+    const d = pointFt(s, me, at);
+    if (d > (sp.range || 30)) return refuse('err.tooFarFor', { d, what: title(key), ft: sp.range || 30 });
+  }
+  const tpl = lib || (s.library[`summon-${x!.id}`] ??= summonTemplate(x!, c.side));
+  const n = Math.min(8, summonCount(top, lib ? crValue(lib.cr) ?? top : x!.cr, sm.n, mult));
+  const size = sizeCells(sizeSquares(tpl.size), g);
+  const ids: Id[] = [];
+  const mine = s.combat?.order.findIndex(o => tokenOf(s, o.tokenId)?.charId === c.id) ?? -1;
+  for (let i = 0; i < n; i++) {
+    const spot = freeNear(ctx, at[0], at[1], size, undefined, 8);
+    if (!spot) break;
+    const id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, tid = `t${id.slice(1)}`;
+    const same = Object.values(s.characters).filter(y => y.libraryId === tpl.id).length;
+    const sheet = structuredClone(tpl.sheet);
+    if (same) sheet.name = `${tpl.sheet.name} ${same + 1}`;
+    s.characters[id] = { id, kind: 'npc', side: c.side, sheet, libraryId: tpl.id, conditions: [], owner: c.id };
+    scene(s).tokens[tid] = { id: tid, charId: id, x: spot[0], y: spot[1], size };
+    ctx.emit({ type: 'fx', fx: key, at: spot });
+    ids.push(id);
+    if (s.combat && mine >= 0) {
+      // they act on the caster's initiative, right after it
+      const cb = s.combat, cur = cb.order[cb.turn]?.tokenId;
+      cb.order.splice(mine + 1 + i, 0, { tokenId: tid, init: cb.order[mine].init });
+      cb.turn = Math.max(0, cb.order.findIndex(o => o.tokenId === cur));
+      cb.economy[id] = { action: true, bonus: true, reaction: true, moved: 0, creative: 0 };
+    }
+  }
+  if (!ids.length) return refuse('err.squareTaken');
+  ctx.emit({ type: 'anim', token: me.id, anim: 'cast', at });
+  ctx.log('act', msg('log.summoned', { names: ids.map(id => name(s.characters[id])).join(', ') }), { who: name(c) });
+  return { data: { summoned: ids.map(id => name(s.characters[id])) }, hold: { targets: [] as Id[], summoned: ids } };
 }
 
 /** Spiritual Weapon: a weapon on the map that strikes from where it floats. The cast puts it next to the target (or

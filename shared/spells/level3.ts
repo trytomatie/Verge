@@ -2,7 +2,7 @@
 import { spell as S, type SpellDef } from './def.ts';
 
 export const LEVEL3: Record<string, SpellDef> = {
-  'animate dead': S(3, 'util', 'nec', '1m', 10, 'VSM', 'inst', 'CW', { up: {} }), // narrated; a higher slot: two more undead a level
+  'animate dead': S(3, 'util', 'nec', '1m', 10, 'VSM', 'inst', 'CW', { up: {}, control: 'summon', summon: { from: 'undead', cr: 0.25, n: 1, more: { 4: 3, 5: 5, 6: 7, 7: 9, 8: 11, 9: 13 }, stay: true } }),
   'aura of vitality': S(3, 'heal', 'evo', 'A', 30, 'V', 'C1m', 'P', { dmg: '2d6', noMod: true, again: 'bonus', noFirst: true }),
   'beacon of hope': S(3, 'buff', 'abj', 'A', 30, 'VS', 'C1m', 'C', { cond: 'hopeful', count: 6 }),
   'bestow curse': S(3, 'save', 'nec', 'A', 'touch', 'VS', 'C1m', 'BCW', { save: 'wis', cond: 'cursed', picks: ['necrotic', 'attacks', 'str', 'dex', 'con', 'int', 'wis', 'cha'] }),
@@ -10,7 +10,7 @@ export const LEVEL3: Record<string, SpellDef> = {
   'blink': S(3, 'buff', 'tra', 'A', 'self', 'VS', '1m', 'SW', { cond: 'blinking' }),
   'call lightning': S(3, 'area', 'con', 'A', 120, 'VS', 'C10m', 'D', { shape: 'circle', size: 5, origin: 'point', save: 'dex', dmg: '3d10', type: 'lightning', half: true, again: 'action', up: { dmg: '1d10' } }),
   'clairvoyance': S(3, 'util', 'div', '10m', 5280, 'VSM', 'C10m', 'BCSW'),
-  'conjure animals': S(3, 'util', 'con', 'A', 60, 'VS', 'C1h', 'DR', { up: {} }), // narrated; more beasts at 5th, 7th, 9th
+  'conjure animals': S(3, 'util', 'con', 'A', 60, 'VS', 'C1h', 'DR', { up: {}, control: 'summon', summon: { from: 'beast', cr: 2, n: 1, more: { 5: 2, 7: 3, 9: 4 } } }),
   'conjure barrage': S(3, 'area', 'con', 'A', 'self', 'VSM', 'inst', 'R', { shape: 'cone', size: 60, origin: 'self', save: 'dex', dmg: '3d8', type: 'piercing', half: true }),
   'counterspell': S(3, 'util', 'abj', 'R', 60, 'S', 'inst', 'KSW', { special: 'counter' }),
   'create food and water': S(3, 'util', 'con', 'A', 30, 'VS', 'inst', 'CP'),
