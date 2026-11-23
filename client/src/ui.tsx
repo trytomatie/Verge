@@ -13,8 +13,8 @@ import uiElements from '../../assets/ui/elements.json';
 import { iconFor } from './icons.ts';
 import { AdvSwitch, DieButton, Toggle, UiIcon } from './toggle.tsx';
 import { act } from './net.ts';
-import { Bag } from './shop/Bag.tsx';
 import { VoiceRow } from './audio/VoiceRow.tsx';
+import { Bag } from './shop/Bag.tsx';
 import './sheet.css';
 
 /* ------------------------------------------------------------------ language */
@@ -187,13 +187,20 @@ export function Dice({ secretable = true, as }: { secretable?: boolean; as?: str
   const [adv, setAdv] = useState(0);
   const [secret, setSecret] = useState(false);
   const [expr, setExpr] = useState('');
+  const [mod, setMod] = useState(0); // added to every die button roll (click the number to reset)
   const go = (e: string) => send({ type: 'roll', expr: e, adv, secret, as });
+  const withMod = (e: string) => (mod ? `${e}${mod > 0 ? '+' : ''}${mod}` : e);
   return (
     <div className="col dicepanel" style={{ gap: 5 }}>
-      <div className="row wrap" style={{ gap: 4 }}>
-        {[4, 6, 8, 10, 12, 20, 100].map(d => <DieButton key={d} d={d} onClick={() => go(`1d${d}`)} />)}
+      <div className="dicerow">
+        {[4, 6, 8, 10, 12, 20, 100].map(d => <DieButton key={d} d={d} onClick={() => go(withMod(`1d${d}`))} />)}
       </div>
       <div className="row wrap" style={{ gap: 8 }}>
+        <div className="row modstep" style={{ gap: 2 }} aria-label={t('dice.mod')}>
+          <button className="chip" onClick={() => setMod(m => Math.max(-20, m - 1))} aria-label={t('pl.modMinus')}>−</button>
+          <button className="chip modval" onClick={() => setMod(0)} title={t('dice.modReset')}>{mod >= 0 ? `+${mod}` : mod}</button>
+          <button className="chip" onClick={() => setMod(m => Math.min(30, m + 1))} aria-label={t('pl.modPlus')}>+</button>
+        </div>
         <AdvSwitch adv={adv} setAdv={setAdv} />
         {secretable && <Toggle on={secret} onChange={setSecret} label={t('dice.secret')} icon="icon_dice_secret" />}
         <form className="row" style={{ gap: 4 }} onSubmit={e => (e.preventDefault(), expr && go(expr), setExpr(''))}>

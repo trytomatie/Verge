@@ -670,6 +670,8 @@ export const en: Record<string, string> = {
   'restore.reaction': "Reaction",
   'restore.move': "Movement",
   'restore.gambit': "One gambit",
+  'dice.mod': "Bonus added to the dice",
+  'dice.modReset': "Click to reset the bonus to +0",
   'hb.help': 'Help',
   'hb.help.text': 'An ally gets advantage on their next attack (an enemy within 5 ft of you)',
   'hb.shove': 'Shove',

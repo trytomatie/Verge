@@ -111,7 +111,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
   const togglePin = (c: CardRef) => setPins(pinned(c) ? pins.filter(p => keyOf(p) !== keyOf(c)) : [...pins, c]);
 
   return (
-    <div style={{ height: '100%', display: 'grid', gridTemplateColumns: '290px minmax(0, 1fr) 360px', gap: 10, padding: 10 }}>
+    <div style={{ height: '100%', display: 'grid', gridTemplateColumns: '290px minmax(0, 1fr) 360px', gridTemplateRows: 'minmax(0, 1fr)', gap: 10, padding: 10 }}>
       <div className="col" style={{ gap: 10 }}>
         <Initiative state={state} open={open} />
         <Queue state={state} open={open} />
@@ -141,13 +141,13 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
               onSheet={() => open({ kind: 'char', id: barChar.id })} onClose={() => pickBar(null)} />
           )}
         </div>
-        <div className="win row" style={{ height: 176, alignItems: 'stretch', gap: 12 }}>
-          <div className="col grow">
+        <div className="win row" style={{ height: 230, flex: 'none', alignItems: 'stretch', gap: 12, overflow: 'hidden' }}>
+          <div className="col grow" style={{ contain: 'size', minHeight: 0, overflow: 'hidden' }}>
             <span className="ttl">{t('dm.log')}</span>
             <LogList entries={state.log.slice(-80)} onPick={e => open({ kind: 'log', n: e.n })} />
           </div>
           <div style={{ width: 2, background: 'var(--edge-in)' }} />
-          <div className="col" style={{ width: 470, gap: 6 }}>
+          <div className="col" style={{ width: 470, minWidth: 0, flexShrink: 1, gap: 6 }}>
             <span className="ttl">{t('dm.dice')}</span>
             <Dice />
             <Narrate state={state} selected={selected} />

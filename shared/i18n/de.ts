@@ -669,6 +669,8 @@ export const de: Record<string, string> = {
   'restore.reaction': "Reaktion",
   'restore.move': "Bewegung",
   'restore.gambit': "Ein Gambit",
+  'dice.mod': "Bonus auf die Würfel",
+  'dice.modReset': "Klicken setzt den Bonus auf +0",
   'hb.help': 'Helfen',
   'hb.help.text': 'Ein Verbündeter hat Vorteil auf seinen nächsten Angriff (ein Feind höchstens 5 ft von dir entfernt)',
   'hb.shove': 'Stoßen',
