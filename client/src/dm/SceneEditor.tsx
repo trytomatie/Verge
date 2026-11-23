@@ -3,12 +3,14 @@
 // fog from the start, auto-wall suggestions (walls or low furniture), the party's entry square, rename,
 // set active, delete. It draws its own preview of the
 // picture so any scene can be edited without switching the players' map. Opened through openSceneEditor().
+// A fine grid (1 ft cells, shared/grid.ts) is set by its scale instead: pixels per foot, or a line dragged
+// over something of known length; switching an existing scene converts it on save (server sceneUpdate).
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../../../shared/i18n/index.ts';
-import { autoWalls, gridFit, gridFromBox, GRID_LIMITS, splitFurniture } from '../../../shared/scenes.ts';
+import { autoWalls, gridFit, gridFromBox, GRID_LIMITS, scaleFromLine, splitFurniture } from '../../../shared/scenes.ts';
 import type { GameState, Id } from '../../../shared/types.ts';
 import { send, toast } from '../ui.tsx';
-import { UiIcon } from '../toggle.tsx';
+import { Toggle, UiIcon } from '../toggle.tsx';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -43,6 +45,7 @@ export function SceneEditorHost({ state }: { state: GameState }) {
 }
 
 type G = { size: number; offsetX: number; offsetY: number; feet: number; cols: number; rows: number };
+type Helper = 0 | 1 | 3 | 'line';
 type View = { x: number; y: number; z: number }; // picture px at the canvas' top-left corner, canvas px per picture px
 
 function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; close: () => void }) {
@@ -54,7 +57,8 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
   const [g, setG] = useState<G>(sc?.grid || { size: 100, offsetX: 0, offsetY: 0, feet: 5, cols: 20, rows: 15 });
   const [fog, setFog] = useState(false);
   const [activate, setActivate] = useState(false);
-  const [helper, setHelper] = useState<0 | 1 | 3>(0); // squares across the box the DM drags
+  const [helper, setHelper] = useState<Helper>(0); // squares across the box the DM drags, or 'line' (fine scale)
+  const [lineFt, setLineFt] = useState(5); // how long the dragged line is (fine grid)
   const [sugg, setSugg] = useState<Sugg>(new Map());
   const [entry, setEntry] = useState(sc?.entry || '');
   const [picking, setPicking] = useState(false); // the next click on the picture sets the entry
@@ -63,11 +67,12 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
   const fileIn = useRef<HTMLInputElement>(null);
 
   // squares follow the picture: whole squares that fit with this size and offset
-  const fit = img ? gridFit(img.naturalWidth, img.naturalHeight, g.size, g.offsetX, g.offsetY) : { cols: g.cols, rows: g.rows };
+  const fine = g.feet === 1;
+  const fit = img ? gridFit(img.naturalWidth, img.naturalHeight, g.size, g.offsetX, g.offsetY, fine) : { cols: g.cols, rows: g.rows };
   const grid: G = { ...g, ...fit };
   const set = (patch: Partial<G>) => setG(o => {
-    const n = { ...o, ...patch };
-    n.size = Math.max(GRID_LIMITS.size[0], Math.min(GRID_LIMITS.size[1], Math.round(n.size * 10) / 10));
+    const n = { ...o, ...patch }, lim = n.feet === 1 ? GRID_LIMITS.fineSize : GRID_LIMITS.size;
+    n.size = Math.max(lim[0], Math.min(lim[1], Math.round(n.size * 100) / 100));
     const wrap = (v: number) => Math.round((((v % n.size) + n.size) % n.size) * 10) / 10;
     return { ...n, offsetX: wrap(n.offsetX), offsetY: wrap(n.offsetY) };
   });
@@ -89,26 +94,40 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
     if (!name) setName(f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 60));
   };
 
+  // fine grid: suggestions and clicks work on 5 ft blocks of cells (the tuning is per 5 ft square)
+  const block = fine ? 5 : 1;
+  const cellsOf = (q: string) => {
+    if (block === 1) return [q];
+    const [x, y] = q.split(',').map(Number), out: string[] = [];
+    for (let j = 0; j < block; j++) for (let i = 0; i < block; i++) if (x * block + i < grid.cols && y * block + j < grid.rows) out.push(`${x * block + i},${y * block + j}`);
+    return out;
+  };
   const suggest = () => {
     if (!img) return;
+    const cols = Math.ceil(grid.cols / block), rows = Math.ceil(grid.rows / block), sq = grid.size * block;
     const k = 8, c = document.createElement('canvas');
-    c.width = grid.cols * k;
-    c.height = grid.rows * k;
+    c.width = cols * k;
+    c.height = rows * k;
     const cx = c.getContext('2d', { willReadFrequently: true })!;
-    cx.drawImage(img, grid.offsetX, grid.offsetY, grid.cols * grid.size, grid.rows * grid.size, 0, 0, c.width, c.height);
+    cx.drawImage(img, grid.offsetX, grid.offsetY, cols * sq, rows * sq, 0, 0, c.width, c.height);
     const have = new Set(sc?.walls || []);
-    const { walls, low } = splitFurniture(autoWalls(cx.getImageData(0, 0, c.width, c.height).data, grid.cols, grid.rows, k), grid.cols, grid.rows);
-    setSugg(new Map([...walls.map(q => [q, 'wall'] as const), ...low.map(q => [q, 'low'] as const)].filter(([q]) => !have.has(q))));
+    const { walls, low } = splitFurniture(autoWalls(cx.getImageData(0, 0, c.width, c.height).data, cols, rows, k), cols, rows);
+    const wallCells = walls.flatMap(q => cellsOf(q).map(c => [c, 'wall'] as const)), lowCells = low.flatMap(q => cellsOf(q).map(c => [c, 'low'] as const));
+    setSugg(new Map([...wallCells, ...lowCells].filter(([q]) => !have.has(q))));
   };
   const keysOf = (kind: 'wall' | 'low') => [...sugg].filter(([, v]) => v === kind).map(([q]) => q);
   // a click on the picture: sets the entry while picking, else cycles the square: wall -> furniture -> none
   const click = (q: string) => {
     if (picking) return (setEntry(q), setPicking(false));
+    const [x, y] = q.split(',').map(Number);
+    const cells = cellsOf(`${Math.floor(x / block)},${Math.floor(y / block)}`); // fine grid: the 5 ft block under the click
     setSugg(s => {
       const n = new Map(s), v = n.get(q);
-      if (!v) n.set(q, 'wall');
-      else if (v === 'wall') n.set(q, 'low');
-      else n.delete(q);
+      for (const c of cells) {
+        if (!v) n.set(c, 'wall');
+        else if (v === 'wall') n.set(c, 'low');
+        else n.delete(c);
+      }
       return n;
     });
   };
@@ -131,7 +150,9 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
   }
   async function save() {
     if (!sc) return;
-    const r = await send({ type: 'sceneUpdate', id: sc.id, name, grid: sc.map ? { size: grid.size, offsetX: grid.offsetX, offsetY: grid.offsetY, feet: grid.feet } : grid, entry });
+    // switching to or from the fine grid converts the scene first (server), then the new scale applies
+    const switched = fine !== (sc.grid.feet === 1);
+    const r = await send({ type: 'sceneUpdate', id: sc.id, name, fine, grid: sc.map ? { size: grid.size, offsetX: grid.offsetX, offsetY: grid.offsetY, feet: grid.feet } : grid, entry: switched ? undefined : entry });
     if (r.ok && keysOf('wall').length) await send({ type: 'walls', scene: sc.id, add: keysOf('wall') });
     if (r.ok && keysOf('low').length) await send({ type: 'walls', scene: sc.id, add: keysOf('low'), low: true });
     if (r.ok) toast(t('scn.saved'));
@@ -140,13 +161,29 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
   const remove = () => (sure ? send({ type: 'sceneRemove', id: sc!.id }).then(r => r.ok && close()) : setSure(true));
 
   const W = (n: number) => n * grid.feet;
+  // the fine-grid switch: 1 ft cells (a fifth of the square size) or back to 5 ft squares
+  const setFine = (on: boolean) => {
+    setSugg(new Map());
+    setHelper(0);
+    if (on === fine) return;
+    setG(o => ({ ...o, feet: on ? 1 : 5, size: Math.round(o.size * (on ? 0.2 : 5) * 100) / 100, offsetX: on ? 0 : o.offsetX, offsetY: on ? 0 : o.offsetY,
+      cols: on ? o.cols * 5 : Math.ceil(o.cols / 5), rows: on ? o.rows * 5 : Math.ceil(o.rows / 5) }));
+    if (entry) {
+      const [x, y] = entry.split(',').map(Number);
+      setEntry(on ? `${x * 5 + 2},${y * 5 + 2}` : `${Math.floor(x / 5)},${Math.floor(y / 5)}`);
+    }
+  };
   return (
     <div className="scened win" onKeyDown={e => e.key === 'Escape' && (e.stopPropagation(), close())}>
       <div className="scened-view"
         onDragOver={e => e.preventDefault()} onDrop={e => (e.preventDefault(), id === 'new' && pick(e.dataTransfer.files[0]))}>
         {img ? (
-          <Preview img={img} grid={grid} walls={sc?.walls} low={sc?.low} sugg={sugg} entry={entry} helper={helper}
-            onBox={b => (setHelper(0), b && set(b))} onSquare={click} />
+          <Preview img={img} grid={grid} walls={fine === (sc?.grid.feet === 1) ? sc?.walls : undefined} low={fine === (sc?.grid.feet === 1) ? sc?.low : undefined} sugg={sugg} entry={entry} helper={helper}
+            onBox={b => (setHelper(0), b && set(b))} onLine={(x0, y0, x1, y1) => {
+              setHelper(0);
+              const size = scaleFromLine(x0, y0, x1, y1, lineFt);
+              if (size) set({ size });
+            }} onSquare={click} />
         ) : id === 'new' ? (
           <button className="scened-drop" onClick={() => fileIn.current?.click()}>{t('scn.drop')}</button>
         ) : <div className="scened-drop dim">{t('scn.noMap')}</div>}
@@ -160,10 +197,20 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
         {id === 'new' && !img && <AskAi state={state} />}
 
         <span className="ttl">{t('scn.grid')}</span>
+        <Toggle on={fine} onChange={setFine} label={t('scn.fine')} title={t('scn.fineTip')} />
         {sc && !sc.map ? (
           <>
-            <Num label={t('scn.cols')} value={g.cols} step={1} onChange={v => set({ cols: Math.max(1, Math.min(200, Math.round(v))) })} />
-            <Num label={t('scn.rows')} value={g.rows} step={1} onChange={v => set({ rows: Math.max(1, Math.min(200, Math.round(v))) })} />
+            <Num label={t('scn.cols')} value={g.cols} step={1} onChange={v => set({ cols: Math.max(1, Math.min(fine ? 1000 : 200, Math.round(v))) })} />
+            <Num label={t('scn.rows')} value={g.rows} step={1} onChange={v => set({ rows: Math.max(1, Math.min(fine ? 1000 : 200, Math.round(v))) })} />
+          </>
+        ) : fine ? (
+          <>
+            <Num label={t('scn.pxPerFt')} value={g.size} step={0.5} onChange={v => set({ size: v })} />
+            <Num label={t('scn.lineFt')} value={lineFt} step={5} onChange={v => setLineFt(Math.max(1, Math.min(500, Math.round(v))))} />
+            <div className="row wrap">
+              <button className={`chip ${helper === 'line' ? 'on' : ''}`} disabled={!img} onClick={() => setHelper(helper === 'line' ? 0 : 'line')} title={t('scn.lineTip', { ft: lineFt })}>{t('scn.line')}</button>
+            </div>
+            {helper === 'line' && <span className="dim">{t('scn.lineTip', { ft: lineFt })}</span>}
           </>
         ) : (
           <>
@@ -174,11 +221,11 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
               <button className={`chip ${helper === 1 ? 'on' : ''}`} disabled={!img} onClick={() => setHelper(helper === 1 ? 0 : 1)} title={t('scn.boxTip', { n: 1 })}>{t('scn.box1')}</button>
               <button className={`chip ${helper === 3 ? 'on' : ''}`} disabled={!img} onClick={() => setHelper(helper === 3 ? 0 : 3)} title={t('scn.boxTip', { n: 3 })}>{t('scn.box3')}</button>
             </div>
-            {helper > 0 && <span className="dim">{t('scn.boxTip', { n: helper })}</span>}
+            {typeof helper === 'number' && helper > 0 && <span className="dim">{t('scn.boxTip', { n: helper })}</span>}
           </>
         )}
-        <Num label={t('scn.feet')} value={g.feet} step={5} onChange={v => set({ feet: Math.max(1, Math.min(100, Math.round(v))) })} />
-        <span className="dim">{t('scn.squares', { cols: grid.cols, rows: grid.rows, w: W(grid.cols), h: W(grid.rows) })}</span>
+        {!fine && <Num label={t('scn.feet')} value={g.feet} step={5} onChange={v => set({ feet: Math.max(5, Math.min(100, Math.round(v))) })} />}
+        <span className="dim">{t(fine ? 'scn.cells' : 'scn.squares', { cols: grid.cols, rows: grid.rows, w: W(grid.cols), h: W(grid.rows) })}</span>
 
         <span className="ttl">{t('scn.walls')}</span>
         <div className="row wrap">
@@ -253,9 +300,9 @@ function Num({ label, value, step, onChange }: { label: string; value: number; s
 
 /** The picture with the grid on top: wheel zooms, drag pans, a click toggles a wall suggestion; with a
  *  helper on, a drag draws the box that sets the square size and offset. */
-function Preview({ img, grid, walls, low, sugg, entry, helper, onBox, onSquare }: {
-  img: HTMLImageElement; grid: G; walls?: string[]; low?: string[]; sugg: Sugg; entry: string; helper: 0 | 1 | 3;
-  onBox: (b: ReturnType<typeof gridFromBox>) => void; onSquare: (q: string) => void;
+function Preview({ img, grid, walls, low, sugg, entry, helper, onBox, onLine, onSquare }: {
+  img: HTMLImageElement; grid: G; walls?: string[]; low?: string[]; sugg: Sugg; entry: string; helper: Helper;
+  onBox: (b: ReturnType<typeof gridFromBox>) => void; onLine: (x0: number, y0: number, x1: number, y1: number) => void; onSquare: (q: string) => void;
 }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const [view, setView] = useState<View | null>(null);
@@ -312,10 +359,18 @@ function Preview({ img, grid, walls, low, sugg, entry, helper, onBox, onSquare }
     cx.lineWidth = Math.max(1, devicePixelRatio) / view.z;
     cx.strokeStyle = 'rgba(242, 192, 88, .8)';
     cx.beginPath();
-    for (let i = 0; i <= cols; i++) (cx.moveTo(ox + i * size, oy), cx.lineTo(ox + i * size, oy + rows * size));
-    for (let j = 0; j <= rows; j++) (cx.moveTo(ox, oy + j * size), cx.lineTo(ox + cols * size, oy + j * size));
+    const step = grid.feet === 1 ? 5 : 1; // fine grid: a line every 5 ft
+    for (let i = 0; i <= cols; i += step) (cx.moveTo(ox + i * size, oy), cx.lineTo(ox + i * size, oy + rows * size));
+    for (let j = 0; j <= rows; j += step) (cx.moveTo(ox, oy + j * size), cx.lineTo(ox + cols * size, oy + j * size));
     cx.stroke();
-    if (box) {
+    if (box && helper === 'line') {
+      cx.strokeStyle = '#7fd4ff';
+      cx.lineWidth = 2 / view.z;
+      cx.beginPath();
+      cx.moveTo(box[0], box[1]);
+      cx.lineTo(box[2], box[3]);
+      cx.stroke();
+    } else if (box) {
       cx.strokeStyle = '#7fd4ff';
       cx.lineWidth = 2 / view.z;
       cx.setLineDash([6 / view.z, 4 / view.z]);
@@ -360,7 +415,10 @@ function Preview({ img, grid, walls, low, sugg, entry, helper, onBox, onSquare }
         const p = at(e);
         if (helper) {
           setBox(null);
-          if (d.moved) onBox(gridFromBox(d.sx, d.sy, p.ix, p.iy, helper));
+          if (d.moved) {
+            if (helper === 'line') onLine(d.sx, d.sy, p.ix, p.iy);
+            else onBox(gridFromBox(d.sx, d.sy, p.ix, p.iy, helper));
+          }
           return;
         }
         if (d.moved) return;
