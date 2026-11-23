@@ -3033,6 +3033,54 @@
    "w": 34,
    "h": 40
   },
+  "icon_item_figurine_serpentine_owl": {
+   "w": 26,
+   "h": 39
+  },
+  "icon_item_figurine_silver_raven": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_item_folding_boat": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_gem_of_brightness": {
+   "w": 38,
+   "h": 36
+  },
+  "icon_item_gem_of_seeing": {
+   "w": 38,
+   "h": 36
+  },
+  "icon_item_handy_haversack": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_horn_of_blasting": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_horn_of_valhalla_silver": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_horn_of_valhalla_brass": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_horn_of_valhalla_bronze": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_horn_of_valhalla_iron": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_horseshoes_of_a_zephyr": {
+   "w": 40,
+   "h": 39
+  },
   "icon_item_trident_of_fish_command": {
    "w": 37,
    "h": 40
