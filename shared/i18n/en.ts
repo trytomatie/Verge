@@ -1,6 +1,8 @@
 // English: the source of truth for every text people see. de.ts must have the same keys (tests check).
 // Server log lines and refusals are built from these templates too, so their English `text` stays as is.
 import { spellsEn } from './spells.en.ts';
+import { shopEn } from './shop.en.ts';
+import { itemTexts } from '../items.ts';
 import { creatureEn } from './creature.en.ts';
 // Class texts (feature names, subclasses, picks) live in each class's file in shared/classes.
 import { classTexts } from '../classes/index.ts';
@@ -987,4 +989,6 @@ export const en: Record<string, string> = {
   'ho.zoomIn': 'Zoom in',
   'ho.zoomOut': 'Zoom out',
   ...spellsEn, // spell names, descriptions, spell conditions and messages
+  ...shopEn, // shops, loot, bag, equipment
+  ...itemTexts.en, // item names (item.<key>)
 };

@@ -6,6 +6,7 @@ import type { Attack, Character, Economy, GameState, Id } from './types.ts';
 import { SPELLS, mod, rangeOf, spellCount, spellDice, spellKey, splitDmg, statsOf, title, upcasts, weaponInfo, type SpellDef } from './spells.ts';
 
 import { CLASSES, FEATURES, alwaysPrepared, type Feature } from './classes/index.ts';
+import { usableItems } from './items.ts';
 
 // Class features live in shared/classes (one file per class); names and texts are translated: the name key
 // is `hb.<id>`, the texts are keys in the class's dictionaries.
@@ -215,7 +216,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     const { expr, type } = splitDmg(w.damage);
     // a melee weapon stays melee (reach); throwing it is the Throw action
     return {
-      id: `w:${i}`, name: w.name, kind: 'weapon', cost: 'action', target: 'token', hit: w.bonus,
+      id: `w:${i}`, name: w.name, kind: 'weapon', cost: w.hand === 'off' ? 'bonus' : 'action', target: 'token', hit: w.bonus, // off hand: two-weapon fighting
       rangeFt: wi.range && !wi.reach ? wi.range[1] : wi.reach, damage: `${expr}${type ? ' ' + type : ''}`,
       ...text(wi.range && !wi.reach ? msg('hb.ranged', { near: wi.range[0], far: wi.range[1] }) : msg('hb.melee', { reach: wi.reach })),
     };
@@ -238,6 +239,10 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
   }
   for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
   const throws = throwablesOf(c);
+  // potions in the bag (shared/items.ts): drink one; a bonus action with the BG3 house rule
+  for (const d of usableItems(c.sheet.inventory)) {
+    out.push({ id: `item:${d.key}`, name: d.name, nameMsg: msg(`item.${d.key}`), kind: 'action', cost: s?.settings.potionBonus ? 'bonus' : 'action', target: 'self', damage: `${d.heal} healing`, ...text(msg('hb.drink', { heal: d.heal! })) });
+  }
   out.push({ id: 'act:throw', name: 'Throw', nameMsg: msg('hb.throw'), kind: 'action', cost: 'action', target: 'token', rangeFt: Math.max(...throws.map(o => o.longFt)), options: throws, ...text(msg('hb.throw.text')) });
   for (const f of featuresOf(c)) {
     if (!f.cost) continue; // sheet-only feature

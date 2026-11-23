@@ -61,6 +61,13 @@ function publicSheet(sh: Sheet, hpMode?: GameState['settings']['enemyHp']): Shee
   };
 }
 
+/** The shops open to a player's PC (closed ones and the others' private shops stay hidden). */
+function playerShops(s: GameState, playerId: Id | undefined) {
+  const ch = playerId ? s.players[playerId]?.charId : undefined;
+  const open = Object.values(s.shops || {}).filter(sh => sh.open && ch && (!sh.for?.length || sh.for.includes(ch)));
+  return open.length ? Object.fromEntries(open.map(sh => [sh.id, { ...sh, for: undefined }])) : undefined;
+}
+
 export function viewFor(s: GameState, who: Who): GameState {
   if (who.role === 'dm') return s;
   const sc = s.scenes[s.activeScene];
@@ -90,5 +97,6 @@ export function viewFor(s: GameState, who: Who): GameState {
     notes: undefined,
     handouts: playerHandouts(s, who), // only the ones shown to this player
     requests: undefined, // DM -> AI requests
+    shops: playerShops(s, who.id), // only open ones this player's PC may trade with
   };
 }

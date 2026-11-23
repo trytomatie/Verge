@@ -11,6 +11,7 @@ import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { charOfToken, CharCard, condName, currentTokenId, Dice, HpBar, LangPicker, LogList, logText, Portrait, Section, send, Toasts, tokensOf } from '../ui.tsx';
 import { ConnectAi } from './ConnectAi.tsx';
+import { DmTrade } from '../shop/DmTrade.tsx';
 import { Campaigns } from './Campaigns.tsx';
 import { TableRules } from './TableRules.tsx';
 import { JoinActions, JoinToast, LobbySettings } from '../lobby/Lobby.tsx';
@@ -374,13 +375,13 @@ function placeNear(state: GameState, libraryId: Id) {
 }
 
 function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
-  const [tab, setTab] = useState<'npcs' | 'scenes' | 'party' | 'notes' | 'handouts' | 'ai' | 'settings' | 'campaigns'>('npcs');
+  const [tab, setTab] = useState<'npcs' | 'scenes' | 'party' | 'notes' | 'handouts' | 'ai' | 'settings' | 'campaigns' | 'trade'>('npcs');
   const [notes, setNotes] = useState(state.notes || '');
   const pcs = Object.values(state.characters).filter(c => c.kind === 'pc');
   return (
     <div className="win col" style={{ flex: 'none' }}>
       <div className="row wrap" style={{ gap: 0 }}>
-        {(['npcs', 'scenes', 'party', 'notes', 'handouts', 'ai', 'settings', 'campaigns'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
+        {(['npcs', 'scenes', 'party', 'notes', 'handouts', 'ai', 'settings', 'campaigns', 'trade'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
       </div>
       {tab === 'npcs' && (
         <div className="col">
@@ -428,6 +429,7 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
       {tab === 'ai' && <ConnectAi state={state} />}
       {tab === 'handouts' && <HandoutsPanel state={state} />}
       {tab === 'settings' && <SettingsPanel state={state} />}
+      {tab === 'trade' && <DmTrade state={state} />}
       {tab === 'campaigns' && <Campaigns />}
     </div>
   );
@@ -441,6 +443,7 @@ function SettingsPanel({ state }: { state: GameState }) {
       <LangPicker />
       <LobbySettings state={state} />
       <TableRules state={state} />
+      <label className="row"><input type="checkbox" checked={!!st.potionBonus} onChange={e => set({ potionBonus: e.target.checked })} /> {t('set.potionBonus')}</label>
       <label className="row"><input type="checkbox" checked={!st.noPlayerDraw} onChange={e => set({ noPlayerDraw: !e.target.checked })} /> {t('set.playerDraw')}</label>
       <label className="row">{t('set.anim')} <input className="field" type="number" min={0} max={300} step={10} style={{ width: 64 }} value={st.animMs} onChange={e => set({ animMs: Number(e.target.value) })} /></label>
       <FontPicker />

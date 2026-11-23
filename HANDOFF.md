@@ -82,6 +82,21 @@ other PCs and runs the table).
   still finishes/cancels the aim): `TokenMenu` renders `MenuItem[]` (submenus drill down, inline amount
   field, two-click confirm, keyboard); `dmTokenItems` (existing actions + `setSide`) and
   `playerTokenItems` (from `hotbarOf`, same `use` path and Talk handling as the bar).
+- **Items, shops, loot, equipment:** `shared/items.ts` = PHB item data (en/de names spread into the
+  dictionaries as `item.<key>`, `ico` = icon name: client tries `icon_item_<ico>`, `icon_<ico>`, then the
+  borrowed icons) and helpers for the free-text inventory (`parseLine` "Name (3)", loose `findItem`
+  "Rusty longsword" -> longsword, "+1 Shield"); gold stays a gp number (decimals = sp/cp, `coins`).
+  `shared/equip.ts`: `Sheet.equip` (slot -> item name; unset = `guessEquip` from inventory + attacks),
+  changes are incremental (AC/speed move by the armor's difference, only changed hands' attacks swap,
+  unequipped attacks wait in `Sheet.stash`), so campaign numbers never jump (tested on the real PCs);
+  off-hand attacks have `Attack.hand: 'off'` (bonus action). `server/shop.ts`: shopCreate/Update/Open/
+  Close/Remove, buy, sell, giveItem/takeItem/giveGold/takeGold (character or loot pile = marker token with
+  `Token.loot`; players only from piles within 5 ft and to PCs), splitGold, lootPile, dropItem, equip,
+  unequip; `GameState.shops`, players see only open ones meant for them (view.ts). Potions: hotbar
+  `item:<key>` (`server/rules/items.ts`; `settings.potionBonus`). MCP: `server/shop-mcp.ts`. Client:
+  `client/src/shop/` (Bag = Inventory, Equipment paper doll, Trade = trade/loot windows + prompt, DmTrade
+  tab). Shortcuts: piles are initials markers (no chest sprite), equipping costs no action, unskilled
+  armor/heavy STR only warn (speed -10 applies), Unarmored Defense isn't recomputed when armor goes on.
 - **Collision** (`shared/collision.ts`): `Scene.walls` = blocked squares "x,y"; moves take the straight
   line if clear, else an A* path (8-way, no corner cutting); approach and monster turns path around
   walls; the human DM may drag anywhere; MCP `set_walls`. No line of sight yet.

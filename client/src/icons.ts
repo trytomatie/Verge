@@ -5,6 +5,7 @@ import items from '../../assets/icons/index.json' with { type: 'json' };
 import ui from '../../assets/ui/elements.json' with { type: 'json' };
 import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import { SPELLS } from '../../shared/spells.ts';
+import { ITEMS } from '../../shared/items.ts';
 
 // name fragment -> icon id (ours); the first match whose icon exists wins; weapons are matched by name too
 const OURS: [string, string][] = [
@@ -26,6 +27,11 @@ export const snake = (name: string) => name.trim().toLowerCase().replace(/[^a-z0
 
 export function iconFor(e: HotbarEntry): { src: string; big: boolean } {
   const n = e.name.toLowerCase(), own = `icon_${snake(n)}`;
+  const item = e.id?.startsWith('item:') ? ITEMS[e.id.slice(5)] : undefined; // a potion from the bag (shared/items.ts)
+  if (item) {
+    const mine = [`icon_item_${item.ico}`, `icon_${item.ico}`].find(x => have.has(x));
+    return mine ? { src: `/assets/ui/1x/${mine}.png`, big: true } : { src: `/assets/icons/${item.ico === 'potion_healing' ? 'healing_potion' : item.ico}.png`, big: false };
+  }
   if ((e.kind === 'spell' || SPELLS[n.trim()]) && have.has(own)) return { src: `/assets/ui/1x/${own}.png`, big: true };
   const id = OURS.find(([k, id]) => n.includes(k) && have.has(`icon_${id}`))?.[1];
   if (id) return { src: `/assets/ui/1x/icon_${id}.png`, big: true };

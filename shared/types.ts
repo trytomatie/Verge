@@ -1,6 +1,7 @@
 // The game state. The server owns it; clients get a filtered copy (see server/view.ts).
 // Positions are in grid squares (integers); the map image lines up through Scene.grid.
 import type { ClassId } from './classes/types.ts';
+import type { Slot } from './items.ts';
 import type { AudioState, Voice } from './audio.ts';
 
 export type Id = string;
@@ -47,7 +48,9 @@ export interface Sheet {
   slots?: number[]; // max spell slots per level, index 0 = level 1
   features: string[];
   inventory: string[];
-  gold: number;
+  gold: number; // gp; decimals are silver and copper (shared/items.ts coins)
+  equip?: Partial<Record<Slot, string>>; // worn/held item names (inventory lines stay in the bag); unset = guessed (shared/equip.ts)
+  stash?: Record<string, Attack>; // attacks of unequipped weapons ("Name|main"), restored when equipped again
   notes?: string; // free text (description, traits)
   resist?: string[]; // damage types taken at half ("fire"); NPC stat blocks
   immune?: string[]; // damage types ignored
@@ -149,6 +152,7 @@ export interface Token {
   size: number; // squares (1 = medium)
   hidden?: boolean; // DM-only
   facing?: 'down' | 'up' | 'left' | 'right';
+  loot?: { items: string[]; gold: number }; // a loot pile (chest/bag marker): players next to it take from it
 }
 
 export interface Scene {
@@ -245,6 +249,7 @@ export interface Settings {
   aiRole: 'off' | 'full' | 'codm' | 'npcs';
   dmCalcs: boolean; // true = the DM rules on verdicts instead of the engine
   animMs: number; // walk animation per square, 0 = off
+  potionBonus?: boolean; // house rule (BG3): drinking a potion is a bonus action
   prep?: boolean; // "preparing the scene": players see a curtain, no map, tokens or map events
   noPlayerDraw?: boolean; // true = players may not draw on the map
   // lobby (server/lobby.ts)
@@ -260,6 +265,18 @@ export interface Settings {
   flanking?: boolean; // optional rule: melee with an ally on the opposite side has advantage (default off)
   deathSavesPublic?: boolean; // false: players see only their own death saves (default: everyone's)
   playersRollInit?: boolean; // true: online players roll their PC's initiative themselves (default: engine rolls)
+}
+
+/** A shop the DM sets up; players it is open to trade with it (server/shop.ts). */
+export interface Shop {
+  id: Id;
+  name: string;
+  keeper?: string; // the NPC behind the counter (name; speaks via say/talk)
+  stock: { item: string; qty: number; price?: number }[]; // qty -1 = endless; price in gp before mult (default: the item's cost)
+  mult: number; // price multiplier (1 = book prices)
+  buyPct: number; // what the shop pays for an item, % of its value
+  open: boolean;
+  for?: Id[]; // character ids it is open to; unset = everyone
 }
 
 export interface Talk {
@@ -285,6 +302,7 @@ export interface GameState {
   queue: QueueItem[];
   narration?: { text: string; n: number };
   talk?: Talk | null;
+  shops?: Record<Id, Shop>;
   notes?: string; // campaign notes, DM-only
   requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
   handouts?: Handout[]; // players get the ones shown to them (view.ts)

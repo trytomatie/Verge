@@ -1,0 +1,301 @@
+// Item data (PHB weapons, armor, gear, tools, potions, ammo, a few simple magic items) and the helpers that
+// read the free-text inventory: a line is "Name", "Name (3)", "3 Name" or "Name x3"; the catalog item is
+// found loosely in it ("Rusty longsword" -> longsword, "+1 Shield" -> shield with a +1). Prices are in gp
+// (0.1 = 1 sp, 0.01 = 1 cp); Sheet.gold is gp the same way. Names: `item.<key>` in en/de (itemTexts).
+
+export type ItemType = 'weapon' | 'armor' | 'shield' | 'gear' | 'tool' | 'potion' | 'scroll' | 'ammo' | 'food' | 'wear';
+/** Where an item can be worn or held (shared/equip.ts). */
+export type Slot = 'head' | 'cloak' | 'body' | 'hands' | 'feet' | 'amulet' | 'ring1' | 'ring2' | 'main' | 'off' | 'ranged';
+export const SLOTS: Slot[] = ['head', 'amulet', 'cloak', 'body', 'hands', 'feet', 'ring1', 'ring2', 'main', 'off', 'ranged'];
+
+export interface ItemDef {
+  key: string;
+  name: string; // English (matching, the AI); people see t(`item.<key>`)
+  de: string;
+  type: ItemType;
+  cost: number; // gp
+  wt: number; // lb
+  cat?: 'simple' | 'martial'; // weapons
+  dmg?: string; // "1d8 slashing"
+  props?: string[]; // finesse, light, heavy, two-handed, reach, loading, thrown, ammunition, versatile 1d10, range 80/320
+  armor?: 'light' | 'medium' | 'heavy';
+  ac?: number; // armor base AC (shield: the bonus)
+  dexCap?: number; // medium armor: 2; heavy: 0; light: none
+  str?: number; // heavy armor: STR needed, else speed -10
+  stealth?: boolean; // disadvantage on Stealth
+  wear?: Slot; // wearables: head, cloak, hands, feet, amulet, ring
+  acBonus?: number; // ring/cloak of protection
+  heal?: string; // potions: hit points regained when drunk
+  ico: string; // icon name: client tries icon_<ico>, icon_item_<ico>, then the borrowed icons
+  also?: string[]; // more names to find it by (English, lower case)
+}
+
+const D: ItemDef[] = [];
+const add = (d: ItemDef) => D.push(d);
+// a weapon: key, en, de, cat, gp, lb, damage, props ('finesse light thrown range 20/60'), icon
+function w(key: string, name: string, de: string, cat: 'simple' | 'martial', cost: number, wt: number, dmg: string, props: string, ico: string, also?: string[]) {
+  const p = props.split(',').map(s => s.trim()).filter(Boolean);
+  add({ key, name, de, type: 'weapon', cat, cost, wt, dmg, props: p, ico, also });
+}
+// simple melee
+w('club', 'Club', 'Knüppel', 'simple', 0.1, 2, '1d4 bludgeoning', 'light', 'mace');
+w('dagger', 'Dagger', 'Dolch', 'simple', 2, 1, '1d4 piercing', 'finesse, light, thrown, range 20/60', 'dagger', ['knife']);
+w('greatclub', 'Greatclub', 'Zweihandknüppel', 'simple', 0.2, 10, '1d8 bludgeoning', 'two-handed', 'mace');
+w('handaxe', 'Handaxe', 'Handaxt', 'simple', 5, 2, '1d6 slashing', 'light, thrown, range 20/60', 'handaxe');
+w('javelin', 'Javelin', 'Wurfspeer', 'simple', 0.5, 2, '1d6 piercing', 'thrown, range 30/120', 'spear');
+w('light-hammer', 'Light hammer', 'Leichter Hammer', 'simple', 2, 2, '1d4 bludgeoning', 'light, thrown, range 20/60', 'warhammer');
+w('mace', 'Mace', 'Streitkolben', 'simple', 5, 4, '1d6 bludgeoning', '', 'mace');
+w('quarterstaff', 'Quarterstaff', 'Kampfstab', 'simple', 0.2, 4, '1d6 bludgeoning', 'versatile 1d8', 'quarterstaff', ['staff']);
+w('sickle', 'Sickle', 'Sichel', 'simple', 1, 2, '1d4 slashing', 'light', 'shortsword');
+w('spear', 'Spear', 'Speer', 'simple', 1, 3, '1d6 piercing', 'thrown, range 20/60, versatile 1d8', 'spear');
+// simple ranged
+w('light-crossbow', 'Light crossbow', 'Leichte Armbrust', 'simple', 25, 5, '1d8 piercing', 'ammunition, range 80/320, loading, two-handed', 'crossbow', ['crossbow']);
+w('dart', 'Dart', 'Wurfpfeil', 'simple', 0.05, 0.25, '1d4 piercing', 'finesse, thrown, range 20/60', 'dagger');
+w('shortbow', 'Shortbow', 'Kurzbogen', 'simple', 25, 2, '1d6 piercing', 'ammunition, range 80/320, two-handed', 'shortbow', ['short bow']);
+w('sling', 'Sling', 'Schleuder', 'simple', 0.1, 0, '1d4 bludgeoning', 'ammunition, range 30/120', 'sling');
+// martial melee
+w('battleaxe', 'Battleaxe', 'Streitaxt', 'martial', 10, 4, '1d8 slashing', 'versatile 1d10', 'greataxe', ['battle axe']);
+w('flail', 'Flail', 'Flegel', 'martial', 10, 2, '1d8 bludgeoning', '', 'mace');
+w('glaive', 'Glaive', 'Glefe', 'martial', 20, 6, '1d10 slashing', 'heavy, reach, two-handed', 'spear');
+w('greataxe', 'Greataxe', 'Zweihandaxt', 'martial', 30, 7, '1d12 slashing', 'heavy, two-handed', 'greataxe', ['great axe']);
+w('greatsword', 'Greatsword', 'Zweihandschwert', 'martial', 50, 6, '2d6 slashing', 'heavy, two-handed', 'longsword', ['great sword']);
+w('halberd', 'Halberd', 'Hellebarde', 'martial', 20, 6, '1d10 slashing', 'heavy, reach, two-handed', 'spear');
+w('lance', 'Lance', 'Lanze', 'martial', 10, 6, '1d12 piercing', 'reach', 'spear');
+w('longsword', 'Longsword', 'Langschwert', 'martial', 15, 3, '1d8 slashing', 'versatile 1d10', 'longsword', ['long sword', 'sword']);
+w('maul', 'Maul', 'Zweihandhammer', 'martial', 10, 10, '2d6 bludgeoning', 'heavy, two-handed', 'warhammer');
+w('morningstar', 'Morningstar', 'Morgenstern', 'martial', 15, 4, '1d8 piercing', '', 'mace', ['morning star']);
+w('pike', 'Pike', 'Pike', 'martial', 5, 18, '1d10 piercing', 'heavy, reach, two-handed', 'spear');
+w('rapier', 'Rapier', 'Rapier', 'martial', 25, 2, '1d8 piercing', 'finesse', 'shortsword');
+w('scimitar', 'Scimitar', 'Krummsäbel', 'martial', 25, 3, '1d6 slashing', 'finesse, light', 'shortsword');
+w('shortsword', 'Shortsword', 'Kurzschwert', 'martial', 10, 2, '1d6 piercing', 'finesse, light', 'shortsword', ['short sword']);
+w('trident', 'Trident', 'Dreizack', 'martial', 5, 4, '1d6 piercing', 'thrown, range 20/60, versatile 1d8', 'spear');
+w('war-pick', 'War pick', 'Kriegspicke', 'martial', 5, 2, '1d8 piercing', '', 'warhammer');
+w('warhammer', 'Warhammer', 'Kriegshammer', 'martial', 15, 2, '1d8 bludgeoning', 'versatile 1d10', 'warhammer', ['war hammer']);
+w('whip', 'Whip', 'Peitsche', 'martial', 2, 3, '1d4 slashing', 'finesse, reach', 'generic_item');
+// martial ranged
+w('blowgun', 'Blowgun', 'Blasrohr', 'martial', 10, 1, '1 piercing', 'ammunition, range 25/100, loading', 'generic_item');
+w('hand-crossbow', 'Hand crossbow', 'Handarmbrust', 'martial', 75, 3, '1d6 piercing', 'ammunition, range 30/120, light, loading', 'crossbow');
+w('heavy-crossbow', 'Heavy crossbow', 'Schwere Armbrust', 'martial', 50, 18, '1d10 piercing', 'ammunition, range 100/400, heavy, loading, two-handed', 'crossbow');
+w('longbow', 'Longbow', 'Langbogen', 'martial', 50, 2, '1d8 piercing', 'ammunition, range 150/600, heavy, two-handed', 'shortbow', ['long bow']);
+w('net', 'Net', 'Netz', 'martial', 1, 3, '0 bludgeoning', 'thrown, range 5/15', 'rope');
+
+// armor: key, en, de, kind, gp, lb, AC, dex cap, str, stealth, icon
+function a(key: string, name: string, de: string, armor: 'light' | 'medium' | 'heavy', cost: number, wt: number, ac: number, ico: string, o: { str?: number; stealth?: boolean } = {}) {
+  add({ key, name, de, type: 'armor', armor, cost, wt, ac, ...(armor === 'medium' ? { dexCap: 2 } : armor === 'heavy' ? { dexCap: 0 } : {}), ...o, ico });
+}
+a('padded', 'Padded armor', 'Gepolsterte Rüstung', 'light', 5, 8, 11, 'leather_armor', { stealth: true });
+a('leather', 'Leather armor', 'Lederrüstung', 'light', 10, 10, 11, 'leather_armor');
+a('studded-leather', 'Studded leather', 'Beschlagenes Leder', 'light', 45, 13, 12, 'leather_armor');
+a('hide', 'Hide armor', 'Fellrüstung', 'medium', 10, 12, 12, 'leather_armor');
+a('chain-shirt', 'Chain shirt', 'Kettenhemd', 'medium', 50, 20, 13, 'chain_mail');
+a('scale-mail', 'Scale mail', 'Schuppenpanzer', 'medium', 50, 45, 14, 'chain_mail', { stealth: true });
+a('breastplate', 'Breastplate', 'Brustplatte', 'medium', 400, 20, 14, 'plate_armor');
+a('half-plate', 'Half plate', 'Halbplatte', 'medium', 750, 40, 15, 'plate_armor', { stealth: true });
+a('ring-mail', 'Ring mail', 'Ringpanzer', 'heavy', 30, 40, 14, 'chain_mail', { stealth: true });
+a('chain-mail', 'Chain mail', 'Kettenpanzer', 'heavy', 75, 55, 16, 'chain_mail', { str: 13, stealth: true });
+a('splint', 'Splint armor', 'Schienenpanzer', 'heavy', 200, 60, 17, 'plate_armor', { str: 15, stealth: true });
+a('plate', 'Plate armor', 'Ritterrüstung', 'heavy', 1500, 65, 18, 'plate_armor', { str: 15, stealth: true });
+add({ key: 'shield', name: 'Shield', de: 'Schild', type: 'shield', cost: 10, wt: 6, ac: 2, ico: 'shield' });
+
+// gear, tools, food, wearables: key, en, de, type, gp, lb, icon
+const g = (key: string, name: string, de: string, type: ItemType, cost: number, wt: number, ico: string, more: Partial<ItemDef> = {}) => add({ key, name, de, type, cost, wt, ico, ...more });
+g('backpack', 'Backpack', 'Rucksack', 'gear', 2, 5, 'backpack');
+g('bedroll', 'Bedroll', 'Schlafsack', 'gear', 1, 7, 'bedroll');
+g('blanket', 'Blanket', 'Decke', 'gear', 0.5, 3, 'bedroll');
+g('book', 'Book', 'Buch', 'gear', 25, 5, 'book', { also: ['prayer book'] });
+g('caltrops', 'Caltrops (bag of 20)', 'Krähenfüße (20)', 'gear', 1, 2, 'generic_item', { also: ['caltrops'] });
+g('candle', 'Candle', 'Kerze', 'gear', 0.01, 0, 'candle');
+g('chain', 'Chain (10 feet)', 'Kette (3 m)', 'gear', 5, 10, 'rope', { also: ['chain'] });
+g('chalk', 'Chalk', 'Kreide', 'gear', 0.01, 0, 'generic_item');
+g('component-pouch', 'Component pouch', 'Materialkomponentenbeutel', 'gear', 25, 2, 'component_pouch');
+g('crowbar', 'Crowbar', 'Brecheisen', 'gear', 2, 5, 'crowbar');
+g('arcane-focus', 'Arcane focus', 'Arkaner Fokus', 'gear', 10, 1, 'crystal_ball', { also: ['crystal', 'orb', 'wand'] });
+g('druidic-focus', 'Druidic focus', 'Druidenfokus', 'gear', 1, 0, 'magic_staff', { also: ['sprig of mistletoe', 'totem'] });
+g('fishing-tackle', 'Fishing tackle', 'Angelzeug', 'gear', 1, 4, 'rope');
+g('flask', 'Flask', 'Flasche', 'gear', 0.02, 1, 'oil_flask', { also: ['bottle'] });
+g('grappling-hook', 'Grappling hook', 'Enterhaken', 'gear', 2, 4, 'rope');
+g('hammer', 'Hammer', 'Hammer', 'gear', 1, 3, 'warhammer');
+g('holy-symbol', 'Holy symbol', 'Heiliges Symbol', 'gear', 5, 1, 'holy_symbol', { also: ['amulet of', 'emblem', 'reliquary'] });
+g('hourglass', 'Hourglass', 'Sanduhr', 'gear', 25, 1, 'generic_item');
+g('ink', 'Ink and pen', 'Tinte und Feder', 'gear', 10.02, 0, 'ink_quill', { also: ['ink', 'quill'] });
+g('lamp', 'Lamp', 'Lampe', 'gear', 0.5, 1, 'lantern');
+g('lantern', 'Hooded lantern', 'Blendlaterne', 'gear', 5, 2, 'lantern', { also: ['lantern'] });
+g('lock', 'Lock', 'Schloss', 'gear', 10, 1, 'key');
+g('magnifying-glass', 'Magnifying glass', 'Vergrößerungsglas', 'gear', 100, 0, 'crystal_ball');
+g('manacles', 'Manacles', 'Handschellen', 'gear', 2, 6, 'rope');
+g('mess-kit', 'Mess kit', 'Essgeschirr', 'gear', 0.2, 1, 'generic_item');
+g('mirror', 'Steel mirror', 'Stahlspiegel', 'gear', 5, 0.5, 'generic_item', { also: ['mirror'] });
+g('oil', 'Flask of oil', 'Ölflasche', 'gear', 0.1, 1, 'oil', { also: ['oil'] });
+g('paper', 'Paper (one sheet)', 'Papier (ein Blatt)', 'gear', 0.2, 0, 'scroll', { also: ['paper', 'parchment'] });
+g('pick', "Miner's pick", 'Spitzhacke', 'gear', 2, 10, 'shovel', { also: ['pickaxe'] });
+g('piton', 'Piton', 'Kletterhaken', 'gear', 0.05, 0.25, 'generic_item');
+g('pole', 'Pole (10 feet)', 'Stange (3 m)', 'gear', 0.05, 7, 'quarterstaff', { also: ['10-foot pole', 'pole'] });
+g('pot', 'Iron pot', 'Eisentopf', 'gear', 2, 10, 'generic_item');
+g('pouch', 'Pouch', 'Beutel', 'gear', 0.5, 1, 'coin_pouch', { also: ['purse'] });
+g('ram', 'Portable ram', 'Tragbarer Rammbock', 'gear', 4, 35, 'warhammer');
+g('rope', 'Hempen rope (50 feet)', 'Hanfseil (15 m)', 'gear', 1, 10, 'rope', { also: ['rope'] });
+g('sack', 'Sack', 'Sack', 'gear', 0.01, 0.5, 'backpack');
+g('shovel', 'Shovel', 'Schaufel', 'gear', 2, 5, 'shovel');
+g('signal-whistle', 'Signal whistle', 'Signalpfeife', 'gear', 0.05, 0, 'generic_item', { also: ['whistle'] });
+g('spellbook', 'Spellbook', 'Zauberbuch', 'gear', 50, 3, 'spellbook');
+g('tent', 'Tent (two-person)', 'Zelt (2 Personen)', 'gear', 2, 20, 'bedroll', { also: ['tent'] });
+g('tinderbox', 'Tinderbox', 'Zunderkästchen', 'gear', 0.5, 1, 'tinderbox');
+g('torch', 'Torch', 'Fackel', 'gear', 0.01, 1, 'torch');
+g('vial', 'Vial', 'Phiole', 'gear', 1, 0, 'mana_potion');
+g('waterskin', 'Waterskin', 'Wasserschlauch', 'gear', 0.2, 5, 'waterskin');
+g('whetstone', 'Whetstone', 'Wetzstein', 'gear', 0.01, 1, 'generic_item');
+g('rations', 'Rations (1 day)', 'Tagesration', 'food', 0.5, 2, 'rations', { also: ['rations', 'ration', 'bread', 'loaf'] });
+g('ale', 'Ale (mug)', 'Bier (Krug)', 'food', 0.04, 1, 'generic_item', { also: ['ale', 'beer'] });
+g('wine', 'Wine (bottle)', 'Wein (Flasche)', 'food', 0.2, 1.5, 'oil_flask', { also: ['wine'] });
+g('clothes', "Traveler's clothes", 'Reisekleidung', 'gear', 2, 4, 'clothes', { also: ['clothes', 'robe', 'apron'] });
+// tools
+g('thieves-tools', "Thieves' tools", 'Diebeswerkzeug', 'tool', 25, 1, 'thieves_tools', { also: ['lockpicks', 'picks'] });
+g('healers-kit', "Healer's kit", 'Heilerausrüstung', 'tool', 5, 3, 'healers_kit');
+g('herbalism-kit', 'Herbalism kit', 'Kräuterkundeausrüstung', 'tool', 5, 3, 'healers_kit');
+g('disguise-kit', 'Disguise kit', 'Verkleidungsausrüstung', 'tool', 25, 3, 'generic_item');
+g('forgery-kit', 'Forgery kit', 'Fälscherausrüstung', 'tool', 15, 5, 'ink_quill');
+g('poisoners-kit', "Poisoner's kit", 'Giftmischerausrüstung', 'tool', 50, 2, 'poison_vial');
+g('smiths-tools', "Smith's tools", 'Schmiedewerkzeug', 'tool', 20, 8, 'warhammer');
+g('tinkers-tools', "Tinker's tools", 'Bastlerwerkzeug', 'tool', 50, 10, 'generic_item');
+g('cooks-utensils', "Cook's utensils", 'Kochutensilien', 'tool', 1, 8, 'generic_item', { also: ['rolling pin', 'cooking'] });
+g('navigators-tools', "Navigator's tools", 'Navigationswerkzeug', 'tool', 25, 2, 'map');
+g('dice-set', 'Dice set', 'Würfelspiel', 'tool', 0.1, 0, 'generic_item', { also: ['dice'] });
+g('playing-cards', 'Playing card set', 'Kartenspiel', 'tool', 0.5, 0, 'scroll', { also: ['cards'] });
+g('lute', 'Lute', 'Laute', 'tool', 35, 2, 'lute');
+g('flute', 'Flute', 'Flöte', 'tool', 2, 1, 'generic_item');
+g('drum', 'Drum', 'Trommel', 'tool', 6, 3, 'generic_item');
+// potions, scrolls, alchemy (thrown flasks are handled by shared/hotbar.ts throwablesOf)
+g('potion-healing', 'Potion of healing', 'Heiltrank', 'potion', 50, 0.5, 'potion_healing', { heal: '2d4+2', also: ['healing potion'] });
+g('potion-greater-healing', 'Potion of greater healing', 'Großer Heiltrank', 'potion', 150, 0.5, 'potion_healing', { heal: '4d4+4', also: ['greater healing'] });
+g('potion-superior-healing', 'Potion of superior healing', 'Überlegener Heiltrank', 'potion', 450, 0.5, 'potion_healing', { heal: '8d4+8', also: ['superior healing'] });
+g('antitoxin', 'Antitoxin', 'Gegengift', 'potion', 50, 0, 'poison_vial');
+g('acid', 'Acid (vial)', 'Säure (Phiole)', 'potion', 25, 1, 'poison_vial', { also: ['acid'] });
+g('alchemists-fire', "Alchemist's fire", 'Alchemistenfeuer', 'potion', 50, 1, 'poison_vial', { also: ['alchemist fire'] });
+g('holy-water', 'Holy water (flask)', 'Weihwasser (Flasche)', 'potion', 25, 1, 'mana_potion', { also: ['holy water'] });
+g('poison', 'Basic poison (vial)', 'Einfaches Gift (Phiole)', 'potion', 100, 0, 'poison_vial', { also: ['poison'] });
+g('scroll', 'Spell scroll', 'Zauberschriftrolle', 'scroll', 50, 0, 'scroll', { also: ['scroll'] });
+// ammunition (one piece; shops sell them in stacks)
+g('arrow', 'Arrow', 'Pfeil', 'ammo', 0.05, 0.05, 'arrows', { also: ['arrows'] });
+g('bolt', 'Crossbow bolt', 'Armbrustbolzen', 'ammo', 0.05, 0.075, 'bolts', { also: ['bolts', 'bolt'] });
+g('bullet', 'Sling bullet', 'Schleuderkugel', 'ammo', 0.002, 0.075, 'gem', { also: ['sling bullets', 'bullet'] });
+g('needle', 'Blowgun needle', 'Blasrohrnadel', 'ammo', 0.02, 0.02, 'dagger', { also: ['needles'] });
+// wearables (no rules of their own) and simple magic items
+g('hat', 'Hat', 'Hut', 'wear', 0.5, 0.5, 'helmet', { wear: 'head', also: ['hood', 'cap'] });
+g('helmet', 'Helmet', 'Helm', 'wear', 10, 3, 'helmet', { wear: 'head' });
+g('cloak', 'Cloak', 'Umhang', 'wear', 1, 3, 'cloak', { wear: 'cloak', also: ['cape'] });
+g('gloves', 'Gloves', 'Handschuhe', 'wear', 0.5, 0.5, 'gloves', { wear: 'hands', also: ['gauntlets'] });
+g('boots', 'Boots', 'Stiefel', 'wear', 1, 2, 'boots', { wear: 'feet' });
+g('amulet', 'Amulet', 'Amulett', 'wear', 5, 0, 'amulet', { wear: 'amulet', also: ['necklace', 'pendant'] });
+g('ring', 'Ring', 'Ring', 'wear', 5, 0, 'ring', { wear: 'ring1' });
+g('ring-protection', 'Ring of protection', 'Ring des Schutzes', 'wear', 3500, 0, 'ring', { wear: 'ring1', acBonus: 1 });
+g('cloak-protection', 'Cloak of protection', 'Umhang des Schutzes', 'wear', 3500, 1, 'cloak', { wear: 'cloak', acBonus: 1 });
+g('gem', 'Gemstone', 'Edelstein', 'gear', 50, 0, 'gem', { also: ['gem', 'ruby', 'emerald', 'sapphire', 'diamond'] });
+g('key', 'Key', 'Schlüssel', 'gear', 0, 0, 'key');
+
+export const ITEMS: Record<string, ItemDef> = Object.fromEntries(D.map(d => [d.key, d]));
+export const ITEM_LIST: readonly ItemDef[] = D;
+
+/** Item names for the dictionaries (spread into shared/i18n/en.ts and de.ts). */
+export const itemTexts = {
+  en: Object.fromEntries(D.map(d => [`item.${d.key}`, d.name])) as Record<string, string>,
+  de: Object.fromEntries(D.map(d => [`item.${d.key}`, d.de])) as Record<string, string>,
+};
+
+/* ------------------------------------------------------------- reading inventory lines */
+
+/** "Potion of healing (3)" -> { name: "Potion of healing", n: 3 }; "3 vials of acid" -> n 3; "Rope" -> n 1. */
+export function parseLine(line: string): { name: string; n: number } {
+  const s = String(line).trim();
+  let m = /^(.*?)\s*\((\d+)\)$/.exec(s);
+  if (m) return { name: m[1], n: +m[2] };
+  m = /^(.*?)\s+[x×](\d+)$/i.exec(s);
+  if (m) return { name: m[1], n: +m[2] };
+  m = /^(\d+)\s*[x×]?\s+(.+)$/i.exec(s);
+  if (m && +m[1] > 0) return { name: m[2], n: +m[1] };
+  return { name: s, n: 1 };
+}
+export const lineOf = (name: string, n: number) => (n > 1 ? `${name} (${n})` : name);
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const KEYS = D.flatMap(d => [d.name, d.de, ...(d.also || [])].map(k => ({ d, k: k.toLowerCase(), re: new RegExp(`(^|[^a-zäöüß])${esc(k.toLowerCase())}(e?s)?(?![a-zäöüß])`) })));
+
+/** The catalog item in a name ("Rusty longsword" -> longsword), and its magic bonus ("+1 Shield" -> 1).
+ *  The match that starts first wins, then the longer one. */
+export function findItem(text: string): { def: ItemDef; magic: number } | undefined {
+  let s = parseLine(text).name.toLowerCase().replace(/"/g, '');
+  const mm = /(^|\s)\+(\d)\b/.exec(s);
+  const magic = mm ? +mm[2] : 0;
+  if (mm) s = s.replace(mm[0], ' ').trim();
+  if (ITEMS[s]) return { def: ITEMS[s], magic };
+  const exact = KEYS.find(x => x.k === s);
+  if (exact) return { def: exact.d, magic };
+  let best: { d: ItemDef; at: number; len: number } | undefined;
+  for (const x of KEYS) {
+    const m = x.re.exec(s);
+    if (!m) continue;
+    const at = m.index + m[1].length;
+    if (!best || at < best.at || (at === best.at && x.k.length > best.len)) best = { d: x.d, at, len: x.k.length };
+  }
+  return best && { def: best.d, magic };
+}
+export const defOf = (text: string) => findItem(text)?.def;
+
+/** The inventory index of an item given as an index, an exact line, its name, or loosely; -1 if none. */
+export function findLine(inv: string[], item: unknown): number {
+  if (typeof item === 'number' || (typeof item === 'string' && /^\d+$/.test(item))) return +item < inv.length ? +item : -1;
+  const q = String(item ?? '').trim().toLowerCase();
+  if (!q) return -1;
+  const base = (l: string) => parseLine(l).name.toLowerCase();
+  let i = inv.findIndex(l => l.toLowerCase() === q || base(l) === parseLine(q).name);
+  if (i < 0) {
+    const k = defOf(q)?.key;
+    if (k) i = inv.findIndex(l => defOf(l)?.key === k);
+  }
+  if (i < 0) i = inv.findIndex(l => base(l).includes(parseLine(q).name));
+  return i;
+}
+
+/** Adds n of an item, stacking onto a line with the same name. */
+export function addItem(inv: string[], name: string, n = 1) {
+  const nm = parseLine(name).name;
+  const i = inv.findIndex(l => parseLine(l).name.toLowerCase() === nm.toLowerCase());
+  if (i >= 0) inv[i] = lineOf(nm, parseLine(inv[i]).n + n);
+  else inv.push(lineOf(nm, n));
+}
+
+/** Takes n from line i; false (and no change) when there aren't that many. */
+export function takeItem(inv: string[], i: number, n = 1): boolean {
+  if (i < 0 || i >= inv.length || n < 1) return false;
+  const { name, n: have } = parseLine(inv[i]);
+  if (have < n) return false;
+  if (have === n) inv.splice(i, 1);
+  else inv[i] = lineOf(name, have - n);
+  return true;
+}
+
+/** The usable items (healing potions) in a bag, one per kind. */
+export const usableItems = (inv: string[]): ItemDef[] => [...new Set(inv.map(l => defOf(l)).filter(d => d?.heal))] as ItemDef[];
+
+/** Total weight in lb (unknown items weigh nothing). */
+export const weightOf = (inv: string[]) => Math.round(inv.reduce((sum, l) => sum + (defOf(l)?.wt || 0) * parseLine(l).n, 0) * 100) / 100;
+
+/* -------------------------------------------------------------------------- money */
+
+/** gp (decimal) -> whole coins: 12.37 -> { gp: 12, sp: 3, cp: 7 }. */
+export function coins(gp: number) {
+  const cp = Math.max(0, Math.round((gp || 0) * 100));
+  return { gp: Math.floor(cp / 100), sp: Math.floor((cp % 100) / 10), cp: cp % 10 };
+}
+/** Rounds to whole copper. */
+export const cp = (gp: number) => Math.round(gp * 100) / 100;
+/** "12 gp 3 sp 7 cp" (English, for logs and the AI); 0 -> "0 gp". */
+export function coinText(gp: number) {
+  const c = coins(gp);
+  const parts = [c.gp && `${c.gp} gp`, c.sp && `${c.sp} sp`, c.cp && `${c.cp} cp`].filter(Boolean);
+  return parts.length ? parts.join(' ') : '0 gp';
+}
+/** Value of an item line's single piece, gp (magic +1 adds 500 gp per plus as a rough guide). */
+export const valueOf = (text: string) => {
+  const f = findItem(text);
+  return f ? cp(f.def.cost + f.magic * 500) : 0;
+};

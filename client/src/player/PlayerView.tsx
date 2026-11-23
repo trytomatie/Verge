@@ -16,6 +16,7 @@ import { DrawPalette } from '../draw/DrawPalette.tsx';
 import { useDrawTool } from '../draw/tool.ts';
 import { HandoutList, HandoutWindow, useHandoutPopup } from '../handouts/Handouts.tsx';
 import { RollInit } from './RollInit.tsx';
+import { TradeLayer } from '../shop/Trade.tsx';
 import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, LangPicker, LogList, Portrait, send, skillLabel, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
 
 export function PlayerView({ state, me }: { state: GameState; me: Me }) {
@@ -101,9 +102,9 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
         </div>
       )}
       {invOpen && (
-        <div className="win col scroll" aria-label={t('pl.inventory')} style={{ position: 'absolute', left: sheetOpen ? 356 : 8, top: 8, bottom: 150, width: 'min(300px, calc(100vw - 16px))', zIndex: 5 }}>
+        <div className="win col scroll" aria-label={t('pl.inventory')} style={{ position: 'absolute', left: sheetOpen ? 356 : 8, top: 8, bottom: 150, width: 'min(580px, calc(100vw - 16px))', zIndex: 5 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">{t('pl.inventory')}</span><button className="icon-btn" onClick={() => setInvOpen(false)}>{t('pl.closeI')}</button></div>
-          <Inventory state={state} c={mine} />
+          <Inventory state={state} c={mine} doll />
         </div>
       )}
       <button className="btn optbtn" onClick={() => setOptsOpen(o => !o)} title={t('pl.optionsTip')} aria-expanded={optsOpen}>{t('pl.menu')}</button>
@@ -136,6 +137,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       {state.talk && <TalkPanel state={state} mine={mine} />}
       {talkTo && <TalkPopup state={state} to={talkTo} onClose={() => setTalkTo(null)} />}
       <RollInit state={state} charId={mine.id} />
+      <TradeLayer state={state} me={mine} />
       <ActionBar key={mine.id} state={state} mine={mine} aim={aim?.entry.id} onPick={startAim} onCancel={() => setAim(null)} onSheet={() => setSheetOpen(o => !o)} onInventory={() => setInvOpen(o => !o)} />
 
       <div className={`logtab ${chatOpen ? 'open' : ''}`} onBlur={e => !e.currentTarget.contains(e.relatedTarget as Node) && setChatOpen(false)}>

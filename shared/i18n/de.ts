@@ -1,6 +1,8 @@
 // Deutsch. Regelbegriffe wie in den offiziellen deutschen 5e-Büchern (Rettungswurf, RK, TP, Vorteil,
 // Bonusaktion, ...). Same keys as en.ts (tests check); "Gambit" stays. Klassentexte: shared/classes/<id>.ts.
 import { spellsDe } from './spells.de.ts';
+import { shopDe } from './shop.de.ts';
+import { itemTexts } from '../items.ts';
 import { creatureDe } from './creature.de.ts';
 import { classTexts } from '../classes/index.ts';
 
@@ -986,4 +988,6 @@ export const de: Record<string, string> = {
   'ho.zoomIn': 'Vergrößern',
   'ho.zoomOut': 'Verkleinern',
   ...spellsDe, // spell names, descriptions, spell conditions and messages
+  ...shopDe, // Läden, Beute, Rucksack, Ausrüstung
+  ...itemTexts.de, // Gegenstandsnamen (item.<key>)
 };

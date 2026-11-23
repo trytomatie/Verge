@@ -9,6 +9,7 @@ import { sceneHandlers } from './scenes.ts';
 import { drawingHandlers } from './drawings.ts';
 import { handoutHandlers } from './handouts.ts';
 import { libraryHandlers } from './library.ts';
+import { shopHandlers } from './shop.ts';
 import { audioHandlers } from './audio.ts';
 import { lobbyHandlers } from './lobby.ts';
 import { sizeSquares } from '../shared/statblock.ts';
@@ -391,7 +392,7 @@ export interface TableOpts {
 export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
-  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...libraryHandlers, ...lobbyHandlers, ...lobbyHandlers, ...audioHandlers, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...libraryHandlers, ...shopHandlers, ...lobbyHandlers, ...lobbyHandlers, ...audioHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
     return {

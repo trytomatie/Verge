@@ -56,6 +56,17 @@ Open the link, type your name and the table password, pick your character. If th
   maths); every number can be rolled with a click. **Inventory:** the button on the bar or I. **Menu**
   (top right, or Esc): language, font and switching characters. **Dice** (top right): roll any dice with a
   modifier and advantage. Every roll tumbles a 3D die. Spell slots: the gems next to your portrait.
+- **Inventory** (I): your bag as item slots (gold and weight / carrying capacity on top; hover an item for
+  damage, AC, weight and value). Click or right-click an item: drink, equip / take off, give to another PC,
+  drop it (into a bag on the floor). Drag a potion onto the bar's Custom page for a quick slot (drinking is
+  an action, or a bonus action if the DM turned that on). **Equipment** (left of the bag): drag items onto
+  the slots around your portrait (head, cloak, armor, hands, feet, amulet, rings, main / off hand, ranged);
+  fitting slots light up and your AC and attacks show before → after while you drag. A light weapon in the
+  off hand gives a bonus-action attack. Drag it back or right-click to take it off.
+- **Shops and loot:** when the DM opens a shop, its trade window pops up: click or drag items onto the
+  counter (buy from the left, sell from the right), watch the total and your gold afterwards, then
+  **Trade**. Change is automatic (gp / sp / cp). Next to a chest or bag on the map an **Open** button
+  appears: click items to take them, **Take all**, or click your own items to leave them there.
 - **Draw** (under Dice): pen, line, box, circle, text labels and 5e spell areas (sphere, cube, cone, line;
   a fixed size or sized by the drag) in a colour and width; everyone sees them. **Measure** (or hold **M**
   anywhere) and drag: the distance in feet, diagonals count 5 ft like movement; hold **Shift** when you
@@ -142,6 +153,12 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Handouts** (the **Handouts** tab): a title, a text (letter, note, wanted poster) and/or an uploaded
   picture; **Keep for later** or **Show everyone**, or tick players and **Show to** them. Showing again pops
   it up again; **Remove** takes it away. The AI uses `handout`.
+- **Trade** tab: **New shop** from a starting stock (general store, blacksmith, alchemist), then edit name,
+  keeper, prices x, buys at %, the stock (item, quantity or empty = endless, price or empty = book price)
+  and who it's open to (no PC picked = everyone); **Open it** / **Open** (click to close). **Loot:** pick a
+  PC or a chest, give or take items and gold, **Split** gold evenly among the party, **Drop a chest next to
+  the party** (then fill it). Settings: **Drinking a potion is a bonus action**. The AI uses `shop`,
+  `give_item`, `give_gold`, `loot_pile`, `equip`, `list_items`, `list_shops`.
 - **Scenes (Map Creator):** in the **scenes** tab, **+ New scene** opens the scene editor over the map.
   Drop a map picture on it or click to pick one (PNG, JPG or WEBP, up to 25 MB; stored in
   `saves/<campaign>/maps/`), name it, then line the grid up on the picture: square size (type it, -/+, or

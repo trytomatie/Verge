@@ -12,6 +12,7 @@ import items from '../../assets/icons/index.json';
 import uiElements from '../../assets/ui/elements.json';
 import { iconFor } from './icons.ts';
 import { act } from './net.ts';
+import { Bag } from './shop/Bag.tsx';
 import { VoiceRow } from './audio/VoiceRow.tsx';
 import './sheet.css';
 
@@ -481,30 +482,10 @@ export function itemIcon(name: string) {
   return `/assets/icons/${best.id}.png`;
 }
 
-/** The character's bag: a grid of framed item slots, gold underneath. Items are campaign content (not
- *  translated). `readOnly` is for other people's bags (no item actions exist yet). */
-export function Inventory({ state, c, readOnly }: { state: GameState; c: Character; readOnly?: boolean }) {
-  const s = c.sheet;
-  return (
-    <div className="inv">
-      {s.inventory.length ? (
-        <div className="inv-grid">
-          {s.inventory.map((it, i) => (
-            <div key={i} className="sh-box inv-item" title={it}>
-              <span className="inv-slot"><img src={itemIcon(it)} alt="" /></span>
-              <span className="n">{it}</span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <span className="dim">{t('card.empty')}</span>
-      )}
-      <div className="inv-gold" title={t('card.gold', { gold: s.gold || 0 })}>
-        {UI_HAVE.has('icon_stat_gold') ? <img className="sh-ico" src="/assets/ui/1x/icon_stat_gold.png" alt="" /> : <img src={itemIcon('gold coins')} alt="" />}
-        <span>{t('card.gold', { gold: s.gold || 0 })}</span>
-      </div>
-    </div>
-  );
+/** The character's bag (BG3 style, client/src/shop/Bag.tsx): item slots, gold, weight, tooltips, right-click
+ *  menu, drag to the bar / paper doll. `readOnly` is for other people's bags; `doll` adds the equipment panel. */
+export function Inventory({ state, c, readOnly, doll }: { state: GameState; c: Character; readOnly?: boolean; doll?: boolean }) {
+  return <Bag state={state} c={c} readOnly={readOnly} doll={doll} />;
 }
 
 const CONDITIONS = ['prone', 'poisoned', 'restrained', 'frightened', 'charmed', 'blinded', 'stunned', 'invisible', 'concentrating'];

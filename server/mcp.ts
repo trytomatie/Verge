@@ -19,6 +19,7 @@ import type { Hub, HubEvent } from './events.ts';
 import { MAP_MAX_BYTES } from './scenes.ts';
 import type { Table } from './table.ts';
 import { libraryTools } from './library-mcp.ts';
+import { shopTools } from './shop-mcp.ts';
 import { handoutTools } from './handouts-mcp.ts';
 import { lobbyTools, type CampaignApi } from './lobby-mcp.ts';
 
@@ -276,6 +277,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
 
   const tools: ToolDef[] = [
     ...libraryTools({ run, st }), // create_npc, ai_request_done
+    ...shopTools({ run, st, findChar, pick }), // shop, list_shops, list_items, give_item, give_gold, loot_pile, equip
     ...handoutTools({ run, st, storeMap }), // handout
     ...lobbyTools({ run, st, campaigns }), // approve_player, deny_player, list/switch/create_campaign
     {
