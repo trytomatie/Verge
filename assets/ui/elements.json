@@ -1421,6 +1421,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_phantasmal_killer": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_stone_shape": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_blight": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_antilife_shell": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_awaken": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_destructive_wave": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_dispel_evil_and_good": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_dominate_person": {
+   "w": 34,
+   "h": 40
+  },
+  "icon_dream": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_flame_strike": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_geas": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_greater_restoration": {
+   "w": 39,
+   "h": 40
+  },
   "icon_blade_ward": {
    "w": 40,
    "h": 39
