@@ -11,6 +11,9 @@ import {
 } from '../../../shared/statblock.ts';
 import { ABILITIES, type Ability, type GameState, type Id, type NpcTemplate } from '../../../shared/types.ts';
 import { animOf, type SpriteInfo } from '../map/anim.ts';
+import { isLook, lookId, randomLook } from '../../../shared/look.ts';
+import { LookBuilder } from '../create/LookBuilder.tsx';
+import { Segmented } from '../toggle.tsx';
 import { CharCard, mod, send, sign } from '../ui.tsx';
 import { SpellBlock, SpellcastingGroup } from './CreatureSpells.tsx';
 import { IconPickButton } from '../IconPicker.tsx';
@@ -401,13 +404,20 @@ function LookPicker({ state, portrait, sprite, onPortrait, onSprite }: { state: 
   const [list, setList] = useState<SpriteInfo[]>([]);
   useEffect(() => void sprites().then(setList), []);
   const portraits = [...new Set([...Object.values(state.library).map(n => n.sheet.portrait), ...Object.values(state.characters).map(c => c.sheet.portrait)].filter(Boolean) as string[])];
+  const built = isLook(sprite);
+  const [lastLook, setLastLook] = useState(built ? sprite! : lookId(randomLook()));
+  const setSprite = (v: string) => (isLook(v) && setLastLook(v), onSprite(v));
   return (
     <div className="col">
-      <span className="dim">{t('ce.sprite')}</span>
-      <div className="ce-pick">
-        <button className={`ce-cell ${!sprite ? 'on' : ''}`} onClick={() => onSprite('')} title={t('ce.none')}>-</button>
-        {list.map(s => <button key={s.id} className={`ce-cell ${sprite === s.id ? 'on' : ''}`} onClick={() => onSprite(s.id)} title={s.name || s.id}><SpriteThumb s={s} /></button>)}
+      <div className="row"><span className="dim grow">{t('ce.sprite')}</span>
+        <Segmented label={t('ce.sprite')} value={built ? 'parts' : 'ready'} options={[{ v: 'parts', label: t('look.parts') }, { v: 'ready', label: t('look.ready') }]} onChange={v => setSprite(v === 'parts' ? lastLook : '')} />
       </div>
+      {built ? <LookBuilder value={sprite!} onChange={setSprite} /> : (
+        <div className="ce-pick">
+          <button className={`ce-cell ${!sprite ? 'on' : ''}`} onClick={() => onSprite('')} title={t('ce.none')}>-</button>
+          {list.map(s => <button key={s.id} className={`ce-cell ${sprite === s.id ? 'on' : ''}`} onClick={() => onSprite(s.id)} title={s.name || s.id}><SpriteThumb s={s} /></button>)}
+        </div>
+      )}
       <span className="dim">{t('ce.portrait')}</span>
       <div className="ce-pick">
         <button className={`ce-cell ${!portrait ? 'on' : ''}`} onClick={() => onPortrait('')} title={t('ce.none')}>-</button>

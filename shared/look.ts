@@ -81,6 +81,9 @@ export const lookId = (l: Partial<Look>) => LOOK_PREFIX + LOOK_KEYS.map(k => `${
 export const cleanSpriteId = (id: unknown): string | undefined =>
   typeof id !== 'string' || !id ? undefined : isLook(id) ? lookId(parseLook(id)) : /^[\w-]{1,40}$/.test(id) ? id : undefined;
 
+/** How to write a look id, for the AI's tool descriptions (from the lists above, so it stays in step). */
+export const LOOK_HELP = `a built look "${LOOK_PREFIX}${LOOK_KEYS.map(k => `${k}=${optionsOf(k).join('|')}`).join(',')}" (keys left out take the first option; vary them so NPCs differ)`;
+
 /** A random look (rnd = Math.random or a seeded one). */
 export const randomLook = (rnd: () => number = Math.random): Look =>
   Object.fromEntries(LOOK_KEYS.map(k => { const o = optionsOf(k); return [k, o[Math.floor(rnd() * o.length) % o.length]]; })) as Look;

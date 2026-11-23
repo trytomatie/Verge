@@ -85,3 +85,25 @@ test('a player builds a look from parts; the token on the map is baked from it',
   expect(errors).toEqual([]);
   dm.close();
 });
+
+test('the DM builds an NPC look in the creature editor; the library keeps it', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const dm = await dmSocket();
+  await page.goto(`/dm?key=${cfg.dmKey}`);
+  await page.getByRole('button', { name: '+ New creature' }).click();
+  const ce = page.locator('.ce');
+  await ce.getByLabel('Name', { exact: true }).fill('Old Tam');
+  await ce.getByRole('radio', { name: 'From parts' }).click();
+  const rows = ce.locator('.lb-rows');
+  // a new NPC starts from a random look; set the beard to Full whatever it was
+  for (let i = 0; i < 3 && !(await rows.getByText('Full', { exact: true }).isVisible()); i++) await rows.getByRole('button', { name: 'Next: Beard' }).click();
+  await rows.getByRole('radiogroup', { name: 'Hair colour' }).getByRole('radio', { name: 'Grey' }).click();
+  if (process.env.LOOK_SHOTS) await ce.screenshot({ path: process.env.LOOK_SHOTS + '/npc.png' });
+  await ce.getByRole('button', { name: 'Add to library' }).click();
+  await expect.poll(() => Object.values(dm.state().library).find(n => n.sheet.name === 'Old Tam')?.sheet.sprite || '').toMatch(/^look:/);
+  const sprite = Object.values(dm.state().library).find(n => n.sheet.name === 'Old Tam')!.sheet.sprite!;
+  expect(parseLook(sprite)).toMatchObject({ beard: 'full', hairColor: 'grey' });
+  expect(errors).toEqual([]);
+  dm.close();
+});

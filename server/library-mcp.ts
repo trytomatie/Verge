@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { avgHp, blankTemplate, parseCreature, SIZES } from '../shared/statblock.ts';
 import type { GameState } from '../shared/types.ts';
+import { cleanSpriteId, LOOK_HELP } from '../shared/look.ts';
 
 type Run = (type: string, args?: Record<string, unknown>) => string;
 type Tool = { name: string; description: string; shape: z.ZodRawShape; fn: (a: any) => string };
@@ -41,7 +42,7 @@ export function libraryTools({ run, st }: { run: Run; st: () => GameState }): To
         description: z.string().optional(),
         voice: z.string().optional(),
         secrets: z.string().optional(),
-        sprite: z.string().optional().describe('Sprite id from assets/sprites (e.g. "guard", "archer"); optional'),
+        sprite: z.string().optional().describe(`Sprite id from assets/sprites (e.g. "guard", "archer"), or ${LOOK_HELP}; optional`),
         request: z.string().optional().describe('The DM request id this answers ("r-3")'),
       },
       fn: a => {
@@ -53,6 +54,7 @@ export function libraryTools({ run, st }: { run: Run; st: () => GameState }): To
           if (v === undefined || k === 'statblock' || k === 'request') continue;
           if (k === 'abilities') sheet.abilities = { ...base.sheet.abilities, ...(v as object) };
           else if (k === 'hp') sheet.hp = { max: v };
+          else if (k === 'sprite') sheet.sprite = cleanSpriteId(v);
           else if (SHEET_KEYS.includes(k)) sheet[k] = v;
           else top[k] = v;
         }

@@ -235,6 +235,11 @@ test('DM requests: wait_for_events and look_at_table show them; create_npc answe
   // from fields alone; hit dice give the HP
   assert.match(await call('create_npc', { name: 'Mud Imp', hpDice: '3d6', attacks: [{ name: 'Claw', bonus: 3, damage: '1d4+1 slashing' }] }), /Created Mud Imp \(mud-imp\): enemy AC12 HP10/);
   assert.match(await call('create_npc', {}), /Refused: The creature needs a name/);
+  // a built look as the sprite: kept in its normal form; a bad sprite id is dropped
+  await call('create_npc', { name: 'Old Tam', sprite: 'look:beard=full,hairColor=grey' });
+  assert.equal(table.state.library['old-tam'].sheet.sprite, 'look:race=human,outfit=tunic,hair=short,beard=full,skin=light,hairColor=grey,eyes=brown');
+  await call('create_npc', { name: 'Odd Imp', sprite: '../etc/passwd' });
+  assert.equal(table.state.library['odd-imp'].sheet.sprite, undefined);
   table.act(DM, { type: 'aiRequest', kind: 'creature', text: 'a dragon' });
   const id2 = table.state.requests!.at(-1)!.id;
   assert.equal(await call('ai_request_done', { request: id2, ok: false, reason: 'too big for this table' }), 'ok');

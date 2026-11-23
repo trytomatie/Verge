@@ -6,6 +6,7 @@ import type { Ability, Attack, CreatureCasting, NpcTemplate, Sheet, Side } from 
 import { ABILITIES } from './types.ts';
 import { SKILLS, mod } from './classes/common.ts';
 import { SPELLS, avgDice } from './spells.ts';
+import { cleanSpriteId, isLook } from './look.ts';
 
 export const SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const;
 export type Size = (typeof SIZES)[number];
@@ -152,7 +153,7 @@ export function cleanTemplate(x: unknown): NpcTemplate | string {
     level: num(sh.level, 1, 30, Math.max(1, Math.ceil(crNum(t.cr)))),
     ...(str(sh.role, 200) ? { role: str(sh.role, 200) } : {}),
     ...(str(sh.portrait, 300) ? { portrait: str(sh.portrait, 300) } : {}),
-    ...(/^[\w-]{1,60}$/.test(sh.sprite || '') ? { sprite: sh.sprite } : {}),
+    ...(isLook(sh.sprite) ? { sprite: cleanSpriteId(sh.sprite) } : /^[\w-]{1,60}$/.test(sh.sprite || '') ? { sprite: sh.sprite } : {}),
     abilities,
     ac: num(sh.ac, 1, 40, 10),
     speed: num(sh.speed, 0, 200, 30),
