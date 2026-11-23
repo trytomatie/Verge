@@ -34,6 +34,8 @@ export function addPostFx(app: Application) {
   // a touch warmer: lift red, ease blue
   grade.matrix = grade.matrix.map((v, i) => (i === 0 ? v * 1.04 : i === 12 ? v * 0.95 : v)) as typeof grade.matrix;
   const bloom = new AdvancedBloomFilter({ threshold: 0.62, bloomScale: 0.8, brightness: 1, blur: 6, quality: 5 });
+  // at the screen's own resolution: the default (1) drew the whole map at half size on 2x screens and blurred the pixel art
+  grade.resolution = bloom.resolution = 'inherit';
   app.stage.filters = [grade, bloom];
   const vignette = new Sprite(vignetteTexture());
   vignette.eventMode = 'none';
