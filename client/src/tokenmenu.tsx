@@ -9,7 +9,7 @@ import { t, tm } from '../../shared/i18n/index.ts';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
 import { ABILITIES, type Character, type GameState, type Id, type Side, type Token } from '../../shared/types.ts';
 import uiElements from '../../assets/ui/elements.json';
-import { iconFor } from './icons.ts';
+import { iconFor, throwIconFor } from './icons.ts';
 import { ABBR, abbr, charOfToken, condName, mod, send, sign, tokenOfChar, tokensOf } from './ui.tsx';
 
 export interface MenuItem {
@@ -286,7 +286,7 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
     if (e.options) {
       // Throw: a submenu of what to throw; beyond long range it can't reach (no walking up for a throw)
       out.push(item(e, { sep: i === 0, sub: e.options.map(o => ({
-        id: `throw:${o.id}`, label: o.nameMsg ? tm(o.nameMsg) : o.name, icon: iconFor({ ...e, name: o.icon || o.name }).src,
+        id: `throw:${o.id}`, label: o.nameMsg ? tm(o.nameMsg) : o.name, icon: throwIconFor(o).src,
         hint: `${o.rangeFt}/${o.longFt} ft · ${o.dmg}`,
         disabled: ft > o.longFt ? t('tm.tooFar', { ft }) : undefined,
         on: () => void send({ type: 'use', char: mine.id, action: e.id, item: o.id, targets: [tk.id] }).then(res => h.after(e, res)),

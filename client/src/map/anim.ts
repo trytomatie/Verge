@@ -1,7 +1,6 @@
 // Pure animation timing for the sprite kit (ported from the Mithos patcher's spriteKit): which atlas
 // cell to show for idle / walk / one-off actions, effect sheet frames, and walking along a path.
 import type { GameEvent } from '../../../shared/protocol.ts';
-import { SPELLS } from '../../../shared/spells.ts';
 import { facingTo, type Dir, type Sq } from './geometry.ts';
 
 export type Cell = [number, number]; // top-left of a frame in the atlas, in px
@@ -107,51 +106,6 @@ export function releaseAt(ids: string[], busy: (id: string) => number, now: numb
   let t = now;
   for (const id of ids) t = Math.max(t, busy(id));
   return Math.min(t, now + cap);
-}
-
-/* ---- spell looks ---- */
-
-/** How a spell's 'fx' event is drawn: fire uses the fire sheet, the rest pixel particles in its colours.
- *  style: bolt (projectile), darts (Magic Missile), column (light from above), rise (healing sparkles),
- *  aura (sparkles around the target), burst (on the target / at the point), ring (a wave), spray (cone or
- *  line from the caster), blink (teleport). */
-export type LookStyle = 'bolt' | 'darts' | 'column' | 'rise' | 'aura' | 'burst' | 'ring' | 'spray' | 'blink';
-export interface SpellLook { fire: boolean; style: LookStyle; c: number; c2: number; r?: number }
-
-const TYPE_COL: Record<string, [number, number]> = {
-  force: [0x8b5cf6, 0xe9d5ff], radiant: [0xfacc15, 0xfffbeb], cold: [0x38bdf8, 0xe0f2fe], lightning: [0x60a5fa, 0xffffff],
-  thunder: [0x93c5fd, 0xffffff], necrotic: [0x7e22ce, 0xa3e635], poison: [0x65a30d, 0xd9f99d], acid: [0x84cc16, 0xecfccb],
-  psychic: [0xec4899, 0xfbcfe8], piercing: [0x4d7c0f, 0xbef264],
-};
-const GOLD: [number, number] = [0xfacc15, 0xfffbeb], BLUE: [number, number] = [0x60a5fa, 0xf0f9ff], GREEN: [number, number] = [0x22c55e, 0xdcfce7];
-const NAME_COL: [RegExp, [number, number]][] = [
-  [/bless|guidance|shield of faith|divine favor|\baid\b|spare the dying|light|thaumaturgy|resistance|heroism|sanctuary|protection/, GOLD],
-  [/hex|bane|hold person|command|charm/, [0x9333ea, 0xf5d0fe]],
-  [/hunter's mark|entangle|druidcraft|goodberry|speak with animals|animal/, [0x4d7c0f, 0xbef264]],
-  [/faerie fire/, [0xc084fc, 0xfce7f3]],
-];
-
-export function spellLook(name: string): SpellLook | null {
-  const n = String(name || '').toLowerCase().trim();
-  // not in the rules table but clearly magic (Shield, a DM's "holy ward"): a buff look; else the caller decides
-  const sp = SPELLS[n] || (/shield|ward|mage|magic|arcane|holy|bless|heal/.test(n) ? { kind: /heal/.test(n) ? 'heal' : 'buff' } as (typeof SPELLS)[string] : undefined);
-  if (!sp) return null;
-  const fire = sp.type === 'fire' || (!sp.type && /fire|flame|burn/.test(n));
-  const [c, c2] = (sp.type && TYPE_COL[sp.type]) || NAME_COL.find(([re]) => re.test(n))?.[1] || (sp.kind === 'heal' ? GREEN : BLUE);
-  const look = (style: LookStyle, r?: number): SpellLook => ({ fire, style, c, c2, r });
-  if (n === 'magic missile') return look('darts');
-  switch (sp.kind) {
-    case 'heal': return look('rise');
-    case 'atk': case 'auto': return look('bolt');
-    case 'save': return look(sp.type === 'radiant' ? 'column' : sp.type === 'psychic' || !sp.type ? 'burst' : 'bolt');
-    case 'move': return look('blink');
-    case 'area': {
-      const r = (sp.size || 5) / 5;
-      if (sp.origin === 'self' && (sp.shape === 'cone' || sp.shape === 'line')) return look('spray', r);
-      return look(sp.type === 'thunder' || sp.origin === 'self' ? 'ring' : 'burst', sp.shape === 'circle' ? r : r / 2);
-    }
-    default: return look('aura');
-  }
 }
 
 /* ---- walking ---- */

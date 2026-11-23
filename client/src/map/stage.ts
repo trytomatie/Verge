@@ -5,9 +5,10 @@ import { errorText, t } from '../../../shared/i18n/index.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
 import type { Character, GameState, Id, Scene, Token } from '../../../shared/types.ts';
 import { type MapViewProps, NPC_DRAG } from './api.ts';
-import { eventTokens, normAnim, releaseAt, spellLook, type SpellLook } from './anim.ts';
+import { eventTokens, normAnim, releaseAt } from './anim.ts';
 import { areaSquares, boxSquares, cheb, facingTo, fitStep, gapFeet, key, reachable, stepFrom, zoomSteps, type Sq } from './geometry.ts';
 import { Effects } from './effects.ts';
+import { castFx, spellFxOf, type SpellFx } from './spellfx.ts';
 import { spriteKit } from './sprites.ts';
 import { isDown, TokenView, VEC, type Grid } from './tokens.ts';
 import { addPostFx } from './post.ts';
@@ -75,6 +76,7 @@ export class MapStage {
   private holding = (id: Id, now: number) => (this.heldTill.get(id) ?? 0) > now || this.queue.some(q => eventTokens(q.e).includes(id));
   private incoming = new Map<Id, number>(); // token -> when a spell on its way hits it
   private lastCast: { from?: Id; t: number; n: number } | null = null;
+  private areaLand: { at: number; now: number } | null = null; // an area spell just cast: its damage numbers wait for this
   private ro: ResizeObserver | null = null;
   private off: (() => void)[] = [];
 
@@ -852,7 +854,7 @@ export class MapStage {
         if (!v) return;
         const h = v.head(g, this.kit), c = v.centre(g);
         // a spell on its way: the number and the flinch wait for the impact, which draws its own hit
-        const arrive = this.incoming.get(e.token);
+        const arrive = (this.areaLand && now - this.areaLand.now < 100 ? this.areaLand.at : undefined) ?? this.incoming.get(e.token);
         const spell = !!arrive && arrive > now - 100, at = spell ? Math.max(now, arrive) : now;
         if (e.miss) this.effects.float(t('map.miss'), 0xe5e7eb, h.x, h.y, at, 18, 1200);
         else if (e.heal) this.effects.float(`+${e.amount}`, 0x4ade80, h.x, h.y, at, 22);
@@ -873,9 +875,9 @@ export class MapStage {
         const at = e.at ? { x: g.offsetX + (e.at[0] + 0.5) * g.size, y: g.offsetY + (e.at[1] + 0.5) * g.size } : null;
         const from = pos(e.from), to = pos(e.to) || at;
         const name = e.fx.toLowerCase();
-        const look = spellLook(name);
-        if (look && !look.fire) return this.spellFx(look, e, from, to, now);
-        const fire = look?.fire || /fire|flame|burn|ember/.test(name);
+        const look = spellFxOf(name);
+        if (look && look.s !== 'sheet') return this.spellFx(look, e, from, to, now);
+        const fire = !!look || /fire|flame|burn|ember/.test(name);
         const known = this.kit.fxHas(name) ? name : null;
         if (look && from) this.effects.at('fire_charge', from.x, from.y - g.size * 0.2, now, g.size); // the fire sheet's wind-up
         if (look && e.to && from && to) this.incoming.set(e.to, now + Math.max(140, (Math.hypot(to.x - from.x, to.y - from.y) / g.size / 9) * 1000));
@@ -906,40 +908,14 @@ export class MapStage {
     }
   }
 
-  /** A non-fire spell: a wind-up in its colours at the caster, then its own look (see spellLook). */
-  private spellFx(look: SpellLook, e: Extract<GameEvent, { type: 'fx' }>, from: P | null, to: P | null, now: number) {
-    const u = this.grid.size, fx = this.effects, { c, c2 } = look;
-    const hand = from && { x: from.x, y: from.y - u * 0.2 };
-    const target = (to || from)!;
-    if (!target) return;
+  /** A spell drawn in particles: its look from the spellfx.ts table; the damage number waits for it to land. */
+  private spellFx(look: SpellFx, e: Extract<GameEvent, { type: 'fx' }>, from: P | null, to: P | null, now: number) {
     // several darts / targets of one cast arrive together: stagger them
     const k = this.lastCast && this.lastCast.from === e.from && now - this.lastCast.t < 60 ? this.lastCast.n + 1 : 0;
     this.lastCast = { from: e.from, t: k ? this.lastCast!.t : now, n: k };
-    const t0 = now + k * 130;
-    if (hand && !k) fx.charge(hand.x, hand.y, c, c2, now, u);
-    const go = t0 + (hand ? 260 : 0); // after the wind-up
-    const hit = (at: number) => e.to && this.incoming.set(e.to, at);
-    switch (look.style) {
-      case 'bolt':
-      case 'darts':
-        if (hand && to && (hand.x !== to.x || hand.y !== to.y)) {
-          const darts = look.style === 'darts', speed = darts ? 11 : 13;
-          const dur = Math.max(160, (Math.hypot(to.x - hand.x, to.y - hand.y) / u / speed) * 1000);
-          hit(go + dur);
-          fx.bolt(hand, to, c, c2, go, u, speed, darts ? [0.6, -0.6, 0.3][k % 3] : 0, (p, t) => fx.burst(p.x, p.y, c, c2, t, u, darts ? 0.4 : 0.6, darts ? 14 : 26));
-        } else (hit(go), fx.burst(target.x, target.y, c, c2, go, u));
-        return;
-      case 'column': hit(go + 420); return fx.column(target.x, target.y, c, c2, go, u);
-      case 'rise': hit(go); return fx.rise(target.x, target.y, c, c2, go, u);
-      case 'burst': hit(go); return fx.burst(target.x, target.y, c, c2, go, u, Math.max(0.6, look.r || 0));
-      case 'ring': return fx.ring(target.x, target.y, c, c2, go, u, look.r);
-      case 'spray': return hand && to ? fx.spray(hand, to, c, c2, go, u) : fx.burst(target.x, target.y, c, c2, go, u);
-      case 'blink':
-        if (from) fx.burst(from.x, from.y, c, c2, go, u, 0.5);
-        if (to) fx.burst(to.x, to.y, c, c2, go + 80, u, 0.5);
-        return;
-      default: hit(go); return fx.aura(target.x, target.y, c, c2, go, u);
-    }
+    const hit = castFx(this.effects, look, { u: this.grid.size, from, to, t0: now + k * 130, k, point: !e.to && !!e.at });
+    if (hit !== undefined && e.to) this.incoming.set(e.to, hit);
+    else if (hit !== undefined && !e.to) this.areaLand = { at: hit, now };
   }
 
   /* ------------------------------------------------------------------- frame */

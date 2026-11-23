@@ -11,14 +11,12 @@ import { t, tm } from '../../../shared/i18n/index.ts';
 import type { HotbarEntry, Throwable } from '../../../shared/rules-api.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
 import type { Aim, AimResult } from '../map/api.ts';
-import { iconFor } from '../icons.ts';
+import { iconFor, throwIconFor } from '../icons.ts';
 import { charOfToken, HpBar, Portrait, send, tokenOfChar } from '../ui.tsx';
 
 /** A hotbar entry's name in the viewer's language (spell and weapon names stay as they are). */
 export const nameOf = (e: HotbarEntry) => (e.nameMsg ? tm(e.nameMsg) : e.name);
 const throwName = (o: Throwable) => (o.nameMsg ? tm(o.nameMsg) : o.name);
-/** A throwable's icon: a weapon by its name, an item by its borrowed icon id. */
-const throwIcon = (o: Throwable) => (o.icon ? { src: `/assets/icons/${o.icon}.png`, big: false } : iconFor({ name: o.name, kind: 'weapon' } as HotbarEntry));
 
 /** Targeting for a character's bar: `start` aims (or sends right away when the entry needs no target),
  *  `onAim` sends the `use` with what was picked on the map; `after` sees the server's answer. */
@@ -220,7 +218,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
           <span className="ttl">{t('hb.throw.pick')}</span>
           {(hb.entries.find(x => x.id === throwing.id)?.options || []).map(o => (
             <button key={o.id} role="menuitem" className="row throwopt" onClick={() => (setThrowing(null), onPick(throwing, o))}>
-              {(ic => <img src={ic.src} className={ic.big ? 'big' : ''} alt="" draggable={false} />)(throwIcon(o))}
+              {(ic => <img src={ic.src} className={ic.big ? 'big' : ''} alt="" draggable={false} />)(throwIconFor(o))}
               <span className="grow">{throwName(o)}</span>
               <span className="dim">{t('hb.throw.range', { near: o.rangeFt, far: o.longFt })}</span>
               <span>{(d => `${d.expr} ${d.type ? typeName(d.type) : ''}`)(splitDamage(o.dmg))}</span>

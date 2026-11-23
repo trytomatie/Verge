@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Action, GameEvent } from '../../../shared/protocol.ts';
+import { SPELLS } from '../../../shared/spells.ts';
 import type { Character, GameState, Id, Sheet, Side } from '../../../shared/types.ts';
 import type { Me } from '../net.ts';
 import type { Aim, AimResult } from './api.ts';
@@ -66,12 +67,35 @@ const subs = new Set<(e: GameEvent) => void>();
 const emit = (e: GameEvent) => subs.forEach(f => f(e));
 const subscribe = (f: (e: GameEvent) => void) => (subs.add(f), () => void subs.delete(f));
 
+/** Any spell as the engine sends it (anim cast, fx per target, then the result): Ada casts at the thug,
+ *  heals and buffs go to Bruk (Bless to three), areas at a point, Misty Step to a square. Playwright calls
+ *  window.castSpell(name) to step through every spell. */
+function castSpell(key: string) {
+  const sp = SPELLS[key];
+  if (!sp) return;
+  const from = 'ta', friendly = sp.kind === 'heal' || sp.kind === 'buff' || (sp.kind === 'util' && !/charm|command|friendship/.test(key));
+  if (sp.kind === 'area' || sp.kind === 'move' || (sp.kind === 'util' && /fog|silent image|dancing|detect|thaumaturgy/.test(key))) {
+    const at: [number, number] = sp.kind === 'move' ? [6, 9] : [8, 6];
+    emit({ type: 'anim', token: from, anim: 'cast', at });
+    emit({ type: 'fx', fx: key, from, at });
+    if (sp.dmg) emit({ type: 'damage', token: 't1', amount: 6 });
+    return;
+  }
+  const n = key === 'magic missile' ? 3 : sp.count || 1;
+  const targets = sp.self ? [from] : friendly ? ['tb', 'tz', 'tw'].slice(0, n) : Array<string>(n).fill('t1');
+  for (const t of targets) emit({ type: 'anim', token: from, anim: 'cast', target: t }), emit({ type: 'fx', fx: key, from, to: t });
+  if (sp.kind === 'heal') emit({ type: 'damage', token: targets[0], amount: 5, heal: true });
+  else if (sp.dmg && sp.kind !== 'util') emit({ type: 'damage', token: 't1', amount: 7 });
+}
+(window as unknown as { castSpell: typeof castSpell }).castSpell = castSpell;
+
 function Harness() {
   const [state, setState] = useState(initial);
   const [role, setRole] = useState<'dm' | 'player'>('player');
   const [selected, setSelected] = useState<Id | null>(null);
   const [aim, setAim] = useState<Aim | null>(null);
   const [log, setLog] = useState('');
+  const [spell, setSpell] = useState('ray of frost');
   const me: Me = role === 'dm' ? { role: 'dm' } : { role: 'player', id: 'p1', name: 'Chris' };
 
   // the fake server: the core move rules
@@ -199,6 +223,10 @@ function Harness() {
         </select>
         {buttons.map(([n, f]) => <button key={n} onClick={f}>{n}</button>)}
         {aims.map(([n, a]) => <button key={n} onClick={() => setAim(a)}>{n}</button>)}
+        <select value={spell} onChange={e => setSpell(e.target.value)} aria-label="spell">
+          {Object.keys(SPELLS).map(k => <option key={k} value={k}>{k}</option>)}
+        </select>
+        <button onClick={() => castSpell(spell)}>Cast</button>
         <span>sel: {selected || '-'} | {log}</span>
         <input placeholder="typing here ignores WASD" />
       </div>

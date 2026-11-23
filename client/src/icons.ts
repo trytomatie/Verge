@@ -1,15 +1,17 @@
 // Picks the pixel icon for a hotbar entry. Our own icons (art/ui -> assets/ui/1x/icon_<id>.png, 40x40) come
-// first; anything not drawn yet falls back to the borrowed 24 px item icons (assets/icons).
-import items from '../../assets/icons/index.json';
-import ui from '../../assets/ui/elements.json';
-import type { HotbarEntry } from '../../shared/rules-api.ts';
+// first: a spell uses icon_<snake name> when it is drawn, then the OURS list; anything not drawn yet falls
+// back to the borrowed 24 px item icons (assets/icons).
+import items from '../../assets/icons/index.json' with { type: 'json' };
+import ui from '../../assets/ui/elements.json' with { type: 'json' };
+import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
+import { SPELLS } from '../../shared/spells.ts';
 
-// name fragment -> icon id (ours), first match wins; weapons are matched by name too
+// name fragment -> icon id (ours); the first match whose icon exists wins; weapons are matched by name too
 const OURS: [string, string][] = [
   ['longsword', 'longsword'], ['greatsword', 'longsword'], ['rapier', 'shortsword'], ['scimitar', 'shortsword'], ['shortsword', 'shortsword'], ['short sword', 'shortsword'],
   ['sword', 'longsword'], ['dagger', 'dagger'], ['knife', 'dagger'], ['greataxe', 'greataxe'], ['battleaxe', 'greataxe'], ['handaxe', 'handaxe'], ['axe', 'handaxe'],
   ['mace', 'mace'], ['club', 'mace'], ['hammer', 'mace'], ['staff', 'quarterstaff'], ['spear', 'spear'], ['javelin', 'spear'], ['trident', 'spear'],
-  ['crossbow', 'crossbow'], ['bow', 'shortbow'], ['sling', 'sling'], ['unarmed', 'fist'], ['fist', 'fist'], ['throw', 'dagger'], // shortcut: Throw borrows the dagger until it has its own icon
+  ['crossbow', 'crossbow'], ['bow', 'shortbow'], ['sling', 'sling'], ['unarmed', 'fist'], ['fist', 'fist'], ['throw', 'throw'], ['throw', 'dagger'],
   ['dash', 'dash'], ['dodge', 'dodge'], ['disengage', 'disengage'], ['hide', 'hide'], ['help', 'help'], ['shove', 'shove'], ['grapple', 'grapple'],
   ['rage', 'rage'], ['second wind', 'second_wind'], ['sneak attack', 'sneak_attack'], ['action surge', 'action_surge'], ['death save', 'death_save'],
   ['fire bolt', 'fire_bolt'], ['magic missile', 'magic_missile'], ['burning hands', 'burning_hands'], ['cure wounds', 'cure_wounds'], ['healing word', 'healing_word'],
@@ -19,13 +21,29 @@ const OURS: [string, string][] = [
 const have = new Set(Object.keys((ui as { elements: Record<string, unknown> }).elements));
 const BORROWED: Record<string, string> = { dash: 'boots', dodge: 'shield', hide: 'cloak', help: 'gloves', shove: 'gloves', fire: 'torch', cure: 'healing_potion', bless: 'holy_symbol' };
 
+/** "Hunter's Mark" -> "hunter_s_mark": a spell's own icon is icon_<snake>. */
+export const snake = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
+
 export function iconFor(e: HotbarEntry): { src: string; big: boolean } {
-  const n = e.name.toLowerCase();
-  const id = OURS.find(([k]) => n.includes(k))?.[1];
-  if (id && have.has(`icon_${id}`)) return { src: `/assets/ui/1x/icon_${id}.png`, big: true };
+  const n = e.name.toLowerCase(), own = `icon_${snake(n)}`;
+  if ((e.kind === 'spell' || SPELLS[n.trim()]) && have.has(own)) return { src: `/assets/ui/1x/${own}.png`, big: true };
+  const id = OURS.find(([k, id]) => n.includes(k) && have.has(`icon_${id}`))?.[1];
+  if (id) return { src: `/assets/ui/1x/icon_${id}.png`, big: true };
   let old: string | undefined;
   if (e.kind === 'weapon') old = (items as { id: string; keywords: string[] }[]).find(i => i.keywords.some(k => n.includes(k)))?.id;
   old ??= Object.entries(BORROWED).find(([k]) => n.includes(k))?.[1];
   old ??= e.kind === 'spell' ? 'spellbook' : 'generic_item';
   return { src: `/assets/icons/${old}.png`, big: false };
+}
+
+// a throwable's icon name (shared/hotbar.ts: ours or a borrowed item id) -> our icon
+const THROWN: Record<string, string> = {
+  throw: 'throw', flask: 'flask', poison_vial: 'flask', mana_potion: 'flask', rock: 'rock', gem: 'rock', generic_item: 'rock', torch: 'torch', oil: 'oil', oil_flask: 'oil',
+};
+
+/** A throwable's icon: ours (icon_flask, icon_rock, ...) when drawn, else the borrowed item icon, else a weapon by its name. */
+export function throwIconFor(o: Pick<Throwable, 'name' | 'icon'>): { src: string; big: boolean } {
+  const ours = o.icon && THROWN[o.icon];
+  if (ours && have.has(`icon_${ours}`)) return { src: `/assets/ui/1x/icon_${ours}.png`, big: true };
+  return o.icon ? { src: `/assets/icons/${o.icon}.png`, big: false } : iconFor({ name: o.name, kind: 'weapon' } as HotbarEntry);
 }

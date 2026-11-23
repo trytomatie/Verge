@@ -11,9 +11,12 @@ type ToScreen = (x: number, y: number) => P;
 
 interface Fx { name: string; x: number; y: number; from?: P; to?: P; t0: number; dur: number; rot: number; scale: number; end?: () => void; spr: Sprite }
 // a pixel particle (world px, ms); drawn as a square of `px` sprite pixels, colour c fading to c2
-interface Part { x: number; y: number; vx: number; vy: number; ay: number; t0: number; life: number; c: number; c2: number; px: number }
-// a spell projectile drawn in code: a glowing pixel head and a sparkle trail, `bend` = sideways arc (squares)
-interface Bolt { from: P; to: P; t0: number; dur: number; c: number; c2: number; bend: number; last: number; end?: () => void }
+interface Part { x: number; y: number; vx: number; vy: number; ay: number; t0: number; life: number; c: number; c2: number; px: number; a: number }
+// a spell projectile drawn in code: a glowing pixel head and a sparkle trail, `bend` = sideways arc (squares),
+// `size` scales the head, `cycle` = colours it flickers through (Chromatic Orb)
+interface Bolt { from: P; to: P; t0: number; dur: number; c: number; c2: number; bend: number; last: number; size: number; cycle?: number[]; end?: () => void }
+// a straight (jag 0) or crackling pixel beam that grows out from `from`, flickers and fades; `w` = width in sprite px
+interface Beam { from: P; to: P; t0: number; dur: number; c: number; c2: number; w: number; jag: number; grow: number; seed: number }
 interface Float { wx: number; wy: number; t0: number; dur: number; txt: Text; follow?: () => P | null; spin?: { ms: number; final: string; sides: number } }
 interface Ping { x: number; y: number; t0: number; color: number; g: Graphics; label: Text | null }
 interface Bubble { t0: number; ms: number; c: Container; txt: Text; lines: string[]; shown: number; head: () => P | null }
@@ -27,6 +30,7 @@ export class Effects {
   private fx: Fx[] = [];
   private parts: Part[] = [];
   private bolts: Bolt[] = [];
+  private beams: Beam[] = [];
   private partG = new Graphics(); // opaque pixel squares: additive washed out on light maps
   private unit = 100;
   private floats: Float[] = [];
@@ -43,8 +47,9 @@ export class Effects {
 
   /* ---- spell particles (pixel squares drawn in code, additive so they glow under the bloom) ---- */
 
-  private spark(x: number, y: number, vx: number, vy: number, t0: number, life: number, c: number, c2: number, px = 1, ay = 0) {
-    this.parts.push({ x, y, vx, vy, ay, t0, life, c, c2, px });
+  /** One pixel particle (public for the spell recipes in spellfx.ts); `a` = its opacity (clouds). */
+  spark(x: number, y: number, vx: number, vy: number, t0: number, life: number, c: number, c2: number, px = 1, ay = 0, a = 1) {
+    this.parts.push({ x, y, vx, vy, ay, t0, life, c, c2, px, a });
     if (this.parts.length > 1500) this.parts.splice(0, this.parts.length - 1500);
   }
   /** Sparkles drawn in toward the caster's hands (the wind-up of a cast). */
@@ -94,18 +99,46 @@ export class Effects {
     this.burst(x, y, c, c2, start, unit, 0.4, 10);
   }
   /** A cone or line: sparks streaming from the caster toward a point. */
-  spray(from: P, to: P, c: number, c2: number, start: number, unit: number) {
+  spray(from: P, to: P, c: number, c2: number, start: number, unit: number, spread = 0.5, n = 40) {
     const dx = to.x - from.x, dy = to.y - from.y, d = Math.hypot(dx, dy) || 1;
-    for (let i = 0; i < 40; i++) {
-      const spread = (Math.random() - 0.5) * 0.5, ux = dx / d, uy = dy / d, life = 420 + Math.random() * 160;
-      const vx = (ux - uy * spread) * d / life, vy = (uy + ux * spread) * d / life;
+    for (let i = 0; i < n; i++) {
+      const s = (Math.random() - 0.5) * spread, ux = dx / d, uy = dy / d, life = 420 + Math.random() * 160, far = 0.6 + Math.random() * 0.4;
+      const vx = (ux - uy * s) * d * far / life, vy = (uy + ux * s) * d * far / life;
       this.spark(from.x, from.y, vx, vy, start + Math.random() * 200, life, c2, c, Math.random() < 0.3 ? 2 : 1);
     }
   }
   /** A spell projectile from -> to (`speed` squares a second); `end(at, time)` starts the impact. */
-  bolt(from: P, to: P, c: number, c2: number, start: number, unit: number, speed: number, bend = 0, end?: (p: P, t: number) => void) {
+  bolt(from: P, to: P, c: number, c2: number, start: number, unit: number, speed: number, bend = 0, end?: (p: P, t: number) => void, size = 1, cycle?: number[]) {
     const dur = Math.max(160, (Math.hypot(to.x - from.x, to.y - from.y) / unit / speed) * 1000);
-    this.bolts.push({ from, to, t0: start, dur, c, c2, bend, last: start, end: () => end?.(to, start + dur) });
+    this.bolts.push({ from, to, t0: start, dur, c, c2, bend, last: start, size, cycle, end: () => end?.(to, start + dur) });
+    if (this.bolts.length > 24) this.bolts.shift();
+  }
+  /** A pixel beam from -> to for `dur` ms: straight, or crackling like lightning (`jag` = squares of zigzag). */
+  beam(from: P, to: P, c: number, c2: number, start: number, dur: number, w = 2, jag = 0, grow = 90) {
+    this.beams.push({ from, to, t0: start, dur, c, c2, w, jag, grow, seed: 1 + Math.floor(Math.random() * 1e6) });
+    if (this.beams.length > 12) this.beams.shift();
+  }
+  /** Still sparks appearing one after another along `pts` (`step` ms apart): lines that draw themselves
+   *  (sigils, vines, chains), or a moving comet with a short `life`. */
+  trail(pts: P[], c: number, c2: number, start: number, step: number, life: number, px = 1, a = 1) {
+    pts.forEach((p, i) => this.spark(p.x, p.y, 0, 0, start + i * step, life, c, c2, px, 0, a));
+  }
+  /** A tiny pixel picture (rows of '#' = c, 'o' = c2) centred on x,y, moving at vx,vy (world px per ms). */
+  glyph(rows: string[], x: number, y: number, c: number, c2: number, start: number, unit: number, life: number, vx = 0, vy = 0, size = 1) {
+    const s = ((size + 1) * unit) / 40, w = Math.max(...rows.map(r => r.length));
+    rows.forEach((r, j) => [...r].forEach((ch, i) => {
+      if (ch !== '#' && ch !== 'o') return;
+      const col = ch === 'o' ? c2 : c;
+      this.spark(x + (i - (w - 1) / 2) * s, y + (j - (rows.length - 1) / 2) * s, vx, vy, start, life, col, col, size);
+    }));
+  }
+  /** Soft drifting puffs (fog, poison, smoke) over `r` squares: big see-through pixels, bigger for bigger clouds. */
+  cloud(x: number, y: number, c: number, c2: number, start: number, unit: number, r = 1, dur = 1400, n = 30) {
+    const big = Math.min(2, 0.6 + r * 0.4);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r * unit, life = dur * (0.6 + Math.random() * 0.4);
+      this.spark(x + Math.cos(a) * d * 0.5, y + Math.sin(a) * d * 0.35, (Math.cos(a) * d * 0.5) / life, (Math.sin(a) * d * 0.35 - unit * 0.1) / life, start + Math.random() * 250, life, c, c2, Math.round((4 + Math.random() * 4) * big), 0, 0.4);
+    }
   }
   private tickParts(now: number) {
     const u = this.unit, px = u / 40, g = this.partG;
@@ -117,24 +150,63 @@ export class Effects {
       if (t < 0) return true;
       const k = t / b.dur, dx = b.to.x - b.from.x, dy = b.to.y - b.from.y, d = Math.hypot(dx, dy) || 1, s = Math.sin(k * Math.PI) * b.bend * u;
       const x = b.from.x + dx * k - (dy / d) * s, y = b.from.y + dy * k + (dx / d) * s;
+      const c = b.cycle ? b.cycle[Math.floor(t / 70) % b.cycle.length] : b.c;
       for (let i = 0; i < Math.max(1, Math.round((now - b.last) / 12)); i++)
-        this.spark(x + (Math.random() - 0.5) * px * 3, y + (Math.random() - 0.5) * px * 3, (Math.random() - 0.5) * u * 0.0004, (Math.random() - 0.5) * u * 0.0004, now, 260 + Math.random() * 160, b.c, b.c2, Math.random() < 0.5 ? 2 : 1);
+        this.spark(x + (Math.random() - 0.5) * px * 3 * b.size, y + (Math.random() - 0.5) * px * 3 * b.size, (Math.random() - 0.5) * u * 0.0004, (Math.random() - 0.5) * u * 0.0004, now, 260 + Math.random() * 160, c, b.c2, Math.random() < 0.5 ? 2 : 1);
       b.last = now;
-      const snap = (v: number) => Math.round(v / px) * px;
-      g.rect(snap(x) - px * 3, snap(y) - px * 3, px * 6, px * 6).fill({ color: b.c, alpha: 0.6 });
-      g.rect(snap(x) - px * 2, snap(y) - px * 2, px * 4, px * 4).fill({ color: b.c2 });
-      g.rect(snap(x) - px, snap(y) - px, px * 2, px * 2).fill({ color: 0xffffff });
+      const snap = (v: number) => Math.round(v / px) * px, r = (n: number) => Math.max(1, Math.round(n * b.size)) * px;
+      g.rect(snap(x) - r(3), snap(y) - r(3), r(3) * 2, r(3) * 2).fill({ color: c, alpha: 0.6 });
+      g.rect(snap(x) - r(2), snap(y) - r(2), r(2) * 2, r(2) * 2).fill({ color: b.cycle ? c : b.c2 });
+      g.rect(snap(x) - r(1), snap(y) - r(1), r(1) * 2, r(1) * 2).fill({ color: 0xffffff });
       return true;
     });
+    this.beams = this.beams.filter(b => this.drawBeam(b, now, u, px, g));
     this.parts = this.parts.filter(p => {
       const t = now - p.t0;
       if (t >= p.life) return false;
       if (t < 0) return true;
       const k = t / p.life, x = p.x + p.vx * t, y = p.y + p.vy * t + 0.5 * p.ay * t * t;
       const s = (p.px + 1) * px, snap = (v: number) => Math.round(v / px) * px;
-      g.rect(snap(x) - s / 2, snap(y) - s / 2, s, s).fill({ color: k < 0.35 ? p.c : p.c2, alpha: k < 0.6 ? 1 : (1 - k) / 0.4 });
+      g.rect(snap(x) - s / 2, snap(y) - s / 2, s, s).fill({ color: k < 0.35 ? p.c : p.c2, alpha: p.a * (k < 0.6 ? 1 : (1 - k) / 0.4) });
       return true;
     });
+  }
+  /** One beam frame: a glow, a bright body and a white core along a straight or zigzag line. */
+  private drawBeam(b: Beam, now: number, u: number, px: number, g: Graphics) {
+    const t = now - b.t0;
+    if (t >= b.dur) return false;
+    if (t < 0) return true;
+    const k = Math.min(1, t / b.grow), fade = t > b.dur * 0.6 ? (b.dur - t) / (b.dur * 0.4) : 1;
+    const dx = (b.to.x - b.from.x) * k, dy = (b.to.y - b.from.y) * k, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d;
+    const pts: P[] = [b.from];
+    if (b.jag) {
+      // a new zigzag every 50 ms (seeded, so all passes of one frame agree)
+      let seed = (b.seed + Math.floor(t / 50) * 7919) % 2147483647;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const segs = Math.max(2, Math.round(d / (u * 0.35)));
+      for (let i = 1; i < segs; i++) {
+        const off = (rnd() - 0.5) * 2 * b.jag * u;
+        pts.push({ x: b.from.x + (dx * i) / segs + nx * off, y: b.from.y + (dy * i) / segs + ny * off });
+      }
+    }
+    pts.push({ x: b.from.x + dx, y: b.from.y + dy });
+    const flick = 0.7 + Math.random() * 0.3, snap = (v: number) => Math.round(v / px) * px;
+    const pass = (w: number, color: number, alpha: number) => {
+      const s = w * px, step = Math.max(1, Math.floor(w / 2)) * px; // overlapping squares, fewer for wide passes
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], z = pts[i], n = Math.max(1, Math.ceil(Math.hypot(z.x - a.x, z.y - a.y) / step));
+        for (let j = 0; j <= n; j++) g.rect(snap(a.x + ((z.x - a.x) * j) / n) - s / 2, snap(a.y + ((z.y - a.y) * j) / n) - s / 2, s, s).fill({ color, alpha });
+      }
+    };
+    pass(b.w + 2, b.c, 0.45 * fade * flick);
+    pass(b.w, b.c2, fade * flick);
+    if (b.w >= 2) pass(1, 0xffffff, fade);
+    // a few sparks shed along it
+    for (let i = 0; i < 2; i++) {
+      const f = Math.random(), p = pts[Math.min(pts.length - 1, Math.floor(f * (pts.length - 1)) + 1)];
+      this.spark(p.x + (Math.random() - 0.5) * px * 4, p.y + (Math.random() - 0.5) * px * 4, (Math.random() - 0.5) * u * 0.0005, (Math.random() - 0.5) * u * 0.0005, now, 220, b.c2, b.c, 1);
+    }
+    return true;
   }
 
   /** An effect sheet animation at a world point (unit = grid size, 1 effect px = unit / 40). */

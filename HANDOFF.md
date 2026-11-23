@@ -39,13 +39,16 @@ other PCs and runs the table).
   info card), `dm/DmView.tsx` (GM screen with pinnable cards; the compact action bar of the creature it acts for, following the turn), `player/bar.tsx` (the BG3 bar + `useAim`, shared by both screens), `player/PlayerView.tsx` (sheet
   drawer, talk panel, claim screen), `map/` (PixiJS renderer: `MapView` + stage/tokens/effects/sprites;
   contract in `map/api.ts`; `map/post.ts` = post-processing: bloom, colour grade, vignette, off with
-  localStorage `verge.fx=off`). Theme: `theme.css` = the pixel-art UI kit (`assets/ui/1x`, made in
+  localStorage `verge.fx=off`); spell looks: `map/spellfx.ts` = one table of ~140 hand-tuned looks
+  (recipe + colours: beam, rays, tether, cone, cloud, vines, sigil, ward, chains, glyphs like hearts/z's/notes...),
+  every other SPELLS key gets `derivedFx` from its data (type, shape, school; tested); drawn with the pixel-particle
+  primitives in `effects.ts` (spark, burst, beam, trail, glyph, cloud...); 'sheet' = the fire sprite sheet. Theme: `theme.css` = the pixel-art UI kit (`assets/ui/1x`, made in
   `art/ui`, see its README) shown with CSS `border-image` 9-slicing at 2x (`--s`), pixelated; font
   DotGothic16 by default, nine to pick from (`client/src/fonts.tsx`, localStorage `verge.font`,
   font-size-adjust evens sizes). Player screen: status plaque under the turn order
   (condition icons), the BG3-like bar: portrait + HP (opens the sheet), tabs Custom / Actions / Bonus /
   Free / Reactions (economy gems on theirs) over a fixed 3 x 10 grid of square slots with our 40 px pixel
-  icons at 1:1 (`client/src/icons.ts` maps hotbar names to icons, falling back to borrowed item icons);
+  icons at 1:1 (`client/src/icons.ts`: a spell uses `icon_<snake name>` when drawn, throwables `icon_throw/flask/rock/torch/oil`, else the OURS name list, falling back to borrowed item icons);
   the bar sets `--s: 2px`, so its frames, slots, tabs and buttons draw at 2x (56 px slots) and read clearly.
   Custom is drag & drop, saved in localStorage `verge.bar.<charId>` (`client/src/player/barLayout.ts`,
   tested); BG3-style tooltip (damage range from `player/dice.ts`, stat/damage symbols from elements.json);
@@ -127,7 +130,8 @@ same icon sheet prompt; the DM screen uses the kit but isn't redesigned to the m
   'targets=["Snikkle"]'` calls the MCP tools like a connected AI (`--list` for all tools).
 - `node tools/shot.ts --config <cfg> (--dm | --name Chris) --out x.png [--keys c] [--click sel]
   [--clip x,y,w,h --scale 3]` screenshots a view (read the PNG to check it).
-- `client/map-dev.html` (via `npm run dev`, `/map-dev.html`) is the map renderer's own harness.
+- `client/map-dev.html` (via `npm run dev`, `/map-dev.html`) is the map renderer's own harness; the spell dropdown + Cast
+  (or `window.castSpell(name)` from Playwright) plays any spell as the engine sends it.
 
 ## 5. Next steps
 
