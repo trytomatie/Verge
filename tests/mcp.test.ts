@@ -116,6 +116,24 @@ test('wait_for_events wakes on a player action, collapsing walks', async () => {
   assert.match(evs, /Chris: creative .*swing on the rope/);
 });
 
+test('wait_for_events shows attack and save results (who, what, hit or miss) and no second damage line', async () => {
+  const since = sinceOf(await call('look_at_table'));
+  const s = table.state as any;
+  const log = (kind: string, key: string, text: string, who?: string) => s.log.push({ n: ++s.logN, t: Date.now(), kind, key, text, params: {}, ...(who ? { who } : {}) });
+  const waiting = call('wait_for_events', { since, timeout_s: 5 });
+  setTimeout(() => {
+    log('roll', 'log.attack', 'Chill Touch -> Wen: 11 vs AC 14, miss', 'Zib');
+    log('roll', 'log.attack', 'Thorn Whip -> Wen: 24 vs AC 14, hit for 1 piercing', 'Zib');
+    log('act', 'log.takesPc', 'Wen takes 1 piercing damage (6/9 HP)');
+    hub.push('event', { event: { type: 'damage', token: 'tw', amount: 1 } });
+  }, 50);
+  const evs = await waiting;
+  assert.match(evs, /Zib: Chill Touch -> Wen: 11 vs AC 14, miss/);
+  assert.match(evs, /Zib: Thorn Whip -> Wen: .*hit for 1/);
+  assert.match(evs, /Wen takes 1 piercing damage/);
+  assert.doesNotMatch(evs, /^Wen takes 1$/m); // the bare damage event is left out
+});
+
 test('names resolve by id, name or unique prefix; ambiguity and unknowns explain', async () => {
   const toks = [{ id: 'k1', n: 'Kobold' }, { id: 'k2', n: 'Kobold 2' }, { id: 'w', n: 'Wen' }];
   const p = (q: string) => pick(toks, q, t => t.id, t => t.n, 'token');

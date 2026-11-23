@@ -97,6 +97,7 @@ const fmtLog = (e: LogEntry) => {
   const ai = e.ai ? ' (AI)' : '';
   if (e.kind === 'say') return `${e.who}${ai}: "${e.text}"`;
   if (e.kind === 'narr') return `narration${ai}: ${e.text}`;
+  if (e.kind === 'roll' && e.key && e.key !== 'log.roll') return `${e.who ? e.who + ': ' : ''}${e.text}${ai}${sec}`; // a rules result: "Ostric: Chill Touch -> Wen: 11 vs AC 14, miss"
   if (e.kind === 'roll') return `${e.who} rolled ${e.text}${sec}`;
   return `${e.who ? e.who + ' ' : ''}${e.text}${ai}${sec}`;
 };
@@ -310,7 +311,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     if (s.talk) L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open`);
     L.push(...questLines(s));
     if (s.notes) L.push(`DM notes: ${cut(s.notes, 600)}`);
-    const recent = s.log.slice(-8);
+    const recent = s.log.slice(s.combat ? -20 : -8); // a fight needs more of the story
     if (recent.length) L.push('Recent log:', ...recent.map(e => '  ' + fmtLog(e)));
     const react = metrics.get('react');
     const slow = [...metrics].filter(([k]) => k !== 'react').map(([k, m]) => [k, Math.round(m.ms / m.n)] as const).sort((a, b) => b[1] - a[1]).slice(0, 3);
@@ -346,10 +347,17 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
       got.push(...evs.filter(e => (a.include_own || !mine(e) || jobFinished(e)) && routes(st(), role, e, sessions.has('dispatch')))); // a helper's finished job counts even on the same connection
       // Rules results that only went to the log (not the AI's own; say/narr/roll come as events).
       // Heavy: workers get none, the dispatcher only system lines (DM requests).
-      logs = heavy && role === 'worker' ? [] : st().log.filter(e => e.n > l0 && !e.ai && (heavy && role === 'dispatch' ? e.kind === 'sys' : e.kind === 'act' || e.kind === 'sys'));
+      // Rules results logged as 'roll' (attack hits/misses, spell saves) count too: only plain dice rolls come as events.
+      logs = heavy && role === 'worker' ? [] : st().log.filter(e => e.n > l0 && !e.ai && (heavy && role === 'dispatch' ? e.kind === 'sys' : e.kind === 'act' || e.kind === 'sys' || (e.kind === 'roll' && e.key !== 'log.roll')));
       if (got.length || logs.length || Date.now() >= deadline) break;
     }
-    const lines = [...jobsFirst(), ...compact(st(), got), ...logs.map(fmtLog)];
+    // A damage/miss event whose log line already says it ("X takes 7 fire damage") would read as a second hit.
+    const logText = logs.map(e => e.text).join(' | ');
+    const evs = got.filter(e => {
+      const ev = e.kind === 'event' ? (e.event as GameEvent) : undefined;
+      return ev?.type !== 'damage' || !logText.includes(nameById(st(), ev.token));
+    });
+    const lines = [...jobsFirst(), ...compact(st(), evs), ...logs.map(fmtLog)];
     if (lines.length) eventsAt = Date.now();
     const warn = sightNote(got.some(e => (e.action as { type?: string } | undefined)?.type === 'startCombat')); // a fight the DM started
     if (warn) lines.push(warn);
