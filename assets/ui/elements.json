@@ -3321,6 +3321,54 @@
    "w": 40,
    "h": 39
   },
+  "icon_item_instrument_of_scribing": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_lock_of_trickery": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_mystery_key": {
+   "w": 33,
+   "h": 40
+  },
+  "icon_item_orb_of_direction": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_orb_of_time": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_perfume_of_bewitching": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_pipe_of_smoke_monsters": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_pole_of_angling": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_pole_of_collapsing": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_pot_of_awakening": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_rope_of_mending": {
+   "w": 40,
+   "h": 34
+  },
+  "icon_item_ruby_of_the_war_mage": {
+   "w": 34,
+   "h": 40
+  },
   "icon_item_trident_of_fish_command": {
    "w": 37,
    "h": 40
