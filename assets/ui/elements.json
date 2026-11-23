@@ -2985,6 +2985,54 @@
    "w": 39,
    "h": 39
   },
+  "icon_item_efficient_quiver": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_efreeti_bottle": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_elemental_gem": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_eversmoking_bottle": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_feather_token": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_figurine_bronze_griffon": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_figurine_ebony_fly": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_figurine_golden_lions": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_figurine_ivory_goats": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_figurine_marble_elephant": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_figurine_obsidian_steed": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_figurine_onyx_dog": {
+   "w": 34,
+   "h": 40
+  },
   "icon_item_trident_of_fish_command": {
    "w": 37,
    "h": 40
