@@ -75,7 +75,9 @@ other PCs and runs the table).
   (`ClassFeature.granted`, read by `featuresOf`; picks via common.ts `featPicks`).
 - **Character creation and level-up** (`shared/create.ts` rules + checks shared by client and server;
   `server/rules/create.ts` actions `rollAbilities`, `createCharacter {input, override?}`, `grantLevel {char, n?}`,
-  `levelUp {char, input, override?}`; screens `client/src/create/`; tooltips for every pick in `create/tips.tsx` on the shared `client/src/pixeltip.tsx` (`PixelTip`/`TipBox`/`usePixelTip`: the bar's `.tip` look, portal into body, kept on screen, `on(render, past)` keeps it clear of an element: the race/class/background lists' tips go past `.cc-detail` over the live sheet; also used by `ItemTip`); data `shared/races.ts`, `shared/backgrounds.ts`,
+  `levelUp {char, input, override?}`, DM `grantSpell {char, spell, per?}` / `ungrantSpell {char, spell}` (`Sheet.granted`;
+  the DM's picker `client/src/dm/GrantSpell.tsx`, opened by `openGrantSpell(char)` from the token menu and the card, which
+  lists granted spells with a remove button); screens `client/src/create/`; tooltips for every pick in `create/tips.tsx` on the shared `client/src/pixeltip.tsx` (`PixelTip`/`TipBox`/`usePixelTip`: the bar's `.tip` look, portal into body, kept on screen, `on(render, past)` keeps it clear of an element: the race/class/background lists' tips go past `.cc-detail` over the live sheet; also used by `ItemTip`); data `shared/races.ts`, `shared/backgrounds.ts`,
   texts `shared/i18n/create.{en,de}.ts`). Everything is read from the class data: features gained (with `when`,
   so a pick can unlock more), `choices` (`Choice.grants` for skills/expertise; key `sp` = spells, the wizard's
   own-list picks replace the spell step's), spell plans from `Spellcasting` (schools, fixed cantrips,

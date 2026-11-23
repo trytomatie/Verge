@@ -117,7 +117,8 @@ export function statsOf(c: Character): Stats {
   const sub = def?.subclasses.find(x => x.id === sh.subclass);
   const sc = def?.spellcasting || sub?.spellcasting;
   const own = sh.spellcasting; // a creature's own (stat block) spellcasting wins
-  const castAb = own?.ability || sc?.ability || def?.dcAbility;
+  // granted spells (grant_spell) on a sheet without a casting ability use its best of INT/WIS/CHA
+  const castAb = own?.ability || sc?.ability || def?.dcAbility || (sh.granted?.length ? (['int', 'wis', 'cha'] as const).reduce((a, b) => (sh.abilities[b] > sh.abilities[a] ? b : a)) : undefined);
   const castMod = castAb ? mod(sh.abilities[castAb]) : 0;
   const slotsMax = sh.slots || (sc ? slotsFor(sc.kind, level) : []);
   return {
@@ -132,13 +133,15 @@ export function innateOf(sh: Sheet, key: string): number | undefined {
   const own = classInnate(sh).find(g => g.spells.includes(key)); // the class's (ClassDef.innate) win: Mystic Arcanum is also in `spells`
   if (own) return own.per;
   if (sh.spells.some(x => spellKey(x) === key)) return;
+  const given = sh.granted?.find(g => g.key === key && g.per !== undefined); // the DM's grant_spell
+  if (given) return given.per;
   const feat = featSpells(sh).find(f => f.key === key); // Magic Initiate, Fey Touched...: at will or once per long rest
   if (feat) return feat.per;
   return sh.spellcasting?.innate?.find(g => g.spells.some(x => spellKey(x) === key))?.per;
 }
 const classInnate = (sh: Sheet) => (sh.classId && CLASSES[sh.classId]?.innate?.(sh)) || [];
 /** Every innate spell key of a creature. */
-export const innateSpells = (sh: Sheet) => [...(sh.spellcasting?.innate || []).flatMap(g => g.spells.map(spellKey)), ...classInnate(sh).flatMap(g => g.spells), ...featSpells(sh).map(f => f.key)];
+export const innateSpells = (sh: Sheet) => [...(sh.spellcasting?.innate || []).flatMap(g => g.spells.map(spellKey)), ...classInnate(sh).flatMap(g => g.spells), ...featSpells(sh).map(f => f.key), ...(sh.granted || []).filter(g => g.per !== undefined).map(g => g.key)];
 /** The resource that counts an innate spell's uses today. */
 export const dayKey = (key: string) => `day:${key}`;
 

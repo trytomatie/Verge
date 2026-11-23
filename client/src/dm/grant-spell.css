@@ -1,0 +1,15 @@
+/* The DM's "Grant spell…" picker (GrantSpell.tsx): 56 px square slots in a scrolling grid, the choice below. */
+.gsp-back { z-index: 45; }
+.gsp { width: min(780px, 94vw); height: min(640px, 88vh); gap: 6px; animation: ce-in .16s ease-out; }
+.gsp-grid { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, 56px); grid-auto-rows: 56px; gap: 6px; align-content: start; justify-content: center; padding: 6px 2px; }
+.gsp-grid .islot { width: 56px; height: 56px; }
+.gsp-grid .islot .n { bottom: -4px; right: -2px; }
+/* already granted: a violet glow (the "locked" look of character creation's spell slots) */
+.gsp-grid .islot.gsp-has:not(.on) { filter: drop-shadow(0 0 3px rgba(154, 74, 224, .8)); }
+.gsp-foot { flex: none; gap: 6px; border-top: var(--s) solid rgba(155, 122, 60, .5); padding-top: 6px; }
+.gsp-ico { width: 40px; height: 40px; image-rendering: pixelated; }
+.gsp-note { font-size: 13px; min-height: 1.2em; }
+/* the character card's granted spells: the spell row with how it is cast and a remove button */
+.sh-granted .sh-row { cursor: default; }
+.sh-granted .sh-row .h { color: var(--ink-dim); font-size: 12px; white-space: nowrap; }
+.sh-granted .sh-row .icon-btn { margin-left: 4px; }

@@ -144,6 +144,10 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Characters:** Party tab: "New character" opens the character builder ("DM: skip the checks" makes anything);
   "Lv +1" (or the token menu's "Grant a level") lets a PC level up, "Level up" opens the screen for a PC
   you run. Settings: "Players may create characters".
+- **Grant spell…** (token menu or a PC's card): any spell of levels 0-6 as a grid of icons (search, filter
+  by level and class, tooltip on hover); pick "With spell slots" (learned for good: always prepared, kept
+  on level-ups) or "Innate" (1-3 per long rest or at will), then Grant (or double-click the spell). The card
+  lists the granted spells under "Granted spells"; ✕ takes one away.
 - **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Auto turn" runs a
   monster's turn) and **DM queue** (gambits to rule on: allow, optionally with a check
   and DC, or no).

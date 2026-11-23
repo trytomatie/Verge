@@ -49,6 +49,7 @@ export interface Sheet {
   skills: Record<string, number>; // total bonus by skill key ("sleight_of_hand": 7)
   attacks: Attack[];
   spells: string[]; // spell names; rules look them up
+  granted?: { key: string; per?: number }[]; // spells the DM granted (MCP grant_spell): per unset = cast with slots (also in `spells`, always prepared, kept on level-ups); per = innate, uses per long rest (0 = at will)
   slots?: number[]; // max spell slots per level, index 0 = level 1
   spellcasting?: CreatureCasting; // creatures (Creature Editor): DC, attack and innate spells; slot spells stay in spells/slots
   features: string[];

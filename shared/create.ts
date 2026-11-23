@@ -655,7 +655,7 @@ export function applyLevel(sh: Sheet, inp: LevelInput, hpGain: number) {
   let keys = [...oldKeys, ...asList(inp.cantrips), ...asList(inp.spells), ...featureSpells(o.features, picks), ...innate(race, rsub, o.level, o.level)];
   if (plan && !o.before) keys.push(...plan.fixedCantrips); // spellcasting new at this level (Eldritch Knight, Arcane Trickster)
   if (plan?.prepared && !plan.book && inp.prepared) {
-    const keep = new Set([...innate(race, rsub, 1, o.level), ...featureSpells([...o.def.features, ...(o.sub?.features || [])], picks)]);
+    const keep = new Set([...innate(race, rsub, 1, o.level), ...featureSpells([...o.def.features, ...(o.sub?.features || [])], picks), ...(sh.granted || []).map(g => g.key)]);
     keys = [...keys.filter(k => ALL_SPELLS[k]?.lvl === 0 || keep.has(k) || !ALL_SPELLS[k]), ...asList(inp.prepared)];
   }
   if (plan?.book && inp.prepared) sh.prepared = asList(inp.prepared).map(spellName);

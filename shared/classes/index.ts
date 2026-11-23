@@ -40,7 +40,8 @@ export const subclassOf = (sh: Sheet): SubclassDef | undefined => (sh.classId ? 
 export function alwaysPrepared(sh: Sheet): string[] {
   const sub = subclassOf(sh);
   const by = [...Object.entries(sub?.spells || {}), ...Object.entries(sub?.pickSpells?.(sh) || {})];
-  return by.filter(([l]) => (sh.level || 1) >= Number(l)).flatMap(([, list]) => list);
+  const granted = (sh.granted || []).filter(g => g.per === undefined).map(g => g.key); // the DM's grant_spell
+  return [...by.filter(([l]) => (sh.level || 1) >= Number(l)).flatMap(([, list]) => list), ...granted];
 }
 
 /** Max HP at a level: the full hit die at level 1, then the fixed average (die / 2 + 1), CON each level, at least 1 a level,
