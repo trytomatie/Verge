@@ -109,7 +109,7 @@ export const TOOL_COLS = 12;
 export const TOOL_SLOTS = TOOL_COLS * 3;
 export const TOOL_PAGES = 5;
 const ROW1 = ['reveal', 'hide', 'size', 'revealAll', 'fogAll', 'wall', 'erase', 'prep', 'hidden', 'startFight', 'nextTurn', 'endFight'];
-const ROW2 = ['restore', 'shortRest', 'longRest'];
+const ROW2 = ['restore', 'shortRest', 'longRest', 'light', 'lightLevel', 'vision'];
 const SOUNDS = SFX.map(s => `sfx:${s}`);
 /** The music page (client/src/audio/ui.tsx musicTool): moods, stop, ambience layers, stop, the mixer. */
 export const MUSIC = [...MUSIC_MOODS.map(m => `music:${m}`), 'music:stop', ...AMBIENCES.map(m => `amb:${m}`), 'amb:stop', 'music:mixer'];

@@ -9,8 +9,9 @@ import { type Brush, NPC_DRAG } from '../map/api.ts';
 import { uiHave } from '../player/bar.tsx';
 import { addTool, clearTool, DM_TOOLS, loadToolPage, loadTools, saveToolPage, saveTools, setTool, isSoundPage, isMusicPage, TOOL_PAGES, type ToolPages } from '../player/barLayout.ts';
 import { Portrait, send } from '../ui.tsx';
-import { MusicPanel, musicTool } from '../audio/ui.tsx';
 import { toolIcon, type DrawState, type ToolId } from '../draw/tool.ts';
+import { MusicPanel, musicTool } from '../audio/ui.tsx';
+import { lightTool, usePreview } from '../map/vision.ts';
 
 /** Party (the action bar) or DM tools: the tab pair that sits on top of the dock. */
 export function DockTabs({ mode, setMode }: { mode: 'party' | 'tools'; setMode: (m: 'party' | 'tools') => void }) {
@@ -64,6 +65,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
   const [drawer, setDrawer] = useState(false);
   const [mixer, setMixer] = useState(false); // the music mixer panel (music:mixer slot)
   const sc = state.scenes[state.activeScene];
+  const preview = usePreview(); // the PC whose vision the DM previews (map/vision.ts)
 
   const brushTool = (mode: Exclude<Brush['mode'], 'spawn'>, icon: string): Def => ({
     icon, label: t(`dm.tool.${mode}`), on: brush?.mode === mode,
@@ -90,6 +92,9 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       case 'hide': return brushTool('hide', 'icon_dm_fog_hide');
       case 'wall': return brushTool('wall', 'icon_dm_wall');
       case 'erase': return brushTool('erase', 'icon_dm_wall_erase');
+      case 'light':
+      case 'lightLevel':
+      case 'vision': return lightTool(id, state, preview, brushTool('light', 'icon_dm_light'), send);
       case 'size': return {
         icon: 'icon_dm_brush', label: `${size}×${size}`, badge: `${size}`, tip: t('dm.tool.sizeTip', { size }),
         run: () => {

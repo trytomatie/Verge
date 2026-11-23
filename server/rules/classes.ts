@@ -48,6 +48,7 @@ export interface AttackInfo {
   bonus: string; // extra to-hit terms, e.g. '+1d4'
   critOn: number; // lowest natural d20 that crits (20; Improved Critical 19)
   critHit?: boolean; // every hit is a crit (Assassinate against a surprised creature)
+  opportunity?: boolean; // an opportunity attack (server/rules/opportunity.ts): Eagle totem, Sentinel...
 }
 
 /** An attack that hit: add damage (Sneak Attack, Rage, Divine Smite) before it is rolled. */

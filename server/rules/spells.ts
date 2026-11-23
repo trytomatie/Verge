@@ -10,6 +10,7 @@ import { SPELLS, rangeOf, spellCount, spellDice, statsOf, title, type SpellDef }
 import { used } from '../../shared/hotbar.ts';
 import { answerFeature, hooks as classHooks, type CastingInfo } from './classes.ts';
 import { msg } from '../../shared/i18n/index.ts';
+import { answerOpportunity } from './opportunity.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import {
   addCond, applyHit, attackRoll, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, inArea, isOut, name, rollEv,
@@ -126,7 +127,7 @@ export function spellTurnEnd(ctx: Ctx, c: Character) {
     }
   }
   // a reaction nobody answered in time is declined
-  for (const x of Object.values(s.characters)) if (x.ask) answer(ctx, x, false);
+  for (const x of Object.values(s.characters)) if (x.ask) answer(ctx, x, false, true);
 }
 
 /** A fight ended: spells of a minute or less are over, the longer ones keep their conditions. */
@@ -227,9 +228,10 @@ function castReaction(ctx: Ctx, c: Character, key: string, targets: Token[]) {
 const acNow = (c: Character) => c.sheet.ac + (has(c, 'shield') ? 5 : 0); // only for the log line
 
 /** A player's answer to a reaction offer (also used to decline what nobody answered). */
-function answer(ctx: Ctx, c: Character, yes: boolean) {
+function answer(ctx: Ctx, c: Character, yes: boolean, expired = false) {
   const ask = c.ask as ReactionAsk;
   c.ask = undefined;
+  if (ask.oa) return answerOpportunity(ctx, c, ask.oa, yes, expired); // the walk goes on after it
   if (ask.feature) return void (yes && answerFeature(ctx, c, ask.feature, ask.by)); // a class reaction
   const yesOk = yes && canReact(ctx, c, ask.spell);
   if (ask.spell === 'shield') {

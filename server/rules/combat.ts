@@ -10,12 +10,15 @@ import { msg } from '../../shared/i18n/index.ts';
 import { MODULES, hooks, type UseOpts } from './classes.ts';
 import { charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import { pathFeet, reachable, segmentClear } from '../../shared/collision.ts';
+import { boxesSee } from '../../shared/vision.ts';
+import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 import {
   addCond, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, heal, hostile, inArea, initRoll, isFightCond, isOut,
   name, natOf, rollEv, saveRoll, setDead, settle, signed, skillMsg, stamp, walk, applyHit, type Hit,
 } from './core.ts';
 
 type Refusal = string;
+const kindOf = (action: string) => action.slice(0, action.indexOf(':'));
 export const isRefusal = (x: unknown): x is Refusal => typeof x === 'string';
 
 /* ----------------------------------------------------------------- turns */
@@ -90,7 +93,7 @@ export const nameOfTok = (ctx: Ctx, t: Token) => charOfToken(ctx.state, t.id)?.s
  *  path) until it is in range, within the movement you have left (in a fight; out of one, up to twice your
  *  speed). Refuses if that's not enough;
  *  the table rolls the walk back with the refusal. */
-function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number): Result {
+function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number, then?: WalkOpts['then']): Result {
   const s = ctx.state;
   if (gap(s, me, t) <= rangeFt) return;
   const fp = ftPer(s);
@@ -109,8 +112,7 @@ function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number):
   if (gap(s, p, t) <= rangeFt && segmentClear(scene(s), me, p, me.size)) {
     const { x, y } = p;
     if (eco) eco.moved += Math.hypot(x - me.x, y - me.y) * fp;
-    walk(ctx, me, x, y, false);
-    return;
+    return provokingWalk(ctx, me, [[me.x, me.y], [x, y]], { free: true, then }); // opportunity attacks on the way
   }
   // a wall in the way (or the grid's diagonals reach further): the shortest square path into range
   const to = reachable(scene(s), me, me.size, budget)
@@ -122,11 +124,11 @@ function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number):
   const feet = pathFeet(path, fp);
   if (feet > budget + 0.01) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: Math.floor(budget) });
   if (eco) eco.moved += feet;
-  walk(ctx, me, to.x, to.y, false, path);
+  return provokingWalk(ctx, me, path, { then });
 }
 
 /** A weapon attack (players' bar and monsters alike): reach, range, long range, then the roll. */
-export function weaponAttack(ctx: Ctx, c: Character, me: Token, w: Attack, t: Token): Result {
+export function weaponAttack(ctx: Ctx, c: Character, me: Token, w: Attack, t: Token, opportunity = false): Result {
   const tc = charOfToken(ctx.state, t.id);
   if (!tc) return refuse('err.notCreature');
   if (t.id === me.id) return refuse('err.attackSelf');
@@ -140,8 +142,9 @@ export function weaponAttack(ctx: Ctx, c: Character, me: Token, w: Attack, t: To
     melee = false;
     longRange = dist > wi.range[0];
   }
+  if (!boxesSee(scene(ctx.state), me, t)) return refuse('err.noSight', { name: name(tc) });
   const { expr, type } = splitDmg(w.damage);
-  const hit = attackRoll(ctx, c, me, tc, t, { name: w.name, bonus: w.bonus, dmg: expr, type, melee, finesse: wi.finesse, longRange });
+  const hit = attackRoll(ctx, c, me, tc, t, { name: w.name, bonus: w.bonus, dmg: expr, type, melee, finesse: wi.finesse, longRange, ...(opportunity ? { opportunity } : {}) });
   settle(ctx, `${name(c)}: ${w.name} -> ${name(tc)}`, [hit]);
   return { data: { target: name(tc), hit: !hit.miss, crit: !!hit.crit, damage: hit.damage } };
 }
@@ -405,9 +408,14 @@ export const combatHandlers: Record<string, Handler> = {
     const rangeFt = thrown ? thrown.longFt : entry.rangeFt;
     // out of range: walk into range first (one target; area spells aim at a square instead)
     if (entry.target === 'token' && tl.length === 1 && rangeFt && tl[0].id !== me.id) {
-      const moved = approach(ctx, c, me, tl[0], rangeFt);
+      const moved = approach(ctx, c, me, tl[0], rangeFt, { type: 'use', args: a, actor: ctx.actor });
       if (isRefusal(moved)) return moved;
+      if (interrupted(moved)) return moved; // an opportunity attack: waits for a player, or dropped the walker
     }
+    // attacks and spells at a creature need line of sight to it (shared/vision.ts)
+    const aimed = kindOf(a.action) === 'w' || kindOf(a.action) === 'spell' || !!thrown;
+    const unseen = aimed && entry.target === 'token' ? tl.find(x => x.id !== me.id && !boxesSee(scene(s), me, x)) : undefined;
+    if (unseen) return refuse('err.noSight', { name: nameOfTok(ctx, unseen) });
     const [kind, id] = [a.action.slice(0, a.action.indexOf(':')), a.action.slice(a.action.indexOf(':') + 1)];
     let r: Result;
     if (kind === 'w') {

@@ -36,7 +36,7 @@ export interface MapViewProps {
 }
 
 /** spawn: a one-square brush that places library NPC `npc` where it's clicked. */
-export type Brush = { mode: 'reveal' | 'hide' | 'wall' | 'erase' | 'spawn'; size: number; npc?: Id };
+export type Brush = { mode: 'reveal' | 'hide' | 'wall' | 'erase' | 'spawn' | 'light'; size: number; npc?: Id };
 export const NPC_DRAG = 'application/x-verge-npc';
 
 /** A drawing tool and its options (client/src/draw). sizeFt 0 = a template sized by the drag. */

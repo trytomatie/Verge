@@ -99,7 +99,26 @@ other PCs and runs the table).
   armor/heavy STR only warn (speed -10 applies), Unarmored Defense isn't recomputed when armor goes on.
 - **Collision** (`shared/collision.ts`): `Scene.walls` = blocked squares "x,y"; moves take the straight
   line if clear, else an A* path (8-way, no corner cutting); approach and monster turns path around
-  walls; the human DM may drag anywhere; MCP `set_walls`. No line of sight yet.
+  walls; the human DM may drag anywhere; MCP `set_walls`.
+- **Opportunity attacks** (`server/rules/opportunity.ts`): `provokingWalk` walks a token and splits the
+  path where the creature whose turn it is leaves a hostile's reach (not Disengaged; pushes/teleports don't
+  go through it). Used by `move` (click and WASD; free positions count by the square they're on), `approach`
+  and monster turns. Monsters/AI-run PCs swing at once (tactics "no opportunity attacks" hold them back); an
+  online player's PC gets `Character.ask` with `oa` (the rest of the path, `then` = the paused
+  `use`/`monsterTurn` to run again); `react` (spells.ts `answer`) hands it to `answerOpportunity`; the turn's
+  end declines. The attack goes through `weaponAttack(..., opportunity)`, class hooks see `x.opportunity`.
+- **Line of sight, light, vision** (`shared/vision.ts`, rules in its header): supercover LOS between square
+  centres (a sealed diagonal corner blocks), `coverOf` (+2/+5 AC, used in `attackRoll`), `Scene.light`
+  (bright/dim/dark), `Scene.lights` (DM, action `light` in `server/light.ts`, MCP `set_light`), carried
+  light (inventory torch/lantern, condition `light`), darkvision (senses, features, race). Attacks and
+  token-targeted spells refuse `err.noSight`; unseen target = disadvantage, unseen attacker = advantage;
+  monsters target whom they see (all foes when they see none) and only plan shots with LOS. `visionFor`
+  (memoised) -> `view.ts`: players get only NPC tokens their PCs see and `Scene.vis` (digits per square),
+  events per player; out of combat, moves on a scene with walls or darkness send full states (vision
+  changes). Client `map/vision.ts`: dark overlay (8 px per square, smooth upscale, ordered-dither alpha
+  steps), greyscale map under darkvision-only squares, explored memory in localStorage
+  `verge.explored.<scene>|<who>`, placed-light markers and the "preview as" store for the DM (ToolsBar
+  slots `light`, `lightLevel`, `vision`).
 - **Scenes as content** (`server/scenes.ts`, `shared/scenes.ts`, `client/src/dm/SceneEditor.tsx`): DM-only
   `POST /api/maps?name=` (raw body, 25 MB, type by magic bytes, random sanitized name) stores pictures in
   `saves/<campaign>/maps/`; `/c/*` serves the seed folder first, then the save folder. Actions `sceneAdd`
@@ -207,8 +226,8 @@ other PCs and runs the table).
 | DM screen, player screen | e2e: join, claim, WASD, sheet, NPC card, start fight; screenshots checked |
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |
 
-Known gaps: no opportunity attacks (Shield and Hellish Rebuke are the only reactions); monsters have no
-multiattack/spells; walls block no sight; spell shortcuts (ongoing damage at turn start of Moonbeam/Cloud of
+Known gaps: monsters have no multiattack/spells; a carried torch is always lit (no light toggle) and the
+light/vision icons aren't drawn yet (text labels); spell shortcuts (ongoing damage at turn start of Moonbeam/Cloud of
 Daggers, Entangle/Web escape as an end-of-turn save, Chromatic Orb always fire, prepared/known limits) are
 marked `shortcut:` or noted in the data;
 neutral NPCs on the map join initiative (DM can remove them, e.g. from the token right-click menu); the walk animation loop runs every frame;

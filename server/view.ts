@@ -7,29 +7,40 @@ import type { Who } from './auth.ts';
 import { playerDrawings } from './drawings.ts';
 import { playerHandouts } from './handouts.ts';
 import { journalFor } from './journal.ts';
+import { boxSeen, visionFor, visionMatters, visToString } from '../shared/vision.ts';
 
 const fogged = (s: GameState, x: number, y: number) => {
   const fog = s.scenes[s.activeScene]?.fog;
   return !!fog && !fog.revealed.includes(`${x},${y}`);
 };
 
-/** Can players see this token? Not hidden, and PCs always, NPCs only outside the fog. */
-export function tokenVisible(s: GameState, tokenId: Id) {
+/** What this player's PCs on the scene see together (shared/vision.ts), or null: no limit (the DM, no PC
+ *  on the map, or a scene without walls in bright light). */
+export function visionOf(s: GameState, who?: Who) {
+  if (!who || who.role !== 'player' || !visionMatters(s.scenes[s.activeScene])) return null;
+  return visionFor(s, Object.values(s.characters).filter(c => c.player === who.id).map(c => c.id));
+}
+
+/** Can players see this token? Not hidden, and PCs always, NPCs only outside the fog and (given the player)
+ *  inside what their PCs see. */
+export function tokenVisible(s: GameState, tokenId: Id, who?: Who, vis = visionOf(s, who)) {
   if (s.settings.prep) return false; // behind the curtain
-  const t = s.scenes[s.activeScene]?.tokens[tokenId];
+  const sc = s.scenes[s.activeScene], t = sc?.tokens[tokenId];
   if (!t || t.hidden) return false;
-  return (t.charId && s.characters[t.charId]?.kind === 'pc') || !fogged(s, t.x, t.y);
+  if (t.charId && s.characters[t.charId]?.kind === 'pc') return true;
+  return !fogged(s, t.x, t.y) && (!vis || boxSeen(vis, sc, t));
 }
 
 /** The event as a player may see it, or null: secret rolls and anything done by or to an unseen token
  *  are dropped; an unseen NPC's speech keeps its words but loses its token (no bubble gives it away). */
-export function eventFor(s: GameState, e: GameEvent): GameEvent | null {
+export function eventFor(s: GameState, e: GameEvent, who?: Who): GameEvent | null {
   if ('secret' in e && e.secret) return null;
   // table rule: no damage numbers for players (the hit still shows)
   if (e.type === 'damage' && s.settings.showDamage === false && !e.heal) e = { ...e, amount: 0, noNum: true };
-  if (e.type === 'say') return e.token && !tokenVisible(s, e.token) ? { ...e, token: undefined } : e;
+  const vis = visionOf(s, who);
+  if (e.type === 'say') return e.token && !tokenVisible(s, e.token, who, vis) ? { ...e, token: undefined } : e;
   const ids = [(e as { token?: Id }).token, (e as { from?: Id }).from, (e as { to?: Id }).to, (e as { target?: Id }).target];
-  return ids.every(id => !id || tokenVisible(s, id)) ? e : null;
+  return ids.every(id => !id || tokenVisible(s, id, who, vis)) ? e : null;
 }
 
 /** NPC HP for players (table rule enemyHp): a percentage, a coarse bar (quarters) or nothing (max 0). */
@@ -75,7 +86,8 @@ export function viewFor(s: GameState, who: Who): GameState {
     return j === s.journal ? s : { ...s, journal: j };
   }
   const sc = s.scenes[s.activeScene];
-  const tokens = Object.fromEntries(Object.entries(sc?.tokens || {}).filter(([id]) => tokenVisible(s, id)));
+  const vis = visionOf(s, who);
+  const tokens = Object.fromEntries(Object.entries(sc?.tokens || {}).filter(([id]) => tokenVisible(s, id, who, vis)));
   const visibleChars = new Set(Object.values(tokens).map(t => t.charId).filter(Boolean) as Id[]);
   const characters = Object.fromEntries(
     Object.values(s.characters)
@@ -85,7 +97,7 @@ export function viewFor(s: GameState, who: Who): GameState {
   return {
     ...s,
     // while the DM prepares, players get no map at all (the client shows a curtain)
-    scenes: sc && !s.settings.prep ? { [sc.id]: { ...sc, tokens, notes: undefined, drawings: playerDrawings(sc) } } : {},
+    scenes: sc && !s.settings.prep ? { [sc.id]: { ...sc, tokens, notes: undefined, drawings: playerDrawings(sc), vis: vis ? visToString(vis) : undefined } } : {},
     characters,
     players: Object.fromEntries(Object.entries(s.players).filter(([, p]) => !p.lobby)), // not the ones waiting in the lobby
     library: {},

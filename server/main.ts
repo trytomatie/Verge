@@ -19,6 +19,7 @@ import { campaignDir, load, makeSaver, ROOT } from './store.ts';
 import { createTable } from './table.ts';
 import { startTunnel } from './tunnel.ts';
 import { eventFor, tokenVisible, viewFor } from './view.ts';
+import { visionMatters } from '../shared/vision.ts';
 
 const argv = process.argv.slice(2);
 const arg = (f: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : undefined);
@@ -71,7 +72,7 @@ const table = createTable(load(cfg.campaign, savesDir), {
   onChange(s, action) {
     // Out of combat a move changes only that token: send its position, not every client's whole state
     // (WASD walking sends several moves a second).
-    if (action?.type === 'move' && !s.combat) {
+    if (action?.type === 'move' && !s.combat && !visionMatters(s.scenes[s.activeScene])) {
       saver.save(s);
       const tok = s.scenes[s.activeScene]?.tokens[String(action.token)];
       if (tok)
@@ -83,10 +84,9 @@ const table = createTable(load(cfg.campaign, savesDir), {
     broadcastState();
   },
   onEvent(e) {
-    const pe = eventFor(table.state, e);
     for (const [ws, who] of clients) {
       if (!seated(who)) continue;
-      const out = who.role === 'dm' ? e : pe;
+      const out = who.role === 'dm' ? e : eventFor(table.state, e, who); // per player: what their PCs see
       if (out) send(ws, { t: 'ev', e: out });
     }
     hub.push('event', { event: e });

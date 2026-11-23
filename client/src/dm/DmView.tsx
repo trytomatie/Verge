@@ -84,7 +84,8 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
       if (brush.npc) send({ type: 'placeToken', libraryId: brush.npc, x, y, hidden: spawnHidden || undefined });
       return setBrush(null);
     }
-    if (brush.mode === 'reveal' || brush.mode === 'hide') send({ type: 'fog', [brush.mode]: squares });
+    if (brush.mode === 'light') send({ type: 'light', toggle: squares }); // place / remove lights (server/light.ts)
+    else if (brush.mode === 'reveal' || brush.mode === 'hide') send({ type: 'fog', [brush.mode]: squares });
     else send({ type: 'walls', [brush.mode === 'wall' ? 'add' : 'remove']: squares });
   };
   const open = (c: CardRef) => {

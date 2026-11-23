@@ -12,9 +12,10 @@ import { castFx, spellFxOf, type SpellFx } from './spellfx.ts';
 import { spriteKit } from './sprites.ts';
 import { isDown, TokenView, VEC, type Grid } from './tokens.ts';
 import { addPostFx } from './post.ts';
+import { DrawLayer } from './drawings.ts';
+import { onPreview, previewAs, VisionLayer, visionToDraw } from './vision.ts';
 import { emoteGrid, isEmote, PALETTE as EMOTE_PALETTE } from '../audio/emotes.ts';
 import { blipLetter, tokenVoice } from '../audio/voice.ts';
-import { DrawLayer } from './drawings.ts';
 
 type Drag =
   | { kind: 'maybe'; target: Id | null; sx: number; sy: number }
@@ -41,6 +42,7 @@ export class MapStage {
   private gridG = new Graphics();
   private groundG = new Graphics(); // movement range
   private fogG = new Graphics(); // fog of war (players: opaque; the DM: see-through) and, for the DM, walls
+  private vision = new VisionLayer(); // darkness, line of sight, explored memory (vision.ts)
   private fogSig = '';
   private aimG = new Graphics();
   private tokenLayer = new Container({ sortableChildren: true });
@@ -120,7 +122,8 @@ export class MapStage {
     app.canvas.style.display = 'block';
     app.canvas.style.touchAction = 'none';
     this.host.appendChild(app.canvas);
-    this.world.addChild(this.mapSprite, this.gridG, this.fogG, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.effects.world);
+    this.off.push(onPreview(() => this.update()));
+    this.world.addChild(this.mapSprite, this.gridG, this.fogG, this.vision.root, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.effects.world);
     this.overlay.addChild(this.drawL.screen, this.effects.screen, this.label);
     app.stage.addChild(this.world, this.overlay);
     const post = addPostFx(app);
@@ -211,6 +214,8 @@ export class MapStage {
       this.fogSig = fs;
       this.drawFog(sc, dm);
     }
+    // darkness and line of sight (vision.ts): the player's vision, or the DM's "preview as" a PC
+    this.vision.update(sc, visionToDraw(this.state, dm), dm ? `dm:${previewAs() || ''}` : this.p.me.id || '', this.mapSprite.visible ? this.mapSprite.texture : null, dm);
     // tokens
     const showHp = !!this.state.combat;
     const cb = this.state.combat, turnId = cb ? cb.order[cb.turn]?.tokenId : undefined; // gets the turn marker
@@ -750,7 +755,7 @@ export class MapStage {
       this.app.canvas.style.cursor = 'crosshair';
     } else if (this.p.brush) {
       // the brush: what this drag painted so far, and the footprint under the pointer
-      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, erase: 0x9ca3af, spawn: 0x86efac }[b.mode];
+      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, erase: 0x9ca3af, spawn: 0x86efac, light: 0xffc44d }[b.mode];
       const d = this.drag;
       if (d?.kind === 'brush') {
         for (const k of d.painted) square(...(k.split(',').map(Number) as [number, number]));

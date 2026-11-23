@@ -110,6 +110,26 @@ export interface ReactionAsk {
   total?: number; // the attack roll (Shield)
   ac?: number;
   hit?: { char: Id; damage: number; crit?: boolean; type?: string; cond?: string; by?: Id };
+  oa?: OpportunityPause; // an opportunity attack: the mover's walk waits for the answer (server/rules/opportunity.ts)
+}
+
+/** A walk paused where it left a player's reach: the rest of it, or the action to run again after the answer. */
+export interface OpportunityPause {
+  id: Id; // shared by every prompt of one pause: the walk goes on once all are answered
+  token: Id; // the mover
+  path: [number, number][]; // the rest of the walk
+  free?: boolean; // WASD (positions off the grid)
+  then?: { type: string; args: Record<string, unknown>; actor: Actor }; // monsterTurn / use: run again after walking on
+  done?: Id[]; // characters who already had their chance at this walk
+}
+
+/** A light on the map, placed by the DM (Scene.lights); radii in feet. */
+export interface LightSource {
+  id: Id;
+  x: number;
+  y: number;
+  bright: number;
+  dim: number;
 }
 
 /** NPC library entry (the template). Secrets and notes are DM-only. */
@@ -165,6 +185,11 @@ export interface Scene {
   // Blocked squares "x,y" (walls, pillars, deep water): tokens can't stand on or walk through them; every
   // other square is walkable. Part of the map, so players see them too. Rules: shared/collision.ts.
   walls?: string[];
+  // Light and vision (shared/vision.ts): the scene's light level (default bright), the DM's placed lights,
+  // and for players only the squares their PCs see now (one digit per square, see visionFor).
+  light?: 'bright' | 'dim' | 'dark';
+  lights?: LightSource[];
+  vis?: string;
   drawings?: Drawing[]; // pen, shapes, spell templates, text labels (shared/drawings.ts); layer 'dm' is DM-only
   notes?: string; // DM-only
 }

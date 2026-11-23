@@ -7,6 +7,7 @@ import { SKILLS, acOf, checkBonus, saveBonus } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { findPath, isBlocked, pathFeet, segmentClear, type Sq } from '../../shared/collision.ts';
 import { roll, type RollResult } from '../dice.ts';
+import { coverOf, sees } from '../../shared/vision.ts';
 import { markDown, newId, sayMs, scene, tokenOfChar, type Ctx, type Handler } from '../table.ts';
 import { hooks, type AttackInfo, type HitInfo, type RolledInfo, type RollInfo } from './classes.ts';
 import { resisted } from '../../shared/statblock.ts';
@@ -189,6 +190,7 @@ export interface AttackSpec {
   spell?: boolean;
   finesse?: boolean;
   longRange?: boolean;
+  opportunity?: boolean; // an opportunity attack (rules/opportunity.ts); class hooks see it as x.opportunity
 }
 
 const HELPLESS = ['down', 'asleep', 'paralyzed', 'unconscious'];
@@ -213,6 +215,9 @@ function advantage(s: GameState, att: Character, atok: Token, tgt: Character, tt
   if (has(att, 'hidden')) add(1, 'unseen');
   if (['prone', 'restrained', 'poisoned'].some(x => has(att, x))) add(-1, 'hindered');
   if (a.longRange) add(-1, 'long range');
+  // darkness (shared/vision.ts): can't see the target = disadvantage, the target can't see you = advantage
+  if (!sees(s, att, atok, ttok)) add(-1, 'hidden target');
+  if (!helpless && !sees(s, tgt, ttok, atok)) add(1, 'unseen');
   if (a.melee && s.settings.flanking && flanked(s, att, atok, tgt, ttok)) add(1, 'flanking');
   if (!a.melee && bodies(s).some(b => b.c.id !== att.id && hostile(att, b.c) && !isOut(b.c) && gap(s, atok, b.t) <= ftPer(s))) add(-1, 'enemy next to you');
   return Object.assign(r, { helpless, dist });
@@ -231,6 +236,12 @@ export function flanked(s: GameState, att: Character, atok: Token, tgt: Characte
   });
 }
 
+/** Cover against this attack (shared/vision.ts): +2 half, +5 three-quarters, from walls and other creatures. */
+export function coverAc(s: GameState, att: Character, atok: Token, tgt: Character, ttok: Token) {
+  const others = bodies(s).filter(b => b.c.id !== att.id && b.c.id !== tgt.id && !has(b.c, 'dead')).map(b => b.t);
+  return coverOf(scene(s), atok, ttok, others);
+}
+
 /** Is a creature hostile to `tgt` (other than the attacker) standing next to it? (Sneak Attack) */
 export function allyNextTo(s: GameState, att: Character, tgt: Character, ttok: Token) {
   return bodies(s).some(b => b.c.id !== att.id && b.c.id !== tgt.id && !hostile(att, b.c) && hostile(b.c, tgt) && !isOut(b.c) && gap(s, b.t, ttok) <= ftPer(s));
@@ -242,7 +253,7 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   const s = ctx.state;
   const base = advantage(s, att, atok, tgt, ttok, a);
   const { why, helpless, dist } = base;
-  const x: AttackInfo = { ctx, att, atok, tgt, ttok, a, dist, helpless, adv: (d, w) => base.add(d, w), bonus: '', critOn: 20 };
+  const x: AttackInfo = { ctx, att, atok, tgt, ttok, a, dist, helpless, adv: (d, w) => base.add(d, w), bonus: '', critOn: 20, ...(a.opportunity ? { opportunity: true } : {}) };
   hooks.attack(x);
   const adv = Math.sign(base.n);
   dropConds(att, x => x === 'helped' || x === 'hidden' || x === 'invisible');
@@ -251,7 +262,7 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   ctx.emit({ type: 'anim', token: atok.id, anim: a.spell ? 'cast' : 'attack', target: ttok.id });
   const r = rollEv(ctx, name(att), `${a.name} -> ${name(tgt)}`, `1d20${signed(a.bonus)}${luck}${x.bonus}`, { adv });
   // class reactions to the number (Bardic Inspiration, Cutting Words, Combat Inspiration) may change it or the AC
-  const rolled: RolledInfo = { ...x, nat: natOf(r), total: r.total, ac: acOf(tgt) };
+  const rolled: RolledInfo = { ...x, nat: natOf(r), total: r.total, ac: acOf(tgt) + coverAc(s, att, atok, tgt, ttok) };
   hooks.rolled(rolled);
   const nat = rolled.nat, ac = rolled.ac;
   r.total = rolled.total;

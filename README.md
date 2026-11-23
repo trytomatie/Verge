@@ -50,7 +50,14 @@ Open the link, type your name and the table password, pick your character. If th
   One concentration spell at a time (a new one ends the old one, damage asks for a CON save). Spiritual
   Weapon, Flaming Sphere & co. attack again on later turns without a slot; Hex and Hunter's Mark move for
   free once their target drops. When you're hit and could cast **Shield** (or are hurt and could answer
-  with **Hellish Rebuke**), a box asks you; unanswered by the end of the turn means no.
+  with **Hellish Rebuke**), a box asks you; unanswered by the end of the turn means no. The same box offers
+  an **opportunity attack** when an enemy walks out of your reach (it waits where it left your reach until
+  you answer); walking out of an enemy's reach draws theirs, unless you Disengage first.
+- **Sight and darkness:** walls block sight: no attacking or casting at what you can't see, and creatures
+  behind cover (part of a wall, another creature) get +2 or +5 AC. In dim or dark scenes you see what your
+  torch or lantern (carried in the inventory) or the DM's lights light up; darkvision sees the dark in grey.
+  Enemies outside your sight aren't shown, places you saw before stay dimmed. Attacking what you can't see
+  is at disadvantage; attacking someone who can't see you is at advantage.
 - **End turn** when you're done. At 0 HP the bar turns into death saves.
 - **Sheet:** click your portrait or press C. Hover anything for what it means (skills show the bonus
   maths); every number can be rolled with a click. **Inventory:** the button on the bar or I. **Menu**
@@ -131,8 +138,11 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
     slot cycles 1x1 / 3x3 / 5x5; Reveal all lifts the fog, Fog all covers the map. Players see fogged
     squares as black and no NPCs under them (their own PCs always); you see the fog see-through. The AI
     uses `set_fog`.
-  - **Walls:** blocked squares, tokens walk around them. Wall / Erase brushes; you see them as red squares
-    (the AI uses `set_walls`).
+  - **Walls:** blocked squares, tokens walk around them and they block sight. Wall / Erase brushes; you
+    see them as red squares (the AI uses `set_walls`).
+  - **Light:** the Light slot cycles the scene bright / dim / dark; the Lights brush places a light (20 ft
+    bright + 20 ft dim, a gold diamond only you see) or removes one; Vision previews what a PC sees (click
+    through the PCs, then off). You always see everything. The AI uses `set_light`.
   - **Spawn:** drag an NPC from the library list onto a slot to make a quick-spawn slot: click it, then a
     square, to place one there, or drag the slot onto the map. Dragging any library NPC onto the map places
     it too; Alt or Shift (or the "place hidden" slot) places it hidden.

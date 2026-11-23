@@ -11,8 +11,10 @@ import { handoutHandlers } from './handouts.ts';
 import { journalHandlers, metNpc } from './journal.ts';
 import { libraryHandlers } from './library.ts';
 import { shopHandlers } from './shop.ts';
-import { audioHandlers } from './audio.ts';
 import { lobbyHandlers } from './lobby.ts';
+import { audioHandlers } from './audio.ts';
+import { lightHandlers } from './light.ts';
+import { provokingWalk } from './rules/opportunity.ts';
 import { sizeSquares } from '../shared/statblock.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
 import { findPath, pathFeet, segmentClear } from '../shared/collision.ts';
@@ -121,6 +123,8 @@ const core: Record<string, Handler> = {
       if (eco && eco.moved + dist > speed + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, Math.floor(speed - eco.moved)) });
       if (eco) eco.moved += dist;
     }
+    // in a fight, the creature whose turn it is provokes opportunity attacks when it leaves a reach
+    if (s.combat && ch && turnChar(s)?.id === ch.id) return provokingWalk(ctx, t, path, { free: !!a.free });
     const [lx, ly] = path.at(-2)!; // face the way the last step goes
     const facing = Math.abs(x - lx) >= Math.abs(y - ly) ? (x > lx ? 'right' : 'left') : y > ly ? 'down' : 'up';
     ctx.emit({ type: 'walk', token: t.id, path });
@@ -394,7 +398,7 @@ export interface TableOpts {
 export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
-  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...journalHandlers, ...libraryHandlers, ...shopHandlers, ...lobbyHandlers, ...lobbyHandlers, ...audioHandlers, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...journalHandlers, ...libraryHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
     return {

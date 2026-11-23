@@ -9,7 +9,9 @@ import { msg } from '../../shared/i18n/index.ts';
 import { reachable } from '../../shared/collision.ts';
 import { charOfToken, isDmSide, scene, tokenOf, type Ctx, type Handler } from '../table.ts';
 import { advance, weaponAttack } from './combat.ts';
-import { bark, bodies, freeAt, ftPer, gap, has, hostile, isOut, name, route, walk } from './core.ts';
+import { bark, bodies, freeAt, ftPer, gap, has, hostile, isOut, name, route } from './core.ts';
+import { boxesSee, sees } from '../../shared/vision.ts';
+import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 
 type Pos = { x: number; y: number; size: number };
 
@@ -35,6 +37,7 @@ function bestAttack(ctx: Ctx, c: Character, attacks: Attack[], from: Pos, foe: T
     const wi = weaponInfo(w);
     const melee = dist <= wi.reach;
     if (!melee && !(wi.range && dist <= wi.range[1])) continue;
+    if (!boxesSee(scene(s), from, foe)) continue; // no line of sight from there
     const hindered = !melee && (dist > wi.range![0] || foes.some(f => gap(s, from, f) <= ftPer(s)));
     const value = avgDice(splitDmg(w.damage).expr) * (hindered ? 0.5 : 1);
     if (!best || value > best.value) best = { w, value, melee };
@@ -50,8 +53,10 @@ function squares(ctx: Ctx, t: Token, budget: number): (Pos & { steps: number })[
     .map(p => ({ x: p.x, y: p.y, size: t.size, steps: p.steps }))];
 }
 
-/** Walks there on the straight line, or around the walls when one is in the way. */
-const walkTo = (ctx: Ctx, t: Token, p: Pos) => walk(ctx, t, p.x, p.y, true, route(ctx.state, t, p.x, p.y) ?? undefined);
+/** Walks there on the straight line, or around the walls when one is in the way; leaving a reach on the way
+ *  provokes opportunity attacks (a player's answer pauses the turn: it runs again from there). */
+const walkTo = (ctx: Ctx, t: Token, p: Pos, then: WalkOpts['then']) =>
+  p.x === t.x && p.y === t.y ? undefined : provokingWalk(ctx, t, route(ctx.state, t, p.x, p.y) ?? [[t.x, t.y], [p.x, p.y]], { count: true, then });
 
 export const monsterHandlers: Record<string, Handler> = {
   monsterTurn(ctx, a: { token?: Id; next?: boolean }) {
@@ -68,6 +73,9 @@ export const monsterHandlers: Record<string, Handler> = {
     const tac = parseTactics([cb?.tactics, c.libraryId && s.library[c.libraryId]?.tactics].filter(Boolean).join('; ')); // the fight's + its own
     const out: Record<string, unknown> = { name: name(c) };
     const finish = (r: Record<string, unknown>) => ({ data: { ...r, ...(a.next && cb ? { next: advance(ctx) } : {}) } });
+    const again = { type: 'monsterTurn', args: { token: tok.id, next: a.next }, actor: ctx.actor };
+    // an opportunity attack on the way: a player decides (the turn goes on after the answer), or it fell
+    const cut = (r: ReturnType<typeof walkTo>) => (!interrupted(r) ? undefined : isOut(c) ? finish({ ...out, fell: true }) : { data: { ...out, waiting: 'reaction' } });
     const stuck = ['asleep', 'paralyzed', 'stunned', 'incapacitated'].find(x => has(c, x));
     if (stuck) {
       ctx.log('act', msg('log.isCond', { name: name(c), _cond: `cond.${stuck}` }));
@@ -88,7 +96,8 @@ export const monsterHandlers: Record<string, Handler> = {
     if (tac.flee && (tac.flee.pct !== undefined ? hp.cur <= (hp.max * tac.flee.pct) / 100 : hp.cur <= tac.flee.hp!)) {
       const far = (p: Pos) => Math.min(...foeToks.map(f => gap(s, p, f)));
       const to = squares(ctx, tok, budget * 2).sort((p, q) => far(q) - far(p))[0];
-      walkTo(ctx, tok, to);
+      const w = cut(walkTo(ctx, tok, to, again));
+      if (w) return w;
       if (eco) eco.action = false;
       ctx.log('act', msg('log.flees', { name: name(c) }));
       return finish({ ...out, fled: true, at: [tok.x, tok.y] });
@@ -98,7 +107,9 @@ export const monsterHandlers: Record<string, Handler> = {
     const ranged = tac.distance || weaponInfo(attacks[0]).reach === 0;
     const caster = (x: Character) => x.sheet.spells.length > 0 || !!statsOf(x).castAb;
     const near = (b: { t: Token }) => gap(s, tok, b.t);
-    const target = foes.slice().sort((p, q) =>
+    // it goes for those it can see (shared/vision.ts); unseen ones only when it sees nobody (it heard them)
+    const seen = foes.filter(b => sees(s, c, tok, b.t));
+    const target = (seen.length ? seen : foes).slice().sort((p, q) =>
       (tac.casters ? Number(caster(q.c)) - Number(caster(p.c)) : 0) || (tac.weakest ? p.c.sheet.hp.cur - q.c.sheet.hp.cur : 0) || near(p) - near(q))[0];
 
     // where to stand: melee monsters want a melee attack, ranged ones a clean shot away from enemies
@@ -124,7 +135,8 @@ export const monsterHandlers: Record<string, Handler> = {
       dashed = true;
     }
     if (pick.p.x !== tok.x || pick.p.y !== tok.y) out.at = [pick.p.x, pick.p.y];
-    walkTo(ctx, tok, pick.p);
+    const w = cut(walkTo(ctx, tok, pick.p, again));
+    if (w) return w;
     if (dashed) {
       if (eco) eco.action = false;
       ctx.log('act', msg('log.dashesTo', { name: name(c), target: name(target.c) }));

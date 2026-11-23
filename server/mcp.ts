@@ -471,6 +471,12 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
       },
     },
     {
+      name: 'set_light',
+      description: 'Light on the active scene: level bright (default), dim or dark. In the dark, players see only what their PCs light (torch/lantern in the inventory, a "light" condition) or see with darkvision; walls block sight. add={x,y,bright?,dim?} places a light (feet, default 20/20), remove="x,y" or a light id takes one away, clear=true removes all.',
+      shape: { level: z.enum(['bright', 'dim', 'dark']).optional(), add: z.object({ x: z.number().int(), y: z.number().int(), bright: z.number().optional(), dim: z.number().optional() }).optional(), remove: z.string().optional(), clear: z.boolean().optional() },
+      fn: a => run('light', a),
+    },
+    {
       name: 'create_scene',
       description: 'Add a battle map scene from a picture you made or have: image_path (a PNG/JPEG/WEBP file on this machine) or image_base64, up to 25 MB. Grid: cols/rows = the squares the picture shows (the square size follows from the picture width), or grid_size in px with offset_x/offset_y; default 20 squares across. fog=true starts fully fogged, activate=true switches to it (not during a fight); request=<id> answers a DM scene request. Then wall it off with set_walls scene=<id>. The DM can fine-tune the grid in Scenes > Edit grid.',
       shape: {
