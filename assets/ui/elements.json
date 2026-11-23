@@ -3177,6 +3177,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_item_sending_stones": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_sovereign_glue": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_sphere_of_annihilation": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_stone_of_controlling_earth_elementals": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_stone_of_good_luck": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_tome_of_clear_thought": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_tome_of_leadership_and_influence": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_tome_of_understanding": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_universal_solvent": {
+   "w": 35,
+   "h": 40
+  },
+  "icon_item_well_of_many_worlds": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_wind_fan": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_driftglobe": {
+   "w": 34,
+   "h": 39
+  },
   "icon_item_trident_of_fish_command": {
    "w": 37,
    "h": 40
