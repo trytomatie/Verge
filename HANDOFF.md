@@ -178,6 +178,30 @@ other PCs and runs the table).
   `client/src/shop/` (Bag = Inventory, Equipment paper doll, Trade = trade/loot windows + prompt, DmTrade
   tab). Shortcuts: piles are initials markers (no chest sprite), equipping costs no action, unskilled
   armor/heavy STR only warn (speed -10 applies), Unarmored Defense isn't recomputed when armor goes on.
+- **Magic items** (every DMG 2014 item + Xanathar's common ones, 382 with the healing potions):
+  rows in `shared/magic/data.ts` (key, en/de name, rarity, DMG type, attunement `true | 'caster' | 'cls:a,b' |
+  'align:good' | 'race:dwarf'`, options: `base` item copied (weapons, armor, staffs = quarterstaffs), `plus`,
+  `wear` slot, `fx` passives, `rider`, `vs` creature types, `crit`, `charges`, `spells`, `potion`, `use`,
+  `book`, `scroll`), expanded into ItemDefs by `shared/items.ts` (price by rarity, consumables half; `ico` =
+  key with _ so the icon is `icon_item_<ico>`, `ico2` = the base's / type's icon until drawn); descriptions
+  `item.<key>.text` in `shared/magic/text-*.ts`. `findItem` matches a whole catalog name before stripping +N;
+  `matchItem` is the loose lookup for names the DM / AI type. Rules: `shared/magic.ts` (`activeItems` = worn or
+  held, carried if it fits no slot, and attuned if needed; `itemFx` = combined passives incl. potion conditions
+  `resist:<type>` / `setab:str:21`; `syncItems` after every action in `table.act` moves AC, speed, set/raised
+  scores (`shiftAbility`: saves, skills, init, weapon attacks, HP) and max HP by the difference to
+  `Sheet.itemFx`; `Sheet.attuned` max 3, dropped when the item leaves). `statsOf` adds spell DC / attack /
+  proficiency, `darkvisionOf` item darkvision. `server/rules/items.ts` = item use (potions as an effect
+  `item:<key>` on the drinker, item spells via `castSpell` `fromItem` {level, dc, atk, noConc}, scrolls, Pearl of
+  Power, manuals) + a hook module after the feats (riders / slayer dice / crits, resistances, save and check
+  bonuses, condition immunity, Ring of Evasion, dawn recharge on a long rest; combat.ts keeps `chg:`
+  resources). Hotbar `itemEntries`: `item:<key>` and `item:<key>|<spell>`. Actions grantItem / ungrantItem /
+  attune, shop `addMagic`; MCP `grant_item`, `ungrant_item`, `attune`, `list_items` (magic, rarity, details);
+  client `client/src/dm/GiveItem.tsx` (token menu, card), tooltip in `shop/itemui.tsx`. Description-only (the DM
+  adjudicates): items without mechanics fields (Bag of Holding, Deck of Many Things, Sphere of Annihilation,
+  sentient weapons, summoning items, most artifacts) and parts of others. Shortcuts: charges and daily uses
+  count per creature and item kind (`chg:<key>`, `iday:<key>|<spell>`); flying, gaseous form, growth etc. are
+  conditions the engine doesn't move by; items casting spells above 6th level only describe them;
+  Adamantine also stops a natural 20 from auto-hitting; a manual's raised maximum is 22.
 - **Collision** (`shared/collision.ts`): `Scene.walls` = blocked squares "x,y"; moves take the straight
   line if clear, else an A* path (8-way, no corner cutting); approach and monster turns path around
   walls; the human DM may drag anywhere; MCP `set_walls`. `Scene.low` (a subset of the walls: tables,

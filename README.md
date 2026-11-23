@@ -106,6 +106,18 @@ Open the link, type your name and the table password, pick your character. If th
   the slots around your portrait (head, cloak, armor, hands, feet, amulet, rings, main / off hand, ranged);
   fitting slots light up and your AC and attacks show before → after while you drag. A light weapon in the
   off hand gives a bonus-action attack. Drag it back or right-click to take it off.
+- **Magic items:** every magic item of the Dungeon Master's Guide and Xanathar's common ones. The tooltip
+  shows the rarity in its colour, whether it needs attunement (and who may attune), its charges and what
+  it does. Many items work only while worn or held and attuned: right-click it in the bag, **Attune**
+  (out of a fight, at most 3 items; ✦ marks attuned ones). Their bonuses then count by themselves: AC,
+  saves, ability scores (Gauntlets of Ogre Power make STR 19, and your attacks follow), resistances,
+  darkvision, extra weapon damage (Flame Tongue, Dragon Slayer, Holy Avenger, Vorpal Sword...). Wands,
+  staffs, rings and other items that cast spells show those spells on the bar with their charges (back
+  at dawn, after a long rest; some items crumble on a 1 after their last charge). Potions are drunk from
+  the bar or the bag (healing, giant strength, resistance, speed, invisibility, flying...). A spell scroll
+  ("Spell scroll: Fireball") works if the spell is on your class list; a spell above what you can cast
+  needs a check. Items too strange for the engine (Deck of Many Things, Bag of Holding's space, sentient
+  swords) carry their rules text, and the DM decides.
 - **Shops and loot:** when the DM opens a shop, its trade window pops up: click or drag items onto the
   counter (buy from the left, sell from the right), watch the total and your gold afterwards, then
   **Trade**. Change is automatic (gp / sp / cp). Closed, the shop waits as a "Trade: ..." button under your
@@ -124,6 +136,9 @@ Open the link, type your name and the table password, pick your character. If th
   sound, Test). **Menu:** your own Music / Ambience / Voices volumes and mutes, narrator voice on or off.
 - **Handouts:** a letter, a note or a picture the DM shows you pops up (pictures zoom with the wheel or
   +/-; Esc closes); **Menu > Handouts** opens them again.
+- **Rewards:** loot and quest rewards pop up in a reward window (items, spells, gold, XP, levels; hover an
+  icon for its tooltip); they are already in your bag / sheet. A choice reward ("Choose 1"): click the
+  icons you want, then **Take**; **Later** keeps it waiting behind the **A reward awaits** button.
 - **Journal** (**J**, or the **Journal** button by the menu): tabs Quests (objectives, rewards, the quest's
   story), Notes (your own, **Private** or **Shared with the party**; the DM reads shared ones), People,
   Places and Recap (session summaries). A new or updated quest pops a "Journal updated" banner.
@@ -215,6 +230,11 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Handouts** (the **Handouts** tab): a title, a text (letter, note, wanted poster) and/or an uploaded
   picture; **Keep for later** or **Show everyone**, or tick players and **Show to** them. Showing again pops
   it up again; **Remove** takes it away. The AI uses `handout`.
+- **Rewards** (the **Rewards** tab): a title, flavour text and lines (item and spell names autocomplete;
+  gold, XP, levels, free text lines), for the whole party or ticked PCs; **Pick** n makes a choice (each PC
+  picks n in the popup). **Grant reward** grants it at once (each PC gets every line; choices on Take) and
+  pops it up for their players; the list shows who picked what. XP is shown and logged only (Verge levels
+  by milestone; give **Levels** to level up). The AI uses `reward`.
 - **Journal** (top bar): quests (new ones start hidden; **Reveal** shows them, objectives tick on click,
   "Add to the quest's story" appends an update, DM notes stay yours), the notes players shared, People and
   Places (when a library NPC speaks to the party for the first time, People offers **Add**), Recap: **End
@@ -224,8 +244,13 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   keeper, prices x, buys at %, the stock (item, quantity or empty = endless, price or empty = book price)
   and who it's open to (no PC picked = everyone); **Open it** / **Open** (click to close). **Loot:** pick a
   PC or a chest, give or take items and gold, **Split** gold evenly among the party, **Drop a chest next to
-  the party** (then fill it). Settings: **Drinking a potion is a bonus action**. The AI uses `shop`,
-  `give_item`, `give_gold`, `loot_pile`, `equip`, `list_items`, `list_shops`.
+  the party** (then fill it). A shop can **Add N random** magic items of a rarity. Settings: **Drinking a
+  potion is a bonus action**. The AI uses `shop` (also `add_magic`), `give_item`, `give_gold`, `loot_pile`,
+  `equip`, `list_items` (magic, rarity, details), `list_shops`, `grant_item`, `ungrant_item`, `attune`.
+- **Give item...** (token right-click menu and the character card): every item, magic ones included, as a
+  searchable grid with a rarity filter and **Magic only**; pick a quantity, tick **Equip** / **Attune**
+  and **Give** (a name that isn't in the list is given as written). The character's bag below it removes
+  items again (✕).
 - **Scenes (Map Creator):** in the **scenes** tab, **+ New scene** opens the scene editor over the map.
   Drop a map picture on it or click to pick one (PNG, JPG or WEBP, up to 25 MB; stored in
   `saves/<campaign>/maps/`), name it, then line the grid up on the picture: square size (type it, -/+, or
