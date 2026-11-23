@@ -2653,6 +2653,54 @@
    "w": 40,
    "h": 38
   },
+  "icon_item_eyes_of_charming": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_item_eyes_of_minute_seeing": {
+   "w": 40,
+   "h": 33
+  },
+  "icon_item_eyes_of_the_eagle": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_item_gauntlets_of_ogre_power": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_item_gloves_of_missile_snaring": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_gloves_of_swimming_and_climbing": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_gloves_of_thievery": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_goggles_of_night": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_item_hat_of_disguise": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_item_headband_of_intellect": {
+   "w": 40,
+   "h": 35
+  },
+  "icon_item_helm_of_brilliance": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_helm_of_comprehending_languages": {
+   "w": 39,
+   "h": 39
+  },
   "icon_item_dragon_slayer": {
    "w": 39,
    "h": 40
