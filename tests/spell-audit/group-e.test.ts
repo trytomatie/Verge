@@ -166,7 +166,7 @@ test('data: Flame Strike is 4d6 fire + 4d6 radiant, Destructive Wave 5d6 thunder
 const NARRATED = [
   'animate objects', 'antilife shell', 'awaken', 'circle of power', 'commune', 'commune with nature', 'conjure elemental', 'contact other plane',
   'creation', 'dispel evil and good', 'dream', 'geas', 'hallow', 'legend lore', 'passwall', 'planar binding', "rary's telepathic bond",
-  'reincarnate', 'scrying', 'seeming', 'swift quiver', 'telekinesis', 'teleportation circle', 'tree stride', 'wall of force', 'wall of stone',
+  'reincarnate', 'scrying', 'seeming', 'telekinesis', 'teleportation circle', 'tree stride', 'wall of force', 'wall of stone',
 ];
 
 for (const k of NARRATED) {
@@ -206,7 +206,7 @@ test('rituals: Commune, Commune with Nature, Contact Other Plane, Rary\'s Telepa
   assert.equal(cast('legend lore', { ritual: true }).errorKey, 'err.notRitual');
 });
 
-test('Swift Quiver: a bonus action each turn for two weapon attacks', { todo: 'swift quiver: only narrated, no bonus-action repeat with two attacks (again/attack mechanic missing)' }, () => {
+test('Swift Quiver: a bonus action each turn for two weapon attacks', () => {
   const { place, cast, fight, table } = setup();
   place(6, 1);
   fight(1);
@@ -533,14 +533,14 @@ test('Mass Cure Wounds: the six must be within one 30-ft sphere', () => {
   assert.ok(cast('mass cure wounds', { targets: ['tw', k.token] }).error);
 });
 
-test('Greater Restoration: ends charmed and petrified on a touched creature', () => {
+test('Greater Restoration: ends charmed or petrified on a touched creature (the caster picks one)', () => {
   const { cast, ch, slot } = setup(s => s.characters.wen.conditions.push('charmed', 'petrified'));
-  assert.equal(cast('greater restoration', { targets: ['tw'] }).error, undefined);
-  assert.ok(!ch('wen').conditions.includes('charmed') && !ch('wen').conditions.includes('petrified'));
+  assert.equal(cast('greater restoration', { targets: ['tw'], item: 'petrified' }).error, undefined);
+  assert.ok(ch('wen').conditions.includes('charmed') && !ch('wen').conditions.includes('petrified'));
   assert.equal(slot(5), 1);
 });
 
-test('Greater Restoration: also removes a level of exhaustion; ends one effect, not all', { todo: 'greater restoration: exhaustion (exhaustion:N) is not reduced; it ends every listed effect at once instead of one; HP-max and ability reductions are not tracked' }, () => {
+test('Greater Restoration: also removes a level of exhaustion; ends one effect, not all', () => {
   const { cast, ch } = setup(s => s.characters.wen.conditions.push('exhaustion:2'));
   cast('greater restoration', { targets: ['tw'] });
   assert.ok(ch('wen').conditions.includes('exhaustion:1'));
@@ -564,7 +564,7 @@ test('Raise Dead: a 1-hour cast (refused in a fight) that brings a dead creature
   assert.equal(cast('raise dead', { targets: ['tw'] }).errorKey, 'err.castTimeFight');
 });
 
-test('Raise Dead: -4 to attacks, saves and checks, fading with each long rest', { todo: 'raise dead: the -4 penalty (and curing poisons/diseases) is not applied' }, () => {
+test('Raise Dead: -4 to attacks, saves and checks, fading with each long rest', () => {
   const { cast, ch } = setup(s => {
     s.characters.wen.sheet.hp = { cur: 0, max: 100, temp: 0 };
     s.characters.wen.conditions.push('dead');

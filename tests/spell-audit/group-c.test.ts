@@ -807,7 +807,7 @@ test('Counterspell: a reaction off-turn; it spends the reaction and a slot and l
   assert.equal(table.state.combat!.economy.zib.reaction, false);
 });
 
-test('Counterspell: interrupts a creature casting a spell within 60 ft (3rd or lower stops; higher needs a check)', { todo: 'Counterspell is only narrated: nothing offers it when a creature casts and no spell is stopped (special: counter is unused)' }, () => {
+test('Counterspell: interrupts a creature casting a spell within 60 ft (3rd or lower stops; higher needs a check)', () => {
   const { place, table, ch } = setup({ spells: ['Counterspell'] }, s => {
     s.library.kob.sheet.spells = ['Fireball'];
     s.library.kob.sheet.slots = [0, 0, 1];

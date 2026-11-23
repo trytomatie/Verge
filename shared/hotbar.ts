@@ -274,7 +274,8 @@ function spellEntry(c: Character, key: string, sp: SpellDef, s?: GameState): Hot
       e.target = 'area'; // a square to land on (no template)
       break;
     case 'util':
-      if (sp.special === 'dispel') e.target = 'token';
+      if (sp.special === 'dispel' || (sp.quiver && again)) e.target = 'token';
+      if (sp.quiver && again) e.rangeFt = 600;
       break;
   }
   return e;

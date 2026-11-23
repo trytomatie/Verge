@@ -11,7 +11,7 @@ export const LEVEL1: Record<string, SpellDef> = {
   'bane': S(1, 'save', 'enc', 'A', 30, 'VSM', 'C1m', 'BC', { save: 'cha', count: 3, cond: 'baned', up: { count: 1 } }),
   'bless': S(1, 'buff', 'enc', 'A', 30, 'VSM', 'C1m', 'CP', { count: 3, cond: 'blessed', up: { count: 1 } }),
   'burning hands': S(1, 'area', 'evo', 'A', 'self', 'VS', 'inst', 'SW', { shape: 'cone', size: 15, origin: 'self', save: 'dex', dmg: '3d6', type: 'fire', half: true, up: { dmg: '1d6' } }),
-  'charm person': S(1, 'save', 'enc', 'A', 30, 'VS', '1h', 'BDKSW', { save: 'wis', cond: 'charmed', count: 1, up: { count: 1 } }),
+  'charm person': S(1, 'save', 'enc', 'A', 30, 'VS', '1h', 'BDKSW', { save: 'wis', cond: 'charmed', count: 1, fightAdv: true, up: { count: 1 } }),
   'chromatic orb': S(1, 'atk', 'evo', 'A', 90, 'VSM', 'inst', 'SW', { dmg: '3d8', type: 'acid', picks: ['acid', 'cold', 'fire', 'lightning', 'poison', 'thunder'], pickAs: 'type', up: { dmg: '1d8' } }),
   'color spray': S(1, 'area', 'ill', 'A', 'self', 'VSM', '1r', 'SW', { shape: 'cone', size: 15, origin: 'self', pool: true, dmg: '6d10', cond: 'blinded', until: 'end', up: { dmg: '2d10' } }),
   'command': S(1, 'save', 'enc', 'A', 60, 'V', '1r', 'CP', { save: 'wis', cond: 'commanded', count: 1, up: { count: 1 } }),

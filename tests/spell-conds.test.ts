@@ -220,3 +220,23 @@ test('the bonus-action spell rule and Haste: the hasted creature has one more li
   assert.notEqual(table.act(P, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] }).ok, true);
   void use;
 });
+
+test('Counterspell: a player is asked when a foe within 60 ft casts; no = the spell goes on, yes = it stops', () => {
+  const mk = () => setup({ spells: ['Counterspell'] }, s => {
+    Object.assign(s.library.kob.sheet, { spells: ['Fireball'], slots: [0, 0, 2], spellcasting: { ability: 'int', dc: 13, atk: 5 } });
+    s.players.p1 = { id: 'p1', name: 'Chris', charId: 'zib', online: true };
+    s.characters.zib.player = 'p1';
+  });
+  const P = { role: 'player', id: 'p1' } as const;
+  for (const yes of [false, true]) {
+    const { place, table, ch, hp } = mk();
+    const k = place(10, 1);
+    const r = table.act(DM, { type: 'use', char: k.char, action: 'spell:fireball', at: [2, 1] });
+    assert.equal((r.data as { waiting?: string }).waiting, 'counterspell');
+    assert.equal(ch('zib').ask?.spell, 'counterspell');
+    table.act(P, { type: 'react', char: 'zib', use: yes });
+    assert.equal(hp('wen') < 20, !yes, `answered ${yes}`);
+    assert.equal(ch('zib').resources?.slot3 || 0, yes ? 1 : 0);
+    assert.equal(ch(k.char).resources?.slot3, 1); // the fireball's slot is spent either way
+  }
+});

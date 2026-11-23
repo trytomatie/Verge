@@ -610,7 +610,7 @@ test('Charm Person: a charmed creature can\'t attack its charmer', () => {
   assert.notEqual(use(k.char, 'w:0', { targets: ['tz'] }).ok, true);
 });
 
-test('Charm Person: advantage on the save while you or your companions are fighting it', { todo: 'charm person: no advantage in a fight' }, () => {
+test('Charm Person: advantage on the save while you or your companions are fighting it', () => {
   const { place, cast, fight, q, rolls } = setup({ spells: ['Charm Person'] });
   const k = place(4, 1);
   fight(1, 19, 1);

@@ -157,6 +157,7 @@ export interface ReactionAsk {
   ac?: number;
   hit?: { char: Id; damage: number; crit?: boolean; type?: string; cond?: string; by?: Id };
   oa?: OpportunityPause; // an opportunity attack: the mover's walk waits for the answer (server/rules/opportunity.ts)
+  counter?: { key: string; targets: Id[]; slot: number; level: number; at?: [number, number]; dir?: string; pick?: string }; // Counterspell: the spell waits for the answer
 }
 
 /** A walk paused where it left a player's reach: the rest of it, or the action to run again after the answer. */

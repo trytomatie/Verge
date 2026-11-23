@@ -379,14 +379,14 @@ export function initRoll(ctx: Ctx, c: Character, token: Id) {
 /** A saving throw everyone sees; Bless/Bane add or take a d4, class hooks may add more. `against`: the
  *  conditions a failed save brings (RollInfo.against: Countercharm, advantage against charmed / frightened).
  *  `dc`: when the caller knows it, a failed save goes to the class `saved` hooks (Indomitable rerolls). */
-export function saveRoll(ctx: Ctx, c: Character, ab: Ability, against?: string[], dc?: number) {
+export function saveRoll(ctx: Ctx, c: Character, ab: Ability, against?: string[], dc?: number, adv = 0) {
   // paralyzed, stunned and unconscious creatures fail STR and DEX saves
   if ((ab === 'str' || ab === 'dex') && ['paralyzed', 'stunned', 'asleep', 'unconscious'].some(x => has(c, x))) return 0;
   const luck = (has(c, 'blessed') ? '+1d4' : '') + (has(c, 'baned') ? '-1d4' : '');
   const m = rollMods(ctx, c, 'save', ab, against);
   let nat = 0;
   const again = () => {
-    const r = rollEv(ctx, name(c), `${ab.toUpperCase()} save`, `1d20${signed(saveBonus(c, ab))}${luck}${m.bonus}`, { adv: m.adv });
+    const r = rollEv(ctx, name(c), `${ab.toUpperCase()} save`, `1d20${signed(saveBonus(c, ab))}${luck}${m.bonus}`, { adv: Math.sign(m.adv + adv) });
     nat = natOf(r);
     return r.total;
   };

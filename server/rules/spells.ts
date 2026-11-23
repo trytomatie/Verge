@@ -5,8 +5,9 @@
 // Areas that stay (Moonbeam, Cloudkill, Spirit Guardians, the walls...) are zones: server/rules/zones.ts.
 // shortcut: sheets' known/prepared limits aren't checked; upgrade with the class framework's spell lists.
 import type { Character, Id, ReactionAsk, SpellEffect, Token } from '../../shared/types.ts';
-import { SPELLS, checkBonus, dayKey, innateOf, rangeOf, spellCount, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
-import { holdingSpell, used, humanPlays } from '../../shared/hotbar.ts';
+import { SPELLS, checkBonus, weaponInfo, dayKey, innateOf, rangeOf, spellCount, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
+import { holdingSpell, used, humanPlays, weaponsOf } from '../../shared/hotbar.ts';
+import { weaponAttack } from './combat.ts';
 import { answerFeature, hooks as classHooks, type CastingInfo } from './classes.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { answerOpportunity } from './opportunity.ts';
@@ -178,7 +179,7 @@ export function spellFightOver(ctx: Ctx) {
 export function spellRested(ctx: Ctx, chars: Character[], kind: 'short' | 'long') {
   for (const c of Object.values(ctx.state.characters)) if (has(c, 'dead')) (c.resources ??= {}).staleDead = 1; // more than a minute dead now
   for (const c of chars) {
-    if (kind === 'long' && c.resources?.raised) c.resources.raised--;
+    if (kind === 'long' && c.resources?.raised && !--c.resources.raised) dropConds(c, k => k === 'raised');
     if (c.resources?.harm) {
       c.sheet.hp.max += c.resources.harm; // Harm's lower maximum lasts an hour
       delete c.resources.harm;
@@ -304,12 +305,68 @@ function castReaction(ctx: Ctx, c: Character, key: string, targets: Token[]) {
 }
 const acNow = (c: Character) => c.sheet.ac + (has(c, 'shield') ? 5 : 0); // only for the log line
 
+/** The foe that may counter a spell: hostile, Counterspell ready, within 60 ft, seeing the caster. */
+function counterer(ctx: Ctx, c: Character, me: Token) {
+  const s = ctx.state;
+  return bodies(s).find(b => b.c.id !== c.id && hostile(b.c, c) && !b.c.ask && canReact(ctx, b.c, 'counterspell') && gap(s, b.t, me) <= 60 && boxesSee(scene(s), b.t, me));
+}
+
+/** Counterspell from `x` against a spell of `level`: a slot of that level or higher stops it, a lower one needs a
+ *  spellcasting check (DC 10 + its level). Spends the slot and the reaction; true = stopped. */
+function counterWith(ctx: Ctx, x: Character, caster: Character, key: string, level: number): boolean {
+  const xt = tokenOfChar(ctx.state, x.id);
+  const max = slotsMax(x).length;
+  let use = 0;
+  for (let l = Math.max(3, level); l <= max; l++) if (slotLeft(x, l) > 0) { use = l; break; }
+  if (!use) for (let l = 3; l <= max; l++) if (slotLeft(x, l) > 0) { use = l; break; }
+  if (!use || !xt) return false;
+  spendSlot(x, use);
+  const eco = ctx.state.combat?.economy[x.id];
+  if (eco) eco.reaction = false;
+  ctx.emit({ type: 'anim', token: xt.id, anim: 'cast' });
+  ctx.emit({ type: 'fx', fx: 'counterspell', from: xt.id, to: tokenOfChar(ctx.state, caster.id)?.id });
+  ctx.log('act', msg('log.spCasts', { _sp: spKey('counterspell'), ...(use > 3 ? { _up: 'frag.upcast', slot: use } : { _up: '' }) }), { who: name(x) });
+  if (use >= level) {
+    ctx.log('act', msg('log.countered', { _sp: spKey(key), name: name(caster) }));
+    return true;
+  }
+  const dc = 10 + level;
+  const m = rollMods(ctx, x, 'check', statsOf(x).castAb || 'int');
+  const total = rollEv(ctx, name(x), `Counterspell (DC ${dc})`, `1d20${signed(statsOf(x).castMod)}${m.bonus}`, { adv: m.adv }).total;
+  const ok = total >= dc;
+  ctx.log('roll', msg(ok ? 'log.countered' : 'log.counterFails', { _sp: spKey(key), name: name(caster), total, dc }), { who: name(x) });
+  return ok;
+}
+
+function tryCounter(ctx: Ctx, c: Character, me: Token, key: string, slot: number, level: number, targets: Token[], a: CastOpts): 'stopped' | 'wait' | undefined {
+  const b = counterer(ctx, c, me);
+  if (!b) return;
+  if (asks(ctx, b.c)) {
+    b.c.ask = { id: newId('r'), spell: 'counterspell', by: c.id, byName: name(c), counter: { key, targets: targets.map(t => t.id), slot, level: Math.max(level, slot), ...(a.at ? { at: a.at } : {}), ...(a.dir ? { dir: a.dir } : {}), ...(a.pick ? { pick: a.pick } : {}) } };
+    ctx.log('act', msg('log.reactWait', { name: name(b.c), _sp: spKey('counterspell') }));
+    return 'wait';
+  }
+  return counterWith(ctx, b.c, c, key, Math.max(level, slot)) ? 'stopped' : undefined;
+}
+
+/** A player answered "Counterspell?": stop the spell (or try), else the waiting spell goes on. */
+function answerCounter(ctx: Ctx, x: Character, ask: ReactionAsk, yes: boolean) {
+  const s = ctx.state, k = ask.counter!, caster = s.characters[ask.by];
+  if (!caster) return;
+  if (yes && counterWith(ctx, x, caster, k.key, k.level)) return;
+  const me = tokenOfChar(s, caster.id);
+  if (!me) return;
+  const targets = k.targets.map(id => tokenOf(s, id)).filter((t): t is Token => !!t);
+  castSpell(ctx, caster, me, k.key, targets, { prepaid: k.slot, at: k.at, dir: k.dir, pick: k.pick });
+}
+
 /** A player's answer to a reaction offer (also used to decline what nobody answered). */
 function answer(ctx: Ctx, c: Character, yes: boolean, expired = false) {
   const ask = c.ask as ReactionAsk;
   c.ask = undefined;
   if (ask.oa) return answerOpportunity(ctx, c, ask.oa, yes, expired); // the walk goes on after it
   if (ask.feature) return void (yes && answerFeature(ctx, c, ask.feature, ask.by)); // a class reaction
+  if (ask.counter) return answerCounter(ctx, c, ask, yes && canReact(ctx, c, 'counterspell'));
   const yesOk = yes && canReact(ctx, c, ask.spell);
   if (ask.spell === 'shield') {
     if (yesOk) {
@@ -372,6 +429,7 @@ export function aimPoint(me: Token, a: { at?: [number, number]; dir?: string }):
 }
 
 export interface CastOpts {
+  prepaid?: number; // the slot was already spent (a spell resumed after a Counterspell prompt): no slot, no new counter
   pick?: string; // the option of a spell with `picks` (Chromatic Orb's type, Enlarge or Reduce): the bar sends it as `item`
   at?: [number, number];
   dir?: string;
@@ -414,7 +472,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
   if (no) return no;
   const base = a.fromItem?.noConc && pre.sp.conc ? { ...pre.sp, conc: false } : pre.sp; // Ring of Invisibility, potions: no concentration
   // no pick sent: the first option (Lesser Restoration: the first condition a target has)
-  const fits = (k: string) => base.pickAs !== 'cures' || targets.some(x => { const tc = charOfToken(s, x.id); return !!tc && has(tc, k); });
+  const fits = (k: string) => base.pickAs !== 'cures' || targets.some(x => { const tc = charOfToken(s, x.id); return !!tc && (has(tc, k) || tc.conditions.some(y => y.startsWith(`${k}:`))); });
   const pick = base.picks ? (a.pick && base.picks.includes(a.pick) ? a.pick : a.pick ? undefined : base.picks.find(fits) || base.picks[0]) : undefined;
   if (base.picks && !pick) return refuse('err.badPick', { pick: String(a.pick), picks: base.picks.join(', ') });
   const sp = pick ? picked(base, pick) : base;
@@ -428,6 +486,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
     if (s.combat) return refuse('err.ritualFight');
     slot = sp.lvl;
   } else if (again || moveMark) slot = active!.slot;
+  else if (a.prepaid) slot = a.prepaid;
   else {
     if (s.combat && !['action', 'bonus', 'reaction'].includes(sp.time)) return refuse('err.castTimeFight');
     const per = innateOf(c.sheet, key);
@@ -442,6 +501,12 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
       slot = r;
       spendSlot(c, slot);
     }
+  }
+  // Counterspell: a foe within 60 ft that sees the caster may stop it (an AI or NPC at once, a player is asked)
+  if (sp.lvl && !a.prepaid && !again && !moveMark && sp.time !== 'reaction') {
+    const cs = tryCounter(ctx, c, me, key, slot, sp.lvl, targets, a);
+    if (cs === 'stopped') return { data: { countered: true } };
+    if (cs === 'wait') return { data: { waiting: 'counterspell' } };
   }
   // a new concentration spell ends the old one (and a recast replaces the same spell's effect)
   if (!again && !moveMark) {
@@ -665,7 +730,10 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         const late = !!tc.resources?.staleDead || (!!s.combat && s.combat.round - (tc.resources?.deadAt ?? s.combat.round) > 10);
         if (key === 'revivify' && late) return refuse('err.tooLongDead', { name: name(tc) }); // Revivify: within a minute
         cast(t);
-        if (key === 'raise dead') (tc.resources ??= {}).raised = 4; // -4 to attacks, saves and checks, one less each long rest
+        if (key === 'raise dead') {
+          (tc.resources ??= {}).raised = 4; // -4 to attacks, saves and checks, one less each long rest
+          addCond(tc, 'raised');
+        }
         tc.sheet.hp.cur = 1;
         tc.deathSaves = undefined;
         dropConds(tc, x => x === 'dead' || x === 'down' || x === 'stable');
@@ -710,6 +778,13 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       for (const x of chars as Character[]) {
         for (const cond of conds) addCond(x, cond, ctx); // immunities and auras apply (logged)
         for (const cond of sp.cures || []) {
+          const lvl = x.conditions.find(y => y.startsWith(`${cond}:`)); // exhaustion:N goes down one level
+          if (lvl) {
+            const n = Number(lvl.split(':')[1]) - 1;
+            x.conditions = x.conditions.map(y => (y === lvl ? `${cond}:${n}` : y)).filter(y => y !== `${cond}:0`);
+            ctx.log('act', msg('log.spCured', { name: name(x), _cond: `cond.${cond}` }));
+            continue;
+          }
           if (!has(x, cond)) continue;
           dropConds(x, y => y === cond);
           release(ctx, x, cond);
@@ -763,6 +838,12 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
     }
     default: {
       if (sp.special === 'dispel') return dispel(ctx, c, me, key, sp, slot, targets);
+      if (sp.quiver && again) return quiver(ctx, c, me, targets);
+      if (sp.quiver) {
+        cast();
+        ctx.log('act', msg('log.spCasts', { _sp: spKey(key), ...lineUp }), { who });
+        return { data: { ready: nm }, hold: none };
+      }
       cast(targets[0]);
       ctx.log('act', msg('log.spNarrate', { _sp: spKey(key), ...lineUp, _text: `${spKey(key)}.text` }), { who });
       return { data: { cast: nm, narrate: true }, hold: none };
@@ -793,7 +874,8 @@ export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: 
       out[name(x)] = 'saved';
       continue;
     }
-    const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','), dc);
+    const fighting = sp.fightAdv && !!ctx.state.combat && hostile(c, x); // Charm Person: advantage while you fight it
+    const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','), dc, fighting ? 1 : 0);
     const ok = sv >= dc;
     const dmg = classHooks.saveDamage({ ctx, c: x, ab: sp.save!, saved: ok, half: !!sp.half, rolled, amount: ok ? (sp.half ? Math.floor(rolled / 2) : 0) : rolled }); // Evasion
     const dealt = sp.noKill ? Math.min(dmg, Math.max(0, x.sheet.hp.cur + x.sheet.hp.temp - 1)) : dmg; // Harm leaves 1 HP
@@ -1011,6 +1093,27 @@ export function push(ctx: Ctx, from: Token, t: Token, ft: number) {
     if (ft < 0 && gap(s, from, { x: q[0], y: q[1], size: t.size }) <= adjFt(s)) break; // pulled up next to the caster
   }
   if (to[0] !== t.x || to[1] !== t.y) walk(ctx, t, to[0], to[1], false);
+}
+
+/** Swift Quiver: two attacks with a ranged weapon (no ammunition used). */
+function quiver(ctx: Ctx, c: Character, me: Token, targets: Token[]): Resolved {
+  const i = weaponsOf(c).findIndex(w => weaponInfo(w).reach === 0 && !!weaponInfo(w).range);
+  const t = targets[0];
+  if (i < 0) {
+    // no ranged weapon on the sheet: the DM narrates the arrows
+    ctx.log('act', msg('log.spNarrate', { _sp: spKey('swift quiver'), _up: '', _text: 'sp.swift quiver.text' }), { who: name(c) });
+    return { data: { narrate: true }, hold: { targets: [] } };
+  }
+  if (!t) return refuse('err.pickTarget');
+  const out: unknown[] = [];
+  for (let k = 0; k < 2; k++) {
+    const tc = charOfToken(ctx.state, (targets[k] || t).id);
+    if (!tc || has(tc, 'dead')) break;
+    const r = weaponAttack(ctx, c, me, weaponsOf(c)[i], targets[k] || t);
+    if (isRefusal(r)) return k ? { data: { attacks: out }, hold: { targets: [] } } : r;
+    out.push((r as { data?: unknown })?.data);
+  }
+  return { data: { attacks: out }, hold: { targets: [] } };
 }
 
 /** Witch Bolt's later turns: 1d12 lightning to the same creature, no attack roll (it ends beyond its range). */

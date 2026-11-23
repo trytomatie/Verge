@@ -80,6 +80,8 @@ export interface SpellDef {
   split?: { dice: string; type: string }; // the part of `dmg` of another damage type, rolled and resisted apart (Ice Storm; 'pick' = the chosen one)
   dust?: boolean; // a creature it drops to 0 HP is dead, a PC too (Disintegrate)
   drainMax?: boolean; // the hit point maximum drops by the damage for an hour (Harm)
+  fightAdv?: boolean; // the target saves with advantage while the caster's side fights it (Charm Person)
+  quiver?: boolean; // `again` makes two ranged weapon attacks (Swift Quiver)
   picks?: string[]; // options to choose when casting (the bar's "which one?" menu, sent as `item`); the first is the default
   pickAs?: 'type' | 'cond' | 'cures'; // what the pick sets: the damage type, the condition (through pickCond), what it cures
   pickCond?: Record<string, string>; // pick -> condition (Enlarge/Reduce: reduce -> reduced)
