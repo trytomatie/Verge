@@ -166,10 +166,13 @@ export function rangeOf(c: Character, key: string) {
   return SPELLS[key]?.kind === 'atk' && c.sheet.feats?.some(f => f.id === 'spell-sniper') ? out * 2 : out; // Spell Sniper
 }
 
-/** Walking speed in feet: the sheet's, through the class's `speed` (Fast Movement, Unarmored Movement). */
+/** Walking speed in feet: the sheet's, through the class's `speed` (Fast Movement, Unarmored Movement; 0 is a
+ *  real speed: exhaustion 5). Grappled and restrained make it 0 (not under Freedom of Movement). */
 export function speedOf(c: Character) {
-  const cls = statsOf(c).cls;
-  if (c.conditions.includes('stopped')) return 0; // Sentinel: speed 0 for the rest of the turn
-  return (cls && CLASSES[cls].speed?.(c, c.sheet.speed)) || c.sheet.speed;
+  const cls = statsOf(c).cls, has = (x: string) => c.conditions.includes(x);
+  if (has('stopped')) return 0; // Sentinel: speed 0 for the rest of the turn
+  if ((has('grappled') || has('restrained')) && !has('free moving')) return 0;
+  const ft = cls ? CLASSES[cls].speed?.(c, c.sheet.speed) : undefined;
+  return ft ?? c.sheet.speed;
 }
 

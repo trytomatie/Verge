@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GameEvent } from '../shared/protocol.ts';
 import type { GameState } from '../shared/types.ts';
-import { createTable } from '../server/table.ts';
+import { createTable, type Ctx } from '../server/table.ts';
 import { fixedRng } from '../server/dice.ts';
 import { hotbarOf } from '../shared/hotbar.ts';
 import { segmentClear } from '../shared/collision.ts';
+import { speedOf } from '../shared/spells.ts';
 import { makeState, sheet } from './fixture.ts';
-import { heal } from '../server/rules/core.ts';
+import { addCond, applyHit, heal } from '../server/rules/core.ts';
 
 const DM = { role: 'dm' } as const;
 const P1 = { role: 'player', id: 'p1' } as const;
@@ -560,4 +561,33 @@ test('monster turn: a library creature\'s own tactics count (hold: no moving); i
   q.push(15, 4); // 4+3 = 7 piercing -> 3
   table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
   assert.equal(ch(k.char).sheet.hp.cur, 17);
+});
+
+test("conditions: a stat block's condition immunities keep a condition from landing (core addCond)", () => {
+  const { table, place, ch } = setup(s => void (s.library.kob.condImmune = ['poisoned']));
+  const k = place('kob', 5, 5);
+  const lines: string[] = [];
+  const ctx = { state: table.state, actor: DM, rng: () => 10, emit() {}, log: (_k: string, text: string) => void lines.push(text) } as unknown as Ctx;
+  applyHit(ctx, { char: k.char, damage: 0, cond: 'poisoned,prone' });
+  assert.deepEqual(ch(k.char).conditions, ['prone']);
+  assert.ok(lines.some(x => x.includes('log.condImmune')));
+  assert.equal(addCond(ch('wen'), 'poisoned', ctx), true); // no immunity: lands
+});
+
+test('speed: 0 is a real speed (exhaustion 5), grappled and restrained stop a creature, Freedom of Movement ignores them', () => {
+  const { ch } = setup();
+  const wen = ch('wen');
+  wen.sheet.speed = 30;
+  assert.equal(speedOf(wen), 30);
+  Object.assign(wen.sheet, { classId: 'barbarian', level: 3 });
+  wen.conditions.push('exhaustion:5');
+  assert.equal(speedOf(wen), 0); // the class hook says 0: not the sheet's 30
+  wen.conditions = ['exhaustion:2'];
+  assert.equal(speedOf(wen), 15);
+  for (const c of ['grappled', 'restrained']) {
+    wen.conditions = [c];
+    assert.equal(speedOf(wen), 0, c);
+    wen.conditions.push('free moving');
+    assert.equal(speedOf(wen), 30, c);
+  }
 });

@@ -798,6 +798,7 @@ export const de: Record<string, string> = {
   'log.heals': '{name} heilt {n} ({why})',
   'log.healsPc': '{name} heilt {n} ({why}): {cur}/{max} TP',
   'log.isCond': '{name} ist {_cond}',
+  'log.condImmune': '{name} kann nicht {_cond} werden',
   'log.attack': '{atk} -> {target}: {total}{_adv}{_ac}, {_res}{_dmg}{_extra}',
   'frag.adv': ' (Vorteil: {_why})',
   'frag.dis': ' (Nachteil: {_why})',

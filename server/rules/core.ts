@@ -46,7 +46,19 @@ export function gap(s: GameState, a: Pick<Token, 'x' | 'y' | 'size'>, b: Pick<To
 export const hostile = (a: Character, b: Character) => a.side !== b.side && a.side !== 'neutral' && b.side !== 'neutral';
 export const isOut = (c: Character) => c.conditions.includes('dead') || c.conditions.includes('down') || c.sheet.hp.cur <= 0;
 export const has = (c: Character, cond: string) => c.conditions.includes(cond);
-export const addCond = (c: Character, cond: string) => void (has(c, cond) || c.conditions.push(cond));
+/** Puts a condition on `c` unless it is immune: its stat block's condition immunities or a class's `immune`
+ *  hook (Mindless Rage, Aura of Courage). Pass `ctx` where you have it: auras and stat blocks need the state,
+ *  and an immunity is logged. Returns whether `c` has the condition now. */
+export function addCond(c: Character, cond: string, ctx?: Ctx): boolean {
+  if (has(c, cond)) return true;
+  const tpl = ctx && c.libraryId ? ctx.state.library[c.libraryId] : undefined;
+  if (tpl?.condImmune?.includes(cond) || hooks.immune(c, cond, ctx)) {
+    ctx?.log('act', msg('log.condImmune', { name: name(c), _cond: `cond.${cond}` }));
+    return false;
+  }
+  c.conditions.push(cond);
+  return true;
+}
 export const dropConds = (c: Character, f: (x: string) => boolean) => void (c.conditions = c.conditions.filter(x => !f(x)));
 
 /** Tokens on the scene that are creatures. */
@@ -90,12 +102,12 @@ export function setDead(ctx: Ctx, c: Character) {
 }
 
 /** Damage after resistances and temp HP; at 0 HP a PC fails death saves instead (two on a crit). */
-export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boolean; type?: string; by?: Id } = {}) {
+export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boolean; type?: string; by?: Id; spell?: boolean } = {}) {
   if (has(c, 'dead')) return;
   const hp = c.sheet.hp;
   const tok = tokenOfChar(ctx.state, c.id);
   let n = Math.max(0, Math.round(amount));
-  n = Math.max(0, Math.round(hooks.damaged({ ctx, c, amount: n, type: o.type, crit: o.crit }))); // class resistances (Rage)
+  n = Math.max(0, Math.round(hooks.damaged({ ctx, c, amount: n, type: o.type, crit: o.crit, spell: o.spell }))); // class resistances (Rage)
   if (!adeptIgnores(o.by ? ctx.state.characters[o.by] : undefined, o.type)) n = resisted(c.sheet, n, o.type); // a stat block's immunities, resistances, vulnerabilities (Elemental Adept ignores its element's resistance)
   // Blade Ward; resistances don't stack, so not on top of Rage's
   if (has(c, 'blade ward') && !has(c, 'raging') && (!o.type || /bludg|pierc|slash/.test(o.type))) n = Math.floor(n / 2);
@@ -153,6 +165,7 @@ export interface Hit {
   cond?: string; // "a,b" for several
   held?: boolean; // waits for a reaction (Shield): not applied now
   by?: Id; // the attacker (for Hellish Rebuke)
+  spell?: boolean; // damage from a spell, also a lasting effect's tick or a hit held for a reaction (Aura of Warding)
 }
 
 export function applyHit(ctx: Ctx, h: Hit, override?: number) {
@@ -167,9 +180,8 @@ export function applyHit(ctx: Ctx, h: Hit, override?: number) {
   const dmg = override ?? h.damage;
   if (dmg > 0) damage(ctx, c, dmg, h);
   if (h.cond && !has(c, 'dead')) {
-    const conds = h.cond.split(',');
-    for (const x of conds) addCond(c, x);
-    ctx.log('act', msg('log.isCond', { name: name(c), _cond: conds.map(x => `cond.${x}`).join(',') }));
+    const conds = h.cond.split(',').filter(x => addCond(c, x, ctx));
+    if (conds.length) ctx.log('act', msg('log.isCond', { name: name(c), _cond: conds.map(x => `cond.${x}`).join(',') }));
     for (const x of conds) spellHooks.cond?.(ctx, c, x);
   }
   if (dmg > 0 && h.by) spellHooks.hurt?.(ctx, c, h.by);
@@ -296,7 +308,7 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
     _ac: tgt.kind === 'pc' ? 'frag.vsAc' : '', _res: crit ? 'frag.crit' : hit ? 'frag.hit' : 'frag.miss', _dmg: hit ? 'frag.for' : '',
     _extra: extras.length ? 'frag.extras' : '', _extras: extras.map(x => `extra.${x}`).join(','),
   }), { who: name(att) });
-  const out: Hit = { char: tgt.id, damage: total, crit: crit || undefined, miss: !hit || undefined, type: a.type || undefined, by: att.id };
+  const out: Hit = { char: tgt.id, damage: total, crit: crit || undefined, miss: !hit || undefined, type: a.type || undefined, by: att.id, spell: a.spell || undefined };
   if (react === 'ask' && tgt.ask) {
     tgt.ask.hit = { ...out };
     out.held = true;

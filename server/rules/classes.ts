@@ -120,6 +120,7 @@ export interface DamageInfo {
   amount: number;
   type?: string;
   crit?: boolean;
+  spell?: boolean; // spell damage (Hit.spell): a cast, a lasting effect's tick, a hit held for a reaction
 }
 
 /** A spell that was just cast (server/rules/spells.ts castSpell): Arcane Ward, Grim Harvest. */
@@ -178,6 +179,7 @@ export interface ClassModule {
   entry?(ctx: Ctx, c: Character, e: HotbarEntry, a: { meta?: unknown }): void; // a bar entry about to be used: change it for this use (Quickened: cost, Distant: range)
   attacks?(c: Character): number; // weapon attacks per Attack action (Extra Attack: 2; the engine takes the highest, default 1)
   keepFocus?(ctx: Ctx, c: Character, key: string): boolean; // damage would ask for a concentration save on spell `key`: true keeps it without one (Focused Conjuration)
+  immune?(c: Character, cond: string, ctx?: Ctx): boolean; // core addCond: true = `cond` doesn't land on `c` (Mindless Rage, Aura of Courage); no ctx when the caller has none
 }
 
 export const MODULES: Record<ClassId, ClassModule> = { barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock, wizard };
@@ -209,6 +211,8 @@ export const hooks = {
   attacks: (c: Character) => Math.max(1, ...all().map(m => m.attacks?.(c) ?? 1)),
   /** Concentration survives damage without a save (spells.ts, before the CON save). */
   keepFocus: (ctx: Ctx, c: Character, key: string) => all().some(m => m.keepFocus?.(ctx, c, key)),
+  /** A condition can't land on the creature (core.ts addCond). */
+  immune: (c: Character, cond: string, ctx?: Ctx) => all().some(m => m.immune?.(c, cond, ctx)),
   /** Creature id -> unharmed, for the creatures spared from this spell's saves. */
   spare: (x: Omit<SpareInfo, 'spare'>) => {
     const out = new Map<Id, boolean>();

@@ -50,8 +50,7 @@ function massSave(ctx: Ctx, c: Character, list: { c: Character }[], cond: string
     const sv = saveRoll(ctx, b.c, 'wis');
     const ok = sv >= dc;
     ctx.log('roll', msg(logKey, { target: name(b.c), sv, dc, _res: res(ok) }), { who: name(c) });
-    if (ok) continue;
-    addCond(b.c, cond);
+    if (ok || !addCond(b.c, cond, ctx)) continue;
     (b.c.resources ??= {})[counter] = ROUNDS;
     out.push(b.c);
   }
@@ -152,8 +151,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       // shortcut: Suggestion as "charmed until hurt or a rest", no concentration link; the DM plays the course of action
       dropConds(r.c, k => k === 'read-thoughts');
       delete r.c.resources!._thoughts;
-      addCond(r.c, 'charmed');
-      r.c.resources!._suggested = 1;
+      if (addCond(r.c, 'charmed', ctx)) r.c.resources!._suggested = 1;
       ctx.emit({ type: 'anim', token: me.id, anim: 'cast', target: r.t.id });
       ctx.log('act', msg('log.cleric.suggest', { target: name(r.c) }), { who });
       return { data: { target: name(r.c) } };

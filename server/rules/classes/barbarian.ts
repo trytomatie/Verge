@@ -85,12 +85,10 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       const sv = immune ? 99 : saveRoll(ctx, tc, 'wis');
       const ok = sv >= dc;
       ctx.log('roll', msg('log.intimidate', { name: name(tc), sv, dc, _res: ok ? 'frag.saved' : 'frag.failed' }), { who });
+      const scared = !ok && addCond(tc, 'frightened', ctx); // an aura or Mindless Rage may stop it
       if (ok) r[`_ipx:${tc.id}`] = 1;
-      else {
-        addCond(tc, 'frightened');
-        res(tc)[key] = s.combat?.round ?? 0;
-      }
-      return { data: { done: f.id, frightened: !ok } };
+      else if (scared) res(tc)[key] = s.combat?.round ?? 0;
+      return { data: { done: f.id, frightened: scared } };
     }
     case 'ritual-commune-nature':
     case 'ritual-beast-sense':
@@ -132,12 +130,16 @@ function setExhaustion(ctx: Ctx, c: Character, n: number) {
   if (n >= 6) setDead(ctx, c);
 }
 
-/** Mindless Rage: a raging berserker sheds charmed and frightened.
- *  shortcut: there is no condition-immunity hook, so the condition lands and is shed at the next hook (rage start,
- *  turn start / end, own attack, own roll); add one in addCond when a second feature needs immunity. */
+/** Mindless Rage: a raging berserker can't be charmed or frightened (core addCond asks `immune`). */
+const MINDLESS = ['charmed', 'frightened'];
+export function immune(c: Character, cond: string) {
+  return MINDLESS.includes(cond) && has(c, 'raging') && hasFeature(c, 'mindless-rage');
+}
+
+/** Mindless Rage: charmed or frightened when the rage starts is shed (PHB: suspended for the rage). */
 function calm(ctx: Ctx, c: Character) {
   if (!has(c, 'raging') || !hasFeature(c, 'mindless-rage')) return;
-  for (const k of ['charmed', 'frightened']) {
+  for (const k of MINDLESS) {
     if (!has(c, k)) continue;
     dropConds(c, x => x === k);
     ctx.log('act', msg('log.mindless', { name: name(c), _cond: `cond.${k}` }));
@@ -179,10 +181,6 @@ const feed = (c: Character) => void (hasFeature(c, 'rage') && (res(c)._fed = 1))
 export function attack(x: AttackInfo) {
   const { att, tgt, a, ctx } = x, s = ctx.state;
   if (hostile(att, tgt)) feed(att);
-  if (has(att, 'frightened') && has(att, 'raging') && hasFeature(att, 'mindless-rage')) {
-    if (!has(att, 'blinded')) x.adv(1, 'mindless rage'); // the engine already counted the fear against this attack
-    calm(ctx, att);
-  }
   const mine = !s.combat || turnInfo(s).charId === att.id;
   if (mine && hasFeature(att, 'reckless-attack')) res(att)._atk = stamp(s);
   if (has(tgt, 'reckless')) x.adv(1, 'reckless target');
@@ -239,7 +237,6 @@ function relentless(ctx: Ctx, c: Character, n: number) {
 export function roll(x: RollInfo) {
   const c = x.c;
   settleFrenzy(x.ctx, c);
-  calm(x.ctx, c);
   if (has(c, 'raging') && x.ability === 'str') x.adv(1, 'rage');
   if (x.kind === 'init' && hasFeature(c, 'feral-instinct')) x.adv(1, 'feral instinct');
   // Aspect of the Bear: plain STR checks (push, pull, lift, break), not Athletics
@@ -253,7 +250,6 @@ export function roll(x: RollInfo) {
 export function turnStart(ctx: Ctx, c: Character) {
   dropConds(c, x => x === 'reckless');
   settleFrenzy(ctx, c);
-  calm(ctx, c);
   if (!has(c, 'raging')) return;
   const r = res(c);
   r._rageLeft = (r._rageLeft ?? RAGE_ROUNDS) - 1;
@@ -263,7 +259,6 @@ export function turnStart(ctx: Ctx, c: Character) {
 /** A rage fades when your turn ends without an attack on a foe or damage taken since your last turn. */
 export function turnEnd(ctx: Ctx, c: Character) {
   fears(ctx, c);
-  calm(ctx, c);
   if (!hasFeature(c, 'rage')) return;
   const r = res(c);
   if (has(c, 'raging') && !r._fed) endRage(ctx, c, true);

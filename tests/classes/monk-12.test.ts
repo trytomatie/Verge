@@ -10,6 +10,7 @@ import { buildEntries } from '../../shared/hotbar.ts';
 import type { Character, GameState } from '../../shared/types.ts';
 import { createTable, type Ctx } from '../../server/table.ts';
 import { hooks } from '../../server/rules/classes.ts';
+import { addCond, applyHit } from '../../server/rules/core.ts';
 import { makeState } from '../fixture.ts';
 import { DM, P1, fight } from './helper.ts';
 
@@ -136,7 +137,7 @@ test('Evasion: a DEX save for half takes nothing on a success and half on a fail
   assert.equal(u.hero().sheet.hp.cur, u.hero().sheet.hp.max - 9);
 });
 
-test('Stillness of Mind ends charmed and frightened; Purity of Body: no poison damage, poisoned falls off', () => {
+test("Stillness of Mind ends charmed and frightened; Purity of Body: no poison damage, can't be poisoned or diseased", () => {
   const f = fight('monk', 10);
   f.hero().conditions.push('charmed', 'frightened', 'prone');
   assert.equal(f.use('feat:stillness-of-mind').ok, true);
@@ -145,14 +146,13 @@ test('Stillness of Mind ends charmed and frightened; Purity of Body: no poison d
   const ctx = { state: f.table.state, log: () => {}, emit: () => {} } as unknown as Ctx;
   assert.equal(hooks.damaged({ ctx, c: f.hero(), amount: 10, type: 'poison' }), 0);
   assert.equal(hooks.damaged({ ctx, c: f.hero(), amount: 10, type: 'fire' }), 10);
+  // Purity of Body: poisoned / diseased don't land (core addCond asks the class `immune` hook)
   const g = fight('monk', 10);
-  g.hero().conditions.push('poisoned');
-  g.use('w:0', [g.foe.token]);
-  assert.ok(!g.hero().conditions.includes('poisoned'));
+  applyHit({ ...ctx, state: g.table.state } as Ctx, { char: 'hero', damage: 0, cond: 'poisoned,prone' });
+  assert.deepEqual(g.hero().conditions, ['prone']);
+  assert.equal(addCond(g.hero(), 'diseased'), false);
   const h = fight('monk', 9);
-  h.hero().conditions.push('poisoned');
-  h.use('w:0', [h.foe.token]);
-  assert.ok(h.hero().conditions.includes('poisoned'));
+  assert.equal(addCond(h.hero(), 'poisoned'), true);
   assert.equal(hooks.damaged({ ctx, c: h.hero(), amount: 10, type: 'poison' }), 10);
 });
 

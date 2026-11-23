@@ -126,7 +126,7 @@ export function spellTurnEnd(ctx: Ctx, c: Character) {
         const sp = SPELLS[e.spell];
         if (sp?.tick) {
           const n = Math.max(0, rollEv(ctx, name(x), `${title(e.spell)} damage`, spellDice(sp, e.slot, statsOf(x).castLevel, sp.tick)).total);
-          settle(ctx, `${name(x)}: ${title(e.spell)}`, [{ char: c.id, damage: n, type: sp.type, by: x.id }]);
+          settle(ctx, `${name(x)}: ${title(e.spell)}`, [{ char: c.id, damage: n, type: sp.type, by: x.id, spell: true }]);
         }
         continue;
       }
@@ -489,7 +489,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const rolled = dmg ? Math.max(0, rollEv(ctx, who, `${nm} damage`, dmg).total) : 0;
       if (!sp.save) {
         // no save (Cloud of Daggers, Hunger of Hadar): everyone inside takes it
-        settle(ctx, `${who}: ${nm}`, inside.map(b => ({ char: b.c.id, damage: rolled, type: sp.type, cond: sp.cond })));
+        settle(ctx, `${who}: ${nm}`, inside.map(b => ({ char: b.c.id, damage: rolled, type: sp.type, cond: sp.cond, spell: true })));
         return { data: { affected: inside.map(b => name(b.c)), damage: rolled }, hold: { targets: conds.length ? inside.map(b => b.c.id) : [] } };
       }
       const r = saves(ctx, c, key, sp, inside.map(b => b.c), rolled, st.spellDc, slot);
@@ -511,7 +511,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         cast(t);
       }
       ctx.log('act', msg('log.spDarts', { _sp: spKey(key), ...lineUp, hits: [...per].map(([id, d]) => `${name(s.characters[id])} ${d}`).join(', '), type: String(sp.type) }), { who });
-      settle(ctx, `${who}: ${nm}`, [...per].map(([char, d]) => ({ char, damage: d, type: sp.type, by: c.id })));
+      settle(ctx, `${who}: ${nm}`, [...per].map(([char, d]) => ({ char, damage: d, type: sp.type, by: c.id, spell: true })));
       return { data: { damage: Object.fromEntries([...per].map(([id, d]) => [name(s.characters[id]), d])) }, hold: { targets: [], on: darts[0].id } };
     }
     case 'heal': {
@@ -657,6 +657,7 @@ function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Charact
     if (!ok && sp.cond) failed.push(x.id);
     ctx.log('roll', msg('log.spSave', { _sp: spKey(key), target: name(x), sv, dc, dmg: dealt, type: sp.type ? ' ' + sp.type : '', _ab: `ab.${sp.save}`, _res: ok ? 'frag.saved' : 'frag.failed', _dmg: dealt ? 'frag.saveDmg' : '' }), { who: name(c) });
   }
+  for (const h of hits) h.spell = true; // spell damage, also at a turn start (Spirit Guardians): Aura of Warding
   settle(ctx, `${name(c)}: ${title(key)}`, hits);
   return { data: { saves: out, damage: rolled }, failed };
 }

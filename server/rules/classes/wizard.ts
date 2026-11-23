@@ -266,13 +266,13 @@ function gaze(ctx: Ctx, c: Character, me: Token, targets: Token[]): Result {
     ctx.log('roll', msg('log.wiz.gazeSave', { target: name(r.c), sv, dc }), { who });
     return { data: { target: name(r.c), saved: true } };
   }
-  for (const x of ['charmed', 'incapacitated']) {
-    addCond(r.c, x);
-    spellHooks.cond?.(ctx, r.c, x); // incapacitated: its concentration ends
-  }
+  ctx.log('roll', msg('log.wiz.gazeFail', { target: name(r.c), sv, dc }), { who });
+  if (!addCond(r.c, 'charmed', ctx)) return { data: { target: name(r.c), saved: false } }; // immune to charm (Aura of Devotion)
+  spellHooks.cond?.(ctx, r.c, 'charmed');
+  addCond(r.c, 'incapacitated', ctx);
+  spellHooks.cond?.(ctx, r.c, 'incapacitated'); // its concentration ends
   c.conditions.push(`gaze:${r.c.id}`);
   res(c)._gazeLeft = 2;
-  ctx.log('roll', msg('log.wiz.gazeFail', { target: name(r.c), sv, dc }), { who });
   return { data: { target: name(r.c), saved: false } };
 }
 

@@ -217,19 +217,14 @@ export function hit(x: HitInfo) {
 
 /** A long rest ends the shape (the engine already filled the beast's HP: fill the druid's instead). */
 export function rest(ctx: Ctx, c: Character, kind: Recovery) {
-  if (hasFeature(c, 'natures-ward')) dropConds(c, x => WARD_CONDS.includes(x));
   if (kind !== 'long' || !c.form) return;
   revert(ctx, c);
   c.sheet.hp.cur = c.sheet.hp.max;
 }
 
-/** Nature's Ward: poisoned and diseased fall off.
- *  shortcut: at the start and end of each turn (no condition-immunity hook yet), so a poison holds until then */
-export function turnStart(_ctx: Ctx, c: Character) {
-  if (hasFeature(c, 'natures-ward')) dropConds(c, x => WARD_CONDS.includes(x));
-}
-export function turnEnd(ctx: Ctx, c: Character) {
-  turnStart(ctx, c);
+/** Nature's Ward: can't be poisoned or diseased (core addCond asks). */
+export function immune(c: Character, cond: string) {
+  return WARD_CONDS.includes(cond) && hasFeature(c, 'natures-ward');
 }
 
 // Land's Stride: the plant spell being cast in this action (its first saves), keyed by the action's ctx

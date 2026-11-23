@@ -361,7 +361,7 @@ export function attacks(c: Character) {
 }
 
 /** Marks "attacked with a monk weapon this turn"; Martial Arts DEX for monk weapons; Shadow Step's
- *  advantage; attacking ends Tranquility; Purity of Body takes away a poisoned disadvantage. */
+ *  advantage; attacking ends Tranquility. */
 export function attack(x: AttackInfo) {
   const { ctx, att, a } = x;
   if (!a.spell && MONK_WEAPON.test(a.name) && ctx.state.combat && turnInfo(ctx.state).charId === att.id && hasFeature(att, 'martial-arts')) (att.resources ??= {})._monkAtk = stamp(ctx.state);
@@ -372,10 +372,6 @@ export function attack(x: AttackInfo) {
     dropConds(att, y => y === 'shadow step');
   }
   dropConds(att, y => y === 'tranquility');
-  if (has(att, 'poisoned') && hasFeature(att, 'purity-of-body')) {
-    dropConds(att, y => y === 'poisoned');
-    if (!has(att, 'prone') && !has(att, 'restrained')) x.adv(1, 'purity-of-body'); // cancels the 'hindered' already counted
-  }
 }
 
 /** Tranquility (sanctuary): a hostile attacker makes a WIS save against the monk's ki DC or misses.
@@ -481,8 +477,11 @@ export function turnStart(ctx: Ctx, c: Character) {
     delete c.resources._caught; // a caught missile not thrown back by now is just held
     delete c.resources._caughtType;
   }
-  // shortcut: Purity of Body drops poisoned at the monk's turn start (and before its attacks), not the moment it lands
-  if (hasFeature(c, 'purity-of-body')) dropConds(c, x => x === 'poisoned');
+}
+
+/** Purity of Body: can't be poisoned or diseased (core addCond asks). */
+export function immune(c: Character, cond: string) {
+  return (cond === 'poisoned' || cond === 'diseased') && hasFeature(c, 'purity-of-body');
 }
 
 /** Fangs of the Fire Snake and Shadow Step's advantage end with the turn; an addled foe gets its reactions
