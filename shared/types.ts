@@ -3,6 +3,7 @@
 import type { ClassId } from './classes/types.ts';
 import type { Slot } from './items.ts';
 import type { AudioState, Voice } from './audio.ts';
+import type { SheetFeat } from './feats.ts';
 
 export type Id = string;
 export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
@@ -58,6 +59,7 @@ export interface Sheet {
   resist?: string[]; // damage types taken at half ("fire"); NPC stat blocks
   immune?: string[]; // damage types ignored
   vulnerable?: string[]; // damage types taken double
+  feats?: SheetFeat[]; // feats taken instead of an Ability Score Improvement (shared/feats.ts)
 }
 
 /** A creature's own spellcasting (NPC stat blocks; PCs get theirs from the class). Spells cast with slots are
@@ -358,6 +360,7 @@ export interface Settings {
   flanking?: boolean; // optional rule: melee with an ally on the opposite side has advantage (default off)
   deathSavesPublic?: boolean; // false: players see only their own death saves (default: everyone's)
   playersRollInit?: boolean; // true: online players roll their PC's initiative themselves (default: engine rolls)
+  feats?: boolean; // false: no feats at Ability Score Improvement levels (default: the optional feat rule is on)
 }
 
 /** A shop the DM sets up; players it is open to trade with it (server/shop.ts). */

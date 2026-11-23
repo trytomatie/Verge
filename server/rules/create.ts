@@ -111,7 +111,7 @@ export const createHandlers: Record<string, Handler> = {
     const o = sh.classId ? levelOffer(sh, inp?.subclass) : null;
     if (!o) return refuse(sh.classId ? 'err.cc.maxLevel' : 'err.cc.noClass');
     if (!(dm && a.override)) {
-      const err = validateLevel(sh, inp);
+      const err = validateLevel(sh, inp, { noFeats: ctx.state.settings.feats === false });
       if (err) return err;
     }
     let gain = o.avgHp;

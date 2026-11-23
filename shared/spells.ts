@@ -7,6 +7,7 @@ import { CLASS_IDS, type ClassId } from './classes/types.ts';
 
 export { ALL_SPELLS as SPELLS, addDice, cantripScale, classSpells, scaleDice, spellCount, spellDice, upcasts } from './spells/index.ts';
 export type { CasterClass, CastTime, School, Shape, SpellDef, SpellKind } from './spells/index.ts';
+import { featSpells } from './feats.ts';
 import { ALL_SPELLS as SPELLS, type SpellDef } from './spells/index.ts';
 
 export const spellKey = (name: string) => name.trim().toLowerCase();
@@ -131,11 +132,13 @@ export function innateOf(sh: Sheet, key: string): number | undefined {
   const own = classInnate(sh).find(g => g.spells.includes(key)); // the class's (ClassDef.innate) win: Mystic Arcanum is also in `spells`
   if (own) return own.per;
   if (sh.spells.some(x => spellKey(x) === key)) return;
+  const feat = featSpells(sh).find(f => f.key === key); // Magic Initiate, Fey Touched...: at will or once per long rest
+  if (feat) return feat.per;
   return sh.spellcasting?.innate?.find(g => g.spells.some(x => spellKey(x) === key))?.per;
 }
 const classInnate = (sh: Sheet) => (sh.classId && CLASSES[sh.classId]?.innate?.(sh)) || [];
 /** Every innate spell key of a creature. */
-export const innateSpells = (sh: Sheet) => [...(sh.spellcasting?.innate || []).flatMap(g => g.spells.map(spellKey)), ...classInnate(sh).flatMap(g => g.spells)];
+export const innateSpells = (sh: Sheet) => [...(sh.spellcasting?.innate || []).flatMap(g => g.spells.map(spellKey)), ...classInnate(sh).flatMap(g => g.spells), ...featSpells(sh).map(f => f.key)];
 /** The resource that counts an innate spell's uses today. */
 export const dayKey = (key: string) => `day:${key}`;
 
@@ -159,12 +162,14 @@ export function acOf(c: Character) {
 /** A spell's range in feet for this caster: the spell's, through the class's `spellRange` (Eldritch Spear). */
 export function rangeOf(c: Character, key: string) {
   const ft = SPELLS[key]?.range || 0, cls = statsOf(c).cls;
-  return (cls && CLASSES[cls].spellRange?.(c, key, ft)) || ft;
+  const out = (cls && CLASSES[cls].spellRange?.(c, key, ft)) || ft;
+  return SPELLS[key]?.kind === 'atk' && c.sheet.feats?.some(f => f.id === 'spell-sniper') ? out * 2 : out; // Spell Sniper
 }
 
 /** Walking speed in feet: the sheet's, through the class's `speed` (Fast Movement, Unarmored Movement). */
 export function speedOf(c: Character) {
   const cls = statsOf(c).cls;
+  if (c.conditions.includes('stopped')) return 0; // Sentinel: speed 0 for the rest of the turn
   return (cls && CLASSES[cls].speed?.(c, c.sheet.speed)) || c.sheet.speed;
 }
 

@@ -7,6 +7,7 @@ import { SPELLS, dayKey, innateOf, innateSpells, mod, rangeOf, ridersOf, spellCo
 
 import { CLASSES, FEATURES, alwaysPrepared, type Feature } from './classes/index.ts';
 import { usableItems } from './items.ts';
+import { featActionsOf } from './feats.ts';
 
 // Class features live in shared/classes (one file per class); names and texts are translated: the name key
 // is `hb.<id>`, the texts are keys in the class's dictionaries.
@@ -231,7 +232,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
   const always = alwaysPrepared(c.sheet).map(spellKey);
   for (const k of spells) {
     const sp = SPELLS[k];
-    const unprepared = !!prepared && sp.lvl > 0 && !prepared.includes(k) && !always.includes(k);
+    const unprepared = !!prepared && sp.lvl > 0 && !prepared.includes(k) && !always.includes(k) && innateOf(c.sheet, k) === undefined; // feat spells need no preparing
     if (unprepared && !(sp.ritual && cs?.known && cs.ritual)) continue;
     const e = spellEntry(c, k, sp, s);
     const per = innateOf(c.sheet, k);
@@ -257,7 +258,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     out.push({ id: `item:${d.key}`, name: d.name, nameMsg: msg(`item.${d.key}`), kind: 'action', cost: s?.settings.potionBonus ? 'bonus' : 'action', target: 'self', damage: `${d.heal} healing`, ...text(msg('hb.drink', { heal: d.heal! })) });
   }
   out.push({ id: 'act:throw', name: 'Throw', nameMsg: msg('hb.throw'), kind: 'action', cost: 'action', target: 'token', rangeFt: Math.max(...throws.map(o => o.longFt)), options: throws, ...text(msg('hb.throw.text')) });
-  for (const f of featuresOf(c)) {
+  for (const f of [...featuresOf(c), ...(featActionsOf(c) as unknown as Feature[])]) { // feats' entries too (shared/feats.ts FEAT_ACTIONS)
     if (!f.cost) continue; // sheet-only feature
     const e: HotbarEntry = { id: `feat:${f.id}`, name: f.name, nameMsg: msg(`hb.${f.id}`), kind: 'feature', cost: f.cost, target: f.target || 'self', ally: f.ally, ...(f.text ? text(f.text(st.level)) : {}) };
     if (f.target === 'token') e.rangeFt = f.rangeFt ?? 5;

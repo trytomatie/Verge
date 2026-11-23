@@ -16,10 +16,11 @@ import { charOfToken, newId, tokenOf, tokenOfChar, type Ctx, type Result } from 
 import { bodies, ftPer, gap, has, hostile, isOut, name, walk } from './core.ts';
 import { isRefusal, weaponAttack } from './combat.ts';
 import { rulesHandlers } from './index.ts';
+import { mobileSafe, sentinelIgnoresDisengage } from './feats.ts';
 
 const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious'];
 /** Can't keep walking after the attack (or at all). */
-const stopped = (c: Character) => isOut(c) || INCAP.some(x => has(c, x)) || has(c, 'restrained') || has(c, 'grappled');
+const stopped = (c: Character) => isOut(c) || INCAP.some(x => has(c, x)) || has(c, 'restrained') || has(c, 'grappled') || has(c, 'stopped');
 
 /** A creature's melee weapons with their reach in feet. */
 const meleeOf = (c: Character) => weaponsOf(c).map(w => ({ w, reach: weaponInfo(w).reach })).filter(m => m.reach > 0);
@@ -80,8 +81,10 @@ export function provokingWalk(ctx: Ctx, t: Token, path: Sq[], o: WalkOpts = {}):
   if (o.count && eco) eco.moved += pathFeet(path, ftPer(s));
   const end = path[path.length - 1];
   const plain = () => void walk(ctx, t, end[0], end[1], false, path);
-  if (!s.combat || !c || has(c, 'disengaged') || path.length < 2) return plain();
-  const foes = bodies(s).filter(b => b.t.id !== t.id && !o.done?.includes(b.c.id) && hostile(b.c, c) && ready(ctx, b.c) && reachOf(b.c) > 0 && !holdsBack(ctx, b.c));
+  if (!s.combat || !c || path.length < 2) return plain();
+  // Disengaged: only Sentinels still swing; Mobile: no swing from foes it attacked in melee this turn (server/rules/feats.ts)
+  const free = (f: Character) => (!has(c, 'disengaged') || sentinelIgnoresDisengage(f)) && !mobileSafe(ctx, c, f);
+  const foes = bodies(s).filter(b => b.t.id !== t.id && !o.done?.includes(b.c.id) && hostile(b.c, c) && ready(ctx, b.c) && reachOf(b.c) > 0 && !holdsBack(ctx, b.c) && free(b.c));
   if (!foes.length) return plain();
   // where the walk leaves each reach (positions counted by the square the mover stands on)
   const pts = dense(path, !!o.free);

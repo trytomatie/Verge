@@ -12,6 +12,7 @@ import { markDown, newId, sayMs, scene, tokenOfChar, type Ctx, type Handler } fr
 import { hooks, type AttackInfo, type HitInfo, type RolledInfo, type RollInfo } from './classes.ts';
 import { resisted } from '../../shared/statblock.ts';
 import { giveAway } from '../sight.ts';
+import { adeptIgnores } from './feats.ts';
 
 /** Events are held back until the handler succeeds: a refusal halfway through must not animate anything. */
 export const buffered = (h: Handler): Handler => (ctx, a) => {
@@ -55,7 +56,7 @@ export function bodies(s: GameState): { t: Token; c: Character }[] {
 
 // Conditions that only mean something during a fight (cleared when it ends and on rests).
 export const FIGHT_CONDS = ['dashing', 'dodging', 'disengaged', 'reckless', 'helped', 'hidden', 'raging', 'blessed', 'baned', 'outlined', 'inspired', 'shield of faith', 'asleep', 'restrained', 'paralyzed',
-  'goaded', 'distracted', 'feinted', 'menaced', 'disarmed', 'evasive']; // the last six: Battle Master maneuvers (fighter.ts)
+  'goaded', 'distracted', 'feinted', 'menaced', 'disarmed', 'evasive', 'stopped']; // the last six: Battle Master maneuvers (fighter.ts)
 export const isFightCond = (x: string) => FIGHT_CONDS.includes(x) || x.startsWith('mark:');
 
 export const freshEconomy = (s: GameState): Economy => ({ action: true, bonus: true, reaction: true, moved: 0, creative: s.settings.creativeCharges });
@@ -89,13 +90,13 @@ export function setDead(ctx: Ctx, c: Character) {
 }
 
 /** Damage after resistances and temp HP; at 0 HP a PC fails death saves instead (two on a crit). */
-export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boolean; type?: string } = {}) {
+export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boolean; type?: string; by?: Id } = {}) {
   if (has(c, 'dead')) return;
   const hp = c.sheet.hp;
   const tok = tokenOfChar(ctx.state, c.id);
   let n = Math.max(0, Math.round(amount));
   n = Math.max(0, Math.round(hooks.damaged({ ctx, c, amount: n, type: o.type, crit: o.crit }))); // class resistances (Rage)
-  n = resisted(c.sheet, n, o.type); // a stat block's immunities, resistances, vulnerabilities
+  if (!adeptIgnores(o.by ? ctx.state.characters[o.by] : undefined, o.type)) n = resisted(c.sheet, n, o.type); // a stat block's immunities, resistances, vulnerabilities (Elemental Adept ignores its element's resistance)
   // Blade Ward; resistances don't stack, so not on top of Rage's
   if (has(c, 'blade ward') && !has(c, 'raging') && (!o.type || /bludg|pierc|slash/.test(o.type))) n = Math.floor(n / 2);
   const type = o.type ? ` ${o.type}` : ''; // shortcut: damage types stay English in every language, translate when it bothers anyone

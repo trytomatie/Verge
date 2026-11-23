@@ -161,7 +161,7 @@ spellHooks.damaged = (ctx, c, n) => {
   if (isOut(c) || INCAP.some(x => has(c, x))) return endConcentration(ctx, c, true);
   if (classHooks.keepFocus(ctx, c, e.spell)) return; // Focused Conjuration
   const dc = Math.max(10, Math.floor(n / 2));
-  const sv = saveRoll(ctx, c, 'con');
+  const sv = saveRoll(ctx, c, 'con', ['concentration']); // War Caster: advantage
   ctx.log('roll', msg('log.concSave', { _sp: spKey(e.spell), sv, dc, _res: sv >= dc ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
   if (sv < dc) endConcentration(ctx, c, true);
 };

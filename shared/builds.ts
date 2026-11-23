@@ -9,6 +9,7 @@ import {
   featureSpells, gainedFeatures, givenLanguages, givenSkills, grantsOf, levelOffer, pickedBefore, raceChoiceOptions, raceChoices, scoresOf, spellCounts, spellPickKind,
   spellPlan, STANDARD_ARRAY, subOf, toolPicks, type CreateInput, type LevelInput, type Picks, type Scores, type SpellPlan,
 } from './create.ts';
+import { featAbility } from './feat-rules.ts';
 import { LANGUAGES, raceOf, subraceOf } from './races.ts';
 import { ALL_SPELLS } from './spells/index.ts';
 import { ABILITIES, type Ability, type Sheet } from './types.ts';
@@ -276,11 +277,14 @@ export function autoLevel(sh: Sheet, given: Partial<LevelInput> = {}): LevelInpu
     o = levelOffer(sh, subclass, picks)!;
     if (Object.keys(picks).length === n) break;
   }
-  const asi = o.asi ? given.asi || autoAsi(sh, b.abilities) : undefined;
+  const feat = o.asi ? given.feat : undefined; // a feat instead of the asi (validated by the level-up)
+  const asi = o.asi && !feat ? given.asi || autoAsi(sh, b.abilities) : undefined;
   const ab = { ...sh.abilities };
   for (const a of ABILITIES) ab[a] += asi?.[a] || 0;
+  const fa = featAbility(feat);
+  if (fa) ab[fa] += 1;
   o = levelOffer(sh, subclass, picks, ab)!;
-  const out: LevelInput = { hp: given.hp || 'avg', subclass, choices: Object.keys(picks).length ? picks : undefined, asi };
+  const out: LevelInput = { hp: given.hp || 'avg', subclass, choices: Object.keys(picks).length ? picks : undefined, asi, ...(feat ? { feat } : {}) };
   if (o.plan) {
     const prepNow = o.plan.book ? (sh.prepared || []).map(s => s.toLowerCase()) : [...have].filter(k => lvl(k) > 0);
     const bookHave = [...have].filter(k => o.plan!.spellList.includes(k) && lvl(k) > 0);

@@ -9,6 +9,8 @@ import { SKILL_KEYS, SKILLS, mod, profBonus, slotsFor } from './classes/common.t
 import { alwaysPrepared, CLASSES } from './classes/index.ts';
 import type { ClassDef, ClassFeature, ClassId, Spellcasting, SubclassDef } from './classes/types.ts';
 import { CLASS_IDS } from './classes/types.ts';
+import { applyFeat, featAbility, featHp, validateFeat } from './feat-rules.ts';
+import type { SheetFeat } from './feats.ts';
 import { msg, tr } from './i18n/index.ts';
 import { DRAGON_TYPES, LANGUAGES, RACES, TRAIT_NAMES, raceOf, subraceOf, type RaceBase, type RaceChoice } from './races.ts';
 import { ALL_SPELLS, classSpells } from './spells/index.ts';
@@ -509,6 +511,7 @@ export interface LevelInput {
   subclass?: string;
   choices?: Picks; // feature id -> pick(s) for the features gained now
   asi?: Partial<Scores>; // +2 to one or +1 to two
+  feat?: SheetFeat; // instead of the asi (optional rule, Settings.feats): shared/feats.ts
   cantrips?: string[]; // new cantrips
   spells?: string[]; // new known spells / spellbook entries
   prepared?: string[]; // the whole prepared list (omit to keep it)
@@ -546,7 +549,7 @@ export function levelOffer(sh: Sheet, subPick?: string, picks?: Picks, abilities
   const features = gainedFeatures(def, sh, { ...sh, level, subclass: sub?.id, choices });
   const conMod = mod(abilities.con);
   // a subclass picked late (a sheet that skipped it) brings its HP for the earlier levels too
-  const extra = raceHp(sh) + (sub?.hpPerLevel || 0) * (had ? 1 : level);
+  const extra = raceHp(sh) + featHp(sh) + (sub?.hpPerLevel || 0) * (had ? 1 : level);
   return {
     def, level, sub, features,
     subclasses: pickNow ? def.subclasses : [],
@@ -572,8 +575,8 @@ export function pickedBefore(sh: Sheet, f: ClassFeature): Set<string> {
   return new Set(all.filter(o => o.id !== f.id && o.choices?.key === key).flatMap(o => asList(sh.choices?.[o.id])));
 }
 
-/** Checks a level-up against the data. */
-export function validateLevel(sh: Sheet, inp: LevelInput): string | null {
+/** Checks a level-up against the data. `noFeats`: the table switched the feat rule off. */
+export function validateLevel(sh: Sheet, inp: LevelInput, opts: { noFeats?: boolean } = {}): string | null {
   if (!inp || typeof inp !== 'object') return msg('err.cc.bad');
   let o = levelOffer(sh, inp.subclass, inp.choices);
   if (!o) return msg('err.cc.maxLevel');
@@ -588,14 +591,23 @@ export function validateLevel(sh: Sheet, inp: LevelInput): string | null {
   }
   const e1 = applyGrants(o.features, inp.choices || {}, new Set(sh.profs?.skills || []), new Set(sh.profs?.expertise || []), new Set(sh.profs?.tools || []));
   if (e1) return e1;
-  if (o.asi) {
+  if (inp.feat) {
+    if (!o.asi) return msg('err.cc.featNoAsi');
+    if (opts.noFeats) return msg('err.cc.noFeats');
+    if (inp.asi && Object.values(inp.asi).some(Boolean)) return msg('err.cc.featBoth');
+    const e = validateFeat(sh, inp.feat);
+    if (e) return e;
+  } else if (o.asi) {
     const ups = Object.entries(inp.asi || {}).filter(([, n]) => n);
     if (ups.some(([a, n]) => !ABILITIES.includes(a as Ability) || (n !== 1 && n !== 2) || sh.abilities[a as Ability] + (n as number) > 20)) return msg('err.cc.asi');
     if (ups.reduce((t, [, n]) => t + (n as number), 0) !== 2) return msg('err.cc.asi');
   } else if (inp.asi && Object.values(inp.asi).some(Boolean)) return msg('err.cc.asi');
-  o = levelOffer(sh, inp.subclass, inp.choices, withAsi(sh.abilities, o.asi ? inp.asi : undefined))!;
+  o = levelOffer(sh, inp.subclass, inp.choices, withAsi(sh.abilities, o.asi ? (inp.feat ? featAsi(inp.feat) : inp.asi) : undefined))!;
   return checkSpells(o.plan, inp, keysOf(sh), !o.before, o.before, o.features, inp.choices || {});
 }
+
+/** A feat's +1 as an asi (half-feats). */
+const featAsi = (f: SheetFeat): Partial<Scores> => { const a = featAbility(f); return a ? { [a]: 1 } : {}; };
 
 const withAsi = (ab: Scores, asi?: Partial<Scores>) => {
   const out = { ...ab };
@@ -606,7 +618,8 @@ const withAsi = (ab: Scores, asi?: Partial<Scores>) => {
 /** Applies a (valid) level-up to the sheet. `hpGain`: the rolled or average hit points. */
 export function applyLevel(sh: Sheet, inp: LevelInput, hpGain: number) {
   const o = levelOffer(sh, inp.subclass, inp.choices, withAsi(sh.abilities, undefined))!;
-  const asi = isAsiLevel(o.def, o.level) ? inp.asi : undefined;
+  const feat = isAsiLevel(o.def, o.level) ? inp.feat : undefined;
+  const asi = isAsiLevel(o.def, o.level) && !feat ? inp.asi : undefined;
   const oldProf = profBonus(sh.level);
   const oldKeys = keysOf(sh);
   const hadSub = !!sh.subclass;
@@ -632,6 +645,7 @@ export function applyLevel(sh: Sheet, inp: LevelInput, hpGain: number) {
     const line = featLine(f, picks);
     if (!sh.features.includes(line)) sh.features.push(line);
   }
+  if (feat) applyFeat(sh, feat, o.level); // ability, saves, proficiencies, speed, Tough's HP; its spells come from featSpells
   if (asi) sh.features.push(`Ability Score Improvement: ${ABILITIES.filter(a => asi[a]).map(a => `${a.toUpperCase()} +${asi[a]}`).join(', ')}`);
 
   // spells: new cantrips and known ones, picked spells (Pact of the Tome), the prepared list, racial spells

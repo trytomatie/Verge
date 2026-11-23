@@ -1,11 +1,13 @@
 // English texts of character creation and level-up (client/src/create, server/rules/create.ts), plus the
 // race and background data texts. Merged into en.ts; create.de.ts must have the same keys.
 import { backgroundTexts } from '../backgrounds.ts';
+import { featTexts } from '../feats.ts';
 import { raceTexts } from '../races.ts';
 
 export const createEn: Record<string, string> = {
   ...raceTexts.en,
   ...backgroundTexts.en,
+  ...featTexts.en, // feats (shared/feats.ts)
   'cc.title': 'Create a character',
   'cc.new': 'Create a new character',
   'cc.newDm': 'New character',

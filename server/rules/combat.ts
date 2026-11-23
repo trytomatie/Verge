@@ -8,6 +8,9 @@ import { castSpell, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } 
 import { useItem } from './items.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { MODULES, hooks, type UseOpts } from './classes.ts';
+import type { Feature } from '../../shared/classes/index.ts';
+import { FEAT_ACTIONS } from '../../shared/feats.ts';
+import { use as featUse } from './feats.ts';
 import { charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import { pathFeet, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
 import { boxesSee } from '../../shared/vision.ts';
@@ -228,7 +231,10 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
 
 /** A class feature from the bar: the class's module runs it (server/rules/classes/<class>.ts). */
 function feature(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[], opts: UseOpts): Result {
-  const f = FEATURES.find(x => x.id === id)!;
+  const f = FEATURES.find(x => x.id === id);
+  const ft = !f ? FEAT_ACTIONS.find(x => x.id === id) : undefined; // a feat's entry (shared/feats.ts): server/rules/feats.ts
+  if (ft) return featUse(ctx, c, me, ft as unknown as Feature, targets, opts);
+  if (!f) return refuse('err.unknownAction');
   const m = MODULES[f.cls];
   return m.use ? m.use(ctx, c, me, f, targets, opts) : refuse('err.featPassive', { name: f.name });
 }

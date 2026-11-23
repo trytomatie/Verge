@@ -1,10 +1,12 @@
 // German texts of character creation and level-up; same keys as create.en.ts (tests check).
 import { backgroundTexts } from '../backgrounds.ts';
+import { featTexts } from '../feats.ts';
 import { raceTexts } from '../races.ts';
 
 export const createDe: Record<string, string> = {
   ...raceTexts.de,
   ...backgroundTexts.de,
+  ...featTexts.de, // feats (shared/feats.ts)
   'cc.title': 'Charakter erschaffen',
   'cc.new': 'Neuen Charakter erschaffen',
   'cc.newDm': 'Neuer Charakter',

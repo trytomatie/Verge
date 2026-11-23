@@ -5,11 +5,15 @@ import { z } from 'zod';
 import { autoLevel, starterBuild, STARTERS } from '../shared/builds.ts';
 import { CLASSES } from '../shared/classes/index.ts';
 import { CLASS_IDS, type ClassId } from '../shared/classes/types.ts';
-import type { LevelInput } from '../shared/create.ts';
+import { levelOffer, type LevelInput } from '../shared/create.ts';
+import { autoFeat, preOk, preText } from '../shared/feat-rules.ts';
+import { FEATS } from '../shared/feats.ts';
+import { english } from '../shared/i18n/index.ts';
 import { assess, DIFFICULTIES, multiplier, partyBudget, xpOfCr } from '../shared/encounter.ts';
 import type { Character, GameState } from '../shared/types.ts';
 
 type Run = (type: string, args?: Record<string, unknown>) => string;
+type FeatArg = { id: string; ab?: string; picks?: Record<string, string[]> };
 type Tool = { name: string; description: string; shape: z.ZodRawShape; fn: (a: any) => string };
 type Pick = <T>(items: T[], query: string, id: (x: T) => string, name: (x: T) => string, what: string) => T | string;
 const err = (r: unknown): r is string => typeof r === 'string';
@@ -20,6 +24,7 @@ function levelLine(c: Character, inp: LevelInput): string {
   const sh = c.sheet;
   const bits = [`${sh.name} is now ${sh.cls} (${sh.hp.max} HP)`];
   if (inp.choices && Object.keys(inp.choices).length) bits.push(`picks ${Object.entries(inp.choices).map(([k, v]) => `${k}=${[v].flat().join('/')}`).join(', ')}`);
+  if (inp.feat) bits.push(`feat ${FEATS.find(f => f.id === inp.feat!.id)?.name}${inp.feat.ab ? ` (${inp.feat.ab.toUpperCase()}+1)` : ''}${inp.feat.picks ? ` ${JSON.stringify(inp.feat.picks)}` : ''}`);
   if (inp.asi) bits.push(`ASI ${Object.entries(inp.asi).map(([a, n]) => `${a.toUpperCase()}+${n}`).join(' ')}`);
   const sp = [...(inp.cantrips || []), ...(inp.spells || [])];
   if (sp.length) bits.push(`learned ${sp.join(', ')}`);
@@ -29,17 +34,37 @@ function levelLine(c: Character, inp: LevelInput): string {
 export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => GameState; findChar: (q: string) => Character | string; pick: Pick }): Tool[] {
   const pcs = () => Object.values(st().characters).filter(c => c.kind === 'pc');
 
-  /** Levels `id` up once per entry; returns the lines (stops at the first refusal). */
-  const levelUp = (id: string, n: number, given: Partial<LevelInput>) => {
+  /** Levels `id` up once per entry; returns the lines (stops at the first refusal). `feat` is taken at the
+   *  first Ability Score Improvement level on the way. */
+  const levelUp = (id: string, n: number, given: Partial<LevelInput>, feat?: FeatArg) => {
     const out: string[] = [];
+    let featLeft = feat;
     for (let i = 0; i < n; i++) {
       const c = st().characters[id];
-      const inp = autoLevel(c.sheet, i === 0 ? given : { hp: given.hp });
+      const g: Partial<LevelInput> = i === 0 ? { ...given } : { hp: given.hp };
+      if (featLeft && levelOffer(c.sheet)?.asi) (g.feat = autoFeat(c.sheet, featLeft.id, featLeft.ab, featLeft.picks)), (featLeft = undefined);
+      const inp = autoLevel(c.sheet, g);
       const r = run('levelUp', { char: id, input: inp });
       if (refused(r)) return [...out, r];
       out.push(levelLine(st().characters[id], inp));
     }
+    if (featLeft) out.push(`No Ability Score Improvement level reached: ${FEATS.find(f => f.id === featLeft!.id)?.name} not taken`);
     return out;
+  };
+
+  /** The feat arguments of grant_level / create_pc, matched loosely; a string = refused. */
+  const featArg = (a: { feat?: string; feat_ability?: string; feat_picks?: Record<string, string[]> }, c?: Character): FeatArg | string | undefined => {
+    if (!a.feat) return;
+    if (st().settings.feats === false) return 'Feats are switched off at this table (table rules)';
+    const f = pick(FEATS, a.feat, x => x.id, x => x.name, 'feat');
+    if (err(f)) return f;
+    if (c && !preOk(f, c.sheet)) return `${c.sheet.name} doesn't meet the prerequisite of ${f.name}: ${english(preText(f))}`;
+    return { id: f.id, ab: a.feat_ability?.toLowerCase(), picks: a.feat_picks };
+  };
+  const featShape = {
+    feat: z.string().optional().describe('A feat instead of the Ability Score Improvement, taken at the first ASI level on the way (4, 8, 12, 16, 19; fighters also 6/14, rogues 10). Id or name: "great-weapon-master", "Lucky", "Fey Touched"'),
+    feat_ability: z.string().optional().describe('The ability a half-feat raises (str/dex/con/int/wis/cha); default: the highest allowed under 20'),
+    feat_picks: z.record(z.string(), z.array(z.string())).optional().describe('The feat\'s picks by choice id, e.g. {"element":["fire"]}, Magic Initiate {"class":["wizard"],"cantrips":["fire bolt","light"],"spell":["shield"]}; missing picks take the first options'),
   };
 
   return [
@@ -51,15 +76,19 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
         name: z.string().optional(), race: z.string().optional(), subrace: z.string().optional(), background: z.string().optional(),
         level: z.number().int().min(1).max(20).optional().describe('Level it starts at (default 1); higher levels are picked like grant_level'),
         preview: z.boolean().optional(),
+        ...featShape,
       },
       fn: a => {
         const inp = starterBuild(a.cls, { name: a.name, race: a.race, subrace: a.subrace, background: a.background });
         const sum = `${inp.name}: ${inp.race}${inp.subrace ? `/${inp.subrace}` : ''} ${a.cls}${inp.subclass ? ` (${inp.subclass})` : ''}, ${inp.background}; ${STARTERS[a.cls as ClassId].why} Skills ${inp.skills.join(', ')}${inp.cantrips?.length ? `; cantrips ${inp.cantrips.join(', ')}` : ''}${inp.spells?.length ? `; spells ${inp.spells.join(', ')}` : ''}${inp.prepared?.length ? `; prepared ${inp.prepared.join(', ')}` : ''}${inp.choices && Object.keys(inp.choices).length ? `; picks ${JSON.stringify(inp.choices)}` : ''}`;
+        const feat = featArg(a);
+        if (err(feat)) return feat;
+        if (feat && (a.level ?? 1) < 4) return 'A feat comes at an Ability Score Improvement level (4 or higher): give level too';
         if (a.preview) return sum;
         const r = run('createCharacter', { input: inp });
         if (refused(r)) return r;
         const id = Object.values(st().characters).filter(c => c.kind === 'pc' && c.sheet.name === inp.name.trim() && c.sheet.level === 1).pop()?.id; // the newest
-        const more = id && a.level > 1 ? levelUp(id, a.level - 1, { hp: 'avg' }) : [];
+        const more = id && a.level > 1 ? levelUp(id, a.level - 1, { hp: 'avg' }, feat) : [];
         return [r, sum, ...more].join('\n');
       },
     },
@@ -75,6 +104,7 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
         choices: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional().describe('feature id -> pick(s), e.g. {"fighting-style":"defense"}'),
         asi: z.record(z.string(), z.number().int()).optional().describe('{"str":2} or {"dex":1,"con":1}'),
         cantrips: z.array(z.string()).optional(), spells: z.array(z.string()).optional(), prepared: z.array(z.string()).optional(),
+        ...featShape,
       },
       fn: a => {
         const c = findChar(a.char);
@@ -82,10 +112,12 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
         if (c.kind !== 'pc') return `${c.sheet.name} is not a PC (only PCs level up)`;
         const n = a.n ?? 1;
         const s = st();
+        const feat = featArg(a, c);
+        if (err(feat)) return feat;
         const human = c.player && s.players[c.player];
         if (human && !a.auto) {
           const r = run('grantLevel', { char: c.id, n });
-          return refused(r) ? r : `${r}\n${human.name} picks on their level-up screen (auto=true would level ${c.sheet.name} now).`;
+          return refused(r) ? r : `${r}\n${human.name} picks on their level-up screen${feat ? ' (the feat too)' : ''} (auto=true would level ${c.sheet.name} now).`;
         }
         let sub: string | undefined;
         if (a.subclass) {
@@ -95,7 +127,7 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
           sub = p.id;
         }
         const given: Partial<LevelInput> = { hp: a.hp, subclass: sub, choices: a.choices, asi: a.asi, cantrips: a.cantrips, spells: a.spells, prepared: a.prepared };
-        return levelUp(c.id, n, given).join('\n');
+        return levelUp(c.id, n, given, feat).join('\n');
       },
     },
     {
