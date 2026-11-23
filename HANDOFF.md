@@ -44,6 +44,8 @@ other PCs and runs the table).
   Extra Attack for every class: hook `attacks(c)`, the rest of the Attack action in `Economy.attacks`.
   Paladin is done to level 12 (Extra Attack, Auras of Protection / Courage / Devotion / Warding, Improved
   Divine Smite, oath spells to 9); Relentless Avenger only tells the DM (no out-of-turn moves for players).
+  Barbarian is done to level 12 (Extra Attack, Fast Movement, Feral Instinct, Brutal Critical, Relentless Rage,
+  Mindless Rage, Intimidating Presence, Aspect of the Beast); Aspect of the Eagle / Wolf and Spirit Walker are narrated.
   Bard is done to level 12 (Countercharm, Magical Secrets as level-up spell picks, Valor Extra Attack).
   Druid is done to level 12 (Moon CR 2-4 beasts and Elemental Wild Shape, Land circle spells to 9, Land's
   Stride, Nature's Ward); Primal Strike is text only (no magical-attack flag in the engine yet).

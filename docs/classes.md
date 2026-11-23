@@ -134,6 +134,15 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   [tested] Totem Spirit (pick: bear resists all but psychic / eagle bonus Dash (opportunity attacks: no
   engine OAs yet) / wolf advantage for allies' melee next to you)
 - Limits: casting spells while raging isn't blocked (spells file); exhaustion 4 (half max HP) not applied
+- Levels 4-12 (`tests/classes/barbarian-12.test.ts`, incl. 1 -> 12 level-ups per path): [tested] Extra Attack (5,
+  `attacks` hook) - [tested] Fast Movement (+10 ft in `speed`, not in heavy armor) - [tested] Feral Instinct
+  (initiative advantage; raging ends `surprised`) - [tested] Brutal Critical (bar info; extra weapon dice rolled
+  apart on a melee crit) - [tested] Relentless Rage (bar info; CON save DC 10 +5 per try at 0 HP while raging,
+  reset by a rest). Berserker: [tested] Mindless Rage (charmed / frightened shed at rage start and at each hook:
+  no condition-immunity hook yet), [tested] Intimidating Presence (30 ft, WIS save, kept up with the action,
+  saved = immune until a long rest, ends past 60 ft; no line-of-sight check). Totem Warrior: [tested] Aspect of
+  the Beast (pick; bear: advantage on plain STR checks; eagle / wolf narrated), [tested] Spirit Walker
+  (Commune with Nature ritual entry, out of combat, DM answers)
 
 ### Bard
 - [tested] Bardic Inspiration (60 ft; BG3-style: added by itself to an attack that misses by no more than the
