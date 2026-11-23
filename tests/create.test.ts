@@ -54,6 +54,14 @@ test('create: a valid fighter builds a full sheet from race, class and backgroun
   assert.deepEqual(sh.resist, ['poison']);
   assert.ok(sh.attacks.some(a => a.name === 'Light Crossbow' && a.bonus === 2), JSON.stringify(sh.attacks)); // DEX +0 + proficiency
   assert.equal(sh.gold, 10);
+  // "a martial weapon" is a real weapon with an attack
+  assert.ok(sh.inventory.includes('Longsword') && !sh.inventory.some(i => /martial/i.test(i)), sh.inventory.join(', '));
+  assert.ok(sh.attacks.some(a => a.name === 'Longsword'), JSON.stringify(sh.attacks));
+});
+
+test('create: the background tool picked replaces "Artisan\'s tools" in the bag', () => {
+  const sh = buildSheet(fighter({ background: 'folk-hero', bgTools: ['smiths-tools'], skills: ['perception', 'athletics'] }));
+  assert.ok(sh.inventory.includes("Smith's tools") && !sh.inventory.includes("Artisan's tools"), sh.inventory.join(', '));
 });
 
 test('create: refusals name what is wrong', () => {

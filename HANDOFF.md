@@ -47,7 +47,7 @@ other PCs and runs the table).
   own-list picks replace the spell step's), spell plans from `Spellcasting` (schools, fixed cantrips,
   `alwaysPrepared`), subclass profs/HP. `Character.levelUps` = granted levels, `Player.rolls` = the 4d6 set,
   `settings.allowCreate`. Tests: `tests/create.test.ts`, `tests/e2e/create.spec.ts`. Not yet: the AI has no
-  MCP tool for it, no swapping a known spell on level-up, generic "a martial weapon" equipment gives no attack.
+  MCP tool for it, no swapping a known spell on level-up; generic "a martial weapon" equipment becomes a fixed weapon (`GENERIC_WEAPONS`: longsword, spear...), no picker yet.
 - **Spells**: data in `shared/spells/level0-3.ts` (every PHB spell 0-3, row helper and `SpellDef` in
   `def.ts`; `classSpells(cls)`, `spellDice`/`spellCount` for cantrip tiers and upcasting in `index.ts`),
   names/descriptions as `sp.<key>`/`sp.<key>.text` in `shared/i18n/spells.{en,de}.ts`. Engine:

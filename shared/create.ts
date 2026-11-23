@@ -184,7 +184,15 @@ export const fixedTools = (tools: string[]) => tools.filter(x => !TOOL_GROUPS[x]
 
 /** Splits an equipment option into inventory lines: "Leather armor, longbow, 20 arrows" -> 3 lines. */
 export const itemsOf = (option: string) =>
-  option.split(/,\s*|\s+and\s+/).map(s => s.trim().replace(/^(an?|and)\s+/i, '')).filter(Boolean).map(s => s[0].toUpperCase() + s.slice(1));
+  option.split(/,\s*|\s+and\s+/).map(s => s.trim().replace(/^(an?|and)\s+/i, '')).filter(Boolean).map(s => s[0].toUpperCase() + s.slice(1))
+    .flatMap(s => GENERIC_WEAPONS[s] || [s]);
+
+/** "A martial weapon" & co. become a real weapon, so the new PC has an attack on the bar.
+ *  shortcut: fixed picks, a weapon picker in the builder when players want to choose. */
+const GENERIC_WEAPONS: Record<string, string[]> = {
+  'Martial weapon': ['Longsword'], 'Martial melee weapon': ['Longsword'], 'Two martial weapons': ['Longsword', 'Shortsword'],
+  'Simple weapon': ['Spear'], 'Simple melee weapon': ['Spear'], 'Two simple melee weapons': ['Handaxe (2)'],
+};
 
 /* ------------------------------------------------------------------ character creation */
 
@@ -433,7 +441,12 @@ export function buildSheet(inp: CreateInput, gold = 0): Sheet {
     `Languages: ${languages.map(l => en(`tongue.${l}`)).join(', ')}`,
   ];
 
-  const inventory = inp.gold ? [] : [...def.equipment.flatMap((row, i) => itemsOf(row[inp.equipment?.[i] ?? 0] || row[0])), ...bg.equipment];
+  // the background's "Artisan's tools" / "Musical instrument" is the tool picked for it
+  const bgPick = (item: string) => {
+    const at = toolPicks(bg.tools).findIndex(g => (item === "Artisan's tools" && g.includes('artisan')) || (item === 'Musical instrument' && g.includes('instrument')));
+    return at >= 0 && asList(inp.bgTools)[at] ? en(`prof.${asList(inp.bgTools)[at]}`) : item;
+  };
+  const inventory = inp.gold ? [] : [...def.equipment.flatMap((row, i) => itemsOf(row[inp.equipment?.[i] ?? 0] || row[0])), ...bg.equipment.map(bgPick)];
   const plan = spellPlan(def, csub, 1, abilities, picks);
   const cantrips = [...asList(inp.cantrips), ...(plan?.fixedCantrips || []), ...featureSpells(feats, picks), ...raceChoices(race, sub).filter(c => c.key === 'cantrip').flatMap(c => asList(rc[c.id])), ...innate(race, sub, 1, 1)];
   const known = asList(inp.spells);
