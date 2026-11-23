@@ -813,6 +813,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_relentless_avenger": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_primeval_awareness": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_horde_breaker": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_volley": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_whirlwind_attack": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_ranger_s_companion": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_attack": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_move": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_sleight_of_hand": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_thieves__tools": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_use_an_object": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_assassinate": {
+   "w": 40,
+   "h": 39
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
