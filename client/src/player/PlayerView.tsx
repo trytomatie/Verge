@@ -19,6 +19,7 @@ import { useDrawTool } from '../draw/tool.ts';
 import { HandoutList, HandoutWindow, useHandoutPopup } from '../handouts/Handouts.tsx';
 import { PendingReward, RewardWindow, useRewardPopup } from '../rewards/Rewards.tsx';
 import { RollInit } from './RollInit.tsx';
+import { LogPanel } from './logpanel.tsx';
 import { GambitStatus } from './gambit.tsx';
 import { AiPresenceBadge } from '../aipresence.tsx';
 import { CreateWizard } from '../create/Create.tsx';
@@ -167,13 +168,10 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       <TradeLayer state={state} me={mine} slot={promptSlot} />
       <ActionBar key={mine.id} state={state} mine={mine} aim={aim?.entry.id} onPick={startAim} onCancel={() => setAim(null)} onSheet={() => setSheetOpen(o => !o)} onInventory={() => setInvOpen(o => !o)} />
 
-      <div className={`logtab ${chatOpen ? 'open' : ''}`} onBlur={e => !e.currentTarget.contains(e.relatedTarget as Node) && setChatOpen(false)}>
-        <span className="win ttl logtab-handle">{t('dm.log')}</span>
-        <div className="win col logtab-panel">
-          <LogList entries={state.log.slice(-60)} />
-          <SayBox />
-        </div>
-      </div>
+      <LogPanel open={chatOpen} onClose={() => setChatOpen(false)}>
+        <LogList entries={state.log.slice(-60)} />
+        <SayBox />
+      </LogPanel>
       {!!mine.levelUps && !sheetOpen && !levelOpen && <button className="btn gold cc-levelbtn" style={{ position: 'absolute', left: 8, top: 8, zIndex: 4 }} onClick={() => setLevelOpen(true)}>{t('lv.pending')}</button>}
       {levelOpen && mine.levelUps ? <LevelUp c={mine} onClose={() => setLevelOpen(false)} /> : null}
       <GambitStatus state={state} held={held.map(c => c.id)} />

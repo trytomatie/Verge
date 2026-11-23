@@ -1,0 +1,13 @@
+/* the player's log panel (player/logpanel.tsx): header to drag, pin switch, corner grip to resize */
+.logtab-panel { position: relative; padding-bottom: 14px; /* room for the grip under the Say box */ }
+.logtab.pinned .logtab-handle { display: none; }
+.logtab.pinned .logtab-panel { display: flex; position: fixed; z-index: 4; }
+.logpanel-head { gap: 6px; align-items: center; cursor: move; user-select: none; touch-action: none; }
+.logpanel-head .tog { cursor: pointer; }
+/* the grip: three steps of 2 px dots in the bottom right corner, 14 px to grab */
+.logpanel-grip { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; }
+.logpanel-grip::before {
+  content: ''; position: absolute; right: 3px; bottom: 3px; width: 2px; height: 2px; background: var(--gold-dim);
+  box-shadow: -4px 0 0 var(--gold-dim), 0 -4px 0 var(--gold-dim), -8px 0 0 var(--gold-dim), -4px -4px 0 var(--gold-dim), 0 -8px 0 var(--gold-dim);
+}
+.logpanel-grip:hover::before { background: var(--gold); box-shadow: -4px 0 0 var(--gold), 0 -4px 0 var(--gold), -8px 0 0 var(--gold), -4px -4px 0 var(--gold), 0 -8px 0 var(--gold); }
