@@ -1,5 +1,6 @@
-/* The character sheet / stat block (CharCard) and the inventory, drawn with the pixel kit at 1:1.
-   Everything here is 16 px DotGothic16 (its native size) except the big ability modifiers (32 px = 2x).
+/* The character sheet / stat block (CharCard) and the inventory, drawn with the pixel kit: frames at 2x
+   (--sh), icons and text at 1:1; 16 px text except the big ability modifiers (32 px). Survives the other
+   UI fonts (fonts.tsx) because nothing depends on glyph widths: long labels ellipsize.
    Works from the 260 px "Look" card up to the 340 px sheet drawer and the DM's rail. */
 .sheet { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .sheet button { font: inherit; }
@@ -15,23 +16,30 @@
 .sh-tag { color: var(--ink-dim); white-space: nowrap; }
 .sh-conds { display: flex; flex-wrap: wrap; gap: 4px; }
 
-/* framed boxes: stats (AC, speed, ...), abilities, saves */
+/* framed boxes: stats (AC, speed, ...), abilities, saves. The frame is panel_inset at 2x (--sh, integer
+   scale like the bar) so it reads; the inside is our own lighter fill so boxes stand off the panel. */
+.sheet { --sh: 2px; --box: #352c42; --box-hi: #43384f; }
 .sh-box {
-  border-style: solid; border-width: 5px;
-  border-image: url('/assets/ui/1x/panel_inset.png') 5 fill / 5px stretch;
-  image-rendering: pixelated; background: none; color: var(--ink); padding: 0 2px; min-width: 0;
+  border-style: solid; border-width: calc(5 * var(--sh));
+  border-image: url('/assets/ui/1x/panel_inset.png') 5 / calc(5 * var(--sh)) stretch;
+  image-rendering: pixelated; background: var(--box) padding-box; color: var(--ink); padding: 0 4px; min-width: 0;
 }
 button.sh-box, button.sh-row { cursor: pointer; }
-button.sh-box:hover, button.sh-row:hover { color: #fff; filter: brightness(1.25) drop-shadow(0 0 3px rgba(242, 192, 88, .45)); }
+button.sh-box:hover { background-color: var(--box-hi); }
+button.sh-box:hover, button.sh-row:hover { color: #fff; filter: drop-shadow(0 0 3px rgba(242, 192, 88, .55)); }
 .sheet.ro button.sh-box, .sheet.ro button.sh-row { cursor: default; }
-.sheet.ro button.sh-box:hover, .sheet.ro button.sh-row:hover { filter: none; }
+.sheet.ro button.sh-box:hover, .sheet.ro button.sh-row:hover { filter: none; background-color: var(--box); }
+.sheet.ro .sh-row:hover { background-color: transparent; }
 
-.sh-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); gap: 4px; }
-.sh-stat { display: flex; align-items: center; justify-content: center; gap: 4px; height: 32px; white-space: nowrap; }
+.sh-stats { display: flex; flex-wrap: wrap; gap: 4px; }
+.sh-stats > .sh-stat { flex: 1 1 0; }
+.sheet { container-type: inline-size; }
+@container (max-width: 290px) { .sh-stats > .sh-stat { flex-basis: calc(50% - 2px); } }
+.sh-stat { display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; white-space: nowrap; overflow: hidden; color: #fff; }
 .sh-stat .k { color: var(--gold); }
 
 .sh-abils { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.sh-abil { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 2px 2px 3px; }
+.sh-abil { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 2px 2px 4px; }
 .sh-abil .k { display: flex; align-items: center; gap: 4px; color: var(--gold); }
 .sh-abil .m { font-size: 32px; line-height: 32px; color: #fff; }
 .sh-abil .s { color: var(--ink-dim); }
@@ -50,9 +58,7 @@ button.sh-box:hover, button.sh-row:hover { color: #fff; filter: brightness(1.25)
 @media (prefers-reduced-motion: reduce) { .sh-roll .sh-ico { animation: none; } }
 
 /* aligned lists: icon, name left, proficiency mark, bonus right */
-.sh-saves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.sheet { container-type: inline-size; }
-@container (max-width: 290px) { .sh-saves { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sh-saves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
 .sh-list { display: flex; flex-direction: column; gap: 0; }
 .sh-row {
   display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%; text-align: left;
@@ -61,14 +67,16 @@ button.sh-box:hover, button.sh-row:hover { color: #fff; filter: brightness(1.25)
 .sh-list > .sh-row:nth-child(odd) { background: rgba(255, 255, 255, .035); }
 .sh-row .n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-row .a { color: var(--ink-dim); flex: none; }
-.sh-row .b { flex: none; min-width: 26px; text-align: right; color: #fff; }
-.sh-row .d { flex: none; color: var(--ink-dim); white-space: nowrap; }
-.sh-saves .sh-box { display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px; }
-.sh-saves .sh-box .b { margin-left: auto; color: #fff; }
+.sh-row .b { flex: none; min-width: 28px; text-align: right; color: #fff; }
+.sh-row .d { flex: none; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.sh-row:hover { background-color: rgba(242, 192, 88, .1); }
+.sh-saves .sh-box { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 4px; }
+.sh-saves .sh-box > span:not(.sh-pm):not(.b):not(.sh-roll) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-saves .sh-box .b { margin-left: auto; color: #fff; flex: none; }
 .sh-row.prof .n, .sh-saves .prof { color: var(--gold); }
-/* the proficiency mark: a small gold pixel diamond (an empty slot when not proficient) */
-.sh-pm { flex: none; width: 6px; height: 6px; transform: rotate(45deg); box-shadow: inset 0 0 0 1px var(--gold-dim); }
-.prof > .sh-pm { background: var(--gold); box-shadow: 0 0 4px var(--gold); }
+/* the proficiency mark: a gold pixel diamond, an empty outlined slot when not proficient */
+.sh-pm { flex: none; width: 8px; height: 8px; margin: 0 1px; transform: rotate(45deg); box-shadow: inset 0 0 0 2px #6d5a3a; }
+.prof > .sh-pm { background: var(--gold); box-shadow: inset 0 0 0 2px #fff2c0, 0 0 4px var(--gold); }
 
 /* sections: gold title over the pixel divider */
 .sh-sec { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -102,14 +110,14 @@ button.sh-box:hover, button.sh-row:hover { color: #fff; filter: brightness(1.25)
 @media (prefers-reduced-motion: reduce) { .sh-tip { animation: none; } }
 
 /* inventory: framed item slots in a grid, gold at the bottom */
-.inv { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.inv { --sh: 2px; --box: #352c42; --box-hi: #43384f; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; }
-.inv-item { display: flex; align-items: center; gap: 6px; min-width: 0; height: 42px; padding: 0 4px 0 0; }
+.inv-item { display: flex; align-items: center; gap: 8px; min-width: 0; height: 60px; padding: 0 4px 0 0; color: #fff; }
 .inv-item .n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inv-slot {
-  width: 32px; height: 32px; flex: none; display: grid; place-items: center;
-  border-style: solid; border-width: 4px;
-  border-image: url('/assets/ui/1x/slot.png') 4 fill / 4px stretch; image-rendering: pixelated;
+  width: 40px; height: 40px; flex: none; display: grid; place-items: center;
+  border-style: solid; border-width: calc(4 * var(--sh));
+  border-image: url('/assets/ui/1x/slot.png') 4 fill / calc(4 * var(--sh)) stretch; image-rendering: pixelated;
 }
 .inv-slot img { width: 24px; height: 24px; image-rendering: pixelated; }
 .inv-gold { display: flex; align-items: center; gap: 6px; color: var(--gold); }
