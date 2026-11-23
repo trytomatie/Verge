@@ -1469,6 +1469,54 @@
    "w": 39,
    "h": 40
   },
+  "icon_hallow": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_hold_monster": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_insect_plague": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_legend_lore": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_mass_cure_wounds": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_mislead": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_modify_memory": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_passwall": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_planar_binding": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_raise_dead": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_rary_s_telepathic_bond": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_reincarnate": {
+   "w": 39,
+   "h": 40
+  },
   "icon_blade_ward": {
    "w": 40,
    "h": 39
