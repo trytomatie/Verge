@@ -122,6 +122,29 @@ test('multiattack: a creature with Multiattack makes all its attacks, the next f
   assert.equal(ch('zib').sheet.hp.cur, 20 - 7 - 7);
 });
 
+test('multiattack: an engine-played creature with class levels makes its Extra Attack (the class `attacks` hook)', () => {
+  const raider = tpl({ attacks: [{ name: 'Greataxe', bonus: 5, damage: '1d12+3 slashing' }] }, 'Raider');
+  const tough = (s: GameState) => void (s.characters.zib.sheet.hp = { cur: 60, max: 60, temp: 0 });
+  // an NPC given barbarian levels on its sheet (templates carry no class), next to Zib (2,1)
+  const raid = (level: number) => {
+    const t = setup({ raider }, 10, tough);
+    const p = t.place('raider', 3, 1);
+    Object.assign(t.ch(p.char).sheet, { classId: 'barbarian', level });
+    return { ...t, r: t.turn(p.token) };
+  };
+  const a = raid(5);
+  assert.equal(a.r.attacks?.length, 2);
+  assert.equal(a.ch('zib').sheet.hp.cur, 60 - 9 - 9);
+  // an AI-played PC (no player) too: Wen as a level 5 paladin
+  const wen = a.ch('wen');
+  Object.assign(wen.sheet, { classId: 'paladin', level: 5 });
+  assert.equal(multiattackOf(wen, wen.sheet.attacks)?.n, 2);
+  // level 4: one attack
+  const b = raid(4);
+  assert.equal(b.r.attacks, undefined);
+  assert.ok(b.r.attack);
+});
+
 /* ---------------------------------------------------------------- casters */
 
 test('caster AI: next to an enemy it steps away and casts instead of stabbing', () => {
