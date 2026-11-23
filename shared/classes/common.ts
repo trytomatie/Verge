@@ -97,6 +97,11 @@ export const en: Record<string, string> = {
   'terrain.mountain': 'Mountain',
   'terrain.swamp': 'Swamp',
   'terrain.underdark': 'Underdark',
+  // conditions class features put on creatures (Turn Undead, Turn the Unholy; Lay on Hands, Divine Health)
+  'cond.turned': 'turned',
+  'sh.cond.turned': 'Must move away from the one who turned it and can only Dash or try to escape; no reactions. Ends when it takes damage.',
+  'cond.diseased': 'diseased',
+  'sh.cond.diseased': 'Suffers from a disease (its effects are up to the DM).',
 };
 
 export const de: Record<string, string> = {
@@ -139,4 +144,8 @@ export const de: Record<string, string> = {
   'terrain.mountain': 'Gebirge',
   'terrain.swamp': 'Sumpf',
   'terrain.underdark': 'Unterreich',
+  'cond.turned': 'vertrieben',
+  'sh.cond.turned': 'Muss sich vom Vertreibenden entfernen und kann nur spurten oder zu fliehen versuchen; keine Reaktionen. Endet, wenn es Schaden nimmt.',
+  'cond.diseased': 'krank',
+  'sh.cond.diseased': 'Leidet an einer Krankheit (die Wirkung bestimmt die SL).',
 };
