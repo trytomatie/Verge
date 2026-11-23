@@ -209,3 +209,15 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 .logtab-panel { display: none; width: min(340px, 70vw); height: 300px; }
 .logtab:hover .logtab-panel, .logtab:focus-within .logtab-panel, .logtab.open .logtab-panel { display: flex; }
 .logtab:hover .logtab-handle, .logtab:focus-within .logtab-handle, .logtab.open .logtab-handle { display: none; }
+
+/* the player's dice tray (top right, under the menu button) */
+.dicebtn { position: absolute; right: 8px; top: 96px; z-index: 6; }
+.dicetray { position: absolute; right: 8px; top: 140px; width: 300px; z-index: 7; gap: 8px; }
+.dicetray .die { min-width: 52px; }
+
+/* spell slots next to the portrait: level number + diamond gems (lit = left) */
+.slots { gap: 3px; justify-content: center; padding: 0 4px; }
+.slotrow { gap: 3px; align-items: center; }
+.slotrow .lvl { width: 12px; font-size: 14px; color: var(--gold, #e8c66a); text-align: right; }
+.slotrow i { width: 11px; height: 11px; transform: rotate(45deg); background: #2a2140; border: 1px solid #120c1c; }
+.slotrow i.on { background: #6fa8ff; box-shadow: 0 0 4px #6fa8ff; }

@@ -27,6 +27,8 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const [chatOpen, setChatOpen] = useState(false);
   const [invOpen, setInvOpen] = useState(false);
   const [optsOpen, setOptsOpen] = useState(false);
+  const [diceOpen, setDiceOpen] = useState(false);
+  const [talkTo, setTalkTo] = useState<{ id: Id; name: string } | null>(null);
   const aimRef = useRef(aim);
   aimRef.current = aim;
   const panelsRef = useRef(false);
@@ -65,7 +67,16 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const onAim = (r: AimResult) => {
     const e = aim?.entry;
     setAim(null);
-    if (r && e) send({ type: 'use', char: mine.id, action: e.id, ...r });
+    if (!r || !e) return;
+    void send({ type: 'use', char: mine.id, action: e.id, ...r }).then(res => {
+      // Talk: the engine noted who we address; now let the player say it
+      const d = res.data as { talkTo?: Id; name?: string } | undefined;
+      if (res.ok && e.id === 'act:talk' && d?.talkTo) {
+        setTalkTo({ id: d.talkTo, name: d.name || '' });
+        setChatOpen(true);
+        setTimeout(() => document.getElementById('say-box')?.focus());
+      }
+    });
   };
 
   return (
@@ -91,6 +102,8 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
         </div>
       )}
       <button className="btn optbtn" onClick={() => setOptsOpen(o => !o)} title={t('pl.optionsTip')} aria-expanded={optsOpen}>{t('pl.menu')}</button>
+      <button className="btn dicebtn" onClick={() => setDiceOpen(o => !o)} title={t('pl.diceTip')} aria-expanded={diceOpen}>{t('pl.dice')}</button>
+      {diceOpen && <DiceTray onClose={() => setDiceOpen(false)} />}
       {optsOpen && (
         <div className="win col" style={{ position: 'absolute', right: 8, top: 52, width: 240, zIndex: 7, gap: 8 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">{t('pl.options')}</span><button className="icon-btn" onClick={() => setOptsOpen(false)}>{t('pl.closeEsc')}</button></div>
@@ -112,7 +125,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
         <span className="win ttl logtab-handle">{t('dm.log')}</span>
         <div className="win col logtab-panel">
           <LogList entries={state.log.slice(-60)} />
-          <SayBox />
+          <SayBox talkTo={talkTo} onDone={() => setTalkTo(null)} />
         </div>
       </div>
       <Toasts />
@@ -198,6 +211,7 @@ function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInventory }:
         <HpBar c={mine} width={64} />
         <span className="hpn">{s.hp.cur}/{s.hp.max}</span>
       </button>
+      <SpellSlots c={mine} />
       {hb.down ? (
         <div className="col" style={{ gap: 6 }}>
           <span className="ttl">{t('pl.down', { ok: hb.down.ok, fail: hb.down.fail })}</span>
@@ -335,7 +349,62 @@ function HotkeyBar({ row, onPick }: { row: (HotbarEntry | undefined)[]; onPick: 
   return null;
 }
 
-function SayBox() {
+/** The player's own dice: click a die to add one (right click removes), a modifier, advantage /
+ *  disadvantage on a d20, then Roll. Rolls are public and go through the engine like every roll. */
+function DiceTray({ onClose }: { onClose: () => void }) {
+  const DICE = [4, 6, 8, 10, 12, 20, 100];
+  const [n, setN] = useState<Record<number, number>>({});
+  const [mod, setMod] = useState(0);
+  const [adv, setAdv] = useState(0);
+  const expr = DICE.filter(d => n[d]).map(d => `${n[d]}d${d}`).join('+') + (mod ? (mod > 0 ? `+${mod}` : `${mod}`) : '');
+  const add = (d: number, k: number) => setN(p => ({ ...p, [d]: Math.max(0, Math.min(20, (p[d] || 0) + k)) }));
+  return (
+    <div className="win col dicetray" role="dialog" aria-label={t('pl.dice')}>
+      <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">{t('pl.dice')}</span><button className="icon-btn" onClick={onClose} aria-label={t('ui.close')}>✕</button></div>
+      <div className="row wrap" style={{ gap: 6 }}>
+        {DICE.map(d => (
+          <button key={d} className={`chip die ${n[d] ? 'on' : ''}`} onClick={() => add(d, 1)} onContextMenu={e => (e.preventDefault(), add(d, -1))} title={t('pl.dieTip')}>
+            {n[d] ? `${n[d]}×` : ''}d{d}
+          </button>
+        ))}
+      </div>
+      <div className="row" style={{ gap: 6 }}>
+        <button className="chip" onClick={() => setMod(m => m - 1)} aria-label={t('pl.modMinus')}>−</button>
+        <span className="dim" style={{ minWidth: 42, textAlign: 'center' }}>{mod >= 0 ? `+${mod}` : mod}</span>
+        <button className="chip" onClick={() => setMod(m => m + 1)} aria-label={t('pl.modPlus')}>+</button>
+        <button className={`chip ${adv > 0 ? 'on' : ''}`} onClick={() => setAdv(a => (a > 0 ? 0 : 1))}>{t('dm.adv')}</button>
+        <button className={`chip ${adv < 0 ? 'on' : ''}`} onClick={() => setAdv(a => (a < 0 ? 0 : -1))}>{t('dm.dis')}</button>
+      </div>
+      <div className="row" style={{ gap: 6 }}>
+        <span className="dim grow">{expr || t('pl.pickDice')}</span>
+        <button className="chip" onClick={() => (setN({}), setMod(0), setAdv(0))}>{t('pl.clear')}</button>
+        <button className="btn gold" disabled={!expr || !DICE.some(d => n[d])} onClick={() => send({ type: 'roll', expr, adv: n[20] ? adv : 0 })}>{t('pl.roll')}</button>
+      </div>
+    </div>
+  );
+}
+
+/** Spell slots by level: a lit gem per slot left, a dark one per slot spent. */
+function SpellSlots({ c }: { c: Character }) {
+  const max = c.sheet.slots || [];
+  if (!max.some(Boolean)) return null;
+  return (
+    <div className="col slots" aria-label={t('pl.slots')}>
+      {max.map((m, i) => {
+        if (!m) return null;
+        const left = Math.max(0, m - (c.resources?.[`slot${i + 1}`] || 0));
+        return (
+          <div key={i} className="row slotrow" title={t('pl.slotsTip', { lvl: i + 1, left, max: m })}>
+            <span className="lvl">{i + 1}</span>
+            {Array.from({ length: m }, (_, k) => <i key={k} className={k < left ? 'on' : ''} />)}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SayBox({ talkTo, onDone }: { talkTo: { id: Id; name: string } | null; onDone: () => void }) {
   const [text, setText] = useState('');
   return (
     <form className="row" style={{ gap: 4 }} onSubmit={e => {
@@ -344,10 +413,11 @@ function SayBox() {
       (e.currentTarget.elements.namedItem('say') as HTMLInputElement | null)?.blur(); // back to the game keys (WASD)
       if (!s) return;
       const m = /^\/r(?:oll)?\s+(.+)$/i.exec(s); // "/r 1d20+5" rolls
-      send(m ? { type: 'roll', expr: m[1] } : { type: 'say', text: s });
+      send(m ? { type: 'roll', expr: m[1] } : { type: 'say', text: s, to: talkTo?.id });
       setText('');
+      onDone();
     }}>
-      <input id="say-box" name="say" className="field grow" placeholder={t('pl.sayPh')} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Escape' && e.currentTarget.blur()} aria-label={t('pl.sayLabel')} />
+      <input id="say-box" name="say" className="field grow" placeholder={talkTo ? t('pl.talkTo', { name: talkTo.name }) : t('pl.sayPh')} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Escape' && (e.currentTarget.blur(), onDone())} aria-label={t('pl.sayLabel')} />
     </form>
   );
 }
