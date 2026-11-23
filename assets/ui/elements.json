@@ -529,6 +529,54 @@
    "w": 36,
    "h": 33
   },
+  "icon_ray_of_frost": {
+   "w": 37,
+   "h": 36
+  },
+  "icon_chill_touch": {
+   "w": 36,
+   "h": 37
+  },
+  "icon_eldritch_blast": {
+   "w": 34,
+   "h": 37
+  },
+  "icon_shocking_grasp": {
+   "w": 30,
+   "h": 38
+  },
+  "icon_produce_flame": {
+   "w": 36,
+   "h": 37
+  },
+  "icon_thorn_whip": {
+   "w": 35,
+   "h": 37
+  },
+  "icon_toll_the_dead": {
+   "w": 32,
+   "h": 35
+  },
+  "icon_poison_spray": {
+   "w": 29,
+   "h": 37
+  },
+  "icon_vicious_mockery": {
+   "w": 37,
+   "h": 35
+  },
+  "icon_acid_splash": {
+   "w": 34,
+   "h": 34
+  },
+  "icon_word_of_radiance": {
+   "w": 32,
+   "h": 35
+  },
+  "icon_thunderclap": {
+   "w": 29,
+   "h": 35
+  },
   "panel_main": {
    "w": 46,
    "h": 39,
