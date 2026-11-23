@@ -34,13 +34,16 @@ export function cellFeet(dx: number, dy: number, feet: number) {
   return fineFt(feet) ? Math.round(Math.hypot(dx, dy)) : Math.max(Math.abs(dx), Math.abs(dy)) * feet;
 }
 
-/** Feet between two token boxes, edge to edge. Normal scenes count squares (next to = one square's feet);
- *  fine scenes take the straight line between the nearest edges, rounded (touching = 0). Overlap = 0. */
+/** Feet between two token boxes. Normal scenes count squares (next to = one square's feet). Fine scenes keep
+ *  that 5 ft squares rule: the straight line between the nearest edges, rounded, plus 5 (touching = 5 ft, so a
+ *  5 ft reach hits only a creature you touch, as on squares). Overlap = 0.
+ *  (The user's call, for now: gridless edge to edge, touching = 0, is the other option; ask them again later.) */
 export function boxFeet(a: Box, b: Box, feet: number) {
   const dx = Math.max(0, b.x - (a.x + a.size - 1), a.x - (b.x + b.size - 1));
   const dy = Math.max(0, b.y - (a.y + a.size - 1), a.y - (b.y + b.size - 1));
   if (!fineFt(feet)) return Math.max(dx, dy) * feet;
-  return Math.round(Math.hypot(Math.max(0, dx - 1), Math.max(0, dy - 1)));
+  if (!dx && !dy) return 0;
+  return Math.round(Math.hypot(Math.max(0, dx - 1), Math.max(0, dy - 1))) + 5;
 }
 
 /** Feet along a path of cells: normal scenes count a diagonal as a straight step (5e); fine scenes add up

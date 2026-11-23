@@ -39,9 +39,10 @@ test('fine grid helpers: sizes, edge-to-edge feet, straight-line paths, packing'
   assert.equal(nearFt(g), 5);
   assert.equal(nearFt({ feet: 5 }), 5);
   const a = { x: 0, y: 0, size: 5 };
-  assert.equal(boxFeet(a, { x: 5, y: 0, size: 5 }, 1), 0); // touching
-  assert.equal(boxFeet(a, { x: 10, y: 0, size: 5 }, 1), 5); // a 5 ft gap
-  assert.equal(boxFeet(a, { x: 9, y: 9, size: 5 }, 1), 6); // 4 and 4 diagonally = 5.66
+  assert.equal(boxFeet(a, { x: 5, y: 0, size: 5 }, 1), 5); // touching = 5 ft (the 5 ft squares rule)
+  assert.equal(boxFeet(a, { x: 10, y: 0, size: 5 }, 1), 10); // a 5 ft gap
+  assert.equal(boxFeet(a, { x: 9, y: 9, size: 5 }, 1), 11); // 4 and 4 diagonally = 5.66, + 5
+  assert.equal(boxFeet(a, { x: 2, y: 2, size: 5 }, 1), 0); // overlapping
   assert.equal(boxFeet({ x: 0, y: 0, size: 1 }, { x: 2, y: 0, size: 1 }, 5), 10); // 5 ft squares as before
   assert.equal(pathFeet([[0, 0], [10, 10]], 1), 14);
   assert.equal(pathFeet([[0, 0], [1, 1], [2, 2]], 5), 10);
@@ -79,14 +80,14 @@ test('fine grid: movement costs straight-line feet, diagonals cost 1.41 ft per c
   assert.ok(u.table.act(P1, { type: 'move', token: 'tw', x: 22, y: 22 }).ok); // 17 x 17 = 24 ft
 });
 
-test('fine grid: reach and adjacency are 5 ft edge to edge', () => {
+test('fine grid: reach and adjacency follow the 5 ft squares rule (touching = 5 ft)', () => {
   const t = fine();
-  const near = kobAt(t, 13, 5); // a 3 ft gap
+  const near = kobAt(t, 10, 5); // touching
   const far = kobAt(t, 5, 16); // a 6 ft gap below
   const s = t.st();
   assert.equal(t.tok(near.token).size, 5);
-  assert.equal(gap(s, t.tok('tw'), t.tok(near.token)), 3);
-  assert.equal(gap(s, t.tok('tw'), t.tok(far.token)), 6);
+  assert.equal(gap(s, t.tok('tw'), t.tok(near.token)), 5);
+  assert.equal(gap(s, t.tok('tw'), t.tok(far.token)), 11);
   t.q.push(15, 3);
   const r = t.table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [near.token] });
   assert.ok(r.ok, r.error ?? '');
@@ -102,19 +103,19 @@ test('fine grid: ranged range in feet, a 20 ft sphere, the 5 ft "next to you"', 
     s.scenes.s1.grid.cols = 200;
     s.scenes.s1.grid.rows = 60;
   });
-  const k70 = kobAt(t, 80, 5); // 70 ft gap
-  const k40 = kobAt(t, 50, 5); // 40 ft gap
+  const k70 = kobAt(t, 80, 5); // 70 ft gap = 75 ft
+  const k40 = kobAt(t, 50, 5); // 40 ft gap = 45 ft
   const s = t.st();
-  assert.equal(gap(s, t.tok('tw'), t.tok(k70.token)), 70);
-  assert.equal(gap(s, t.tok('tw'), t.tok(k40.token)), 40);
+  assert.equal(gap(s, t.tok('tw'), t.tok(k70.token)), 75);
+  assert.equal(gap(s, t.tok('tw'), t.tok(k40.token)), 45);
   // a 20 ft sphere centred at 60,20: any part of a creature inside counts
   const at: [number, number] = [60, 20];
   const inside = { id: 'a', x: 75, y: 18, size: 5 }; // its left edge 14.5 ft from the centre
   const outside = { id: 'b', x: 82, y: 18, size: 5 }; // 21.5 ft
   assert.equal(inArea(s, 'circle', 20, 'point', t.tok('tw'), at, inside), true);
   assert.equal(inArea(s, 'circle', 20, 'point', t.tok('tw'), at, outside), false);
-  // a ranged attack with an enemy within 5 ft has disadvantage; 6 ft away it doesn't
-  t.table.act(DM, { type: 'move', token: k40.token, x: 14, y: 5 });
+  // a ranged attack with an enemy within 5 ft (touching) has disadvantage
+  t.table.act(DM, { type: 'move', token: k40.token, x: 10, y: 5 });
   t.st().characters.wen.sheet.attacks.push({ name: 'Sling', bonus: 5, damage: '1d4+2 bludgeoning', range: '30/120 ft' });
   t.q.push(15, 15, 3);
   t.table.act(P1, { type: 'use', char: 'wen', action: 'w:1', targets: [k70.token] });

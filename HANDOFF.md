@@ -235,7 +235,8 @@ other PCs and runs the table).
   `create_scene fine`). `Token.size` is in cells of the scene: `sizeCells(squares, grid)` (medium 5, large
   10, tiny 3; statblock `sizeSquares` tiny = 0.5), `cellsToSquares` back (core `sizeSq` for size-category
   checks, `cellsFor` for new tokens). Distances: `boxFeet` (5 ft scenes: squares counted, next to = one
-  square; fine: straight line between the edges, rounded, touching = 0), `cellFeet` (point to point),
+  square; fine: the 5 ft squares rule, straight line between the edges rounded + 5, touching = 5, overlap = 0; the
+  user chose this over gridless touching = 0 for now and wants to be asked again later), `cellFeet` (point to point),
   `pathFeet` (fine: sqrt 2 diagonals, rounded once). Rules convert at the edges: core `gap` = boxFeet,
   `adjFt(s)` (nearFt) for every "within 5 ft / next to" check (never `ftPer`, which is feet per cell for
   pushes and walks), `pointFt` for a spell point or landing, `inArea` counts any part of a token on fine

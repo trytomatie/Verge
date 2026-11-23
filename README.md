@@ -335,8 +335,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   the foot you click. There are no squares to line up: set **Pixels per foot**, or **Measure a line**:
   type how long something on the picture is (a door is about 5 ft), click the button and drag along it.
   Grid lines show every 5 ft. Every rule works in feet: distances are straight lines, so a diagonal step
-  costs 1.4 ft, and between creatures they are measured edge to edge (within 5 ft = next to you, a 5 ft
-  reach hits a creature up to 5 ft away). A spell area catches a creature when any part of it is inside.
+  costs 1.4 ft. Between creatures the 5 ft squares rule holds: the gap between their edges plus 5 ft
+  (touching = 5 ft = next to you, so a 5 ft reach hits only a creature you touch, as on squares). A spell area catches a creature when any part of it is inside.
   The wall and fog brushes paint 1, 5 or 15 ft (the brush size slot), **Suggest walls** and clicks in the
   editor work on 5 ft blocks. Switching an existing scene converts it when you save (tokens, walls, fog,
   entry: one square = 5 x 5 cells, and back); the PCs brought to a fine scene get their 5 x 5 size.
