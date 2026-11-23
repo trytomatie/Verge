@@ -201,7 +201,7 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       if (hostile(c, r.c)) return refuse('err.helpAllies');
       // 5e: you distract a creature within 5 ft of you; the ally gets advantage against it
       if (!bodies(s).some(b => hostile(c, b.c) && !isOut(b.c) && gap(s, me, b.t) <= ftPer(s))) return refuse('err.helpEnemy');
-      addCond(r.c, 'helped');
+      addCond(r.c, 'helped', ctx);
       ctx.log('act', msg('log.helps', { target: name(r.c) }), { who });
       return { data: { helped: name(r.c) } };
     }
@@ -221,7 +221,7 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       const nx = r.t.x + Math.sign(r.t.x - me.x), ny = r.t.y + Math.sign(r.t.y - me.y);
       const push = freeAt(s, nx, ny, r.t.size, r.t.id);
       if (push) walk(ctx, r.t, nx, ny, false);
-      else addCond(r.c, 'prone');
+      else addCond(r.c, 'prone', ctx);
       ctx.log('roll', msg(push ? 'log.shovePush' : 'log.shoveProne', { target: name(r.c), mine, theirs }), { who });
       return { data: { success: true, pushed: push } };
     }

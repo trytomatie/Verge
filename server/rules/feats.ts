@@ -83,7 +83,7 @@ export function hit(x: HitInfo) {
 
 export function attacked(x: AttackedInfo) {
   if (x.opportunity && x.hit && hasFeat(x.att, 'sentinel') && !isOut(x.tgt)) {
-    addCond(x.tgt, 'stopped');
+    addCond(x.tgt, 'stopped', x.ctx);
     x.ctx.log('act', msg('log.sentinel', { name: name(x.tgt) }));
   }
 }

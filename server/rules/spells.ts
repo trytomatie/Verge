@@ -567,7 +567,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const self = chars.length === 1 && chars[0] === c;
       ctx.log('act', self ? msg('log.spSelf', { _sp: spKey(key), ...lineUp }) : msg('log.spOn', { _sp: spKey(key), ...lineUp, targets: chars.map(x => name(x!)).join(', ') }), { who });
       for (const x of chars as Character[]) {
-        for (const cond of conds) addCond(x, cond);
+        for (const cond of conds) addCond(x, cond, ctx); // immunities and auras apply (logged)
         for (const cond of sp.cures || []) {
           if (!has(x, cond)) continue;
           dropConds(x, y => y === cond);

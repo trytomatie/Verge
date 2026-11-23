@@ -12,7 +12,7 @@ import { msg } from '../../../shared/i18n/index.ts';
 import { SKILLS, SPELLS, acOf, checkBonus, mod, speedOf, statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Ability, Attack, Character, Id, Token } from '../../../shared/types.ts';
 import { charOfToken, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { offerReaction, spendUse, type AttackInfo, type AttackedInfo, type CastInfo, type CastingInfo, type HitInfo, type RolledInfo, type RollInfo, type SavedInfo, type UseOpts } from '../classes.ts';
+import { hooks as classHooks, offerReaction, spendUse, type AttackInfo, type AttackedInfo, type CastInfo, type CastingInfo, type HitInfo, type RolledInfo, type RollInfo, type SavedInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
 import { addCond, bodies, damage, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, stamp, walk } from '../core.ts';
 
@@ -40,7 +40,8 @@ const spendReaction = (ctx: Ctx, c: Character) => {
   const eco = ctx.state.combat?.economy[c.id];
   if (eco) eco.reaction = false;
 };
-const immune = (ctx: Ctx, c: Character, cond: string) => !!(c.libraryId && ctx.state.library[c.libraryId]?.condImmune?.includes(cond));
+/** Immune to `cond` without putting it on (a maneuver's own condition stands in for it: menaced = frightened). */
+const immune = (ctx: Ctx, c: Character, cond: string) => !!(c.libraryId && ctx.state.library[c.libraryId]?.condImmune?.includes(cond)) || classHooks.immune(c, cond, ctx);
 /** A melee weapon reaching `ft` (a real one before the unarmed strike). */
 const meleeWeapon = (c: Character, ft = 0) => {
   const ws = weaponsOf(c).filter(w => weaponInfo(w).reach > 0 && weaponInfo(w).reach >= ft);
@@ -53,10 +54,12 @@ const unarm = (c: Character) => {
   for (const k of Object.keys(c.resources || {})) if (k.startsWith('_arm:')) delete c.resources![k];
 };
 
-// marks a maneuver leaves on a creature: the condition (shown) + `_<cond>:<fighter id>` in its resources
-const mark = (x: Character, cond: string, by: Id) => {
+// marks a maneuver leaves on a creature: the condition (shown) + `_<cond>:<fighter id>` in its resources;
+// false when the creature is immune (core addCond: stat block, class hooks, auras)
+const mark = (ctx: Ctx, x: Character, cond: string, by: Id) => {
+  if (!addCond(x, cond, ctx)) return false;
   (x.resources ??= {})[`_${cond}:${by}`] = 1;
-  addCond(x, cond);
+  return true;
 };
 const markers = (x: Character, cond: string) => Object.keys(x.resources || {}).filter(k => k.startsWith(`_${cond}:`)).map(k => k.slice(cond.length + 2));
 const markedBy = (x: Character, cond: string, by?: Id) => has(x, cond) && markers(x, cond).some(m => !by || m === by);
@@ -165,7 +168,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       const n = rollEv(ctx, who, 'Evasive Footwork', die(c)).total;
       spendDie(c);
       (c.resources ??= {})._evasive = n;
-      addCond(c, 'evasive');
+      addCond(c, 'evasive', ctx);
       ctx.log('act', msg('log.footwork', { n }), { who });
       return { data: { ac: n } };
     }
@@ -174,8 +177,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       if (isRefusal(r)) return r;
       if (!hostile(c, r.c)) return refuse('err.enemyOnly');
       spendDie(c);
-      mark(r.c, 'feinted', c.id);
-      ctx.log('act', msg('log.feints', { name: name(r.c) }), { who });
+      if (mark(ctx, r.c, 'feinted', c.id)) ctx.log('act', msg('log.feints', { name: name(r.c) }), { who });
       return { data: { feinted: name(r.c) } };
     }
     case 'rally': {
@@ -352,8 +354,7 @@ export function attacked(x: AttackedInfo) {
   if (c?.att === att.id && c.fired && c.mv && !out.miss) rider(x, c.mv);
   // Eldritch Strike: a weapon hit sets up disadvantage on the target's next save against this fighter's spell
   if (!out.miss && !x.a.spell && att.id !== tgt.id && hasFeature(att, 'eldritch-strike') && weaponOf(att, x.a.name) && !isOut(tgt)) {
-    mark(tgt, 'eldritch-struck', att.id);
-    ctx.log('act', msg('log.eldritchStrike', { name: name(tgt) }), { who: name(att) });
+    if (mark(ctx, tgt, 'eldritch-struck', att.id)) ctx.log('act', msg('log.eldritchStrike', { name: name(tgt) }), { who: name(att) });
   }
   if (!x.a.melee || x.a.spell || att.id === tgt.id) return;
   const { ttok, atok } = x;
@@ -391,8 +392,7 @@ function rider(x: AttackedInfo, mv: string) {
   const big = ttok.size > 2; // Huge or larger
   switch (mv) {
     case 'trip-attack':
-      if (big || saveLine(ctx, att, tgt, mv, 'str') || immune(ctx, tgt, 'prone')) return;
-      addCond(tgt, 'prone');
+      if (big || saveLine(ctx, att, tgt, mv, 'str') || !addCond(tgt, 'prone', ctx)) return;
       ctx.log('act', msg('log.tripped', { name: name(tgt) }));
       return;
     case 'pushing-attack': {
@@ -404,21 +404,19 @@ function rider(x: AttackedInfo, mv: string) {
     case 'disarming-attack':
       if (saveLine(ctx, att, tgt, mv, 'str')) return;
       if (hasFeature(tgt, 'weapon-bond')) return void ctx.log('act', msg('log.bondHolds', { name: name(tgt) }));
-      addCond(tgt, 'disarmed');
+      if (!addCond(tgt, 'disarmed', ctx)) return;
       ctx.log('act', msg('log.disarmedNow', { name: name(tgt) }));
       return;
     case 'goading-attack':
-      if (saveLine(ctx, att, tgt, mv, 'wis')) return;
-      mark(tgt, 'goaded', att.id);
+      if (saveLine(ctx, att, tgt, mv, 'wis') || !mark(ctx, tgt, 'goaded', att.id)) return;
       ctx.log('act', msg('log.isCond', { name: name(tgt), _cond: 'cond.goaded' }));
       return;
-    case 'menacing-attack':
-      if (saveLine(ctx, att, tgt, mv, 'wis') || immune(ctx, tgt, 'frightened')) return;
-      mark(tgt, 'menaced', att.id);
+    case 'menacing-attack': // frightened: whatever keeps that off (stat block, Aura of Courage, Mindless Rage) keeps this off
+      if (saveLine(ctx, att, tgt, mv, 'wis') || immune(ctx, tgt, 'frightened') || !mark(ctx, tgt, 'menaced', att.id)) return;
       ctx.log('act', msg('log.isCond', { name: name(tgt), _cond: 'cond.menaced' }));
       return;
     case 'distracting-strike':
-      mark(tgt, 'distracted', att.id);
+      if (!mark(ctx, tgt, 'distracted', att.id)) return;
       ctx.log('act', msg('log.isCond', { name: name(tgt), _cond: 'cond.distracted' }));
       return;
     case 'sweeping-attack': {

@@ -267,14 +267,14 @@ function technique(ctx: Ctx, c: Character, me: Token, t: Token, tc: Character, t
   const dc = statsOf(c).spellDc, p = { name: name(tc), dc };
   if (tech === 'topple') {
     const sv = saveRoll(ctx, tc, 'dex', ['prone'], dc);
-    if (sv < dc) addCond(tc, 'prone');
+    if (sv < dc) addCond(tc, 'prone', ctx);
     ctx.log('roll', msg(sv < dc ? 'log.monkToppleFail' : 'log.monkToppleOk', { ...p, sv }), { who: name(c) });
   } else if (tech === 'push') {
     const sv = saveRoll(ctx, tc, 'str', undefined, dc);
     const ft = sv < dc ? shove(ctx, me, t, 15) : 0;
     ctx.log('roll', msg(sv < dc ? 'log.monkPushFail' : 'log.monkPushOk', { ...p, sv, ft }), { who: name(c) });
   } else if (tech === 'addle') {
-    addCond(tc, 'no reactions');
+    addCond(tc, 'no reactions', ctx);
     const eco = ctx.state.combat?.economy[tc.id];
     if (eco) eco.reaction = false;
     (c.resources ??= {})._addled = stamp(ctx.state);
@@ -398,7 +398,7 @@ export function attacked(x: AttackedInfo) {
   dropConds(att, y => y === 'stunning strike');
   const dc = statsOf(att).spellDc, sv = saveRoll(ctx, tgt, 'con', ['stunned'], dc);
   if (sv < dc) {
-    addCond(tgt, 'stunned');
+    addCond(tgt, 'stunned', ctx);
     att.resources![`_stun:${tgt.id}`] = stamp(ctx.state);
   }
   ctx.log('roll', msg(sv < dc ? 'log.monkStunFail' : 'log.monkStunOk', { name: name(tgt), sv, dc }), { who: name(att) });
