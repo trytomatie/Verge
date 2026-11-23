@@ -89,7 +89,7 @@ export const STARTERS: Record<ClassId, StarterBuild> = {
   warlock: {
     name: 'Mordai', race: 'tiefling', background: 'sage', abilities: ['cha', 'con', 'dex', 'wis', 'int', 'str'],
     skills: ['deception', 'intimidation', 'investigation', 'religion'], subclass: 'fiend', equipment: [0, 1, 0, 0],
-    picks: { inv: ['agonizing-blast', 'armor-of-shadows', 'devils-sight'], pact: ['chain'], familiar: ['imp'] },
+    picks: { inv: ['agonizing-blast', 'armor-of-shadows', 'devils-sight', 'mire-the-mind', 'dreadful-word', 'ascendant-step', 'repelling-blast'], pact: ['chain'], familiar: ['imp'], 'mystic-arcanum-6': ['circle of death'] },
     spells: ['eldritch blast', 'minor illusion', 'mage hand', 'hex', 'armor of agathys', 'hellish rebuke', 'misty step', 'hold person', 'invisibility', 'counterspell', 'fly', 'hunger of hadar'],
     why: 'Tiefling Fiend warlock: Eldritch Blast with Hex every turn, short-rest slots.',
   },
