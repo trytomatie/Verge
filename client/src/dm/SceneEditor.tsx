@@ -1,15 +1,30 @@
 // The DM's scene editor (Map Creator): import a map picture as a new scene, or edit a scene; align the grid
 // on the picture (square size, offset, a "drag one square" / "drag a 3x3 box" helper), feet per square,
-// fog from the start, auto-wall suggestions, rename, set active, delete. It draws its own preview of the
+// fog from the start, auto-wall suggestions (walls or low furniture), the party's entry square, rename,
+// set active, delete. It draws its own preview of the
 // picture so any scene can be edited without switching the players' map. Opened through openSceneEditor().
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../../../shared/i18n/index.ts';
-import { autoWalls, gridFit, gridFromBox, GRID_LIMITS } from '../../../shared/scenes.ts';
+import { autoWalls, gridFit, gridFromBox, GRID_LIMITS, splitFurniture } from '../../../shared/scenes.ts';
 import type { GameState, Id } from '../../../shared/types.ts';
 import { send, toast } from '../ui.tsx';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+
+/** "Bring the party" on scene switches (default on), remembered per browser. */
+export function bringParty(on?: boolean) {
+  try {
+    if (on !== undefined) localStorage.setItem('verge.bringParty', on ? '1' : '0');
+    return localStorage.getItem('verge.bringParty') !== '0';
+  } catch {
+    return on ?? true;
+  }
+}
+/** Switches everyone to a scene, bringing the PCs along when the DM wants that (server switchScene). */
+export const switchToScene = (id: Id) => send({ type: 'scene', id, party: bringParty() });
+
+type Sugg = Map<string, 'wall' | 'low'>; // suggested squares: a wall (blocks sight) or low furniture (doesn't)
 
 let opener: ((v: Id | 'new' | null) => void) | null = null;
 /** Opens the editor: 'new' imports a map, an id edits that scene. */
@@ -39,7 +54,9 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
   const [fog, setFog] = useState(false);
   const [activate, setActivate] = useState(false);
   const [helper, setHelper] = useState<0 | 1 | 3>(0); // squares across the box the DM drags
-  const [sugg, setSugg] = useState<Set<string>>(new Set());
+  const [sugg, setSugg] = useState<Sugg>(new Map());
+  const [entry, setEntry] = useState(sc?.entry || '');
+  const [picking, setPicking] = useState(false); // the next click on the picture sets the entry
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const fileIn = useRef<HTMLInputElement>(null);
@@ -67,7 +84,7 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
     if (!TYPES.includes(f.type) || f.size > MAX_BYTES) return toast(t('scn.badFile'));
     setFile(f);
     setSrc(URL.createObjectURL(f));
-    setSugg(new Set());
+    setSugg(new Map());
     if (!name) setName(f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 60));
   };
 
@@ -79,7 +96,20 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
     const cx = c.getContext('2d', { willReadFrequently: true })!;
     cx.drawImage(img, grid.offsetX, grid.offsetY, grid.cols * grid.size, grid.rows * grid.size, 0, 0, c.width, c.height);
     const have = new Set(sc?.walls || []);
-    setSugg(new Set(autoWalls(cx.getImageData(0, 0, c.width, c.height).data, grid.cols, grid.rows, k).filter(q => !have.has(q))));
+    const { walls, low } = splitFurniture(autoWalls(cx.getImageData(0, 0, c.width, c.height).data, grid.cols, grid.rows, k), grid.cols, grid.rows);
+    setSugg(new Map([...walls.map(q => [q, 'wall'] as const), ...low.map(q => [q, 'low'] as const)].filter(([q]) => !have.has(q))));
+  };
+  const keysOf = (kind: 'wall' | 'low') => [...sugg].filter(([, v]) => v === kind).map(([q]) => q);
+  // a click on the picture: sets the entry while picking, else cycles the square: wall -> furniture -> none
+  const click = (q: string) => {
+    if (picking) return (setEntry(q), setPicking(false));
+    setSugg(s => {
+      const n = new Map(s), v = n.get(q);
+      if (!v) n.set(q, 'wall');
+      else if (v === 'wall') n.set(q, 'low');
+      else n.delete(q);
+      return n;
+    });
   };
 
   async function create() {
@@ -89,7 +119,7 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
       const r = await fetch(`/api/maps?name=${encodeURIComponent(name)}`, { method: 'POST', body: file, headers: { 'content-type': file.type } });
       const map = await r.json();
       if (!r.ok) return toast(map.error || t('err.refused'));
-      const res = await send({ type: 'sceneAdd', name, map, grid, fog, activate, walls: [...sugg] });
+      const res = await send({ type: 'sceneAdd', name, map, grid, fog, activate, party: bringParty(), walls: keysOf('wall'), low: keysOf('low'), entry: entry || undefined });
       if (res.ok) {
         toast(t('scn.created', { name }));
         close();
@@ -100,10 +130,11 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
   }
   async function save() {
     if (!sc) return;
-    const r = await send({ type: 'sceneUpdate', id: sc.id, name, grid: sc.map ? { size: grid.size, offsetX: grid.offsetX, offsetY: grid.offsetY, feet: grid.feet } : grid });
-    if (r.ok && sugg.size) await send({ type: 'walls', scene: sc.id, add: [...sugg] });
+    const r = await send({ type: 'sceneUpdate', id: sc.id, name, grid: sc.map ? { size: grid.size, offsetX: grid.offsetX, offsetY: grid.offsetY, feet: grid.feet } : grid, entry });
+    if (r.ok && keysOf('wall').length) await send({ type: 'walls', scene: sc.id, add: keysOf('wall') });
+    if (r.ok && keysOf('low').length) await send({ type: 'walls', scene: sc.id, add: keysOf('low'), low: true });
     if (r.ok) toast(t('scn.saved'));
-    setSugg(new Set());
+    setSugg(new Map());
   }
   const remove = () => (sure ? send({ type: 'sceneRemove', id: sc!.id }).then(r => r.ok && close()) : setSure(true));
 
@@ -113,9 +144,8 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
       <div className="scened-view"
         onDragOver={e => e.preventDefault()} onDrop={e => (e.preventDefault(), id === 'new' && pick(e.dataTransfer.files[0]))}>
         {img ? (
-          <Preview img={img} grid={grid} walls={sc?.walls} sugg={sugg} helper={helper}
-            onBox={b => (setHelper(0), b && set(b))}
-            onSquare={q => setSugg(s => { const n = new Set(s); n.has(q) ? n.delete(q) : n.add(q); return n; })} />
+          <Preview img={img} grid={grid} walls={sc?.walls} low={sc?.low} sugg={sugg} entry={entry} helper={helper}
+            onBox={b => (setHelper(0), b && set(b))} onSquare={click} />
         ) : id === 'new' ? (
           <button className="scened-drop" onClick={() => fileIn.current?.click()}>{t('scn.drop')}</button>
         ) : <div className="scened-drop dim">{t('scn.noMap')}</div>}
@@ -152,9 +182,16 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
         <span className="ttl">{t('scn.walls')}</span>
         <div className="row wrap">
           <button className="chip" disabled={!img} onClick={suggest} title={t('scn.wallsTip')}>{t('scn.suggest')}</button>
-          {sugg.size > 0 && <button className="chip" onClick={() => setSugg(new Set())}>{t('scn.clearSugg')}</button>}
+          {sugg.size > 0 && <button className="chip" onClick={() => setSugg(new Map())}>{t('scn.clearSugg')}</button>}
         </div>
-        <span className="dim">{sugg.size ? t('scn.suggN', { n: sugg.size }) : t('scn.wallsTip')}</span>
+        <span className="dim">{sugg.size ? t('scn.suggN', { n: keysOf('wall').length, m: keysOf('low').length }) : t('scn.wallsTip')}</span>
+
+        <span className="ttl">{t('scn.entry')}</span>
+        <div className="row wrap">
+          <button className={`chip ${picking ? 'on' : ''}`} disabled={!img} onClick={() => setPicking(!picking)} title={t('scn.entryTip')}>{t('scn.entrySet')}</button>
+          {entry && <button className="chip" onClick={() => setEntry('')}>{t('scn.entryClear')}</button>}
+        </div>
+        <span className="dim">{picking ? t('scn.entryTip') : entry ? t('scn.entryAt', { pos: entry }) : t('scn.entryNone')}</span>
 
         {id === 'new' ? (
           <>
@@ -162,7 +199,7 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
             <label className="row"><input type="checkbox" checked={activate} onChange={e => setActivate(e.target.checked)} /> {t('scn.activate')}</label>
           </>
         ) : state.activeScene === sc!.id ? <span className="dim">{t('scn.isActive')}</span> : (
-          <button className="chip" onClick={() => send({ type: 'scene', id: sc!.id })}>{t('scn.activate')}</button>
+          <button className="chip" onClick={() => switchToScene(sc!.id)}>{t('scn.activate')}</button>
         )}
 
         <div className="grow" />
@@ -215,8 +252,8 @@ function Num({ label, value, step, onChange }: { label: string; value: number; s
 
 /** The picture with the grid on top: wheel zooms, drag pans, a click toggles a wall suggestion; with a
  *  helper on, a drag draws the box that sets the square size and offset. */
-function Preview({ img, grid, walls, sugg, helper, onBox, onSquare }: {
-  img: HTMLImageElement; grid: G; walls?: string[]; sugg: Set<string>; helper: 0 | 1 | 3;
+function Preview({ img, grid, walls, low, sugg, entry, helper, onBox, onSquare }: {
+  img: HTMLImageElement; grid: G; walls?: string[]; low?: string[]; sugg: Sugg; entry: string; helper: 0 | 1 | 3;
   onBox: (b: ReturnType<typeof gridFromBox>) => void; onSquare: (q: string) => void;
 }) {
   const cv = useRef<HTMLCanvasElement>(null);
@@ -264,8 +301,13 @@ function Preview({ img, grid, walls, sugg, helper, onBox, onSquare }: {
       }
     };
     cx.lineWidth = 2 / view.z;
-    sq(walls || [], 'rgba(179, 67, 63, .45)');
-    sq(sugg, 'rgba(240, 143, 30, .35)', 'rgba(240, 143, 30, .95)');
+    const lowSet = new Set(low || []);
+    sq((walls || []).filter(k => !lowSet.has(k)), 'rgba(179, 67, 63, .45)');
+    sq(lowSet, 'rgba(60, 170, 160, .4)');
+    const kinds = [...sugg];
+    sq(kinds.filter(([, v]) => v === 'wall').map(([k]) => k), 'rgba(240, 143, 30, .35)', 'rgba(240, 143, 30, .95)');
+    sq(kinds.filter(([, v]) => v === 'low').map(([k]) => k), 'rgba(70, 200, 190, .3)', 'rgba(70, 200, 190, .95)');
+    if (entry) sq([entry], 'rgba(120, 230, 120, .45)', 'rgba(150, 255, 150, 1)');
     cx.lineWidth = Math.max(1, devicePixelRatio) / view.z;
     cx.strokeStyle = 'rgba(242, 192, 88, .8)';
     cx.beginPath();

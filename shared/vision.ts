@@ -5,7 +5,8 @@
 // (supercover: every square the line touches). A wall square on the way blocks it; the end squares never
 // do (you see a wall's face, and a creature standing in a doorway). Corner rule: a line passing exactly
 // through a corner is blocked only when BOTH squares beside that corner are walls (you can look past one
-// corner, not through a diagonal wall). Creatures never block sight; they give half cover.
+// corner, not through a diagonal wall). Creatures and low walls (Scene.low: furniture) never block sight;
+// they give half cover.
 //
 // Light: a scene is bright, dim or dark (Scene.light, default bright); light sources (the DM's placed
 // lights, creatures carrying a torch / lantern or under the Light spell) light squares they have line of
@@ -16,7 +17,12 @@ import { footprint, sqKey } from './collision.ts';
 
 type Box = Pick<Token, 'x' | 'y' | 'size'>;
 const ft = (sc: Scene) => sc.grid.feet || 5;
-const wallSet = (sc: Scene) => new Set(sc.walls || []);
+// walls that block sight: low ones (Scene.low: tables, counters) don't, they only give half cover
+const wallSet = (sc: Scene) => {
+  const low = new Set(sc.low || []);
+  return new Set((sc.walls || []).filter(k => !low.has(k)));
+};
+const wallKey = (sc: Scene) => [...wallSet(sc)].join(';');
 
 /** Does a line from the centre of square (ax, ay) to the centre of (bx, by) get past the walls? */
 export function lineOfSight(sc: Scene, ax: number, ay: number, bx: number, by: number, walls = wallSet(sc)) {
@@ -63,6 +69,8 @@ export function coverOf(sc: Scene, att: Box, tgt: Box, others: Box[] = []) {
   const wallAt = (x: number, y: number) => walls.has(sqKey(Math.floor(x), Math.floor(y)));
   const n = walls.size ? corners.filter(([x, y]) => blocked(x, y, wallAt)).length : 0;
   let cover = n >= 3 ? 5 : n >= 1 ? 2 : 0;
+  const low = new Set(sc.low || []);
+  if (!cover && low.size && blocked(tx + s / 2, ty + s / 2, (x, y) => low.has(sqKey(Math.floor(x), Math.floor(y))))) cover = 2;
   if (!cover && others.length && blocked(tx + s / 2, ty + s / 2, (x, y) => others.some(o => near(x, y, o)))) cover = 2;
   return cover;
 }
@@ -120,7 +128,7 @@ export function lightLevels(s: GameState, sc: Scene): Uint8Array {
   const { cols, rows } = sc.grid;
   const base = LEVEL[sc.light || 'bright'];
   const srcs = base === 2 ? [] : lightSources(s, sc);
-  return memo(`L|${sc.id}|${cols}x${rows}|${base}|${(sc.walls || []).join(';')}|${JSON.stringify(srcs)}`, () => {
+  return memo(`L|${sc.id}|${cols}x${rows}|${base}|${wallKey(sc)}|${JSON.stringify(srcs)}`, () => {
     const out = new Uint8Array(cols * rows).fill(base);
     if (base === 2) return out;
     const walls = wallSet(sc), f = ft(sc);
@@ -160,7 +168,7 @@ export function visionFor(s: GameState, charIds: Id[]): Uint8Array | null {
   const { cols, rows } = sc.grid;
   const light = lightLevels(s, sc);
   const eyes = viewers.map(({ t, c }) => ({ x: Math.round(t.x), y: Math.round(t.y), size: t.size, dv: blind(c) ? -1 : darkvisionOf(s, c) / ft(sc) }));
-  return memo(`V|${sc.id}|${cols}x${rows}|${(sc.walls || []).join(';')}|${JSON.stringify(eyes)}|${light.join('')}`, () => {
+  return memo(`V|${sc.id}|${cols}x${rows}|${wallKey(sc)}|${JSON.stringify(eyes)}|${light.join('')}`, () => {
     const out = new Uint8Array(cols * rows);
     const walls = wallSet(sc);
     for (const e of eyes) {
@@ -202,7 +210,7 @@ export function sees(s: GameState, c: Character, from: Box, to: Box) {
 }
 
 /** Does vision matter on this scene (walls or less than bright light)? Otherwise everyone sees everything. */
-export const visionMatters = (sc?: Scene) => !!sc && (!!sc.walls?.length || (sc.light || 'bright') !== 'bright');
+export const visionMatters = (sc?: Scene) => !!sc && (wallSet(sc).size > 0 || (sc.light || 'bright') !== 'bright');
 
 /** Vision as the digit string players get (Scene.vis) and back. */
 export const visToString = (v: Uint8Array) => v.join('');

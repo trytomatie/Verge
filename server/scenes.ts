@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { GRID_LIMITS, gridFit, type Grid } from '../shared/scenes.ts';
 import type { Scene } from '../shared/types.ts';
-import { isDmSide, type Handler } from './table.ts';
+import { isDmSide, switchScene, tidyLow, type Handler } from './table.ts';
 
 export const MAP_MAX_BYTES = 25 * 1024 * 1024;
 const MAX_PX = 16384;
@@ -90,8 +90,10 @@ const inGrid = (g: Grid, k: string) => {
 
 export const sceneHandlers: Record<string, Handler> = {
   /** A new scene: name, uploaded map ({url,w,h} from /api/maps), grid (missing parts fitted to the map),
-   *  fog: start fully fogged, walls: blocked squares, activate: switch to it, request: the DM request it answers. */
-  sceneAdd(ctx, a: { name: string; map?: Scene['map']; grid?: Partial<Grid>; fog?: boolean; walls?: string[]; activate?: boolean; request?: string }) {
+   *  fog: start fully fogged, walls: blocked squares, low: low furniture squares (block movement, not sight),
+   *  entry: where the party arrives, activate: switch to it (party: bring the PCs, default on),
+   *  request: the DM request it answers. */
+  sceneAdd(ctx, a: { name: string; map?: Scene['map']; grid?: Partial<Grid>; fog?: boolean; walls?: string[]; low?: string[]; entry?: string; activate?: boolean; party?: boolean; request?: string }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM adds scenes';
     const s = ctx.state;
     const name = cleanName(a.name);
@@ -105,10 +107,17 @@ export const sceneHandlers: Record<string, Handler> = {
     for (let n = 2; s.scenes[id]; n++) id = `${slug(name)}-${n}`;
     const sc: Scene = { id, name, ...(map ? { map } : {}), grid, tokens: {} };
     if (a.fog) sc.fog = { revealed: [] };
-    const walls = (Array.isArray(a.walls) ? a.walls.map(String) : []).filter(k => /^\d+,\d+$/.test(k) && inGrid(grid, k));
+    const keys = (l: unknown) => (Array.isArray(l) ? l.map(String) : []).filter(k => /^\d+,\d+$/.test(k) && inGrid(grid, k));
+    const low = keys(a.low), walls = [...keys(a.walls), ...low];
     if (walls.length) sc.walls = [...new Set(walls)];
+    if (low.length) sc.low = [...new Set(low)];
+    if (a.entry !== undefined && a.entry !== null && a.entry !== '') {
+      if (!keys([a.entry]).length) return `The entry is a square "x,y" inside the ${grid.cols}x${grid.rows} grid`;
+      sc.entry = String(a.entry);
+    }
     s.scenes[id] = sc;
-    if (a.activate) s.activeScene = id;
+    let party = 0;
+    if (a.activate) party = switchScene(s, id, a.party !== false);
     // made for a DM request ("Ask the AI" in the scene editor): mark it done with this scene
     if (a.request) {
       const r = s.requests?.find(x => x.id === a.request);
@@ -116,12 +125,12 @@ export const sceneHandlers: Record<string, Handler> = {
       r.status = 'done';
       r.result = id;
     }
-    return { data: { scene: id, cols: grid.cols, rows: grid.rows } };
+    return { data: { scene: id, cols: grid.cols, rows: grid.rows, ...(a.activate ? { party } : {}) } };
   },
 
-  /** Rename a scene or change its grid; squares that fall off a smaller grid lose their walls/fog and
-   *  tokens move back inside. */
-  sceneUpdate(ctx, a: { id: string; name?: string; grid?: Partial<Grid> }) {
+  /** Rename a scene, change its grid or its entry ("x,y", '' or null clears it); squares that fall off a
+   *  smaller grid lose their walls/fog/entry and tokens move back inside. */
+  sceneUpdate(ctx, a: { id: string; name?: string; grid?: Partial<Grid>; entry?: string | null }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM edits scenes';
     const sc = ctx.state.scenes[a.id];
     if (!sc) return 'No such scene';
@@ -140,7 +149,15 @@ export const sceneHandlers: Record<string, Handler> = {
       }
       if (sc.walls) sc.walls = sc.walls.filter(k => inGrid(g, k));
       if (sc.walls && !sc.walls.length) delete sc.walls;
+      tidyLow(sc);
+      if (sc.entry && !inGrid(g, sc.entry)) delete sc.entry;
       if (sc.fog) sc.fog.revealed = sc.fog.revealed.filter(k => inGrid(g, k));
+    }
+    if (a.entry === null || a.entry === '') delete sc.entry;
+    else if (a.entry !== undefined) {
+      const m = /^(\d+),(\d+)$/.exec(String(a.entry).replace(/\s+/g, ''));
+      if (!m || !inGrid(sc.grid, `${+m[1]},${+m[2]}`)) return `The entry is a square "x,y" inside the ${sc.grid.cols}x${sc.grid.rows} grid`;
+      sc.entry = `${+m[1]},${+m[2]}`;
     }
     return { data: { scene: sc.id, cols: sc.grid.cols, rows: sc.grid.rows } };
   },

@@ -17,23 +17,17 @@ const fogged = (s: GameState, x: number, y: number) => {
 /** What this player's PCs on the scene see together (shared/vision.ts), or null: no limit (the DM, no PC
  *  on the map, or a scene without walls in bright light). */
 export function visionOf(s: GameState, who?: Who) {
-  const sc = s.scenes[s.activeScene];
-  if (!who || who.role !== 'player' || !visionMatters(sc)) return null;
-  const vis = visionFor(s, Object.values(s.characters).filter(c => c.player === who.id).map(c => c.id));
-  if (!vis || !sc.fog) return vis;
-  // fog the DM keeps (manual, or not lifted yet) stays black: no grey darkvision map or dim squares under it
-  const open = new Set(sc.fog.revealed), cols = sc.grid.cols;
-  return vis.map((v, i) => (v && open.has(`${i % cols},${(i / cols) | 0}`) ? v : 0));
+  if (!who || who.role !== 'player' || !visionMatters(s.scenes[s.activeScene])) return null;
+  return visionFor(s, Object.values(s.characters).filter(c => c.player === who.id).map(c => c.id));
 }
 
 /** Can players see this token? Not hidden, and PCs always, NPCs only outside the fog and (given the player)
- *  inside what their PCs see, or on the square they just attacked from (Token.seenAt). */
+ *  inside what their PCs see. */
 export function tokenVisible(s: GameState, tokenId: Id, who?: Who, vis = visionOf(s, who)) {
   if (s.settings.prep) return false; // behind the curtain
   const sc = s.scenes[s.activeScene], t = sc?.tokens[tokenId];
   if (!t || t.hidden) return false;
   if (t.charId && s.characters[t.charId]?.kind === 'pc') return true;
-  if (t.seenAt && t.seenAt === `${Math.round(t.x)},${Math.round(t.y)}`) return true; // it attacked from there (server/sight.ts)
   return !fogged(s, t.x, t.y) && (!vis || boxSeen(vis, sc, t));
 }
 

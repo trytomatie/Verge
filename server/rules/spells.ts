@@ -11,7 +11,6 @@ import { used } from '../../shared/hotbar.ts';
 import { answerFeature, hooks as classHooks, type CastingInfo } from './classes.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { answerOpportunity } from './opportunity.ts';
-import { giveAway } from '../sight.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import {
   addCond, applyHit, attackRoll, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, inArea, isOut, name, rollEv,
@@ -337,7 +336,6 @@ export function castSpell(ctx: Ctx, c: Character, me: Token, key: string, target
     else if (active && sp.rounds) endEffect(ctx, c, active, true);
   }
   const alive = Object.values(s.characters).filter(x => !has(x, 'dead')).map(x => x.id);
-  if (a.at || targets.some(t => t.id !== me.id)) giveAway(c, me); // casting at someone gives the caster's square away
   const r = resolve(ctx, c, me, key, sp, slot, targets, a, again, moveMark);
   if (isRefusal(r)) return r;
   classHooks.cast({ ctx, c, key, slot, killed: alive.filter(id => s.characters[id] && has(s.characters[id], 'dead')) }); // Arcane Ward, Grim Harvest

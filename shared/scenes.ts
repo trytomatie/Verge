@@ -1,6 +1,7 @@
 // Scene helpers shared by the DM's scene editor and the server: fitting a grid on a map picture and
-// auto-wall suggestions sampled from it. Pure functions (no DOM), tested in tests/scenes.test.ts.
+// auto-wall suggestions sampled from it (walls vs low furniture), and where the party arrives. Pure functions (no DOM), tested in tests/scenes.test.ts.
 import type { Scene } from './types.ts';
+import { isBlocked, reachable } from './collision.ts';
 
 export type Grid = Scene['grid'];
 
@@ -57,4 +58,64 @@ export function autoWalls(rgba: ArrayLike<number>, cols: number, rows: number, k
   for (let i = 0; i < L.length; i++)
     if (L[i] < mL * dark || (E[i] > floorE * busy && E[i] > 12)) out.push(`${i % cols},${Math.floor(i / cols)}`);
   return out;
+}
+
+/**
+ * Splits wall suggestions into real walls and low furniture (Scene.low: blocks movement, not sight). Real
+ * walls hang together: a group of touching squares (8-way) that reaches the picture's edge, is big (16+
+ * squares) or spans half the map's longer side is a wall; a small island inside the room (a table, the
+ * bar, a crate stack) is furniture. Only suggestions: the DM clicks squares to change the kind.
+ */
+export function splitFurniture(keys: string[], cols: number, rows: number): { walls: string[]; low: string[] } {
+  const left = new Set(keys), walls: string[] = [], low: string[] = [];
+  const span = Math.max(cols, rows) / 2;
+  for (const k0 of keys) {
+    if (!left.has(k0)) continue;
+    left.delete(k0);
+    const group = [k0];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < group.length; i++) {
+      const [x, y] = group[i].split(',').map(Number);
+      x0 = Math.min(x0, x), y0 = Math.min(y0, y), x1 = Math.max(x1, x), y1 = Math.max(y1, y);
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const n = `${x + dx},${y + dy}`;
+          if (left.delete(n)) group.push(n);
+        }
+    }
+    const edge = x0 === 0 || y0 === 0 || x1 === cols - 1 || y1 === rows - 1;
+    const wall = edge || group.length >= 16 || Math.max(x1 - x0, y1 - y0) + 1 >= span;
+    (wall ? walls : low).push(...group);
+  }
+  return { walls, low };
+}
+
+/**
+ * Where the party arrives on a scene ("bring the party"): one top-left square per token size, starting at
+ * the scene's entry (Scene.entry) or else its middle, then the nearest squares a token can walk to from
+ * there (so nobody lands behind a wall), never on a wall or overlapping `taken` boxes (other tokens).
+ * A blocked start moves to the nearest open square first. Falls back to the start when the map is full.
+ */
+export function arrivalSquares(sc: Scene, sizes: number[], taken: { x: number; y: number; size: number }[] = []): { x: number; y: number }[] {
+  const { cols, rows } = sc.grid;
+  const e = /^(\d+),(\d+)$/.exec(sc.entry || '');
+  let start = e && +e[1] < cols && +e[2] < rows ? { x: +e[1], y: +e[2] } : { x: Math.floor(cols / 2), y: Math.floor(rows / 2) };
+  if (isBlocked(sc, start.x, start.y)) {
+    let best: { x: number; y: number; d: number } | undefined;
+    for (let y = 0; y < rows; y++)
+      for (let x = 0; x < cols; x++) {
+        const d = Math.hypot(x - start.x, y - start.y);
+        if ((!best || d < best.d) && !isBlocked(sc, x, y)) best = { x, y, d };
+      }
+    if (best) start = { x: best.x, y: best.y };
+  }
+  // nearest by steps, then by straight distance (a round huddle, not a line)
+  const spots = reachable(sc, start).sort((a, b) => a.steps - b.steps || Math.hypot(a.x - start.x, a.y - start.y) - Math.hypot(b.x - start.x, b.y - start.y));
+  const boxes = [...taken];
+  const overlaps = (x: number, y: number, s: number) => boxes.some(b => x < b.x + b.size && b.x < x + s && y < b.y + b.size && b.y < y + s);
+  return sizes.map(size => {
+    const p = spots.find(q => !isBlocked(sc, q.x, q.y, size) && !overlaps(q.x, q.y, size)) || start;
+    boxes.push({ x: p.x, y: p.y, size });
+    return { x: p.x, y: p.y };
+  });
 }

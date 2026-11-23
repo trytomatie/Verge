@@ -215,7 +215,7 @@ export class MapStage {
       this.drawGrid(sc);
     }
     const dm = this.p.me.role === 'dm';
-    const fs = JSON.stringify([gs, dm, sc.fog?.revealed, dm && sc.walls]);
+    const fs = JSON.stringify([gs, dm, sc.fog?.revealed, dm && sc.walls, dm && sc.low]);
     if (fs !== this.fogSig) {
       this.fogSig = fs;
       this.drawFog(sc, dm);
@@ -309,11 +309,18 @@ export class MapStage {
       f.fill(dm ? { color: 0x0a1028, alpha: 0.55 } : { color: 0x07080c, alpha: 1 });
     }
     if (dm && sc.walls?.length) {
-      for (const k of sc.walls) {
-        const [x, y] = k.split(',').map(Number);
-        f.rect(ox + x * size, oy + y * size, size, size);
-      }
-      f.fill({ color: 0xd04040, alpha: 0.22 }).stroke({ width: 1, color: 0xff7a7a, alpha: 0.45, pixelLine: true });
+      // walls red, low furniture (Scene.low: no sight block) teal
+      const low = new Set(sc.low || []);
+      const squares = (list: string[], fill: number, line: number) => {
+        if (!list.length) return;
+        for (const k of list) {
+          const [x, y] = k.split(',').map(Number);
+          f.rect(ox + x * size, oy + y * size, size, size);
+        }
+        f.fill({ color: fill, alpha: 0.22 }).stroke({ width: 1, color: line, alpha: 0.45, pixelLine: true });
+      };
+      squares(sc.walls.filter(k => !low.has(k)), 0xd04040, 0xff7a7a);
+      squares([...low], 0x30b0a0, 0x7ae0d4);
     }
   }
 
@@ -761,7 +768,7 @@ export class MapStage {
       this.app.canvas.style.cursor = 'crosshair';
     } else if (this.p.brush) {
       // the brush: what this drag painted so far, and the footprint under the pointer
-      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, erase: 0x9ca3af, spawn: 0x86efac, light: 0xffc44d }[b.mode];
+      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, low: 0x46c8be, erase: 0x9ca3af, spawn: 0x86efac, light: 0xffc44d }[b.mode];
       const d = this.drag;
       if (d?.kind === 'brush') {
         for (const k of d.painted) square(...(k.split(',').map(Number) as [number, number]));

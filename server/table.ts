@@ -18,8 +18,8 @@ import { provokingWalk } from './rules/opportunity.ts';
 import { sizeSquares } from '../shared/statblock.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
 import { findPath, pathFeet, segmentClear } from '../shared/collision.ts';
+import { arrivalSquares } from '../shared/scenes.ts';
 import { speedOf } from '../shared/spells.ts';
-import { liftFog } from './sight.ts';
 
 export interface Ctx {
   state: GameState;
@@ -66,6 +66,32 @@ export const charOfToken = (s: GameState, id: Id): Character | undefined => {
 };
 export const tokenOfChar = (s: GameState, charId: Id): Token | undefined =>
   Object.values(scene(s)?.tokens || {}).find(t => t.charId === charId);
+/** Makes `id` the active scene. With `party`, the PCs standing on the scene left behind come along: their
+ *  tokens move to the new scene's entry (or middle), next to each other (shared/scenes.ts arrivalSquares).
+ *  Returns how many came. */
+export function switchScene(s: GameState, id: Id, party: boolean) {
+  const from = scene(s), to = s.scenes[id];
+  s.activeScene = id;
+  if (!party || !from || from === to) return 0;
+  const pcs = Object.values(from.tokens).filter(t => t.charId && s.characters[t.charId]?.kind === 'pc');
+  const coming = new Set(pcs.map(t => t.charId));
+  for (const t of Object.values(to.tokens)) if (coming.has(t.charId)) delete to.tokens[t.id]; // left here last time
+  const spots = arrivalSquares(to, pcs.map(t => t.size), Object.values(to.tokens));
+  pcs.forEach((t, i) => {
+    delete from.tokens[t.id];
+    to.tokens[t.id] = { ...t, ...spots[i] };
+  });
+  return pcs.length;
+}
+
+/** Keeps Scene.low a subset of the walls (dropped when empty). */
+export function tidyLow(sc: Scene) {
+  const walls = new Set(sc.walls || []);
+  const low = (sc.low || []).filter(k => walls.has(k));
+  if (low.length) sc.low = [...new Set(low)];
+  else delete sc.low;
+}
+
 export const nameOf = (s: GameState, tokenId: Id) => charOfToken(s, tokenId)?.sheet.name || tokenOf(s, tokenId)?.name || '?';
 /** Distance in feet between squares (5e default: diagonals cost the same as straight moves). */
 export const feet = (s: GameState, ax: number, ay: number, bx: number, by: number) =>
@@ -266,12 +292,14 @@ const core: Record<string, Handler> = {
     if (a.name !== undefined) t.name = String(a.name);
   },
 
-  scene(ctx, a: { id: Id }) {
+  /** Switch everyone to a scene; `party` (default on) brings the PCs along (switchScene). */
+  scene(ctx, a: { id: Id; party?: boolean }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM switches scenes';
     if (!ctx.state.scenes[a.id]) return 'No such scene';
     if (ctx.state.combat) return 'End the fight first';
-    ctx.state.activeScene = a.id;
+    const party = switchScene(ctx.state, a.id, a.party !== false);
     ctx.log('sys', msg('log.scene', { scene: ctx.state.scenes[a.id].name }));
+    return { data: { scene: a.id, party } };
   },
 
   setSheet(ctx, a: { char: Id; patch: Record<string, unknown> }) {
@@ -319,32 +347,34 @@ const core: Record<string, Handler> = {
     } else ctx.state.notes = String(a.text);
   },
 
-  /** Blocked squares of a scene (the active one by default): `set` replaces them, then `add`, then `remove`. */
-  walls(ctx, a: { scene?: Id; add?: string[]; remove?: string[]; set?: string[] }) {
+  /** Blocked squares of a scene (the active one by default): `set` replaces them, then `add`, then `remove`.
+   *  `low`: the set/added squares are low furniture (block movement, not sight); otherwise they're full walls. */
+  walls(ctx, a: { scene?: Id; add?: string[]; remove?: string[]; set?: string[]; low?: boolean }) {
     if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
     const sc = a.scene ? ctx.state.scenes[a.scene] : scene(ctx.state);
     if (!sc) return 'No such scene';
     const set = squares(sc, a.set), add = squares(sc, a.add), remove = squares(sc, a.remove);
     if (!set || !add || !remove) return `Squares are "x,y" inside the ${sc.grid.cols}x${sc.grid.rows} grid`;
     const walls = new Set(a.set !== undefined ? set : sc.walls || []);
+    const low = new Set(a.set !== undefined ? [] : sc.low || []);
+    for (const k of [...set, ...add]) a.low ? low.add(k) : low.delete(k);
     for (const k of add) walls.add(k);
     for (const k of remove) walls.delete(k);
     sc.walls = walls.size ? [...walls] : undefined;
-    return { data: { walls: walls.size } };
+    sc.low = [...low];
+    tidyLow(sc);
+    return { data: { walls: walls.size, low: sc.low?.length || 0 } };
   },
 
   /** Fog of war on a scene (the active one by default): `all` 'hide' covers everything, 'reveal' lifts it
-   *  (no fog); then `reveal` / `hide` squares. Players don't see NPC tokens under the fog (view.ts). `auto`:
-   *  whether the fog lifts by itself where the PCs see (server/sight.ts liftFog; default on). */
-  fog(ctx, a: { scene?: Id; all?: string; reveal?: string[]; hide?: string[]; auto?: boolean }) {
+   *  (no fog); then `reveal` / `hide` squares. Players don't see NPC tokens under the fog (view.ts). */
+  fog(ctx, a: { scene?: Id; all?: string; reveal?: string[]; hide?: string[] }) {
     if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
     const sc = a.scene ? ctx.state.scenes[a.scene] : scene(ctx.state);
     if (!sc) return 'No such scene';
     const reveal = squares(sc, a.reveal), hide = squares(sc, a.hide);
     if (!reveal || !hide) return `Squares are "x,y" inside the ${sc.grid.cols}x${sc.grid.rows} grid`;
     if (a.all !== undefined && a.all !== 'hide' && a.all !== 'reveal') return 'all is "hide" or "reveal"';
-    if (a.auto === false) sc.fogManual = true;
-    if (a.auto === true) delete sc.fogManual;
     if (a.all === 'reveal') sc.fog = undefined;
     if (a.all === 'hide') sc.fog = { revealed: [] };
     if (hide.length && !sc.fog) {
@@ -457,7 +487,6 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       undoStack.push(before);
       if (undoStack.length > UNDO_KEEP) undoStack.shift();
     }
-    liftFog(state); // the fog follows the party's sight (server/sight.ts)
     opts.onChange?.(state, action);
     return { ok: true, data: r && typeof r === 'object' ? r.data : undefined };
   }

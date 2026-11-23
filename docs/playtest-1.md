@@ -13,7 +13,7 @@ End session recap. No blockers: everything on the list could be played end to en
 
 ## Top open issues
 
-1. **Fights in the dark are unfair and invisible** (bug, fixed: server/sight.ts; the CR/XP budget idea is still open): monsters in fog/darkness shoot with advantage,
+1. **Fights in the dark are unfair and invisible** (bug): monsters in fog/darkness shoot with advantage,
    players can't see or click them until the DM reveals the fog; no warning for the AI DM. Near-TPK.
 2. **Monster AI**: casters never get to cast (dash into melee out of spell range), the boss stood still
    casting its weakest cantrip; no multiattack; stat block "plus X damage" riders are dropped.
@@ -165,16 +165,16 @@ Brienna carries a torch, Elowen (elf) and Thorin (dwarf) have darkvision, Pip an
 - **bug (fixed 4375bf1)** - Pip died (3 failed saves); any later heal or damage ran `markDown`, which
   dropped "dead" (a heal stood him up, damage made him "down" again). The dead now stay dead unless the DM
   sets HP (or Revivify). Elowen, stabilized and healed to 1 HP, also kept "stable".
-- **bug (fixed: AI warning, server/sight.ts)** - Encounter balance / darkness: goblins and kobolds with darkvision shot from the dark with
+- **bug** - Encounter balance / darkness: goblins and kobolds with darkvision shot from the dark with
   advantage ("unseen") every turn while three PCs couldn't see them; Elowen was down before her first turn,
   then Pip and Thorin; one PC died. The AI DM gets no warning. Ideas: `start_combat` could warn "3 enemies
   see the party, the party sees none" and suggest lights; `look_at_table` could show who sees whom; a
   CR/XP budget line for the party ("deadly for 4 level-1 PCs").
-- **bug (fixed: fog follows sight, attackers give their square away)** - Fog of war hid the monsters from the players' map but not from the fight: the monsters
+- **bug** - Fog of war hid the monsters from the players' map but not from the fight: the monsters
   attacked out of the fog, the players could not click them (not shown) until the DM revealed it. A fog that
   lifts where the party sees (HANDOFF next step 3) would fix it; at least `start_combat` should reveal the
   squares of the creatures in the fight.
-- **bug (fixed: players' vision is zeroed under fog)** - Darkvision shows fogged squares in grey (Elowen saw squares beyond the revealed rectangle);
+- **bug** - Darkvision shows fogged squares in grey (Elowen saw squares beyond the revealed rectangle);
   the README says fogged squares are black for players.
 - **bug** - The caster AI ("spells first, casters first") never cast: out of spell range on turn 1 it
   dashed 85 ft into melee next to the party (known gap: no walking into spell range), then died. Multiattack

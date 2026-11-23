@@ -72,10 +72,7 @@ Open the link, type your name and the table password, pick your character. If th
   behind cover (part of a wall, another creature) get +2 or +5 AC. In dim or dark scenes you see what your
   torch or lantern (carried in the inventory) or the DM's lights light up; darkvision sees the dark in grey.
   Enemies outside your sight aren't shown, places you saw before stay dimmed. Attacking what you can't see
-  is at disadvantage; attacking someone who can't see you is at advantage. A creature that attacks (or casts
-  at someone) from the dark gives its square away: its token appears so you can see who hit you and strike
-  back (still at disadvantage while you can't see it), until it moves or hides. The fog of war lifts by
-  itself where your party sees.
+  is at disadvantage; attacking someone who can't see you is at advantage.
 - **End turn** when you're done. At 0 HP the bar turns into death saves.
 - **Sheet:** click your portrait or press C. Hover anything for what it means (skills show the bonus
   maths); every number can be rolled with a click. **Inventory:** the button on the bar or I. **Menu**
@@ -152,15 +149,11 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   page tab adds it to that page. Remembered in this browser.
   - **Fog of war:** Reveal / Hide are brushes (drag on the map, Esc or right-click stops), the brush size
     slot cycles 1x1 / 3x3 / 5x5; Reveal all lifts the fog, Fog all covers the map. Players see fogged
-    squares as black and no NPCs under them (their own PCs always); you see the fog see-through. On maps
-    with walls or darkness the fog **follows sight**: it lifts by itself wherever the PCs see, and explored
-    squares stay open (a hide brush on squares they see is undone at once). The **Fog follows sight** switch
-    turns that off for the scene, then only your brush reveals. An enemy that attacks from under the fog
-    still shows up for the players on its square. The AI uses `set_fog` (`auto=false` for manual) and is
-    warned (`look_at_table`, at a fight's start, and when it changes during a fight) when enemies see the
-    party but no PC sees them.
+    squares as black and no NPCs under them (their own PCs always); you see the fog see-through. The AI
+    uses `set_fog`.
   - **Walls:** blocked squares, tokens walk around them and they block sight. Wall / Erase brushes; you
-    see them as red squares (the AI uses `set_walls`).
+    see them as red squares (the AI uses `set_walls`). **Furniture** brush: low walls (tables, counters,
+    crates) block movement and give half cover but never block sight; you see them teal (`set_walls low=true`).
   - **Light:** the Light slot cycles the scene bright / dim / dark; the Lights brush places a light (20 ft
     bright + 20 ft dim, a gold diamond only you see) or removes one; Vision previews what a PC sees (click
     through the PCs, then off). You always see everything. The AI uses `set_light`.
@@ -203,9 +196,15 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   `saves/<campaign>/maps/`), name it, then line the grid up on the picture: square size (type it, -/+, or
   **Drag one square** / **Drag a 3x3 box** from one grid corner to the opposite one), offset x/y and feet
   per square; the squares that fit are counted for you. Wheel zooms, drag pans. **Suggest walls** marks
-  dark or busy squares orange: click a square to drop or add one; they become walls when you create or
-  save (fix the rest later with the wall brush). Tick **Start fully fogged** and **Set as active scene** if
-  you like. **Ask the AI** instead: describe the map, the connected AI DM draws it and adds it with
+  dark or busy squares: orange = walls (they block sight: the building's outline, anything touching the
+  picture's edge, big or long runs), teal = furniture (small islands inside like tables and the bar: they
+  block movement, not sight). Click a square to switch wall / furniture / none; they're saved when you
+  create or save (fix the rest later with the brushes). **Set entry**, then click a square: the party
+  arrives there (green). Tick **Start fully fogged** and **Set as active scene** if you like.
+- **Switching scenes** (the scene list in the top bar, a scene's card, or the editor): with **Bring the
+  party** ticked (top bar, on by default) the PCs on the old scene come along, placed together at the new
+  scene's entry, or near its middle, never behind a wall. Untick it to move only the map. The AI uses
+  `scene` (`bring_party=false` leaves them) and `set_entry`. **Ask the AI** instead: describe the map, the connected AI DM draws it and adds it with
   `create_scene`, and it opens here for review. A scene's card has **Edit scene / grid** (rename, regrid,
   walls, set active, delete: never the active scene; its tokens go with it). All undoable.
 - **Creatures (Creature Creator):** in the **npcs** tab, **+ New creature**; an NPC's card has **Edit** and

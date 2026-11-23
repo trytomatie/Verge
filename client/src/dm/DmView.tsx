@@ -16,7 +16,7 @@ import { Campaigns } from './Campaigns.tsx';
 import { TableRules } from './TableRules.tsx';
 import { JoinActions, JoinToast, LobbySettings } from '../lobby/Lobby.tsx';
 import { CreatureButtons, NewCreatureButton } from './CreatureEditor.tsx';
-import { openSceneEditor, SceneEditorHost } from './SceneEditor.tsx';
+import { bringParty, openSceneEditor, SceneEditorHost, switchToScene } from './SceneEditor.tsx';
 import { DockTabs, npcDrag, ToolsBar } from './ToolsBar.tsx';
 import { DrawPalette } from '../draw/DrawPalette.tsx';
 import { useDrawTool } from '../draw/tool.ts';
@@ -89,7 +89,8 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
     }
     if (brush.mode === 'light') send({ type: 'light', toggle: squares }); // place / remove lights (server/light.ts)
     else if (brush.mode === 'reveal' || brush.mode === 'hide') send({ type: 'fog', [brush.mode]: squares });
-    else send({ type: 'walls', [brush.mode === 'wall' ? 'add' : 'remove']: squares });
+    else if (brush.mode === 'erase') send({ type: 'walls', remove: squares });
+    else send({ type: 'walls', add: squares, low: brush.mode === 'low' || undefined }); // wall or low furniture
   };
   const open = (c: CardRef) => {
     setFocus(c);
@@ -257,11 +258,13 @@ function QueueCard({ state, q, onOpen }: { state: GameState; q: QueueItem; onOpe
 function TopBar({ state }: { state: GameState }) {
   const scenes = Object.values(state.scenes);
   const online = Object.values(state.players).filter(p => p.online);
+  const [party, setParty] = useState(() => bringParty());
   return (
     <div className="win row" style={{ gap: 10 }}>
-      <select className="field" value={state.activeScene} onChange={e => send({ type: 'scene', id: e.target.value })} aria-label={t('dm.scene')}>
+      <select className="field" value={state.activeScene} onChange={e => switchToScene(e.target.value)} aria-label={t('dm.scene')}>
         {scenes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select>
+      <Toggle on={party} onChange={on => setParty(bringParty(on))} title={t('dm.bringPartyTip')} label={t('dm.bringParty')} />
       <span className="dim">{online.length ? t('dm.online', { names: online.map(p => p.name).join(', ') }) : t('dm.nobodyOnline')}</span>
       <span className="grow" />
       <span className="dim" style={{ color: state.settings.aiRole === 'off' ? undefined : '#9cf09c' }}>{t('dm.ai', { _role: `ai.short.${state.settings.aiRole}` })}</span>
@@ -359,7 +362,7 @@ function SceneCard({ state, id }: { state: GameState; id: Id }) {
   return (
     <div className="col">
       <span className="dim">{t('dm.sceneInfo', { cols: s.grid.cols, rows: s.grid.rows, tokens: Object.keys(s.tokens).length })}</span>
-      {state.activeScene !== id && <button className="btn" onClick={() => send({ type: 'scene', id })}>{t('dm.switchScene')}</button>}
+      {state.activeScene !== id && <button className="btn" onClick={() => switchToScene(id)}>{t('dm.switchScene')}</button>}
       <button className="btn" onClick={() => openSceneEditor(id)}>{t('scn.edit')}</button>
       <textarea className="field" rows={4} value={notes} onChange={e => setNotes(e.target.value)} onBlur={() => notes !== (s.notes || '') && send({ type: 'notes', scene: id, text: notes })} aria-label={t('dm.sceneNotes')} />
     </div>

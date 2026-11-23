@@ -23,7 +23,6 @@ import { shopTools } from './shop-mcp.ts';
 import { handoutTools } from './handouts-mcp.ts';
 import { journalTools, questLines } from './journal-mcp.ts';
 import { lobbyTools, type CampaignApi } from './lobby-mcp.ts';
-import { sightWarning } from './sight.ts';
 
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
@@ -171,19 +170,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     const lines = st().log.filter(e => e.n > logN).map(fmtLog);
     lines.push(...compact(st(), caused.filter(h => SHOW.has((h.event as GameEvent | undefined)?.type || ''))));
     const data = r.data === undefined ? '' : cut(JSON.stringify(r.data), 600);
-    return [...lines, data, sightNote(type === 'startCombat')].filter(Boolean).join('\n') || 'ok';
-  }
-
-  /** The sight warning (server/sight.ts) when it's news: always at a fight's start (`always`), then during a
-   *  fight whenever the list of enemies the party can't see changes; '' otherwise. */
-  let warned = '';
-  function sightNote(always = false): string {
-    const s = st();
-    if (!s.combat && !always) return '';
-    const w = sightWarning(s);
-    if (w === warned && !always) return '';
-    warned = w;
-    return w;
+    return [...lines, data].filter(Boolean).join('\n') || 'ok';
   }
 
   /** look_at_table: everything the AI needs at a glance, kept small. */
@@ -195,10 +182,9 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     if (!sc) L.push('No scene open.');
     else {
       L.push(`Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} squares, ${sc.grid.feet} ft each; x right, y down, 0-based`);
-      L.push(sc.walls?.length ? `Walls: ${sc.walls.length} blocked squares (set_walls edits them)` : 'Walls: none yet (set_walls marks blocked squares)');
-      L.push(sc.fog ? `Fog: ${sc.grid.cols * sc.grid.rows - sc.fog.revealed.length} squares hidden from players (${sc.fogManual ? 'manual: set_fog reveals' : 'auto: lifts where the PCs see on walled or dark maps; set_fog reveals more'})` : 'Fog: none (set_fog all=hide covers the map)');
-      const warn = sightNote(true);
-      if (warn) L.push(warn);
+      L.push(sc.walls?.length ? `Walls: ${sc.walls.length} blocked squares${sc.low?.length ? `, ${sc.low.length} of them low furniture (no sight block)` : ''} (set_walls edits them)` : 'Walls: none yet (set_walls marks blocked squares)');
+      L.push(sc.entry ? `Entry (where the party arrives): ${sc.entry}` : 'Entry: none (the party arrives in the middle; set_entry marks one)');
+      L.push(sc.fog ? `Fog: ${sc.grid.cols * sc.grid.rows - sc.fog.revealed.length} squares hidden from players (set_fog reveals)` : 'Fog: none (set_fog all=hide covers the map)');
       for (const t of tokensOf(s)) {
         const c = charOf(s, t);
         const hp = c ? ` ${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}hp AC${c.sheet.ac}` : '';
@@ -266,8 +252,6 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     }
     const lines = [...compact(st(), got), ...logs.map(fmtLog)];
     if (lines.length) eventsAt = Date.now();
-    const warn = sightNote(got.some(e => (e.action as { type?: string } | undefined)?.type === 'startCombat')); // a fight the DM started
-    if (warn) lines.push(warn);
     return [`since: ${h}:${st().logN}`, ...(lines.length ? lines : ['(nothing happened)'])].join('\n');
   }
 
@@ -399,11 +383,21 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     },
     {
       name: 'scene',
-      description: 'Switch everyone to another scene (id or name; see list_scenes). Not during a fight.',
-      shape: { id: z.string() },
+      description: 'Switch everyone to another scene (id or name; see list_scenes). Not during a fight. bring_party (default true) moves the PCs on the current scene along, placed together at the new scene\'s entry (set_entry) or else near its middle; false leaves them behind.',
+      shape: { id: z.string(), bring_party: z.boolean().optional() },
       fn: a => {
         const sc = pick(Object.values(st().scenes), a.id, x => x.id, x => x.name, 'scene');
-        return err(sc) ? sc : run('scene', { id: sc.id });
+        return err(sc) ? sc : run('scene', { id: sc.id, party: a.bring_party !== false });
+      },
+    },
+    {
+      name: 'set_entry',
+      description: 'Mark where the party arrives on a scene (default: the active one) when you switch to it with bring_party: entry="x,y"; entry="" clears it (then they arrive near the middle).',
+      shape: { scene: z.string().optional(), entry: z.string() },
+      fn: a => {
+        const sc = a.scene ? pick(Object.values(st().scenes), a.scene, x => x.id, x => x.name, 'scene') : st().scenes[st().activeScene];
+        if (!sc) return 'Refused: no scene';
+        return err(sc) ? sc : run('sceneUpdate', { id: sc.id, entry: a.entry });
       },
     },
     {
@@ -447,10 +441,10 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     },
     {
       name: 'set_walls',
-      description: 'Mark blocked squares (walls, pillars, deep water) on a scene (default: the active one) so tokens path around them and never walk through. Squares as "x,y" or rectangles {x,y,w,h}. set replaces all walls, then add, then remove. After generating or opening a map, wall off what the picture shows.',
+      description: 'Mark blocked squares (walls, pillars, deep water) on a scene (default: the active one) so tokens path around them and never walk through. Squares as "x,y" or rectangles {x,y,w,h}. set replaces all walls, then add, then remove. Walls block sight; low=true marks the set/added squares as low furniture instead (tables, counters, crates: block movement, give half cover, never block sight). After generating or opening a map, wall off what the picture shows; furniture is always low.',
       shape: (() => {
         const sq = z.array(z.union([z.string(), z.object({ x: z.number().int(), y: z.number().int(), w: z.number().int().optional(), h: z.number().int().optional() })]));
-        return { scene: z.string().optional(), set: sq.optional(), add: sq.optional(), remove: sq.optional() };
+        return { scene: z.string().optional(), set: sq.optional(), add: sq.optional(), remove: sq.optional(), low: z.boolean().optional() };
       })(),
       fn: a => {
         let id: string | undefined;
@@ -466,15 +460,15 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
           for (let j = 0; j < Math.min(200, q.h ?? 1); j++) for (let i = 0; i < Math.min(200, q.w ?? 1); i++) out.push(`${q.x + i},${q.y + j}`);
           return out;
         });
-        return run('walls', { scene: id, set: expand(a.set), add: expand(a.add), remove: expand(a.remove) });
+        return run('walls', { scene: id, set: expand(a.set), add: expand(a.add), remove: expand(a.remove), low: a.low });
       },
     },
     {
       name: 'set_fog',
-      description: 'Fog of war on the active scene: players see the map and their PCs but no NPC tokens under the fog. all="hide" covers the map, all="reveal" lifts the fog; then reveal / hide squares ("x,y" or rectangles {x,y,w,h}). On maps with walls or darkness the fog lifts by itself where the PCs see and explored squares stay open; auto=false makes it manual (only you reveal), auto=true turns that back on.',
+      description: 'Fog of war on the active scene: players see the map and their PCs but no NPC tokens under the fog. all="hide" covers the map, all="reveal" lifts the fog; then reveal / hide squares ("x,y" or rectangles {x,y,w,h}). Reveal rooms as the party enters them.',
       shape: (() => {
         const sq = z.array(z.union([z.string(), z.object({ x: z.number().int(), y: z.number().int(), w: z.number().int().optional(), h: z.number().int().optional() })]));
-        return { all: z.enum(['hide', 'reveal']).optional(), reveal: sq.optional(), hide: sq.optional(), auto: z.boolean().optional() };
+        return { all: z.enum(['hide', 'reveal']).optional(), reveal: sq.optional(), hide: sq.optional() };
       })(),
       fn: a => {
         type Sq = string | { x: number; y: number; w?: number; h?: number };
@@ -484,7 +478,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
           for (let j = 0; j < Math.min(200, q.h ?? 1); j++) for (let i = 0; i < Math.min(200, q.w ?? 1); i++) out.push(`${q.x + i},${q.y + j}`);
           return out;
         });
-        return run('fog', { all: a.all, reveal: expand(a.reveal), hide: expand(a.hide), auto: a.auto });
+        return run('fog', { all: a.all, reveal: expand(a.reveal), hide: expand(a.hide) });
       },
     },
     {
@@ -495,12 +489,13 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     },
     {
       name: 'create_scene',
-      description: 'Add a battle map scene from a picture you made or have: image_path (a PNG/JPEG/WEBP file on this machine) or image_base64, up to 25 MB. Grid: cols/rows = the squares the picture shows (the square size follows from the picture width), or grid_size in px with offset_x/offset_y; default 20 squares across. fog=true starts fully fogged, activate=true switches to it (not during a fight); request=<id> answers a DM scene request. Then wall it off with set_walls scene=<id>. The DM can fine-tune the grid in Scenes > Edit grid.',
+      description: 'Add a battle map scene from a picture you made or have: image_path (a PNG/JPEG/WEBP file on this machine) or image_base64, up to 25 MB. Grid: cols/rows = the squares the picture shows (the square size follows from the picture width), or grid_size in px with offset_x/offset_y; default 20 squares across. fog=true starts fully fogged, entry="x,y" is where the party arrives, activate=true switches to it (not during a fight; brings the party unless bring_party=false); request=<id> answers a DM scene request. Then wall it off with set_walls scene=<id>. The DM can fine-tune the grid in Scenes > Edit grid.',
       shape: {
         name: z.string(), image_path: z.string().optional(), image_base64: z.string().optional(),
         cols: z.number().int().optional(), rows: z.number().int().optional(), grid_size: z.number().optional(),
         offset_x: z.number().optional(), offset_y: z.number().optional(), feet: z.number().optional(),
         fog: z.boolean().optional(), activate: z.boolean().optional(), request: z.string().optional(),
+        entry: z.string().optional(), bring_party: z.boolean().optional(),
       },
       fn: a => {
         if (!storeMap) return 'Refused: map uploads are not set up on this server';
@@ -518,7 +513,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
         const cols = a.cols ?? (a.grid_size ? undefined : 20);
         const size = a.grid_size ?? Math.floor(Math.min(map.w / cols!, a.rows ? map.h / a.rows : Infinity));
         const grid = { size, offsetX: a.offset_x, offsetY: a.offset_y, feet: a.feet, cols: a.cols, rows: a.rows };
-        return run('sceneAdd', { name: a.name, map, grid, fog: a.fog, activate: a.activate, request: a.request });
+        return run('sceneAdd', { name: a.name, map, grid, fog: a.fog, entry: a.entry, activate: a.activate, party: a.bring_party !== false, request: a.request });
       },
     },
     {
