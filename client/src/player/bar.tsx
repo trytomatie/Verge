@@ -12,6 +12,7 @@ import type { HotbarEntry, Throwable } from '../../../shared/rules-api.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
 import type { Aim, AimResult } from '../map/api.ts';
 import { iconFor, throwIconFor } from '../icons.ts';
+import { metaEntry, metaFor, metaSlotOk, pointsLeft, toggleMeta } from './meta.ts';
 import { charOfToken, HpBar, Portrait, send, tokenOfChar } from '../ui.tsx';
 
 /** A hotbar entry's name in the viewer's language (spell and weapon names stay as they are). */
@@ -56,7 +57,7 @@ function hitHint(state: GameState, e: HotbarEntry, tokenId: Id) {
 }
 
 /** A spell's slot choice: the level to spend, or a ritual (no slot). */
-export type Cast = { slot?: number; ritual?: boolean; item?: string }; // item: a feature menu's pick (Wild Shape form)
+export type Cast = { slot?: number; ritual?: boolean; item?: string; meta?: string[] }; // item: a feature menu's pick (Wild Shape form); meta: Metamagic
 
 /** Does picking this spell ask "which level?" first (upcasting, or a ritual out of a fight)? */
 export const asksSlot = (e: HotbarEntry, inFight: boolean) => e.kind === 'spell' && (!!e.upcast?.length || (!!e.ritual && !inFight));
@@ -83,7 +84,10 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
   const [throwing, setThrowing] = useState<HotbarEntry | null>(null); // Throw's "what?" menu
   const [slotting, setSlotting] = useState<HotbarEntry | null>(null); // a spell's "which level?" menu
   const [picking, setPicking] = useState<HotbarEntry | null>(null); // a feature's "which one?" menu (Wild Shape)
-  const pick = (e: HotbarEntry) => (e.picks ? setPicking(x => (x ? null : e)) : e.options ? setThrowing(x => (x ? null : e)) : asksSlot(e, !!state.combat) ? setSlotting(x => (x ? null : e)) : onPick(e));
+  const [meta, setMeta] = useState<string[]>([]); // Metamagic toggled in the cast popover
+  const metas = useMemo(() => (slotting ? metaFor(mine, slotting) : []), [slotting, mine]);
+  const cast = (e: HotbarEntry, c: Cast) => (setSlotting(null), onPick(meta.length ? metaEntry(e, meta) : e, undefined, meta.length ? { ...c, meta } : c));
+  const pick = (e: HotbarEntry) => (e.picks ? setPicking(x => (x ? null : e)) : e.options ? setThrowing(x => (x ? null : e)) : asksSlot(e, !!state.combat) || metaFor(mine, e).length ? (setMeta([]), setSlotting(x => (x ? null : e))) : onPick(e));
   const [tab, setTabState] = useState<Tab>(() => loadTab(mine.id));
   const setTab = (x: Tab) => (setTabState(x), saveTab(mine.id, x));
   const [saved, setSaved] = useState<Bar | undefined>(() => loadBar(mine.id));
@@ -253,15 +257,28 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
       )}
       {slotting && (
         <div className="win col throwmenu" role="menu" aria-label={t('pl.slotPick')}>
-          <span className="ttl">{nameOf(slotting)}: {t('pl.slotPick')}</span>
+          <span className="ttl">{nameOf(slotting)}: {t(slotting.upcast?.length || slotting.ritual ? 'pl.slotPick' : 'pl.metaPick')}</span>
+          {!!metas.length && (
+            <div className="col" role="group" aria-label={t('pl.meta', { n: pointsLeft(mine) })}>
+              <span className="dim">{t('pl.meta', { n: pointsLeft(mine) })}</span>
+              {metas.map(o => (
+                <button key={o.id} role="menuitemcheckbox" aria-checked={meta.includes(o.id)} className={`row throwopt meta ${meta.includes(o.id) ? 'on' : ''}`} disabled={!!o.why}
+                  title={o.why ? t(`pl.meta.${o.why}`) : t(`meta.${o.id}.text`)} onClick={() => setMeta(m => toggleMeta(m, o.id, metas, pointsLeft(mine)))}>
+                  <span>{meta.includes(o.id) ? '◆' : '◇'}</span>
+                  <span className="grow">{t(`meta.${o.id}`)}</span>
+                  <span className="dim">{o.why ? t(`pl.meta.${o.why}`) : t('pl.metaCost', { n: o.cost })}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {(slotting.upcast || (slotting.disabled ? [] : [slotting.slot || 0])).map(l => (
-            <button key={l} role="menuitem" className="row throwopt" onClick={() => (setSlotting(null), onPick(slotting, undefined, { slot: l }))}>
-              <span className="grow">{t('pl.slotOpt', { lvl: l })}</span>
-              <span className="dim">{t('pl.slotLeft', { left: hb.slots.find(x => x.level === l)?.left ?? 0 })}</span>
+            <button key={l} role="menuitem" className="row throwopt" disabled={!metaSlotOk(mine, slotting, meta, l)} onClick={() => cast(slotting, l ? { slot: l } : {})}>
+              <span className="grow">{l ? t('pl.slotOpt', { lvl: l }) : t('pl.metaCast')}</span>
+              {!!l && <span className="dim">{t('pl.slotLeft', { left: hb.slots.find(x => x.level === l)?.left ?? 0 })}</span>}
             </button>
           ))}
           {slotting.ritual && !state.combat && (
-            <button role="menuitem" className="row throwopt" onClick={() => (setSlotting(null), onPick(slotting, undefined, { ritual: true }))}>
+            <button role="menuitem" className="row throwopt" onClick={() => cast(slotting, { ritual: true })}>
               <span className="grow">{t('pl.ritual')}</span>
             </button>
           )}

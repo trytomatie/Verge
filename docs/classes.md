@@ -216,10 +216,11 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   [tested] Draconic Resilience (`SubclassDef.hpPerLevel` in `maxHpAt`, AC 13 + DEX unless the inventory names armour).
   Wild Magic: [tested] Wild Magic Surge (d20 after 1st+ spells, d100 table `surge.1-50`; ~20 entries automated,
   the rest narrated), [tested] Tides of Chaos (next 1st+ spell always surges and brings it back)
-- **UI for Metamagic** (client, not done): next to the upcast popover, show `metaOptions(c, spell, slot)` from
-  `shared/classes/sorcerer.ts` (`{ id, cost, ok }`, label `meta.<id>`, tooltip `meta.<id>.text`); allow one
-  option, plus `empowered` on top. Send `meta: ['quickened']` with `use`. Twinned needs two token targets
-  (aim two picks); Quickened makes the cast a bonus action; Distant doubles the range. Server: hooks `entry`
+- [tested] **UI for Metamagic** (`client/src/player/meta.ts`, bar.tsx cast popover, also for cantrips): toggles for
+  every known option from `metaOptions` (greyed: not for this spell / not enough points), one option plus
+  `empowered`, sent as `meta` with `use`; Twinned aims two picks, Distant doubles the aim range, Twinned greys
+  out slot levels where it stops fitting. Shortcut: a spell greyed out because the action is spent can't be
+  opened for Quickened yet. Server: hooks `entry`
   (cost / range of the bar entry) and `casting` (checks, pays, a changed SpellDef for the cast) in classes.ts.
 
 ### Warlock

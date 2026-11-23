@@ -254,6 +254,8 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 .throwopt img { width: 40px; height: 40px; image-rendering: pixelated; object-fit: contain; }
 .throwopt .dim, .throwopt span:last-child { white-space: nowrap; }
 .throwopt .grow { min-width: 140px; }
+.throwopt:disabled { opacity: .45; cursor: default; border-color: transparent; background: none; }
+.throwopt.meta.on { border-color: var(--gold); color: var(--gold); }
 .logtab { position: absolute; right: 0; top: 34%; display: flex; align-items: flex-start; z-index: 4; }
 .logtab-handle {
   writing-mode: vertical-rl; padding: 6px 2px; color: var(--gold);
