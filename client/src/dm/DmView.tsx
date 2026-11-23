@@ -354,7 +354,7 @@ function CardWin({ state, card, pinned, onPin, onClose, open }: { state: GameSta
         <CreatureButtons state={state} id={card.id} />
         {n.description && <span className="dim" style={{ whiteSpace: 'pre-line' }}>{n.description}</span>}
         {n.secrets && <Section title={t('dm.secrets')}><span className="dim">{n.secrets}</span></Section>}
-        <CharCard state={state} c={{ id: n.id, kind: 'npc', side: n.side, sheet: n.sheet, conditions: [] }} dm />
+        <CharCard state={state} c={{ id: n.id, kind: 'npc', side: n.side, sheet: n.sheet, conditions: [], libraryId: n.id /* its Memory section edits the template's memory */ }} dm />
       </div>
     );
   } else if (card.kind === 'queue') {

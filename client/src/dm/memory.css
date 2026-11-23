@@ -1,0 +1,21 @@
+/* The DM card's Memory section (MemorySection.tsx): facts with a pin switch, feelings with a slider. */
+.mem { gap: 5px; }
+.mem-hint { color: var(--ink-dim); font-size: 13px; }
+.mem-sub { color: var(--gold); font-size: 14px; margin-top: 2px; }
+.mem-summary { gap: 2px; }
+.mem-summary textarea { resize: vertical; min-height: 40px; font: inherit; }
+.mem-feel { gap: 6px; align-items: center; }
+.mem-feel input[type='range'] { flex: 1 1 60px; min-width: 50px; accent-color: var(--gold); }
+.mem-who { width: 84px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mem-score { width: 36px; flex: none; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-dim); }
+.mem-score.pos { color: #8fd07a; }
+.mem-score.neg { color: #e0705a; }
+.mem-label { width: 90px; flex: none; }
+.mem-fact { gap: 6px; align-items: center; padding: 2px 0; border-bottom: 1px solid rgba(155, 122, 60, .25); }
+.mem-fact.pinned .mem-text { color: var(--gold); }
+.mem-pin .tog-lbl { font-size: 13px; }
+.mem-text { cursor: text; overflow-wrap: anywhere; min-width: 0; }
+.mem-text:hover { color: var(--gold); }
+.mem-about { color: var(--ink-dim); font-size: 13px; }
+.mem-earlier { color: var(--ink-dim); font-size: 13px; margin: 0; overflow-wrap: anywhere; }
+.mem-add { gap: 6px; }

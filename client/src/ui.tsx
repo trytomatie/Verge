@@ -17,6 +17,7 @@ import { iconFor } from './icons.ts';
 import { AdvSwitch, DieButton, Toggle, UiIcon } from './toggle.tsx';
 import { act } from './net.ts';
 import { VoiceRow } from './audio/VoiceRow.tsx';
+import { MemorySection } from './dm/MemorySection.tsx';
 import { Bag } from './shop/Bag.tsx';
 import './sheet.css';
 
@@ -410,6 +411,7 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
           {s.notes && <SheetSection title={t('card.notes')}><span className="sh-text" style={{ whiteSpace: 'pre-line' }}>{s.notes}</span></SheetSection>}
         </>
       )}
+      {dm && !readOnly && <MemorySection state={state} c={c} />}
     </div>
   );
 }
