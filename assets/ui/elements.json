@@ -2125,6 +2125,54 @@
    "w": 40,
    "h": 39
   },
+  "icon_lib_treasure_gold_coins": {
+   "w": 34,
+   "h": 39
+  },
+  "icon_lib_treasure_silver_coins": {
+   "w": 37,
+   "h": 33
+  },
+  "icon_lib_treasure_copper_coins": {
+   "w": 38,
+   "h": 30
+  },
+  "icon_lib_treasure_coin_pouch": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_treasure_gold_bar": {
+   "w": 38,
+   "h": 34
+  },
+  "icon_lib_treasure_treasure_pile": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_treasure_ruby": {
+   "w": 37,
+   "h": 34
+  },
+  "icon_lib_treasure_sapphire": {
+   "w": 37,
+   "h": 33
+  },
+  "icon_lib_treasure_emerald": {
+   "w": 33,
+   "h": 35
+  },
+  "icon_lib_treasure_diamond": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_lib_treasure_topaz": {
+   "w": 37,
+   "h": 36
+  },
+  "icon_lib_treasure_raw_crystal": {
+   "w": 38,
+   "h": 39
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
