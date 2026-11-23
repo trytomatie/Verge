@@ -3081,6 +3081,54 @@
    "w": 40,
    "h": 39
   },
+  "icon_item_horseshoes_of_speed": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_instrument_fochlucan_bandore": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_instrument_mac_fuirmidh_cittern": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_instrument_doss_lute": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_instrument_canaith_mandolin": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_instrument_cli_lyre": {
+   "w": 35,
+   "h": 38
+  },
+  "icon_item_instrument_anstruth_harp": {
+   "w": 32,
+   "h": 40
+  },
+  "icon_item_instrument_ollamh_harp": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_iron_bands_of_bilarro": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_iron_flask": {
+   "w": 31,
+   "h": 39
+  },
+  "icon_item_lantern_of_revealing": {
+   "w": 29,
+   "h": 40
+  },
+  "icon_item_manual_of_bodily_health": {
+   "w": 37,
+   "h": 39
+  },
   "icon_item_trident_of_fish_command": {
    "w": 37,
    "h": 40
