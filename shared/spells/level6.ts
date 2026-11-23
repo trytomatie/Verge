@@ -1,0 +1,40 @@
+// 6th-level spells (PHB). Row format: def.ts.
+// shortcut: walls (Blade Barrier, Wall of Ice, Wall of Thorns) hit a 10 ft block where they are aimed,
+// only when cast; Chain Lightning's three extra targets are picked like the first (within range of the
+// caster, not 30 ft of the first target); Flesh to Stone's petrification after three failures is the DM's.
+import { spell as S, type SpellDef } from './def.ts';
+
+export const LEVEL6: Record<string, SpellDef> = {
+  'arcane gate': S(6, 'util', 'con', 'A', 500, 'VS', 'C10m', 'KSW'),
+  'blade barrier': S(6, 'area', 'evo', 'A', 90, 'VS', 'C10m', 'C', { shape: 'cube', size: 10, origin: 'point', save: 'dex', dmg: '6d10', type: 'slashing', half: true }),
+  'chain lightning': S(6, 'save', 'evo', 'A', 150, 'VSM', 'inst', 'SW', { save: 'dex', dmg: '10d8', type: 'lightning', half: true, count: 4, up: { count: 1 } }),
+  'circle of death': S(6, 'area', 'nec', 'A', 150, 'VSM', 'inst', 'KSW', { shape: 'circle', size: 60, origin: 'point', save: 'con', dmg: '8d6', type: 'necrotic', half: true, up: { dmg: '2d6' } }),
+  'conjure fey': S(6, 'util', 'con', '1m', 90, 'VS', 'C1h', 'DK'),
+  'contingency': S(6, 'util', 'evo', '10m', 'self', 'VSM', '10d', 'W'),
+  'create undead': S(6, 'util', 'nec', '1m', 10, 'VSM', 'inst', 'CKW'),
+  'disintegrate': S(6, 'save', 'tra', 'A', 60, 'VSM', 'inst', 'SW', { save: 'dex', dmg: '10d6+40', type: 'force', up: { dmg: '3d6' } }),
+  "drawmij's instant summons": S(6, 'util', 'con', '1m+r', 'touch', 'VSM', 'perm', 'W'),
+  'eyebite': S(6, 'save', 'nec', 'A', 60, 'VS', 'C1m', 'BKSW', { save: 'wis', cond: 'asleep', again: 'action' }),
+  'find the path': S(6, 'util', 'div', '1m', 'self', 'VSM', 'C24h', 'BCD'),
+  'flesh to stone': S(6, 'save', 'tra', 'A', 60, 'VSM', 'C1m', 'KW', { save: 'con', cond: 'restrained', repeat: 'con' }),
+  'forbiddance': S(6, 'util', 'abj', '10m+r', 'touch', 'VSM', '24h', 'C'),
+  'globe of invulnerability': S(6, 'util', 'abj', 'A', 'self', 'VSM', 'C1m', 'SW'),
+  'guards and wards': S(6, 'util', 'abj', '10m', 'touch', 'VSM', '24h', 'BW'),
+  'harm': S(6, 'save', 'nec', 'A', 60, 'VS', 'inst', 'C', { save: 'con', dmg: '14d6', type: 'necrotic', half: true, noKill: true }),
+  'heal': S(6, 'heal', 'evo', 'A', 60, 'VS', 'inst', 'CD', { dmg: '70', noMod: true, cures: ['blinded', 'deafened'], up: { dmg: '10' } }),
+  "heroes' feast": S(6, 'util', 'con', '10m', 30, 'VSM', 'inst', 'CD'),
+  'magic jar': S(6, 'util', 'nec', '1m', 'self', 'VSM', 'special', 'W'),
+  'mass suggestion': S(6, 'save', 'enc', 'A', 60, 'VM', '24h', 'BKSW', { save: 'wis', cond: 'charmed', count: 12 }),
+  'move earth': S(6, 'util', 'tra', 'A', 120, 'VSM', 'C2h', 'DSW'),
+  "otiluke's freezing sphere": S(6, 'area', 'evo', 'A', 300, 'VSM', 'inst', 'W', { shape: 'circle', size: 60, origin: 'point', save: 'con', dmg: '10d6', type: 'cold', half: true, up: { dmg: '1d6' } }),
+  "otto's irresistible dance": S(6, 'save', 'enc', 'A', 30, 'V', 'C1m', 'BW', { cond: 'dancing', repeat: 'wis' }),
+  'planar ally': S(6, 'util', 'con', '10m', 60, 'VS', 'inst', 'C'),
+  'programmed illusion': S(6, 'util', 'ill', 'A', 120, 'VSM', 'perm', 'BW'),
+  'sunbeam': S(6, 'area', 'evo', 'A', 'self', 'VSM', 'C1m', 'DSW', { shape: 'line', size: 60, origin: 'self', save: 'con', dmg: '6d8', type: 'radiant', half: true, cond: 'blinded', again: 'action' }),
+  'transport via plants': S(6, 'util', 'con', 'A', 10, 'VSM', '1r', 'D'),
+  'true seeing': S(6, 'buff', 'div', 'A', 'touch', 'VSM', '1h', 'BCKSW', { cond: 'true seeing' }),
+  'wall of ice': S(6, 'area', 'evo', 'A', 120, 'VSM', 'C10m', 'W', { shape: 'cube', size: 10, origin: 'point', save: 'dex', dmg: '10d6', type: 'cold', half: true, up: { dmg: '2d6' } }),
+  'wall of thorns': S(6, 'area', 'con', 'A', 120, 'VSM', 'C10m', 'D', { shape: 'cube', size: 10, origin: 'point', save: 'dex', dmg: '7d8', type: 'piercing', half: true, up: { dmg: '1d8' } }),
+  'wind walk': S(6, 'util', 'tra', '1m', 30, 'VSM', '8h', 'D'),
+  'word of recall': S(6, 'util', 'con', 'A', 5, 'V', 'inst', 'C'),
+};

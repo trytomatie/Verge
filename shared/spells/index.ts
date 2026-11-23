@@ -1,15 +1,18 @@
-// Every PHB spell of levels 0-3 (data files level0..level3.ts), class spell lists, and the scaling rules
+// Every PHB spell of levels 0-6 (data files level0..level6.ts), class spell lists, and the scaling rules
 // shared by the action bar and the engine: cantrips at levels 5/11/17, upcasting by slot level.
 import type { CasterClass, SpellDef } from './def.ts';
 import { LEVEL0 } from './level0.ts';
 import { LEVEL1 } from './level1.ts';
 import { LEVEL2 } from './level2.ts';
 import { LEVEL3 } from './level3.ts';
+import { LEVEL4 } from './level4.ts';
+import { LEVEL5 } from './level5.ts';
+import { LEVEL6 } from './level6.ts';
 
 export type { CasterClass, CastTime, School, Shape, SpellDef, SpellKind } from './def.ts';
 
 /** Spell key (lower-case English name) -> definition. */
-export const ALL_SPELLS: Record<string, SpellDef> = { ...LEVEL0, ...LEVEL1, ...LEVEL2, ...LEVEL3 };
+export const ALL_SPELLS: Record<string, SpellDef> = { ...LEVEL0, ...LEVEL1, ...LEVEL2, ...LEVEL3, ...LEVEL4, ...LEVEL5, ...LEVEL6 };
 
 const byLevel = (a: string, b: string) => ALL_SPELLS[a].lvl - ALL_SPELLS[b].lvl || a.localeCompare(b);
 
@@ -44,7 +47,8 @@ export function spellDice(sp: SpellDef, slot: number, level: number, dice = sp.d
   if (!dice) return '';
   if (sp.lvl === 0) return sp.beams ? dice : scaleDice(dice, cantripScale(level));
   const n = steps(sp, slot);
-  return n && sp.up?.dmg ? addDice(dice, scaleDice(sp.up.dmg, n)) : dice;
+  if (!n || !sp.up?.dmg) return dice;
+  return addDice(dice, /^\d+$/.test(sp.up.dmg) ? String(Number(sp.up.dmg) * n) : scaleDice(sp.up.dmg, n)); // Heal: +10 a level
 }
 
 /** Targets / rays / darts / beams for that slot and level. */

@@ -144,6 +144,7 @@ Cantrips (at will): fire bolt, light, mage hand, prestidigitation
 3rd level (3 slots): counterspell, fireball, fly
 4th level (3 slots): greater invisibility, ice storm
 5th level (1 slot): cone of cold
+7th level (1 slot): finger of death, teleport
 Actions
 Dagger. Melee or Ranged Weapon Attack: +5 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 4 (1d4 + 2) piercing damage.`;
 
@@ -182,10 +183,10 @@ test('import: 2014 Spellcasting with slots; unknown spells stay as a note', () =
   assert.ok(typeof t !== 'string', String(t));
   const sh = t.sheet;
   assert.deepEqual(sh.spellcasting, { ability: 'int', dc: 14, atk: 6, level: 9 }); // CR 6: 8 + 3 + 3 = 14, follows the auto numbers
-  assert.deepEqual(sh.slots, [4, 3, 3, 3, 1]);
-  for (const k of ['fire bolt', 'light', 'magic missile', 'shield', 'misty step', 'suggestion', 'counterspell', 'fireball', 'fly']) assert.ok(sh.spells.includes(k), k);
+  assert.deepEqual(sh.slots, [4, 3, 3, 3, 1, 0, 1]);
+  for (const k of ['fire bolt', 'light', 'magic missile', 'shield', 'misty step', 'suggestion', 'counterspell', 'fireball', 'fly', 'greater invisibility', 'ice storm', 'cone of cold']) assert.ok(sh.spells.includes(k), k);
   const note = sh.features.find(f => f.startsWith('Spellcasting.'));
-  assert.match(note || '', /greater invisibility, ice storm, cone of cold/);
+  assert.match(note || '', /finger of death, teleport/);
 });
 
 test('import: 2014 Innate Spellcasting into per-day groups; the DC follows the CR when it matches', () => {
@@ -221,5 +222,6 @@ test('import: spell names match loosely', () => {
   assert.equal(matchSpell('blindness/deafness'), 'blindness/deafness');
   assert.equal(matchSpell('Detect Evil and Good'), 'detect evil and good');
   assert.equal(matchSpell('mage armor (self only)'), 'mage armor');
-  assert.equal(matchSpell('cone of cold'), undefined);
+  assert.equal(matchSpell('Black Tentacles'), "evard's black tentacles");
+  assert.equal(matchSpell('finger of death'), undefined);
 });
