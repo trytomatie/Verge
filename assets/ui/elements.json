@@ -2701,6 +2701,54 @@
    "w": 39,
    "h": 39
   },
+  "icon_item_helm_of_telepathy": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_helm_of_teleportation": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_medallion_of_thoughts": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_necklace_of_adaptation": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_necklace_of_fireballs": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_necklace_of_prayer_beads": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_periapt_of_health": {
+   "w": 33,
+   "h": 40
+  },
+  "icon_item_periapt_of_proof_against_poison": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_periapt_of_wound_closure": {
+   "w": 31,
+   "h": 40
+  },
+  "icon_item_robe_of_eyes": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_robe_of_scintillating_colors": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_robe_of_stars": {
+   "w": 40,
+   "h": 40
+  },
   "icon_item_dragon_slayer": {
    "w": 39,
    "h": 40
