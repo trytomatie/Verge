@@ -202,7 +202,7 @@ test('group d hotbar: every spell costs an action, except the bonus-action Grasp
 const NARRATED = LIST.filter(k => SPELLS[k].kind === 'util');
 
 test('narrated spells (util): cast cleanly out of a fight, log their text and spend a slot of their level', () => {
-  assert.equal(NARRATED.length, 33);
+  assert.equal(NARRATED.length, 30);
   for (const k of NARRATED) {
     const { cast, used, log, place } = setup();
     const kob = place(4, 1);
@@ -249,9 +249,8 @@ test('Guardian of Faith: foes entering or starting their turn within 10 ft save 
   assert.equal(hp(a.char), 140);
   assert.equal(ch('zib').effects?.some(e => e.spell === 'guardian of faith'), false);
 });
-test.todo('aura of life / aura of purity: narrated only; no necrotic resistance or 1 HP to downed allies, no poison resistance / advantage on condition saves');
 test.todo('globe of invulnerability: narrated only; spells of 5th level or lower (+1 a slot) from outside do not stop at the globe');
-test.todo('grasping vine: narrated only; no DEX save and 20 ft pull as a bonus action each turn');
+test.todo('grasping vine: the vine has no place of its own: it pulls toward the caster');
 
 /* ---------------------------------------------------------------- level 4 */
 

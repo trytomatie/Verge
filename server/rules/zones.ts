@@ -36,7 +36,8 @@ export function inZone(ctx: Ctx, z: Running, t: Token, pad = 0) {
   const s = ctx.state, { x, e, sp } = z;
   if (sp.zone!.follow) {
     const me = tokenOfChar(s, x.id);
-    return !!me && t.id !== me.id && inArea(s, 'circle', (sp.aura || sp.size || 0) + pad, 'self', me, [me.x, me.y], t);
+    if (me && t.id === me.id) return !!sp.allies; // an aura of the caster's side includes the caster
+    return !!me && inArea(s, 'circle', (sp.aura || sp.size || 0) + pad, 'self', me, [me.x, me.y], t);
   }
   const at = e.zone!.at, f = e.zone!.from;
   const from = { id: '', x: f.x, y: f.y, size: f.size } as Token;
@@ -46,7 +47,7 @@ export function inZone(ctx: Ctx, z: Running, t: Token, pad = 0) {
 }
 
 /** Who it touches: everyone, or only the caster's foes (Spirit Guardians, Guardian of Faith). */
-const touches = (z: Running, c: Character) => !has(c, 'dead') && (!z.sp.foes || hostile(z.x, c));
+const touches = (z: Running, c: Character) => !has(c, 'dead') && (!z.sp.foes || hostile(z.x, c)) && (!z.sp.allies || !hostile(z.x, c));
 
 /** The zone's effect on these creatures: its own (dmg, save, condition) or `alt` (another moment's effect). */
 function hit(ctx: Ctx, z: Running, chars: Character[], alt?: ZoneHit) {

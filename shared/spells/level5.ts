@@ -10,7 +10,7 @@ export const LEVEL5: Record<string, SpellDef> = {
   'awaken': S(5, 'util', 'tra', '8h', 'touch', 'VSM', 'inst', 'BD'),
   'banishing smite': S(5, 'mark', 'abj', 'B', 'self', 'V', 'C1m', 'P', { self: true, once: true, weaponOnly: true, melee: true, dice: '5d10', type: 'force', onHit: { banish: 50, stays: true } }),
   "bigby's hand": S(5, 'atk', 'evo', 'A', 120, 'VSM', 'C1m', 'W', { dmg: '4d8', type: 'force', melee: true, again: 'bonus', up: { dmg: '2d8' } }),
-  'circle of power': S(5, 'util', 'abj', 'A', 'self', 'V', 'C10m', 'P'),
+  'circle of power': S(5, 'buff', 'abj', 'A', 'self', 'V', 'C10m', 'P', { aura: 30, allies: true, zone: { on: [], follow: true, inside: 'circle of power' } }),
   'cloudkill': S(5, 'area', 'con', 'A', 120, 'VS', 'C10m', 'SW', { shape: 'circle', size: 20, origin: 'point', save: 'con', dmg: '5d8', type: 'poison', half: true, up: { dmg: '1d8' }, zone: { on: ['enter', 'start'], drift: 10 } }),
   'commune': S(5, 'util', 'div', '1m+r', 'self', 'VSM', '1m', 'C'),
   'commune with nature': S(5, 'util', 'div', '1m+r', 'self', 'VS', 'inst', 'DR'),
@@ -21,7 +21,7 @@ export const LEVEL5: Record<string, SpellDef> = {
   'contagion': S(5, 'atk', 'nec', 'A', 'touch', 'VS', '7d', 'CD', { cond: 'poisoned', repeat: 'con', tally: 'diseased' }),
   'creation': S(5, 'util', 'ill', '1m', 30, 'VSM', 'special', 'SW'),
   'destructive wave': S(5, 'area', 'evo', 'A', 'self', 'V', 'inst', 'P', { shape: 'circle', size: 30, origin: 'self', foes: true, save: 'con', dmg: '5d6+5d6', type: 'thunder', split: { dice: '5d6', type: 'pick' }, picks: ['radiant', 'necrotic'], half: true, cond: 'prone' }),
-  'dispel evil and good': S(5, 'util', 'abj', 'A', 'self', 'VSM', 'C1m', 'CP'),
+  'dispel evil and good': S(5, 'buff', 'abj', 'A', 'self', 'VSM', 'C1m', 'CP', { cond: 'protected' }),
   'dominate person': S(5, 'save', 'enc', 'A', 60, 'VS', 'C1m', 'BSW', { save: 'wis', cond: 'charmed', broken: 'save' }),
   'dream': S(5, 'util', 'ill', '1m', 'self', 'VSM', '8h', 'BKW'), // shortcut: range "special" shown as self
   'flame strike': S(5, 'area', 'evo', 'A', 60, 'VSM', 'inst', 'C', { shape: 'circle', size: 10, origin: 'point', save: 'dex', dmg: '4d6+4d6', type: 'fire', split: { dice: '4d6', type: 'radiant' }, half: true, up: { dmg: '1d6' } }),

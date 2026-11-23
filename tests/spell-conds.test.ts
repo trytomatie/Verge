@@ -240,3 +240,32 @@ test('Counterspell: a player is asked when a foe within 60 ft casts; no = the sp
     assert.equal(ch(k.char).resources?.slot3, 1); // the fireball's slot is spent either way
   }
 });
+
+test('Knock opens the nearest locked door in range; Darkvision gives 60 ft darkvision; Pass without Trace adds +10 to Hide', () => {
+  const { cast, table, ch, use, rolls, place } = setup({ cls: 'Druid 9', spells: ['Knock', 'Darkvision', 'Pass without Trace'] });
+  table.state.scenes.s1.doors = [{ id: 'd1', cells: ['4,1'], locked: true }];
+  assert.equal(cast('knock').ok, true);
+  assert.deepEqual([table.state.scenes.s1.doors[0].locked, table.state.scenes.s1.doors[0].open], [false, true]);
+  cast('darkvision', { targets: ['tw'] });
+  assert.ok(ch('wen').conditions.includes('darkvision'));
+  place(15, 10);
+  cast('pass without trace');
+  assert.ok(ch('wen').conditions.includes('traceless'));
+  use('wen', 'act:hide');
+  assert.match(rolls(/Stealth/)[0].expr, /\+10/);
+});
+
+test('Aura of Life: necrotic resistance; a downed ally inside gets up with 1 HP at its turn start. Grasping Vine pulls 20 ft', () => {
+  const { cast, ch, table, place, q } = setup({ cls: 'Paladin 9', spells: ['Aura of Life', 'Grasping Vine'] });
+  cast('aura of life');
+  assert.ok(ch('wen').conditions.includes('aura of life'));
+  table.act(DM, { type: 'setHp', char: 'wen', hp: 0 });
+  const k = place(8, 1);
+  table.act(DM, { type: 'startCombat', tokens: ['tw', k.token] });
+  while (table.state.combat!.order[table.state.combat!.turn].tokenId !== 'tw') table.act(DM, { type: 'nextTurn' });
+  assert.equal(ch('wen').sheet.hp.cur, 1);
+  table.act(DM, { type: 'endCombat' });
+  q.push(1);
+  cast('grasping vine', { targets: [k.token] });
+  assert.equal(table.state.scenes.s1.tokens[k.token].x, 4);
+});

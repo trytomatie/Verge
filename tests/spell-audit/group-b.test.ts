@@ -175,9 +175,9 @@ test('bonus-action spell rule: after a leveled action spell no bonus-action spel
 
 /* ------------------------------------------------------------------------------------- narrated spells */
 
-const NARRATED = ['alter self', 'animal messenger', 'arcane lock', 'augury', 'beast sense', 'continual flame', 'cordon of arrows', 'darkness', 'darkvision',
-  'detect thoughts', 'find steed', 'find traps', 'gentle repose', 'knock', 'locate animals or plants', 'locate object', 'magic mouth', "nystul's magic aura",
-  'pass without trace', 'rope trick', 'see invisibility', 'silence', 'spider climb', 'zone of truth'];
+const NARRATED = ['alter self', 'animal messenger', 'arcane lock', 'augury', 'beast sense', 'continual flame', 'cordon of arrows', 'darkness',
+  'detect thoughts', 'find steed', 'find traps', 'gentle repose', 'locate animals or plants', 'locate object', 'magic mouth', "nystul's magic aura",
+  'rope trick', 'see invisibility', 'silence', 'spider climb', 'zone of truth'];
 
 for (const k of NARRATED) {
   test(`${k}: narrated: casts out of a fight, spends a 2nd-level slot, logs its text${SPELLS[k].conc ? ', concentration' : ''}`, () => {
@@ -221,9 +221,6 @@ test('spike growth: a 20 ft zone, 2d4 piercing for every 5 ft a creature moves i
   assert.equal(hp(k.char), 14);
 });
 test.todo('darkness: narrated only; the vision system (shared/vision.ts) gets no magical darkness area');
-test.todo('darkvision: narrated only; the target gets no 60 ft darkvision although vision.ts supports darkvision');
-test.todo('knock: narrated only; a locked door (doors.ts) stays locked');
-test.todo('pass without trace: narrated only; the Hide action\'s Stealth check gets no +10');
 test.todo('see invisibility: narrated only; invisible creatures keep their advantage/disadvantage against the caster');
 test.todo('silence: narrated only; casting spells with V components inside it is not blocked, no thunder immunity');
 

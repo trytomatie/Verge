@@ -5,8 +5,8 @@ import { spell as S, type SpellDef } from './def.ts';
 
 export const LEVEL4: Record<string, SpellDef> = {
   'arcane eye': S(4, 'util', 'div', 'A', 30, 'VSM', 'C1h', 'W'),
-  'aura of life': S(4, 'util', 'abj', 'A', 'self', 'V', 'C10m', 'P'),
-  'aura of purity': S(4, 'util', 'abj', 'A', 'self', 'V', 'C10m', 'P'),
+  'aura of life': S(4, 'buff', 'abj', 'A', 'self', 'V', 'C10m', 'P', { aura: 30, allies: true, zone: { on: [], follow: true, inside: 'aura of life' } }),
+  'aura of purity': S(4, 'buff', 'abj', 'A', 'self', 'V', 'C10m', 'P', { aura: 30, allies: true, zone: { on: [], follow: true, inside: 'aura of purity' } }),
   'banishment': S(4, 'save', 'abj', 'A', 60, 'VSM', 'C1m', 'CKPSW', { save: 'cha', cond: 'banished', count: 1, up: { count: 1 } }),
   'blight': S(4, 'save', 'nec', 'A', 30, 'VS', 'inst', 'DKSW', { save: 'con', dmg: '8d8', type: 'necrotic', half: true, up: { dmg: '1d8' } }),
   'compulsion': S(4, 'area', 'enc', 'A', 'self', 'VS', 'C1m', 'B', { shape: 'circle', size: 30, origin: 'self', foes: true, save: 'wis', cond: 'compulsion', repeat: 'wis' }),
@@ -23,7 +23,7 @@ export const LEVEL4: Record<string, SpellDef> = {
   'fire shield': S(4, 'buff', 'evo', 'A', 'self', 'VSM', '10m', 'W', { cond: 'fire shield', picks: ['warm', 'chill'] }),
   'freedom of movement': S(4, 'buff', 'abj', 'A', 'touch', 'VSM', '1h', 'BCDR', { cond: 'free moving', cures: ['restrained', 'paralyzed', 'grappled'] }),
   'giant insect': S(4, 'util', 'tra', 'A', 30, 'VS', 'C10m', 'D'),
-  'grasping vine': S(4, 'util', 'con', 'B', 30, 'VS', 'C1m', 'DR'),
+  'grasping vine': S(4, 'save', 'con', 'B', 30, 'VS', 'C1m', 'DR', { save: 'dex', push: -20, again: 'bonus', count: 1 }), // shortcut: the vine pulls toward the caster
   'greater invisibility': S(4, 'buff', 'ill', 'A', 'touch', 'VS', 'C1m', 'BSW', { cond: 'invisible' }),
   'guardian of faith': S(4, 'area', 'con', 'A', 30, 'V', '8h', 'C', { shape: 'circle', size: 10, origin: 'point', foes: true, save: 'dex', dmg: '20', type: 'radiant', half: true, zone: { on: ['enter', 'start'], pool: 60 } }),
   'hallucinatory terrain': S(4, 'util', 'ill', '10m', 300, 'VSM', '24h', 'BDKW'),

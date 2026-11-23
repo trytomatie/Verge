@@ -15,6 +15,7 @@ import { giveAway } from '../sight.ts';
 import { zoneCast, zoneShift, zoneTurnEnd, zoneTurnStart } from './zones.ts';
 import { maxDice, typeOf } from './spell-conds.ts';
 import { boxesSee } from '../../shared/vision.ts';
+import { doorGap } from '../../shared/doors.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import {
   addCond, applyHit, attackRoll, bodies, checkRoll, dropConds, freeAt, ftPer, gap, pointFt, has, heal, hostile, inArea, isOut, name, rollEv,
@@ -839,6 +840,15 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
     default: {
       if (sp.special === 'dispel') return dispel(ctx, c, me, key, sp, slot, targets);
       if (sp.quiver && again) return quiver(ctx, c, me, targets);
+      if (sp.knock) {
+        // the nearest locked door within range opens
+        const sc = scene(s), d = (sc.doors || []).filter(x => x.locked && doorGap(sc, x, me) <= (sp.range || 60)).sort((a, b) => doorGap(sc, a, me) - doorGap(sc, b, me))[0];
+        if (!d) return refuse('err.noLockedDoor');
+        Object.assign(d, { locked: false, open: true, known: true });
+        cast();
+        ctx.log('act', msg('log.knock', { _sp: spKey(key) }), { who });
+        return { data: { opened: d.id }, hold: none };
+      }
       if (sp.quiver) {
         cast();
         ctx.log('act', msg('log.spCasts', { _sp: spKey(key), ...lineUp }), { who });
@@ -875,9 +885,10 @@ export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: 
       continue;
     }
     const fighting = sp.fightAdv && !!ctx.state.combat && hostile(c, x); // Charm Person: advantage while you fight it
-    const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','), dc, fighting ? 1 : 0);
+    const circle = has(x, 'circle of power'); // advantage against spells, and a save takes no damage
+    const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','), dc, (fighting ? 1 : 0) + (circle ? 1 : 0));
     const ok = sv >= dc;
-    const dmg = classHooks.saveDamage({ ctx, c: x, ab: sp.save!, saved: ok, half: !!sp.half, rolled, amount: ok ? (sp.half ? Math.floor(rolled / 2) : 0) : rolled }); // Evasion
+    const dmg = classHooks.saveDamage({ ctx, c: x, ab: sp.save!, saved: ok, half: !!sp.half, rolled, amount: ok ? (sp.half && !circle ? Math.floor(rolled / 2) : 0) : rolled }); // Evasion
     const dealt = sp.noKill ? Math.min(dmg, Math.max(0, x.sheet.hp.cur + x.sheet.hp.temp - 1)) : dmg; // Harm leaves 1 HP
     hits.push({ char: x.id, damage: dealt, type: sp.type, cond: !ok && sp.cond ? sp.cond : undefined, by: c.id, ...(!ok && sp.cond && sp.timed ? { timed: timedOf(sp, c.id, x.id) } : {}), ...(split ? { parts: [{ damage: ok ? (sp.half ? Math.floor(split.n / 2) : 0) : split.n, type: split.type }] } : {}) });
     if (!ok && sp.push) pushes.push(x.id);

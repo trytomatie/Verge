@@ -13,7 +13,7 @@ import type { Ability } from '../../shared/types.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { tokenOfChar, type Ctx } from '../table.ts';
 import type { AttackedInfo, AttackInfo, DamageInfo, HitInfo, RollInfo } from './classes.ts';
-import { damage, dropConds, gap, has, hostile, isOut, name, rollEv } from './core.ts';
+import { damage, dropConds, gap, has, heal, hostile, isOut, name, rollEv } from './core.ts';
 
 /** The running effect of this spell that holds `c` (as a target, or on the caster itself), and its caster. */
 export function heldBy(s: GameState, c: Character, spell: string): { x: Character; e: SpellEffect } | undefined {
@@ -120,6 +120,8 @@ export function roll(x: RollInfo) {
     if (h) h.e.targets = h.e.targets.filter(id => id !== c.id);
   };
   if (kind === 'check') once('guidance', 'guidance');
+  if (kind === 'check' && x.key === 'stealth' && has(c, 'traceless')) x.bonus += '+10'; // Pass without Trace
+  if (kind === 'save' && has(c, 'aura of purity')) x.adv(1, 'aura of purity'); // shortcut: every save, not only against conditions
   else once('resistance', 'resistance');
   const ab = ability as Ability;
   if (kind === 'save') {
@@ -151,7 +153,9 @@ export function damaged(x: DamageInfo): number {
     (has(c, 'energy ward') && type === (pickOf(s, c, 'protection from energy') || 'fire')) ||
     (has(c, 'fire shield') && type === (pickOf(s, c, 'fire shield') === 'chill' ? 'fire' : 'cold')) ||
     has(c, 'warding bond') ||
-    (has(c, 'gaseous') && !x.spell);
+    (has(c, 'gaseous') && !x.spell) ||
+    (has(c, 'aura of life') && type === 'necrotic') ||
+    (has(c, 'aura of purity') && type === 'poison');
   return resist && !(has(c, 'raging') && PHYSICAL.test(type)) ? Math.floor(amount / 2) : amount;
 }
 
@@ -172,6 +176,7 @@ export function turnEnd(ctx: Ctx, c: Character) {
 }
 export function turnStart(ctx: Ctx, c: Character) {
   dropConds(c, k => k === 'ethereal');
+  if (has(c, 'aura of life') && c.sheet.hp.cur <= 0 && !has(c, 'dead')) heal(ctx, c, 1, 'Aura of Life'); // up with 1 HP
   const eco = ctx.state.combat?.economy[c.id];
   if (!eco) return;
   if (has(c, 'hasted')) eco.hasteAction = true; // one more (limited) action: one weapon attack, Dash, Disengage, Hide

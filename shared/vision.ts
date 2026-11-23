@@ -121,7 +121,7 @@ const DARKVISION_RACES = /dwarf|elf|gnome|orc|tiefling|goblin|kobold|bugbear|aas
 
 /** Darkvision range in feet: the stat block's senses, a feature naming it, or the race (60 ft; drow 120). */
 export function darkvisionOf(s: GameState, c: Character) {
-  return Math.max(baseDarkvision(s, c), itemFx(c).darkvision || 0); // Goggles of Night, Robe of Eyes
+  return Math.max(baseDarkvision(s, c), itemFx(c).darkvision || 0, c.conditions.includes('darkvision') ? 60 : 0); // Goggles of Night, Robe of Eyes; the Darkvision spell
 }
 function baseDarkvision(s: GameState, c: Character) {
   const txt = [c.libraryId && s.library[c.libraryId]?.senses, ...c.sheet.features].filter(Boolean).join('\n');
