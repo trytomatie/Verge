@@ -909,6 +909,54 @@
    "w": 40,
    "h": 39
   },
+  "icon_knock": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lesser_restoration": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_levitate": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_locate_animals_or_plants": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_locate_object": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_magic_mouth": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_magic_weapon": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_melf_s_acid_arrow": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_mirror_image": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_moonbeam": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_nystul_s_magic_aura": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_pass_without_trace": {
+   "w": 40,
+   "h": 40
+  },
   "icon_eldritch_blast": {
    "w": 36,
    "h": 38
