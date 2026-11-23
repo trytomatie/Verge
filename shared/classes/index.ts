@@ -73,6 +73,6 @@ export function migrateSheet(sh: Sheet): boolean {
   const prof = common.profBonus(sh.level);
   const over = (k: string) => (sh.skills[k] ?? -99) - common.mod(sh.abilities[common.SKILLS[k]]);
   const skills = common.SKILL_KEYS.filter(k => over(k) >= prof);
-  sh.profs = { skills, expertise: skills.filter(k => over(k) >= 2 * prof), armor: [...def.armor], weapons: [...def.weapons], tools: [...def.tools] };
+  sh.profs = { skills, expertise: skills.filter(k => over(k) >= 2 * prof), armor: [...def.armor, ...(sub?.profs?.armor || [])], weapons: [...def.weapons, ...(sub?.profs?.weapons || [])], tools: [...def.tools, ...(sub?.profs?.tools || [])] };
   return true;
 }
