@@ -275,6 +275,16 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
   const ally = c.side === mine.side;
   const list = hb.entries.filter(e => e.target === 'token' && e.id !== 'act:talk' && !!e.ally === ally);
   list.forEach((e, i) => {
+    if (e.options) {
+      // Throw: a submenu of what to throw; beyond long range it can't reach (no walking up for a throw)
+      out.push(item(e, { sep: i === 0, sub: e.options.map(o => ({
+        id: `throw:${o.id}`, label: o.nameMsg ? tm(o.nameMsg) : o.name, icon: iconFor({ ...e, name: o.icon || o.name }).src,
+        hint: `${o.rangeFt}/${o.longFt} ft · ${o.dmg}`,
+        disabled: ft > o.longFt ? t('tm.tooFar', { ft }) : undefined,
+        on: () => void send({ type: 'use', char: mine.id, action: e.id, item: o.id, targets: [tk.id] }).then(res => h.after(e, res)),
+      })) }));
+      return;
+    }
     const far = e.rangeFt !== undefined && ft > e.rangeFt;
     out.push(item(e, { sep: i === 0, on: use(e, [tk.id]), hint: far ? t('tm.walk', { ft }) : undefined,
       disabled: e.disabled ? tm(e.disabled) : far && ft > e.rangeFt! + budget ? t('tm.tooFar', { ft }) : undefined }));
