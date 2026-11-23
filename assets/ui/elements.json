@@ -2269,6 +2269,54 @@
    "w": 37,
    "h": 39
   },
+  "icon_lib_drink_ale": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_lib_drink_wine_bottle": {
+   "w": 35,
+   "h": 40
+  },
+  "icon_lib_drink_wine_goblet": {
+   "w": 27,
+   "h": 40
+  },
+  "icon_lib_drink_waterskin": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_drink_milk": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_lib_drink_tea": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_drink_rations": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_drink_stew": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_drink_cookie": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_lib_drink_sausage": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_drink_salt": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_drink_spice": {
+   "w": 36,
+   "h": 38
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
