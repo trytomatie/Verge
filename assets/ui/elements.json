@@ -1001,6 +1001,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_suggestion": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_warding_bond": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_web": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_zone_of_truth": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_animate_dead": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_aura_of_vitality": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_beacon_of_hope": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_bestow_curse": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_blinding_smite": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_blink": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_call_lightning": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_clairvoyance": {
+   "w": 40,
+   "h": 40
+  },
   "icon_eldritch_blast": {
    "w": 36,
    "h": 38
