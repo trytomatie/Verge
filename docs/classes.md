@@ -64,7 +64,8 @@ A class module exports any of these as `function` declarations (not `const`: imp
 | `use(ctx, c, me, f, targets, opts)` | a `feat:<id>` bar entry of this class is used | active features: Rage, Second Wind, Wild Shape, Channel Divinity |
 | `attack(x)` | before an attack roll | `x.adv(±1, why)`, `x.bonus += '+1d4'`, `x.critOn = 19` (Improved Critical) |
 | `hit(x)` | an attack hit, before damage | `x.extra('+2', 'rage')`: Sneak Attack, Divine Smite, Hunter's Prey |
-| `roll(x)` | before a save or check | `x.adv`, `x.bonus`: Danger Sense, Jack of All Trades, Rage (STR) |
+| `rolled(x)` | an attack was rolled, hit or miss not decided | change `x.total` / `x.ac`: Bardic Inspiration, Cutting Words, Combat Inspiration |
+| `roll(x)` | before a save or check (`kind 'init'`: initiative) | `x.adv`, `x.bonus`: Danger Sense, Jack of All Trades, Rage (STR) |
 | `damaged(x)` | damage about to be taken | return the new amount: Rage resistance, Relentless-style "drop to 1" |
 | `turnStart` / `turnEnd(ctx, c)` | each creature's turn | effects that end or tick |
 | `rest(ctx, c, kind)` | after a short / long rest | resources the engine doesn't restore (Pact slots) |
@@ -123,8 +124,14 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 - Limits: casting spells while raging isn't blocked (spells file); exhaustion 4 (half max HP) not applied
 
 ### Bard
-- [impl] Bardic Inspiration (the die isn't used by rolls yet) - [-] Jack of All Trades - [-] Song of Rest - [-] Expertise
-- Lore: [-] Bonus Proficiencies, [-] Cutting Words. Valor: [-] Bonus Proficiencies, [-] Combat Inspiration
+- [tested] Bardic Inspiration (60 ft; BG3-style: added by itself to an attack that misses by no more than the
+  die, else to the next save/check; Font of Inspiration at 5) - [tested] Jack of All Trades (initiative too)
+  - [tested] Song of Rest (no hit dice spending yet: everyone hurt counts) - [tested] Expertise (pick)
+  - [tested] spellcasting (CHA, known spells, full slots)
+- Lore: [tested] Bonus Proficiencies (pick 3), [tested] Cutting Words (readied from the bar on a creature: off its
+  next attack roll or check; NPC / AI bards by themselves when it turns a hit into a miss).
+  Valor: [tested] Bonus Proficiencies (`profs`), [tested] Combat Inspiration (weapon damage, or AC as a reaction)
+- Engine hooks the bard added: `rolled` (an attack's number before hit/miss), roll kind `'init'` (`initRoll`)
 
 ### Cleric
 - [-] Channel Divinity (uses) - [-] Turn Undead
