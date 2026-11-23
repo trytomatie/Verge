@@ -2701,6 +2701,54 @@
    "w": 38,
    "h": 39
   },
+  "icon_item_wand_of_binding": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_wand_of_enemy_detection": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_wand_of_fear": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_magic_detection": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_paralysis": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_polymorph": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_secrets": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_the_war_mage_1": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_the_war_mage_2": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_the_war_mage_3": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_web": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_wonder": {
+   "w": 39,
+   "h": 39
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
