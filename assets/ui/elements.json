@@ -957,6 +957,50 @@
    "w": 40,
    "h": 40
   },
+  "icon_prayer_of_healing": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_protection_from_poison": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_ray_of_enfeeblement": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_rope_trick": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_scorching_ray": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_see_invisibility": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_shatter": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_silence": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_spider_climb": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_spike_growth": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_spiritual_weapon": {
+   "w": 40,
+   "h": 40
+  },
   "icon_eldritch_blast": {
    "w": 36,
    "h": 38
