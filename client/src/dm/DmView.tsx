@@ -32,6 +32,7 @@ import { AudioSettings } from '../audio/ui.tsx';
 import { Toggle } from '../toggle.tsx';
 import { dmTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
 import { DmJournalButton } from '../journal/DmJournal.tsx';
+import { JobCards, OPEN_REF, type JobRef } from './Jobs.tsx';
 import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
 
@@ -229,9 +230,17 @@ function Queue({ state, open }: { state: GameState; open: (c: CardRef) => void }
         <AskQueueCards state={state} />
         {state.queue.map(q => <QueueCard key={q.id} state={state} q={q} onOpen={() => open({ kind: 'queue', id: q.id })} />)}
         {!state.queue.length && !openAskCount(state) && <span className="dim">{t('dm.nothingWaiting')}</span>}
+        <JobCards state={state} onOpenRef={r => openRef(r, open)} />
       </div>
     </div>
   );
+}
+
+/** A job's result: library entries and scenes open their card; shops, handouts, items and quests go to their panel. */
+function openRef(r: JobRef, open: (c: CardRef) => void) {
+  if (r.type === 'library') open({ kind: 'npc', id: r.id });
+  else if (r.type === 'scene') open({ kind: 'scene', id: r.id });
+  else window.dispatchEvent(new CustomEvent(OPEN_REF, { detail: r }));
 }
 
 function QueueCard({ state, q, onOpen }: { state: GameState; q: QueueItem; onOpen?: () => void }) {
@@ -414,6 +423,15 @@ function placeNear(state: GameState, libraryId: Id) {
 
 function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
   const [tab, setTab] = useState<'npcs' | 'scenes' | 'party' | 'notes' | 'handouts' | 'rewards' | 'ai' | 'settings' | 'campaigns' | 'trade'>('npcs');
+  useEffect(() => {
+    const go = (e: Event) => {
+      const r = (e as CustomEvent<JobRef>).detail;
+      if (r.type === 'shop' || r.type === 'item') setTab('trade');
+      else if (r.type === 'handout') setTab('handouts');
+    };
+    window.addEventListener(OPEN_REF, go);
+    return () => window.removeEventListener(OPEN_REF, go);
+  }, []);
   const [notes, setNotes] = useState(state.notes || '');
   const pcs = Object.values(state.characters).filter(c => c.kind === 'pc');
   const [creating, setCreating] = useState(false); // character creation (create/Create.tsx)

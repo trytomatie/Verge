@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from '../../../shared/i18n/index.ts';
 import type { GameState } from '../../../shared/types.ts';
 import { send } from '../ui.tsx';
+import { addJob } from './Jobs.tsx';
 
 const LINK_COLOR: Record<string, string> = { listening: 'var(--ok)', busy: 'var(--gold)', gone: 'var(--ink-dim)', missing: 'var(--ink-dim)' };
 
@@ -58,6 +59,7 @@ export function AiChat({ state }: { state: GameState }) {
           <div key={l.n} className={`chat-line ${l.from}`} style={{ alignSelf: l.from === 'dm' ? 'flex-end' : 'flex-start', maxWidth: '85%', textAlign: l.from === 'dm' ? 'right' : 'left' }}>
             <span className="dim" style={{ fontSize: 11 }}>{t(l.from === 'dm' ? 'chat.you' : 'chat.ai')}{l.ask ? ` · ${t(l.from === 'dm' ? 'chat.answer' : 'chat.question')}` : ''}</span>
             <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', padding: '3px 7px', border: `var(--s) solid ${l.from === 'dm' ? 'var(--gold-dim)' : '#4a6a4a'}`, background: l.from === 'dm' ? 'rgba(214, 178, 106, .10)' : 'rgba(79, 191, 58, .08)' }}>{l.text}</div>
+            {l.from === 'dm' && !l.ask && <button type="button" className="chip job-make" style={{ fontSize: 11, marginTop: 2 }} onClick={() => addJob('other', l.text)}>{t('job.makeJob')}</button>}
           </div>
         ))}
         {last?.from === 'dm' && !last.ask && <span className="dim" style={{ fontSize: 11, alignSelf: 'flex-end' }}>{t('chat.waiting')}</span>}

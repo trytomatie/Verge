@@ -342,6 +342,23 @@ AI: MCP `ask_dm {question, options: [{label, description?}], context?, wait?}` r
 the answer arrives in `wait_for_events` ("DM answered your question q-N ...") and `look_at_table` lists
 open questions. `wait: true` waits up to 60 s for the answer and returns it. At most 10 open questions.
 
+**AI mode:** on the **AI** page pick how the AI splits its work: **Budget** (one AI does everything itself,
+one thing after another; cheapest), **Light** (the default: one AI plays and hands bigger tasks to a helper
+in the background, so the game keeps going) or **Heavy** (several AI sessions with fixed roles, below).
+Under Light the page shows its prompt. In Light mode a big request ("make a goblin chieftain", "a smithy
+for Millbrook") becomes a **job**: the AI answers at once ("On it: goblin chieftain"), a background helper
+(a Claude Code background subagent on the same connection) builds it, and the AI tells you when it is
+ready. If the AI's client can't run background helpers, the AI does the job itself and says so.
+
+**Jobs** show at the bottom of the DM queue: kind, what was asked, Waiting / Working (who) / Ready / Failed,
+how long ago and who asked. **Open** jumps to the result (the NPC's card, the scene, the shop or handouts
+panel, the journal's quests), **Cancel** drops an open job, **Retry** puts a failed, cancelled or stuck one
+back to waiting. **New job** adds one by hand (kind + description), and **Make it a job** under your line in
+the AI DM chat turns that line into one. The creature and map creators' "Ask the AI" requests show in the
+same list. For the AI: MCP `job_create {kind, brief, priority?}`, `job_list {status?}`, `job_take {id?,
+worker}`, `job_done {id, text, refs?}`, `job_fail {id, reason}`; a job turning ready or failed comes in
+`wait_for_events`, and `look_at_table` shows the mode and the open jobs. The last 40 finished jobs are kept.
+
 **Heavy mode** (AI mode "Heavy" on the **AI** page): instead of one AI, several Claude Code windows, each
 with one job:
 - **Dispatcher** (Haiku): reads your AI DM chat and requests. Small things it does at once (sounds,

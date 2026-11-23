@@ -45,9 +45,21 @@ const ROLE_TEXT: Record<AiRole, string> = {
   npcs: 'You are the NPC voice of this table: a human DM runs the game. You only speak for NPCs (say, talk) when they address you or the DM asks; you make no rulings and move nothing.',
 };
 
-export function connectPrompt(opts: { url: string; token: string; role: AiRole }): string {
+export type AiMode = 'budget' | 'light' | 'heavy';
+
+/** Light mode (the default): big content goes to a background helper while the live DM keeps playing. */
+const LIGHT_TEXT = [
+  'Light mode (look_at_table shows "AI mode"): you play live and never stall the table on big work.',
+  '- A request that takes more than a few tool calls (a new NPC or creature, a map, a scene, a shop, a quest, an item to design) becomes a job: job_create kind=<npc|map|scene|shop|quest|item|other> brief=<everything needed>. Then start a background helper (a background subagent in Claude Code) with the brief below, reply_dm "On it: <short name>" at once, and keep playing.',
+  '- Helper brief: "You build one Verge job with the verge MCP tools. 1) job_take id=<job id> worker=helper-<n>. 2) Build exactly what the brief says with the normal tools, hidden or closed so players do not see it yet. 3) job_done id=<job id> text=<one or two sentences of what you made> refs=[{type, id}] (library id, scene id, shop id, quest id), or job_fail with the reason. Never talk to the players, never act for PCs, never call wait_for_events. Brief: <brief>"',
+  '- A finished job comes back in wait_for_events ("Job j-N ... ready"): tell the DM in one line with reply_dm; the DM looks it over in the queue. Jobs the DM adds by hand (and "ask the AI" requests from the creators) come the same way: hand them off too.',
+  '- If you cannot start background helpers (no subagents in this client), do the job yourself right away: job_take id=<job id> worker=live, build it, job_done; tell the DM "No helper here, doing it myself" so they know the table pauses briefly.',
+];
+
+export function connectPrompt(opts: { url: string; token: string; role: AiRole; mode?: AiMode }): string {
   const role = ROLE_TEXT[opts.role];
   const full = opts.role !== 'npcs';
+  const light = (opts.mode ?? 'light') === 'light' && full;
   return [
     `${role} The table is Verge, a web VTT for D&D 5e; you reach it through the "verge" MCP tools (${opts.url}).`,
     '',
@@ -66,6 +78,7 @@ export function connectPrompt(opts: { url: string; token: string; role: AiRole }
         ]
       : ['4. Conversations: use talk (NPC line + 2-4 short options in different tones), talk_end when done. Keep each NPC\'s voice consistent.']),
     '',
+    ...(light ? [...LIGHT_TEXT, ''] : opts.mode === 'budget' && full ? ['Budget mode: you do everything yourself, one thing after another. Big requests (job_create) you take and finish yourself at once (job_take worker=live, build, job_done).', ''] : []),
     'Style: short. The visuals carry most of it (sprites, numbers, bubbles). say lines are one or two sentences; narrate (1-3 sentences) only for big moments: a scene opening, a reveal, the boss falling. Keep secrets: hidden tokens, NPC secrets and DM notes stay hidden. Report to the user in chat only briefly; the table is the stage.',
     '',
     'Speed matters more than polish: answer every event within seconds. Prefer a fast model with extended thinking off for live play.',

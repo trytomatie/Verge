@@ -1,10 +1,11 @@
 // The DM's Journal panel (button in the top bar): write and reveal quests, read the notes players shared,
 // approve "met this NPC" suggestions, write people and places, and end the session (the AI writes the recap
 // from the log through an aiRequest of kind 'recap'; the DM can edit it or write one).
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { t } from '../../../shared/i18n/index.ts';
 import type { GameState, JournalEntry, Quest } from '../../../shared/types.ts';
 import { send } from '../ui.tsx';
+import { OPEN_REF, type JobRef } from '../dm/Jobs.tsx';
 import { EntryCard, JournalFrame, KIND_OF, QuestList, QuestPage, type Tab } from './parts.tsx';
 
 const NEXT = { open: 'done', done: 'failed', failed: 'open' } as const;
@@ -13,6 +14,12 @@ export function DmJournalButton({ state }: { state: GameState }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('quests');
   const close = useCallback(() => setOpen(false), []);
+  useEffect(() => {
+    // a finished job's Open on a quest (client/src/dm/Jobs.tsx)
+    const go = (e: Event) => (e as CustomEvent<JobRef>).detail.type === 'quest' && (setTab('quests'), setOpen(true));
+    window.addEventListener(OPEN_REF, go);
+    return () => window.removeEventListener(OPEN_REF, go);
+  }, []);
   const sugg = state.journal?.suggest?.length || 0;
   return (
     <>

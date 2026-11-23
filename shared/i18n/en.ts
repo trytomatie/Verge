@@ -5,6 +5,7 @@ import { shopEn } from './shop.en.ts';
 import { itemTexts } from '../items.ts';
 import { creatureEn } from './creature.en.ts';
 import { chatEn } from './chat.en.ts';
+import { jobEn } from './job.en.ts';
 import { heavyEn } from './heavy.en.ts';
 // Class texts (feature names, subclasses, picks) live in each class's file in shared/classes.
 import { classTexts } from '../classes/index.ts';
@@ -22,6 +23,7 @@ export const en: Record<string, string> = {
   ...creatureEn, // Creature Creator
   ...heavyEn, // heavy AI mode
   ...chatEn, // the DM's chat with the AI DM
+  ...jobEn, // background jobs, AI mode
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
   'app.connecting': 'Connecting...',

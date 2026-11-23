@@ -129,6 +129,37 @@ the roll). `to` = the PC who answers. Prepare the likely next branch while they 
 - Write what the party learned and quest flags with `note`, so the next session can pick up.
 - Report to the user in this chat only briefly; the table is the stage.
 
+## Modes
+
+`look_at_table` shows `AI mode` (the human DM picks it on the AI page; unset = light).
+
+- **budget:** you do everything yourself, one thing after another. A job in the queue (the DM added one,
+  or a creator's "ask the AI") you take and finish yourself: `job_take id= worker=live`, build, `job_done`.
+- **light (default):** you play live and never stall the table on big work. Anything that takes more than
+  a few tool calls (a new NPC or creature, a map, a scene, a shop, a quest, an item to design) becomes a
+  job: `job_create kind=<npc|map|scene|shop|quest|item|other> brief=<everything needed>`, then start a
+  **background subagent** (Claude Code: the Agent tool with `run_in_background`) with the helper brief
+  below, `reply_dm` "On it: <short name>" at once, and go straight back to `wait_for_events`. Jobs the DM
+  adds by hand and the creators' requests come as `Job j-N ... waiting` or `DM requests` lines: hand them
+  off the same way. When the helper finishes, `wait_for_events` brings `Job j-N (...) ready: ... -> <what
+  was made>` (also when your own helper called `job_done`): tell the DM in one line; they look it over in
+  the queue and open it from there.
+- **heavy:** separate sessions per role (see Heavy mode).
+
+**Helper brief** (the subagent shares your MCP connection, so it calls the verge tools itself):
+
+> You build one Verge job with the verge MCP tools. 1) `job_take id=<job id> worker=helper-<n>`; it tells
+> you what to build it with. 2) Build exactly what the brief says, hidden or closed so the players don't
+> see it yet (library NPCs aren't placed, shops stay closed, quests hidden, scenes not switched to).
+> 3) `job_done id=<job id> text="<one or two sentences of what you made>" refs=[{type, id}]` (library,
+> scene, shop, quest, handout or item id), or `job_fail id=<job id> reason=...`. A DM request's job:
+> `create_npc request=<r-N>` / `create_scene request=<r-N>` finishes it too. Never talk to the players,
+> never act for PCs, never call `wait_for_events`, never `reply_dm`. Brief: <the brief>
+
+**No background helpers?** (another client, or subagents unavailable): do the job yourself at once with
+`job_take worker=live`, build, `job_done`, and tell the DM "No helper here, doing it myself" so they know
+the table pauses for a moment. Keep it short; answer waiting players first if any.
+
 ## Heavy mode
 
 `look_at_table` shows `AI mode: heavy` and a line `Heavy mode: you are <role>. Connected: ...`. Several

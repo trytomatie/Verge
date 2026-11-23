@@ -297,6 +297,25 @@ other PCs and runs the table).
   memory and adds it as `aiLink` to the DM's view only. UI: the "AI DM" tab next to Log, unread badge,
   `AiLink` status (one dot per role in heavy mode). Tests: `tests/chat.test.ts`,
   `tests/e2e/aichat.spec.ts`. Not built: players whispering to the DM.
+- **AI jobs and modes** (`server/jobs.ts`, `server/job-mcp.ts`, UI `client/src/dm/Jobs.tsx`, texts
+  `shared/i18n/job.*.ts`): `Settings.aiMode` budget / light / heavy, unset = light (`aiModeOf`); the AI page
+  (`ConnectAi.tsx`) has a `Segmented` switch, the light prompt (`connectPrompt({mode})`, `LIGHT_TEXT` in
+  `shared/connect.ts`) and the heavy agent's `HeavyAi` under Heavy. `GameState.jobs` (`Job`: id `j-N`, kind
+  npc/map/scene/shop/quest/item/other, brief, from, status waiting/working/ready/failed/cancelled, worker,
+  claimedAt, result {text, refs [{type library/scene/shop/quest/handout/item, id}]}, error, priority; DM-only
+  in `viewFor`, cleared for a fresh campaign, last 40 finished kept by `trimJobs`, no undo steps). Actions
+  `jobAdd` / `jobClaim` (given id or `nextWaiting`: priority, then age; refuses a taken one) / `jobDone`
+  (refs must exist) / `jobFail` (DM side), `jobCancel` / `jobRetry` (human DM). `requeueStale(state, now, ms)`
+  (heavy mode's timeout). Every change emits a secret `job` GameEvent (players never get it); `wait_for_events`
+  passes ready / failed / cancelled ones even when the same connection caused them (`jobFinished`: a light
+  mode helper shares the live DM's connection). `look_at_table`: `AI mode` and open jobs (those of open DM
+  requests are listed under DM requests). MCP `job_create` (answers with the mode's next step: hand to a
+  background subagent in light, do it yourself in budget), `job_list`, `job_take` (says what to build it
+  with, `JOB_HOW`), `job_done`, `job_fail`. Light mode's hand-off and helper brief: SKILL.md "Modes".
+  Creators' `aiRequest`s get a job (`AiRequest.job`, `jobForRequest`); `requestFinished` (library, scenes,
+  journal) and `jobDone` keep both in step. Client: `JobCards` at the bottom of the DM queue (Open via refs:
+  library/scene cards, else window event `OPEN_REF` to the side panel / journal), New job form, "Make it a
+  job" on DM chat lines. Tests: `tests/jobs.test.ts`, `tests/mcp-jobs.test.ts`, `tests/e2e/jobs.spec.ts`.
 - **Heavy AI mode** (`server/heavy.ts`, `Settings.aiMode 'heavy'`; UI `client/src/dm/HeavyAi.tsx`, texts
   `shared/i18n/heavy.*.ts`, prompts `heavyPrompt`/`heavyConfig`/`heavyCommand` in `shared/connect.ts`): an MCP
   request names its session with `?role=dispatch|live|worker&name=` (or `X-Verge-Role`/`X-Verge-Name`);

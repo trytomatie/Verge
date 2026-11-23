@@ -99,3 +99,16 @@ test('job_fail, the DM\'s new job wakes the AI, budget mode tells it to do the j
   assert.match(await call(live, 'look_at_table'), /AI mode: budget/);
   assert.match(await call(live, 'job_create', { kind: 'quest', brief: 'find the lost cat' }), /Budget mode: do it yourself/);
 });
+
+test('connect prompt: light (the default) hands big work to a helper and falls back to doing it itself', async () => {
+  const { connectPrompt } = await import('../shared/connect.ts');
+  const light = connectPrompt({ url: 'u', token: 't', role: 'full' });
+  assert.match(light, /Light mode/);
+  assert.match(light, /job_create/);
+  assert.match(light, /background subagent/);
+  assert.match(light, /job_take id=<job id> worker=helper/);
+  assert.match(light, /cannot start background helpers.*do the job yourself/);
+  assert.equal(connectPrompt({ url: 'u', token: 't', role: 'full', mode: 'light' }), light);
+  assert.match(connectPrompt({ url: 'u', token: 't', role: 'full', mode: 'budget' }), /Budget mode: you do everything yourself/);
+  assert.doesNotMatch(connectPrompt({ url: 'u', token: 't', role: 'npcs' }), /job_create/);
+});

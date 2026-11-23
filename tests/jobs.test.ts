@@ -140,7 +140,7 @@ test('jobs: the creators\' "ask the AI" requests show as jobs; answering either 
   assert.deepEqual([job.kind, job.brief, job.from, job.status], ['npc', 'a bog lurker', 'dm', 'waiting']);
   // the old way: create_npc request=... marks the job ready with a ref to the new library entry
   const made = table.act(AI, { type: 'libraryAdd', request: r, npc: { sheet: { name: 'Bog Lurker', hp: { cur: 20, max: 20 }, ac: 13 } } });
-  assert.equal(made.ok, true, made.error);
+  assert.equal(made.ok, true, String(made.error));
   assert.equal(job.status, 'ready');
   assert.deepEqual(job.result, { text: 'Made Bog Lurker', refs: [{ type: 'library', id: 'bog-lurker' }] });
   // the job way: job_done on a scene request's job marks the request done
