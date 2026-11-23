@@ -2797,6 +2797,54 @@
    "w": 39,
    "h": 35
   },
+  "icon_item_ioun_stone_insight": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_ioun_stone_intellect": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_ioun_stone_leadership": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_ioun_stone_mastery": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_ioun_stone_protection": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_ioun_stone_regeneration": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_ioun_stone_reserve": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_ioun_stone_strength": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_ioun_stone_sustenance": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_alchemy_jug": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_apparatus_of_kwalish": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_bag_of_beans": {
+   "w": 40,
+   "h": 39
+  },
   "icon_item_dragon_slayer": {
    "w": 39,
    "h": 40
