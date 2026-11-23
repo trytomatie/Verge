@@ -81,6 +81,7 @@ A class module exports any of these as `function` declarations (not `const`: imp
 | `entry(ctx, c, e, a)` | a bar entry is about to be used | change its cost / range for this use (Quickened, Distant) |
 | `cast(x)` | a spell was cast (`x.slot`, `x.killed`) | Arcane Ward, Grim Harvest |
 | `spare(x)` | saves against the caster's own spell | `x.spare(id, unharmed)`: Sculpt Spells |
+| `keepFocus(ctx, c, key)` | damage would ask for a concentration save on spell `key` | return true to keep concentrating without the save: Focused Conjuration |
 
 **Reactions** use the same mechanism as the spells (Shield, Hellish Rebuke): `Character.ask`, shown to
 the player as a "Use it?" prompt and answered with the `react` action. From any hook (e.g. `damaged`,
@@ -347,3 +348,24 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   reaction). Enchantment: [tested] Hypnotic Gaze. Evocation: [tested] Sculpt Spells (allies picked by
   themselves). Illusion: [tested] Improved Minor Illusion. Necromancy: [tested] Grim Harvest. Transmutation:
   [tested] Minor Alchemy (narrated)
+- Levels 4-12 (`tests/classes/wizard-12.test.ts`, incl. 1 -> 12 level-ups per school): [tested] two book spells a
+  level up to 6th-level spells (`spellbook-<L>`), slots / cantrips from the tables. Abjuration: [tested] Projected
+  Ward (6; ally within 30 ft, the ward soaks; online: asked after the hit, a yes heals it back), [tested] Improved
+  Abjuration (10; the Dispel Magic check now runs the class `roll` hooks; Counterspell itself is narrated).
+  Conjuration: [tested] Benign Transposition (6; `at` square, teleport or swap with a Medium ally; back after a
+  conjuration spell), [tested] Focused Conjuration (10; `keepFocus` hook). Divination: [tested] Expert Divination
+  (6; a ritual spends no slot, gives nothing), [tested] The Third Eye (10; pick: darkvision via a sheet line, see
+  invisibility within 10 ft cancels the hidden-target / unseen advantage; ethereal / languages narrated; until a
+  rest). Enchantment: [tested] Instinctive Charm (6; on a hit within 30 ft: WIS save, a failure makes it miss and
+  the attacker rolls again at the closest other creature; immune after a success), [tested] Split Enchantment (10;
+  single-target enchantment save/buff spells take two picks). Evocation: [tested] Potent Cantrip (6), [tested]
+  Empowered Evocation (10; `mod` on single-roll damage spells, not per dart/ray). Illusion: [tested] Malleable
+  Illusions (6; logged for the DM), [tested] Illusory Self (10; a hit misses, short rest). Necromancy: [tested]
+  Undead Thralls (6; Animate Dead always prepared, the bonuses logged for the DM), [tested] Inured to Undeath (10;
+  necrotic halved, the max-HP part is text). Transmutation: [tested] Transmuter's Stone (6; out of a fight, self or
+  an ally next to you; speed / darkvision change the holder's sheet, CON saves and resistances via hooks; changing
+  the benefit with a transmutation spell is text), [tested] Shapechanger (10; the druid's `BEASTS` up to CR 1 via
+  `shapeInto` / `revert`, End Shapechange entry; Polymorph always prepared).
+  Limits: Projected Ward / Illusory Self / Instinctive Charm are decided after the hit (like Parry); a ranged
+  attack's diversion reaches 60 ft; the Shapechanger form has no concentration link; Arcane Recovery stays capped
+  at 5th level (PHB)
