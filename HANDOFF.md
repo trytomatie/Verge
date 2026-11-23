@@ -168,7 +168,9 @@ other PCs and runs the table).
   actions `draw`/`eraseDrawing`/`clearDrawings`/`measure` (event `measure` {a, b}: never from/to, eventFor
   reads those as tokens) in `server/drawings.ts` (cap 300 per scene; players: own only, players layer,
   `settings.noPlayerDraw`); view.ts drops the DM layer. Map: `client/src/map/drawings.ts` (`DrawLayer`: world
-  layer under the tokens, labels in screen space, takes pointer/keys first while MapView `draw` is set or M
+  layer under the tokens, drawn as pixel art by `map/pixeldraw.ts`: one texel per sprite pixel, Bresenham stamps,
+  stepped circles, dithered fills, thresholded pixel-font labels, a canvas re-rendered only on change; the
+  live preview only its box; takes pointer/keys first while MapView `draw` is set or M
   is held). Tools: `client/src/draw/` (`useDrawTool`, `DrawPalette`; DM slots `draw_*` in barLayout, icons
   `icon_draw_*` fall back to labels). Handouts: `GameState.handouts`, `server/handouts.ts` (handoutCreate/
   Show/Remove; pictures uploaded through `/api/maps`, `/c/...` only), players get those shown to them without

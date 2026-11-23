@@ -1,8 +1,9 @@
-// The drawings layer of the map: saved drawings (pen, shapes, 5e templates) under the tokens, their text
-// labels in screen space, the stroke being drawn, and the measure tool (drag with the Measure tool or
+// The drawings layer of the map: saved drawings (pen, shapes, 5e templates, text) under the tokens as pixel
+// art (pixeldraw.ts), the stroke being drawn, and the measure tool (drag with the Measure tool or
 // while holding M; shift on release shows it to everyone for a moment). MapStage hands it pointer and key
 // input first while a drawing tool is active; geometry and rules come from shared/drawings.ts.
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Text } from 'pixi.js';
+import { outlineBounds, PixelLayer, type Raster, texelsPer } from './pixeldraw.ts';
 import { t } from '../../../shared/i18n/index.ts';
 import { dragFeet, hitDrawing, LIMITS, measureFeet, outlineOf, thinPoints } from '../../../shared/drawings.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
@@ -12,7 +13,9 @@ import type { Grid } from './tokens.ts';
 
 const FONT = '"Trebuchet MS", system-ui, sans-serif';
 const SHARED_MS = 3500; // a shared measure stays this long (fading out at the end)
-const MEASURE_COLOR = 0xfde047;
+const MEASURE_COLOR = '#fde047';
+const PIXEL_FONT = "'DotGothic16', monospace"; // the UI's pixel font (index.html loads it)
+const TEXT_PX = 12; // label height in sprite pixels
 type P = { x: number; y: number };
 
 export interface DrawHost {
@@ -27,14 +30,14 @@ export interface DrawHost {
 type Stroke = { tool: DrawTool['tool']; pts: number[]; erased?: Set<string> };
 type Shared = { a: [number, number]; b: [number, number]; ft: number; who: string; t0: number; label: Text };
 
-const hex = (c: string) => parseInt(c.slice(1), 16) || 0xffffff;
 
 export class DrawLayer {
   world = new Container(); // under the tokens
   screen = new Container(); // labels
-  private g = new Graphics(); // saved drawings
-  private live = new Graphics(); // the stroke in progress and measures
-  private texts = new Map<string, Text>();
+  private g = new PixelLayer(); // saved drawings, redrawn only when they change
+  private live = new PixelLayer(); // the stroke in progress, measures, the eraser ring (just their box)
+  private textW = new Map<string, number>(); // text label widths in squares (the eraser's hit box)
+  private lastScene: Scene | undefined;
   private sig = '';
   private cur: Stroke | null = null;
   private mHeld = false;
@@ -46,7 +49,9 @@ export class DrawLayer {
 
   constructor(host: DrawHost) {
     this.host = host;
-    this.world.addChild(this.g, this.live);
+    this.world.addChild(this.g.sprite, this.live.sprite);
+    // labels need the pixel font: draw again once it has loaded
+    if (!document.fonts.check(`16px ${PIXEL_FONT}`)) void document.fonts.load(`16px ${PIXEL_FONT}`).then(() => ((this.sig = ''), this.sync(this.lastScene)));
     this.label = new Text({ text: '', style: { fontFamily: FONT, fontWeight: '800', fontSize: 14, fill: 0xfff3b0, stroke: { color: 0x000000, width: 4, join: 'round' } } });
     this.label.visible = false;
     this.screen.addChild(this.label);
@@ -70,51 +75,32 @@ export class DrawLayer {
 
   /** State changed: redraw when the drawings (or the grid) did. */
   sync(sc: Scene | undefined) {
+    this.lastScene = sc;
     const list = sc?.drawings || [];
     const sig = JSON.stringify([sc?.id, sc?.grid, list]);
     if (sig === this.sig) return;
     this.sig = sig;
-    this.g.clear();
-    const seen = new Set<string>();
-    for (const d of list) {
-      if (d.kind === 'text') {
-        seen.add(d.id);
-        let txt = this.texts.get(d.id);
-        if (!txt) {
-          txt = new Text({ text: '', style: { fontFamily: FONT, fontWeight: '800', fontSize: 15, fill: 0xffffff, stroke: { color: 0x000000, width: 4, join: 'round' } } });
-          txt.anchor.set(0, 0.5);
-          this.texts.set(d.id, txt);
-          this.screen.addChild(txt);
+    const g = this.host.grid(), d = texelsPer(g);
+    this.textW.clear();
+    // the whole grid (drawings may reach a square past its edge)
+    const box = list.length ? { x: -d, y: -d, w: (g.cols + 2) * d, h: (g.rows + 2) * d } : null;
+    this.g.draw(g, d, box, r => {
+      for (const x of list) {
+        if (x.kind !== 'text') this.paint(r, x, x.layer === 'dm' ? 0.6 : 1);
+        else {
+          r.color(x.color, x.layer === 'dm' ? 0.7 : 1);
+          const w = r.text(x.text || '', x.pts[0] * d, x.pts[1] * d, x.color, Math.max(8, Math.round((TEXT_PX * d) / 40)), PIXEL_FONT);
+          this.textW.set(x.id, w / d);
         }
-        txt.text = d.text || '';
-        txt.style.fill = hex(d.color);
-        txt.alpha = d.layer === 'dm' ? 0.7 : 1;
-        (txt as Text & { pos?: [number, number] }).pos = [d.pts[0], d.pts[1]];
-      } else this.paint(this.g, d, d.layer === 'dm' ? 0.6 : 1);
-    }
-    for (const [id, txt] of this.texts) if (!seen.has(id)) txt.destroy(), this.texts.delete(id);
+      }
+    });
   }
 
-  /** One drawing into `gr` (world px). Widths are sprite pixels (a square is 40), so lines stay crisp at
-   *  the pixel-perfect zoom steps. */
-  private paint(gr: Graphics, d: Pick<Drawing, 'kind' | 'pts' | 'shape' | 'sizeFt' | 'color' | 'width'>, alpha = 1) {
-    const g = this.host.grid(), o = outlineOf(d, g.feet || 5), col = hex(d.color);
-    const stroke = { width: Math.max(1, (d.width * g.size) / 40), color: col, alpha, join: 'round' as const, cap: 'round' as const };
-    const fill = d.kind === 'template' ? { color: col, alpha: 0.2 * alpha } : null;
-    const xy = (p: number[]) => p.map((v, i) => (i % 2 ? this.wy(v) : this.wx(v)));
-    if ('text' in o) return;
-    if ('circle' in o) gr.circle(this.wx(o.circle[0]), this.wy(o.circle[1]), o.circle[2] * g.size);
-    else if ('ellipse' in o) gr.ellipse(this.wx(o.ellipse[0]), this.wy(o.ellipse[1]), Math.max(0.5, o.ellipse[2] * g.size), Math.max(0.5, o.ellipse[3] * g.size));
-    else if ('poly' in o) gr.poly(xy(o.poly), true);
-    else {
-      const p = xy(o.path);
-      if (p.length === 2) return void gr.circle(p[0], p[1], stroke.width / 2).fill({ color: col, alpha });
-      gr.moveTo(p[0], p[1]);
-      for (let i = 2; i + 1 < p.length; i += 2) gr.lineTo(p[i], p[i + 1]);
-      return void gr.stroke(stroke);
-    }
-    if (fill) gr.fill(fill);
-    gr.stroke(stroke);
+  /** One drawing on the pixel grid: widths are whole sprite pixels, template areas a dither. */
+  private paint(r: Raster, x: Pick<Drawing, 'kind' | 'pts' | 'shape' | 'sizeFt' | 'color' | 'width'>, alpha = 1) {
+    const g = this.host.grid();
+    r.color(x.color, alpha);
+    r.outline(outlineOf(x, g.feet || 5), Math.max(1, Math.round((x.width * r.d) / 40)), x.kind === 'template');
   }
 
   /* --------------------------------------------------------------------- input */
@@ -219,8 +205,7 @@ export class DrawLayer {
       const d = sc.drawings[i];
       if (c.erased.has(d.id) || (!dm && d.owner !== props.me.id)) continue;
       const tol = 6 / px + (d.width * g.size) / 40 / g.size / 2;
-      const txt = this.texts.get(d.id);
-      if (hitDrawing(d, p.x, p.y, tol, g.feet || 5, txt ? txt.width / px : 2)) {
+      if (hitDrawing(d, p.x, p.y, tol, g.feet || 5, this.textW.get(d.id) ?? 2)) {
         c.erased.add(d.id);
         void props.send({ type: 'eraseDrawing', id: d.id });
         return;
@@ -236,37 +221,52 @@ export class DrawLayer {
 
   /* ---------------------------------------------------------------- live layer */
 
+  /** The live layer: shared measures, then the stroke being drawn (or the eraser ring), rasterized into a
+   *  canvas just big enough for them. */
   private drawLive() {
-    const gr = this.live, g = this.host.grid(), tool = this.tool, c = this.cur;
-    gr.clear();
+    const g = this.host.grid(), tool = this.tool, c = this.cur, d = texelsPer(g), feet = g.feet || 5;
     this.label.visible = false;
-    for (const m of this.shared) this.paintMeasure(gr, m.a, m.b);
-    if (!tool) return;
-    const props = this.host.props();
-    const style = { color: tool.color || '#f1e7cf', width: tool.width || 2, alpha: props.me.role === 'dm' && tool.layer === 'dm' ? 0.6 : 0.9 };
-    if (c?.tool === 'measure') {
-      const [a, b] = this.measureEnds(c.pts);
-      this.paintMeasure(gr, a, b);
-      this.labelAt(t('draw.ft', { ft: measureFeet(a[0], a[1], b[0], b[1], g.feet || 5) }) + (this.shift ? ` · ${t('draw.shareHint')}` : ''), b);
-    } else if (c?.tool === 'pen') this.paint(gr, { kind: 'pen', pts: c.pts, ...style }, style.alpha);
-    else if (c && (c.tool === 'line' || c.tool === 'rect' || c.tool === 'circle')) this.paint(gr, { kind: c.tool, pts: c.pts, ...style }, style.alpha);
-    else if (c?.tool === 'template' || (tool.tool === 'template' && this.ptr && tool.sizeFt)) {
-      // a fixed size shows under the pointer before the click; auto follows the drag
-      const pts = c ? c.pts : [Math.round(this.ptr!.x), Math.round(this.ptr!.y), this.ptr!.x + 1, this.ptr!.y];
-      const sizeFt = tool.sizeFt || dragFeet(pts[2] - pts[0], pts[3] - pts[1], g.feet || 5);
-      this.paint(gr, { kind: 'template', pts, shape: tool.shape || 'sphere', sizeFt, ...style }, style.alpha);
-      this.labelAt(`${t(`draw.shape.${tool.shape || 'sphere'}`)} ${t('draw.ft', { ft: sizeFt })}`, [pts[2], pts[3]]);
-    } else if (tool.tool === 'erase' && this.ptr) {
-      const r = 6 / (this.host.zoom() * g.size);
-      gr.circle(this.wx(this.ptr.x), this.wy(this.ptr.y), r * g.size).stroke({ width: Math.max(1, g.size / 40), color: 0xffffff, alpha: 0.8 });
+    const jobs: { box: [number, number, number, number]; pad: number; run: (r: Raster) => void }[] = [];
+    const measure = (a: [number, number], b: [number, number]) =>
+      jobs.push({ box: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], pad: 6, run: r => this.paintMeasure(r, a, b) });
+    for (const m of this.shared) measure(m.a, m.b);
+    if (tool) {
+      const props = this.host.props();
+      const style = { color: tool.color || '#f1e7cf', width: tool.width || 2 }, alpha = props.me.role === 'dm' && tool.layer === 'dm' ? 0.6 : 0.9;
+      const shape = (x: Pick<Drawing, 'kind' | 'pts' | 'shape' | 'sizeFt'>) =>
+        jobs.push({ box: outlineBounds(outlineOf(x, feet)), pad: style.width + 2, run: r => this.paint(r, { ...x, ...style }, alpha) });
+      if (c?.tool === 'measure') {
+        const [a, b] = this.measureEnds(c.pts);
+        measure(a, b);
+        this.labelAt(t('draw.ft', { ft: measureFeet(a[0], a[1], b[0], b[1], feet) }) + (this.shift ? ` · ${t('draw.shareHint')}` : ''), b);
+      } else if (c?.tool === 'pen') shape({ kind: 'pen', pts: c.pts });
+      else if (c && (c.tool === 'line' || c.tool === 'rect' || c.tool === 'circle')) shape({ kind: c.tool, pts: c.pts });
+      else if (c?.tool === 'template' || (tool.tool === 'template' && this.ptr && tool.sizeFt)) {
+        // a fixed size shows under the pointer before the click; auto follows the drag
+        const pts = c ? c.pts : [Math.round(this.ptr!.x), Math.round(this.ptr!.y), this.ptr!.x + 1, this.ptr!.y];
+        const sizeFt = tool.sizeFt || dragFeet(pts[2] - pts[0], pts[3] - pts[1], feet);
+        shape({ kind: 'template', pts, shape: tool.shape || 'sphere', sizeFt });
+        this.labelAt(`${t(`draw.shape.${tool.shape || 'sphere'}`)} ${t('draw.ft', { ft: sizeFt })}`, [pts[2], pts[3]]);
+      } else if (tool.tool === 'erase' && this.ptr) {
+        const p = this.ptr, rad = Math.max(3 / d, 6 / (this.host.zoom() * g.size));
+        jobs.push({ box: [p.x - rad, p.y - rad, p.x + rad, p.y + rad], pad: 2, run: r => (r.color('#ffffff', 0.85), r.outline({ circle: [p.x, p.y, rad] }, 1, false)) });
+      }
     }
+    if (!jobs.length) return this.live.draw(g, d, null, () => {});
+    const x0 = Math.min(...jobs.map(j => j.box[0] * d - j.pad)), y0 = Math.min(...jobs.map(j => j.box[1] * d - j.pad));
+    const x1 = Math.max(...jobs.map(j => j.box[2] * d + j.pad)), y1 = Math.max(...jobs.map(j => j.box[3] * d + j.pad));
+    this.live.draw(g, d, { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1 - x0) + 2, h: Math.ceil(y1 - y0) + 2 }, r => jobs.forEach(j => j.run(r)));
   }
 
-  private paintMeasure(gr: Graphics, a: [number, number], b: [number, number]) {
-    const g = this.host.grid(), w = Math.max(1, (2 * g.size) / 40);
-    gr.moveTo(this.wx(a[0]), this.wy(a[1])).lineTo(this.wx(b[0]), this.wy(b[1])).stroke({ width: w * 2.5, color: 0x000000, alpha: 0.55, cap: 'round' });
-    gr.moveTo(this.wx(a[0]), this.wy(a[1])).lineTo(this.wx(b[0]), this.wy(b[1])).stroke({ width: w, color: MEASURE_COLOR, cap: 'round' });
-    for (const p of [a, b]) gr.circle(this.wx(p[0]), this.wy(p[1]), w * 2).fill({ color: MEASURE_COLOR });
+  /** A measure: a 1-texel gold line with a dark 3-texel edge and square end dots. */
+  private paintMeasure(r: Raster, a: [number, number], b: [number, number]) {
+    const d = r.d, w = Math.max(1, Math.round((2 * d) / 40));
+    r.color('#000000', 0.6);
+    r.line(a[0] * d, a[1] * d, b[0] * d, b[1] * d, w + 2);
+    for (const p of [a, b]) r.px(p[0] * d, p[1] * d, w * 3 + 2);
+    r.color(MEASURE_COLOR);
+    r.line(a[0] * d, a[1] * d, b[0] * d, b[1] * d, w);
+    for (const p of [a, b]) r.px(p[0] * d, p[1] * d, w * 3);
   }
 
   private labelAt(text: string, at: number[]) {
@@ -291,7 +291,6 @@ export class DrawLayer {
       const s = this.host.toScreen(this.wx(pos[0]), this.wy(pos[1]));
       txt.position.set(Math.round(s.x), Math.round(s.y));
     };
-    for (const txt of this.texts.values()) place(txt, (txt as Text & { pos?: number[] }).pos);
     if (this.label.visible) {
       place(this.label, (this.label as Text & { pos?: number[] }).pos);
       this.label.position.x += 12;
@@ -306,14 +305,15 @@ export class DrawLayer {
         m.label.position.x += 10;
         m.label.alpha = Math.min(1, (SHARED_MS - (now - m.t0)) / 600);
       }
-      this.live.alpha = keep.length && !this.cur ? Math.min(1, Math.max(...keep.map(m => (SHARED_MS - (now - m.t0)) / 600))) : 1;
+      this.live.sprite.alpha = keep.length && !this.cur ? Math.min(1, Math.max(...keep.map(m => (SHARED_MS - (now - m.t0)) / 600))) : 1;
       if (changed) this.drawLive();
-    } else this.live.alpha = 1;
+    } else this.live.sprite.alpha = 1;
     if (this.active) this.host.canvas().style.cursor = this.tool?.tool === 'erase' ? 'cell' : this.tool?.tool === 'text' ? 'text' : 'crosshair';
   }
 
   destroy() {
     for (const m of this.shared) m.label.destroy();
-    this.texts.clear();
+    this.g.destroy();
+    this.live.destroy();
   }
 }
