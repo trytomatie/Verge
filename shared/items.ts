@@ -3,7 +3,10 @@
 // found loosely in it ("Rusty longsword" -> longsword, "+1 Shield" -> shield with a +1). Prices are in gp
 // (0.1 = 1 sp, 0.01 = 1 cp); Sheet.gold is gp the same way. Names: `item.<key>` in en/de (itemTexts).
 
-export type ItemType = 'weapon' | 'armor' | 'shield' | 'gear' | 'tool' | 'potion' | 'scroll' | 'ammo' | 'food' | 'wear';
+import { MAGIC_ROWS, type Fx, type ItemSpell, type MagicOpts, type MagicType, type PotionFx, type Rarity } from './magic/data.ts';
+
+export type { Rarity } from './magic/data.ts';
+export type ItemType = 'weapon' | 'armor' | 'shield' | 'gear' | 'tool' | 'potion' | 'scroll' | 'ammo' | 'food' | 'wear' | 'ring' | 'rod' | 'staff' | 'wand' | 'wondrous';
 /** Where an item can be worn or held (shared/equip.ts). */
 export type Slot = 'head' | 'cloak' | 'body' | 'hands' | 'feet' | 'amulet' | 'ring1' | 'ring2' | 'main' | 'off' | 'ranged';
 export const SLOTS: Slot[] = ['head', 'amulet', 'cloak', 'body', 'hands', 'feet', 'ring1', 'ring2', 'main', 'off', 'ranged'];
@@ -26,8 +29,24 @@ export interface ItemDef {
   wear?: Slot; // wearables: head, cloak, hands, feet, amulet, ring
   acBonus?: number; // ring/cloak of protection
   heal?: string; // potions: hit points regained when drunk
-  ico: string; // icon name: client tries icon_<ico>, icon_item_<ico>, then the borrowed icons
+  ico: string; // icon name: client tries icon_item_<ico>, icon_<ico>, then `ico2`, then the borrowed icons
+  ico2?: string; // a drawn icon to show until `ico` is drawn (magic items: the base item's or the type's)
   also?: string[]; // more names to find it by (English, lower case)
+  // magic items (shared/magic/data.ts; rules in shared/magic.ts and server/rules/magic.ts)
+  rarity?: Rarity;
+  mtype?: MagicType; // the DMG category (a staff is a 'weapon' to equip, 'staff' to show)
+  attune?: boolean | string; // needs attunement; a string limits who: 'caster', 'cls:bard,cleric', 'align:good', 'race:dwarf'
+  plus?: number; // +N built in (findItem reports it as `magic`)
+  fx?: Fx;
+  rider?: string;
+  vs?: MagicOpts['vs'];
+  crit?: MagicOpts['crit'];
+  charges?: MagicOpts['charges'];
+  spells?: ItemSpell[];
+  potion?: PotionFx;
+  use?: MagicOpts['use'];
+  book?: MagicOpts['book'];
+  scroll?: number;
 }
 
 const D: ItemDef[] = [];
@@ -165,9 +184,9 @@ g('lute', 'Lute', 'Laute', 'tool', 35, 2, 'lute');
 g('flute', 'Flute', 'Flöte', 'tool', 2, 1, 'generic_item');
 g('drum', 'Drum', 'Trommel', 'tool', 6, 3, 'generic_item');
 // potions, scrolls, alchemy (thrown flasks are handled by shared/hotbar.ts throwablesOf)
-g('potion-healing', 'Potion of healing', 'Heiltrank', 'potion', 50, 0.5, 'potion_healing', { heal: '2d4+2', also: ['healing potion'] });
-g('potion-greater-healing', 'Potion of greater healing', 'Großer Heiltrank', 'potion', 150, 0.5, 'potion_healing', { heal: '4d4+4', also: ['greater healing'] });
-g('potion-superior-healing', 'Potion of superior healing', 'Überlegener Heiltrank', 'potion', 450, 0.5, 'potion_healing', { heal: '8d4+8', also: ['superior healing'] });
+g('potion-healing', 'Potion of healing', 'Heiltrank', 'potion', 50, 0.5, 'potion_healing', { heal: '2d4+2', also: ['healing potion'], rarity: 'common', mtype: 'potion' });
+g('potion-greater-healing', 'Potion of greater healing', 'Großer Heiltrank', 'potion', 150, 0.5, 'potion_healing', { heal: '4d4+4', also: ['greater healing'], rarity: 'uncommon', mtype: 'potion' });
+g('potion-superior-healing', 'Potion of superior healing', 'Überlegener Heiltrank', 'potion', 450, 0.5, 'potion_healing', { heal: '8d4+8', also: ['superior healing'], rarity: 'rare', mtype: 'potion' });
 g('antitoxin', 'Antitoxin', 'Gegengift', 'potion', 50, 0, 'poison_vial');
 g('acid', 'Acid (vial)', 'Säure (Phiole)', 'potion', 25, 1, 'poison_vial', { also: ['acid'] });
 g('alchemists-fire', "Alchemist's fire", 'Alchemistenfeuer', 'potion', 50, 1, 'poison_vial', { also: ['alchemist fire'] });
@@ -187,10 +206,39 @@ g('gloves', 'Gloves', 'Handschuhe', 'wear', 0.5, 0.5, 'gloves', { wear: 'hands',
 g('boots', 'Boots', 'Stiefel', 'wear', 1, 2, 'boots', { wear: 'feet' });
 g('amulet', 'Amulet', 'Amulett', 'wear', 5, 0, 'amulet', { wear: 'amulet', also: ['necklace', 'pendant'] });
 g('ring', 'Ring', 'Ring', 'wear', 5, 0, 'ring', { wear: 'ring1' });
-g('ring-protection', 'Ring of protection', 'Ring des Schutzes', 'wear', 3500, 0, 'ring', { wear: 'ring1', acBonus: 1 });
-g('cloak-protection', 'Cloak of protection', 'Umhang des Schutzes', 'wear', 3500, 1, 'cloak', { wear: 'cloak', acBonus: 1 });
 g('gem', 'Gemstone', 'Edelstein', 'gear', 50, 0, 'gem', { also: ['gem', 'ruby', 'emerald', 'sapphire', 'diamond'] });
 g('key', 'Key', 'Schlüssel', 'gear', 0, 0, 'key');
+
+/* -------------------------------------------------------------------- magic items */
+
+/** Prices by rarity (DMG ranges, a round middle); consumables (potions, scrolls, ammunition) cost half. */
+export const RARITY_COST: Record<Rarity, number> = { common: 100, uncommon: 400, rare: 4000, 'very rare': 40000, legendary: 200000, artifact: 0 };
+// the icon to show until an item's own one is drawn, by type
+const TYPE_ICO: Record<string, string> = { ring: 'ring', rod: 'magic_staff', staff: 'quarterstaff', wand: 'magic_staff', potion: 'potion_healing', scroll: 'scroll', ammo: 'arrows' };
+const WEAR_ICO: Record<string, string> = { head: 'helmet', cloak: 'cloak', hands: 'gloves', feet: 'boots', amulet: 'amulet', ring1: 'ring' };
+const BASES = Object.fromEntries(D.map(d => [d.key, d]));
+for (const [key, name, de, rarity, mtype, attune, o = {}] of MAGIC_ROWS) {
+  const base = o.base ? BASES[o.base] : undefined;
+  const consumable = mtype === 'potion' || mtype === 'scroll' || mtype === 'ammo';
+  const type: ItemType = base ? base.type : mtype === 'wondrous' ? (o.wear ? 'wear' : 'gear') : mtype === 'ring' ? 'ring' : mtype;
+  const { base: _b, cost, wt, also, ...rest } = o;
+  const old = D.findIndex(d => d.key === key); // a PHB-era entry with the same key is replaced
+  if (old >= 0) D.splice(old, 1);
+  add({
+    ...(base ? { cat: base.cat, dmg: base.dmg, props: base.props, armor: base.armor, ac: base.ac, dexCap: base.dexCap, str: base.str, stealth: base.stealth } : {}),
+    ...rest, key, name, de, type, rarity, mtype, ...(attune ? { attune } : {}),
+    cost: cost ?? (consumable ? RARITY_COST[rarity] / 2 : RARITY_COST[rarity]),
+    wt: wt ?? base?.wt ?? (mtype === 'potion' ? 0.5 : mtype === 'staff' ? 4 : mtype === 'wondrous' ? 1 : 0),
+    ico: key.replace(/-/g, '_'), ico2: base?.ico || TYPE_ICO[mtype] || (o.wear && WEAR_ICO[o.wear]) || 'gem',
+    ...(also ? { also } : {}),
+  });
+}
+// Mithral: no STR need, no Stealth disadvantage; Elven chain: no Stealth disadvantage either
+for (const k of ['mithral-armor', 'elven-chain']) {
+  const d = D.find(x => x.key === k)!;
+  delete d.str;
+  delete d.stealth;
+}
 
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(D.map(d => [d.key, d]));
 export const ITEM_LIST: readonly ItemDef[] = D;
@@ -222,13 +270,21 @@ const KEYS = D.flatMap(d => [d.name, d.de, ...(d.also || [])].map(k => ({ d, k: 
 /** The catalog item in a name ("Rusty longsword" -> longsword), and its magic bonus ("+1 Shield" -> 1).
  *  The match that starts first wins, then the longer one. */
 export function findItem(text: string): { def: ItemDef; magic: number } | undefined {
-  let s = parseLine(text).name.toLowerCase().replace(/"/g, '');
+  let s = parseLine(text).name.toLowerCase().replace(/"/g, '').trim();
+  const whole = ITEMS[s] || KEYS.find(x => x.k === s)?.d; // "Arrow +1", "Rod of the pact keeper +2": a catalog name
+  if (whole) return { def: whole, magic: whole.plus || 0 };
   const mm = /(^|\s)\+(\d)\b/.exec(s);
-  const magic = mm ? +mm[2] : 0;
+  let magic = mm ? +mm[2] : 0;
   if (mm) s = s.replace(mm[0], ' ').trim();
-  if (ITEMS[s]) return { def: ITEMS[s], magic };
+  const f = findLoose(s);
+  if (f && !mm) magic = f.plus || 0;
+  return f && { def: f, magic };
+}
+
+function findLoose(s: string): ItemDef | undefined {
+  if (ITEMS[s]) return ITEMS[s];
   const exact = KEYS.find(x => x.k === s);
-  if (exact) return { def: exact.d, magic };
+  if (exact) return exact.d;
   let best: { d: ItemDef; at: number; len: number } | undefined;
   for (const x of KEYS) {
     const m = x.re.exec(s);
@@ -236,7 +292,7 @@ export function findItem(text: string): { def: ItemDef; magic: number } | undefi
     const at = m.index + m[1].length;
     if (!best || at < best.at || (at === best.at && x.k.length > best.len)) best = { d: x.d, at, len: x.k.length };
   }
-  return best && { def: best.d, magic };
+  return best?.d;
 }
 export const defOf = (text: string) => findItem(text)?.def;
 
@@ -294,8 +350,9 @@ export function coinText(gp: number) {
   const parts = [c.gp && `${c.gp} gp`, c.sp && `${c.sp} sp`, c.cp && `${c.cp} cp`].filter(Boolean);
   return parts.length ? parts.join(' ') : '0 gp';
 }
-/** Value of an item line's single piece, gp (magic +1 adds 500 gp per plus as a rough guide). */
+/** Value of an item line's single piece, gp (a mundane item's +1 adds 500 gp per plus as a rough guide;
+ *  magic items cost what their rarity says). */
 export const valueOf = (text: string) => {
   const f = findItem(text);
-  return f ? cp(f.def.cost + f.magic * 500) : 0;
+  return f ? cp(f.def.cost + (f.def.rarity ? 0 : f.magic * 500)) : 0;
 };
