@@ -14,7 +14,7 @@ import { animOf, type SpriteInfo } from '../map/anim.ts';
 import { CharCard, mod, send, sign } from '../ui.tsx';
 import { SpellBlock, SpellcastingGroup } from './CreatureSpells.tsx';
 
-type AtkRow = { name: string; ab: '' | Ability; bonus: number; dice: string; type: string; range: string };
+type AtkRow = { name: string; ab: '' | Ability; bonus: number; dice: string; type: string; plus?: string; range: string }; // plus: riders, "1d6 necrotic"
 type Trait = { name: string; text: string };
 interface Form { tpl: NpcTemplate; atks: AtkRow[]; traits: Trait[]; multi: string; barks: Record<string, string> }
 type Mode = { edit?: Id; start: NpcTemplate } | null;
@@ -25,10 +25,11 @@ function toForm(src: NpcTemplate): Form {
   const tpl = structuredClone(src);
   const p = profByCr(tpl.cr);
   const atks = tpl.sheet.attacks.map(a => {
-    const m = /^(.*?)(?:\s+([a-z]+))?$/i.exec(a.damage.trim())!;
+    const [main, ...plus] = a.damage.trim().split(/\s+plus\s+/i);
+    const m = /^(.*?)(?:\s+([a-z]+))?$/i.exec(main)!;
     // an attack whose bonus matches STR or DEX + proficiency keeps following them
     const ab = (['str', 'dex'] as const).find(x => mod(tpl.sheet.abilities[x]) + p === a.bonus) || '';
-    return { name: a.name, ab, bonus: a.bonus, dice: m[1], type: (m[2] || '').toLowerCase(), range: a.range || '' } as AtkRow;
+    return { name: a.name, ab, bonus: a.bonus, dice: m[1], type: (m[2] || '').toLowerCase(), plus: plus.join(' plus '), range: a.range || '' } as AtkRow;
   });
   const feats = tpl.sheet.features.map(splitFeat);
   const multi = feats.find(f => /^multiattack$/i.test(f.name))?.text || '';
@@ -40,7 +41,7 @@ function fromForm(f: Form): NpcTemplate {
   const tpl = structuredClone(f.tpl);
   const sh = tpl.sheet, p = prof(f);
   sh.attacks = f.atks.filter(a => a.name.trim()).map(a => ({
-    name: a.name.trim(), bonus: a.ab ? mod(sh.abilities[a.ab]) + p : a.bonus, damage: `${a.dice.trim() || '1'}${a.type ? ' ' + a.type : ''}`, ...(a.range.trim() ? { range: a.range.trim() } : {}),
+    name: a.name.trim(), bonus: a.ab ? mod(sh.abilities[a.ab]) + p : a.bonus, damage: `${a.dice.trim() || '1'}${a.type ? ' ' + a.type : ''}${a.plus?.trim() ? ' plus ' + a.plus.trim().replace(/^plus\s+/i, '') : ''}`, ...(a.range.trim() ? { range: a.range.trim() } : {}),
   }));
   sh.features = [...(f.multi.trim() ? [joinFeat('Multiattack', f.multi)] : []), ...f.traits.filter(x => x.name.trim() || x.text.trim()).map(x => joinFeat(x.name, x.text))];
   sh.saves = Object.fromEntries(sh.saveProf.map(a => [a, mod(sh.abilities[a]) + p]));
@@ -127,10 +128,11 @@ function CreatureEditor({ state, mode, onClose }: { state: GameState; mode: NonN
   };
   const atk = (i: number, patch: Partial<AtkRow>) => setF(x => ({ ...x, atks: x.atks.map((a, j) => (j === i ? { ...a, ...patch } : a)) }));
   const trait = (i: number, patch: Partial<Trait>) => setF(x => ({ ...x, traits: x.traits.map((a, j) => (j === i ? { ...a, ...patch } : a)) }));
-  const hasTac = (kw: string) => (tpl.tactics || '').toLowerCase().includes(kw);
+  const tacRe = (kw: string) => new RegExp(`(?<!\\w)${kw}(?!\\w)`, 'i'); // "caster" is not "casters first"
+  const hasTac = (kw: string) => tacRe(kw).test(tpl.tactics || '');
   const toggleTac = (kw: string) => {
     const parts = (tpl.tactics || '').split(/[;,]/).map(x => x.trim()).filter(Boolean);
-    set({ tactics: (hasTac(kw) ? parts.filter(x => !x.toLowerCase().includes(kw)) : [...parts, kw]).join(', ') });
+    set({ tactics: (hasTac(kw) ? parts.filter(x => !tacRe(kw).test(x)) : [...parts, kw]).join(', ') });
   };
   const num = (v: string, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
 
@@ -233,6 +235,7 @@ function CreatureEditor({ state, mode, onClose }: { state: GameState; mode: NonN
               <option value="">-</option>
               {DAMAGE_TYPES.map(d => <option key={d} value={d}>{d}</option>)}
             </select>
+            <input className="field" style={{ width: 110 }} placeholder={t('ce.plusPh')} title={t('ce.plusTip')} value={a.plus || ''} onChange={e => atk(i, { plus: e.target.value })} aria-label={t('ce.plusTip')} />
             <input className="field" style={{ width: 110 }} placeholder={t('ce.rangePh')} value={a.range} onChange={e => atk(i, { range: e.target.value })} aria-label={t('ce.range')} />
             <button className="icon-btn" onClick={() => setF(x => ({ ...x, atks: x.atks.filter((_, j) => j !== i) }))} aria-label={t('ce.remove')}>✕</button>
           </div>

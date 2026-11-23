@@ -178,8 +178,16 @@ other PCs and runs the table).
   makes hotbar entries `innate` (no slot, `uses` per day from `resources["day:<key>"]`, cleared by a long rest) and
   `castSpell` spends them. `readCasting`/`matchSpell` import "Spellcasting."/"Innate Spellcasting." traits (unknown
   spells stay as a "Not in Verge" note). Editor section: `client/src/dm/CreatureSpells.tsx` (+ `creature-spells.css`).
-  Monster AI: `server/rules/monster-spells.ts` `pickSpell` rates castable bar spells against the weapon (tactics
-  "spells first"/"caster", "heal allies"/"support"). Tests: `tests/creature-spells.test.ts`.
+  Monster AI (`server/rules/monster.ts` `monsterTurn`): rates every square it can walk to by the best of its attack
+  (the whole Multiattack, `multiattackOf` reads the trait's count and named attacks) and `pickSpell`
+  (`monster-spells.ts`: every castable bar spell at every free slot level from that square; damage capped by the
+  target's HP, control weighted by `threatOf` and skipped on foes already held/out or immune, slot cost level²,
+  daily uses cost their level); ranged creatures (bow first, "keep distance", casters without Multiattack) avoid
+  standing next to enemies, melee ones close in; nothing in reach -> Dash, ranged ones only until their longest
+  range reaches. Tactics keywords also "aggressive", "caster", "skirmisher", "boss" (`parseTactics`, editor chips
+  `TACTICS`). Damage riders: `Attack.damage` keeps "... plus 1d6 necrotic" (`attackOf`, editor "plus" field),
+  `ridersOf`/`avgHit` (shared/spells.ts); `weaponAttack` rolls each rider on a hit with its own type (crit doubles).
+  Tests: `tests/creature-spells.test.ts`, `tests/monster-ai.test.ts`.
   MCP `create_npc` (statblock and/or fields, request) and `ai_request_done`.
 - **DM -> AI requests** (shared, `server/library.ts`): action `aiRequest {kind, text}` (human DM only) adds
   `state.requests[]` (`AiRequest`: id `r-N`, kind, text, status open/done/failed, result, reason; DM-only in
@@ -274,8 +282,9 @@ other PCs and runs the table).
 | DM screen, player screen | e2e: join, claim, WASD, sheet, NPC card, start fight; screenshots checked |
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |
 
-Known gaps: monsters have no multiattack; monster AI casts only damage/heal/control spells from where it stands
-(no buffs, summons, upcasting or walking into spell range); a carried torch is always lit (no light toggle) and the
+Known gaps: monster AI casts only damage/heal/control spells (no buffs, summons, teleports), a Multiattack never
+swaps an attack for a spell and doesn't pause for a player's Shield prompt, a held hit's riders count as its main
+type; a carried torch is always lit (no light toggle) and the
 light/vision icons aren't drawn yet (text labels); spell shortcuts (ongoing damage at turn start of Moonbeam/Cloud of
 Daggers, Entangle/Web escape as an end-of-turn save, Chromatic Orb always fire, prepared/known limits) are
 marked `shortcut:` or noted in the data;

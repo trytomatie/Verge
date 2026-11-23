@@ -15,8 +15,8 @@ export function libraryTools({ run, st }: { run: Run; st: () => GameState }): To
       name: 'create_npc',
       description:
         'Add a creature to the NPC library (then place_token it). Give a 5e stat block as text (or library JSON) in statblock, and/or fields; fields win over the stat block. ' +
-        'attacks: [{name, bonus, damage: "1d6+2 slashing", range?: "80/320 ft" | "reach 10 ft"}]; features: ["Name. text", ...] for traits and "Multiattack. ..."; ' +
-        'tactics: monster_turn keywords (casters first, weakest, keep distance, hold, finish the downed, flee at half / below 30%); barks: {taunt|hurt|death: [lines]}. ' +
+        'attacks: [{name, bonus, damage: "1d6+2 slashing" (riders: "1d8+3 slashing plus 1d6 necrotic"), range?: "80/320 ft" | "reach 10 ft"}]; features: ["Name. text", ...] for traits and "Multiattack. The X makes two attacks: one with its bite and one with its claws." (monster_turn uses it); ' +
+        'tactics: monster_turn keywords (aggressive, caster, skirmisher, boss, casters first, weakest, keep distance, hold, finish the downed, flee at half / below 30%, spells first, heal allies); barks: {taunt|hurt|death: [lines]}. ' +
         'Pass request=<id> when answering a DM request (look_at_table lists them).',
       shape: {
         statblock: z.string().optional().describe('A 5e stat block as text, or JSON in the library format'),

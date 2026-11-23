@@ -1,14 +1,20 @@
 // monsterTurn: the engine plays an NPC's turn at once from the fight's tactics (free text the AI sets once
-// with `tactics`). Keywords: "casters first", "weakest", "flee at half" / "flee below 5" / "flee below 30%",
-// "keep distance" (ranged), "hold" (no moving), "finish the downed". Default: approach the nearest enemy
-// within speed and use the best attack; monsters whose first attack is ranged keep their distance.
-// Spellcasters (sheet spells / spellcasting) weigh their spells against the attack (monster-spells.ts pickSpell);
-// "spells first" / "caster" makes spells count more and keeps it at range, "support" / "heal allies" heals sooner.
+// with `tactics`) and the creature's own (library `tactics`). Keywords: "casters first", "weakest",
+// "flee at half" / "flee below 5" / "flee below 30%", "keep distance" (ranged), "hold" (no moving),
+// "finish the downed", "spells first" / "caster" (spells count more, keeps its distance), "support" /
+// "heal allies", "aggressive" (always closes in), "skirmisher" (keeps its distance, picks the weakest),
+// "boss" (daily spells and slots cost half, control stays worth it all fight).
+// Each turn it rates every square it can walk to: the best of its attack (all of a Multiattack) and its best
+// spell from there (monster-spells.ts pickSpell), minus the risk of standing next to an enemy for ranged
+// creatures (a bow first, "keep distance", spellcasters without a Multiattack), plus getting closer to the
+// target for melee ones; it walks there, then casts or attacks. With
+// nothing in reach from any square it Dashes: melee creatures toward the target, ranged ones only until
+// their longest spell or shot reaches it.
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
 import { HIT, pickSpell, type SpellPlan } from './monster-spells.ts';
 import { castSpell } from './spells.ts';
-import { weaponsOf } from '../../shared/hotbar.ts';
-import { avgDice, speedOf, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
+import { buildEntries, weaponsOf } from '../../shared/hotbar.ts';
+import { avgHit, speedOf, statsOf, weaponInfo } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { reachable } from '../../shared/collision.ts';
 import { charOfToken, isDmSide, scene, tokenOf, type Ctx, type Handler } from '../table.ts';
@@ -26,26 +32,54 @@ export function parseTactics(text = '') {
     casters: /casters/.test(t),
     spells: /spells? first|\bcaster\b/.test(t), // plays as a caster: spells count more, keeps its distance
     support: /support|heal/.test(t), // heals allies sooner
-    weakest: /weak|lowest|wounded/.test(t),
-    distance: /keep (?:their |its )?distance|ranged|snipe/.test(t),
+    weakest: /weak|lowest|wounded|skirmish/.test(t),
+    distance: /keep (?:their |its )?distance|ranged|snipe|skirmish/.test(t),
     hold: /\bhold\b|\bguard\b|stay put/.test(t),
     finish: /finish|downed|fallen/.test(t),
+    aggressive: /aggress|berserk|reckless|charge/.test(t), // closes in even with a bow or spells
+    boss: /\bboss\b/.test(t), // daily spells first, control all fight
     flee: flee ? (flee[1] === 'half' ? { pct: 50 } : flee[1].includes('%') ? { pct: parseInt(flee[1]) } : { hp: parseInt(flee[1]) }) : null,
   };
 }
 
-/** The best attack from a position against a target: usable, then by average damage (halved at a disadvantage). */
-function bestAttack(ctx: Ctx, c: Character, attacks: Attack[], from: Pos, foe: Token, foes: Token[]) {
+const COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+const countOf = (w: string) => COUNT[w.toLowerCase()] ?? (parseInt(w) || 0);
+
+/** A creature's Multiattack trait ("Multiattack. The ogre makes two attacks: one with its bite and one with its
+ *  claws.", 2024 "makes three Rend attacks", the editor's "one bite, one claw") -> how many attacks a turn and
+ *  the named ones it found among its attacks. Unreadable counts are 2. */
+export function multiattackOf(c: Character, attacks: Attack[]) {
+  const f = c.sheet.features.find(x => /^multiattack\b/i.test(x));
+  if (!f) return;
+  const text = f.replace(/^multiattack\.?\s*/i, '').split(/\bor\b|alternatively/i)[0]; // the first routine only
+  const find = (w: string) => {
+    const k = w.toLowerCase().trim().replace(/s$/, '');
+    return attacks.find(a => { const n = a.name.toLowerCase(); return n.includes(k) || k.includes(n.replace(/s$/, '')); });
+  };
+  const named: Attack[] = [];
+  const re = /\b(one|two|three|four|five|six|\d+)\s+(?:(?:melee|ranged|weapon)\s+)?(?:attacks?\s+)?(?:with\s+(?:its|his|her|their)\s+)?([a-z' -]+?)(?=\s*(?:[,.;:]|\band\b|$))/gi;
+  for (const m of text.matchAll(re)) {
+    const a = find(m[2]);
+    if (a) for (let i = 0; i < countOf(m[1]); i++) named.push(a);
+  }
+  const n = Math.max(countOf(/makes\s+(\w+)/i.exec(text)?.[1] || '') || 2, named.length);
+  return n >= 2 ? { n, named: named.slice(0, n) } : undefined;
+}
+
+type AtkPick = { w: Attack; value: number; melee: boolean };
+
+/** The best attack from a position against a target: usable, then by average damage (riders included, halved at a disadvantage). */
+function bestAttack(ctx: Ctx, attacks: Attack[], from: Pos, foe: Token, foes: Token[]) {
   const s = ctx.state;
   const dist = gap(s, from, foe);
-  let best: { w: Attack; value: number; melee: boolean } | undefined;
+  let best: AtkPick | undefined;
   for (const w of attacks) {
     const wi = weaponInfo(w);
     const melee = dist <= wi.reach;
     if (!melee && !(wi.range && dist <= wi.range[1])) continue;
     if (!boxesSee(scene(s), from, foe)) continue; // no line of sight from there
     const hindered = !melee && (dist > wi.range![0] || foes.some(f => gap(s, from, f) <= ftPer(s)));
-    const value = avgDice(splitDmg(w.damage).expr) * (hindered ? 0.5 : 1);
+    const value = avgHit(w.damage) * (hindered ? 0.5 : 1);
     if (!best || value > best.value) best = { w, value, melee };
   }
   return best;
@@ -112,63 +146,77 @@ export const monsterHandlers: Record<string, Handler> = {
     }
 
     const attacks = weaponsOf(c);
+    const multi = multiattackOf(c, attacks);
     const casts = c.sheet.spells.length > 0 || !!c.sheet.spellcasting?.innate?.length;
-    const ranged = tac.distance || weaponInfo(attacks[0]).reach === 0 || (casts && tac.spells);
+    // ranged: a bow first, "keep distance", or a spellcaster without a Multiattack (spells are its main thing)
+    const ranged = !tac.aggressive && (tac.distance || weaponInfo(attacks[0]).reach === 0 || (casts && (tac.spells || !multi)));
     const caster = (x: Character) => x.sheet.spells.length > 0 || !!statsOf(x).castAb;
     const near = (b: { t: Token }) => gap(s, tok, b.t);
     // it goes for those it can see (shared/vision.ts); unseen ones only when it sees nobody (it heard them)
     const seen = foes.filter(b => sees(s, c, tok, b.t));
     const target = (seen.length ? seen : foes).slice().sort((p, q) =>
       (tac.casters ? Number(caster(q.c)) - Number(caster(p.c)) : 0) || (tac.weakest ? p.c.sheet.hp.cur - q.c.sheet.hp.cur : 0) || near(p) - near(q))[0];
-
-    // where to stand: melee monsters want a melee attack, ranged ones a clean shot away from enemies
-    const plan = (b: number) => {
-      let best: { p: Pos; score: number; atk?: ReturnType<typeof bestAttack> } | undefined;
-      for (const p of squares(ctx, tok, b)) {
-        const atk = bestAttack(ctx, c, attacks, p, target.t, foeToks);
-        // a straight line wins ties between squares that cost the same
-        const travel = p.steps + Math.hypot(p.x - tok.x, p.y - tok.y) / 1000;
-        const adjacent = foeToks.some(f => gap(s, p, f) <= step);
-        const score = !atk ? 1000 + gap(s, p, target.t) * 10 + travel
-          : ranged ? (atk.melee ? 300 : 0) + (adjacent ? 100 : 0) - atk.value + travel
-          : (atk.melee ? 0 : 500) + travel;
-        if (!best || score < best.score) best = { p, score, atk };
-      }
-      return best!;
-    };
-    let pick = plan(budget);
-    let dashed = false;
-    if (!pick.atk && budget && (!eco || eco.action)) {
-      pick = plan(budget * 2);
-      pick.atk = undefined;
-      dashed = true;
-    }
-
-    // a spell instead of the attack (from where it stands); a bonus-action spell comes on top of the turn
     const spellFoes = (seen.length ? seen : foes).filter(b => !isOut(b.c)).map(b => b.t);
+
     const castNow = (p: SpellPlan) => {
       const keep = JSON.stringify({ r: c.resources, e: c.effects, k: c.conditions });
-      const r = castSpell(ctx, c, tok, p.key, p.targets, { at: p.at });
+      const r = castSpell(ctx, c, tok, p.key, p.targets, { at: p.at, ...(p.slot ? { slot: p.slot } : {}) });
       if (typeof r === 'string') {
         const k = JSON.parse(keep);
         Object.assign(c, { resources: k.r, effects: k.e, conditions: k.k });
         return undefined;
       }
       if (eco) eco[p.cost] = false;
-      return { name: p.key, ...((r as { data?: object }).data || {}) };
+      return { name: p.key, ...(p.slot ? { slot: p.slot } : {}), ...((r as { data?: object }).data || {}) };
     };
-    let spell = casts ? pickSpell(ctx, c, tok, spellFoes, tac, eco) : undefined;
-    if (spell?.cost === 'bonus') {
-      const done = castNow(spell);
+    // a bonus-action spell comes on top of the turn (from where it stands)
+    if (casts && (!eco || eco.bonus)) {
+      const b = pickSpell(ctx, c, tok, spellFoes, tac, eco, 'bonus');
+      const done = b && castNow(b);
       if (done) out.bonusSpell = done;
-      spell = casts ? pickSpell(ctx, c, tok, spellFoes, tac, eco) : undefined;
-      if (spell?.cost === 'bonus') spell = undefined;
     }
-    if (spell && (!eco || eco.action) && spell.value >= (pick.atk && !dashed ? pick.atk.value * HIT : 0)) {
-      if (cb?.round === 1) bark(ctx, c, 'taunt');
-      const done = castNow(spell);
-      if (done) return finish({ ...out, spell: done });
+
+    // its attack from a square: the best one, or the whole Multiattack when that does more
+    const attackPlan = (p: Pos) => {
+      const one = bestAttack(ctx, attacks, p, target.t, foeToks);
+      if (!one) return undefined;
+      if (!multi) return { ...one, seq: [one.w] };
+      const seq = [...multi.named, ...Array<Attack>(multi.n - multi.named.length).fill(one.w)];
+      const value = seq.reduce((v, w) => v + (bestAttack(ctx, [w], p, target.t, foeToks)?.value || 0), 0);
+      return value > one.value ? { ...one, value, seq } : { ...one, seq: [one.w] };
+    };
+    const canAct = !eco || eco.action;
+    // every square it can walk to: what it could do there, and how good the square is
+    const rate = (p: Pos & { steps: number }) => {
+      const atk = canAct ? attackPlan(p) : undefined;
+      const wv = atk ? atk.value * HIT : 0;
+      const sp = canAct && casts ? pickSpell(ctx, c, { ...tok, x: p.x, y: p.y }, spellFoes, tac, eco, 'action') : undefined;
+      const useSpell = !!sp && sp.value >= wv;
+      const value = useSpell ? sp!.value : wv;
+      const meleeAtk = !useSpell && !!atk?.melee;
+      const adjacent = foeToks.some(f => gap(s, p, f) <= step);
+      const travel = p.steps + Math.hypot(p.x - tok.x, p.y - tok.y) / 1000; // a straight line wins ties
+      const score = value - travel * 0.01 + (ranged
+        ? -(adjacent ? 4 : 0) - (meleeAtk ? 2 : 0) // ranged: away from enemies, shoot or cast
+        : (meleeAtk ? 1 : 0) - (gap(s, p, target.t) / step) * 0.2); // melee: closer to the target
+      return { p, value, score, atk: useSpell ? undefined : atk, spell: useSpell ? sp : undefined };
+    };
+    let pick = squares(ctx, tok, budget).map(rate).reduce((x, y) => (y.score > x.score ? y : x));
+
+    // nothing to do from any square: Dash (or just walk, the action spent) toward the target; ranged
+    // creatures only until their longest spell or shot reaches, never into melee
+    let dashed = false;
+    if (!pick.value) {
+      const longest = Math.max(step, ...buildEntries(c, s).filter(e => !e.disabled && e.cost === 'action' && (e.kind === 'spell' || e.kind === 'weapon')).map(e => e.rangeFt || 0));
+      const want = ranged ? longest : step;
+      dashed = canAct && budget > 0;
+      const away = (p: Pos & { steps: number }) => Math.max(0, gap(s, p, target.t) - want) / step + (boxesSee(scene(s), p, target.t) ? 0 : 3)
+        + (ranged && foeToks.some(f => gap(s, p, f) <= step) ? 20 : 0) + p.steps * 0.01;
+      const to = squares(ctx, tok, dashed ? budget * 2 : budget).reduce((x, y) => (away(y) < away(x) ? y : x));
+      dashed &&= to.x !== tok.x || to.y !== tok.y;
+      pick = { p: to, value: 0, score: 0, atk: undefined, spell: undefined };
     }
+
     if (pick.p.x !== tok.x || pick.p.y !== tok.y) out.at = [pick.p.x, pick.p.y];
     const w = cut(walkTo(ctx, tok, pick.p, again));
     if (w) return w;
@@ -177,14 +225,42 @@ export const monsterHandlers: Record<string, Handler> = {
       ctx.log('act', msg('log.dashesTo', { name: name(c), target: name(target.c) }));
       return finish({ ...out, dashed: true, at: [tok.x, tok.y] });
     }
-    if (!pick.atk || (eco && !eco.action)) {
-      ctx.log('act', msg(eco && !eco.action ? 'log.alreadyActed' : 'log.cantReach', { name: name(c) }));
+    if (pick.spell) {
+      if (cb?.round === 1) bark(ctx, c, 'taunt');
+      const done = castNow(pick.spell);
+      if (done) return finish({ ...out, spell: done });
+      pick.atk = attackPlan(tok); // the cast failed: the attack from where it now stands
+    }
+    if (!pick.atk || !canAct) {
+      ctx.log('act', msg(!canAct ? 'log.alreadyActed' : 'log.cantReach', { name: name(c) }));
       return finish(out);
     }
     if (cb?.round === 1) bark(ctx, c, 'taunt');
-    const r = weaponAttack(ctx, c, tok, pick.atk.w, target.t);
-    if (typeof r === 'string') return r;
+    // the attack, or each attack of a Multiattack: the next foe in reach when the target falls
+    // shortcut: a held hit (a player's Shield prompt) doesn't pause the rest of a Multiattack; pause it if that matters
+    const done: Record<string, unknown>[] = [];
+    let tgt = target.t;
+    for (const wpn of pick.atk.seq) {
+      const tc = charOfToken(s, tgt.id);
+      if (!tc || has(tc, 'dead') || (isOut(tc) && !tac.finish)) {
+        const next = foeToks.find(f => { const x = charOfToken(s, f.id); return x && !isOut(x) && bestAttack(ctx, [wpn], tok, f, foeToks); });
+        if (!next) break;
+        tgt = next;
+      }
+      if (!bestAttack(ctx, [wpn], tok, tgt, foeToks)) continue; // this one doesn't reach
+      const r = weaponAttack(ctx, c, tok, wpn, tgt);
+      if (typeof r === 'string') {
+        if (!done.length) return r;
+        break;
+      }
+      done.push({ name: wpn.name, ...(r as { data: object }).data });
+      if (isOut(c)) break; // a reaction (Hellish Rebuke) dropped it
+    }
+    if (!done.length) {
+      ctx.log('act', msg('log.cantReach', { name: name(c) }));
+      return finish(out);
+    }
     if (eco) eco.action = false;
-    return finish({ ...out, attack: { name: pick.atk.w.name, ...(r as { data: object }).data } });
+    return finish({ ...out, attack: done[0], ...(done.length > 1 ? { attacks: done } : {}) });
   },
 };

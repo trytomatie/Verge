@@ -20,6 +20,7 @@ export const TACTICS: [string, string][] = [
   ['casters', 'casters first'], ['weakest', 'weakest first'], ['distance', 'keep distance'], ['hold', 'hold'],
   ['finish', 'finish the downed'], ['fleeHalf', 'flee at half'], ['flee30', 'flee below 30%'],
   ['spells', 'spells first'], ['support', 'heal allies'],
+  ['aggressive', 'aggressive'], ['caster', 'caster'], ['skirmisher', 'skirmisher'], ['boss', 'boss'],
 ];
 /** Bark kinds the engine speaks (server/rules: taunt on round 1, hurt when bloodied, death at 0 HP). */
 export const BARK_KINDS = ['taunt', 'hurt', 'death'];
@@ -376,8 +377,11 @@ export function attackOf(name: string, text: string): Attack | null {
   const am = /(Melee or Ranged|Melee|Ranged)\s+(?:Weapon\s+|Spell\s+)?Attack(?:\s+Roll)?:\s*([+-]\d+)/i.exec(text);
   if (!am) return null;
   const hit = /Hit:\s*(\d+)\s*(?:\(([^)]+)\))?\s*([A-Za-z]+)\s+damage/i.exec(text);
-  // shortcut: only the first damage counts ("plus 7 (2d6) poison" is dropped), split attacks when it matters
-  const damage = hit ? `${(hit[2] || hit[1]).replace(/\s+/g, '')} ${hit[3].toLowerCase()}` : '1';
+  // riders ("plus 3 (1d6) necrotic damage") stay in the text; weaponAttack rolls them on a hit (shared/spells.ts ridersOf)
+  const plus = [...text.matchAll(/\bplus\s+(\d+)\s*(?:\(([^)]+)\))?\s*([A-Za-z]+)\s+damage/gi)]
+    .filter(m => DAMAGE_TYPES.includes(m[3].toLowerCase()))
+    .map(m => ` plus ${(m[2] || m[1]).replace(/\s+/g, '')} ${m[3].toLowerCase()}`);
+  const damage = hit ? `${(hit[2] || hit[1]).replace(/\s+/g, '')} ${hit[3].toLowerCase()}${plus.join('')}` : '1';
   const reach = /reach\s+(\d+)\s*ft/i.exec(text);
   const range = /range\s+(\d+)(?:\s*\/\s*(\d+))?\s*ft/i.exec(text);
   const rng = range ? `${range[1]}/${range[2] || range[1]} ft` : '';

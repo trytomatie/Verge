@@ -52,6 +52,12 @@ export function splitDmg(s: string): { expr: string; type: string } {
   return { expr, type };
 }
 
+/** A stat block's extra damage after "plus" ("1d8+3 slashing plus 1d6 necrotic" -> [{ 1d6, necrotic }]). */
+export const ridersOf = (s: string) => s.split(/\bplus\b/i).slice(1).map(splitDmg).filter(r => r.expr !== '0');
+
+/** Average damage of an attack's damage text, riders included. */
+export const avgHit = (s: string) => avgDice(splitDmg(s).expr) + ridersOf(s).reduce((t, r) => t + avgDice(r.expr), 0);
+
 /** Average of a dice expression ("2d6+3" -> 10). */
 export function avgDice(expr: string) {
   let t = 0;

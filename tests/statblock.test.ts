@@ -109,7 +109,7 @@ test('statblock: the 2024 layout (ability rows with saves, combined immunities, 
   assert.deepEqual(t.condImmune, ['exhaustion', 'poisoned']);
   assert.equal(t.cr, '5');
   assert.deepEqual(s.attacks, [
-    { name: 'Slam', bonus: 7, damage: '2d8+4 bludgeoning', range: 'reach 10 ft' },
+    { name: 'Slam', bonus: 7, damage: '2d8+4 bludgeoning plus 1d6 fire', range: 'reach 10 ft' }, // the rider stays
     { name: 'Cinder Javelin', bonus: 7, damage: '2d6+4 piercing', range: 'reach 5 ft, thrown 30/120 ft' },
   ]);
   assert.deepEqual(s.features.map(f => splitFeat(f).name), ['Ember Body', 'Multiattack']);

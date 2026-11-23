@@ -221,14 +221,20 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   rolled secretly, or **Average**), speed, the six abilities, saves and skills, damage resistances /
   immunities / vulnerabilities (click a type to cycle; the engine applies them), condition immunities,
   senses, languages, attacks (to hit from an ability + proficiency, or your own number; damage dice and
-  type; reach or range), multiattack, traits, tactics (chips for what **Engine plays** understands: casters
-  first, weakest, keep distance, hold, finish the downed, flee, spells first, heal allies), optional
+  type, extra damage on a hit like "plus 1d6 necrotic" rolled with its own type; reach or range), multiattack
+  (**Engine plays** makes all its attacks), traits, tactics (chips for what **Engine plays** understands: casters
+  first, weakest, keep distance, hold, finish the downed, flee, spells first, heal allies, aggressive (always
+  closes in), caster (stays back and casts), skirmisher (keeps its distance, picks the weakest), boss (daily
+  spells and control all fight)), optional
   **Spellcasting** (switch it on: ability, spell save DC and attack from ability + CR or set by hand, caster
   level, slots per level or **Fill** them like a level N wizard/cleric/..., spells cast with slots, innate
   groups "at will" / "N/day each", a spell picker searching by name, level and class; the preview shows the
   spell block). Placed casters get their spells and slot gems on your action bar, slots and daily uses come
   back on a long rest (pick the creatures in the rest), and **Engine plays** casts sensibly: area spells on
-  groups, heals on badly hurt allies, control early, cantrips when slots run out. Players never see an
+  groups, heals on badly hurt allies, control early on the most dangerous PC who isn't held already, cantrips
+  on weak targets and when slots run out, a higher slot only when it pays (Hold Person on a second target);
+  it walks into spell range and casts in the same turn, keeps casters out of melee, and closes in with melee
+  creatures. Players never see an
   NPC's spells, only the spell's name in the log. Barks (taunt, hurt, death lines), map
   sprite and portrait, and DM-only story (description, voice, secrets, notes). **Import:** paste a 5e
   stat block from a book, PDF or website (or library JSON) and **Read it** fills the form, its

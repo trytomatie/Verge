@@ -3,7 +3,7 @@
 import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
 import { buildEntries, FEATURES, isUndead, pickThrowable, slotFor, turnBlock, turnInfo, used, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
-import { checkBonus, skillKey, skillLabel, speedOf, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
+import { checkBonus, ridersOf, skillKey, skillLabel, speedOf, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
 import { castSpell, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
 import { useItem } from './items.ts';
 import { msg } from '../../shared/i18n/index.ts';
@@ -134,8 +134,15 @@ export function weaponAttack(ctx: Ctx, c: Character, me: Token, w: Attack, t: To
   if (!boxesSee(scene(ctx.state), me, t)) return refuse('err.noSight', { name: name(tc) });
   const { expr, type } = splitDmg(w.damage);
   const hit = attackRoll(ctx, c, me, tc, t, { name: w.name, bonus: w.bonus, dmg: expr, type, melee, finesse: wi.finesse, longRange, ...(opportunity ? { opportunity } : {}) });
-  settle(ctx, `${name(c)}: ${w.name} -> ${name(tc)}`, [hit]);
-  return { data: { target: name(tc), hit: !hit.miss, crit: !!hit.crit, damage: hit.damage } };
+  // stat block riders ("plus 1d6 necrotic"): their own roll and damage type on a hit, doubled dice on a crit
+  const riders: Hit[] = hit.miss ? [] : ridersOf(w.damage).map(r => ({
+    char: tc.id, damage: Math.max(0, rollEv(ctx, name(c), `${w.name} ${r.type || 'damage'}`, r.expr, { crit: !!hit.crit }).total),
+    type: r.type || undefined, crit: hit.crit, by: c.id,
+  }));
+  // shortcut: a hit held for a reaction (Shield) carries its riders as the main type, keep them apart if it matters
+  if (hit.held && tc.ask?.hit) (tc.ask.hit as Hit).damage += riders.reduce((n, r) => n + r.damage, 0);
+  settle(ctx, `${name(c)}: ${w.name} -> ${name(tc)}`, hit.held ? [hit] : [hit, ...riders]);
+  return { data: { target: name(tc), hit: !hit.miss, crit: !!hit.crit, damage: hit.damage + riders.reduce((n, r) => n + r.damage, 0) } };
 }
 
 /** Throw: a ranged attack with a thrown weapon, an inventory item (used up) or something nearby. */
