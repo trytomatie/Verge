@@ -12,6 +12,7 @@ import { statsOf } from '../../shared/spells.ts';
 import type { GameState } from '../../shared/types.ts';
 import { createTable, type Ctx } from '../../server/table.ts';
 import { damage } from '../../server/rules/core.ts';
+import { preparation } from '../../server/rules/classes/cleric.ts';
 import { makeState } from '../fixture.ts';
 
 const entry = (t: { table: { state: GameState } }, id: string) => hotbarOf(t.table.state, 'hero').entries.find(e => e.id === id);
@@ -35,7 +36,12 @@ test('cleric 4-12: data (features by level, Channel Divinity uses, slots up to 6
   assert.deepEqual(statsOf(t.hero()).slotsMax, [4, 3, 3, 3, 2, 1]);
   assert.deepEqual(entry(t, 'feat:turn-undead')?.uses, { left: 2, max: 2 });
   assert.ok(entry(t, 'spell:revivify') && entry(t, 'spell:beacon of hope'));
+  assert.ok(entry(t, 'spell:death ward') && entry(t, 'spell:mass cure wounds') && entry(t, 'spell:raise dead'));
   assert.ok(entry(t, 'feat:divine-intervention'));
+  // the preparation screen offers the cleric list up to 6th level, domain spells kept apart
+  const p = preparation(t.hero());
+  assert.ok(['banishment', 'greater restoration', 'heal'].every(k => p.options.includes(k)), 'cleric spells of 4th-6th level');
+  assert.ok(!p.options.includes('mass cure wounds') && p.always.includes('mass cure wounds'));
 });
 
 test('cleric: levels 1 -> 12 through the normal level-up for every domain', () => {
