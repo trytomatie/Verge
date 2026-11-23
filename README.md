@@ -69,6 +69,12 @@ Open the link, type your name and the table password, pick your character. If th
   sound, Test). **Menu:** your own Music / Ambience / Voices volumes and mutes, narrator voice on or off.
 - **Handouts:** a letter, a note or a picture the DM shows you pops up (pictures zoom with the wheel or
   +/-; Esc closes); **Menu > Handouts** opens them again.
+- **Emote** (under Draw, or **E**; also on your own token's right-click menu): a wheel of 12 (wave, cheer,
+  laugh, bow, shrug, angry, cry, think, heart, sleep, point, dance). Your sprite plays it where it has the
+  animation, else a pixel icon bobs over your head, with a little jingle in your voice.
+- **Voices and music:** speech bubbles, the talk panel and the narration beep letter by letter in each
+  character's voice (Undertale-style). Your PC's voice: the **Voice** row in your sheet (pitch, speed,
+  sound, Test). **Menu:** your own Music / Ambience / Voices volumes and mutes, narrator voice on or off.
 - **Say** (bottom right): talk in character; `/r 1d20+3` rolls dice. Conversations with NPCs pop up
   with answer options (some with a skill check) or your own words.
 - Click any token to look at it. **Right-click a token** for a menu: Look, Talk, and the bar's actions that
@@ -122,6 +128,12 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   - **Sounds** (a note in the corner): door, thunder, clash, coin, magic, growl, bell, played for everyone
     (made in the browser, no sound files; the AI uses `sfx`). Volume and mute: Settings (DM) or the menu
     (players).
+  - **Music** (page 3): background music for everyone, synthesized in the browser (Tavern, Dungeon,
+    Battle, Forest; click again to stop) and ambience layers under it (Rain, Fire, Night, Forest, Dungeon;
+    up to 4), crossfaded. **Mixer** shows what plays with its volume, and your own tracks: upload MP3 / OGG
+    / WAV (up to 20 MB, kept in the campaign's save folder) and play one as music or ambience. Only upload
+    music you may play. Each viewer sets their own volumes (Settings / Menu). The AI uses `music`,
+    `ambience` and `emote`. An NPC's voice: the **Voice** row on its card (default from name and size).
   - **Drawing** (page 1, row 3): pen, line, box, circle, text, spell area, measure, eraser; a slot opens the
     palette (colour, width, area shape and size, label text, **Clear mine** / **Clear all**). **Layer**
     (the last slot or the palette): draw for **Everyone** or **DM only** (players never receive those;

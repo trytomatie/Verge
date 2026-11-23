@@ -7,8 +7,9 @@ import { t } from '../../../shared/i18n/index.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
 import { type Brush, NPC_DRAG } from '../map/api.ts';
 import { uiHave } from '../player/bar.tsx';
-import { addTool, clearTool, DM_TOOLS, loadToolPage, loadTools, saveToolPage, saveTools, setTool, isSoundPage, TOOL_PAGES, type ToolPages } from '../player/barLayout.ts';
+import { addTool, clearTool, DM_TOOLS, loadToolPage, loadTools, saveToolPage, saveTools, setTool, isSoundPage, isMusicPage, TOOL_PAGES, type ToolPages } from '../player/barLayout.ts';
 import { Portrait, send } from '../ui.tsx';
+import { MusicPanel, musicTool } from '../audio/ui.tsx';
 import { toolIcon, type DrawState, type ToolId } from '../draw/tool.ts';
 
 /** Party (the action bar) or DM tools: the tab pair that sits on top of the dock. */
@@ -61,6 +62,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
   const commit = (f: (p: ToolPages) => ToolPages) => setPages(prev => (n => (saveTools(dm, n), n))(f(prev)));
   const [tip, setTip] = useState<(Def & { slot?: boolean }) | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const [mixer, setMixer] = useState(false); // the music mixer panel (music:mixer slot)
   const sc = state.scenes[state.activeScene];
 
   const brushTool = (mode: Exclude<Brush['mode'], 'spawn'>, icon: string): Def => ({
@@ -74,6 +76,8 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       const n = id.slice(4);
       return { icon: `icon_dm_sfx_${n}`, sound: true, short: t(`sfx.${n}`), label: t('dm.tool.sound', { name: t(`sfx.${n}`) }), tip: t('dm.tool.sfxTip'), run: () => send({ type: 'sfx', name: n }) };
     }
+    const music = musicTool(id, state, send, () => setMixer(m => !m));
+    if (music) return music;
     if (id.startsWith('npc:')) {
       const lib = state.library[id.slice(4)];
       if (!lib) return undefined; // deleted from the library: an empty slot
@@ -199,7 +203,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
           {Array.from({ length: TOOL_PAGES }, (_, p) => (
             <button key={p} role="tab" aria-selected={pg === p} className={`bartab ${pg === p ? 'on' : ''}`} onClick={() => setPg(p)} title={t('dm.tool.pageTip')}
               onDragOver={over} onDrop={ev => { const d = dropped(ev); if (d) commit(x => addTool(x, p, d.tool)); }}>
-              {isSoundPage(pages[p]) ? t('dm.tool.sfx') : t('dm.tool.page', { n: p + 1 })}
+              {isSoundPage(pages[p]) ? t('dm.tool.sfx') : isMusicPage(pages[p]) ? t('dm.tool.music') : t('dm.tool.page', { n: p + 1 })}
             </button>
           ))}
           <button className={`btn palbtn ${drawer ? 'gold' : ''}`} aria-expanded={drawer} onClick={() => setDrawer(!drawer)} title={t('dm.tool.paletteTip')}>{t('dm.tool.palette')}</button>
@@ -224,6 +228,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
           })}
         </div>
       </div>
+      {mixer && !drawer && <MusicPanel state={state} send={send} onClose={() => setMixer(false)} />}
       {drawer && (
         <div className="win col tooldrawer" aria-label={t('dm.tool.palette')}>
           {tip && tipWin}

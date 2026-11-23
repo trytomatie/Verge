@@ -1,5 +1,6 @@
 // What each client may see. The DM gets everything; players get the active scene without hidden
 // tokens or fogged NPCs, no DM notes, no NPC stat details (only a rough HP bar), no secret rolls.
+import { voiceOf } from '../shared/audio.ts';
 import type { GameEvent } from '../shared/protocol.ts';
 import type { GameState, Id, Sheet } from '../shared/types.ts';
 import type { Who } from './auth.ts';
@@ -68,7 +69,7 @@ export function viewFor(s: GameState, who: Who): GameState {
   const characters = Object.fromEntries(
     Object.values(s.characters)
       .filter(c => c.kind === 'pc' || visibleChars.has(c.id))
-      .map(c => [c.id, c.kind === 'pc' ? (s.settings.deathSavesPublic === false && c.player !== who.id ? { ...c, deathSaves: undefined } : c) : { ...c, sheet: publicSheet(c.sheet, s.settings.enemyHp), resources: undefined, effects: undefined, form: undefined }]), // an NPC's spells (DCs, targets) stay secret
+      .map(c => [c.id, c.kind === 'pc' ? (s.settings.deathSavesPublic === false && c.player !== who.id ? { ...c, deathSaves: undefined } : c) : { ...c, sheet: { ...publicSheet(c.sheet, s.settings.enemyHp), voice: voiceOf(s, c) }, resources: undefined, effects: undefined, form: undefined }]), // an NPC's spells (DCs, targets) stay secret
   );
   return {
     ...s,

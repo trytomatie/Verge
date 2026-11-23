@@ -13,6 +13,7 @@ import { campaignStore } from './campaigns.ts';
 import { admitted, joinPlayer } from './lobby.ts';
 import { createHub } from './events.ts';
 import { createMcp } from './mcp.ts';
+import { AUDIO_MAX_BYTES, listAudio, storeAudio } from './audio.ts';
 import { MAP_MAX_BYTES, storeMap } from './scenes.ts';
 import { campaignDir, load, makeSaver, ROOT } from './store.ts';
 import { createTable } from './table.ts';
@@ -148,7 +149,7 @@ const actorOf = (who: Who): Actor => (who.role === 'dm' ? { role: 'dm' } : { rol
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.ico': 'image/x-icon',
 };
 
 /** Serves a file from inside `base`; false if it isn't there (or tries to leave `base`). */
@@ -255,6 +256,14 @@ const server = http.createServer(async (req, res) => {
       }
       const r = req.method === 'POST' ? campaignOp(await body(req, 100e6)) : {};
       return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, { ...r, active: cfg.campaign, list: campaigns.list() });
+    }
+    // the DM's own music and ambience: upload (raw body, ?name=) and list; served under /c/audio/
+    if (p === '/api/audio') {
+      if (who?.role !== 'dm' || !originOk(req)) return json(res, 403, { error: 'DM only' });
+      const dir = path.join(savesDir, cfg.campaign, 'audio');
+      if (req.method !== 'POST') return json(res, 200, listAudio(dir));
+      const r = storeAudio(dir, await rawBody(req, AUDIO_MAX_BYTES), url.searchParams.get('name') || 'track');
+      return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, r);
     }
     if (p.startsWith('/c/')) {
       if (!who || !seated(who)) return void res.writeHead(401).end();

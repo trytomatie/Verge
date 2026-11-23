@@ -12,6 +12,8 @@ import { castFx, spellFxOf, type SpellFx } from './spellfx.ts';
 import { spriteKit } from './sprites.ts';
 import { isDown, TokenView, VEC, type Grid } from './tokens.ts';
 import { addPostFx } from './post.ts';
+import { emoteGrid, isEmote, PALETTE as EMOTE_PALETTE } from '../audio/emotes.ts';
+import { blipLetter, tokenVoice } from '../audio/voice.ts';
 import { DrawLayer } from './drawings.ts';
 
 type Drag =
@@ -829,7 +831,18 @@ export class MapStage {
         return;
       }
       case 'say': {
-        if (e.token && view(e.token)) this.effects.say(e.token, e.text, e.ms, now, headOf(e.token));
+        if (e.token && view(e.token)) {
+          const id = e.token, voice = tokenVoice(this.state, id);
+          this.effects.say(id, e.text, e.ms, now, headOf(id), ch => blipLetter(id, voice, ch));
+        }
+        return;
+      }
+      case 'emote': {
+        // the sprite's own animation (wave, cheer, laugh, angry) when it has one, else a bobbing icon
+        const v = view(e.token);
+        if (!v) return;
+        if (v.hasAnim(e.emote)) v.play(e.emote, undefined, now);
+        else if (isEmote(e.emote)) this.effects.emote(e.token, emoteGrid(e.emote), EMOTE_PALETTE, now, headOf(e.token));
         return;
       }
       case 'roll': {

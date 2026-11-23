@@ -13,6 +13,7 @@ import { z } from 'zod';
 import type { GameEvent } from '../shared/protocol.ts';
 import type { Hotbar } from '../shared/rules-api.ts';
 import { SFX } from '../shared/sfx.ts';
+import { EMOTES, MAX_AMBIENCE, PROCS } from '../shared/audio.ts';
 import type { Character, GameState, LogEntry, Token } from '../shared/types.ts';
 import type { Hub, HubEvent } from './events.ts';
 import { MAP_MAX_BYTES } from './scenes.ts';
@@ -497,6 +498,27 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
       description: `Play a short sound effect for everyone at the table: ${SFX.join(', ')}. Use sparingly, at dramatic moments (a door, thunder, a clash of blades).`,
       shape: { name: z.enum(SFX) },
       fn: a => run('sfx', { name: a.name }),
+    },
+    {
+      name: 'music',
+      description: `Background music on every client, looping, crossfaded. mood: one of ${PROCS.join(', ')} (synthesized; tavern = folk tune, dungeon = drone and drips, battle = drums and bass), or src: an uploaded track ("/c/audio/<file>", the DM uploads them). stop: true ends the music. volume 0-1 (default 0.6). Change it when the scene's mood changes (a fight starts: battle; it ends: back to the place's music).`,
+      shape: { mood: z.enum(PROCS).optional(), src: z.string().optional(), volume: z.number().min(0).max(1).optional(), stop: z.boolean().optional() },
+      fn: a => run('music', a.stop ? { stop: true } : { src: a.src || (a.mood ? `proc:${a.mood}` : ''), volume: a.volume }),
+    },
+    {
+      name: 'ambience',
+      description: `Ambience layers under the music (up to ${MAX_AMBIENCE} at once): mood one of ${PROCS.join(', ')} (rain, fire = crackling hearth, night = crickets, forest = birds and wind, dungeon = drips) or src an uploaded track. on: false turns that layer off; stop: true turns all off. volume 0-1 (default 0.5).`,
+      shape: { mood: z.enum(PROCS).optional(), src: z.string().optional(), on: z.boolean().optional(), volume: z.number().min(0).max(1).optional(), stop: z.boolean().optional() },
+      fn: a => run('ambience', a.stop ? { stop: true } : { src: a.src || (a.mood ? `proc:${a.mood}` : ''), on: a.on, volume: a.volume }),
+    },
+    {
+      name: 'emote',
+      description: `A creature emotes on the map (animation or an icon over its head, with a little sound): ${EMOTES.join(', ')}. Good for NPC reactions without words.`,
+      shape: { token: tokArg, emote: z.enum(EMOTES) },
+      fn: a => {
+        const tk = findToken(a.token);
+        return err(tk) ? tk : run('emote', { token: tk.id, emote: a.emote });
+      },
     },
     // ---- combat (server/rules, see shared/rules-api.ts)
     {

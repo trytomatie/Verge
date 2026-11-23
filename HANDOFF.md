@@ -129,6 +129,19 @@ other PCs and runs the table).
   Show/Remove; pictures uploaded through `/api/maps`, `/c/...` only), players get those shown to them without
   `to`; MCP `handout` (`server/handouts-mcp.ts`); UI `client/src/handouts/Handouts.tsx` (popup = newest shown
   since localStorage `verge.handoutsSeen`).
+- **Audio and emotes** (`shared/audio.ts`, `server/audio.ts`, `client/src/audio/`): actions `emote {token,
+  emote}` (players: own token; 1.5 s per token; event filtered by `eventFor`), `music {src|stop, volume, loop}`,
+  `ambience {src, on, volume | stop}` (max 4) -> `state.audio`, `setVoice {char, voice|null}` (DM any, player own
+  PC) -> `Sheet.voice`; `voiceOf` = own voice or `defaultVoice(name, template size, type/race)`; players get NPC
+  voices filled in by `viewFor`. src = `proc:<tavern|dungeon|forest|battle|rain|fire|night>` (synthesized loops,
+  `mixer.ts` GENS, scheduled ahead on the audio clock) or `/c/audio/<file>` (DM upload `POST /api/audio?name=`,
+  magic bytes, 20 MB, `saves/<campaign>/audio`; `GET /api/audio` lists; decoded whole in the client). Client:
+  `mixer.ts` buses voices/music/ambience (localStorage `verge.vol.<ch>`), `syncAudio` crossfades on every
+  state; `voice.ts` blips (effects.ts `say` `onLetter`, talk panel and narration via `blipText`, narrator toggle
+  `verge.narratorVoice`); `emotes.ts` 12x12 pixel icons in code + jingles (stage.ts plays the sprite anim
+  when `hasAnim`, else `Effects.emote`); `ui.tsx` useAudio (App), AudioSettings, EmoteWheel (E), token-menu
+  items, ToolsBar music tools (`barLayout.ts MUSIC`, page 3 "Music") and the MusicPanel mixer; `VoiceRow.tsx`
+  in CharCard. MCP `music`, `ambience`, `emote`. Tests: `tests/audio.test.ts`.
 - **Languages** (`shared/i18n/`): `t(key, params)` with flat dictionaries, `en.ts` the source of truth,
   `de.ts` German (5e terms of the German books); `tests/i18n.test.ts` checks both match and that every key
   used in the code exists. The server stays English for the AI but sends keys: log entries carry

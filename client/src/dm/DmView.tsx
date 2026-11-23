@@ -22,6 +22,7 @@ import { useDrawTool } from '../draw/tool.ts';
 import { HandoutsPanel } from '../handouts/Handouts.tsx';
 import type { Brush } from '../map/api.ts';
 import { SoundPicker } from '../sfx.tsx';
+import { AudioSettings } from '../audio/ui.tsx';
 import { dmTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
 
 export type CardRef = { kind: 'token' | 'char' | 'npc' | 'scene' | 'queue'; id: Id } | { kind: 'log'; n: number };
@@ -444,6 +445,7 @@ function SettingsPanel({ state }: { state: GameState }) {
       <label className="row">{t('set.anim')} <input className="field" type="number" min={0} max={300} step={10} style={{ width: 64 }} value={st.animMs} onChange={e => set({ animMs: Number(e.target.value) })} /></label>
       <FontPicker />
       <SoundPicker />
+      <AudioSettings />
     </div>
   );
 }

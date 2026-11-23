@@ -8,6 +8,7 @@ import { t } from '../../../shared/i18n/index.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
 import { FontPicker } from '../fonts.tsx';
 import { SoundPicker } from '../sfx.tsx';
+import { AudioSettings, EmoteWheel } from '../audio/ui.tsx';
 import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { playerTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
@@ -25,6 +26,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const [invOpen, setInvOpen] = useState(false);
   const [optsOpen, setOptsOpen] = useState(false);
   const [diceOpen, setDiceOpen] = useState(false);
+  const [emoteOpen, setEmoteOpen] = useState(false); // the emote wheel (E)
   const [talkTo, setTalkTo] = useState<{ id: Id; name: string } | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null); // the token right-click menu
   const ds = useDrawTool(); // drawing on the map: the Draw button opens the palette
@@ -53,6 +55,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       if ((e.target as HTMLElement)?.closest('input, textarea, select')) return;
       if (e.key === 'c' || e.key === 'C') setSheetOpen(o => !o);
       if (e.key === 'i' || e.key === 'I') setInvOpen(o => !o);
+      if ((e.key === 'e' || e.key === 'E') && !e.ctrlKey && !e.metaKey && !e.altKey) setEmoteOpen(o => !o);
       // Esc: the map cancels aiming first; otherwise it closes the open drawers, or opens the options
       if (e.key === 'Escape' && !aimRef.current) {
         if (drawRef.current) (setDrawOpen(false), ds.setTool(null));
@@ -107,6 +110,8 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       <button className="btn dicebtn" onClick={() => (setDiceOpen(o => !o), closeDraw())} title={t('pl.diceTip')} aria-expanded={diceOpen}>{t('pl.dice')}</button>
       <button className="btn drawbtn" onClick={() => (drawOpen ? closeDraw() : (setDrawOpen(true), setDiceOpen(false), ds.setTool(ds.tool || 'pen')))} title={t('draw.btnTip')} aria-expanded={drawOpen}>{t('draw.btn')}</button>
       {drawOpen && <DrawPalette state={state} dm={false} ds={ds} onClose={closeDraw} />}
+      {myToken && <button className="btn emotebtn" onClick={() => setEmoteOpen(o => !o)} title={t('emote.btnTip')} aria-expanded={emoteOpen}>{t('emote.btn')}</button>}
+      {emoteOpen && myToken && <EmoteWheel onPick={e => send({ type: 'emote', token: myToken.id, emote: e })} onClose={() => setEmoteOpen(false)} />}
       {diceOpen && <DiceTray onClose={() => setDiceOpen(false)} />}
       {optsOpen && (
         <div className="win col" style={{ position: 'absolute', right: 8, top: 52, width: 240, zIndex: 7, gap: 8 }}>
@@ -114,6 +119,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
           <LangPicker />
           <FontPicker />
           <SoundPicker />
+          <AudioSettings />
           <button className="btn" onClick={() => (setOptsOpen(false), setHandoutsOpen(true))}>{t('ho.title')} ({state.handouts?.length || 0})</button>
           <button className="btn" onClick={() => (setOptsOpen(false), send({ type: 'release' }))}>{t('pl.switch')}</button>
         </div>

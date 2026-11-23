@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { add, addTool, arrange, clearTool, COLS, DM_TOOLS, isSoundPage, page, place, remove, ROWS, setTool, TOOL_PAGES, TOOL_SLOTS, toolPages } from '../client/src/player/barLayout.ts';
+import { add, addTool, arrange, clearTool, COLS, DM_TOOLS, isMusicPage, isSoundPage, page, place, remove, ROWS, setTool, TOOL_PAGES, TOOL_SLOTS, toolPages } from '../client/src/player/barLayout.ts';
 import { diceRange, splitDamage } from '../client/src/player/dice.ts';
 import type { HotbarEntry } from '../shared/rules-api.ts';
 
@@ -53,17 +53,20 @@ test('a cost page lists that cost in bar order', () => {
   assert.equal(p.length, COLS * ROWS);
 });
 
-test('DM tools: page 1 holds the table tools, page 2 the sounds (labelled Sounds), the rest empty; all full-size', () => {
+test('DM tools: page 1 holds the table tools, page 2 the sounds (labelled Sounds), page 3 the music (labelled Music), the rest empty; all full-size', () => {
   const p = toolPages(undefined);
   assert.equal(p.length, TOOL_PAGES);
-  assert.deepEqual([...p[0], ...p[1]].filter(Boolean).sort(), [...DM_TOOLS].sort()); // every tool once
+  assert.deepEqual([...p[0], ...p[1], ...p[2]].filter(Boolean).sort(), [...DM_TOOLS].sort()); // every tool once
   assert.equal(p[0][0], 'reveal');
   assert.ok(p[1].filter(Boolean).every(x => x!.startsWith('sfx:')));
   assert.ok(p.every(l => l.length === TOOL_SLOTS));
-  assert.ok(p.slice(2).every(l => l.every(x => x === null)));
+  assert.ok(p.slice(3).every(l => l.every(x => x === null)));
+  assert.equal(isMusicPage(p[2]), true);
+  assert.equal(isMusicPage(p[1]), false);
   assert.equal(isSoundPage(p[1]), true);
   assert.equal(isSoundPage(p[0]), false);
-  assert.equal(isSoundPage(p[2]), false); // empty
+  assert.equal(isSoundPage(p[3]), false); // empty
+  assert.equal(isMusicPage(p[3]), false);
 });
 
 test('DM tools: a saved layout is fitted (unknown ids and junk dropped, short pages padded)', () => {

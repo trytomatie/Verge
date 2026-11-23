@@ -12,6 +12,7 @@ import items from '../../assets/icons/index.json';
 import uiElements from '../../assets/ui/elements.json';
 import { iconFor } from './icons.ts';
 import { act } from './net.ts';
+import { VoiceRow } from './audio/VoiceRow.tsx';
 import './sheet.css';
 
 /* ------------------------------------------------------------------ language */
@@ -289,6 +290,7 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
           <ConditionAdd c={c} />
         </form>
       )}
+      {(dm || (!readOnly && !isNpcView)) && <VoiceRow state={state} c={c} />}
       {!isNpcView && (
         <>
           <div className="sh-abils">

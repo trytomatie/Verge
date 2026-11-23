@@ -6,6 +6,7 @@ import { connect, useGame } from './net.ts';
 import { PlayerView } from './player/PlayerView.tsx';
 import { LobbyScreen } from './lobby/Lobby.tsx';
 import { useSfx } from './sfx.tsx';
+import { useAudio } from './audio/ui.tsx';
 import { useLang } from './ui.tsx';
 
 type Session = { role?: 'dm' | 'player'; campaign: string } | null;
@@ -34,6 +35,7 @@ export function App() {
 function Table() {
   const { state, me, connected, lobby } = useGame();
   useSfx();
+  useAudio(state);
   if (lobby) return <LobbyScreen status={lobby} />;
   if (!state || !me)
     return (

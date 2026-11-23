@@ -3,6 +3,7 @@
 // slots are numbered row by row, the first row is keys 1-9, 0.
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import { SFX } from '../../../shared/sfx.ts';
+import { AMBIENCES, MUSIC_MOODS } from '../../../shared/audio.ts';
 
 export const COLS = 10;
 export const ROWS = 3;
@@ -110,21 +111,25 @@ export const TOOL_PAGES = 5;
 const ROW1 = ['reveal', 'hide', 'size', 'revealAll', 'fogAll', 'wall', 'erase', 'prep', 'hidden', 'startFight', 'nextTurn', 'endFight'];
 const ROW2 = ['restore', 'shortRest', 'longRest'];
 const SOUNDS = SFX.map(s => `sfx:${s}`);
+/** The music page (client/src/audio/ui.tsx musicTool): moods, stop, ambience layers, stop, the mixer. */
+export const MUSIC = [...MUSIC_MOODS.map(m => `music:${m}`), 'music:stop', ...AMBIENCES.map(m => `amb:${m}`), 'amb:stop', 'music:mixer'];
 // map drawing (client/src/draw): the tools, then the layer switch (everyone / DM only); page 1, row 3
 const DRAW = ['draw_pen', 'draw_line', 'draw_rect', 'draw_circle', 'draw_text', 'draw_template', 'draw_measure', 'draw_erase', 'draw_layer'];
 /** Every DM tool (the "All tools" drawer's order). */
-export const DM_TOOLS = [...ROW1, ...ROW2, ...DRAW, ...SOUNDS];
+export const DM_TOOLS = [...ROW1, ...ROW2, ...DRAW, ...SOUNDS, ...MUSIC];
 export type ToolPages = Layout[];
 
 /** A page holding only sounds is labelled "Sounds" instead of its number. */
 export const isSoundPage = (l: Layout) => l.some(Boolean) && l.every(x => !x || x.startsWith('sfx:'));
+/** A page holding only music tools is labelled "Music". */
+export const isMusicPage = (l: Layout) => l.some(Boolean) && l.every(x => !x || MUSIC.includes(x));
 
 const isTool = (id: unknown): id is string => typeof id === 'string' && (DM_TOOLS.includes(id) || /^npc:./.test(id));
 const fit = (l: unknown): Layout => empty(TOOL_SLOTS).map((_, i) => (Array.isArray(l) && isTool(l[i]) ? l[i] : null));
 
 /** Saved pages, fitted to the current size (unknown ids dropped); nothing saved = the default pages. */
 export function toolPages(saved?: unknown): ToolPages {
-  if (!Array.isArray(saved)) return [fit([...ROW1, ...ROW2, ...empty(TOOL_COLS - ROW2.length), ...DRAW]), fit(SOUNDS), ...Array.from({ length: TOOL_PAGES - 2 }, () => empty(TOOL_SLOTS))];
+  if (!Array.isArray(saved)) return [fit([...ROW1, ...ROW2, ...empty(TOOL_COLS - ROW2.length), ...DRAW]), fit(SOUNDS), fit(MUSIC), ...Array.from({ length: TOOL_PAGES - 3 }, () => empty(TOOL_SLOTS))];
   return Array.from({ length: TOOL_PAGES }, (_, p) => fit(saved[p]));
 }
 

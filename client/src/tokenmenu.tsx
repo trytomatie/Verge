@@ -10,6 +10,8 @@ import type { HotbarEntry } from '../../shared/rules-api.ts';
 import { ABILITIES, type Character, type GameState, type Id, type Side, type Token } from '../../shared/types.ts';
 import uiElements from '../../assets/ui/elements.json';
 import { iconFor, throwIconFor } from './icons.ts';
+import { emoteIconUrl } from './audio/emotes.ts';
+import { emoteItems } from './audio/ui.tsx';
 import { ABBR, abbr, charOfToken, condName, mod, send, sign, tokenOfChar, tokensOf } from './ui.tsx';
 
 export interface MenuItem {
@@ -204,6 +206,7 @@ export function dmTokenItems(state: GameState, tokenId: Id, h: { openCard: () =>
   if (c) {
     out.push({ id: 'side', label: t('tm.side'), icon: uiIcon('icon_stat_ac'), hint: t(`side.${c.side}`), sub: SIDES.map(s => ({ id: `side:${s}`, label: t(`side.${s}`), checked: c.side === s, on: () => send({ type: 'setSide', char: c.id, side: s }) })) });
     out.push({ id: 'speak', label: t('tm.speak', { name: c.sheet.name }), icon: uiIcon('icon_talk'), on: h.speak });
+    out.push({ id: 'emote', label: t('emote.title'), icon: emoteIconUrl('wave'), sub: emoteItems(tk.id, send) });
     out.push({ id: 'roll', label: t('tm.roll'), icon: uiIcon('icon_stat_dice'), sub: [
       { id: 'check', label: t('tm.checks'), icon: uiIcon('icon_stat_dice'), sub: ABILITIES.map(a => {
         const b = mod(c.sheet.abilities[a]);
@@ -266,6 +269,7 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
     return [
       { id: 'sheet', label: t('tm.sheet'), icon: uiIcon('icon_stat_prof'), on: h.sheet },
       { id: 'inv', label: t('pl.inventory'), icon: uiIcon('icon_stat_gold'), on: h.inventory },
+      { id: 'emote', label: t('emote.title'), icon: emoteIconUrl('wave'), hint: 'E', sub: emoteItems(tk.id, send) },
       ...self.map((e, i) => item(e, { on: use(e), sep: i === 0 })),
     ];
   }

@@ -440,3 +440,15 @@ button.tmenu-row:hover, button.tmenu-row:focus-visible, button.tmenu-row:focus {
 .handoutrow { gap: 4px; padding: 4px 6px; cursor: default; }
 .handoutrow .row { gap: 6px; }
 .handout-thumb { width: 40px; height: 40px; object-fit: cover; box-shadow: 0 0 0 var(--s) var(--gold-dim); }
+
+/* ---- audio and emotes (client/src/audio) ---- */
+.emotebtn { position: absolute; right: 8px; top: 184px; z-index: 6; }
+.emotewheel-back { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .25); }
+.emotewheel { position: absolute; left: 50%; top: 50%; width: 0; height: 0; animation: toast-in .15s ease-out both; }
+.emotewheel-c { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
+.emoteslot { position: absolute; transform: translate(-50%, -50%); width: 52px; height: 52px; }
+.emoteslot img { width: 36px; height: 36px; image-rendering: pixelated; }
+.emoteslot:hover, .emoteslot:focus-visible { filter: brightness(1.25) drop-shadow(0 0 6px rgba(242, 192, 88, .7)); outline: none; }
+.sh-voice { gap: 4px; padding: 4px 0; border-top: var(--s) solid var(--gold-dim); }
+.sh-voice select { max-width: 90px; }
+.musicpanel { width: 340px; max-width: calc(100vw - 16px); gap: 6px; }

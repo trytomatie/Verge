@@ -44,15 +44,15 @@ test('DM tools: pages of slots, an NPC spawn slot by drag and drop, right-click 
   await page.mouse.click(at.x, at.y, { button: 'right' });
   await expect(slot(0)).toHaveAttribute('aria-pressed', 'false');
 
-  // page 3 starts empty; Snikkle from the library list becomes a spawn slot there and stays after a reload
-  await page.getByRole('tab', { name: 'Page 3' }).click();
+  // page 4 starts empty (page 3 is the music); Snikkle from the library list becomes a spawn slot there and stays after a reload
+  await page.getByRole('tab', { name: 'Page 4' }).click();
   await expect(slot(0)).toHaveClass(/empty/);
   await page.getByRole('button', { name: 'npcs' }).click();
   await page.getByRole('button', { name: /Snikkle/ }).first().dragTo(slot(0));
   await expect(slot(0)).toHaveAttribute('aria-label', 'Snikkle');
   await page.reload();
   await page.getByRole('tab', { name: 'DM tools' }).click();
-  await expect(page.getByRole('tab', { name: 'Page 3' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Page 4' })).toHaveAttribute('aria-selected', 'true');
   await expect(slot(0)).toHaveAttribute('aria-label', 'Snikkle');
 
   // click arms it, a click on a square places one there
