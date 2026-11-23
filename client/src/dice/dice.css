@@ -1,0 +1,60 @@
+/* Dice-roll overlay (DiceOverlay.tsx). Never takes input. */
+.dice-layer { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+
+.dice-big {
+  position: absolute; left: 50%; bottom: 210px; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.dice-big.fade { animation: dice-fade 350ms steps(4) forwards; }
+.dice-big.nat1.shown .dice-stage { animation: dice-shake 400ms steps(8); }
+@keyframes dice-fade { to { opacity: 0; transform: translateX(-50%) translateY(8px); } }
+@keyframes dice-shake {
+  0%, 100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); } 80% { transform: translateX(4px); }
+}
+
+.dice-stage { position: relative; }
+.dice-stage canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .45)); }
+
+.dice-num {
+  position: absolute; transform: translate(-50%, -50%); font: 32px var(--font); line-height: 1; color: #fff3d0;
+  text-shadow: 2px 0 0 #0c0b0f, -2px 0 0 #0c0b0f, 0 2px 0 #0c0b0f, 0 -2px 0 #0c0b0f, 2px 2px 0 #0c0b0f, -2px 2px 0 #0c0b0f, 2px -2px 0 #0c0b0f, -2px -2px 0 #0c0b0f;
+  animation: dice-pop 220ms steps(3);
+}
+.dice-num.dropped { color: #8a8494; font-size: 24px; }
+.dice-big.small .dice-num { font-size: 20px; }
+.dice-big.small .dice-num.dropped { font-size: 16px; }
+.dice-big.nat20 .dice-num:not(.dropped) { color: var(--gold); }
+.dice-big.nat1 .dice-num:not(.dropped) { color: #ff6a5a; }
+@keyframes dice-pop { from { transform: translate(-50%, -50%) scale(1.6); } }
+
+.dice-result { padding: 4px 12px; font-size: 16px; color: var(--ink); white-space: nowrap; display: flex; gap: 8px; align-items: baseline; }
+.dice-nat { color: var(--gold); }
+.dice-big.nat1 .dice-nat { color: #ff6a5a; }
+
+/* natural 20: square gold sparks fly out of the kept die, plus a glint */
+.dice-burst { position: absolute; width: 0; height: 0; }
+.dice-burst::before {
+  content: ''; position: absolute; left: -70px; top: -70px; width: 140px; height: 140px;
+  background: radial-gradient(circle, rgba(255, 224, 140, .7) 0 30%, transparent 62%);
+  animation: dice-glint 900ms steps(6) forwards;
+}
+.dice-burst i {
+  position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; background: var(--gold); box-shadow: 0 0 0 2px #7a4a10;
+  transform: rotate(var(--a)) translateY(0); animation: dice-spark 1000ms steps(10) forwards;
+}
+.dice-big.nat20.shown canvas { animation: dice-gold 1200ms steps(6); }
+@keyframes dice-gold { 0%, 60% { filter: drop-shadow(0 0 0 #f2c058) drop-shadow(0 0 10px #f2c058); } }
+@keyframes dice-glint { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+@keyframes dice-spark { to { transform: rotate(var(--a)) translateY(-110px); opacity: 0; } }
+
+/* other people's rolls: small chips above the log tab */
+.dice-chips { position: absolute; right: 8px; bottom: calc(66% + 8px); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.dice-chip { padding: 2px 8px; font-size: 14px; white-space: nowrap; animation: dice-chip-in 200ms steps(3); }
+.dice-chip.nat20 { color: var(--gold); }
+.dice-chip.nat1 { color: #ff6a5a; }
+@keyframes dice-chip-in { from { transform: translateX(16px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dice-big *, .dice-big, .dice-chip { animation: none !important; }
+}

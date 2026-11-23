@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { errorText, t } from '../../shared/i18n/index.ts';
+import { DiceOverlay } from './dice/DiceOverlay.tsx';
 import { DmView } from './dm/DmView.tsx';
 import { connect, useGame } from './net.ts';
 import { PlayerView } from './player/PlayerView.tsx';
@@ -39,6 +40,7 @@ function Table() {
   return (
     <>
       {me.role === 'dm' ? <DmView state={state} me={me} /> : <PlayerView state={state} me={me} />}
+      <DiceOverlay state={state} me={me} />
       {!connected && <div className="toast win ttl">{t('app.reconnecting')}</div>}
     </>
   );
