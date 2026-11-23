@@ -881,6 +881,54 @@
    "w": 27,
    "h": 33
   },
+  "icon_blade_ward": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_dancing_lights": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_druidcraft": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_friends": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_light": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_mending": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_message": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_minor_illusion": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_prestidigitation": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_resistance": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_shillelagh": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_spare_the_dying": {
+   "w": 39,
+   "h": 40
+  },
   "panel_main": {
    "w": 46,
    "h": 39,
