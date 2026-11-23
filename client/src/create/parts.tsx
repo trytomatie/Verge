@@ -5,6 +5,8 @@ import { hasKey, t, tm } from '../../../shared/i18n/index.ts';
 import type { ClassFeature } from '../../../shared/classes/types.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import { animOf, type SpriteInfo } from '../map/anim.ts';
+import { loadLooks, lookSheet } from '../map/looks.ts';
+import { isLook } from '../../../shared/look.ts';
 import { iconFor } from '../icons.ts';
 import { usePixelTip } from '../pixeltip.tsx';
 import { OptionTip, SpellTip } from './tips.tsx';
@@ -117,11 +119,13 @@ export function SpriteThumb({ s, size = 64 }: { s: SpriteInfo; size?: number }) 
   return <span className="cc-sprite" style={{ width: s.w, height: s.h, zoom: k, backgroundImage: `url(/assets/sprites/${s.id}.png)`, backgroundPosition: `${-c[0]}px ${-c[1]}px` }} />;
 }
 
-/** A square portrait cut from the sprite's head (top middle of its first frame), as a small PNG data url. */
-export function spritePortrait(s: SpriteInfo): Promise<string> {
+/** A square portrait cut from the sprite's head (top middle of its first frame), as a small PNG data url.
+ *  A built look ("look:..." id) is baked first and cut the same way. */
+export async function spritePortrait(s: SpriteInfo): Promise<string> {
+  const look = isLook(s.id) ? (await loadLooks(), lookSheet(s.id)) : null;
+  if (isLook(s.id) && !look) return '';
   return new Promise(res => {
-    const img = new Image();
-    img.onload = () => {
+    const cut = (img: CanvasImageSource) => {
       const [fx, fy] = frameOf(s);
       const side = Math.round(Math.min(s.w, s.h) * 0.6);
       const cv = document.createElement('canvas');
@@ -131,6 +135,9 @@ export function spritePortrait(s: SpriteInfo): Promise<string> {
       g.drawImage(img, fx + Math.round((s.w - side) / 2), fy + 2, side, side, 0, 0, 64, 64);
       res(cv.toDataURL('image/png'));
     };
+    if (look) return cut(look.canvas);
+    const img = new Image();
+    img.onload = () => cut(img);
     img.onerror = () => res('');
     img.src = `/assets/sprites/${s.id}.png`;
   });

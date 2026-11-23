@@ -18,6 +18,10 @@ import { ABILITIES, type Character, type GameState, type Id } from '../../../sha
 import { abbr, CharCard, send, sign, skillLabel, toast } from '../ui.tsx';
 import { usePixelTip } from '../pixeltip.tsx';
 import { asList, Choose, FeatureBox, Group, label, SpellGrid, SpriteThumb, spritePortrait, useSprites } from './parts.tsx';
+import { LookBuilder } from './LookBuilder.tsx';
+import type { SpriteInfo } from '../map/anim.ts';
+import { Segmented } from '../toggle.tsx';
+import { DEFAULT_LOOK, isLook, lookId } from '../../../shared/look.ts';
 import { AbilityTip, BackgroundTip, bonusText, ClassTip, EquipTip, OptionTip, RaceTip, raceBonus, SkillTip, SubclassTip, TongueTip, ToolTip } from './tips.tsx';
 
 const STEPS = ['race', 'class', 'background', 'abilities', 'spells', 'appearance', 'review'] as const;
@@ -375,9 +379,12 @@ function LookStep({ state, inp, set }: StepProps & { state: GameState }) {
   const list = useSprites();
   const [fromSprite, setFromSprite] = useState('');
   const portraits = [...new Set(Object.values(state.characters).map(c => c.sheet.portrait).filter((p): p is string => !!p && !p.startsWith('data:')))];
+  const [lastLook, setLastLook] = useState(isLook(inp.sprite) ? inp.sprite : lookId(DEFAULT_LOOK));
+  const built = isLook(inp.sprite);
   const pickSprite = async (id: string) => {
     set({ sprite: id || undefined });
-    const s = list.find(x => x.id === id);
+    if (isLook(id)) setLastLook(id);
+    const s: SpriteInfo | undefined = isLook(id) ? { id, name: '', kind: 'player', w: 72, h: 62, anims: { idle_down: [[0, 0]] } } : list.find(x => x.id === id);
     const url = s ? await spritePortrait(s) : '';
     setFromSprite(url);
     if (!inp.portrait || inp.portrait.startsWith('data:')) set({ sprite: id || undefined, portrait: url || undefined });
@@ -387,11 +394,14 @@ function LookStep({ state, inp, set }: StepProps & { state: GameState }) {
       <Group title={t('cc.name')}>
         <input className="field cc-name" maxLength={40} value={inp.name} onChange={e => set({ name: e.target.value })} aria-label={t('cc.name')} autoFocus />
       </Group>
-      <Group title={t('cc.sprite')}>
-        <div className="cc-pick">
-          <button className={`cc-cell ${!inp.sprite ? 'on' : ''}`} onClick={() => pickSprite('')} title={t('cc.none')}>-</button>
-          {list.map(s => <button key={s.id} className={`cc-cell ${inp.sprite === s.id ? 'on' : ''}`} onClick={() => pickSprite(s.id)} title={s.name || s.id} aria-label={s.name || s.id}><SpriteThumb s={s} /></button>)}
-        </div>
+      <Group title={t('cc.sprite')} right={<Segmented label={t('cc.sprite')} value={built ? 'parts' : 'ready'} options={[{ v: 'parts', label: t('look.parts') }, { v: 'ready', label: t('look.ready') }]}
+        onChange={v => pickSprite(v === 'parts' ? lastLook : '')} />}>
+        {built ? <LookBuilder value={inp.sprite!} onChange={pickSprite} /> : (
+          <div className="cc-pick">
+            <button className={`cc-cell ${!inp.sprite ? 'on' : ''}`} onClick={() => pickSprite('')} title={t('cc.none')}>-</button>
+            {list.map(s => <button key={s.id} className={`cc-cell ${inp.sprite === s.id ? 'on' : ''}`} onClick={() => pickSprite(s.id)} title={s.name || s.id} aria-label={s.name || s.id}><SpriteThumb s={s} /></button>)}
+          </div>
+        )}
       </Group>
       <Group title={t('cc.portrait')}>
         <div className="cc-pick">

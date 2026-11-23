@@ -720,6 +720,22 @@ button.jr-obj:hover { color: #fff; }
 .cc-cell:hover { border-image-source: url('/assets/ui/1x/slot_hover.png'); }
 .cc-cell.on { border-image-source: url('/assets/ui/1x/slot_selected.png'); filter: drop-shadow(0 0 4px rgba(242, 192, 88, .6)); }
 .cc-cell img { width: 60px; height: 60px; object-fit: cover; image-rendering: pixelated; }
+/* the look builder (create/LookBuilder.tsx): preview on the left, one row per slot on the right */
+.lb { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.lb-stage { gap: 6px; align-items: center; }
+.lb-canvas { display: block; background: #15111b; image-rendering: pixelated; border-style: solid; border-width: calc(5 * var(--s)); border-image: url('/assets/ui/1x/slot.png') 5 fill / calc(5 * var(--s)) stretch; }
+.lb-turn { gap: 4px; }
+.lb-turn .chip, .lb-arrow { min-height: 26px; min-width: 28px; display: inline-grid; place-items: center; }
+.lb-rows { gap: 6px; min-width: 260px; flex: 1; }
+.lb-row { display: grid; grid-template-columns: 96px auto 112px auto 1fr; align-items: center; gap: 6px; min-height: 30px; }
+.lb-k { color: var(--ink-dim); }
+.lb-v { text-align: center; color: var(--ink); }
+.lb-arrow:disabled { opacity: .35; cursor: default; filter: none; }
+.lb-swatches { grid-column: 2 / 6; display: flex; flex-wrap: wrap; gap: 4px; }
+.lb-swatch { width: 28px; height: 28px; padding: 0; cursor: pointer; border-style: solid; border-width: calc(5 * var(--s)); border-image: url('/assets/ui/1x/slot.png') 5 / calc(5 * var(--s)) stretch; background-clip: padding-box; image-rendering: pixelated; }
+.lb-swatch:hover { border-image-source: url('/assets/ui/1x/slot_hover.png'); }
+.lb-swatch.on { border-image-source: url('/assets/ui/1x/slot_selected.png'); filter: drop-shadow(0 0 4px rgba(242, 192, 88, .6)); }
+.lb-swatch:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .cc-sprite { display: block; background-repeat: no-repeat; image-rendering: pixelated; }
 .cc-name { font-size: 20px; max-width: 420px; }
 .cc-review { max-width: 760px; }

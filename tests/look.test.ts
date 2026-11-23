@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import {
-  bakeLook, CELL_H, CELL_W, COLOR_SLOTS, DEFAULT_LOOK, EYES, FIXED, HAIR, isLook, LOOK_KEYS, LOOK_SLOTS, lookId, optionsOf, parseLook, pieceKey, randomLook, SKIN,
+  bakeLook, CELL_H, cleanSpriteId, CELL_W, COLOR_SLOTS, DEFAULT_LOOK, EYES, FIXED, HAIR, isLook, LOOK_KEYS, LOOK_SLOTS, lookId, optionsOf, parseLook, pieceKey, randomLook, SKIN,
   type PartsIndex, type Pixels,
 } from '../shared/look.ts';
 
@@ -26,6 +26,12 @@ test('a look id round-trips, fills defaults, drops unknown keys and values, and 
   assert.deepEqual(parseLook('look:hair=mohawk,wings=yes,eyes=green'), { ...DEFAULT_LOOK, eyes: 'green' });
   assert.equal(lookId({ eyes: 'green', hair: 'bun' }), lookId(parseLook('look:hair=bun,eyes=green')));
   for (let i = 0; i < 20; i++) { const r = randomLook(); for (const k of LOOK_KEYS) assert.ok(optionsOf(k).includes(r[k])); }
+});
+
+test('a sprite id from a client: file names and looks pass (looks normalised), anything else is dropped', () => {
+  assert.equal(cleanSpriteId('john'), 'john');
+  assert.equal(cleanSpriteId('look:hair=bun'), lookId({ hair: 'bun' }));
+  for (const bad of ['../x', 'a b', '', 7, undefined, 'x'.repeat(41)]) assert.equal(cleanSpriteId(bad), undefined);
 });
 
 test('the atlas only uses ramp colours, and the key ramps never clash with each other or with drawn colours', () => {

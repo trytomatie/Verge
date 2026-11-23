@@ -77,6 +77,10 @@ export function parseLook(id: string): Look {
 /** The sprite id of a recipe, every key in a fixed order (equal looks give equal ids, so they share a bake). */
 export const lookId = (l: Partial<Look>) => LOOK_PREFIX + LOOK_KEYS.map(k => `${k}=${optionsOf(k).includes(l[k] as string) ? l[k] : DEFAULT_LOOK[k]}`).join(',');
 
+/** A sprite id as given by a client: a sprite file name, or a look (rewritten in its normal form); else undefined. */
+export const cleanSpriteId = (id: unknown): string | undefined =>
+  typeof id !== 'string' || !id ? undefined : isLook(id) ? lookId(parseLook(id)) : /^[\w-]{1,40}$/.test(id) ? id : undefined;
+
 /** A random look (rnd = Math.random or a seeded one). */
 export const randomLook = (rnd: () => number = Math.random): Look =>
   Object.fromEntries(LOOK_KEYS.map(k => { const o = optionsOf(k); return [k, o[Math.floor(rnd() * o.length) % o.length]]; })) as Look;

@@ -1,16 +1,18 @@
 // The sprite kit in the browser: loads assets/sprites (index.json + one atlas png per sheet) and hands
 // out Pixi textures per frame. Each frame is cut once into its own canvas with a 1 px transparent
 // border (drawing straight from a packed atlas at fractional zoom samples the neighbouring cells).
-// 1 sprite px = token width / 40; textures use nearest scaling. Shared by every MapView.
+// 1 sprite px = token width / 40; textures use nearest scaling. Shared by every MapView. Built looks
+// ("look:..." ids, map/looks.ts) are baked into a canvas on first use and then work like any sheet.
 import { CanvasSource, Texture } from 'pixi.js';
 import { animOf, fxFrame, fxLen, type Cell, type SpriteInfo } from './anim.ts';
+import { loadLooks, lookSheet } from './looks.ts';
 
 const BASE = '/assets/sprites/';
 
 export class SpriteKit {
   byId = new Map<string, SpriteInfo>();
   fxSheet = new Map<string, SpriteInfo>(); // effect name -> its sheet
-  private imgs = new Map<string, HTMLImageElement>();
+  private imgs = new Map<string, HTMLImageElement | HTMLCanvasElement>();
   private frames = new Map<string, Texture>();
   private smoothOn = false;
 
@@ -24,7 +26,7 @@ export class SpriteKit {
   ready: Promise<void>;
 
   constructor() {
-    this.ready = fetch(BASE + 'index.json')
+    const index = fetch(BASE + 'index.json')
       .then(r => (r.ok ? r.json() : []))
       .then((list: SpriteInfo[]) => {
         for (const s of list) {
@@ -34,22 +36,27 @@ export class SpriteKit {
         }
       })
       .catch(() => {});
+    this.ready = Promise.all([index, loadLooks()]).then(() => {});
   }
 
-  /** A token sprite (not an effect sheet) by id. */
+  /** A token sprite (not an effect sheet) by id; a built look is baked here on first use. */
   info(id: string | undefined): SpriteInfo | undefined {
+    if (id && !this.byId.has(id)) {
+      const b = lookSheet(id);
+      if (b) (this.byId.set(id, b.info), this.imgs.set(id, b.canvas));
+    }
     const s = id ? this.byId.get(id) : undefined;
     return s && s.kind !== 'fx' ? s : undefined;
   }
 
-  private image(s: SpriteInfo): HTMLImageElement | null {
+  private image(s: SpriteInfo): HTMLImageElement | HTMLCanvasElement | null {
     let im = this.imgs.get(s.id);
     if (!im) {
       im = new Image();
       im.src = BASE + s.id + '.png';
       this.imgs.set(s.id, im);
     }
-    return im.complete && im.naturalWidth ? im : null;
+    return im instanceof HTMLCanvasElement || (im.complete && im.naturalWidth) ? im : null;
   }
 
   /** Texture of one atlas cell (w+2 x h+2 incl. the border), null while the atlas still loads. */

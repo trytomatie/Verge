@@ -10,6 +10,7 @@ import { SPELLS, spellKey, title } from '../../shared/spells.ts';
 import { buildSheet, levelOffer, rollScores, START_GOLD, validateCreate, validateLevel, applyLevel, type CreateInput, type LevelInput } from '../../shared/create.ts';
 import type { Character, Id } from '../../shared/types.ts';
 import { msg } from '../../shared/i18n/index.ts';
+import { cleanSpriteId } from '../../shared/look.ts';
 import { sizeCells } from '../../shared/grid.ts';
 import { freeSpot } from '../../shared/scenes.ts';
 import { controls, isDmSide, newId, refuse, scene, type Ctx, type Handler } from '../table.ts';
@@ -53,7 +54,7 @@ export const createHandlers: Record<string, Handler> = {
       if (err) return err;
     }
     if (inp.portrait && !PORTRAIT.test(String(inp.portrait))) inp.portrait = undefined;
-    if (inp.sprite && !/^[\w-]{1,40}$/.test(String(inp.sprite))) inp.sprite = undefined;
+    inp.sprite = cleanSpriteId(inp.sprite);
     let gold = 0;
     if (inp.gold && START_GOLD[inp.cls]) {
       const [n, m] = START_GOLD[inp.cls];
