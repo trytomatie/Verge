@@ -160,8 +160,12 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 - Devotion, Ancients, Vengeance: oath spells (data done), two Channel Divinity options each
 
 ### Ranger
-- [-] Favored Enemy (pick) - [-] Natural Explorer (pick) - [-] Fighting Style - [-] Primeval Awareness
-- Hunter: [-] Hunter's Prey (pick). Beast Master: [-] Ranger's Companion
+- [tested] Favored Enemy (pick; advantage on Survival/INT checks while one is on the scene) - [tested] Natural Explorer
+  (pick; narrated) - [tested] Fighting Style (Archery, Defense, Dueling, Two-Weapon via `Attack.hand === 'off'`) -
+  [tested] spellcasting (half, WIS, known table) - [tested] Primeval Awareness (slot spent, types in a secret DM log)
+- Hunter: [tested] Hunter's Prey: Colossus Slayer, Giant Killer (reaction), Horde Breaker (bar entry, pick the creature).
+  Beast Master: [tested] Ranger's Companion (own token `<ranger id>-companion`, played by the ranger's player, out of
+  the initiative order; bar: call, Command: Attack/Dash/Disengage/Dodge/Help, Companion: Move; long rest heals it)
 
 ### Rogue
 - [tested] Expertise (pick of 2 incl. thieves' tools; totals live in the sheet, `toolsBonus` for tools) -
