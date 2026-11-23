@@ -1049,6 +1049,50 @@
    "w": 40,
    "h": 40
   },
+  "icon_conjure_animals": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_conjure_barrage": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_counterspell": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_create_food_and_water": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_crusader_s_mantle": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_daylight": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_dispel_magic": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_elemental_weapon": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feign_death": {
+   "w": 40,
+   "h": 34
+  },
+  "icon_fireball": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_fly": {
+   "w": 40,
+   "h": 39
+  },
   "icon_eldritch_blast": {
    "w": 36,
    "h": 38
