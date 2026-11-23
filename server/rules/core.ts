@@ -68,7 +68,7 @@ export function bodies(s: GameState): { t: Token; c: Character }[] {
 
 // Conditions that only mean something during a fight (cleared when it ends and on rests).
 export const FIGHT_CONDS = ['dashing', 'dodging', 'disengaged', 'reckless', 'helped', 'hidden', 'raging', 'blessed', 'baned', 'outlined', 'inspired', 'shield of faith', 'asleep', 'restrained', 'paralyzed',
-  'goaded', 'distracted', 'feinted', 'menaced', 'disarmed', 'evasive', 'stopped']; // the last six: Battle Master maneuvers (fighter.ts)
+  'goaded', 'distracted', 'feinted', 'menaced', 'disarmed', 'evasive', 'eldritch-struck', 'stopped']; // goaded..evasive: Battle Master maneuvers, eldritch-struck: Eldritch Strike (fighter.ts), stopped: Sentinel (feats.ts)
 export const isFightCond = (x: string) => FIGHT_CONDS.includes(x) || x.startsWith('mark:');
 
 export const freshEconomy = (s: GameState): Economy => ({ action: true, bonus: true, reaction: true, moved: 0, creative: s.settings.creativeCharges });
