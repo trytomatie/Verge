@@ -19,6 +19,7 @@ import { JoinActions, JoinToast, LobbySettings } from '../lobby/Lobby.tsx';
 import { CreatureButtons, NewCreatureButton } from './CreatureEditor.tsx';
 import { bringParty, openSceneEditor, SceneEditorHost, switchToScene } from './SceneEditor.tsx';
 import { GrantSpellHost } from './GrantSpell.tsx';
+import { GiveItemHost } from './GiveItem.tsx';
 import { DockTabs, npcDrag, ToolsBar } from './ToolsBar.tsx';
 import { DrawPalette } from '../draw/DrawPalette.tsx';
 import { useDrawTool } from '../draw/tool.ts';
@@ -138,6 +139,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           <DockTabs mode={dock} setMode={setDockMode} />
           <SceneEditorHost state={state} />
           <GrantSpellHost state={state} />
+          <GiveItemHost state={state} />
           {dock === 'tools' && <ToolsBar state={state} dm={me.id || 'dm'} target={charOfToken(state, selected)} brush={brush} setBrush={setBrush} hidden={spawnHidden} setHidden={setSpawnHidden} draw={ds} />}
           {dock === 'tools' && ds.tool && <DrawPalette state={state} dm ds={ds} onClose={() => ds.setTool(null)} />}
           {dock === 'party' && barChar && (

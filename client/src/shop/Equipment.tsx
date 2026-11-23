@@ -89,7 +89,7 @@ export function Equipment({ c, readOnly }: { c: Character; readOnly?: boolean })
         </div>
       )}
       {!pv && warn.length > 0 && <div className="col doll-pv">{warn.map(w => <span key={w} className="loss">{t(w)}</span>)}</div>}
-      {tip && <ItemTip line={tip.line} at={tip.at} foot={readOnly ? [] : [t('eq.hintOff')]} />}
+      {tip && <ItemTip line={tip.line} at={tip.at} c={c} foot={readOnly ? [] : [t('eq.hintOff')]} />}
     </div>
   );
 }

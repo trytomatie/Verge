@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
 import { SKILLS, spellKey, spellOf, title } from '../../shared/spells.ts';
 import { grantHow, openGrantSpell, spellIcon } from './dm/GrantSpell.tsx';
+import { openGiveItem } from './dm/GiveItem.tsx';
 import { bonusParts, featKey } from './sheetTips.ts';
 import items from '../../assets/icons/index.json';
 import uiElements from '../../assets/ui/elements.json';
@@ -300,6 +301,7 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
           {tok && <button type="button" className="chip" onClick={() => send({ type: 'updateToken', token: tok.id, hidden: !tok.hidden })}>{tok.hidden ? t('card.reveal') : t('card.hide')}</button>}
           <ConditionAdd c={c} />
           {c.kind === 'pc' && <button type="button" className="chip" onClick={() => openGrantSpell(c.id)}>{t('gs.menu')}</button>}
+          <button type="button" className="chip" onClick={() => openGiveItem(c.id)}>{t('tm.giveItem')}</button>
         </form>
       )}
       {(dm || (!readOnly && !isNpcView)) && <VoiceRow state={state} c={c} />}
