@@ -15,7 +15,9 @@ import { LANGUAGES, RACES, raceOf, subraceOf, TRAIT_NAMES } from '../../../share
 import { ALL_SPELLS } from '../../../shared/spells/index.ts';
 import { ABILITIES, type Character, type GameState, type Id } from '../../../shared/types.ts';
 import { abbr, CharCard, send, sign, skillLabel, toast } from '../ui.tsx';
+import { usePixelTip } from '../pixeltip.tsx';
 import { asList, Choose, FeatureBox, Group, label, SpellGrid, SpriteThumb, spritePortrait, useSprites } from './parts.tsx';
+import { AbilityTip, BackgroundTip, bonusText, ClassTip, EquipTip, OptionTip, RaceTip, raceBonus, SkillTip, SubclassTip, TongueTip, ToolTip } from './tips.tsx';
 
 const STEPS = ['race', 'class', 'background', 'abilities', 'spells', 'appearance', 'review'] as const;
 type Step = (typeof STEPS)[number];
@@ -111,26 +113,27 @@ type StepProps = { inp: CreateInput; set: (p: Partial<CreateInput>) => void };
 function RaceStep({ inp, set }: StepProps) {
   const race = raceOf(inp.race)!;
   const sub = subraceOf(race, inp.subrace);
-  const bonus = (ab: Partial<Record<string, number>>) => Object.entries(ab).map(([a, n]) => `${abbr(a)} ${sign(n || 0)}`).join(', ');
+  const tip = usePixelTip();
   const profs = [...(race.weapons || []), ...(sub?.weapons || []), ...(race.armor || []), ...(sub?.armor || []), ...(race.tools || []), ...(sub?.tools || [])].map(p => label('prof', p));
   const skills = [...(race.skills || []), ...(sub?.skills || [])];
   const rc = inp.raceChoices || {};
   return (
     <div className="cc-split">
+      {tip.node}
       <div className="col cc-list">
         {RACES.map(r => (
-          <button key={r.id} className={`cc-item ${r.id === race.id ? 'on' : ''}`} onClick={() => set({ race: r.id, subrace: r.subraces[0]?.id, raceChoices: {} })}>{t(`race.${r.id}`)}</button>
+          <button key={r.id} className={`cc-item ${r.id === race.id ? 'on' : ''}`} {...tip.on(() => <RaceTip race={r} />)} onClick={() => set({ race: r.id, subrace: r.subraces[0]?.id, raceChoices: {} })}>{t(`race.${r.id}`)}</button>
         ))}
       </div>
       <div className="col cc-detail">
         <span className="ttl cc-big">{t(`race.${race.id}`)}</span>
         {race.subraces.length > 0 && (
           <Group title={t('cc.subrace')}>
-            <div className="cc-chips">{race.subraces.map(s => <button key={s.id} className={`chip ${s.id === sub?.id ? 'on' : ''}`} onClick={() => set({ subrace: s.id, raceChoices: {} })}>{t(`race.${s.id}`)}</button>)}</div>
+            <div className="cc-chips">{race.subraces.map(s => <button key={s.id} className={`chip ${s.id === sub?.id ? 'on' : ''}`} {...tip.on(() => <RaceTip race={race} sub={s} />)} onClick={() => set({ subrace: s.id, raceChoices: {} })}>{t(`race.${s.id}`)}</button>)}</div>
           </Group>
         )}
         <div className="cc-facts">
-          <span>{t('cc.bonuses')}: <b>{bonus({ ...race.abilities, ...Object.fromEntries(Object.entries(sub?.abilities || {}).map(([a, n]) => [a, (race.abilities as Record<string, number>)[a] ? (race.abilities as Record<string, number>)[a] + (n || 0) : n])) })}</b></span>
+          <span>{t('cc.bonuses')}: <b>{bonusText(raceBonus(race, sub))}</b></span>
           <span>{t('cc.speed', { ft: sub?.speed || race.speed })} · {t(`cc.size.${race.size}`)}{(sub?.darkvision || race.darkvision) ? ` · ${t('cc.darkvision', { ft: sub?.darkvision || race.darkvision || 0 })}` : ''}</span>
           <span>{t('cc.languages')}: <b>{race.languages.map(l => t(`tongue.${l}`)).join(', ')}</b></span>
           {(profs.length > 0 || skills.length > 0) && <span>{t('cc.profs')}: <b>{[...skills.map(skillLabel), ...profs].join(', ')}</b></span>}
@@ -144,7 +147,7 @@ function RaceStep({ inp, set }: StepProps) {
         </Group>
         {raceChoices(race, sub).map(c => (
           <Choose key={c.id} title={`${t(`ccw.${c.key}`)} · ${t('cc.choose', { n: c.count })}`} count={c.count} options={raceChoiceOptions(c)} value={asList(rc[c.id])}
-            onChange={v => set({ raceChoices: { ...rc, [c.id]: v } })} labelOf={o => (c.key === 'cantrip' ? label('sp', o) : c.key === 'ab' ? abbr(o) : label(c.key, o))} />
+            onChange={v => set({ raceChoices: { ...rc, [c.id]: v } })} labelOf={o => (c.key === 'cantrip' ? label('sp', o) : c.key === 'ab' ? abbr(o) : label(c.key, o))} tipOf={o => <OptionTip k={c.key} o={o} />} />
         ))}
       </div>
     </div>
@@ -164,11 +167,13 @@ function ClassStep({ inp, set }: StepProps) {
   const known = new Set([...given, ...inp.skills]);
   const cTools = toolPicks(def.tools);
   const [n, m] = START_GOLD[def.id];
+  const tip = usePixelTip();
   return (
     <div className="cc-split">
+      {tip.node}
       <div className="col cc-list">
         {CLASS_IDS.map(id => (
-          <button key={id} className={`cc-item ${id === def.id ? 'on' : ''}`} onClick={() => set({ cls: id as ClassId, subclass: CLASSES[id].subclassLevel <= 1 ? CLASSES[id].subclasses[0]?.id : undefined, choices: {}, skills: [], equipment: CLASSES[id].equipment.map(() => 0), classTools: [], cantrips: [], spells: [], prepared: [] })}>
+          <button key={id} className={`cc-item ${id === def.id ? 'on' : ''}`} {...tip.on(() => <ClassTip def={CLASSES[id]} />)} onClick={() => set({ cls: id as ClassId, subclass: CLASSES[id].subclassLevel <= 1 ? CLASSES[id].subclasses[0]?.id : undefined, choices: {}, skills: [], equipment: CLASSES[id].equipment.map(() => 0), classTools: [], cantrips: [], spells: [], prepared: [] })}>
             {t(`cls.${id}`)}<span className="dim"> d{CLASSES[id].hitDie}</span>
           </button>
         ))}
@@ -184,7 +189,7 @@ function ClassStep({ inp, set }: StepProps) {
         </div>
         {def.subclassLevel <= 1 && (
           <Group title={t('cc.subclass')}>
-            <div className="cc-chips">{def.subclasses.map(s => <button key={s.id} className={`chip ${s.id === csub?.id ? 'on' : ''}`} onClick={() => set({ subclass: s.id, choices: {} })}>{t(`sub.${s.id}`)}</button>)}</div>
+            <div className="cc-chips">{def.subclasses.map(s => <button key={s.id} className={`chip ${s.id === csub?.id ? 'on' : ''}`} {...tip.on(() => <SubclassTip def={def} sub={s} />)} onClick={() => set({ subclass: s.id, choices: {} })}>{t(`sub.${s.id}`)}</button>)}</div>
           </Group>
         )}
         <Group title={t('cc.features')}>
@@ -196,9 +201,9 @@ function ClassStep({ inp, set }: StepProps) {
           </div>
         </Group>
         <Choose title={`${t('cc.skills')} · ${t('cc.choose', { n: def.skills.count })}`} count={def.skills.count} options={def.skills.from} value={inp.skills} onChange={v => set({ skills: v })}
-          labelOf={skillLabel} disabled={o => given.includes(o)} />
+          labelOf={skillLabel} disabled={o => given.includes(o)} tipOf={o => <SkillTip k={o} />} />
         {cTools.map((g, i) => (
-          <Choose key={i} title={label('prof', g)} count={1} options={TOOL_GROUPS[g]} value={asList(inp.classTools?.[i])} labelOf={o => label('prof', o)}
+          <Choose key={i} title={label('prof', g)} count={1} options={TOOL_GROUPS[g]} value={asList(inp.classTools?.[i])} labelOf={o => label('prof', o)} tipOf={o => <ToolTip k={o} />}
             onChange={v => { const next = [...(inp.classTools || [])]; next[i] = v[0]; set({ classTools: next }); }} />
         ))}
         <Group title={t('cc.equipment')}>
@@ -206,8 +211,8 @@ function ClassStep({ inp, set }: StepProps) {
           {!inp.gold && def.equipment.map((row, r) => (
             <div key={r} className="cc-chips">
               {row.map((opt, o) => (
-                <button key={o} className={`chip ${(inp.equipment?.[r] ?? 0) === o ? 'on' : ''}`} disabled={row.length === 1}
-                  onClick={() => { const eq = def.equipment.map((_x, k) => inp.equipment?.[k] ?? 0); eq[r] = o; set({ equipment: eq }); }}>{opt}</button>
+                <button key={o} className={`chip ${(inp.equipment?.[r] ?? 0) === o ? 'on' : ''}`} aria-disabled={row.length === 1 || undefined} {...tip.on(() => <EquipTip option={opt} />)}
+                  onClick={() => { if (row.length === 1) return; const eq = def.equipment.map((_x, k) => inp.equipment?.[k] ?? 0); eq[r] = o; set({ equipment: eq }); }}>{opt}</button>
               ))}
             </div>
           ))}
@@ -223,11 +228,13 @@ function BackgroundStep({ inp, set }: StepProps) {
   const bg = backgroundOf(inp.background)!;
   const known = givenLanguages(inp);
   const tp = toolPicks(bg.tools);
+  const tip = usePixelTip();
   return (
     <div className="cc-split">
+      {tip.node}
       <div className="col cc-list">
         {BACKGROUNDS.map(b => (
-          <button key={b.id} className={`cc-item ${b.id === bg.id ? 'on' : ''}`} onClick={() => set({ background: b.id, bgTools: [], bgLanguages: [], skills: inp.skills.filter(s => !b.skills.includes(s)) })}>{t(`bg.${b.id}`)}</button>
+          <button key={b.id} className={`cc-item ${b.id === bg.id ? 'on' : ''}`} {...tip.on(() => <BackgroundTip id={b.id} />)} onClick={() => set({ background: b.id, bgTools: [], bgLanguages: [], skills: inp.skills.filter(s => !b.skills.includes(s)) })}>{t(`bg.${b.id}`)}</button>
         ))}
       </div>
       <div className="col cc-detail">
@@ -239,12 +246,12 @@ function BackgroundStep({ inp, set }: StepProps) {
         </div>
         <Group title={`${t('cc.feature')}: ${t(`bgf.${bg.id}`)}`}><span className="dim">{t(`bgf.${bg.id}.text`)}</span></Group>
         {tp.map((g, i) => (
-          <Choose key={i} title={label('prof', g)} count={1} options={TOOL_GROUPS[g]} value={asList(inp.bgTools?.[i])} labelOf={o => label('prof', o)}
+          <Choose key={i} title={label('prof', g)} count={1} options={TOOL_GROUPS[g]} value={asList(inp.bgTools?.[i])} labelOf={o => label('prof', o)} tipOf={o => <ToolTip k={o} />}
             onChange={v => { const next = [...(inp.bgTools || [])]; next[i] = v[0]; set({ bgTools: next }); }} />
         ))}
         {bg.languages > 0 && (
           <Choose title={`${t('cc.languages')} · ${t('cc.choose', { n: bg.languages })}`} count={bg.languages} options={LANGUAGES.filter(l => !known.includes(l))} value={inp.bgLanguages || []}
-            onChange={v => set({ bgLanguages: v })} labelOf={l => t(`tongue.${l}`)} />
+            onChange={v => set({ bgLanguages: v })} labelOf={l => t(`tongue.${l}`)} tipOf={l => <TongueTip k={l} />} />
         )}
       </div>
     </div>
@@ -267,12 +274,14 @@ function AbilityStep({ inp, set, rolls, onRolled }: StepProps & { rolls?: number
     return left;
   };
   const left = used(inp.base);
+  const tip = usePixelTip();
   const roll = async () => {
     const r = await send({ type: 'rollAbilities' });
     if (r.ok) onRolled((r.data as { rolls: number[] }).rolls);
   };
   return (
     <div className="col">
+      {tip.node}
       <div className="row cc-chips">
         {(['pointbuy', 'array', 'roll'] as Method[]).map(m => <button key={m} className={`chip ${inp.method === m ? 'on' : ''}`} onClick={() => method(m)}>{t(`cc.method.${m}`)}</button>)}
       </div>
@@ -289,7 +298,7 @@ function AbilityStep({ inp, set, rolls, onRolled }: StepProps & { rolls?: number
           const b = inp.base[a];
           const race = final[a] - b;
           return (
-            <div key={a} className="cc-abil">
+            <div key={a} className="cc-abil" {...tip.on(() => <AbilityTip a={a} base={b || undefined} race={race} pointBuy={inp.method === 'pointbuy'} />)}>
               <span className="k">{abbr(a)}</span>
               {inp.method === 'pointbuy' ? (
                 <div className="row" style={{ gap: 2 }}>

@@ -1,13 +1,13 @@
 // Shared item pieces: icons (ours first: icon_item_<ico> / icon_<ico>, else the borrowed assets/icons),
 // names (catalog items translated, campaign text as written), coins, and the BG3-style item tooltip.
 import type { CSSProperties } from 'react';
-import { createPortal } from 'react-dom';
 import ui from '../../../assets/ui/elements.json';
 import borrowed from '../../../assets/icons/index.json';
 import { t } from '../../../shared/i18n/index.ts';
 import { coins, findItem, parseLine, valueOf, type ItemDef } from '../../../shared/items.ts';
 import { diceRange } from '../player/dice.ts';
 import { itemIcon } from '../ui.tsx';
+import { PixelTip, TipBox } from '../pixeltip.tsx';
 
 const HAVE = new Set(Object.keys((ui as { elements: Record<string, unknown> }).elements));
 const OLD = new Set((borrowed as { id: string }[]).map(b => b.id));
@@ -46,8 +46,14 @@ export function Coins({ gp, style }: { gp: number; style?: CSSProperties }) {
 const typeLine = (d: ItemDef) =>
   d.type === 'weapon' ? t('itype.weaponCat', { _cat: `itype.${d.cat}` }) : d.type === 'armor' ? t('itype.armorKind', { _kind: `itype.${d.armor}` }) : t(`itype.${d.type}`);
 
-/** The tooltip of an item line (bar tooltip style), fixed next to `at` (a slot's screen rect). */
-export function ItemTip({ line, at, price, lines = [], foot = [] }: { line: string; at: DOMRect; price?: { label: string; gp: number }; lines?: string[]; foot?: string[] }) {
+/** The tooltip of an item line (bar tooltip style), floating next to `at` (a slot's screen rect). */
+export function ItemTip({ at, ...p }: ItemTipProps & { at: DOMRect }) {
+  return <PixelTip at={at}><ItemTipBox {...p} /></PixelTip>;
+}
+
+type ItemTipProps = { line: string; price?: { label: string; gp: number }; lines?: string[]; foot?: string[] };
+/** The framed box of an item tooltip (also stacked several at once: character creation's equipment picks). */
+export function ItemTipBox({ line, price, lines = [], foot = [] }: ItemTipProps) {
   const f = findItem(line);
   const d = f?.def;
   const ic = itemSrc(line);
@@ -58,16 +64,9 @@ export function ItemTip({ line, at, price, lines = [], foot = [] }: { line: stri
     const [k, ...v] = p.split(' ');
     return t(`iprop.${k}`, { v: v.join(' ') });
   });
-  // keep it on screen: right of the slot, or left when there's no room
-  const right = at.right + 290 < innerWidth;
-  const style: CSSProperties = { position: 'fixed', top: Math.max(8, Math.min(at.top, innerHeight - 260)), left: right ? at.right + 10 : undefined, right: right ? undefined : innerWidth - at.left + 10, bottom: 'auto', transform: 'none' };
-  // in document.body: inside a transformed/filtered window (the trade window) `fixed` would be relative to
-  // that window and stretch its scroll area (scroll bars on hover)
-  return createPortal(
-    <div className="win col tip itip" style={style}>
-      <img className={`tip-icon ${ic.big ? 'big' : ''}`} src={ic.src} alt="" />
-      <b>{itemName(line)}{f?.magic ? ` +${f.magic}` : ''}</b>
-      <span className="tip-cat">{d ? typeLine(d) : t('itype.misc')}{n > 1 ? ` · ${t('inv.count', { n })}` : ''}</span>
+  return (
+    <TipBox title={<>{itemName(line)}{f?.magic ? ` +${f.magic}` : ''}</>} src={ic.src} big={ic.big}
+      cat={<>{d ? typeLine(d) : t('itype.misc')}{n > 1 ? ` · ${t('inv.count', { n })}` : ''}</>}>
       {dmg && <span className="tip-big">{t('tip.dmgRange', dmg)} {d!.dmg!.split(' ')[1]}</span>}
       {d?.ac !== undefined && <span className="tip-big">{d.type === 'shield' ? t('inv.acBonus', { ac: d.ac + (f!.magic || 0) }) : t('inv.ac', { ac: d.ac + (f!.magic || 0), dex: d.dexCap === undefined ? t('inv.dexFull') : d.dexCap ? t('inv.dexMax', { n: d.dexCap }) : '' })}</span>}
       {d?.acBonus && <span className="tip-big">{t('inv.acBonus', { ac: d.acBonus })}</span>}
@@ -83,7 +82,6 @@ export function ItemTip({ line, at, price, lines = [], foot = [] }: { line: stri
         </span>
         {foot.map(l => <span key={l} className="dim">{l}</span>)}
       </span>
-    </div>,
-    document.body,
+    </TipBox>
   );
 }

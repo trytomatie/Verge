@@ -5,7 +5,8 @@ import { createTable } from '../server/table.ts';
 import { buildSheet, gainedFeatures, levelOffer, spellCounts, spellPlan, validateCreate, validateLevel, type CreateInput } from '../shared/create.ts';
 import { CLASSES } from '../shared/classes/index.ts';
 import { CLASS_IDS } from '../shared/classes/types.ts';
-import { english } from '../shared/i18n/index.ts';
+import { english, hasKey } from '../shared/i18n/index.ts';
+import { ALL_SPELLS } from '../shared/spells/index.ts';
 import { BACKGROUNDS } from '../shared/backgrounds.ts';
 import { RACES } from '../shared/races.ts';
 import { makeState } from './fixture.ts';
@@ -192,4 +193,23 @@ test('levelUp: ASI at 4, proficiency bonus at 5, attacks follow; spells known gr
   const picks = book ? { choices: { [book.id]: fresh } } : { spells: fresh };
   assert.match(err(validateLevel(w, { hp: 'avg', subclass: school }))!, /Pick 2/);
   assert.equal(err(validateLevel(w, { hp: 'avg', subclass: school, ...picks })), null);
+});
+
+test('tooltips: every pick of every class feature, every trait, background feature and spell field has a text', () => {
+  // picks whose tooltip comes from data (skills, tools, spells, beast stats, items, damage type) or from the feature offering them
+  const fromData = new Set(['skill', 'sp', 'bm-tool', 'beast', 'companion', 'pactweapon', 'dragon', 'enemy', 'terrain', 'familiar']);
+  const ids = new Set(Object.values(CLASSES).flatMap(c => [...c.features, ...c.subclasses.flatMap(s => s.features)].map(f => f.id)));
+  const missing: string[] = [];
+  for (const c of Object.values(CLASSES))
+    for (const f of [...c.features, ...c.subclasses.flatMap(s => s.features)]) {
+      const k = f.choices?.key;
+      if (!k || fromData.has(k)) continue;
+      for (const o of f.choices!.options) if (!hasKey(`${k}.${o}.text`) && !ids.has(o) && !ids.has(`${k}-${o}`)) missing.push(`${k}.${o}`);
+    }
+  for (const r of RACES) for (const id of [...r.traits, ...r.subraces.flatMap(s => s.traits)]) if (!hasKey(`trait.${id}.text`)) missing.push(`trait.${id}`);
+  for (const b of BACKGROUNDS) if (!hasKey(`bgf.${b.id}.text`)) missing.push(`bgf.${b.id}`);
+  for (const [k, sp] of Object.entries(ALL_SPELLS)) {
+    for (const key of [`cct.school.${sp.school}`, `cct.dur.${sp.dur}`, `cct.time.${sp.time}`, `sp.${k}.text`]) if (!hasKey(key)) missing.push(key);
+  }
+  assert.deepEqual([...new Set(missing)], []);
 });

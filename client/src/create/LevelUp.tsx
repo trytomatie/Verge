@@ -8,12 +8,16 @@ import { featureSpells, levelOffer, spellCounts, spellPickKind, validateLevel, t
 import { hasKey, t, tm } from '../../../shared/i18n/index.ts';
 import { ABILITIES, type Ability, type Character } from '../../../shared/types.ts';
 import { abbr, send, sign, skillLabel, toast } from '../ui.tsx';
-import { asList, Choose, FeatureBox, Group, label, SpellGrid } from './parts.tsx';
+import { CLASSES } from '../../../shared/classes/index.ts';
+import { usePixelTip } from '../pixeltip.tsx';
+import { asList, FeatureBox, Group, label, SpellGrid } from './parts.tsx';
+import { AbilityTip, SubclassTip } from './tips.tsx';
 
 export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClose: () => void }) {
   const sh = c.sheet;
   const [inp, setInp] = useState<LevelInput>({ hp: 'avg' });
   const [busy, setBusy] = useState(false);
+  const tip = usePixelTip();
   const set = (p: Partial<LevelInput>) => setInp(o => ({ ...o, ...p }));
   const picks: Picks = inp.choices || {};
   const o = levelOffer(sh, inp.subclass, picks, withAsi(sh.abilities, inp.asi));
@@ -57,6 +61,7 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
         </div>
         <div className="cc-lv-body">
           <div className="col scroll cc-main">
+            {tip.node}
             <Group title={t('lv.hp')}>
               <div className="cc-chips">
                 <button className={`chip ${inp.hp === 'roll' ? 'on' : ''}`} onClick={() => set({ hp: 'roll' })}>{t('lv.roll', { n: o.hitDie, bonus: o.hpBonus ? sign(o.hpBonus) : '' })}</button>
@@ -65,7 +70,7 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
             </Group>
             {o.subclasses.length > 0 && (
               <Group title={t('cc.subclass')}>
-                <div className="cc-chips">{o.subclasses.map(s => <button key={s.id} className={`chip ${inp.subclass === s.id ? 'on' : ''}`} onClick={() => set({ subclass: s.id, choices: {}, cantrips: [], spells: [] })}>{t(`sub.${s.id}`)}</button>)}</div>
+                <div className="cc-chips">{o.subclasses.map(s => <button key={s.id} className={`chip ${inp.subclass === s.id ? 'on' : ''}`} {...tip.on(() => sh.classId && <SubclassTip def={CLASSES[sh.classId]} sub={s} />)} onClick={() => set({ subclass: s.id, choices: {}, cantrips: [], spells: [] })}>{t(`sub.${s.id}`)}</button>)}</div>
               </Group>
             )}
             <Group title={t('lv.features')}>
@@ -82,7 +87,7 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
                 <span className="dim">{t('lv.asiHint')}</span>
                 <div className="cc-abils">
                   {ABILITIES.map(a => (
-                    <div key={a} className="cc-abil">
+                    <div key={a} className="cc-abil" {...tip.on(() => <AbilityTip a={a} base={sh.abilities[a]} asi={inp.asi?.[a]} />)}>
                       <span className="k">{abbr(a)}</span>
                       <span className="m">{sh.abilities[a] + (inp.asi?.[a] || 0)}</span>
                       <div className="row" style={{ gap: 2 }}>

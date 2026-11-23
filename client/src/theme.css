@@ -476,6 +476,15 @@ button.tmenu-row:hover, button.tmenu-row:focus-visible, button.tmenu-row:focus {
 /* item tooltips float next to the slot (no pointer) */
 .tip.itip { z-index: 30; }
 .tip.itip::after { display: none; }
+/* client/src/pixeltip.tsx: the floating holder of one or more tooltip boxes (placed by script, then shown) */
+.pixeltip { position: fixed; left: 0; top: 0; z-index: 60; visibility: hidden; pointer-events: none; display: flex; flex-direction: column; gap: 14px; width: max-content; max-width: min(380px, calc(100vw - 16px)); }
+.pixeltip .tip { position: relative; bottom: auto; left: auto; transform: none; max-width: none; }
+.tip .tip-sec { color: var(--gold); font-size: 14px; margin-top: 4px; }
+.tip .tip-feat { display: flex; flex-direction: column; }
+.tip .tip-feat > i { font-style: normal; color: #fff3e0; }
+.tip .tip-feat > i .lv { color: var(--gold); font-size: 12px; margin-right: 6px; }
+.tip .tip-feat > span { color: var(--ink-dim); font-size: 14px; }
+.tip .tip-kv > i { font-style: normal; color: var(--ink-dim); }
 /* the paper doll */
 .doll { --s: 1px; gap: 6px; align-items: center; }
 .doll-main { gap: 8px; align-items: flex-start; }
@@ -632,10 +641,10 @@ button.jr-obj:hover { color: #fff; }
 .cc-spell { display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; padding: 2px; cursor: pointer; color: var(--ink-dim); font-size: 13px; text-align: center; }
 .cc-spell .cc-slot { width: 52px; height: 52px; display: grid; place-items: center; border-style: solid; border-width: calc(5 * var(--s)); border-image: url('/assets/ui/1x/slot.png') 5 fill / calc(5 * var(--s)) stretch; image-rendering: pixelated; }
 .cc-spell .cc-slot img { width: 40px; height: 40px; image-rendering: pixelated; }
-.cc-spell:hover:not(:disabled) .cc-slot { border-image-source: url('/assets/ui/1x/slot_hover.png'); }
+.cc-spell:hover:not(:disabled):not([aria-disabled]) .cc-slot { border-image-source: url('/assets/ui/1x/slot_hover.png'); }
 .cc-spell.on { color: var(--gold); }
 .cc-spell.on .cc-slot { border-image-source: url('/assets/ui/1x/slot_selected.png'); filter: drop-shadow(0 0 4px rgba(242, 192, 88, .6)); }
-.cc-spell.lock { cursor: default; }
+.cc-spell.lock, .cc-spell[aria-disabled] { cursor: default; }
 .cc-spell.lock .cc-slot { filter: drop-shadow(0 0 3px rgba(154, 74, 224, .7)); }
 .cc-spell:disabled:not(.on) { opacity: .4; cursor: default; }
 .cc-pick { display: flex; flex-wrap: wrap; gap: 4px; }

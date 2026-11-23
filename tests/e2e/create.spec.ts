@@ -42,6 +42,13 @@ test('a player creates a fighter, then levels up to 2 and 3', async ({ page }) =
   const cc = page.locator('.cc');
   const pick = (name: string | RegExp) => cc.getByRole('button', { name, exact: typeof name === 'string' }).first().click();
 
+  // tooltips: hover shows the race's numbers and traits (in <body>, not inside the scroll box); focus works too
+  await cc.getByRole('button', { name: 'Dwarf', exact: true }).hover();
+  await expect(page.locator('body > .pixeltip')).toContainText('CON +2');
+  await expect(page.locator('body > .pixeltip')).toContainText('Stonecunning');
+  await cc.getByRole('button', { name: 'Elf', exact: true }).focus();
+  await expect(page.locator('body > .pixeltip')).toContainText('Trance');
+
   // race: human (+1 everywhere), one extra language
   await pick('Human');
   await pick('Elvish');

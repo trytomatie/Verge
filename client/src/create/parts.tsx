@@ -4,9 +4,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { hasKey, t, tm } from '../../../shared/i18n/index.ts';
 import type { ClassFeature } from '../../../shared/classes/types.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
-import { SPELLS } from '../../../shared/spells.ts';
 import { animOf, type SpriteInfo } from '../map/anim.ts';
 import { iconFor } from '../icons.ts';
+import { usePixelTip } from '../pixeltip.tsx';
+import { OptionTip, SpellTip } from './tips.tsx';
 
 /** The label of an option: `<key>.<option>` when translated, else the option made readable. */
 export const label = (key: string, opt: string) => (hasKey(`${key}.${opt}`) ? t(`${key}.${opt}`) : opt.replace(/[_-]/g, ' ').replace(/(^|\s)([a-z])/g, (_m, a, b) => a + b.toUpperCase()));
@@ -25,10 +26,11 @@ export function Group({ title, right, children }: { title: string; right?: React
   );
 }
 
-/** Pick `count` of `options` (toggle chips; one pick replaces the other when count is 1). */
-export function Choose({ title, count, options, value, onChange, labelOf, disabled }: {
-  title: string; count: number; options: string[]; value: string[]; onChange: (v: string[]) => void; labelOf: (o: string) => string; disabled?: (o: string) => boolean;
+/** Pick `count` of `options` (toggle chips; one pick replaces the other when count is 1); `tipOf` = an option's tooltip. */
+export function Choose({ title, count, options, value, onChange, labelOf, disabled, tipOf }: {
+  title: string; count: number; options: string[]; value: string[]; onChange: (v: string[]) => void; labelOf: (o: string) => string; disabled?: (o: string) => boolean; tipOf?: (o: string) => ReactNode;
 }) {
+  const tip = usePixelTip();
   const need = Math.min(count, options.length);
   const toggle = (o: string) => {
     if (value.includes(o)) return onChange(value.filter(x => x !== o));
@@ -37,11 +39,12 @@ export function Choose({ title, count, options, value, onChange, labelOf, disabl
   };
   return (
     <Group title={title} right={<span className={`cc-count ${value.length === need ? 'ok' : ''}`}>{t('cc.picked', { n: value.length, max: need })}</span>}>
+      {tip.node}
       <div className="cc-chips">
         {options.map(o => {
           const on = value.includes(o);
           const off = !on && (!!disabled?.(o) || (count > 1 && value.length >= count));
-          return <button key={o} type="button" className={`chip ${on ? 'on' : ''}`} disabled={off} aria-pressed={on} onClick={() => toggle(o)}>{labelOf(o)}</button>;
+          return <button key={o} type="button" className={`chip ${on ? 'on' : ''}`} disabled={off} aria-pressed={on} onClick={() => toggle(o)} {...(tipOf ? tip.on(() => tipOf(o)) : {})}>{labelOf(o)}</button>;
         })}
       </div>
     </Group>
@@ -59,18 +62,19 @@ export function SpellGrid({ title, count, options, value, onChange, locked = [] 
     else if (count === 1) onChange([k]);
     else if (value.length < count) onChange([...value, k]);
   };
-  const lvl = (k: string) => SPELLS[k]?.lvl ?? 0;
+  const tip = usePixelTip();
   return (
     <Group title={title} right={onChange ? <span className={`cc-count ${value.length === need ? 'ok' : ''}`}>{t('cc.picked', { n: value.length, max: need })}</span> : undefined}>
+      {tip.node}
       <div className="cc-spells">
         {[...locked, ...options.filter(k => !locked.includes(k))].map(k => {
           const lock = locked.includes(k);
           const on = lock || value.includes(k);
           const ic = iconFor({ name: k, kind: 'spell' } as HotbarEntry);
-          const tip = `${spellLabel(k)}${lvl(k) ? ` (${t('tip.cat.spell', { level: lvl(k) })})` : ''}\n${hasKey(`sp.${k}.text`) ? t(`sp.${k}.text`) : ''}`;
+          const fixed = lock || !onChange; // shown, not picked: stays focusable for its tooltip
           return (
-            <button key={k} type="button" className={`cc-spell ${on ? 'on' : ''} ${lock ? 'lock' : ''}`} title={tip} aria-pressed={on} aria-label={spellLabel(k)}
-              disabled={lock || !onChange || (!on && count > 1 && value.length >= count)} onClick={() => toggle(k)}>
+            <button key={k} type="button" className={`cc-spell ${on ? 'on' : ''} ${lock ? 'lock' : ''}`} {...tip.on(() => <SpellTip k={k} />)} aria-pressed={on} aria-label={spellLabel(k)}
+              aria-disabled={fixed || undefined} disabled={!fixed && !on && count > 1 && value.length >= count} onClick={() => !fixed && toggle(k)}>
               <span className="cc-slot"><img src={ic.src} alt="" /></span>
               <span className="n">{spellLabel(k)}</span>
             </button>
@@ -90,7 +94,7 @@ export function FeatureBox({ f, level, value, onChange, disabled }: { f: ClassFe
       {text && <span className="dim">{text}</span>}
       {f.choices && onChange && (
         <Choose title={t('cc.choose', { n: f.choices.count })} count={f.choices.count} options={f.choices.options} value={value || []} onChange={onChange}
-          labelOf={o => label(f.choices!.key, o)} disabled={disabled} />
+          labelOf={o => label(f.choices!.key, o)} disabled={disabled} tipOf={o => <OptionTip k={f.choices!.key} o={o} f={f} level={level} />} />
       )}
     </div>
   );
