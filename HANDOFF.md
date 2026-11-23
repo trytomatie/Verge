@@ -39,6 +39,8 @@ other PCs and runs the table).
   Shield); the engine knows no class. `statsOf` derives class, subclass,
   proficiency, casting and slots from it; `Sheet.classId/subclass/choices/profs/hitDiceUsed/prepared`;
   old sheets are migrated on load (`server/store.ts migrate`). Tests: `tests/classes/` with `helper.ts`.
+  Rogue is done to level 12 (Uncanny Dodge, Evasion through hook `saveDamage`, Reliable Talent through
+  `RollInfo.min`, Supreme Sneak, Magical Ambush); Infiltration Expertise is text + a DM log line.
   Extra Attack for every class: hook `attacks(c)`, the rest of the Attack action in `Economy.attacks`.
   Bard is done to level 12 (Countercharm, Magical Secrets as level-up spell picks, Valor Extra Attack).
 - **Character creation and level-up** (`shared/create.ts` rules + checks shared by client and server;
