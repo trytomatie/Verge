@@ -8,9 +8,13 @@ import { chatEn } from './chat.en.ts';
 // Class texts (feature names, subclasses, picks) live in each class's file in shared/classes.
 import { classTexts } from '../classes/index.ts';
 import { createEn } from './create.en.ts';
+import { magicEn } from './magic.en.ts';
+import { magicTexts } from '../magic/texts.ts';
 
 export const en: Record<string, string> = {
   ...createEn, // character creation, level-up, races, backgrounds
+  ...magicEn, // magic items: attunement, charges, the DM's item list (texts: shared/magic/text-*.ts)
+  ...magicTexts.en,
   ...classTexts.en,
   ...creatureEn, // Creature Creator
   ...chatEn, // the DM's chat with the AI DM

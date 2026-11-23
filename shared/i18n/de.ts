@@ -7,9 +7,13 @@ import { creatureDe } from './creature.de.ts';
 import { chatDe } from './chat.de.ts';
 import { classTexts } from '../classes/index.ts';
 import { createDe } from './create.de.ts';
+import { magicDe } from './magic.de.ts';
+import { magicTexts } from '../magic/texts.ts';
 
 export const de: Record<string, string> = {
   ...createDe, // character creation, level-up, races, backgrounds
+  ...magicDe, // magische Gegenstände (Texte: shared/magic/text-*.ts)
+  ...magicTexts.de,
   ...classTexts.de,
   ...creatureDe, // Kreaturen-Editor
   ...chatDe, // Chat der SL mit der KI-SL
