@@ -3129,6 +3129,54 @@
    "w": 37,
    "h": 39
   },
+  "icon_item_manual_of_gainful_exercise": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_manual_of_golems": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_manual_of_quickness_of_action": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_marvelous_pigments": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_mirror_of_life_trapping": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_pearl_of_power": {
+   "w": 34,
+   "h": 37
+  },
+  "icon_item_pipes_of_haunting": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_pipes_of_the_sewers": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_portable_hole": {
+   "w": 40,
+   "h": 27
+  },
+  "icon_item_rope_of_climbing": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_rope_of_entanglement": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_saddle_of_the_cavalier": {
+   "w": 40,
+   "h": 40
+  },
   "icon_item_trident_of_fish_command": {
    "w": 37,
    "h": 40
