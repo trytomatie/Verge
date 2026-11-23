@@ -2,6 +2,7 @@
   "name": "verge",
   "version": "0.1.0",
   "description": "Web VTT for D&D 5e that plays like Baldur's Gate 3, with an AI DM",
+  "main": "desktop/dist/main.mjs",
   "scripts": {
     "dev": "node server/main.ts --dev",
     "build": "vite build",
@@ -10,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
     "bot": "node tools/bot.ts",
-    "shot": "node tools/shot.ts"
+    "shot": "node tools/shot.ts",
+    "app": "vite build && node desktop/build.ts && electron .",
+    "dist": "vite build && node desktop/build.ts && electron-builder --config desktop/electron-builder.json --win nsis && node desktop/check-package.ts"
   },
   "type": "module",
   "dependencies": {
@@ -26,6 +29,9 @@
     "@types/three": "0.187.0",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "pixi-filters": "^6.1.5",
     "pixi.js": "^8.23.0",
     "react": "^19.3.1",

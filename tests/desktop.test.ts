@@ -1,0 +1,212 @@
+// The Windows app: where the data folder is, importing an existing table, and the server started the way
+// the app starts it (from source, and bundled by esbuild like desktop/dist/main.mjs).
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { build } from 'esbuild';
+import { bundleOptions } from '../desktop/build.ts';
+import { configProblems, customNames, packagedProblems, SEEDS } from '../desktop/check-package.ts';
+import { dataPaths, defaultDataDir, importTable, isVergeFolder, onScreen, prepareDataDir, readBounds, readLocation, writeBounds, writeLocation } from '../desktop/data.ts';
+import { startServer } from '../server/app.ts';
+import { COOKIE } from '../server/auth.ts';
+import { emptyState } from '../server/campaigns.ts';
+
+const root = path.resolve(import.meta.dirname, '..');
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'verge-desk-'));
+const write = (file: string, text: string) => (fs.mkdirSync(path.dirname(file), { recursive: true }), fs.writeFileSync(file, text));
+
+test('desktop data folder: %APPDATA%\\Verge by default, a picked folder is remembered', () => {
+  assert.equal(defaultDataDir({ APPDATA: 'C:\\Users\\x\\AppData\\Roaming' }), path.join('C:\\Users\\x\\AppData\\Roaming', 'Verge'));
+  assert.equal(defaultDataDir({}, 'C:\\Users\\x'), path.join('C:\\Users\\x', 'AppData', 'Roaming', 'Verge'));
+  const dir = tmp();
+  const loc = path.join(dir, 'electron', 'location.json');
+  assert.equal(readLocation(loc), null, 'first start: nothing remembered');
+  const data = path.join(dir, 'my-table');
+  fs.mkdirSync(data);
+  writeLocation(loc, data);
+  assert.equal(readLocation(loc), data);
+  fs.rmSync(data, { recursive: true });
+  assert.equal(readLocation(loc), null, 'a folder that is gone asks again');
+  write(loc, 'not json');
+  assert.equal(readLocation(loc), null);
+  assert.deepEqual(dataPaths(dir), { dir, configFile: path.join(dir, 'verge.config.json'), customCampaignsDir: path.join(dir, 'campaigns'), savesDir: path.join(dir, 'saves') });
+  fs.mkdirSync(path.join(dir, 'campaigns-custom'));
+  assert.equal(dataPaths(dir).customCampaignsDir, path.join(dir, 'campaigns-custom'), 'a Verge checkout: campaigns/ are the built-in ones there');
+});
+
+test('desktop import: copies config, custom campaigns and saves of an existing table, never overwrites', () => {
+  const from = tmp(), to = path.join(tmp(), 'data');
+  write(path.join(from, 'verge.config.json'), JSON.stringify({ password: 'old-pass', mcpToken: 'tok' }));
+  write(path.join(from, 'campaigns', 'guild', 'campaign.json'), '{}'); // built-in: ships with the app, not copied
+  write(path.join(from, 'campaigns', 'mine', 'campaign.json'), '{}');
+  write(path.join(from, 'campaigns-custom', 'grim', 'campaign.json'), '{}');
+  write(path.join(from, 'saves', 'mine', 'state.json'), '{"a":1}');
+  write(path.join(from, 'saves', 'mine', 'maps', 'm.png'), 'png');
+  write(path.join(from, 'saves', 'other', 'state.json'), '{"from":true}');
+  write(path.join(to, 'saves', 'other', 'state.json'), '{"kept":true}'); // already there: stays
+
+  assert.equal(isVergeFolder(from), true);
+  assert.deepEqual(importTable(from, to, ['guild']), ['verge.config.json', 'campaigns/grim', 'campaigns/mine', 'saves/mine']);
+  assert.ok(fs.existsSync(path.join(to, 'campaigns', 'grim', 'campaign.json')), 'custom campaigns land in <data>/campaigns');
+  assert.ok(!fs.existsSync(path.join(to, 'campaigns', 'guild')));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(to, 'verge.config.json'), 'utf8')).password, 'old-pass', 'passwords and the AI token stay');
+  assert.equal(fs.readFileSync(path.join(to, 'saves', 'mine', 'maps', 'm.png'), 'utf8'), 'png', 'uploads come along');
+  assert.equal(fs.readFileSync(path.join(to, 'saves', 'other', 'state.json'), 'utf8'), '{"kept":true}');
+  assert.deepEqual(importTable(from, to, ['guild']), [], 'a second import copies nothing');
+  assert.equal(fs.readFileSync(path.join(from, 'saves', 'mine', 'state.json'), 'utf8'), '{"a":1}', 'the source stays as it was');
+
+  assert.equal(importTable(to, to), 'same');
+  assert.equal(importTable(tmp(), to), 'empty');
+  const broken = tmp();
+  write(path.join(broken, 'verge.config.json'), '{oops');
+  assert.throws(() => importTable(broken, path.join(tmp(), 'd')), 'a broken config is refused, not copied');
+  const p = prepareDataDir(path.join(tmp(), 'new'));
+  assert.ok(fs.existsSync(p.savesDir) && fs.existsSync(p.customCampaignsDir));
+});
+
+test('desktop window: size and position are remembered, off-screen positions are dropped', () => {
+  const f = path.join(tmp(), 'window.json');
+  assert.equal(readBounds(f), null);
+  writeBounds(f, { x: 10, y: 20, width: 1200, height: 800, maximized: true });
+  assert.deepEqual(readBounds(f), { x: 10, y: 20, width: 1200, height: 800, maximized: true });
+  writeBounds(f, { width: 50, height: 50 });
+  assert.equal(readBounds(f), null, 'too small to use');
+  const screens = [{ x: 0, y: 0, width: 1920, height: 1040 }];
+  assert.equal(onScreen({ x: 100, y: 100, width: 800, height: 600 }, screens), true);
+  assert.equal(onScreen({ x: 3000, y: 100, width: 800, height: 600 }, screens), false, 'a screen that was unplugged');
+  assert.equal(onScreen({ width: 800, height: 600 }, screens), false);
+});
+
+test('installer ships only the allowlisted campaign seeds, no saves or config', () => {
+  const cfg = JSON.parse(fs.readFileSync(path.join(root, 'desktop/electron-builder.json'), 'utf8'));
+  assert.deepEqual(configProblems(cfg), []);
+  const shipped = cfg.extraResources.filter((e: { from: string }) => e.from.startsWith('campaigns')).map((e: { from: string }) => e.from);
+  assert.deepEqual(shipped, SEEDS.map(id => `campaigns/${id}`));
+  for (const id of SEEDS) assert.ok(fs.existsSync(path.join(root, 'campaigns', id, 'campaign.json')), id);
+  // what the check refuses
+  assert.equal(configProblems({ extraResources: [{ from: 'campaigns', to: 'app-files/campaigns' }] }).length, 1, 'the whole campaigns folder');
+  assert.equal(configProblems({ extraResources: [{ from: 'campaigns/grimgar', to: 'app-files/campaigns/grimgar' }] }).length, 1);
+  assert.ok(configProblems({ extraResources: [{ from: 'campaigns/**', to: 'x' }] }).length >= 1);
+  assert.equal(configProblems({ extraResources: [{ from: 'saves', to: 'app-files/saves' }] }).length, 1);
+  assert.equal(configProblems({ files: ['desktop/dist/main.mjs', 'campaigns/**/*'] }).length, 1);
+  // and on a built resources folder
+  const res = tmp();
+  write(path.join(res, 'app-files', 'campaigns', SEEDS[0], 'campaign.json'), '{}');
+  assert.deepEqual(packagedProblems(res), []);
+  write(path.join(res, 'app-files', 'campaigns', 'grimgar', 'campaign.json'), '{}');
+  write(path.join(res, 'app-files', 'saves', 'x', 'state.json'), '{}');
+  write(path.join(res, 'verge.config.json'), '{}');
+  assert.equal(packagedProblems(res).length, 3);
+  // custom campaigns and their sprites never ship, wherever they would sit
+  const custom = tmp();
+  write(path.join(custom, 'grim', 'campaign.json'), '{}');
+  write(path.join(custom, 'grim', 'sprites', 'index.json'), JSON.stringify([{ id: 'grim-hero' }]));
+  assert.deepEqual(customNames(custom), ['grim', 'grim-hero']);
+  const res2 = tmp();
+  write(path.join(res2, 'app-files', 'assets', 'sprites', 'grim-hero.png'), 'png');
+  write(path.join(res2, 'app-files', 'campaigns-custom', 'x', 'campaign.json'), '{}');
+  assert.equal(packagedProblems(res2, customNames(custom)).length, 2);
+  assert.equal(configProblems({ extraResources: [{ from: 'campaigns-custom/grim', to: 'app-files/campaigns/grim' }] }).length, 1);
+});
+
+/** A throwaway table: config, saves, a client build with an index.html. */
+function table() {
+  const dir = tmp();
+  write(path.join(dir, 'dist', 'index.html'), '<!doctype html><title>Verge test</title>');
+  return { configFile: path.join(dir, 'verge.config.json'), savesDir: path.join(dir, 'saves'), campaignsDir: path.join(root, 'campaigns'), customCampaignsDir: path.join(dir, 'custom'), distDir: path.join(dir, 'dist'), assetsDir: path.join(root, 'assets') };
+}
+
+test('startServer: answers HTTP, the DM cookie signs in, stop() saves and closes the port', async () => {
+  const opts = table();
+  const v = await startServer({ ...opts, port: 0 });
+  try {
+    assert.match(v.url, /^http:\/\/localhost:\d+$/);
+    const anon = await fetch(`${v.url}/api/session`);
+    assert.equal(anon.status, 401);
+    assert.ok((await anon.json()).campaign, 'the campaign name');
+    const dm = await fetch(`${v.url}/api/session`, { headers: { cookie: `${COOKIE}=${v.dmCookie()}` } });
+    assert.equal((await dm.json()).role, 'dm', 'the window opens signed in as DM');
+    assert.match(await (await fetch(`${v.url}/`)).text(), /Verge test/, 'the built client');
+    assert.equal((await fetch(`${v.url}/assets/icons/key.png`)).status, 200);
+    assert.ok(fs.existsSync(opts.configFile), 'first start writes the config');
+    assert.equal(v.campaigns.active(), v.cfg.campaign);
+    assert.equal(v.tunnel.running(), false);
+  } finally {
+    await v.stop();
+  }
+  await assert.rejects(fetch(`${v.url}/api/session`), 'the port is closed');
+  await v.stop(); // twice is fine
+});
+
+test('startServer: custom campaigns are listed, opened and served like built-in ones, with their own sprites', async () => {
+  const opts = table();
+  const c = path.join(opts.customCampaignsDir, 'grim');
+  const s = emptyState('grim', 'Grim Tales');
+  s.scenes.s1.map = { url: '/c/maps/m.png', w: 100, h: 100 } as never;
+  write(path.join(c, 'campaign.json'), JSON.stringify(s));
+  write(path.join(c, 'maps', 'm.png'), 'png!');
+  write(path.join(c, 'sprites', 'index.json'), JSON.stringify([{ id: 'grim-hero', name: 'Hero', w: 8, h: 8, anims: {} }, { id: 'john', name: 'not this' }]));
+  write(path.join(c, 'sprites', 'grim-hero.png'), 'sprite!');
+  const v = await startServer({ ...opts, port: 0, campaign: 'grim' });
+  try {
+    const dm = { headers: { cookie: `${COOKIE}=${v.dmCookie()}` } };
+    const camps = await (await fetch(`${v.url}/api/campaigns`, dm)).json();
+    assert.deepEqual(camps.list.map((x: { id: string; builtIn: boolean }) => [x.id, x.builtIn]), [['grim', false], ['guild-of-last-resort', true]]);
+    assert.equal(camps.active, 'grim');
+    assert.equal(await (await fetch(`${v.url}/c/maps/m.png`, dm)).text(), 'png!', 'its files under /c/');
+    const sprites = await (await fetch(`${v.url}/assets/sprites/index.json`)).json();
+    assert.equal(sprites.filter((x: { id: string }) => x.id === 'john').length, 1, 'a built-in sprite id wins');
+    assert.equal(sprites.find((x: { id: string }) => x.id === 'john').name, 'John');
+    assert.ok(sprites.some((x: { id: string }) => x.id === 'grim-hero'));
+    assert.equal(await (await fetch(`${v.url}/assets/sprites/grim-hero.png`)).text(), 'sprite!');
+    assert.equal((await fetch(`${v.url}/assets/sprites/john.png`)).status, 200);
+  } finally {
+    await v.stop();
+  }
+});
+
+test('startServer: a busy port rejects with EADDRINUSE (the app shows a message)', async () => {
+  const a = await startServer({ ...table(), port: 0 });
+  try {
+    await assert.rejects(startServer({ ...table(), port: a.port }), (e: NodeJS.ErrnoException) => e.code === 'EADDRINUSE');
+  } finally {
+    await a.stop();
+  }
+});
+
+test('bundled server (esbuild, as in the app) starts outside the repo and answers HTTP', { timeout: 60_000 }, async () => {
+  const dir = tmp();
+  const entry = path.join(dir, 'entry.ts');
+  const opts = table();
+  fs.writeFileSync(
+    entry,
+    `import { startServer } from ${JSON.stringify(path.join(root, 'server', 'app.ts').replace(/\\/g, '/'))};\n` +
+      `const v = await startServer({ ...${JSON.stringify(opts)}, port: 0 });\nconsole.log('URL ' + v.url);\n`,
+  );
+  const out = path.join(dir, 'out', 'server.mjs');
+  await build(bundleOptions(entry, out));
+  const child = spawn(process.execPath, [out], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    const url = await new Promise<string>((ok, fail) => {
+      let text = '';
+      const timer = setTimeout(() => fail(new Error('no URL: ' + text)), 30_000);
+      const scan = (c: Buffer) => {
+        text += c;
+        const m = /URL (http:\/\/localhost:\d+)/.exec(text);
+        if (m) clearTimeout(timer), ok(m[1]);
+      };
+      child.stdout.on('data', scan);
+      child.stderr.on('data', scan);
+      child.on('exit', code => fail(new Error(`exited ${code}: ${text}`)));
+    });
+    const r = await fetch(`${url}/api/session`);
+    assert.equal(r.status, 401);
+    assert.ok((await r.json()).campaign);
+    assert.match(await (await fetch(`${url}/`)).text(), /Verge test/);
+  } finally {
+    child.kill();
+  }
+});

@@ -1,0 +1,28 @@
+{
+  "$schema": "../node_modules/app-builder-lib/scheme.json",
+  "appId": "app.verge.vtt",
+  "productName": "Verge",
+  "executableName": "Verge",
+  "copyright": "Verge",
+  "directories": { "buildResources": "desktop/build", "output": "desktop/release" },
+  "files": ["desktop/dist/main.mjs", "package.json", "!node_modules/**/*"],
+  "extraResources": [
+    { "from": "dist", "to": "app-files/dist" },
+    { "from": "assets", "to": "app-files/assets" },
+    { "from": "campaigns/guild-of-last-resort", "to": "app-files/campaigns/guild-of-last-resort" },
+    { "from": "desktop/build/icon.ico", "to": "app-files/icon.ico" }
+  ],
+  "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "desktop/build/icon.ico" },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": "always",
+    "createStartMenuShortcut": true,
+    "shortcutName": "Verge",
+    "installerIcon": "desktop/build/icon.ico",
+    "uninstallerIcon": "desktop/build/icon.ico",
+    "deleteAppDataOnUninstall": false,
+    "artifactName": "Verge-Setup-${version}.exe"
+  }
+}
