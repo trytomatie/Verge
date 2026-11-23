@@ -1,10 +1,10 @@
 // Conversations (BG3-style): an NPC line with answer options; skill options roll against a DC that is
 // locked when the line is sent. The AI/DM sends the next line after reading the result.
 import type { Character, Id, Talk } from '../../shared/types.ts';
-import { checkBonus, skillKey, skillLabel } from '../../shared/spells.ts';
+import { skillKey, skillLabel } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { controls, isDmSide, newId, refuse, sayMs, tokenOf, tokenOfChar, type Ctx, type Handler } from '../table.ts';
-import { bodies, gap, name, rollEv, signed, skillMsg } from './core.ts';
+import { bodies, checkRoll, gap, name, skillMsg } from './core.ts';
 
 function say(ctx: Ctx, who: string, text: string, token?: Id) {
   ctx.emit({ type: 'say', token, who, text, ms: sayMs(text) });
@@ -60,7 +60,7 @@ export const talkHandlers: Record<string, Handler> = {
       say(ctx, name(c), o.text, token);
       const result: Record<string, unknown> = { npc: t.npc, who: name(c), text: o.text, choice: Number(a.choice) };
       if (o.skill) {
-        const total = rollEv(ctx, name(c), `${skillLabel(o.skill)}${o.dc ? ` (DC ${o.dc})` : ''}`, `1d20${signed(checkBonus(c.sheet, o.skill))}`).total;
+        const total = checkRoll(ctx, c, o.skill, `${skillLabel(o.skill)}${o.dc ? ` (DC ${o.dc})` : ''}`).total;
         Object.assign(result, { skill: skillLabel(o.skill), total });
         if (o.dc) result.success = total >= o.dc;
         const p = { total, _skill: skillMsg(o.skill) };

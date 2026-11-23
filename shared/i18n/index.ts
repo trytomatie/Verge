@@ -12,6 +12,7 @@
 // and the `text` fallback, tm() translates it on a client.
 import { de } from './de.ts';
 import { en } from './en.ts';
+import { MARK, msg } from './msg.ts';
 
 export type Params = Record<string, string | number>;
 export type Lang = 'en' | 'de';
@@ -66,10 +67,7 @@ export const t = (key: string, params?: Params) => tr(lang, key, params);
 
 /* ------------------------------------------------------------------ messages */
 
-const MARK = '\u0001';
-
-/** A key + params packed into a string (see the top of this file). */
-export const msg = (key: string, params?: Params) => MARK + key + (params ? MARK + JSON.stringify(params) : '');
+export { msg };
 
 export function parseMsg(s: unknown): { key: string; params?: Params } | undefined {
   if (typeof s !== 'string' || !s.startsWith(MARK)) return;

@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import { fixedRng } from '../server/dice.ts';
 import { createTable } from '../server/table.ts';
 import { COMMON, FEATURES } from '../shared/hotbar.ts';
+import { CLASSES } from '../shared/classes/index.ts';
+import { CLASS_IDS } from '../shared/classes/types.ts';
 import { de } from '../shared/i18n/de.ts';
 import { en } from '../shared/i18n/en.ts';
 import { english, errorText, msg, setLang, t, tm, tr } from '../shared/i18n/index.ts';
@@ -48,6 +50,8 @@ test('i18n: every key used in client/, server/ and shared/ exists in en.ts', () 
   const built = [
     ...COMMON.flatMap(a => [`hb.${a.id}`, `hb.${a.id}.text`, `log.${a.id}`].filter(k => k !== 'log.hide' && k !== 'log.help' && k !== 'log.shove' && k !== 'log.talk')),
     ...FEATURES.map(f => `hb.${f.id}`),
+    ...FEATURES.flatMap(f => (f.choices ? f.choices.options.map(o => `${f.choices!.key}.${o}`) : [])),
+    ...CLASS_IDS.flatMap(id => [`cls.${id}`, ...CLASSES[id].subclasses.map(s => `sub.${s.id}`), ...[...CLASSES[id].armor, ...CLASSES[id].weapons, ...CLASSES[id].tools].map(p => `prof.${p}`)]),
     ...Object.keys(SKILLS).map(k => `skill.${k}`),
     ...ABILITIES.map(a => `ab.${a}`),
   ];

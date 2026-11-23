@@ -3,11 +3,12 @@
 import type { GameEvent } from '../../shared/protocol.ts';
 import type { Ability, Character, Economy, GameState, Id, Token } from '../../shared/types.ts';
 import { turnInfo } from '../../shared/hotbar.ts';
-import { acOf, saveBonus, statsOf } from '../../shared/spells.ts';
+import { SKILLS, acOf, checkBonus, saveBonus } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { findPath, isBlocked, pathFeet, segmentClear, type Sq } from '../../shared/collision.ts';
 import { roll, type RollResult } from '../dice.ts';
 import { markDown, newId, sayMs, scene, tokenOfChar, type Ctx, type Handler } from '../table.ts';
+import { hooks, type AttackInfo, type RollInfo } from './classes.ts';
 
 /** Events are held back until the handler succeeds: a refusal halfway through must not animate anything. */
 export const buffered = (h: Handler): Handler => (ctx, a) => {
@@ -19,6 +20,15 @@ export const buffered = (h: Handler): Handler => (ctx, a) => {
 };
 
 export const name = (c: Character) => c.sheet.name;
+
+/** Where spells plug into damage, conditions and attack rolls (set by server/rules/spells.ts). */
+export const spellHooks: {
+  damaged?: (ctx: Ctx, c: Character, n: number) => void; // concentration saves
+  cond?: (ctx: Ctx, c: Character, cond: string) => void; // incapacitated: concentration ends
+  hurt?: (ctx: Ctx, c: Character, by: Id) => void; // Hellish Rebuke
+  hit?: (ctx: Ctx, att: Character, tgt: Character, total: number, ac: number) => 'miss' | 'ask' | undefined; // Shield
+  marks?: (ctx: Ctx, att: Character, targetTok: Id, spell: boolean) => { expr: string; names: string[] }; // Hex, smites
+} = {};
 export const ftPer = (s: GameState) => scene(s)?.grid.feet || 5;
 
 /** Feet between the nearest squares of two tokens (diagonals count as straight moves). */
@@ -79,7 +89,9 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   const hp = c.sheet.hp;
   const tok = tokenOfChar(ctx.state, c.id);
   let n = Math.max(0, Math.round(amount));
-  if (has(c, 'raging') && (!o.type || /bludg|pierc|slash/.test(o.type))) n = Math.floor(n / 2);
+  n = Math.max(0, Math.round(hooks.damaged({ ctx, c, amount: n, type: o.type, crit: o.crit }))); // class resistances (Rage)
+  // Blade Ward; resistances don't stack, so not on top of Rage's
+  if (has(c, 'blade ward') && !has(c, 'raging') && (!o.type || /bludg|pierc|slash/.test(o.type))) n = Math.floor(n / 2);
   const type = o.type ? ` ${o.type}` : ''; // shortcut: damage types stay English in every language, translate when it bothers anyone
   if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: n, crit: o.crit || undefined });
   if (c.kind === 'pc' && hp.cur <= 0) {
@@ -105,6 +117,7 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
     return;
   }
   markDown(ctx, c);
+  spellHooks.damaged?.(ctx, c, n);
   if (c.kind === 'npc' && hp.cur === 0) bark(ctx, c, 'death');
   else if (c.kind === 'npc' && bloodied) bark(ctx, c, 'hurt');
 }
@@ -127,13 +140,16 @@ export interface Hit {
   crit?: boolean;
   miss?: boolean;
   type?: string;
-  cond?: string;
+  cond?: string; // "a,b" for several
+  held?: boolean; // waits for a reaction (Shield): not applied now
+  by?: Id; // the attacker (for Hellish Rebuke)
 }
 
 export function applyHit(ctx: Ctx, h: Hit, override?: number) {
   const c = ctx.state.characters[h.char];
   if (!c) return;
   const tok = tokenOfChar(ctx.state, c.id);
+  if (h.held) return;
   if (h.miss) {
     if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: 0, miss: true });
     return;
@@ -141,12 +157,16 @@ export function applyHit(ctx: Ctx, h: Hit, override?: number) {
   const dmg = override ?? h.damage;
   if (dmg > 0) damage(ctx, c, dmg, h);
   if (h.cond && !has(c, 'dead')) {
-    addCond(c, h.cond);
-    ctx.log('act', msg('log.isCond', { name: name(c), _cond: `cond.${h.cond}` }));
+    const conds = h.cond.split(',');
+    for (const x of conds) addCond(c, x);
+    ctx.log('act', msg('log.isCond', { name: name(c), _cond: conds.map(x => `cond.${x}`).join(',') }));
+    for (const x of conds) spellHooks.cond?.(ctx, c, x);
   }
+  if (dmg > 0 && h.by) spellHooks.hurt?.(ctx, c, h.by);
 }
 
 export function settle(ctx: Ctx, title: string, hits: Hit[]) {
+  hits = hits.filter(h => !h.held);
   if (ctx.state.settings.dmCalcs && hits.some(h => !h.miss && (h.damage || h.cond))) {
     const text = hits.map(h => `${name(ctx.state.characters[h.char])}: ${h.miss ? 'miss' : [h.damage && `${h.damage}${h.type ? ' ' + h.type : ''}${h.crit ? ' (crit)' : ''}`, h.cond].filter(Boolean).join(', ') || 'no effect'}`).join('; ');
     ctx.state.queue.push({ id: newId('q'), kind: 'ruling', text: `${title}: ${text}`, data: { hits } });
@@ -168,60 +188,65 @@ export interface AttackSpec {
   longRange?: boolean;
 }
 
-const HELPLESS = ['down', 'asleep', 'paralyzed'];
+const HELPLESS = ['down', 'asleep', 'paralyzed', 'unconscious'];
 
-/** Advantage (+1), disadvantage (-1) or neither, with the reasons. */
+/** Advantage reasons (+1 / -1 each, summed later) that aren't a class's: conditions, range, helpers. */
 function advantage(s: GameState, att: Character, atok: Token, tgt: Character, ttok: Token, a: AttackSpec) {
-  let n = 0;
-  const why: string[] = [];
-  const add = (d: number, w: string) => ((n += d), why.push(w));
+  const r = { n: 0, why: [] as string[], add: (d: number, w: string) => void ((r.n += d), r.why.push(w)) };
+  const add = r.add;
   const helpless = HELPLESS.some(x => has(tgt, x)) || tgt.sheet.hp.cur <= 0;
   const dist = gap(s, atok, ttok);
   if (has(tgt, 'dodging') && !helpless) add(-1, 'dodging');
   if (has(tgt, 'outlined')) add(1, 'outlined');
-  if (has(tgt, 'reckless')) add(1, 'reckless target');
+  if (has(tgt, 'guided')) add(1, 'guided');
+  if (has(tgt, 'blinded') || has(tgt, 'stunned')) add(1, 'helpless target');
+  if (has(tgt, 'invisible') || has(tgt, 'blurred')) add(-1, 'hidden target');
+  if (has(att, 'invisible')) add(1, 'unseen');
+  if (has(att, 'blinded') || has(att, 'frightened')) add(-1, 'hindered');
   if (helpless || has(tgt, 'restrained')) add(1, 'helpless target');
   if (has(tgt, 'prone')) add(dist <= ftPer(s) ? 1 : -1, 'prone target');
   if (has(tgt, 'hidden')) add(-1, 'hidden target');
   if (has(att, 'helped')) add(1, 'helped');
-  if (has(att, 'reckless') && a.melee) add(1, 'reckless');
   if (has(att, 'hidden')) add(1, 'unseen');
   if (['prone', 'restrained', 'poisoned'].some(x => has(att, x))) add(-1, 'hindered');
   if (a.longRange) add(-1, 'long range');
   if (!a.melee && bodies(s).some(b => b.c.id !== att.id && hostile(att, b.c) && !isOut(b.c) && gap(s, atok, b.t) <= ftPer(s))) add(-1, 'enemy next to you');
-  return { adv: Math.sign(n), why, helpless, dist };
+  return Object.assign(r, { helpless, dist });
 }
 
-/** Rolls an attack against AC and its damage (doubled dice on a crit), with rage, Sneak Attack and marks. */
+/** Is a creature hostile to `tgt` (other than the attacker) standing next to it? (Sneak Attack) */
+export function allyNextTo(s: GameState, att: Character, tgt: Character, ttok: Token) {
+  return bodies(s).some(b => b.c.id !== att.id && b.c.id !== tgt.id && !hostile(att, b.c) && hostile(b.c, tgt) && !isOut(b.c) && gap(s, b.t, ttok) <= ftPer(s));
+}
+
+/** Rolls an attack against AC and its damage (doubled dice on a crit). Class hooks (server/rules/classes.ts)
+ *  add advantage, to-hit, crit range and damage (Rage, Sneak Attack); spell marks add their dice. */
 export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character, ttok: Token, a: AttackSpec): Hit {
   const s = ctx.state;
-  const { adv, why, helpless, dist } = advantage(s, att, atok, tgt, ttok, a);
-  dropConds(att, x => x === 'helped' || x === 'hidden');
+  const base = advantage(s, att, atok, tgt, ttok, a);
+  const { why, helpless, dist } = base;
+  const x: AttackInfo = { ctx, att, atok, tgt, ttok, a, dist, helpless, adv: (d, w) => base.add(d, w), bonus: '', critOn: 20 };
+  hooks.attack(x);
+  const adv = Math.sign(base.n);
+  dropConds(att, x => x === 'helped' || x === 'hidden' || x === 'invisible');
+  dropConds(tgt, x => x === 'guided'); // Guiding Bolt: only the next attack
   const luck = (has(att, 'blessed') ? '+1d4' : '') + (has(att, 'baned') ? '-1d4' : '');
   ctx.emit({ type: 'anim', token: atok.id, anim: a.spell ? 'cast' : 'attack', target: ttok.id });
-  const r = rollEv(ctx, name(att), `${a.name} -> ${name(tgt)}`, `1d20${signed(a.bonus)}${luck}`, { adv });
+  const r = rollEv(ctx, name(att), `${a.name} -> ${name(tgt)}`, `1d20${signed(a.bonus)}${luck}${x.bonus}`, { adv });
   const nat = natOf(r), ac = acOf(tgt);
-  const hit = nat !== 1 && (nat === 20 || r.total >= ac);
+  let hit = nat !== 1 && (nat >= x.critOn || r.total >= ac);
+  // a reaction may turn the hit into a miss (Shield): cast at once, or the hit waits for the player
+  const react = hit && nat < x.critOn ? spellHooks.hit?.(ctx, att, tgt, r.total, ac) : undefined;
+  if (react === 'miss') hit = false;
   // 5e: a hit on an unconscious or paralyzed creature from within 5 ft is a crit
-  const crit = hit && (nat === 20 || (helpless && dist <= ftPer(s)));
+  const crit = hit && (nat >= x.critOn || (helpless && dist <= ftPer(s)));
   if (a.spell) ctx.emit({ type: 'fx', fx: a.name.toLowerCase(), from: atok.id, to: ttok.id });
   let expr = a.dmg;
   const extras: string[] = [];
   if (hit) {
-    const st = statsOf(att);
-    if (a.melee && !a.spell && has(att, 'raging')) (expr += `+${st.level < 9 ? 2 : 3}`), extras.push('rage');
-    const sneaky = st.cls === 'rogue' || att.sheet.features.some(f => /sneak attack/i.test(f));
-    const allyNear = bodies(s).some(b => b.c.id !== att.id && b.c.id !== tgt.id && !hostile(att, b.c) && hostile(b.c, tgt) && !isOut(b.c) && gap(s, b.t, ttok) <= ftPer(s));
-    if (sneaky && !a.spell && (a.finesse || !a.melee) && adv >= 0 && (adv > 0 || allyNear) && att.resources?._sneak !== stamp(s)) {
-      expr += `+${Math.ceil(st.level / 2)}d6`;
-      extras.push('Sneak Attack');
-      (att.resources ??= {})._sneak = stamp(s);
-    }
-    for (const m of att.conditions.filter(x => x.startsWith('mark:'))) {
-      const [, spell, on] = m.split(':');
-      const dice = spell === 'hex' || spell === "hunter's mark" ? '1d6' : '1d4';
-      if ((on === '*' || on === ttok.id) && !(a.spell && spell !== 'hex')) (expr += `+${dice}`), extras.push(spell);
-    }
+    hooks.hit({ ...x, advantage: adv, crit, extra: (e, label) => void ((expr += e), extras.push(label)) });
+    const marks = spellHooks.marks?.(ctx, att, ttok.id, !!a.spell);
+    if (marks?.expr) (expr += marks.expr), extras.push(...marks.names);
   }
   const total = hit ? Math.max(0, rollEv(ctx, name(att), `${a.name} damage`, expr, { crit }).total) : 0;
   // one line of translatable pieces ("_" params name keys, see shared/i18n); a PC's AC is public, a monster's is not
@@ -231,13 +256,35 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
     _ac: tgt.kind === 'pc' ? 'frag.vsAc' : '', _res: crit ? 'frag.crit' : hit ? 'frag.hit' : 'frag.miss', _dmg: hit ? 'frag.for' : '',
     _extra: extras.length ? 'frag.extras' : '', _extras: extras.map(x => `extra.${x}`).join(','),
   }), { who: name(att) });
-  return { char: tgt.id, damage: total, crit: crit || undefined, miss: !hit || undefined, type: a.type || undefined };
+  const out: Hit = { char: tgt.id, damage: total, crit: crit || undefined, miss: !hit || undefined, type: a.type || undefined, by: att.id };
+  if (react === 'ask' && tgt.ask) {
+    tgt.ask.hit = { ...out };
+    out.held = true;
+  }
+  return out;
 }
 
-/** A saving throw everyone sees; Bless/Bane add or take a d4. */
+/** Class hooks on a save or check: the extra dice text and the advantage (+1 / 0 / -1). */
+function rollMods(ctx: Ctx, c: Character, kind: 'save' | 'check', key: string) {
+  let n = 0;
+  const x: RollInfo = { ctx, c, kind, key, ability: (SKILLS[key] || key) as Ability, adv: d => void (n += d), bonus: '' };
+  hooks.roll(x);
+  return { bonus: x.bonus, adv: Math.sign(n) };
+}
+
+/** A saving throw everyone sees; Bless/Bane add or take a d4, class hooks may add more. */
 export function saveRoll(ctx: Ctx, c: Character, ab: Ability) {
+  // paralyzed, stunned and unconscious creatures fail STR and DEX saves
+  if ((ab === 'str' || ab === 'dex') && ['paralyzed', 'stunned', 'asleep', 'unconscious'].some(x => has(c, x))) return 0;
   const luck = (has(c, 'blessed') ? '+1d4' : '') + (has(c, 'baned') ? '-1d4' : '');
-  return rollEv(ctx, name(c), `${ab.toUpperCase()} save`, `1d20${signed(saveBonus(c, ab))}${luck}`).total;
+  const m = rollMods(ctx, c, 'save', ab);
+  return rollEv(ctx, name(c), `${ab.toUpperCase()} save`, `1d20${signed(saveBonus(c, ab))}${luck}${m.bonus}`, { adv: m.adv }).total;
+}
+
+/** An ability check everyone sees (skill or ability key), with class hooks (Jack of All Trades, Rage). */
+export function checkRoll(ctx: Ctx, c: Character, key: string, label: string): RollResult {
+  const m = rollMods(ctx, c, 'check', key);
+  return rollEv(ctx, name(c), label, `1d20${signed(checkBonus(c.sheet, key))}${m.bonus}`, { adv: m.adv });
 }
 
 /* -------------------------------------------------------------------- areas */

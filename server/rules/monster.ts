@@ -4,7 +4,7 @@
 // within speed and use the best attack; monsters whose first attack is ranged keep their distance.
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
 import { weaponsOf } from '../../shared/hotbar.ts';
-import { avgDice, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
+import { avgDice, speedOf, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { reachable } from '../../shared/collision.ts';
 import { charOfToken, isDmSide, scene, tokenOf, type Ctx, type Handler } from '../table.ts';
@@ -68,7 +68,7 @@ export const monsterHandlers: Record<string, Handler> = {
     const tac = parseTactics(cb?.tactics);
     const out: Record<string, unknown> = { name: name(c) };
     const finish = (r: Record<string, unknown>) => ({ data: { ...r, ...(a.next && cb ? { next: advance(ctx) } : {}) } });
-    const stuck = ['asleep', 'paralyzed'].find(x => has(c, x));
+    const stuck = ['asleep', 'paralyzed', 'stunned', 'incapacitated'].find(x => has(c, x));
     if (stuck) {
       ctx.log('act', msg('log.isCond', { name: name(c), _cond: `cond.${stuck}` }));
       return finish({ ...out, stuck });
@@ -81,7 +81,7 @@ export const monsterHandlers: Record<string, Handler> = {
       return finish({ ...out, waited: true });
     }
     const step = ftPer(s);
-    const budget = tac.hold ? 0 : Math.max(0, Math.floor((c.sheet.speed * (has(c, 'dashing') ? 2 : 1) - (eco?.moved || 0)) / step));
+    const budget = tac.hold ? 0 : Math.max(0, Math.floor((speedOf(c) * (has(c, 'dashing') ? 2 : 1) - (eco?.moved || 0)) / step));
 
     // flee: as far from every enemy as a Dash gets it
     const hp = c.sheet.hp;

@@ -5,8 +5,10 @@ import type { Actor, Character, GameState, Id, LogEntry, Scene, Token } from '..
 import { SFX, type SfxName } from '../shared/sfx.ts';
 import { cryptoRng, roll, type Rng } from './dice.ts';
 import { rulesHandlers } from './rules/index.ts';
+import { sceneHandlers } from './scenes.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
 import { findPath, pathFeet, segmentClear } from '../shared/collision.ts';
+import { speedOf } from '../shared/spells.ts';
 
 export interface Ctx {
   state: GameState;
@@ -107,7 +109,7 @@ const core: Record<string, Handler> = {
     if (s.combat && ch && ctx.actor.role === 'player') {
       if (turnChar(s)?.id !== ch.id) return refuse('err.notYourTurn');
       const eco = s.combat.economy[ch.id];
-      const speed = ch.sheet.speed * (ch.conditions.includes('dashing') ? 2 : 1);
+      const speed = speedOf(ch) * (ch.conditions.includes('dashing') ? 2 : 1);
       if (eco && eco.moved + dist > speed + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, Math.floor(speed - eco.moved)) });
       if (eco) eco.moved += dist;
     }
@@ -383,7 +385,7 @@ export interface TableOpts {
 export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
-  const handlers: Record<string, Handler> = { ...core, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
     return {

@@ -1,0 +1,82 @@
+// The class contract: everything the rules, the action bar, the sheet and the level-up / character
+// creation screens need to know about a PHB class. One file per class (shared/classes/<id>.ts) exports a
+// ClassDef; index.ts collects them. Server-side behaviour lives in server/rules/classes/<id>.ts.
+// How to add or finish a class: docs/classes.md.
+//
+// These files may only import types, ./common.ts and ../i18n/msg.ts: en.ts imports them for their
+// dictionaries, so anything that imports the dictionaries back would be an import cycle.
+import type { Ability, Character } from '../types.ts';
+
+export type ClassId = 'barbarian' | 'bard' | 'cleric' | 'druid' | 'fighter' | 'monk' | 'paladin' | 'ranger' | 'rogue' | 'sorcerer' | 'warlock' | 'wizard';
+export const CLASS_IDS: ClassId[] = ['barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warlock', 'wizard'];
+
+export type Recovery = 'short' | 'long';
+export type Cost = 'action' | 'bonus' | 'reaction' | 'free';
+export type Target = 'none' | 'self' | 'token' | 'area';
+
+/** Something the level-up screen offers (Fighting Style, Expertise, Favored Enemy...). The pick is saved
+ *  in Sheet.choices[<feature id>]: a string when count is 1, else a string[]. Option labels are the keys
+ *  `${key}.${option}` (e.g. key 'skill' -> 'skill.stealth', key 'style' -> 'style.defense'). */
+export interface Choice {
+  count: number;
+  options: string[];
+  key: string;
+}
+
+/** A class or subclass feature. Name key `hb.<id>`, text key `hb.<id>.text` (in the class's dictionaries). */
+export interface ClassFeature {
+  id: string; // unique across all classes (the hotbar entry is `feat:<id>`, uses are counted in Character.resources[id])
+  name: string; // English (the AI, logs, matching named features on NPC sheets)
+  level: number; // class level it comes at
+  cost?: Cost; // set = it gets an entry on the action bar; unset = sheet only
+  target?: Target; // default 'self'
+  ally?: boolean; // meant for allies
+  max?: (level: number, c: Character) => number; // uses (Lay on Hands: the pool)
+  rest?: Recovery; // when the uses come back (a long rest restores everything)
+  passive?: boolean; // on the bar only as information ("added by itself")
+  text?: (level: number) => string; // a shared/i18n message: msg(key hb.<id>.text, params)
+  choices?: Choice;
+}
+
+export interface Spellcasting {
+  ability: Ability;
+  kind: 'full' | 'half' | 'third' | 'pact'; // slot table (common.ts slotsFor)
+  list: string; // spell list id: shared/spells classSpells(list) (= the class id; EK / AT: 'wizard')
+  cantrips: (level: number) => number; // cantrips known at this class level
+  known?: (level: number) => number; // spells known (bard, ranger, sorcerer, warlock, EK, AT); wizard: spells in the book
+  prepared?: (level: number, abilityMod: number) => number; // spells prepared each day (cleric, druid, paladin, wizard)
+  ritual?: boolean; // can cast ritual spells as rituals
+}
+
+export interface SubclassDef {
+  id: string; // unique across all classes; name key `sub.<id>`
+  name: string;
+  features: ClassFeature[];
+  spells?: Record<number, string[]>; // always prepared / known extra spells by class level (domain, oath spells)
+  expanded?: string[]; // spells added to the class's list, still to be learned (warlock patrons)
+  spellcasting?: Spellcasting; // Eldritch Knight, Arcane Trickster
+}
+
+export interface ClassDef {
+  id: ClassId; // name key `cls.<id>`
+  name: string;
+  hitDie: number; // 12 = d12
+  primary: Ability[];
+  saves: Ability[];
+  armor: string[]; // 'light' | 'medium' | 'heavy' | 'shields'; label key `prof.<x>`
+  weapons: string[]; // 'simple' | 'martial' | a weapon ('rapier'); label key `prof.<x>`
+  tools: string[]; // 'thieves-tools', 'instrument' (one entry per pick); label key `prof.<x>`
+  skills: { count: number; from: string[] }; // skill keys (shared/spells.ts SKILLS)
+  equipment: string[][]; // starting equipment: each row is one pick between options (one option = fixed)
+  spellcasting?: Spellcasting;
+  dcAbility?: Ability; // the ability of the class's own save DCs when it has no spellcasting (monk: Ki)
+  unarmedDie?: (level: number) => string; // Martial Arts: 'd4' (unarmed strikes also use the better of STR/DEX)
+  // derived stats for creatures of this class (shared, so the sheet, the bar and the engine agree):
+  ac?: (c: Character, ac: number) => number; // AC from the sheet's (Unarmored Defense); see acOf in shared/spells.ts
+  speed?: (c: Character, ft: number) => number; // speed from the sheet's (Fast Movement, Unarmored Movement); speedOf
+  subclassLevel: number;
+  subclasses: SubclassDef[];
+  features: ClassFeature[];
+  en: Record<string, string>; // this class's texts (feature names `hb.<id>`, `cls.<id>`, `sub.<id>`, options...)
+  de: Record<string, string>; // German, same keys (tests/i18n.test.ts checks)
+}

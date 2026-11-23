@@ -1,5 +1,6 @@
 // The game state. The server owns it; clients get a filtered copy (see server/view.ts).
 // Positions are in grid squares (integers); the map image lines up through Scene.grid.
+import type { ClassId } from './classes/types.ts';
 
 export type Id = string;
 export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
@@ -17,8 +18,15 @@ export interface Attack {
 export interface Sheet {
   name: string;
   race?: string;
-  cls?: string; // "Rogue 1" or "Cleric 1 (Life)"
+  cls?: string; // shown text: "Rogue 1" or "Cleric 1 (Life)"
   level: number;
+  // class data (shared/classes); PCs have it, NPCs usually not (their rules come from the cls text and features)
+  classId?: ClassId;
+  subclass?: string; // subclass id ('life', 'champion')
+  choices?: Record<string, string | string[]>; // feature id -> pick(s): 'fighting-style': 'defense', 'expertise': ['stealth', ...]
+  profs?: { skills: string[]; expertise?: string[]; armor: string[]; weapons: string[]; tools: string[] }; // proficiencies (skills/saves totals stay in skills/saves)
+  hitDiceUsed?: number; // spent hit dice (there are `level` of them, size from the class)
+  prepared?: string[]; // prepared spells of prepared casters; unset = every spell in `spells` counts as prepared
   background?: string;
   role?: string; // one line: "the city's worst pickpocket"
   portrait?: string; // asset url
@@ -38,6 +46,9 @@ export interface Sheet {
   inventory: string[];
   gold: number;
   notes?: string; // free text (description, traits)
+  resist?: string[]; // damage types taken at half ("fire"); NPC stat blocks
+  immune?: string[]; // damage types ignored
+  vulnerable?: string[]; // damage types taken double
 }
 
 /** A creature in the campaign: a PC or one placed copy of an NPC (each copy has its own HP). */
@@ -52,6 +63,36 @@ export interface Character {
   conditions: string[]; // "prone", "hidden", "concentrating:Hex"
   deathSaves?: { ok: number; fail: number };
   resources?: Record<string, number>; // used slots / feature uses: "slot1": 1, "rage": 1
+  effects?: SpellEffect[]; // lasting spells this creature cast (server/rules/spells.ts)
+  ask?: ReactionAsk; // a reaction the engine offers its player right now (Shield, Hellish Rebuke)
+}
+
+/** A lasting spell, kept on its caster. Its conditions sit on the targets until it ends. */
+export interface SpellEffect {
+  id: Id;
+  spell: string; // spell key (shared/spells)
+  slot: number; // the level it was cast at (0 = cantrip)
+  left: number; // rounds left; counts down at the start of the caster's turn
+  targets: Id[]; // character ids holding its conditions
+  conc?: boolean;
+  conds?: string[]; // on each target, removed when it ends
+  self?: string[]; // on the caster (marks: "mark:hex:<token>")
+  save?: { ab: Ability; dc: number }; // the targets save again at the end of each of their turns
+  hp?: number; // Aid: maximum HP added to each target
+  dc?: number; // auras: the save DC
+  on?: Id; // the token a repeatable spell first hit
+}
+
+/** "Use Shield?": a reaction offered to a player; a held hit waits for the answer. */
+export interface ReactionAsk {
+  id: Id;
+  spell: string; // '' when it is a class feature
+  feature?: string; // a class feature's id (server/rules/classes.ts offerReaction)
+  by: Id; // the attacker's character id
+  byName: string;
+  total?: number; // the attack roll (Shield)
+  ac?: number;
+  hit?: { char: Id; damage: number; crit?: boolean; type?: string; cond?: string; by?: Id };
 }
 
 /** NPC library entry (the template). Secrets and notes are DM-only. */
@@ -63,6 +104,26 @@ export interface NpcTemplate {
   secrets?: string;
   voice?: string; // how they talk, for the AI
   barks?: Record<string, string[]>; // "taunt", "death", "hurt" -> lines
+  // stat block extras (Creature Creator, shared/statblock.ts); traits and multiattack are "Name. text" in sheet.features
+  size?: 'tiny' | 'small' | 'medium' | 'large' | 'huge' | 'gargantuan'; // sets the token size when placed
+  type?: string; // "humanoid (goblinoid)"
+  cr?: string; // "1/4", "3"
+  hpDice?: string; // "2d6+2"
+  senses?: string; // "darkvision 60 ft., passive Perception 9"
+  languages?: string;
+  condImmune?: string[];
+  tactics?: string; // monsterTurn keywords for this creature, added to the fight's tactics (server/rules/monster.ts)
+}
+
+/** A request from the DM to the AI ("create a creature: ..."), answered by an MCP tool. DM-only. */
+export interface AiRequest {
+  id: Id;
+  kind: string; // 'creature' | 'scene' | ...
+  text: string;
+  status: 'open' | 'done' | 'failed';
+  result?: Id; // what was made (library id for a creature, scene id for a scene)
+  reason?: string; // why it failed
+  t: number;
 }
 
 export interface Token {
@@ -169,6 +230,7 @@ export interface GameState {
   narration?: { text: string; n: number };
   talk?: Talk | null;
   notes?: string; // campaign notes, DM-only
+  requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
   logN: number;
 }
 

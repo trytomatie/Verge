@@ -1,0 +1,164 @@
+# Classes
+
+The 12 PHB classes, levels 1-3 first. Each class lives in its own files, so one person (or agent) per
+class can work without touching anyone else's lines.
+
+## Who owns what
+
+| Class | Data + texts | Behaviour | Tests |
+|---|---|---|---|
+| `<id>` | `shared/classes/<id>.ts` | `server/rules/classes/<id>.ts` | `tests/classes/<id>.test.ts` |
+
+`<id>` is one of `barbarian bard cleric druid fighter monk paladin ranger rogue sorcerer warlock wizard`.
+
+Shared, owned by the foundation (change only when a class truly needs it, and say so in the commit):
+`shared/classes/types.ts` (the contract), `shared/classes/common.ts` (slot tables, fighting styles,
+terrains, proficiency labels), `shared/classes/index.ts` (registry, `FEATURES`, `maxHpAt`, migration),
+`server/rules/classes.ts` (hook types and dispatch), `tests/classes/helper.ts`.
+Spells (`SpellDef`s, `shared/spells/`) and which spells a class may learn (`classSpells(list, maxLevel)`)
+belong to the spells work; a class refers to its list by id (`spellcasting.list`, = the class id;
+Eldritch Knight and Arcane Trickster use `'wizard'`). Slots: `statsOf(c).slotsMax` comes from the class
+tables (`common.slotsFor`), the spell engine spends them; Pact Magic slots come back on a short rest in
+`server/rules/classes/warlock.ts` `rest`.
+
+## The data: `ClassDef` (shared/classes/types.ts)
+
+- core: `hitDie`, `primary`, `saves`, `armor` / `weapons` / `tools` (label keys `prof.<x>`), `skills`
+  (`count` + `from`), `equipment` (rows of options; one option = fixed).
+- `spellcasting`: `ability`, `kind` (`full` / `half` / `third` / `pact`, slots from `common.slotsFor`),
+  `list`, `cantrips(level)`, `known(level)` (wizard: spellbook size) or `prepared(level, mod)`, `ritual`.
+  Subclasses may bring their own (`eldritch-knight`, `arcane-trickster`), and `spells` (domain / oath
+  spells by class level, always prepared) or `expanded` (patron spells added to the list).
+- `features`: `{ id, name, level, cost?, target?, ally?, max?, rest?, passive?, text?, choices? }`.
+  - `cost` set = it gets a bar entry (`feat:<id>`); no `cost` = sheet only (Danger Sense, Expertise).
+  - `max(level, c)` + `rest` (`short` / `long`): uses, counted in `Character.resources[id]`; a short
+    rest clears every `rest: 'short'` feature, a long rest clears all resources.
+  - `choices: { count, options, key }`: what the level-up screen offers; the pick is saved in
+    `Sheet.choices[<feature id>]` (string, or string[] when count > 1); option labels are `<key>.<option>`.
+  - ids are unique across all classes (`fighting-style`, `fighting-style-paladin`); tests check.
+- `subclassLevel`, `subclasses: { id, name, features, spells?, expanded?, spellcasting? }`.
+- derived stats shared by the sheet, bar and engine: `ac(c, ac)`, `speed(c, ft)`, `dcAbility`
+  (monk: Ki DC), `unarmedDie(level)` (Martial Arts). `acOf` / `speedOf` in `shared/spells.ts` apply them.
+- `en` / `de`: every text of the class. Keys: `cls.<id>`, `sub.<subId>`, `hb.<featureId>` (name),
+  `hb.<featureId>.text` (bar tooltip), option labels, and the class's own log lines / refusals /
+  `why.<reason>` / `extra.<label>`. They are spread into `shared/i18n/en.ts` / `de.ts`; never add class
+  keys there. tests/i18n.test.ts checks both languages have the same keys and every key used exists.
+  These files may import only types, `./common.ts` and `../i18n/msg.ts` (import cycle otherwise).
+
+## The sheet (shared/types.ts `Sheet`)
+
+`classId`, `level`, `subclass`, `choices`, `profs` (`skills`, `expertise`, `armor`, `weapons`, `tools`),
+`hitDiceUsed`, `spells` (known / spellbook), `prepared` (unset = all of `spells`), plus the old fields.
+Skill and save totals stay stored in `skills` / `saves` (whoever builds or levels a sheet writes them).
+`statsOf(c)` gives `cls`, `sub`, `level`, `prof`, `castAb`, `spellDc`, `spellAtk`, `slotsMax`.
+`maxHpAt(cls, level, conMod)`: max HP with the fixed average. Old sheets (only the `cls` text, like the
+ported campaign PCs) get `classId`, `subclass`, `choices`, `profs` from `migrateSheet` when a campaign
+loads (`server/store.ts migrate`).
+
+## Behaviour: hooks (server/rules/classes.ts)
+
+A class module exports any of these as `function` declarations (not `const`: import cycle):
+
+| Hook | Called | Use it for |
+|---|---|---|
+| `use(ctx, c, me, f, targets, opts)` | a `feat:<id>` bar entry of this class is used | active features: Rage, Second Wind, Wild Shape, Channel Divinity |
+| `attack(x)` | before an attack roll | `x.adv(±1, why)`, `x.bonus += '+1d4'`, `x.critOn = 19` (Improved Critical) |
+| `hit(x)` | an attack hit, before damage | `x.extra('+2', 'rage')`: Sneak Attack, Divine Smite, Hunter's Prey |
+| `roll(x)` | before a save or check | `x.adv`, `x.bonus`: Danger Sense, Jack of All Trades, Rage (STR) |
+| `damaged(x)` | damage about to be taken | return the new amount: Rage resistance, Relentless-style "drop to 1" |
+| `turnStart` / `turnEnd(ctx, c)` | each creature's turn | effects that end or tick |
+| `rest(ctx, c, kind)` | after a short / long rest | resources the engine doesn't restore (Pact slots) |
+
+**Reactions** use the same mechanism as the spells (Shield, Hellish Rebuke): `Character.ask`, shown to
+the player as a "Use it?" prompt and answered with the `react` action. From any hook (e.g. `damaged`,
+`attack`), call `offerReaction(ctx, c, '<feature id>', attacker)` (classes.ts); a yes runs your `use`
+with the attacker as the target and spends the reaction. Only ask PCs whose player is online; decide for
+NPCs and AI-played PCs in the hook. A `feat:` entry with cost `'reaction'` can also be used from the bar
+on others' turns.
+
+Every hook runs for every creature (PCs, NPCs, monsters): check first that it's yours, with
+`hasFeature(c, '<feature id>')` (class + level + subclass, or the feature named on an NPC sheet) or a
+condition you set. Read picks from `c.sheet.choices`. Helpers: `spendUse` (classes.ts); `target`,
+`liveTarget`, `tooFar`, `common`, `weaponAttack`, `isRefusal` (combat.ts); `heal`, `damage`, `addCond`,
+`dropConds`, `has`, `rollEv`, `checkRoll`, `saveRoll`, `allyNextTo`, `stamp` (core.ts). Refuse with
+`refuse(key, params)`; the table rolls everything back. Conditions that last only a fight go in
+`FIGHT_CONDS` (core.ts) - ask the foundation, or clear them yourself in `rest`.
+
+## Adding a feature
+
+1. Data: the feature in `shared/classes/<id>.ts` (`feat(id, name, level, {...})`), its `hb.<id>` (and
+   `hb.<id>.text`) in both `en` and `de` of the same file.
+2. Behaviour: a `case` in your module's `use`, or a passive hook.
+3. Test it in `tests/classes/<id>.test.ts`, then tick it in the checklist below.
+
+## Testing
+
+```ts
+import { fight } from './helper.ts';
+const { use, q, hero, foe, table } = fight('barbarian', 3, { subclass: 'berserker', choices: { ... } });
+use('feat:rage');                       // as the player, on the hero's turn
+q.push(10, 4);                          // the next dice: d20 = 10, then 4
+use('w:0', [foe.token]);                // attack the kobold next to the hero
+```
+
+`fight()` puts the hero (16 in the primary ability, 14 CON, HP from the hit die) at 1,1, Zib (an ally) at
+1,2 and a kobold (30 HP, AC 12) at 2,1, and starts the fight with the hero's turn (`noFight` to skip).
+`heroSheet(cls, level, opts)` builds just the sheet. Run `npm test` and `npm run typecheck`.
+
+## Checklist (PHB levels 1-3)
+
+Status: `-` listed only, `impl` implemented, `tested` implemented and tested. Shared limits for now: no
+equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet), no multiclassing.
+
+### Barbarian
+- [tested] Rage (bonus damage, B/P/S resistance) - [ ] advantage on STR checks/saves, ends early
+- [-] Unarmored Defense - [tested] Reckless Attack - [-] Danger Sense
+- Berserker: [-] Frenzy. Totem Warrior: [-] Spirit Seeker, [-] Totem Spirit (pick: bear/eagle/wolf)
+
+### Bard
+- [impl] Bardic Inspiration (the die isn't used by rolls yet) - [-] Jack of All Trades - [-] Song of Rest - [-] Expertise
+- Lore: [-] Bonus Proficiencies, [-] Cutting Words. Valor: [-] Bonus Proficiencies, [-] Combat Inspiration
+
+### Cleric
+- [-] Channel Divinity (uses) - [-] Turn Undead
+- per domain (Knowledge, Life, Light, Nature, Tempest, Trickery, War): level 1 features, the Channel
+  Divinity option at 2, domain spells. Life: [impl] Disciple of Life (heal bonus in the spell code)
+
+### Druid
+- [-] Druidic - [-] Wild Shape
+- Land: [-] Bonus Cantrip, [-] Natural Recovery, [-] Circle Spells (pick terrain, `CIRCLE_SPELLS`).
+  Moon: [-] Combat Wild Shape, [-] Circle Forms
+
+### Fighter
+- [-] Fighting Style (pick) - [tested] Second Wind - [tested] Action Surge
+- Champion: [-] Improved Critical (`critOn`). Battle Master: [-] Combat Superiority (maneuver list
+  still to add as a choice), [-] Student of War. Eldritch Knight: [-] spellcasting (data done), [-] Weapon Bond
+
+### Monk
+- [-] Unarmored Defense - [impl] Martial Arts (bonus unarmed strike, die, DEX) - [-] Ki: Flurry of
+  Blows, Patient Defense, Step of the Wind - [-] Unarmored Movement - [-] Deflect Missiles (reaction)
+- Open Hand: [-] Open Hand Technique. Shadow: [-] Shadow Arts. Four Elements: [-] Disciple of the Elements
+
+### Paladin
+- [-] Divine Sense - [tested] Lay on Hands (HP; no disease/poison) - [-] Fighting Style - [-] Divine Smite - [-] Divine Health - [-] Channel Divinity
+- Devotion, Ancients, Vengeance: oath spells (data done), two Channel Divinity options each
+
+### Ranger
+- [-] Favored Enemy (pick) - [-] Natural Explorer (pick) - [-] Fighting Style - [-] Primeval Awareness
+- Hunter: [-] Hunter's Prey (pick). Beast Master: [-] Ranger's Companion
+
+### Rogue
+- [-] Expertise (pick; migration reads it) - [tested] Sneak Attack - [-] Thieves' Cant - [tested] Cunning Action
+- Thief: [-] Fast Hands, [-] Second-Story Work. Assassin: [-] Bonus Proficiencies, [-] Assassinate.
+  Arcane Trickster: [-] spellcasting (data done), [-] Mage Hand Legerdemain
+
+### Sorcerer
+- [-] Font of Magic (sorcery points, slot conversion) - [-] Metamagic (option list still to add)
+- Draconic: [-] Dragon Ancestor (pick), [-] Draconic Resilience. Wild Magic: [-] Wild Magic Surge, [-] Tides of Chaos
+
+### Warlock
+- [tested] Pact Magic slots back on a short rest - [-] Eldritch Invocations (list still to add) - [-] Pact Boon (pick)
+- Archfey: [-] Fey Presence. Fiend: [-] Dark One's Blessing. Great Old One: [-] Awakened Mind (expanded spells: data done)
+
+### Wizard
+- [-] Arcane Recovery - schools at 2 (Savant + one feature each): [-] all eight

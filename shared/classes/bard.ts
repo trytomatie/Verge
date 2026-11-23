@@ -1,0 +1,68 @@
+// Bard (PHB p. 51). Behaviour: server/rules/classes/bard.ts. Checklist: docs/classes.md.
+import { msg } from '../i18n/msg.ts';
+import { SKILL_KEYS, at, feat, mod } from './common.ts';
+import type { ClassDef } from './types.ts';
+
+export const bard: ClassDef = {
+  id: 'bard',
+  name: 'Bard',
+  hitDie: 8,
+  primary: ['cha'],
+  saves: ['dex', 'cha'],
+  armor: ['light'],
+  weapons: ['simple', 'hand-crossbow', 'longsword', 'rapier', 'shortsword'],
+  tools: ['instrument', 'instrument', 'instrument'],
+  skills: { count: 3, from: SKILL_KEYS },
+  equipment: [['Rapier', 'Longsword', 'A simple weapon'], ["Diplomat's pack", "Entertainer's pack"], ['Lute', 'Another musical instrument'], ['Leather armor, dagger']],
+  spellcasting: {
+    ability: 'cha',
+    kind: 'full',
+    list: 'bard',
+    cantrips: at({ 1: 2, 4: 3, 10: 4 }),
+    known: at({ 1: 4, 2: 5, 3: 6, 4: 7, 5: 8, 6: 9, 7: 10, 8: 11, 9: 12, 10: 14, 11: 15, 13: 16, 14: 18, 15: 19, 17: 20, 18: 22 }),
+    ritual: true,
+  },
+  subclassLevel: 3,
+  features: [
+    feat('bardic-inspiration', 'Bardic Inspiration', 1, { cost: 'bonus', target: 'token', ally: true, max: (_L, c) => Math.max(1, mod(c.sheet.abilities.cha)), rest: 'long', text: L => msg('hb.bardic-inspiration.text', { die: L < 5 ? 6 : L < 10 ? 8 : L < 15 ? 10 : 12 }) }),
+    feat('jack-of-all-trades', 'Jack of All Trades', 2),
+    feat('song-of-rest', 'Song of Rest', 2),
+    feat('expertise-bard', 'Expertise', 3, { choices: { count: 2, options: SKILL_KEYS, key: 'skill' } }),
+  ],
+  subclasses: [
+    { id: 'lore', name: 'College of Lore', features: [feat('lore-proficiencies', 'Bonus Proficiencies', 3, { choices: { count: 3, options: SKILL_KEYS, key: 'skill' } }), feat('cutting-words', 'Cutting Words', 3)] },
+    { id: 'valor', name: 'College of Valor', features: [feat('valor-proficiencies', 'Bonus Proficiencies', 3), feat('combat-inspiration', 'Combat Inspiration', 3)] },
+  ],
+  en: {
+    'cls.bard': 'Bard',
+    'sub.lore': 'College of Lore',
+    'sub.valor': 'College of Valor',
+    'hb.bardic-inspiration': 'Bardic Inspiration',
+    'hb.bardic-inspiration.text': 'An ally gets a d{die} for one roll',
+    'hb.jack-of-all-trades': 'Jack of All Trades',
+    'hb.song-of-rest': 'Song of Rest',
+    'hb.expertise-bard': 'Expertise',
+    'hb.lore-proficiencies': 'Bonus Proficiencies',
+    'hb.cutting-words': 'Cutting Words',
+    'hb.valor-proficiencies': 'Bonus Proficiencies',
+    'hb.combat-inspiration': 'Combat Inspiration',
+    'log.inspires': 'inspires {target} ({_text})',
+    'err.inspireSelf': 'Inspire someone else',
+  },
+  de: {
+    'cls.bard': 'Barde',
+    'sub.lore': 'Schule des Wissens',
+    'sub.valor': 'Schule der Tapferkeit',
+    'hb.bardic-inspiration': 'Bardische Inspiration',
+    'hb.bardic-inspiration.text': 'Ein Verbündeter bekommt einen W{die} für einen Wurf',
+    'hb.jack-of-all-trades': 'Alleskönner',
+    'hb.song-of-rest': 'Lied der Erholung',
+    'hb.expertise-bard': 'Expertise',
+    'hb.lore-proficiencies': 'Zusätzliche Übung',
+    'hb.cutting-words': 'Schneidende Worte',
+    'hb.valor-proficiencies': 'Zusätzliche Übung',
+    'hb.combat-inspiration': 'Kampfinspiration',
+    'log.inspires': 'inspiriert {target} ({_text})',
+    'err.inspireSelf': 'Inspiriere jemand anderen',
+  },
+};

@@ -3,34 +3,13 @@
 import { english, msg } from './i18n/index.ts';
 import type { Hotbar, HotbarEntry, Throwable } from './rules-api.ts';
 import type { Attack, Character, Economy, GameState, Id } from './types.ts';
-import { SPELLS, cantripScale, mod, scaleDice, spellKey, splitDmg, statsOf, title, weaponInfo, type SpellDef } from './spells.ts';
+import { SPELLS, mod, spellCount, spellDice, spellKey, splitDmg, statsOf, title, upcasts, weaponInfo, type SpellDef } from './spells.ts';
 
-export interface Feature {
-  id: string;
-  name: string;
-  cls: string;
-  min: number; // class level it comes at
-  cost: HotbarEntry['cost'];
-  target: HotbarEntry['target'];
-  ally?: boolean;
-  max?: (level: number, c: Character) => number; // uses (Lay on Hands: the pool)
-  rest?: 'short' | 'long';
-  passive?: boolean;
-  text: (level: number) => string; // a shared/i18n message; its English is in en.ts
-}
+import { CLASSES, FEATURES, type Feature } from './classes/index.ts';
 
-// Names and texts are translated: the name key is `hb.<id>`, the texts are keys in shared/i18n/en.ts.
-export const FEATURES: Feature[] = [
-  { id: 'second-wind', name: 'Second Wind', cls: 'fighter', min: 1, cost: 'bonus', target: 'self', max: () => 1, rest: 'short', text: L => msg('hb.second-wind.text', { lvl: L }) },
-  { id: 'action-surge', name: 'Action Surge', cls: 'fighter', min: 2, cost: 'free', target: 'self', max: () => 1, rest: 'short', text: () => msg('hb.action-surge.text') },
-  { id: 'rage', name: 'Rage', cls: 'barbarian', min: 1, cost: 'bonus', target: 'self', max: L => (L < 3 ? 2 : L < 6 ? 3 : L < 12 ? 4 : 5), rest: 'long', text: L => msg('hb.rage.text', { bonus: L < 9 ? 2 : 3 }) },
-  { id: 'reckless-attack', name: 'Reckless Attack', cls: 'barbarian', min: 2, cost: 'free', target: 'self', text: () => msg('hb.reckless-attack.text') },
-  { id: 'sneak-attack', name: 'Sneak Attack', cls: 'rogue', min: 1, cost: 'free', target: 'none', passive: true, text: L => msg('hb.sneak-attack.text', { dice: Math.ceil(L / 2) }) },
-  ...['Dash', 'Disengage', 'Hide'].map((a): Feature => ({ id: `cunning-${a.toLowerCase()}`, name: `Cunning: ${a}`, cls: 'rogue', min: 2, cost: 'bonus', target: 'self', text: () => msg('hb.cunning.text', { _act: `hb.${a.toLowerCase()}` }) })),
-  { id: 'lay-on-hands', name: 'Lay on Hands', cls: 'paladin', min: 1, cost: 'action', target: 'token', ally: true, max: L => 5 * L, rest: 'long', text: L => msg('hb.lay-on-hands.text', { pool: 5 * L }) },
-  { id: 'martial-arts', name: 'Martial Arts', cls: 'monk', min: 1, cost: 'bonus', target: 'token', text: () => msg('hb.martial-arts.text') },
-  { id: 'bardic-inspiration', name: 'Bardic Inspiration', cls: 'bard', min: 1, cost: 'bonus', target: 'token', ally: true, max: (_L, c) => Math.max(1, mod(c.sheet.abilities.cha)), rest: 'long', text: L => msg('hb.bardic-inspiration.text', { die: L < 5 ? 6 : L < 10 ? 8 : 10 }) },
-];
+// Class features live in shared/classes (one file per class); names and texts are translated: the name key
+// is `hb.<id>`, the texts are keys in the class's dictionaries.
+export { FEATURES, type Feature };
 
 // name key `hb.<id>`, text key `hb.<id>.text`
 export const COMMON: { id: string; name: string; target: HotbarEntry['target']; ally?: boolean }[] = [
@@ -48,8 +27,8 @@ export function weaponsOf(c: Character): Attack[] {
   const list = c.sheet.attacks.filter(a => !SPELLS[spellKey(a.name)]);
   if (!list.some(a => /unarmed/i.test(a.name))) {
     const st = statsOf(c), s = c.sheet.abilities;
-    const monk = st.cls === 'monk';
-    const die = monk ? (st.level >= 17 ? 'd10' : st.level >= 11 ? 'd8' : st.level >= 5 ? 'd6' : 'd4') : '';
+    const die = (st.cls && CLASSES[st.cls].unarmedDie?.(st.level)) || ''; // Martial Arts
+    const monk = !!die;
     const m = mod(monk ? Math.max(s.str, s.dex) : s.str);
     list.push({ name: 'Unarmed strike', bonus: st.prof + m, damage: die ? `1${die}${m ? (m > 0 ? '+' : '') + m : ''} bludgeoning` : `${Math.max(1, 1 + m)} bludgeoning` });
   }
@@ -109,11 +88,20 @@ export function useUpItem(inv: string[], i: number) {
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
-export const featuresOf = (c: Character) => {
+// Features found by name on a sheet: only names no other class shares ("Fighting Style" is three features).
+const BY_NAME = FEATURES.filter(f => FEATURES.filter(g => g.name === f.name).length === 1).map(f => ({ f, re: new RegExp(`^${f.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z])`) }));
+
+/** The class features a creature has: its class's (and subclass's) up to its level, plus any feature named
+ *  on its sheet ("Sneak Attack 1d6" on a monster, "Rage" on anyone). */
+export const featuresOf = (c: Character): Feature[] => {
   const st = statsOf(c);
   const named = c.sheet.features.map(f => f.toLowerCase());
-  return FEATURES.filter(f => (st.cls === f.cls && st.level >= f.min) || named.some(n => n.startsWith(f.name.toLowerCase())));
+  const byName = new Set(BY_NAME.filter(x => named.some(n => x.re.test(n))).map(x => x.f));
+  return FEATURES.filter(f => (st.cls === f.cls && st.level >= f.level && (!f.sub || f.sub === st.sub)) || byName.has(f));
 };
+
+/** Does the creature have this feature (class, level, subclass or named on the sheet)? */
+export const hasFeature = (c: Character, id: string) => featuresOf(c).some(f => f.id === id);
 
 export const used = (c: Character, key: string) => c.resources?.[key] || 0;
 export const usesLeft = (c: Character, f: Feature) => (f.max ? Math.max(0, f.max(statsOf(c).level, c) - used(c, f.id)) : Infinity);
@@ -138,7 +126,7 @@ export function turnInfo(s: GameState): { charId?: Id; stamp: number } {
 /** Why the turn or the economy forbids this cost right now (in combat), else undefined. */
 export function turnBlock(s: GameState, c: Character, cost: HotbarEntry['cost']): string | undefined {
   if (!s.combat) return;
-  if (turnInfo(s).charId !== c.id) return msg('err.notYourTurn');
+  if (cost !== 'reaction' && turnInfo(s).charId !== c.id) return msg('err.notYourTurn'); // reactions come on any turn
   const e: Economy | undefined = s.combat.economy[c.id];
   if (!e) return;
   if (cost === 'action' && !e.action) return msg('err.actionUsed');
@@ -150,17 +138,44 @@ export function turnBlock(s: GameState, c: Character, cost: HotbarEntry['cost'])
 const text = (m: string) => ({ text: english(m), textMsg: m });
 const block = (m: string) => ({ disabled: english(m), disabledMsg: m });
 
-function spellEntry(c: Character, key: string, sp: SpellDef): HotbarEntry {
+/** Is the creature this caster marked (Hex, Hunter's Mark) down or gone, so the mark may move for free? */
+function markFree(s: GameState | undefined, c: Character, key: string) {
+  const m = c.conditions.find(x => x.startsWith(`mark:${key}:`));
+  if (!s || !m) return false;
+  const t = s.scenes[s.activeScene]?.tokens[m.split(':')[2]];
+  const tc = t?.charId ? s.characters[t.charId] : undefined;
+  return !tc || tc.conditions.includes('dead') || tc.conditions.includes('down') || tc.sheet.hp.cur <= 0;
+}
+
+function spellEntry(c: Character, key: string, sp: SpellDef, s?: GameState): HotbarEntry {
   const st = statsOf(c);
-  const dmg = sp.dmg ? scaleDice(sp.dmg, sp.lvl === 0 ? cantripScale(st.level) : 1) + (sp.mod && st.castMod ? `+${st.castMod}` : '') : undefined;
-  const e: HotbarEntry = { id: `spell:${key}`, name: title(key), kind: 'spell', cost: sp.bonus ? 'bonus' : 'action', target: 'none', slot: sp.lvl, text: sp.text };
+  const active = c.effects?.some(e => e.spell === key);
+  const again = !!(sp.again && active); // Spiritual Weapon & co.: repeat without a slot while it lasts
+  const move = sp.kind === 'mark' && !sp.self && active && markFree(s, c, key);
+  const dice = spellDice(sp, sp.lvl, st.level);
+  const dmg = dice ? dice + (sp.mod && st.castMod ? `+${st.castMod}` : '') : undefined;
+  const cost: HotbarEntry['cost'] = again ? sp.again! : move || sp.time === 'bonus' ? 'bonus' : sp.time === 'reaction' ? 'reaction' : 'action';
+  const named = { _sp: `sp.${key}` };
+  const e: HotbarEntry = {
+    id: `spell:${key}`, name: title(key), nameMsg: msg(`sp.${key}`), kind: 'spell', cost, target: 'none', slot: again || move ? 0 : sp.lvl,
+    ...text(again ? msg('hb.again', named) : move ? msg('hb.moveMark', named) : msg(`sp.${key}.text`)),
+  };
   if (sp.range) e.rangeFt = sp.range;
-  if (sp.count) e.count = sp.count;
+  const n = spellCount(sp, sp.lvl, st.level);
+  if (n > 1) e.count = n;
   if (sp.save) e.save = { ability: sp.save, dc: st.spellDc };
-  if (dmg && sp.type) e.damage = `${dmg}${sp.type ? ' ' + sp.type : ''}`;
+  if (dmg && sp.type) e.damage = `${dmg} ${sp.type}`;
+  if (sp.conc) e.conc = true;
+  if (sp.ritual) e.ritual = true;
+  if (upcasts(sp) && !again && !move) {
+    const max = st.slotsMax;
+    const levels = max.map((m, i) => i + 1).filter(l => l >= sp.lvl && used(c, `slot${l}`) < max[l - 1]);
+    if (levels.length > 1) e.upcast = levels;
+  }
+  const setup = sp.noFirst && !again; // Flame Blade, Aura of Vitality: the cast only sets it up
   switch (sp.kind) {
     case 'atk':
-      Object.assign(e, { target: 'token', hit: st.spellAtk });
+      Object.assign(e, setup ? { target: 'self' } : { target: 'token', hit: st.spellAtk });
       break;
     case 'save':
     case 'auto':
@@ -169,11 +184,14 @@ function spellEntry(c: Character, key: string, sp: SpellDef): HotbarEntry {
     case 'mark':
       e.target = sp.self ? 'self' : 'token';
       break;
-    case 'heal':
-      Object.assign(e, { target: 'token', ally: true, ...text(msg('hb.heal.text', { dice: `${dmg}+${st.castMod + (st.life ? 2 + sp.lvl : 0)}` })) });
+    case 'heal': {
+      const bonus = sp.noMod ? 0 : st.castMod + (st.life ? 2 + sp.lvl : 0);
+      if (dmg) e.damage = `${dmg}${bonus ? (bonus > 0 ? '+' : '') + bonus : ''} healing`;
+      Object.assign(e, setup ? { target: 'self' } : { target: 'token', ally: true });
       break;
+    }
     case 'buff':
-      Object.assign(e, { target: 'token', ally: true });
+      Object.assign(e, sp.range === 0 || sp.aura ? { target: 'self' } : { target: 'token', ally: true });
       break;
     case 'area':
       e.area = { shape: sp.shape!, sizeFt: sp.size! };
@@ -182,12 +200,15 @@ function spellEntry(c: Character, key: string, sp: SpellDef): HotbarEntry {
     case 'move':
       e.target = 'area'; // a square to land on (no template)
       break;
+    case 'util':
+      if (sp.special === 'dispel') e.target = 'token';
+      break;
   }
   return e;
 }
 
 /** Every entry with only its resource limits checked (slots, uses); the turn and economy come on top. */
-export function buildEntries(c: Character): HotbarEntry[] {
+export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
   const st = statsOf(c);
   const out: HotbarEntry[] = weaponsOf(c).map((w, i) => {
     const wi = weaponInfo(w);
@@ -201,15 +222,18 @@ export function buildEntries(c: Character): HotbarEntry[] {
   });
   const spells = [...new Set(c.sheet.spells.map(spellKey))].filter(k => SPELLS[k]).sort((a, b) => SPELLS[a].lvl - SPELLS[b].lvl || a.localeCompare(b));
   for (const k of spells) {
-    const e = spellEntry(c, k, SPELLS[k]);
-    if (SPELLS[k].lvl && !slotFor(c, SPELLS[k].lvl)) Object.assign(e, block(msg('err.noSlot')));
+    const sp = SPELLS[k];
+    const e = spellEntry(c, k, sp, s);
+    // no slot: blocked, unless it repeats for free, or it's a ritual out of a fight
+    if (e.slot && !slotFor(c, sp.lvl) && !(sp.ritual && s && !s.combat)) Object.assign(e, block(msg('err.noSlot')));
     out.push(e);
   }
   for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
   const throws = throwablesOf(c);
   out.push({ id: 'act:throw', name: 'Throw', nameMsg: msg('hb.throw'), kind: 'action', cost: 'action', target: 'token', rangeFt: Math.max(...throws.map(o => o.longFt)), options: throws, ...text(msg('hb.throw.text')) });
   for (const f of featuresOf(c)) {
-    const e: HotbarEntry = { id: `feat:${f.id}`, name: f.name, nameMsg: msg(`hb.${f.id}`), kind: 'feature', cost: f.cost, target: f.target, ally: f.ally, ...text(f.text(st.level)) };
+    if (!f.cost) continue; // sheet-only feature
+    const e: HotbarEntry = { id: `feat:${f.id}`, name: f.name, nameMsg: msg(`hb.${f.id}`), kind: 'feature', cost: f.cost, target: f.target || 'self', ally: f.ally, ...(f.text ? text(f.text(st.level)) : {}) };
     if (f.target === 'token') e.rangeFt = 5;
     if (f.max) {
       e.uses = { left: usesLeft(c, f), max: f.max(st.level, c) };
@@ -231,7 +255,7 @@ export function hotbarOf(s: GameState, charId: Id): Hotbar {
   const base = { char: charId, slots, myTurn, ...(economy ? { economy } : {}) };
   if (c.conditions.includes('dead')) return { ...base, entries: [] };
   if (c.conditions.includes('down')) return { ...base, entries: [], down: c.deathSaves || { ok: 0, fail: 0 } };
-  const entries = buildEntries(c).map(e => {
+  const entries = buildEntries(c, s).map(e => {
     const why = turnBlock(s, c, e.cost);
     return why && !e.disabled ? { ...e, ...block(why) } : e;
   });

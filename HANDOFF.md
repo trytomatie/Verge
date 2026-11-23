@@ -31,6 +31,25 @@ other PCs and runs the table).
   only; `act:throw` carries `options` (`throwablesOf`: thrown weapons, inventory flasks/torch/rock, "nearby")
   and `use` takes `item` (id or loose name; consumables are used up, thrown weapons aren't tracked); the
   bar opens a "Throw what?" menu, `useAim` passes `item` through.
+- **Classes** (guide and per-class checklist: `docs/classes.md`): the 12 PHB classes as data in
+  `shared/classes/<id>.ts` (`ClassDef`: hit die, saves, proficiencies, equipment, spellcasting tables,
+  subclasses, features with uses/rest/choices, own en/de texts spread into the dictionaries) and behaviour
+  in `server/rules/classes/<id>.ts` through hooks (`server/rules/classes.ts`: use, attack, hit, roll,
+  damaged, turnStart/End, rest; reactions via `offerReaction` -> `Character.ask`, the same prompt as
+  Shield); the engine knows no class. `statsOf` derives class, subclass,
+  proficiency, casting and slots from it; `Sheet.classId/subclass/choices/profs/hitDiceUsed/prepared`;
+  old sheets are migrated on load (`server/store.ts migrate`). Tests: `tests/classes/` with `helper.ts`.
+- **Spells**: data in `shared/spells/level0-3.ts` (every PHB spell 0-3, row helper and `SpellDef` in
+  `def.ts`; `classSpells(cls)`, `spellDice`/`spellCount` for cantrip tiers and upcasting in `index.ts`),
+  names/descriptions as `sp.<key>`/`sp.<key>.text` in `shared/i18n/spells.{en,de}.ts`. Engine:
+  `server/rules/spells.ts` (`castSpell` from `use` with `slot`/`ritual`; `spellTurnStart/End`,
+  `spellFightOver`, `spellRested` from combat.ts; `spellHooks` in core.ts for concentration saves,
+  incapacitation, marks/smites, Shield (`hit`) and Hellish Rebuke (`hurt`)). Lasting spells are
+  `Character.effects` on the caster (rounds left, counted at the caster's turn start; conditions on the
+  targets come off when it ends; end-of-turn saves; auras); fights end minute-long ones, rests the rest.
+  Reactions: the AI/NPCs cast at once, an online player gets `Character.ask` (toast in bar.tsx) answered
+  with `react`; unanswered = declined at the turn's end. `kind: 'util'` spells only log their text (the
+  DM narrates). Tests: `tests/spells.test.ts`.
 - **AI** (`server/mcp.ts`): stateless streamable-HTTP MCP at `/mcp` (Bearer token, or `/mcp/<token>` for
   app connectors). Tools act as `{role:'ai'}`, gated by `settings.aiRole`; names are matched loosely
   (`pick`: id, name, prefix or a word inside; case/punctuation ignored). `wait_for_events` long-polls the
@@ -106,8 +125,10 @@ other PCs and runs the table).
 | DM screen, player screen | e2e: join, claim, WASD, sheet, NPC card, start fight; screenshots checked |
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |
 
-Known gaps: no reactions/opportunity attacks; no concentration; spells use the
-lowest slot (no upcasting); monsters have no multiattack/spells; walls block no sight; Scorching Ray is one roll;
+Known gaps: no opportunity attacks (Shield and Hellish Rebuke are the only reactions); monsters have no
+multiattack/spells; walls block no sight; spell shortcuts (ongoing damage at turn start of Moonbeam/Cloud of
+Daggers, Entangle/Web escape as an end-of-turn save, Chromatic Orb always fire, prepared/known limits) are
+marked `shortcut:` or noted in the data;
 neutral NPCs on the map join initiative (DM can remove them, e.g. from the token right-click menu); the walk animation loop runs every frame;
 the DM can't place a token at a clicked square yet (Place puts it near the middle; drag it); monster
 tokens without a sprite show initials (kobold concept art exists in ChatGPT; sprite sheets not made yet);

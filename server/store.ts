@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { GameState } from '../shared/types.ts';
+import { migrateSheet } from '../shared/classes/index.ts';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -13,7 +14,13 @@ export function campaignDir(id: string) {
 export function load(id: string, savesDir = path.join(ROOT, 'saves')): GameState {
   const live = path.join(savesDir, id, 'state.json');
   const file = fs.existsSync(live) ? live : path.join(campaignDir(id), 'campaign.json');
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
+  return migrate(JSON.parse(fs.readFileSync(file, 'utf8')));
+}
+
+/** Brings an older state up to date: PCs get their class data (shared/classes migrateSheet). */
+export function migrate(s: GameState): GameState {
+  for (const c of Object.values(s.characters)) if (c.kind === 'pc') migrateSheet(c.sheet);
+  return s;
 }
 
 const HISTORY_MS = 5 * 60_000;

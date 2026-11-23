@@ -1,0 +1,133 @@
+// Class behaviour hooks: the engine calls these instead of knowing any class. Each class has a module in
+// server/rules/classes/<id>.ts exporting any of the hooks below (as `function` declarations: the modules
+// import the engine back, and hoisted functions are safe in that import cycle). The data side is in
+// shared/classes/<id>.ts. Guide: docs/classes.md.
+//
+// Every hook runs for EVERY creature (PCs, NPCs, monsters), in class order: check that the creature is
+// yours first, with hasFeature(c, '<feature id>') (it also covers a feature named on an NPC sheet) or a
+// condition you set (has(c, 'raging')).
+import type { Ability, Character, Id, Token } from '../../shared/types.ts';
+import { FEATURES, type Feature } from '../../shared/classes/index.ts';
+import { CLASS_IDS, type ClassId, type Recovery } from '../../shared/classes/types.ts';
+import { used } from '../../shared/hotbar.ts';
+import { newId, tokenOfChar, type Ctx, type Result } from '../table.ts';
+import type { AttackSpec } from './core.ts';
+import * as barbarian from './classes/barbarian.ts';
+import * as bard from './classes/bard.ts';
+import * as cleric from './classes/cleric.ts';
+import * as druid from './classes/druid.ts';
+import * as fighter from './classes/fighter.ts';
+import * as monk from './classes/monk.ts';
+import * as paladin from './classes/paladin.ts';
+import * as ranger from './classes/ranger.ts';
+import * as rogue from './classes/rogue.ts';
+import * as sorcerer from './classes/sorcerer.ts';
+import * as warlock from './classes/warlock.ts';
+import * as wizard from './classes/wizard.ts';
+
+/** What `use` passes on besides the targets (the rest of the `use` action). */
+export interface UseOpts {
+  at?: [number, number];
+  dir?: string;
+  item?: string;
+}
+
+/** An attack about to be rolled: add advantage reasons, to-hit dice, or lower the crit range. */
+export interface AttackInfo {
+  ctx: Ctx;
+  att: Character;
+  atok: Token;
+  tgt: Character;
+  ttok: Token;
+  a: AttackSpec;
+  dist: number; // feet between them
+  helpless: boolean; // target down, asleep or paralyzed
+  adv(d: 1 | -1, why: string): void; // why: a key `why.<why>` (shown in the log line)
+  bonus: string; // extra to-hit terms, e.g. '+1d4'
+  critOn: number; // lowest natural d20 that crits (20; Improved Critical 19)
+}
+
+/** An attack that hit: add damage (Sneak Attack, Rage, Divine Smite) before it is rolled. */
+export interface HitInfo extends AttackInfo {
+  advantage: number; // +1, 0, -1 as rolled
+  crit: boolean;
+  extra(expr: string, label: string): void; // '+1d6', label: a key `extra.<label>` (shown in the log line)
+}
+
+/** A saving throw or ability check about to be rolled. */
+export interface RollInfo {
+  ctx: Ctx;
+  c: Character;
+  kind: 'save' | 'check';
+  key: string; // ability for saves, skill or ability key for checks
+  ability: Ability;
+  adv(d: 1 | -1, why: string): void;
+  bonus: string; // extra terms, e.g. '+1d4' or '+1'
+}
+
+/** Damage about to be taken (after the roll, before temp HP): return the new amount. */
+export interface DamageInfo {
+  ctx: Ctx;
+  c: Character;
+  amount: number;
+  type?: string;
+  crit?: boolean;
+}
+
+export interface ClassModule {
+  /** Runs a feature of this class (or its subclasses) from the bar (`use` with action `feat:<id>`). The
+   *  caller checked uses, turn and economy, walked into range (rangeFt 5 for 'token' features) and spends
+   *  the action after; spend uses with spendUse. Refuse with refuse(key, params) (nothing is changed then);
+   *  end with `return refuse('err.featPassive', { name: f.name })` for features without an action. */
+  use?(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[], opts: UseOpts): Result;
+  attack?(x: AttackInfo): void;
+  hit?(x: HitInfo): void;
+  roll?(x: RollInfo): void;
+  damaged?(x: DamageInfo): number;
+  turnStart?(ctx: Ctx, c: Character): void;
+  turnEnd?(ctx: Ctx, c: Character): void;
+  rest?(ctx: Ctx, c: Character, kind: Recovery): void; // after the engine's own rest handling
+}
+
+export const MODULES: Record<ClassId, ClassModule> = { barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock, wizard };
+const all = () => CLASS_IDS.map(id => MODULES[id]);
+
+/** Counts uses of a feature (Character.resources[f.id]). */
+export function spendUse(c: Character, f: Feature, n = 1) {
+  if (f.max) (c.resources ??= {})[f.id] = used(c, f.id) + n;
+}
+
+/** The engine's side: run a hook of every class module. */
+export const hooks = {
+  attack: (x: AttackInfo) => all().forEach(m => m.attack?.(x)),
+  hit: (x: HitInfo) => all().forEach(m => m.hit?.(x)),
+  roll: (x: RollInfo) => all().forEach(m => m.roll?.(x)),
+  damaged: (x: DamageInfo) => all().reduce((n, m) => (m.damaged ? m.damaged({ ...x, amount: n }) : n), x.amount),
+  turnStart: (ctx: Ctx, c: Character) => all().forEach(m => m.turnStart?.(ctx, c)),
+  turnEnd: (ctx: Ctx, c: Character) => all().forEach(m => m.turnEnd?.(ctx, c)),
+  rest: (ctx: Ctx, c: Character, kind: Recovery) => all().forEach(m => m.rest?.(ctx, c, kind)),
+};
+
+/* --------------------------------------------------------------- reactions */
+// One mechanism for spells and classes: Character.ask (the player's "Use it?" prompt, answered with the
+// `react` action, server/rules/spells.ts). A class offers a reaction from any hook with offerReaction; a
+// yes runs the feature's `use` with the triggering creature as the target and spends the reaction.
+
+/** Offers `featureId` as a reaction to `c` (who was hit / attacked by `by`). Returns false when it can't
+ *  (already asked, reaction spent). NPCs and the AI don't get asked: decide for them in the hook. */
+export function offerReaction(ctx: Ctx, c: Character, featureId: string, by: Character) {
+  const eco = ctx.state.combat?.economy[c.id];
+  if (c.ask || (eco && !eco.reaction)) return false;
+  c.ask = { id: newId('r'), spell: '', feature: featureId, by: by.id, byName: by.sheet.name };
+  return true;
+}
+
+/** The player said yes to a class reaction (called from the `react` answer). */
+export function answerFeature(ctx: Ctx, c: Character, featureId: string, by: Id) {
+  const f = FEATURES.find(x => x.id === featureId);
+  const me = tokenOfChar(ctx.state, c.id), them = tokenOfChar(ctx.state, by);
+  if (!f || !me || !MODULES[f.cls].use) return;
+  const r = MODULES[f.cls].use!(ctx, c, me, f, them ? [them] : [], {});
+  const eco = ctx.state.combat?.economy[c.id];
+  if (typeof r !== 'string' && eco) eco.reaction = false;
+}

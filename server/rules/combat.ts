@@ -2,18 +2,20 @@
 // and the DM's rulings. Automatic judging: the engine rolls, applies and logs at once (see core.settle).
 import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
-import { buildEntries, FEATURES, isUndead, pickThrowable, slotFor, turnBlock, turnInfo, used, usesLeft, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
-import { SPELLS, cantripScale, checkBonus, skillKey, skillLabel, splitDmg, statsOf, title, weaponInfo, scaleDice } from '../../shared/spells.ts';
-import { msg, nest } from '../../shared/i18n/index.ts';
+import { buildEntries, FEATURES, isUndead, pickThrowable, slotFor, turnBlock, turnInfo, used, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
+import { checkBonus, skillKey, skillLabel, speedOf, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
+import { castSpell, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
+import { msg } from '../../shared/i18n/index.ts';
+import { MODULES, hooks, type UseOpts } from './classes.ts';
 import { charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import { pathFeet, reachable, segmentClear } from '../../shared/collision.ts';
 import {
-  addCond, attackRoll, bodies, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, heal, hostile, inArea, isFightCond, isOut,
+  addCond, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, heal, hostile, inArea, isFightCond, isOut,
   name, natOf, rollEv, saveRoll, setDead, settle, signed, skillMsg, stamp, walk, applyHit, type Hit,
 } from './core.ts';
 
 type Refusal = string;
-const isRefusal = (x: unknown): x is Refusal => typeof x === 'string';
+export const isRefusal = (x: unknown): x is Refusal => typeof x === 'string';
 
 /* ----------------------------------------------------------------- turns */
 
@@ -23,14 +25,17 @@ function current(ctx: Ctx) {
   return { tok, c: tok ? charOfToken(ctx.state, tok.id) : undefined };
 }
 
-/** The start of a creature's turn: a fresh economy (the creative charges stay), Dodge and Reckless end. */
+/** The start of a creature's turn: a fresh economy (the creative charges stay), Dodge ends, class hooks
+ *  (Reckless Attack ends), spell durations. */
 function startTurn(ctx: Ctx) {
   const s = ctx.state, cb = s.combat!;
   const { tok, c } = current(ctx);
   if (!tok) return;
   if (c) {
     cb.economy[c.id] = { ...freshEconomy(s), creative: cb.economy[c.id]?.creative ?? s.settings.creativeCharges };
-    dropConds(c, x => x === 'dodging' || x === 'reckless');
+    dropConds(c, x => x === 'dodging');
+    hooks.turnStart(ctx, c);
+    spellTurnStart(ctx, c); // durations count down, auras
   }
   ctx.emit({ type: 'turn', token: tok.id, name: c ? name(c) : tok.name || '?' });
 }
@@ -39,7 +44,11 @@ function startTurn(ctx: Ctx) {
 export function advance(ctx: Ctx) {
   const s = ctx.state, cb = s.combat!;
   const { c } = current(ctx);
-  if (c) dropConds(c, x => x === 'dashing' || x === 'disengaged');
+  if (c) {
+    dropConds(c, x => x === 'dashing' || x === 'disengaged');
+    spellTurnEnd(ctx, c); // end-of-turn saves (Hold Person)
+    hooks.turnEnd(ctx, c);
+  }
   for (let i = 0; i < cb.order.length; i++) {
     cb.turn++;
     if (cb.turn >= cb.order.length) {
@@ -57,23 +66,24 @@ export function advance(ctx: Ctx) {
 
 /* --------------------------------------------------------------- helpers */
 
-function target(ctx: Ctx, targets: Token[], what = 'a target'): { t: Token; c: Character } | Refusal {
+// target helpers, also for class modules (server/rules/classes/*)
+export function target(ctx: Ctx, targets: Token[], what = 'a target'): { t: Token; c: Character } | Refusal {
   const t = targets[0];
   if (!t) return refuse(what === 'an ally' ? 'err.pickAlly' : 'err.pickTarget');
   const c = charOfToken(ctx.state, t.id);
   if (!c) return refuse('err.notCreature');
   return { t, c };
 }
-const liveTarget = (ctx: Ctx, targets: Token[]) => {
+export const liveTarget = (ctx: Ctx, targets: Token[]) => {
   const r = target(ctx, targets);
   if (!isRefusal(r) && has(r.c, 'dead')) return refuse('err.alreadyDead', { name: name(r.c) });
   return r;
 };
-const tooFar = (ctx: Ctx, me: Token, t: Token, ft: number, what: string) => {
+export const tooFar = (ctx: Ctx, me: Token, t: Token, ft: number, what: string) => {
   const d = gap(ctx.state, me, t);
   return d > ft ? refuse('err.tooFarTo', { name: nameOfTok(ctx, t), d, what, ft }) : undefined;
 };
-const nameOfTok = (ctx: Ctx, t: Token) => charOfToken(ctx.state, t.id)?.sheet.name || t.name || '?';
+export const nameOfTok = (ctx: Ctx, t: Token) => charOfToken(ctx.state, t.id)?.sheet.name || t.name || '?';
 
 /** BG3-style: a target out of range makes you walk straight toward it (around walls on the shortest square
  *  path) until it is in range, within the movement you have left (in a fight; out of one, up to twice your
@@ -84,7 +94,7 @@ function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number):
   if (gap(s, me, t) <= rangeFt) return;
   const fp = ftPer(s);
   const eco = s.combat?.economy[c.id];
-  const speed = c.sheet.speed * (has(c, 'dashing') ? 2 : 1);
+  const speed = speedOf(c) * (has(c, 'dashing') ? 2 : 1);
   const budget = s.combat ? Math.max(0, speed - (eco?.moved || 0)) : speed * 2; // feet
   const dx = t.x + (t.size - 1) / 2 - (me.x + (me.size - 1) / 2), dy = t.y + (t.size - 1) / 2 - (me.y + (me.size - 1) / 2);
   const len = Math.hypot(dx, dy) || 1;
@@ -152,180 +162,10 @@ function throwIt(ctx: Ctx, c: Character, me: Token, o: Throwable, targets: Token
   return { data: { target: name(r.c), item: o.name, hit: !hit.miss, crit: !!hit.crit, damage: hit.damage } };
 }
 
-function aimPoint(me: Token, a: { at?: [number, number]; dir?: string }): [number, number] | undefined {
-  if (Array.isArray(a.at) && a.at.length === 2) return [Math.round(Number(a.at[0])), Math.round(Number(a.at[1]))];
-  const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[String(a.dir)] as [number, number] | undefined;
-  return d ? [me.x + d[0] * me.size, me.y + d[1] * me.size] : undefined;
-}
-
-/* ---------------------------------------------------------------- spells */
-
-function castSpell(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], a: { at?: [number, number]; dir?: string }): Result {
-  const s = ctx.state, sp = SPELLS[key], st = statsOf(c), who = name(c), nm = title(key);
-  let dmg = sp.dmg ? scaleDice(sp.dmg, sp.lvl === 0 ? cantripScale(st.level) : 1) : '';
-  if (dmg && sp.mod && st.castMod) dmg += signed(st.castMod);
-  const cast = (target?: Token, at?: [number, number]) => {
-    ctx.emit({ type: 'anim', token: me.id, anim: 'cast', target: target?.id, at });
-    ctx.emit({ type: 'fx', fx: key, from: me.id, to: target?.id, at });
-  };
-  const inRange = (list: Token[]) => list.map(t => tooFar(ctx, me, t, sp.range || 5, nm)).find(Boolean);
-  const many = () => [...new Set(targets)].slice(0, sp.count || 1);
-
-  switch (sp.kind) {
-    case 'atk': {
-      const r = liveTarget(ctx, targets);
-      if (isRefusal(r)) return r;
-      if (r.t.id === me.id) return refuse('err.attackSelf');
-      const far = inRange([r.t]);
-      if (far) return far;
-      const hit = attackRoll(ctx, c, me, r.c, r.t, { name: nm, bonus: st.spellAtk, dmg, type: sp.type || '', melee: (sp.range || 5) <= 5, spell: true });
-      settle(ctx, `${who}: ${nm} -> ${name(r.c)}`, [hit]);
-      return { data: { target: name(r.c), hit: !hit.miss, crit: !!hit.crit, damage: hit.damage } };
-    }
-    case 'save': {
-      const list = many();
-      if (!list.length) return refuse('err.pickTarget');
-      const far = inRange(list);
-      if (far) return far;
-      const chars = list.map(t => charOfToken(s, t.id));
-      if (chars.some(x => !x || has(x, 'dead'))) return refuse('err.pickLiving');
-      let rolled = 0;
-      if (dmg) {
-        // Toll the Dead: the bigger die against a wounded target
-        const wounded = sp.hurt && chars[0]!.sheet.hp.cur < chars[0]!.sheet.hp.max;
-        rolled = Math.max(0, rollEv(ctx, who, `${nm} damage`, wounded ? scaleDice(sp.hurt!, cantripScale(st.level)) : dmg).total);
-      }
-      list.forEach(t => cast(t));
-      return saves(ctx, c, nm, sp, chars as Character[], rolled, st.spellDc);
-    }
-    case 'area': {
-      const at = sp.origin === 'self' && sp.shape === 'circle' ? [me.x, me.y] as [number, number] : aimPoint(me, a);
-      if (!at) return refuse('err.aim');
-      if (sp.origin === 'point') {
-        const far = Math.max(Math.abs(at[0] - me.x), Math.abs(at[1] - me.y)) * ftPer(s);
-        if (far > (sp.range || 0)) return refuse('err.tooFarFor', { d: far, what: nm, ft: sp.range || 0 });
-      }
-      const inside = bodies(s).filter(b => !has(b.c, 'dead') && inArea(s, sp.shape!, sp.size!, sp.origin!, me, at, b.t));
-      cast(undefined, at);
-      if (!inside.length) {
-        ctx.log('act', msg('log.castsNobody', { spell: nm }), { who });
-        return { data: { targets: [] } };
-      }
-      if (key === 'sleep') {
-        let pool = rollEv(ctx, who, 'Sleep (HP)', dmg).total;
-        const hits: Hit[] = [];
-        for (const b of inside.filter(b => !isOut(b.c)).sort((x, y) => x.c.sheet.hp.cur - y.c.sheet.hp.cur)) {
-          if (b.c.sheet.hp.cur > pool) break;
-          pool -= b.c.sheet.hp.cur;
-          hits.push({ char: b.c.id, damage: 0, cond: 'asleep' });
-        }
-        ctx.log('act', hits.length ? msg('log.sleep', { names: hits.map(h => name(s.characters[h.char])).join(', ') }) : msg('log.sleepNone'), { who });
-        settle(ctx, `${who}: Sleep`, hits);
-        return { data: { asleep: hits.map(h => name(s.characters[h.char])) } };
-      }
-      const rolled = dmg ? Math.max(0, rollEv(ctx, who, `${nm} damage`, dmg).total) : 0;
-      return saves(ctx, c, nm, sp, inside.map(b => b.c), rolled, st.spellDc);
-    }
-    case 'auto': {
-      // Magic Missile: one dart per listed target, repeats allowed; the darts share one damage roll
-      const list = targets.length ? targets : [];
-      if (!list.length) return refuse('err.pickTarget');
-      const far = inRange(list);
-      if (far) return far;
-      const n = sp.count || 1;
-      const darts = Array.from({ length: n }, (_, i) => list[Math.min(i, list.length - 1)]);
-      const each = rollEv(ctx, who, `${nm} (each dart)`, dmg).total;
-      const per = new Map<Id, number>();
-      for (const t of darts) {
-        const tc = charOfToken(s, t.id);
-        if (!tc || has(tc, 'dead')) return refuse('err.pickLiving');
-        per.set(tc.id, (per.get(tc.id) || 0) + each);
-        cast(t);
-      }
-      ctx.log('act', msg('log.castsDarts', { spell: nm, hits: [...per].map(([id, d]) => `${name(s.characters[id])} ${d}`).join(', '), type: String(sp.type) }), { who });
-      settle(ctx, `${who}: ${nm}`, [...per].map(([char, d]) => ({ char, damage: d, type: sp.type })));
-      return { data: { damage: Object.fromEntries([...per].map(([id, d]) => [name(s.characters[id]), d])) } };
-    }
-    case 'heal': {
-      const r = target(ctx, targets.length ? targets : [me]);
-      if (isRefusal(r)) return r;
-      if (has(r.c, 'dead')) return refuse('err.isDead', { name: name(r.c) });
-      const far = inRange([r.t]);
-      if (far) return far;
-      const amount = Math.max(1, rollEv(ctx, who, `${nm} -> ${name(r.c)}`, `${dmg}${signed(st.castMod + (st.life ? 2 + sp.lvl : 0))}`).total);
-      cast(r.t);
-      heal(ctx, r.c, amount, nm);
-      return { data: { target: name(r.c), healed: amount } };
-    }
-    case 'buff': {
-      const list = targets.length ? many() : [me];
-      const far = inRange(list.filter(t => t !== me));
-      if (far) return far;
-      const chars = list.map(t => charOfToken(s, t.id)).filter(Boolean) as Character[];
-      if (key === 'spare the dying' && !chars.every(x => has(x, 'down'))) return refuse('err.spareTheDying');
-      for (const x of chars) {
-        if (sp.cond) addCond(x, sp.cond);
-        if (key === 'aid') (x.sheet.hp.max += 5), (x.sheet.hp.cur += 5);
-      }
-      list.forEach(t => cast(t));
-      // shortcut: "themself" in a list with others and the spell's text stay English
-      const note = sp.text ? ` (${sp.text})` : '';
-      ctx.log('act', chars.length === 1 && chars[0] === c ? msg('log.castsOnSelf', { spell: nm, note }) : msg('log.castsOn', { spell: nm, targets: chars.map(x => (x === c ? 'themself' : name(x))).join(', '), note }), { who });
-      return { data: { targets: chars.map(name) } };
-    }
-    case 'mark': {
-      let on = '*';
-      if (!sp.self) {
-        const r = liveTarget(ctx, targets);
-        if (isRefusal(r)) return r;
-        const far = tooFar(ctx, me, r.t, sp.range || 90, nm);
-        if (far) return far;
-        on = r.t.id;
-      }
-      dropConds(c, x => x.startsWith(`mark:${key}:`));
-      c.conditions.push(`mark:${key}:${on}`);
-      cast(on === '*' ? undefined : tokenOf(s, on));
-      ctx.log('act', on === '*' ? msg('log.castsText', { spell: nm, text: String(sp.text) }) : msg('log.castsOnText', { spell: nm, target: nameOfTok(ctx, tokenOf(s, on)!), text: String(sp.text) }), { who });
-      return { data: { mark: nm } };
-    }
-    case 'move': {
-      const at = aimPoint(me, a);
-      if (!at) return refuse('err.pickSquare');
-      const far = Math.max(Math.abs(at[0] - me.x), Math.abs(at[1] - me.y)) * ftPer(s);
-      if (far > (sp.range || 0)) return refuse('err.tooFarFor', { d: far, what: nm, ft: sp.range || 0 });
-      if (!freeAt(s, at[0], at[1], me.size, me.id)) return refuse('err.squareTaken');
-      ctx.emit({ type: 'fx', fx: key, from: me.id, at });
-      // a teleport: no walking animation and no movement used
-      Object.assign(me, { x: at[0], y: at[1] });
-      ctx.log('act', msg('log.casts', { spell: nm }), { who });
-      return { data: { at } };
-    }
-    default:
-      cast();
-      ctx.log('act', sp.text ? msg('log.castsText', { spell: nm, text: sp.text }) : msg('log.casts', { spell: nm }), { who });
-      return { data: { cast: nm } };
-  }
-}
-
-/** Saving throws against one damage roll: failed = full damage and the condition, saved = half or nothing. */
-function saves(ctx: Ctx, c: Character, nm: string, sp: (typeof SPELLS)[string], chars: Character[], rolled: number, dc: number): Result {
-  const hits: Hit[] = [];
-  const out: Record<string, string> = {};
-  for (const x of chars) {
-    const sv = saveRoll(ctx, x, sp.save!);
-    const ok = sv >= dc;
-    const dmg = ok ? (sp.half ? Math.floor(rolled / 2) : 0) : rolled;
-    hits.push({ char: x.id, damage: dmg, type: sp.type, cond: !ok && sp.cond ? sp.cond : undefined });
-    out[name(x)] = ok ? 'saved' : 'failed';
-    ctx.log('roll', msg('log.save', { spell: nm, target: name(x), sv, dc, dmg, type: sp.type ? ' ' + sp.type : '', _ab: `ab.${sp.save}`, _res: ok ? 'frag.saved' : 'frag.failed', _dmg: dmg ? 'frag.saveDmg' : '' }), { who: name(c) });
-  }
-  settle(ctx, `${name(c)}: ${nm}`, hits);
-  return { data: { saves: out, damage: rolled } };
-}
-
 /* ------------------------------------------------- common actions, features */
 
-function common(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[]): Result {
+/** The common actions (Dash, Dodge, Hide, Help, Shove, Talk); class modules reuse them (Cunning Action). */
+export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[]): Result {
   const s = ctx.state, who = name(c);
   switch (id) {
     case 'talk': {
@@ -342,7 +182,7 @@ function common(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[])
       ctx.log('act', msg(`log.${id}`), { who });
       return { data: { done: id } };
     case 'hide': {
-      const total = rollEv(ctx, who, 'Stealth (Hide)', `1d20${signed(checkBonus(c.sheet, 'stealth'))}`).total;
+      const total = checkRoll(ctx, c, 'stealth', 'Stealth (Hide)').total;
       const watchers = bodies(s).filter(b => hostile(c, b.c) && !isOut(b.c));
       const dc = Math.max(0, ...watchers.map(b => 10 + checkBonus(b.c.sheet, 'perception')));
       const ok = total >= dc;
@@ -367,8 +207,9 @@ function common(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[])
       if (r.c.id === c.id) return refuse('err.shoveSelf');
       const far = tooFar(ctx, me, r.t, ftPer(s), 'Shove');
       if (far) return far;
-      const mine = rollEv(ctx, who, `Shove -> ${name(r.c)}`, `1d20${signed(checkBonus(c.sheet, 'athletics'))}`).total;
-      const theirs = rollEv(ctx, name(r.c), 'Resists the shove', `1d20${signed(Math.max(checkBonus(r.c.sheet, 'athletics'), checkBonus(r.c.sheet, 'acrobatics')))}`).total;
+      const mine = checkRoll(ctx, c, 'athletics', `Shove -> ${name(r.c)}`).total;
+      const resist = checkBonus(r.c.sheet, 'athletics') >= checkBonus(r.c.sheet, 'acrobatics') ? 'athletics' : 'acrobatics';
+      const theirs = checkRoll(ctx, r.c, resist, 'Resists the shove').total;
       if (mine < theirs) {
         ctx.log('roll', msg('log.shoveFail', { target: name(r.c), mine, theirs }), { who });
         return { data: { success: false } };
@@ -384,65 +225,11 @@ function common(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[])
   return refuse('err.unknownAction');
 }
 
-function feature(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[]): Result {
-  const s = ctx.state, who = name(c), st = statsOf(c);
+/** A class feature from the bar: the class's module runs it (server/rules/classes/<class>.ts). */
+function feature(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[], opts: UseOpts): Result {
   const f = FEATURES.find(x => x.id === id)!;
-  const res = (c.resources ??= {});
-  const spendUse = (n = 1) => void (f.max && (res[f.id] = used(c, f.id) + n));
-  switch (id) {
-    case 'second-wind': {
-      const r = rollEv(ctx, who, 'Second Wind', `1d10+${st.level}`);
-      heal(ctx, c, r.total, 'Second Wind');
-      spendUse();
-      return { data: { healed: r.total } };
-    }
-    case 'action-surge': {
-      const eco = s.combat?.economy[c.id];
-      if (eco) eco.action = true;
-      spendUse();
-      ctx.log('act', msg('log.surges'), { who });
-      return { data: { done: id } };
-    }
-    case 'rage':
-      addCond(c, 'raging');
-      spendUse();
-      ctx.emit({ type: 'anim', token: me.id, anim: 'rage' });
-      ctx.log('act', msg('log.rages', nest(f.text(st.level), '_text')), { who });
-      return { data: { done: id } };
-    case 'reckless-attack':
-      addCond(c, 'reckless');
-      ctx.log('act', msg('log.reckless'), { who });
-      return { data: { done: id } };
-    case 'cunning-dash':
-    case 'cunning-disengage':
-    case 'cunning-hide':
-      return common(ctx, c, me, id.slice(8), targets);
-    case 'martial-arts':
-      return weaponAttack(ctx, c, me, weaponsOf(c).find(w => /unarmed/i.test(w.name))!, targets[0] || me);
-    case 'lay-on-hands': {
-      const r = target(ctx, targets.length ? targets : [me]);
-      if (isRefusal(r)) return r;
-      if (has(r.c, 'dead')) return refuse('err.isDead', { name: name(r.c) });
-      const far = tooFar(ctx, me, r.t, ftPer(s), f.name);
-      if (far) return far;
-      const need = r.c.sheet.hp.max - r.c.sheet.hp.cur;
-      if (!need) return refuse('err.fullHp', { name: name(r.c) });
-      const amt = Math.min(usesLeft(c, f), need);
-      spendUse(amt);
-      heal(ctx, r.c, amt, f.name);
-      return { data: { target: name(r.c), healed: amt } };
-    }
-    case 'bardic-inspiration': {
-      const r = target(ctx, targets, 'an ally');
-      if (isRefusal(r)) return r;
-      if (r.c.id === c.id) return refuse('err.inspireSelf');
-      addCond(r.c, 'inspired');
-      spendUse();
-      ctx.log('act', msg('log.inspires', { target: name(r.c), ...nest(f.text(st.level), '_text') }), { who });
-      return { data: { inspired: name(r.c) } };
-    }
-  }
-  return refuse('err.featPassive', { name: f.name });
+  const m = MODULES[f.cls];
+  return m.use ? m.use(ctx, c, me, f, targets, opts) : refuse('err.featPassive', { name: f.name });
 }
 
 /* --------------------------------------------------------------- handlers */
@@ -554,6 +341,7 @@ export const combatHandlers: Record<string, Handler> = {
     if (!s.combat) return 'No fight';
     s.combat = null;
     for (const c of Object.values(s.characters)) dropConds(c, isFightCond);
+    spellFightOver(ctx);
     ctx.log('sys', msg('log.fightOver'));
   },
 
@@ -564,7 +352,7 @@ export const combatHandlers: Record<string, Handler> = {
     ctx.log('sys', msg('log.tactics', { text: ctx.state.combat.tactics }), { secret: true });
   },
 
-  use(ctx, a: { char: Id; action: string; targets?: Id[]; at?: [number, number]; dir?: string; item?: string }) {
+  use(ctx, a: { char: Id; action: string; targets?: Id[]; at?: [number, number]; dir?: string; item?: string; slot?: number; ritual?: boolean }) {
     const s = ctx.state;
     const c = s.characters[a.char];
     if (!c) return refuse('err.noChar');
@@ -573,14 +361,14 @@ export const combatHandlers: Record<string, Handler> = {
     if (!me) return refuse('err.notOnMap', { name: name(c) });
     if (has(c, 'dead')) return refuse('err.isDead', { name: name(c) });
     if (isOut(c)) return refuse('err.downRollSave', { name: name(c) });
-    const entry = buildEntries(c).find(e => e.id === a.action);
+    const entry = buildEntries(c, s).find(e => e.id === a.action);
     if (!entry) return refuse('err.noEntry', { name: name(c), action: String(a.action) });
-    if (entry.disabled) return entry.disabledMsg || entry.disabled;
+    if (entry.disabled && !(a.ritual && entry.ritual)) return entry.disabledMsg || entry.disabled;
     const player = ctx.actor.role === 'player';
     if (player) {
       const why = turnBlock(s, c, entry.cost);
       if (why) return why;
-      const stuck = ['asleep', 'paralyzed'].find(x => has(c, x));
+      const stuck = ['asleep', 'paralyzed', 'stunned', 'incapacitated'].find(x => has(c, x));
       if (stuck) return refuse('err.stuck', { name: name(c), _cond: `cond.${stuck}` });
     }
     const targets = (a.targets || []).map(id => tokenOf(s, id));
@@ -599,16 +387,9 @@ export const combatHandlers: Record<string, Handler> = {
     if (kind === 'w') {
       if (!tl[0]) return refuse('err.pickTarget');
       r = weaponAttack(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]);
-    } else if (kind === 'spell') {
-      const lvl = SPELLS[id].lvl;
-      if (lvl) {
-        const slot = slotFor(c, lvl); // the entry is disabled when there is none
-        (c.resources ??= {})[`slot${slot}`] = used(c, `slot${slot}`) + 1;
-      }
-      r = castSpell(ctx, c, me, id, tl, a);
-    } else if (thrown) r = throwIt(ctx, c, me, thrown, tl);
+    } else if (kind === 'spell') r = castSpell(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, ritual: a.ritual }); else if (thrown) r = throwIt(ctx, c, me, thrown, tl);
     else if (kind === 'act') r = common(ctx, c, me, id, tl);
-    else r = feature(ctx, c, me, id, tl);
+    else r = feature(ctx, c, me, id, tl, { at: a.at, dir: a.dir, item: a.item });
     if (isRefusal(r)) return r;
     spend(ctx, c, entry.cost);
     return r;
@@ -669,10 +450,10 @@ export const combatHandlers: Record<string, Handler> = {
       } else {
         const res = c.resources || {};
         for (const f of FEATURES) if (f.rest === 'short') delete res[f.id];
-        // warlocks get their pact slots back on a short rest
-        if (statsOf(c).cls === 'warlock') for (const k of Object.keys(res)) if (k.startsWith('slot')) delete res[k];
       }
+      hooks.rest(ctx, c, a.kind); // Pact Magic slots, Arcane Recovery...
     }
+    spellRested(ctx, rested, a.kind);
     ctx.log('sys', msg(a.kind === 'long' ? 'log.longRest' : 'log.shortRest', { names: rested.map(name).join(', ') }));
     return { data: { rested: rested.map(name), kind: a.kind } };
   },
@@ -728,7 +509,7 @@ export const combatHandlers: Record<string, Handler> = {
       const dc = Math.round(Number(a.check.dc));
       if (!key) return `Unknown skill "${a.check.skill || a.check.ability}"`;
       if (!(dc > 0)) return 'Give the DC';
-      total = rollEv(ctx, name(c), `${skillLabel(key)} (DC ${dc})`, `1d20${signed(checkBonus(c.sheet, key))}`).total;
+      total = checkRoll(ctx, c, key, `${skillLabel(key)} (DC ${dc})`).total;
       success = total >= dc;
       ctx.log('roll', msg('log.checkDc', { total, dc, _skill: skillMsg(key), _res: success ? 'frag.success' : 'frag.failure' }), { who: name(c) });
     }
