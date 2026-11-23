@@ -350,6 +350,7 @@ export const en: Record<string, string> = {
   'dm.group.tip': "A group: click to open its tools. Drag the group or a single tool onto a slot.",
   'dm.group.slotTip': "Click to open; pick a tool from the list.",
   'dm.group.empty': "Empty",
+  'dm.tool.close': 'Close',
   'dm.tool.palette': 'All tools',
   'dm.tool.paletteTip': 'Every tool, to drag onto your pages',
   'dm.tool.search': 'Search tools (fog, walls, rest, sound…)',

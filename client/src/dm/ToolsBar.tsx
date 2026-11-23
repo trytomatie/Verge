@@ -3,6 +3,7 @@
 // slots for library NPCs). Pages are arranged by drag and drop (from the "All tools" drawer or the NPC
 // library) and saved per DM in localStorage (barLayout.ts); keys 1-8 use the open page's first row.
 import { type DragEvent, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { t } from '../../../shared/i18n/index.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
 import { type Brush, NPC_DRAG } from '../map/api.ts';
@@ -60,7 +61,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
   const [size, setSize] = useState(brush && brush.mode !== 'spawn' ? brush.size : 1);
   const [pages, setPages] = useState<ToolPages>(() => loadTools(dm));
   const [query, setQuery] = useState('');
-  const [openGroups, setOpenGroups] = useState<string[]>([]); // the drawer's expanded groups
+  const [folded, setFolded] = useState<string[]>([]); // the panel's folded groups (all open by default)
   const [fly, setFly] = useState<{ group: string; left: number } | null>(null); // a group slot's open dropdown
   const members = (g: string) => (g === 'npc' ? Object.keys(state.library).map(n => `npc:${n}`) : TOOL_GROUPS.find(x => x.id === g)?.tools || []);
   const [pg, setPgState] = useState(() => loadToolPage(dm));
@@ -284,10 +285,13 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
         </div>
       </div>
       {mixer && !drawer && <MusicPanel state={state} send={send} onClose={() => setMixer(false)} />}
-      {drawer && (
-        <div className="win col tooldrawer" aria-label={t('dm.tool.palette')}>
-          {tip && tipWin}
-          <span className="ttl">{t('dm.tool.palette')}</span>
+      {drawer && createPortal(
+        <div className="win col tooldrawer toolpanel" aria-label={t('dm.tool.palette')}>
+          {tip && <div className="paneltip">{tipWin}</div>}
+          <div className="row toolpanelhead">
+            <span className="ttl grow">{t('dm.tool.palette')}</span>
+            <button className="btn" onClick={() => setDrawer(false)} aria-label={t('dm.tool.close')}>✕</button>
+          </div>
           <span className="dim">{t('dm.tool.paletteHint')}</span>
           <input className="field toolsearch" type="search" autoFocus value={query} placeholder={t('dm.tool.search')} aria-label={t('dm.tool.search')}
             onChange={e => setQuery(e.target.value)} onKeyDown={e => (e.stopPropagation(), e.key === 'Escape' && setQuery(''))} />
@@ -297,12 +301,12 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
               const all = members(g), whole = !!query && toolMatches(query, `group:${g}`, label, '');
               const shown = all.filter(id => (d => d && (whole || toolMatches(query, id, d.label, d.tip)))(def(id)));
               if (query && !shown.length) return null;
-              const open = !!query || openGroups.includes(g);
+              const open = !!query || !folded.includes(g);
               return (
                 <div key={g} className="col toolgroup">
                   <button className={`row grouphead ${open ? 'open' : ''}`} aria-expanded={open} data-group-head={g} {...drag(`group:${g}`)}
                     onMouseEnter={() => setTip({ label, tip: t('dm.group.tip'), run: () => {} })} onMouseLeave={() => setTip(null)}
-                    onClick={() => setOpenGroups(o => (o.includes(g) ? o.filter(x => x !== g) : [...o, g]))}>
+                    onClick={() => setFolded(o => (o.includes(g) ? o.filter(x => x !== g) : [...o, g]))}>
                     <i className="chev" aria-hidden />{label}<span className="dim">{all.length}</span>
                   </button>
                   {open && (shown.length ? toolGrid(shown, false) : <span className="dim">{t('dm.group.empty')}</span>)}
@@ -310,7 +314,8 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
               );
             })}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
       {fly && (
         <div className="win col toolflyout" style={{ left: fly.left }} aria-label={t(`dm.group.${fly.group}`)}>

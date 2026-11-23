@@ -94,15 +94,17 @@ test('DM tools drawer: search by keyword, groups fold, a group dragged onto a sl
   await page.getByRole('tab', { name: 'DM tools' }).click();
   await page.getByRole('button', { name: 'All tools' }).click();
   const drawer = page.locator('.tooldrawer');
-  await expect(drawer.locator('[data-tool]')).toHaveCount(0); // all groups folded
+  await expect(drawer.locator('[data-tool="sfx:door"]')).toBeVisible(); // every group open at first
   await drawer.getByRole('searchbox').fill('door');
   await expect(drawer.locator('[data-tool="sfx:door"]')).toBeVisible();
   await expect(drawer.locator('[data-tool="wall"]')).toHaveCount(0);
   await drawer.getByRole('searchbox').fill('nebel');
   await expect(drawer.locator('[data-tool="fogAll"]')).toBeVisible();
   await drawer.getByRole('searchbox').fill('');
-  await drawer.locator('[data-group-head="sfx"]').click();
   await expect(drawer.locator('[data-tool^="sfx:"]')).toHaveCount(7);
+  await drawer.locator('[data-group-head="sfx"]').click(); // folds
+  await expect(drawer.locator('[data-tool^="sfx:"]')).toHaveCount(0);
+  await drawer.locator('[data-group-head="sfx"]').click();
 
   await page.getByRole('tab', { name: 'Page 5' }).click();
   const slot = page.locator('.toolsbar [data-slot="0"]');

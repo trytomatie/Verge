@@ -349,6 +349,7 @@ export const de: Record<string, string> = {
   'dm.group.tip': "Eine Gruppe: Klick öffnet ihre Werkzeuge. Ziehe die Gruppe oder ein einzelnes Werkzeug auf einen Platz.",
   'dm.group.slotTip': "Klick öffnet die Liste; wähle ein Werkzeug.",
   'dm.group.empty': "Leer",
+  'dm.tool.close': 'Schließen',
   'dm.tool.palette': 'Alle Werkzeuge',
   'dm.tool.paletteTip': 'Alle Werkzeuge, zum Ziehen auf deine Seiten',
   'dm.tool.search': 'Werkzeuge suchen (Nebel, Mauer, Rast, Geräusch…)',
