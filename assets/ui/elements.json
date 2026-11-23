@@ -529,6 +529,38 @@
    "w": 40,
    "h": 40
   },
+  "icon_voice_of_the_chain_master": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_pact_of_the_chain": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_pact_of_the_blade": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_mire_the_mind": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_sign_of_ill_omen": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_bewitching_whispers": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_dreadful_word": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_sculptor_of_flesh": {
+   "w": 40,
+   "h": 40
+  },
   "icon_divine_intervention": {
    "w": 40,
    "h": 40
