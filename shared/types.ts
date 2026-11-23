@@ -272,6 +272,17 @@ export interface RewardLine {
   kind: 'item' | 'spell' | 'gold' | 'xp' | 'level' | 'text';
   name?: string;
   n?: number;
+  per?: number; // spell: cast innate, this many per long rest (0 = at will); unset = with spell slots
+}
+
+/** A reward the DM prepared and hasn't given yet (server/rewards.ts); DM-only, players never see drafts. */
+export interface RewardDraft {
+  id: Id;
+  title: string;
+  text?: string;
+  lines: RewardLine[]; // may be empty while it is being prepared
+  to?: 'party' | Id[]; // unset: asked when it is given
+  choose?: number;
 }
 
 /** A reward popup (server/rewards.ts): shown to the PCs in `to` (their players see it) and granted to each of
@@ -301,17 +312,6 @@ export interface Quest {
   dm?: string; // DM-only notes (stripped for players)
   updates: { t: number; text: string }[]; // appended over time, newest last
   t: number;
-  per?: number; // spell: cast innate, this many per long rest (0 = at will); unset = with spell slots
-}
-
-/** A reward the DM prepared and hasn't given yet (server/rewards.ts); DM-only, players never see drafts. */
-export interface RewardDraft {
-  id: Id;
-  title: string;
-  text?: string;
-  lines: RewardLine[]; // may be empty while it is being prepared
-  to?: 'party' | Id[]; // unset: asked when it is given
-  choose?: number;
   changed: number; // ms of the last change players should hear about ("Journal updated")
 }
 export interface PartyNote {
@@ -437,20 +437,6 @@ export interface ChatLine {
   from: 'dm' | 'ai';
   text: string;
   t: number;
-  ask?: Id; // a question of the AI (server/ask.ts) or the DM's answer to it; no reply_dm owed
-}
-
-/** A question the AI DM asks the human DM (MCP ask_dm, server/ask.ts). DM-only. */
-export interface DmAsk {
-  id: Id; // 'q-N'
-  question: string;
-  context?: string;
-  options: { label: string; description?: string }[]; // 1-3 suggested answers
-  status: 'open' | 'answered';
-  answer?: string;
-  choice?: number; // 1-based option the DM picked (unset: their own answer)
-  t: number;
-  at?: number; // when answered
 }
 
 export interface Talk {
@@ -480,11 +466,11 @@ export interface GameState {
   notes?: string; // campaign notes, DM-only
   requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
   chat?: ChatLine[]; // the DM <-> AI DM chat (server/chat.ts), DM-only
-  asks?: DmAsk[]; // the AI DM's questions to the DM (server/ask.ts), DM-only
   jobs?: Job[]; // background jobs for the AI (server/jobs.ts), DM-only
   aiLink?: 'listening' | 'busy'; // runtime only: added to the DM's view by main.ts (unset = no AI connected)
   handouts?: Handout[]; // players get the ones shown to them (view.ts)
   rewards?: Reward[]; // reward popups (server/rewards.ts); players get the ones meant for them (view.ts)
+  rewardDrafts?: RewardDraft[]; // prepared rewards (server/rewards.ts), DM-only
   journal?: Journal; // quests, party notes, people & places, recaps (server/journal.ts; filtered in view.ts)
   audio?: AudioState; // the music and ambience every client plays (server/audio.ts)
   logN: number;
@@ -492,4 +478,3 @@ export interface GameState {
 
 /** Who is acting: the DM, the AI (as DM-side), or a player. */
 export type Actor = { role: 'dm' } | { role: 'ai' } | { role: 'player'; id: Id };
-  rewardDrafts?: RewardDraft[]; // prepared rewards (server/rewards.ts), DM-only
