@@ -1,13 +1,18 @@
 // Fighter behaviour (data and the maneuver design: shared/classes/fighter.ts). Hooks: server/rules/classes.ts.
-// Fighting styles, Improved Critical, Battle Master maneuvers, Weapon Bond.
-import { ARMED, hasShield, maneuversOf, supDie, supLeft } from '../../../shared/classes/fighter.ts';
+// Fighting styles (two for a Champion at 10), Extra Attack, Indomitable, Improved Critical, Remarkable Athlete,
+// Battle Master maneuvers and Know Your Enemy, Weapon Bond, War Magic, Eldritch Strike.
+// Scratch values in Character.resources: _cantripAt (turn stamp of the last cantrip cast with the action: War
+// Magic). On a creature hit by an Eldritch Knight: `_eldritch-struck:<fighter id>` (1, then 2 once the fighter's
+// next turn began; gone at its end or on the first save against that fighter's spell).
+import { ARMED, KNOW, hasShield, indomitableUses, maneuversOf, supDie, supLeft } from '../../../shared/classes/fighter.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
-import { hasFeature, weaponsOf } from '../../../shared/hotbar.ts';
+import { hasFeature, used, weaponsOf } from '../../../shared/hotbar.ts';
+import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import { msg } from '../../../shared/i18n/index.ts';
-import { acOf, mod, speedOf, statsOf, weaponInfo } from '../../../shared/spells.ts';
+import { SKILLS, SPELLS, acOf, checkBonus, mod, speedOf, statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Ability, Attack, Character, Id, Token } from '../../../shared/types.ts';
 import { charOfToken, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { offerReaction, spendUse, type AttackInfo, type AttackedInfo, type HitInfo, type RolledInfo, type RollInfo } from '../classes.ts';
+import { offerReaction, spendUse, type AttackInfo, type AttackedInfo, type CastInfo, type CastingInfo, type HitInfo, type RolledInfo, type RollInfo, type SavedInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
 import { addCond, bodies, damage, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, stamp, walk } from '../core.ts';
 
@@ -18,7 +23,9 @@ const VERSATILE = /longsword|battleaxe|warhammer|quarterstaff|spear|trident/i;
 const NATURAL = /bite|claw|slam|tail|horn|tentacle|sting|gore|talon|fist|unarmed|hoof|tusk|beak|pseudopod|touch|spit|breath/i;
 const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'petrified'];
 
-const styleOf = (c: Character) => (hasFeature(c, 'fighting-style') ? c.sheet.choices?.['fighting-style'] : undefined);
+/** Fighting styles in use: the first one, and the Champion's Additional Fighting Style from level 10. */
+const styled = (c: Character, st: string) =>
+  (hasFeature(c, 'fighting-style') && c.sheet.choices?.['fighting-style'] === st) || (hasFeature(c, 'additional-fighting-style') && c.sheet.choices?.['additional-fighting-style'] === st);
 const weaponOf = (c: Character, attackName: string) => weaponsOf(c).find(w => w.name === attackName);
 const level = (c: Character) => statsOf(c).level;
 const die = (c: Character) => `1${supDie(level(c))}`;
@@ -76,7 +83,7 @@ function strike(ctx: Ctx, c: Character, me: Token, w: Attack, t: Token, label: s
 }
 
 function saveLine(ctx: Ctx, c: Character, t: Character, mv: string, ab: Ability) {
-  const sv = saveRoll(ctx, t, ab), dc = dcOf(c), ok = sv >= dc;
+  const dc = dcOf(c), sv = saveRoll(ctx, t, ab, undefined, dc), ok = sv >= dc;
   ctx.log('roll', msg('log.mvSave', { _mv: `maneuver.${mv}`, name: name(t), _ab: `ab.${ab}`, sv, dc, _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
   return ok;
 }
@@ -100,10 +107,36 @@ function shove(ctx: Ctx, t: Token, from: Token, ft: number) {
 
 /* --------------------------------------------------------------------- use */
 
-export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[]): Result {
+export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[], opts: UseOpts = {}): Result {
   const s = ctx.state, who = name(c);
   const eco = s.combat?.economy[c.id];
   switch (f.id) {
+    case 'war-magic': {
+      if (c.resources?._cantripAt !== stamp(s)) return refuse('err.warMagic');
+      const r = liveTarget(ctx, targets);
+      if (isRefusal(r)) return r;
+      // a weapon that reaches, else one with the range (a real weapon before the unarmed strike)
+      const d = gap(s, me, r.t), ws = [...weaponsOf(c)].sort((a, b) => Number(/unarmed/i.test(a.name)) - Number(/unarmed/i.test(b.name)));
+      const w = ws.find(w => weaponInfo(w).reach >= d) || ws.find(w => (weaponInfo(w).range?.[1] || 0) >= d) || ws[0];
+      if (!w) return refuse('err.noMeleeWeapon');
+      delete c.resources!._cantripAt;
+      ctx.log('act', msg('log.warMagic'), { who });
+      return weaponAttack(ctx, c, me, w, r.t);
+    }
+    case 'know-your-enemy': {
+      if (s.combat) return refuse('err.knowFight');
+      const r = liveTarget(ctx, targets);
+      if (isRefusal(r)) return r;
+      if (r.c.id === c.id) return refuse('err.pickTarget');
+      const [a, b, more] = String(opts.item || '').split(/[+,]/).map(k => k.trim());
+      if (!KNOW.includes(a) || !KNOW.includes(b) || a === b || more !== undefined) return refuse('err.knowPick');
+      const val = (x: Character, k: string) =>
+        k === 'ac' ? acOf(x) : k === 'hp' ? x.sheet.hp.cur : k === 'levels' ? (x.sheet.classId ? statsOf(x).level : 0) : k === 'fighter' ? (x.sheet.classId === 'fighter' ? statsOf(x).level : 0) : x.sheet.abilities[k as Ability];
+      const cmp = (k: string) => (val(r.c, k) === val(c, k) ? 'equal' : val(r.c, k) > val(c, k) ? 'superior' : 'inferior');
+      // the DM's answer, as the narrator: only the comparison, never the creature's numbers
+      ctx.log('narr', msg('log.knowEnemy', { who, name: name(r.c), _a: `know.${a}`, _ra: `know.${cmp(a)}`, _b: `know.${b}`, _rb: `know.${cmp(b)}` }));
+      return { data: { [a]: cmp(a), [b]: cmp(b) } };
+    }
     case 'second-wind': {
       const r = rollEv(ctx, who, 'Second Wind', `1d10+${level(c)}`);
       heal(ctx, c, r.total, 'Second Wind');
@@ -230,7 +263,7 @@ export function attack(x: AttackInfo) {
   const w = a.spell ? undefined : weaponOf(att, a.name);
   if (!a.spell && hasFeature(att, 'improved-critical')) x.critOn = Math.min(x.critOn, 19);
   // Archery: ranged weapons (not thrown melee weapons)
-  if (w && styleOf(att) === 'archery' && !weaponInfo(w).reach) x.bonus += '+2';
+  if (w && styled(att, 'archery') && !weaponInfo(w).reach) x.bonus += '+2';
   // the maneuver riding on this attack: a feature's own (Riposte...), else the readied one
   if (pending?.att === att.id) cur.bonus = pending.label;
   else if (!a.spell) cur.mv = armedOf(att);
@@ -254,7 +287,7 @@ export function attack(x: AttackInfo) {
   // Protection: a fighter with a shield next to the target gives the attacker disadvantage (reaction).
   // shortcut: used by itself for players too (the roll can't wait for an answer), add a toggle if it bothers anyone
   for (const b of bodies(s)) {
-    if (b.c.id === att.id || b.c.id === tgt.id || styleOf(b.c) !== 'protection' || !hasShield(b.c)) continue;
+    if (b.c.id === att.id || b.c.id === tgt.id || !styled(b.c, 'protection') || !hasShield(b.c)) continue;
     if (hostile(b.c, tgt) || !hostile(b.c, att) || !canReact(ctx, b.c) || gap(s, b.t, x.ttok) > ftPer(s)) continue;
     spendReaction(ctx, b.c);
     x.adv(-1, 'protection');
@@ -278,15 +311,15 @@ export function rolled(x: RolledInfo) {
 export function hit(x: HitInfo) {
   const { att, a } = x;
   const w = a.spell ? undefined : weaponOf(att, a.name);
-  const st = styleOf(att);
+  const st = (x: string) => styled(att, x);
   if (w && a.melee && !/unarmed/i.test(w.name)) {
     // Great Weapon Fighting: two-handed (or versatile without a shield) melee weapons reroll 1s and 2s
-    if (st === 'great-weapon' && (TWO_HANDED.test(w.name) || (VERSATILE.test(w.name) && !hasShield(att)))) x.reroll = Math.max(x.reroll, 2);
+    if (st('great-weapon') && (TWO_HANDED.test(w.name) || (VERSATILE.test(w.name) && !hasShield(att)))) x.reroll = Math.max(x.reroll, 2);
     // Dueling: shortcut: no hand tracking, so any melee weapon that isn't two-handed or the off-hand one
-    if (st === 'dueling' && !TWO_HANDED.test(w.name) && w.hand !== 'off') x.extra('+2', 'dueling');
+    if (st('dueling') && !TWO_HANDED.test(w.name) && w.hand !== 'off') x.extra('+2', 'dueling');
   }
   // Two-Weapon Fighting: the off-hand attack (equipment builds it without a positive modifier) gets it back
-  if (w && st === 'two-weapon' && w.hand === 'off') {
+  if (w && st('two-weapon') && w.hand === 'off') {
     const ab = att.sheet.abilities;
     const m = a.finesse ? Math.max(mod(ab.str), mod(ab.dex)) : mod(weaponInfo(w).reach ? ab.str : ab.dex);
     if (m > 0) x.extra(`+${m}`, 'two-weapon');
@@ -317,6 +350,11 @@ export function attacked(x: AttackedInfo) {
   const c = cur;
   cur = undefined;
   if (c?.att === att.id && c.fired && c.mv && !out.miss) rider(x, c.mv);
+  // Eldritch Strike: a weapon hit sets up disadvantage on the target's next save against this fighter's spell
+  if (!out.miss && !x.a.spell && att.id !== tgt.id && hasFeature(att, 'eldritch-strike') && weaponOf(att, x.a.name) && !isOut(tgt)) {
+    mark(tgt, 'eldritch-struck', att.id);
+    ctx.log('act', msg('log.eldritchStrike', { name: name(tgt) }), { who: name(att) });
+  }
   if (!x.a.melee || x.a.spell || att.id === tgt.id) return;
   const { ttok, atok } = x;
   // Riposte: a melee attack missed the fighter
@@ -409,13 +447,64 @@ function rider(x: AttackedInfo, mv: string) {
 
 /** Menacing Attack = frightened: disadvantage on ability checks (on attacks: in `attack`). */
 export function roll(x: RollInfo) {
-  if (x.kind === 'check' && markedBy(x.c, 'menaced')) x.adv(-1, 'menaced');
+  const { c } = x;
+  if (x.kind === 'check' && markedBy(c, 'menaced')) x.adv(-1, 'menaced');
+  // Remarkable Athlete: half proficiency (rounded up) on STR / DEX / CON checks without proficiency, initiative too
+  if (x.kind !== 'save' && ['str', 'dex', 'con'].includes(x.ability) && hasFeature(c, 'remarkable-athlete')) {
+    const p = statsOf(c).prof, sh = c.sheet;
+    const prof = x.kind === 'check' && x.key in SKILLS && (sh.profs ? sh.profs.skills.includes(x.key) : checkBonus(sh, x.key) - mod(sh.abilities[x.ability]) >= p);
+    if (!prof) x.bonus += `+${Math.ceil(p / 2)}`;
+  }
+  // Eldritch Strike: the save against the marking fighter's spell, as it is cast or as a repeat save
+  if (x.kind === 'save' && has(c, 'eldritch-struck') && !x.against?.includes('concentration')) {
+    const by = markers(c, 'eldritch-struck').find(id => {
+      const k = x.ctx.state.characters[id];
+      // shortcut: a repeat save counts when the fighter holds a spell on it that saves with this ability
+      return casters.get(x.ctx) === id || !!k?.effects?.some(e => e.save?.ab === x.ability && e.targets.includes(c.id));
+    });
+    if (by) {
+      x.adv(-1, 'eldritch-strike');
+      unmark(c, 'eldritch-struck', by);
+    }
+  }
+}
+
+/** Who is casting a spell in this action (Eldritch Strike), from `casting` to `cast`. */
+const casters = new WeakMap<Ctx, Id>();
+export function casting(x: CastingInfo) {
+  casters.set(x.ctx, x.c.id);
+}
+
+/** War Magic: a cantrip cast with the action opens the bonus-action weapon attack this turn. */
+export function cast(x: CastInfo) {
+  casters.delete(x.ctx);
+  const sp = SPELLS[x.key];
+  if (sp?.lvl === 0 && sp.time === 'action' && hasFeature(x.c, 'war-magic')) (x.c.resources ??= {})._cantripAt = stamp(x.ctx.state);
+}
+
+/** War Magic reaches as far as the fighter's longest weapon (no walking up to a target a bow can hit). */
+export function entry(_ctx: Ctx, c: Character, e: HotbarEntry) {
+  if (e.id === 'feat:war-magic') e.rangeFt = Math.max(5, ...weaponsOf(c).map(w => Math.max(weaponInfo(w).reach, weaponInfo(w).range?.[1] || 0)));
+}
+
+/** Extra Attack: two weapon attacks per Attack action at 5, three at 11. */
+export function attacks(c: Character) {
+  return hasFeature(c, 'extra-attack-2') ? 3 : hasFeature(c, 'extra-attack') ? 2 : 1;
+}
+
+/** Indomitable: a failed save (with a known DC) is rolled again by itself while uses are left; the new roll counts. */
+export function saved(x: SavedInfo) {
+  const { c } = x;
+  if (!hasFeature(c, 'indomitable') || used(c, 'indomitable') >= Math.max(1, indomitableUses(level(c)))) return x.total;
+  (c.resources ??= {}).indomitable = used(c, 'indomitable') + 1;
+  x.ctx.log('act', msg('log.indomitable', { _ab: `ab.${x.ab}` }), { who: name(c) });
+  return x.again();
 }
 
 export function turnStart(ctx: Ctx, c: Character) {
   for (const x of Object.values(ctx.state.characters)) {
     unmarkIf(x, 'distracted', c.id); // until the start of the fighter's next turn
-    for (const k of ['goaded', 'menaced']) if (x.resources?.[`_${k}:${c.id}`] === 1) x.resources[`_${k}:${c.id}`] = 2; // the fighter's next turn began
+    for (const k of ['goaded', 'menaced', 'eldritch-struck']) if (x.resources?.[`_${k}:${c.id}`] === 1) x.resources[`_${k}:${c.id}`] = 2; // the fighter's next turn began
   }
   // Disarmed: picks the weapon up, which costs half its movement
   if (has(c, 'disarmed')) {
@@ -428,14 +517,15 @@ export function turnStart(ctx: Ctx, c: Character) {
 
 export function turnEnd(ctx: Ctx, c: Character) {
   for (const x of Object.values(ctx.state.characters)) {
-    for (const k of ['goaded', 'menaced']) if (x.resources?.[`_${k}:${c.id}`] === 2) unmark(x, k, c.id); // until the end of the fighter's next turn
+    for (const k of ['goaded', 'menaced', 'eldritch-struck']) if (x.resources?.[`_${k}:${c.id}`] === 2) unmark(x, k, c.id); // until the end of the fighter's next turn
     unmarkIf(x, 'feinted', c.id); // only this turn
   }
   unarm(c);
   dropConds(c, x => x === 'evasive');
 }
 
-/** A rest: maneuver marks and readied maneuvers are gone. */
+/** A rest: maneuver and Eldritch Strike marks, readied maneuvers and War Magic's opening are gone. */
 export function rest(_ctx: Ctx, c: Character) {
-  for (const k of Object.keys(c.resources || {})) if (/^_(arm|ally|goaded|menaced|distracted|feinted|riposte|parry|evasive)/.test(k)) delete c.resources![k];
+  for (const k of Object.keys(c.resources || {})) if (/^_(arm|ally|goaded|menaced|distracted|feinted|riposte|parry|evasive|eldritch-struck|cantripAt)/.test(k)) delete c.resources![k];
+  dropConds(c, x => x === 'eldritch-struck');
 }

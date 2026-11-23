@@ -223,6 +223,19 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   all 16 maneuvers, each its own bar entry (`when`): on-hit ones + Precision ready the next attack (die
   spent on the hit / the miss), Parry and Riposte asked like Shield, [tested] Student of War (pick).
   Eldritch Knight: [tested] spellcasting (abj/evo `schools`), [tested] Weapon Bond (can't be disarmed, summon)
+- Levels 4-12 (`tests/classes/fighter-12.test.ts`, incl. 1 -> 12 level-ups per archetype): [tested] Extra Attack (5: 2,
+  11: 3, `attacks` hook) - [tested] Indomitable (9; a failed save with a known DC is rerolled by itself through the new
+  `saved` hook, long rest; save lines whose caller passes no DC, like other classes' own ones, aren't covered yet).
+  Champion: [tested] Improved Critical (19-20), [tested] Remarkable Athlete (7; +half proficiency rounded up on STR /
+  DEX / CON checks without proficiency and initiative; the longer running jump is text), [tested] Additional Fighting
+  Style (10, pick; the first style isn't offered again, both apply). Battle Master: [tested] Know Your Enemy (7; out of
+  a fight, bar menu of the 21 pairs, `item` 'str+ac'; a narrator log line says equal / superior / inferior, no
+  numbers; a creature without a class has 0 levels), [tested] two more maneuvers at 7 and 10 (`maneuvers-7` / `-10`,
+  `maneuversOf` merges), [tested] Improved Combat Superiority (d10). Eldritch Knight: [tested] War Magic (7; bonus
+  action after a cantrip with an action cast time this turn, `_cantripAt`; a weapon that reaches, else one with the
+  range; the bar range follows the longest weapon), [tested] Eldritch Strike (10; a weapon hit marks `eldritch-struck`
+  to the end of the knight's next turn: disadvantage on the next save against its spell, as cast or as a repeat save
+  of a spell it holds), [tested] slots 4 / 3 and 8 spells known at 12
 
 ### Monk
 - [tested] Unarmored Defense - [tested] Martial Arts (bonus unarmed strike after attacking, die, DEX for

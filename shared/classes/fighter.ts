@@ -39,11 +39,27 @@ export const MANEUVERS = M.map(m => m[0]);
 /** Maneuvers that ready the next weapon attack (applied when it hits; Precision when it misses). */
 export const ARMED = ['disarming-attack', 'distracting-strike', 'goading-attack', 'maneuvering-attack', 'menacing-attack', 'precision-attack', 'pushing-attack', 'sweeping-attack', 'trip-attack'];
 
-/** The maneuvers a character picked (Sheet.choices['combat-superiority']). */
+/** Features whose picks are maneuvers: 3 at level 3, 2 more at 7 and at 10 (15 is past our range). */
+export const MANEUVER_PICKS = ['combat-superiority', 'maneuvers-7', 'maneuvers-10'];
+/** The maneuvers a character picked (Sheet.choices of MANEUVER_PICKS). */
 export function maneuversOf(c: Character): string[] {
-  const p = c.sheet.choices?.['combat-superiority'];
-  return Array.isArray(p) ? p : p ? [p] : [];
+  return [...new Set(MANEUVER_PICKS.flatMap(id => {
+    const p = c.sheet.choices?.[id];
+    return Array.isArray(p) ? p : p ? [p] : [];
+  }))];
 }
+/** The fighting styles a character picked (Fighting Style, Champion's Additional Fighting Style at 10). */
+export function stylesOf(c: Character): string[] {
+  return ['fighting-style', 'additional-fighting-style'].map(id => c.sheet.choices?.[id]).filter((x): x is string => typeof x === 'string');
+}
+/** Indomitable uses by fighter level. */
+export const indomitableUses = (level: number) => (level < 9 ? 0 : level < 13 ? 1 : level < 17 ? 2 : 3);
+/** Weapon attacks per Attack action by fighter level (Extra Attack). */
+export const fighterAttacks = (level: number) => (level < 5 ? 1 : level < 11 ? 2 : level < 20 ? 3 : 4);
+/** Know Your Enemy: what the Battle Master can compare (two of them per study). */
+export const KNOW = ['str', 'dex', 'con', 'ac', 'hp', 'levels', 'fighter'];
+/** The bar menu of Know Your Enemy: every pair of two, sent as `item` 'str+ac'. */
+export const KNOW_PAIRS = KNOW.flatMap((a, i) => KNOW.slice(i + 1).map(b => `${a}+${b}`));
 const isBm = (c: Character) => c.sheet.subclass === 'battle-master' || /battle ?master/i.test(c.sheet.cls || '');
 const lvl = (c: Character) => Math.max(1, c.sheet.level || Number(/\d+/.exec(c.sheet.cls || '')?.[0]) || 1);
 /** Superiority dice left (uses of 'combat-superiority'). */
@@ -75,7 +91,7 @@ export const fighter: ClassDef = {
   // Defense: +1 AC in armour (a sheet whose feature line says "included" already counts it: ported PCs);
   // Evasive Footwork: the rolled die while it lasts
   ac: (c, ac) => {
-    const def = c.sheet.choices?.['fighting-style'] === 'defense' && wearsArmor(c) && !c.sheet.features.some(f => /defen[cs]e/i.test(f) && /included/i.test(f));
+    const def = stylesOf(c).includes('defense') && wearsArmor(c) && !c.sheet.features.some(f => /defen[cs]e/i.test(f) && /included/i.test(f));
     return ac + (def ? 1 : 0) + (c.conditions.includes('evasive') ? c.resources?._evasive || 0 : 0);
   },
   subclassLevel: 3,
@@ -83,19 +99,37 @@ export const fighter: ClassDef = {
     feat('fighting-style', 'Fighting Style', 1, { choices: fightingStyle() }),
     feat('second-wind', 'Second Wind', 1, { cost: 'bonus', target: 'self', max: () => 1, rest: 'short', text: L => msg('hb.second-wind.text', { lvl: L }) }),
     feat('action-surge', 'Action Surge', 2, { cost: 'free', target: 'self', max: L => (L < 17 ? 1 : 2), rest: 'short', text: () => msg('hb.action-surge.text') }),
+    feat('extra-attack', 'Extra Attack', 5, { text: L => msg('hb.extra-attack.text', { n: fighterAttacks(L) }) }),
+    feat('extra-attack-2', 'Extra Attack (2)', 11, { text: L => msg('hb.extra-attack.text', { n: fighterAttacks(L) }) }),
+    // the reroll happens by itself when a save with a known DC fails (server: `saved`)
+    feat('indomitable', 'Indomitable', 9, { cost: 'free', target: 'none', passive: true, max: indomitableUses, rest: 'long', text: () => msg('hb.indomitable.text') }),
   ],
   subclasses: [
-    { id: 'champion', name: 'Champion', features: [feat('improved-critical', 'Improved Critical', 3)] },
+    {
+      id: 'champion', name: 'Champion', features: [
+        feat('improved-critical', 'Improved Critical', 3),
+        feat('remarkable-athlete', 'Remarkable Athlete', 7),
+        feat('additional-fighting-style', 'Additional Fighting Style', 10, { choices: fightingStyle() }),
+      ],
+    },
     {
       id: 'battle-master', name: 'Battle Master', features: [
-        feat('combat-superiority', 'Combat Superiority', 3, { max: L => supDice(L), rest: 'short', choices: { count: 3, options: MANEUVERS, key: 'maneuver' } }),
+        feat('combat-superiority', 'Combat Superiority', 3, { max: L => supDice(L), rest: 'short', text: L => msg('hb.combat-superiority.text', { n: supDice(L), die: supDie(L) }), choices: { count: 3, options: MANEUVERS, key: 'maneuver' } }),
         feat('student-of-war', 'Student of War', 3, { choices: { count: 1, options: ARTISAN_TOOLS, key: 'bm-tool' } }),
+        feat('know-your-enemy', 'Know Your Enemy', 7, { cost: 'action', target: 'token', rangeFt: 60, picks: () => KNOW_PAIRS.map(p => ({ id: p, name: p, nameMsg: msg('know.pair', { _a: `know.${p.split('+')[0]}`, _b: `know.${p.split('+')[1]}` }) })), text: () => msg('hb.know-your-enemy.text') }),
+        feat('maneuvers-7', 'Additional Maneuvers', 7, { choices: { count: 2, options: MANEUVERS, key: 'maneuver' } }),
+        feat('improved-combat-superiority', 'Improved Combat Superiority', 10),
+        feat('maneuvers-10', 'Additional Maneuvers', 10, { choices: { count: 2, options: MANEUVERS, key: 'maneuver' } }),
         ...maneuvers,
       ],
     },
     {
       id: 'eldritch-knight', name: 'Eldritch Knight',
-      features: [feat('weapon-bond', 'Weapon Bond', 3, { cost: 'bonus', target: 'self', text: () => msg('hb.weapon-bond.text') })],
+      features: [
+        feat('weapon-bond', 'Weapon Bond', 3, { cost: 'bonus', target: 'self', text: () => msg('hb.weapon-bond.text') }),
+        feat('war-magic', 'War Magic', 7, { cost: 'bonus', target: 'token', text: () => msg('hb.war-magic.text') }),
+        feat('eldritch-strike', 'Eldritch Strike', 10, { cost: 'free', target: 'none', passive: true, text: () => msg('hb.eldritch-strike.text') }),
+      ],
       // abjuration and evocation, except 1 spell of any school at 3 (2 at 8, 3 at 14, 4 at 20)
       spellcasting: { ability: 'int', kind: 'third', list: 'wizard', cantrips: at({ 3: 2, 10: 3 }), known: thirdKnown, schools: ['abj', 'evo'], anySchool: at({ 3: 1, 8: 2, 14: 3, 20: 4 }) },
     },
@@ -114,7 +148,50 @@ export const fighter: ClassDef = {
     'hb.improved-critical': 'Improved Critical',
     'hb.improved-critical.text': 'Your weapon attacks crit on 19 or 20',
     'hb.combat-superiority': 'Combat Superiority',
-    'hb.combat-superiority.text': 'Superiority dice (d8) for your maneuvers, back on a short rest. Maneuver save DC 8 + proficiency + STR or DEX',
+    'hb.combat-superiority.text': '{n} superiority dice ({die}) for your maneuvers, back on a short rest. Maneuver save DC 8 + proficiency + STR or DEX',
+    'hb.extra-attack': 'Extra Attack',
+    'hb.extra-attack.text': 'The Attack action makes {n} weapon attacks',
+    'hb.extra-attack-2': 'Extra Attack (2)',
+    'hb.extra-attack-2.text': 'The Attack action makes three weapon attacks',
+    'hb.indomitable': 'Indomitable',
+    'hb.indomitable.text': 'Reroll a failed saving throw (used by itself when a save fails), back on a long rest',
+    'hb.remarkable-athlete': 'Remarkable Athlete',
+    'hb.remarkable-athlete.text': 'Half your proficiency bonus (rounded up) on STR, DEX and CON checks you are not proficient in, initiative too; running long jumps go STR modifier feet farther (the DM rules jumps)',
+    'hb.additional-fighting-style': 'Additional Fighting Style',
+    'hb.additional-fighting-style.text': 'A second Fighting Style',
+    'hb.know-your-enemy': 'Know Your Enemy',
+    'hb.know-your-enemy.text': 'Study a creature for a minute outside a fight: the DM tells you whether it is equal, superior or inferior to you in two things (STR, DEX, CON, AC, current HP, total levels, fighter levels)',
+    'hb.maneuvers-7': 'Additional Maneuvers',
+    'hb.maneuvers-7.text': 'Learn two more maneuvers',
+    'hb.maneuvers-10': 'Additional Maneuvers',
+    'hb.maneuvers-10.text': 'Learn two more maneuvers',
+    'hb.improved-combat-superiority': 'Improved Combat Superiority',
+    'hb.improved-combat-superiority.text': 'Your superiority dice are d10s',
+    'hb.war-magic': 'War Magic',
+    'hb.war-magic.text': 'After casting a cantrip with your action: one weapon attack as a bonus action',
+    'hb.eldritch-strike': 'Eldritch Strike',
+    'hb.eldritch-strike.text': 'A creature you hit with a weapon has disadvantage on its next save against a spell you cast before the end of your next turn',
+    'know.str': 'Strength',
+    'know.dex': 'Dexterity',
+    'know.con': 'Constitution',
+    'know.ac': 'Armor Class',
+    'know.hp': 'Current hit points',
+    'know.levels': 'Total class levels',
+    'know.fighter': 'Fighter levels',
+    'know.equal': 'equal to yours',
+    'know.superior': 'superior to yours',
+    'know.inferior': 'inferior to yours',
+    'know.pair': '{_a} + {_b}',
+    'log.knowEnemy': 'After a minute of study, {who} knows {name}: {_a} {_ra}, {_b} {_rb}.',
+    'err.knowPick': 'Pick two things to compare',
+    'log.indomitable': 'Indomitable: rerolls the {_ab} save',
+    'log.eldritchStrike': '{name} is shaken by the Eldritch Strike',
+    'log.warMagic': 'War Magic: a weapon attack after the cantrip',
+    'cond.eldritch-struck': 'eldritch-struck',
+    'sh.cond.eldritch-struck': 'Disadvantage on the next save against a spell of the Eldritch Knight who hit it',
+    'why.eldritch-strike': 'Eldritch Strike',
+    'err.warMagic': 'Cast a cantrip with your action this turn first',
+    'err.knowFight': 'Know Your Enemy takes a minute of study: not in a fight',
     'hb.student-of-war': 'Student of War',
     'hb.student-of-war.text': "Proficiency with one kind of artisan's tools",
     'hb.weapon-bond': 'Weapon Bond',
@@ -231,7 +308,50 @@ export const fighter: ClassDef = {
     'hb.improved-critical': 'Verbesserter kritischer Treffer',
     'hb.improved-critical.text': 'Deine Waffenangriffe sind bei 19 oder 20 kritisch',
     'hb.combat-superiority': 'Kampfüberlegenheit',
-    'hb.combat-superiority.text': 'Überlegenheitswürfel (W8) für deine Manöver, nach einer kurzen Rast zurück. Manöver-SG 8 + Übung + ST oder GE',
+    'hb.combat-superiority.text': '{n} Überlegenheitswürfel ({die}) für deine Manöver, nach einer kurzen Rast zurück. Manöver-SG 8 + Übung + ST oder GE',
+    'hb.extra-attack': 'Zusätzlicher Angriff',
+    'hb.extra-attack.text': 'Die Angriffsaktion führt {n} Waffenangriffe aus',
+    'hb.extra-attack-2': 'Zusätzlicher Angriff (2)',
+    'hb.extra-attack-2.text': 'Die Angriffsaktion führt drei Waffenangriffe aus',
+    'hb.indomitable': 'Unbezwingbar',
+    'hb.indomitable.text': 'Wiederhole einen misslungenen Rettungswurf (geschieht von selbst, wenn einer misslingt), nach einer langen Rast zurück',
+    'hb.remarkable-athlete': 'Bemerkenswerter Athlet',
+    'hb.remarkable-athlete.text': 'Die Hälfte deines Übungsbonus (aufgerundet) auf ST-, GE- und KO-Würfe ohne Übung, auch auf Initiative; Weitsprünge mit Anlauf werden um deinen ST-Modifikator in Fuß weiter (der SL entscheidet Sprünge)',
+    'hb.additional-fighting-style': 'Zusätzlicher Kampfstil',
+    'hb.additional-fighting-style.text': 'Ein zweiter Kampfstil',
+    'hb.know-your-enemy': 'Kenne deinen Feind',
+    'hb.know-your-enemy.text': 'Beobachte eine Kreatur eine Minute lang außerhalb eines Kampfes: der SL sagt dir, ob sie dir in zwei Dingen ebenbürtig, überlegen oder unterlegen ist (ST, GE, KO, RK, aktuelle TP, Stufen insgesamt, Kämpferstufen)',
+    'hb.maneuvers-7': 'Weitere Manöver',
+    'hb.maneuvers-7.text': 'Lerne zwei weitere Manöver',
+    'hb.maneuvers-10': 'Weitere Manöver',
+    'hb.maneuvers-10.text': 'Lerne zwei weitere Manöver',
+    'hb.improved-combat-superiority': 'Verbesserte Kampfüberlegenheit',
+    'hb.improved-combat-superiority.text': 'Deine Überlegenheitswürfel sind W10',
+    'hb.war-magic': 'Kriegsmagie',
+    'hb.war-magic.text': 'Nachdem du mit deiner Aktion einen Zaubertrick gewirkt hast: ein Waffenangriff als Bonusaktion',
+    'hb.eldritch-strike': 'Mystischer Schlag',
+    'hb.eldritch-strike.text': 'Eine Kreatur, die du mit einer Waffe triffst, hat Nachteil auf ihren nächsten Rettungswurf gegen einen deiner Zauber bis zum Ende deines nächsten Zuges',
+    'know.str': 'Stärke',
+    'know.dex': 'Geschicklichkeit',
+    'know.con': 'Konstitution',
+    'know.ac': 'Rüstungsklasse',
+    'know.hp': 'Aktuelle Trefferpunkte',
+    'know.levels': 'Klassenstufen insgesamt',
+    'know.fighter': 'Kämpferstufen',
+    'know.equal': 'dir ebenbürtig',
+    'know.superior': 'dir überlegen',
+    'know.inferior': 'dir unterlegen',
+    'know.pair': '{_a} + {_b}',
+    'log.knowEnemy': 'Nach einer Minute Beobachtung kennt {who} {name}: {_a} {_ra}, {_b} {_rb}.',
+    'err.knowPick': 'Wähle zwei Dinge zum Vergleich',
+    'log.indomitable': 'Unbezwingbar: wiederholt den {_ab}-Rettungswurf',
+    'log.eldritchStrike': '{name} ist vom Mystischen Schlag erschüttert',
+    'log.warMagic': 'Kriegsmagie: ein Waffenangriff nach dem Zaubertrick',
+    'cond.eldritch-struck': 'mystisch getroffen',
+    'sh.cond.eldritch-struck': 'Nachteil auf den nächsten Rettungswurf gegen einen Zauber des Mystischen Ritters, der es getroffen hat',
+    'why.eldritch-strike': 'Mystischer Schlag',
+    'err.warMagic': 'Wirke zuerst in diesem Zug mit deiner Aktion einen Zaubertrick',
+    'err.knowFight': 'Kenne deinen Feind braucht eine Minute Beobachtung: nicht im Kampf',
     'hb.student-of-war': 'Schüler des Krieges',
     'hb.student-of-war.text': 'Übung mit einer Art Handwerkszeug',
     'hb.weapon-bond': 'Waffenbindung',

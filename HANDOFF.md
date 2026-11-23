@@ -64,6 +64,9 @@ other PCs and runs the table).
   Benign Transposition, Focused Conjuration via hook `keepFocus`, Expert Divination, Third Eye, Instinctive Charm,
   Split Enchantment, Potent Cantrip, Empowered Evocation, Illusory Self, Inured to Undeath, Transmuter's Stone,
   Shapechanger on the druid's beast forms); Malleable Illusions and Undead Thralls' bonuses only tell the DM.
+  Fighter is done to level 12 (Extra Attack 2 / 3, Indomitable through hook `saved` = `saveRoll(..., dc)`, Remarkable
+  Athlete, Additional Fighting Style, Know Your Enemy as a narrator readout, 7 maneuvers on d10s, War Magic, Eldritch
+  Strike, EK slots to 2nd level); Remarkable Athlete's longer jumps are text only.
 - **Character creation and level-up** (`shared/create.ts` rules + checks shared by client and server;
   `server/rules/create.ts` actions `rollAbilities`, `createCharacter {input, override?}`, `grantLevel {char, n?}`,
   `levelUp {char, input, override?}`; screens `client/src/create/`; tooltips for every pick in `create/tips.tsx` on the shared `client/src/pixeltip.tsx` (`PixelTip`/`TipBox`/`usePixelTip`: the bar's `.tip` look, portal into body, kept on screen, `on(render, past)` keeps it clear of an element: the race/class/background lists' tips go past `.cc-detail` over the live sheet; also used by `ItemTip`); data `shared/races.ts`, `shared/backgrounds.ts`,
