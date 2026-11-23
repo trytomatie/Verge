@@ -1217,6 +1217,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_feat_dragon_fear": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_dragon_hide": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_drow_high_magic": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_dwarven_fortitude": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_elven_accuracy": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_fade_away": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_feat_fey_teleportation": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_flames_of_phlegethos": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_infernal_constitution": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_orcish_fury": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_prodigy": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_second_chance": {
+   "w": 37,
+   "h": 38
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
