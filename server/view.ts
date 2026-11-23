@@ -105,7 +105,7 @@ export function viewFor(s: GameState, who: Who): GameState {
   const characters = Object.fromEntries(
     Object.values(s.characters)
       .filter(c => c.kind === 'pc' || visibleChars.has(c.id))
-      .map(c => [c.id, c.kind === 'pc' ? (s.settings.deathSavesPublic === false && holderOf(s, c) !== who.id ? { ...c, deathSaves: undefined } : c) : { ...c, sheet: { ...publicSheet(c.sheet, s.settings.enemyHp), voice: voiceOf(s, c) }, resources: undefined, effects: undefined, form: undefined }]), // an NPC's spells (DCs, targets) stay secret
+      .map(c => [c.id, c.kind === 'pc' || (c.owner && holderOf(s, c) === who.id) ? (s.settings.deathSavesPublic === false && holderOf(s, c) !== who.id ? { ...c, deathSaves: undefined } : c) : { ...c, sheet: { ...publicSheet(c.sheet, s.settings.enemyHp), voice: voiceOf(s, c) }, resources: undefined, effects: undefined, form: undefined }]), // an NPC's spells (DCs, targets) stay secret; a summon or thrall the player commands shows in full
   );
   return {
     ...s,

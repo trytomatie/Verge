@@ -34,7 +34,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   // the PCs this player plays: their own and, during a fight, battle extras (Combat.extra). `mine` is the one
   // the screen shows and acts with: a PC asked for a reaction, else one picked this turn, else the one whose
   // turn it is, else the last pick, else their own.
-  const held = heldBy(state, me.id).filter(c => c.kind === 'pc');
+  const held = heldBy(state, me.id).filter(c => c.kind === 'pc' || !!c.owner); // summons and dominated creatures too
   const [pick, setPick] = useState<{ id: Id; stamp: number } | null>(null);
   const { charId: turnId, stamp } = turnInfo(state);
   const picked = held.find(c => c.id === pick?.id);

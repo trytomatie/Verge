@@ -5,6 +5,7 @@ import type { GameState, Sheet } from '../shared/types.ts';
 import { createTable } from '../server/table.ts';
 import { hotbarOf } from '../shared/hotbar.ts';
 import { makeState } from './fixture.ts';
+import { viewFor } from '../server/view.ts';
 
 const DM = { role: 'dm' } as const;
 const P1 = { role: 'player', id: 'p1' } as const;
@@ -64,6 +65,8 @@ test('summons in a fight act right after the caster; its player commands them, t
   assert.match(String(table.act(DM, { type: 'monsterTurn' }).error), /played by a player/);
   q.push(15, 4, 4);
   assert.equal(table.act(P1, { type: 'use', char: bear.id, action: 'w:0', targets: [k.token] }).ok, true);
+  assert.ok(viewFor(s(), { role: 'player', id: 'p1' }).characters[bear.id].sheet.attacks.length > 0, 'its player sees its sheet');
+  assert.equal(viewFor(s(), { role: 'player', id: 'p1' }).characters[k.char].sheet.attacks.length, 0);
   table.state.players.p1.online = false;
   q.push(15, 4, 4);
   assert.equal(table.act(DM, { type: 'monsterTurn' }).ok, true); // player away: the engine plays it for its side
