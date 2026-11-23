@@ -7,7 +7,7 @@ import { facingTo, type Dir, type Sq } from './geometry.ts';
 import type { SpriteKit } from './sprites.ts';
 
 export interface Grid { size: number; offsetX: number; offsetY: number; feet: number; cols: number; rows: number }
-export interface TokenData { t: Token; c?: Character; selected: boolean; showHp: boolean; animMs: number }
+export interface TokenData { t: Token; c?: Character; selected: boolean; showHp: boolean; animMs: number; turn?: boolean }
 
 export const SIDE_COLOR: Record<Side, number> = { party: 0x3b82f6, enemy: 0xef4444, neutral: 0x9ca3af };
 export const isDown = (c?: Character) => !!c && (c.conditions.includes('down') || c.conditions.includes('dead') || (c.sheet.hp.max > 0 && c.sheet.hp.cur <= 0));
@@ -33,6 +33,8 @@ export class TokenView {
   root = new Container();
   private ring = new Graphics();
   private sel = new Graphics();
+  private turnG = new Graphics(); // whose turn: a gold ring under it...
+  private turnArrow = new Graphics(); // ...and an arrow bobbing over its head
   private body = new Container();
   private hp = new Graphics();
   private conds = new Container(); // condition icons over the head, a constant size on screen
@@ -67,7 +69,7 @@ export class TokenView {
     this.y = this.dy = d.t.y;
     this.facing = d.t.facing || 'down';
     this.stateFacing = d.t.facing;
-    this.root.addChild(this.sel, this.ring, this.body, this.hp, this.conds);
+    this.root.addChild(this.turnG, this.sel, this.ring, this.body, this.hp, this.conds, this.turnArrow);
     layer.addChild(this.root);
   }
 
@@ -92,7 +94,7 @@ export class TokenView {
     if (!down) this.downT0 = null;
     this.info = kit.info(c?.sheet.sprite);
     const hpPct = c && c.sheet.hp.max > 0 ? Math.round((100 * c.sheet.hp.cur) / c.sheet.hp.max) : -1;
-    const sig = [this.info?.id, c?.sheet.portrait, this.name, c?.side, down, t.hidden, d.selected, this.size, g.size, d.showHp && hpPct, kit.byId.size, c?.conditions.join()].join('|');
+    const sig = [this.info?.id, c?.sheet.portrait, this.name, c?.side, down, t.hidden, d.selected, d.turn, this.size, g.size, d.showHp && hpPct, kit.byId.size, c?.conditions.join()].join('|');
     if (sig !== this.sig) {
       this.sig = sig;
       this.build(d, g, down, hpPct);
@@ -162,6 +164,13 @@ export class TokenView {
     if (!down) this.ring.ellipse(0, -u * 0.02, u * 0.4, u * 0.15).fill({ color: SIDE_COLOR[side], alpha: 0.16 }).stroke({ width: Math.max(1.5, u * 0.035), color: SIDE_COLOR[side], alpha: 0.95 });
     this.sel.clear();
     if (d.selected) this.sel.ellipse(0, -u * 0.02, u * 0.5, u * 0.2).stroke({ width: Math.max(2, u * 0.05), color: 0xfde047 }).ellipse(0, -u * 0.02, u * 0.5, u * 0.2).fill({ color: 0xfde047, alpha: 0.18 });
+    this.turnG.clear();
+    this.turnArrow.clear();
+    if (d.turn) {
+      this.turnG.ellipse(0, -u * 0.02, u * 0.56, u * 0.23).fill({ color: 0xffd75e, alpha: 0.22 }).stroke({ width: Math.max(3, u * 0.08), color: 0xffd75e });
+      const a = Math.max(7, g.size * 0.2); // the arrow keeps a square's size, also on big tokens
+      this.turnArrow.poly([-a, -a * 1.2, a, -a * 1.2, 0, 0], true).fill({ color: 0xffd75e }).stroke({ width: Math.max(1.5, a * 0.22), color: 0x2a1a08 });
+    }
     // body
     for (const ch of this.body.removeChildren()) ch.destroy();
     this.spr = null;
@@ -283,6 +292,11 @@ export class TokenView {
     const st = now - this.shakeT0;
     if (st >= 0 && st < 320) ox += Math.sin(st / 16) * g.size * 0.07 * (1 - st / 320);
     if (this.data?.selected) this.sel.alpha = 0.7 + 0.3 * Math.sin(now / 250);
+    if (this.data?.turn) {
+      const u = this.size * g.size, h = this.info && !this.down ? (kit.head(this.info) * u) / 40 : u * 0.85;
+      this.turnG.alpha = 0.75 + 0.25 * Math.sin(now / 200);
+      this.turnArrow.position.set(0, -h - g.size * (this.conds.children.length ? 0.55 : 0.2) - Math.abs(Math.sin(now / 260)) * g.size * 0.12);
+    }
     this.root.position.set(g.offsetX + (this.dx + this.size / 2) * g.size + ox, g.offsetY + (this.dy + this.size * 0.9) * g.size + oy);
     this.root.zIndex = this.dy + this.size;
     if (this.conds.children.length) {

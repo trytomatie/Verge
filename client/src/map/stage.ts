@@ -188,6 +188,7 @@ export class MapStage {
     }
     // tokens
     const showHp = !!this.state.combat;
+    const cb = this.state.combat, turnId = cb ? cb.order[cb.turn]?.tokenId : undefined; // gets the turn marker
     const seen = new Set<Id>();
     for (const t of Object.values(sc.tokens)) {
       seen.add(t.id);
@@ -196,7 +197,7 @@ export class MapStage {
       const held = this.holding(t.id, now) && this.shown.has(t.id);
       const c = held ? this.shown.get(t.id) : this.charOf(t);
       if (!held) this.shown.set(t.id, c);
-      const d = { t, c, selected: this.p.selected === t.id, showHp: showHp || (!!c && c.sheet.hp.cur < c.sheet.hp.max), animMs: this.state.settings.animMs };
+      const d = { t, c, selected: this.p.selected === t.id, showHp: showHp || (!!c && c.sheet.hp.cur < c.sheet.hp.max), animMs: this.state.settings.animMs, turn: turnId === t.id };
       let v = this.tokens.get(t.id);
       const first = !v;
       if (!v) this.tokens.set(t.id, (v = new TokenView(this.tokenLayer, d)));
@@ -362,7 +363,7 @@ export class MapStage {
       this.drag = { kind: 'pan', sx, sy, px: this.panX, py: this.panY };
       return;
     }
-    if (e.button === 2) return this.rightClick();
+    if (e.button === 2) return this.rightClick(e, sx, sy);
     if (e.button !== 0) return;
     if (e.altKey) {
       const w = this.toWorld(sx, sy), g = this.grid;
@@ -602,9 +603,13 @@ export class MapStage {
     this.drawPointer();
   }
 
-  private rightClick() {
+  private rightClick(e: PointerEvent, sx: number, sy: number) {
     const aim = this.p.aim;
-    if (!aim) return;
+    if (!aim) {
+      const v = this.tokenAt(sx, sy);
+      if (v) this.p.onTokenMenu?.(v.id, e.clientX, e.clientY);
+      return;
+    }
     if (aim.kind === 'token' && this.picked.length) this.p.onAim?.({ targets: [...this.picked] });
     else this.p.onAim?.(null);
   }
