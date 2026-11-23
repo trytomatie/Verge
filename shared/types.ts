@@ -437,6 +437,20 @@ export interface ChatLine {
   from: 'dm' | 'ai';
   text: string;
   t: number;
+  ask?: Id; // a question of the AI (server/ask.ts) or the DM's answer to it; no reply_dm owed
+}
+
+/** A question the AI DM asks the human DM (MCP ask_dm, server/ask.ts). DM-only. */
+export interface DmAsk {
+  id: Id; // 'q-N'
+  question: string;
+  context?: string;
+  options: { label: string; description?: string }[]; // 1-3 suggested answers
+  status: 'open' | 'answered';
+  answer?: string;
+  choice?: number; // 1-based option the DM picked (unset: their own answer)
+  t: number;
+  at?: number; // when answered
 }
 
 export interface Talk {
@@ -466,6 +480,7 @@ export interface GameState {
   notes?: string; // campaign notes, DM-only
   requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
   chat?: ChatLine[]; // the DM <-> AI DM chat (server/chat.ts), DM-only
+  asks?: DmAsk[]; // the AI DM's questions to the DM (server/ask.ts), DM-only
   jobs?: Job[]; // background jobs for the AI (server/jobs.ts), DM-only
   aiLink?: 'listening' | 'busy'; // runtime only: added to the DM's view by main.ts (unset = no AI connected)
   handouts?: Handout[]; // players get the ones shown to them (view.ts)
