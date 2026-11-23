@@ -773,10 +773,6 @@
    "w": 36,
    "h": 39
   },
-  "icon_item_crystal_ball": {
-   "w": 37,
-   "h": 40
-  },
   "icon_item_magic_staff": {
    "w": 38,
    "h": 39
@@ -2887,6 +2883,10 @@
   },
   "icon_item_chime_of_opening": {
    "w": 39,
+   "h": 40
+  },
+  "icon_item_crystal_ball": {
+   "w": 37,
    "h": 40
   },
   "icon_item_dragon_slayer": {
