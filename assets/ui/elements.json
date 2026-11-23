@@ -1277,6 +1277,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_fabricate": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_fire_shield": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_freedom_of_movement": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_giant_insect": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_grasping_vine": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_greater_invisibility": {
+   "w": 33,
+   "h": 37
+  },
+  "icon_guardian_of_faith": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_hallucinatory_terrain": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_ice_storm": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_leomund_s_secret_chest": {
+   "w": 36,
+   "h": 35
+  },
+  "icon_locate_creature": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_mordenkainen_s_faithful_hound": {
+   "w": 39,
+   "h": 37
+  },
   "icon_eldritch_blast": {
    "w": 36,
    "h": 38
