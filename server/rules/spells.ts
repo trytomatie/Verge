@@ -607,7 +607,7 @@ function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Charact
     }
     const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','));
     const ok = sv >= dc;
-    const dmg = ok ? (sp.half ? Math.floor(rolled / 2) : 0) : rolled;
+    const dmg = classHooks.saveDamage({ ctx, c: x, ab: sp.save!, saved: ok, half: !!sp.half, rolled, amount: ok ? (sp.half ? Math.floor(rolled / 2) : 0) : rolled }); // Evasion
     hits.push({ char: x.id, damage: dmg, type: sp.type, cond: !ok && sp.cond ? sp.cond : undefined, by: c.id });
     out[name(x)] = ok ? 'saved' : 'failed';
     if (!ok && sp.cond) failed.push(x.id);

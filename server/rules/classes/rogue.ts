@@ -3,12 +3,18 @@ import type { Feature } from '../../../shared/classes/index.ts';
 import { sneakDice } from '../../../shared/classes/rogue.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { hasFeature } from '../../../shared/hotbar.ts';
-import { mod, spellKey, statsOf } from '../../../shared/spells.ts';
-import type { Character, GameState, Token } from '../../../shared/types.ts';
+import { SKILLS, mod, speedOf, spellKey, statsOf } from '../../../shared/spells.ts';
+import type { Character, GameState, Id, Token } from '../../../shared/types.ts';
+import { sees } from '../../../shared/vision.ts';
 import { refuse, type Ctx, type Result } from '../../table.ts';
-import type { AttackInfo, HitInfo, UseOpts } from '../classes.ts';
+import { offerReaction, type AttackInfo, type AttackedInfo, type CastingInfo, type HitInfo, type RollInfo, type SaveDamageInfo, type UseOpts } from '../classes.ts';
 import { common } from '../combat.ts';
-import { allyNextTo, checkRoll, dropConds, has, name, rollEv, signed } from '../core.ts';
+import { allyNextTo, checkRoll, dropConds, has, heal, isOut, name, natOf, rollEv, signed, stamp } from '../core.ts';
+
+const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious'];
+/** A player at the table answers their own reactions; everyone else (AI, NPCs) decides at once. */
+const asks = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
+const canReact = (ctx: Ctx, c: Character) => !isOut(c) && !INCAP.some(x => has(c, x)) && !c.ask && ctx.state.combat?.economy[c.id]?.reaction !== false;
 
 export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[], opts: UseOpts): Result {
   const who = name(c);
@@ -24,7 +30,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       return { data: { sleightOfHand: total } };
     }
     case 'fast-hands-tools': {
-      const total = rollEv(ctx, who, "Thieves' tools (Fast Hands)", `1d20${signed(toolsBonus(c))}`).total;
+      const total = toolsRoll(ctx, c, "Thieves' tools (Fast Hands)");
       ctx.log('roll', msg('log.rogue.tools', { total }), { who });
       return { data: { thievesTools: total } };
     }
@@ -41,8 +47,89 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       ctx.log('roll', msg('log.rogue.hand', { total }), { who });
       return { data: { sleightOfHand: total } };
     }
+    case 'uncanny-dodge': {
+      // the player was asked after the hit landed (attacked below): the dodged half comes back
+      const n = c.resources?._dodge || 0;
+      if (!n || c.resources?._dodgeAt !== stamp(ctx.state)) return refuse('err.rogue.noDodge');
+      delete c.resources!._dodge;
+      delete c.resources!._dodgeAt;
+      const back = Math.ceil(n / 2);
+      heal(ctx, c, back, 'Uncanny Dodge');
+      ctx.log('act', msg('log.rogue.dodge', { n: back }), { who });
+      return { data: { dodged: back } };
+    }
+    case 'infiltration-expertise':
+      ctx.log('act', msg('log.rogue.infiltration'), { who });
+      return { data: { infiltration: true } };
   }
   return refuse('err.featPassive', { name: f.name });
+}
+
+/** Proficient in this check's skill (or thieves' tools)? From Sheet.profs, else guessed from the sheet's totals. */
+function proficient(c: Character, key: string) {
+  const sh = c.sheet;
+  if (sh.profs) return sh.profs.skills.includes(key) || !!sh.profs.expertise?.includes(key);
+  const ab = SKILLS[key];
+  return !!ab && sh.skills[key] !== undefined && sh.skills[key] >= mod(sh.abilities[ab]) + statsOf(c).prof;
+}
+
+/** A thieves' tools check (rogues are proficient): Reliable Talent lifts a natural 9 or lower to 10. */
+function toolsRoll(ctx: Ctx, c: Character, label: string) {
+  const r = rollEv(ctx, name(c), label, `1d20${signed(toolsBonus(c))}`);
+  const nat = natOf(r);
+  return hasFeature(c, 'reliable-talent') && nat < 10 ? r.total + 10 - nat : r.total;
+}
+
+let unseenAttacker = false; // set in `attack`, read by the same attack's `attacked`
+/** Uncanny Dodge: an attacker the rogue can see hits it. The AI and NPCs halve it at once; a player at the
+ *  table is asked (the bar entry or the prompt answers it, and the halved part is healed back). */
+export function attacked(x: AttackedInfo) {
+  const { att, tgt, ctx, out } = x;
+  const unseen = unseenAttacker;
+  unseenAttacker = false;
+  if (out.miss || out.held || !(out.damage > 0) || att.id === tgt.id || !hasFeature(tgt, 'uncanny-dodge') || !canReact(ctx, tgt)) return;
+  if (unseen || !sees(ctx.state, tgt, x.ttok, x.atok)) return;
+  if (asks(ctx, tgt)) {
+    Object.assign((tgt.resources ??= {}), { _dodge: out.damage, _dodgeAt: stamp(ctx.state) });
+    offerReaction(ctx, tgt, 'uncanny-dodge', att);
+    return;
+  }
+  const n = Math.ceil(out.damage / 2);
+  out.damage -= n;
+  const eco = ctx.state.combat?.economy[tgt.id];
+  if (eco) eco.reaction = false;
+  ctx.log('act', msg('log.rogue.dodge', { n }), { who: name(tgt) });
+}
+
+/** Evasion: a DEX save for half damage takes none on a success and half on a failure. */
+export function saveDamage(x: SaveDamageInfo) {
+  if (x.ab !== 'dex' || !x.half || !hasFeature(x.c, 'evasion')) return x.amount;
+  const dmg = Math.min(x.amount, x.saved ? 0 : Math.floor(x.rolled / 2));
+  if (dmg < x.amount) x.ctx.log('act', msg('log.rogue.evasion', { target: name(x.c), dmg, was: x.amount }), { who: name(x.c) });
+  return dmg;
+}
+
+/** Magical Ambush: the Arcane Trickster casting while hidden; saves rolled during that cast get disadvantage.
+ *  shortcut: "hidden" is one condition (not per creature), and only the saves of the cast itself count, not
+ *  later ones the same turn. Set in `casting`, cleared in `cast` (and on a new turn: a refused cast). */
+let ambush: { by: Id; at: number } | undefined;
+export function casting(x: CastingInfo) {
+  ambush = hasFeature(x.c, 'magical-ambush') && has(x.c, 'hidden') ? { by: x.c.id, at: stamp(x.ctx.state) } : undefined;
+}
+export function cast() {
+  ambush = undefined;
+}
+
+/** Reliable Talent (proficient checks: d20 at least 10), Supreme Sneak (Stealth with advantage after moving at
+ *  most half speed this turn; out of a fight always), Magical Ambush (saves against the hidden caster's spell). */
+export function roll(x: RollInfo) {
+  const { c, ctx } = x;
+  if (x.kind === 'check' && hasFeature(c, 'reliable-talent') && proficient(c, x.key)) x.min = Math.max(x.min || 0, 10);
+  if (x.kind === 'check' && x.key === 'stealth' && hasFeature(c, 'supreme-sneak')) {
+    const moved = ctx.state.combat?.economy[c.id]?.moved || 0;
+    if (moved <= speedOf(c) / 2) x.adv(1, 'supreme-sneak');
+  }
+  if (x.kind === 'save' && ambush && ambush.by !== c.id && ambush.at === stamp(ctx.state)) x.adv(-1, 'magical-ambush');
 }
 
 /** Thieves' tools: the sheet's total if it has one, else DEX + proficiency (rogues have it), twice with Expertise. */
@@ -51,7 +138,7 @@ export function toolsBonus(c: Character) {
   if (sh.skills.thieves_tools !== undefined) return sh.skills.thieves_tools;
   const st = statsOf(c);
   const prof = st.cls === 'rogue' || !!sh.profs?.tools.includes('thieves-tools');
-  const expert = [sh.choices?.expertise, sh.profs?.expertise].flat().includes('thieves_tools');
+  const expert = [sh.choices?.expertise, sh.choices?.['expertise-rogue'], sh.profs?.expertise].flat().includes('thieves_tools');
   return mod(sh.abilities.dex) + (prof ? st.prof * (expert ? 2 : 1) : 0);
 }
 
@@ -67,6 +154,8 @@ function notActedYet(s: GameState, t: Token) {
 
 /** Assassinate: advantage against creatures that haven't acted yet; hits on surprised creatures crit. */
 export function attack(x: AttackInfo) {
+  // Uncanny Dodge needs to see the attacker: hidden and invisible ones show themselves by attacking (core.ts)
+  unseenAttacker = has(x.att, 'invisible') || has(x.att, 'hidden');
   if (!hasFeature(x.att, 'assassinate')) return;
   if (notActedYet(x.ctx.state, x.ttok)) x.adv(1, 'assassinate');
   if (has(x.tgt, 'surprised')) x.critHit = true;
@@ -87,6 +176,7 @@ export function hit(x: HitInfo) {
 
 /** A new turn: everyone may Sneak Attack again (a fight's first turn too). */
 export function turnStart(ctx: Ctx) {
+  ambush = undefined;
   for (const c of Object.values(ctx.state.characters)) if (c.resources?._sneak) delete c.resources._sneak;
 }
 

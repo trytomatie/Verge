@@ -86,6 +86,19 @@ export interface RollInfo {
   adv(d: 1 | -1, why: string): void;
   bonus: string; // extra terms, e.g. '+1d4' or '+1'
   against?: string[]; // a save: the conditions a failure brings, when the caller knows them (spell saves: 'charmed', 'frightened')
+  min?: number; // checks: a lower natural d20 counts as this (Reliable Talent: 10); core.ts checkRoll applies it
+}
+
+/** Damage from an effect that allowed a saving throw (spells.ts saves), after the save: return the new
+ *  amount. `rolled` = the full damage, `half` = a success takes half. Evasion (rogue; a monk can reuse it). */
+export interface SaveDamageInfo {
+  ctx: Ctx;
+  c: Character;
+  ab: Ability;
+  saved: boolean;
+  half: boolean;
+  rolled: number;
+  amount: number;
 }
 
 /** Damage about to be taken (after the roll, before temp HP): return the new amount. */
@@ -142,6 +155,7 @@ export interface ClassModule {
   attacked?(x: AttackedInfo): void;
   roll?(x: RollInfo): void;
   damaged?(x: DamageInfo): number;
+  saveDamage?(x: SaveDamageInfo): number;
   turnStart?(ctx: Ctx, c: Character): void;
   turnEnd?(ctx: Ctx, c: Character): void;
   rest?(ctx: Ctx, c: Character, kind: Recovery): void; // after the engine's own rest handling
@@ -168,6 +182,7 @@ export const hooks = {
   attacked: (x: AttackedInfo) => all().forEach(m => m.attacked?.(x)),
   roll: (x: RollInfo) => all().forEach(m => m.roll?.(x)),
   damaged: (x: DamageInfo) => all().reduce((n, m) => (m.damaged ? m.damaged({ ...x, amount: n }) : n), x.amount),
+  saveDamage: (x: SaveDamageInfo) => all().reduce((n, m) => (m.saveDamage ? m.saveDamage({ ...x, amount: n }) : n), x.amount),
   turnStart: (ctx: Ctx, c: Character) => all().forEach(m => m.turnStart?.(ctx, c)),
   turnEnd: (ctx: Ctx, c: Character) => all().forEach(m => m.turnEnd?.(ctx, c)),
   rest: (ctx: Ctx, c: Character, kind: Recovery) => all().forEach(m => m.rest?.(ctx, c, kind)),

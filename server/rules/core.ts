@@ -306,7 +306,7 @@ export function rollMods(ctx: Ctx, c: Character, kind: 'save' | 'check' | 'init'
   let n = 0;
   const x: RollInfo = { ctx, c, kind, key, ability: (SKILLS[key] || key) as Ability, adv: d => void (n += d), bonus: '', ...(against?.length ? { against } : {}) };
   hooks.roll(x);
-  return { bonus: x.bonus, adv: Math.sign(n) };
+  return { bonus: x.bonus, adv: Math.sign(n), min: x.min };
 }
 
 /** Initiative everyone sees (over the token's head): a DEX check, class hooks get kind 'init' (Jack of All Trades). */
@@ -328,7 +328,9 @@ export function saveRoll(ctx: Ctx, c: Character, ab: Ability, against?: string[]
 /** An ability check everyone sees (skill or ability key), with class hooks (Jack of All Trades, Rage). */
 export function checkRoll(ctx: Ctx, c: Character, key: string, label: string): RollResult {
   const m = rollMods(ctx, c, 'check', key);
-  return rollEv(ctx, name(c), label, `1d20${signed(checkBonus(c.sheet, key))}${m.bonus}`, { adv: m.adv });
+  const r = rollEv(ctx, name(c), label, `1d20${signed(checkBonus(c.sheet, key))}${m.bonus}`, { adv: m.adv });
+  const nat = natOf(r);
+  return m.min && nat < m.min ? { ...r, total: r.total + m.min - nat } : r; // Reliable Talent
 }
 
 /* -------------------------------------------------------------------- areas */
