@@ -58,3 +58,10 @@
 @media (prefers-reduced-motion: reduce) {
   .dice-big *, .dice-big, .dice-chip { animation: none !important; }
 }
+
+/* the sum after the dice land: "+3 = 18" beside the dice */
+.dice-total { position: absolute; transform: translateY(-50%); white-space: nowrap; font-size: 34px; color: #ffd75e; background: rgba(12, 9, 18, .82); padding: 0 10px 2px; box-shadow: 0 0 0 2px #2a1f30, 0 0 0 4px #c9a35a;
+  text-shadow: 0 2px 0 #000, 0 0 10px rgba(255, 200, 80, .6); animation: dice-total-in .25s ease-out both; }
+.dice-total .dice-mod { margin-right: 8px; color: #e5e7eb; font-size: 26px; }
+.dice-big.small .dice-total { font-size: 24px; }
+@keyframes dice-total-in { from { opacity: 0; transform: translate(-8px, -50%) scale(.8); } }

@@ -87,6 +87,9 @@ function BigRoll({ r, queued, onDone }: { r: Item; queued: boolean; onDone: () =
   }, [phase]);
 
   const scale = dice.length <= 4 ? 2 : 1;
+  // the bonus: the total minus the dice that count (shown after the dice land, so "15" reads "+3 = 18")
+  const kept = dice.filter(d => !d.dropped);
+  const mod = r.total - kept.reduce((s, d) => s + d.value, 0);
   return (
     <div className={`dice-big ${phase} ${r.nat ? `nat${r.nat}` : ''} ${scale === 1 ? 'small' : ''}`}>
       <div className="dice-stage" style={{ width: CELL * dice.length * scale, height: HEIGHT * scale }}>
@@ -101,6 +104,11 @@ function BigRoll({ r, queued, onDone }: { r: Item; queued: boolean; onDone: () =
           <div className="dice-burst" style={{ left: (dice.findIndex(d => d.sides === 20 && !d.dropped) + 0.5) * CELL * scale, top: HEIGHT * 0.7 * scale }}>
             {Array.from({ length: 10 }, (_, i) => <i key={i} style={{ '--a': `${i * 36}deg` } as React.CSSProperties} />)}
           </div>
+        )}
+        {phase !== 'roll' && (mod !== 0 || kept.length > 1) && (
+          <b className="dice-total" style={{ left: CELL * dice.length * scale + 8, top: HEIGHT * 0.7 * scale }}>
+            {mod !== 0 && <span className="dice-mod">{mod > 0 ? `+${mod}` : mod}</span>}= {r.total}
+          </b>
         )}
       </div>
       <div className="win dice-result">
