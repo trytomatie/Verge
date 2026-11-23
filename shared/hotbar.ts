@@ -1,7 +1,7 @@
 // The action bar of a character, computed from the sheet and the game state. Pure: the client renders
 // it, the engine (server/rules) resolves `use` through the same entries, so both agree on what exists.
 import { english, msg } from './i18n/index.ts';
-import type { Hotbar, HotbarEntry } from './rules-api.ts';
+import type { Hotbar, HotbarEntry, Throwable } from './rules-api.ts';
 import type { Attack, Character, Economy, GameState, Id } from './types.ts';
 import { SPELLS, cantripScale, mod, scaleDice, spellKey, splitDmg, statsOf, title, weaponInfo, type SpellDef } from './spells.ts';
 
@@ -55,6 +55,59 @@ export function weaponsOf(c: Character): Attack[] {
   }
   return list;
 }
+
+// Inventory things worth throwing (5e): flasks and vials do their item damage; the rest are improvised
+// weapons (1d4 bludgeoning + DEX). Every improvised throw is DEX without proficiency, 20/60 ft.
+const IMPROVISED: { re: RegExp; dmg: string; mod?: boolean; icon: string; fx: string; undeadOnly?: boolean }[] = [
+  { re: /alchemist'?s? fire/i, dmg: '1d4 fire', icon: 'poison_vial', fx: 'fire' }, // shortcut: no 1d4 burning each turn after, add with ongoing damage
+  { re: /\bacid\b/i, dmg: '2d6 acid', icon: 'poison_vial', fx: 'flask' },
+  { re: /holy water/i, dmg: '2d6 radiant', icon: 'mana_potion', fx: 'flask', undeadOnly: true },
+  { re: /\boil\b/i, dmg: '1d4 bludgeoning', mod: true, icon: 'oil_flask', fx: 'flask' }, // shortcut: no "+5 fire if it burns within a minute", add with lasting conditions
+  { re: /\btorch/i, dmg: '1 fire', icon: 'torch', fx: 'fire' },
+  { re: /\b(bottle|jug|jar)\b/i, dmg: '1d4 bludgeoning', mod: true, icon: 'oil_flask', fx: 'flask' },
+  { re: /\b(rock|stone|brick)s?\b/i, dmg: '1d4 bludgeoning', mod: true, icon: 'gem', fx: 'rock' },
+];
+const UNDEAD = /undead|fiend|zombie|skeleton|ghoul|ghast|ghost|wight|wraith|vampire|lich|mummy|specter|spectre|devil|demon|\bimp\b/i;
+
+/** Does this holy-water target count as a fiend or undead (race, name or notes)? */
+export const isUndead = (c: Character) => UNDEAD.test(`${c.sheet.race || ''} ${c.sheet.name} ${c.sheet.notes || ''}`);
+
+/** What the character can throw: thrown-capable weapons, throwable inventory items, something nearby. */
+export function throwablesOf(c: Character): Throwable[] {
+  const dex = mod(c.sheet.abilities.dex);
+  const out: Throwable[] = [];
+  weaponsOf(c).forEach((w, i) => {
+    const wi = weaponInfo(w);
+    if (wi.thrown && wi.range && wi.reach) out.push({ id: `w:${i}`, name: w.name, rangeFt: wi.range[0], longFt: wi.range[1], hit: w.bonus, dmg: w.damage, fx: /spear|javelin|trident/i.test(w.name) ? 'spear' : 'dagger' });
+  });
+  const plus = dex ? signed(dex) : '';
+  c.sheet.inventory.forEach((item, i) => {
+    const k = IMPROVISED.find(x => x.re.test(item));
+    if (!k) return;
+    const [expr, type] = k.dmg.split(' ');
+    out.push({ id: `inv:${i}`, name: item, rangeFt: 20, longFt: 60, hit: dex, dmg: `${expr}${k.mod ? plus : ''} ${type}`, icon: k.icon, fx: k.fx, consumed: true, ...(k.undeadOnly ? { undeadOnly: true } : {}) });
+  });
+  out.push({ id: 'nearby', name: 'Something nearby', nameMsg: msg('hb.throw.nearby'), rangeFt: 20, longFt: 60, hit: dex, dmg: `1d4${plus} bludgeoning`, icon: 'generic_item', fx: 'rock' });
+  return out;
+}
+
+/** A throwable by id, else loosely by name ("spear", "oil"). */
+export function pickThrowable(c: Character, item: unknown): Throwable | undefined {
+  const list = throwablesOf(c), q = String(item ?? '').trim().toLowerCase();
+  if (!q) return;
+  return list.find(o => o.id === q) || list.find(o => o.name.toLowerCase() === q) || list.find(o => o.name.toLowerCase().includes(q));
+}
+
+/** Uses up one of an inventory line: "Flask of oil (3)" -> "(2)", "2 rocks" -> "1 rocks"; the last one goes. */
+export function useUpItem(inv: string[], i: number) {
+  const s = inv[i];
+  const m = /\((\d+)\)|^(\d+)\s|\s[x×](\d+)\b/i.exec(s);
+  const n = m ? Number(m[1] || m[2] || m[3]) : 1;
+  if (n > 1) inv[i] = s.replace(m![0], m![0].replace(String(n), String(n - 1)));
+  else inv.splice(i, 1);
+}
+
+const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
 export const featuresOf = (c: Character) => {
   const st = statsOf(c);
@@ -139,11 +192,11 @@ export function buildEntries(c: Character): HotbarEntry[] {
   const out: HotbarEntry[] = weaponsOf(c).map((w, i) => {
     const wi = weaponInfo(w);
     const { expr, type } = splitDmg(w.damage);
+    // a melee weapon stays melee (reach); throwing it is the Throw action
     return {
       id: `w:${i}`, name: w.name, kind: 'weapon', cost: 'action', target: 'token', hit: w.bonus,
-      rangeFt: wi.range ? wi.range[1] : wi.reach, damage: `${expr}${type ? ' ' + type : ''}`,
-      ...text(wi.range && !wi.reach ? msg('hb.ranged', { near: wi.range[0], far: wi.range[1] })
-        : wi.thrown && wi.range ? msg('hb.meleeThrown', { reach: wi.reach, near: wi.range[0], far: wi.range[1] }) : msg('hb.melee', { reach: wi.reach })),
+      rangeFt: wi.range && !wi.reach ? wi.range[1] : wi.reach, damage: `${expr}${type ? ' ' + type : ''}`,
+      ...text(wi.range && !wi.reach ? msg('hb.ranged', { near: wi.range[0], far: wi.range[1] }) : msg('hb.melee', { reach: wi.reach })),
     };
   });
   const spells = [...new Set(c.sheet.spells.map(spellKey))].filter(k => SPELLS[k]).sort((a, b) => SPELLS[a].lvl - SPELLS[b].lvl || a.localeCompare(b));
@@ -153,6 +206,8 @@ export function buildEntries(c: Character): HotbarEntry[] {
     out.push(e);
   }
   for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
+  const throws = throwablesOf(c);
+  out.push({ id: 'act:throw', name: 'Throw', nameMsg: msg('hb.throw'), kind: 'action', cost: 'action', target: 'token', rangeFt: Math.max(...throws.map(o => o.longFt)), options: throws, ...text(msg('hb.throw.text')) });
   for (const f of featuresOf(c)) {
     const e: HotbarEntry = { id: `feat:${f.id}`, name: f.name, nameMsg: msg(`hb.${f.id}`), kind: 'feature', cost: f.cost, target: f.target, ally: f.ally, ...text(f.text(st.level)) };
     if (f.target === 'token') e.rangeFt = 5;

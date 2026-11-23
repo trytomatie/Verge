@@ -454,7 +454,7 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
         if (err(c)) return c;
         const hb = await hotbarOf(c.id);
         if (!hb) return 'Hotbar not available (rules engine not built yet)';
-        const e = hb.entries.map(x => `${x.id}: ${x.name} [${x.cost}, ${x.target}${x.count ? ' x' + x.count : ''}${x.rangeFt ? ` ${x.rangeFt}ft` : ''}${x.hit !== undefined ? ` +${x.hit}` : ''}${x.save ? ` ${x.save.ability} DC${x.save.dc}` : ''}${x.damage ? ` ${x.damage}` : ''}${x.uses ? ` ${x.uses.left}/${x.uses.max}` : ''}]${x.disabled ? ` (no: ${x.disabled})` : ''}`);
+        const e = hb.entries.map(x => `${x.id}: ${x.name} [${x.cost}, ${x.target}${x.count ? ' x' + x.count : ''}${x.rangeFt ? ` ${x.rangeFt}ft` : ''}${x.hit !== undefined ? ` +${x.hit}` : ''}${x.save ? ` ${x.save.ability} DC${x.save.dc}` : ''}${x.damage ? ` ${x.damage}` : ''}${x.uses ? ` ${x.uses.left}/${x.uses.max}` : ''}]${x.disabled ? ` (no: ${x.disabled})` : ''}${x.options ? ` item: ${x.options.map(o => `${o.id}=${o.name} ${o.rangeFt}/${o.longFt}ft +${o.hit} ${o.dmg}`).join('; ')}` : ''}`);
         const sl = hb.slots.map(x => `L${x.level} ${x.left}/${x.max}`).join(' ');
         const eco = hb.economy ? `action ${hb.economy.action ? 'yes' : 'no'}, bonus ${hb.economy.bonus ? 'yes' : 'no'}, moved ${hb.economy.moved}ft, creative ${hb.economy.creative}` : '';
         return [`${c.sheet.name}${hb.myTurn ? ' (their turn)' : ''}${hb.down ? ` DOWN saves ${hb.down.ok}/${hb.down.fail}` : ''}`, eco, sl && `Slots: ${sl}`, ...e].filter(Boolean).join('\n');
@@ -462,14 +462,14 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
     },
     {
       name: 'use_action',
-      description: 'Play a PC you control (unclaimed) or an NPC through its hotbar, like a player: slots, uses and economy count, the engine rolls and applies the result. action = hotbar entry id or name; targets = tokens; at = [x,y] for areas. Move first with move_token. Returns what happened.',
-      shape: { char: charArg, action: z.string(), targets: z.array(tokArg).optional(), at: z.tuple([z.number().int(), z.number().int()]).optional() },
+      description: 'Play a PC you control (unclaimed) or an NPC through its hotbar, like a player: slots, uses and economy count, the engine rolls and applies the result. action = hotbar entry id or name; targets = tokens; at = [x,y] for areas; item = what to throw for Throw (an option id or name from hotbar: "spear", "oil", "nearby"). Move first with move_token. Returns what happened.',
+      shape: { char: charArg, action: z.string(), targets: z.array(tokArg).optional(), at: z.tuple([z.number().int(), z.number().int()]).optional(), item: z.string().optional() },
       fn: async a => {
         const c = findChar(a.char);
         if (err(c)) return c;
         const s = st();
         if (c.player && s.players[c.player]) return `${c.sheet.name} is played by ${s.players[c.player].name}: never act for them`;
-        let action = a.action;
+        let action = a.action, item = a.item;
         const hb = await hotbarOf(c.id);
         if (hb) {
           const e = pick(hb.entries, a.action, x => x.id, x => x.name, 'hotbar entry');
@@ -478,7 +478,7 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
         }
         const targets = tokenIds(a.targets);
         if (err(targets)) return targets;
-        return run('use', { char: c.id, action, targets, at: a.at });
+        return run('use', { char: c.id, action, targets, at: a.at, item });
       },
     },
     {
@@ -501,6 +501,11 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
     {
       name: 'rule',
       description: 'Rule on a queued gambit (a creative action) (queue id from look_at_table/events). allow:false refuses (say why in text). check = {skill or ability, dc} the engine rolls; damage = dice on success. Decide fast; lock the DC before any roll.',
+          if (e.options && item) {
+            const o = pick(e.options, item, x => x.id, x => x.name, 'thing to throw');
+            if (err(o)) return o;
+            item = o.id;
+          }
       shape: {
         queue: z.string(),
         allow: z.boolean(),

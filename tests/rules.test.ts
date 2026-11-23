@@ -78,6 +78,40 @@ test('weapon attacks: hit, economy refusal, DM override, miss, crit doubles dice
   assert.equal((table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] }).data as { hit: boolean }).hit, false);
 });
 
+test('Throw: thrown weapons are melee on the bar; Throw lists weapon, inventory and nearby; long range; used up', () => {
+  const { table, q, events, place, ch } = setup(s => {
+    s.characters.wen.sheet.attacks.push({ name: 'Spear', bonus: 4, damage: '1d6+2 piercing' });
+    s.characters.wen.sheet.inventory = ['Rope', 'Flask of oil (2)', 'Holy water'];
+  });
+  const hb = hotbarOf(table.state, 'wen');
+  const spear = hb.entries.find(e => e.name === 'Spear')!;
+  assert.deepEqual([spear.rangeFt, spear.text], [5, 'Melee, reach 5 ft']);
+  const th = hb.entries.find(e => e.id === 'act:throw')!;
+  assert.deepEqual(th.options!.map(o => [o.id, o.name, o.rangeFt, o.longFt, o.hit, o.dmg]), [
+    ['w:1', 'Spear', 20, 60, 4, '1d6+2 piercing'], ['inv:1', 'Flask of oil (2)', 20, 60, 2, '1d4+2 bludgeoning'],
+    ['inv:2', 'Holy water', 20, 60, 2, '2d6 radiant'], ['nearby', 'Something nearby', 20, 60, 2, '1d4+2 bludgeoning'],
+  ]);
+  const k = place('kob', 4, 1); // 15 ft
+  q.push(10, 4); // 10+4 = 14 vs AC 12, 4+2
+  assert.deepEqual(table.act(P1, { type: 'use', char: 'wen', action: 'act:throw', item: 'spear', targets: [k.token] }).data, { target: 'Kobold', item: 'Spear', hit: true, crit: false, damage: 6 });
+  assert.ok(events.some(e => e.type === 'fx' && e.fx === 'spear'));
+  assert.ok(!/disadvantage/.test(table.state.log.find(e => e.kind === 'roll' && /Spear/.test(e.text))!.text));
+  const far = place('kob', 9, 1); // 40 ft: long range
+  q.push(15, 3); // disadvantage keeps the 3: 7 misses
+  assert.equal((table.act(P1, { type: 'use', char: 'wen', action: 'act:throw', item: 'w:1', targets: [far.token] }).data as { hit: boolean }).hit, false);
+  assert.match(table.state.log.filter(e => e.kind === 'roll').at(-1)!.text, /disadvantage: long range/);
+  assert.equal(ch('wen').sheet.attacks.length, 2); // the spear isn't tracked as gone
+  table.act(P1, { type: 'use', char: 'wen', action: 'act:throw', item: 'oil', targets: [k.token] });
+  assert.deepEqual(ch('wen').sheet.inventory, ['Rope', 'Flask of oil (1)', 'Holy water']);
+  table.act(P1, { type: 'use', char: 'wen', action: 'act:throw', item: 'inv:1', targets: [k.token] });
+  assert.deepEqual(ch('wen').sheet.inventory, ['Rope', 'Holy water']);
+  const hp = ch(k.char).sheet.hp.cur;
+  q.push(19); // holy water hits a kobold but only burns fiends and undead
+  assert.equal((table.act(P1, { type: 'use', char: 'wen', action: 'act:throw', item: 'holy', targets: [k.token] }).data as { damage: number }).damage, 0);
+  assert.equal(ch(k.char).sheet.hp.cur, hp);
+  assert.equal(table.act(P1, { type: 'use', char: 'wen', action: 'act:throw', item: 'anvil', targets: [k.token] }).error, 'Nothing to throw called "anvil"');
+});
+
 test('refused actions: out of reach, not your turn, nothing emitted or changed', () => {
   const { table, events, place, fight } = setup();
   const k = place('kob', 9, 7); // 40 ft: too far even after walking Wen's 25 ft

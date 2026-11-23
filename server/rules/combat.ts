@@ -1,8 +1,8 @@
 // Fight flow (initiative, turns, economy), the action bar (`use`), death saves, rests, creative actions
 // and the DM's rulings. Automatic judging: the engine rolls, applies and logs at once (see core.settle).
-import type { HotbarEntry } from '../../shared/rules-api.ts';
+import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
-import { buildEntries, FEATURES, slotFor, turnBlock, turnInfo, used, usesLeft, weaponsOf } from '../../shared/hotbar.ts';
+import { buildEntries, FEATURES, isUndead, pickThrowable, slotFor, turnBlock, turnInfo, used, usesLeft, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
 import { SPELLS, cantripScale, checkBonus, skillKey, skillLabel, splitDmg, statsOf, title, weaponInfo, scaleDice } from '../../shared/spells.ts';
 import { msg, nest } from '../../shared/i18n/index.ts';
 import { charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
@@ -133,6 +133,23 @@ export function weaponAttack(ctx: Ctx, c: Character, me: Token, w: Attack, t: To
   const hit = attackRoll(ctx, c, me, tc, t, { name: w.name, bonus: w.bonus, dmg: expr, type, melee, finesse: wi.finesse, longRange });
   settle(ctx, `${name(c)}: ${w.name} -> ${name(tc)}`, [hit]);
   return { data: { target: name(tc), hit: !hit.miss, crit: !!hit.crit, damage: hit.damage } };
+}
+
+/** Throw: a ranged attack with a thrown weapon, an inventory item (used up) or something nearby. */
+function throwIt(ctx: Ctx, c: Character, me: Token, o: Throwable, targets: Token[]): Result {
+  const r = liveTarget(ctx, targets);
+  if (isRefusal(r)) return r;
+  if (r.t.id === me.id) return refuse('err.attackSelf');
+  const dist = gap(ctx.state, me, r.t);
+  if (dist > o.longFt) return refuse('err.outOfRange', { name: name(r.c), d: dist, what: o.name, near: o.rangeFt, far: o.longFt });
+  const { expr, type } = splitDmg(o.dmg);
+  const harmless = o.undeadOnly && !isUndead(r.c); // holy water only burns fiends and undead
+  const hit = attackRoll(ctx, c, me, r.c, r.t, { name: o.name, bonus: o.hit, dmg: harmless ? '0' : expr, type, melee: false, longRange: dist > o.rangeFt });
+  ctx.emit({ type: 'fx', fx: o.fx, from: me.id, to: r.t.id });
+  if (o.consumed) useUpItem(c.sheet.inventory, Number(o.id.slice(4)));
+  // shortcut: a thrown weapon stays in hand (no pick-up tracking), track it when inventory has quantities
+  settle(ctx, `${name(c)}: ${o.name} -> ${name(r.c)}`, [hit]);
+  return { data: { target: name(r.c), item: o.name, hit: !hit.miss, crit: !!hit.crit, damage: hit.damage } };
 }
 
 function aimPoint(me: Token, a: { at?: [number, number]; dir?: string }): [number, number] | undefined {
@@ -512,7 +529,7 @@ export const combatHandlers: Record<string, Handler> = {
     ctx.log('sys', msg('log.tactics', { text: ctx.state.combat.tactics }), { secret: true });
   },
 
-  use(ctx, a: { char: Id; action: string; targets?: Id[]; at?: [number, number]; dir?: string }) {
+  use(ctx, a: { char: Id; action: string; targets?: Id[]; at?: [number, number]; dir?: string; item?: string }) {
     const s = ctx.state;
     const c = s.characters[a.char];
     if (!c) return refuse('err.noChar');
@@ -534,9 +551,12 @@ export const combatHandlers: Record<string, Handler> = {
     const targets = (a.targets || []).map(id => tokenOf(s, id));
     if (targets.some(t => !t)) return refuse('err.noToken');
     const tl = targets as Token[];
+    const thrown = a.action === 'act:throw' ? pickThrowable(c, a.item) : undefined;
+    if (a.action === 'act:throw' && !thrown) return refuse('err.noThrowable', { item: String(a.item ?? '') });
+    const rangeFt = thrown ? thrown.longFt : entry.rangeFt;
     // out of range: walk into range first (one target; area spells aim at a square instead)
-    if (entry.target === 'token' && tl.length === 1 && entry.rangeFt && tl[0].id !== me.id) {
-      const moved = approach(ctx, c, me, tl[0], entry.rangeFt);
+    if (entry.target === 'token' && tl.length === 1 && rangeFt && tl[0].id !== me.id) {
+      const moved = approach(ctx, c, me, tl[0], rangeFt);
       if (isRefusal(moved)) return moved;
     }
     const [kind, id] = [a.action.slice(0, a.action.indexOf(':')), a.action.slice(a.action.indexOf(':') + 1)];
@@ -551,7 +571,8 @@ export const combatHandlers: Record<string, Handler> = {
         (c.resources ??= {})[`slot${slot}`] = used(c, `slot${slot}`) + 1;
       }
       r = castSpell(ctx, c, me, id, tl, a);
-    } else if (kind === 'act') r = common(ctx, c, me, id, tl);
+    } else if (thrown) r = throwIt(ctx, c, me, thrown, tl);
+    else if (kind === 'act') r = common(ctx, c, me, id, tl);
     else r = feature(ctx, c, me, id, tl);
     if (isRefusal(r)) return r;
     spend(ctx, c, entry.cost);

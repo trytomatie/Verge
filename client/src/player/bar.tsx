@@ -8,7 +8,7 @@ import { diceRange, splitDamage } from './dice.ts';
 import uiElements from '../../../assets/ui/elements.json';
 import { hotbarOf } from '../../../shared/hotbar.ts';
 import { t, tm } from '../../../shared/i18n/index.ts';
-import type { HotbarEntry } from '../../../shared/rules-api.ts';
+import type { HotbarEntry, Throwable } from '../../../shared/rules-api.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
 import type { Aim, AimResult } from '../map/api.ts';
 import { iconFor } from '../icons.ts';
@@ -16,23 +16,28 @@ import { charOfToken, HpBar, Portrait, send, tokenOfChar } from '../ui.tsx';
 
 /** A hotbar entry's name in the viewer's language (spell and weapon names stay as they are). */
 export const nameOf = (e: HotbarEntry) => (e.nameMsg ? tm(e.nameMsg) : e.name);
+const throwName = (o: Throwable) => (o.nameMsg ? tm(o.nameMsg) : o.name);
+/** A throwable's icon: a weapon by its name, an item by its borrowed icon id. */
+const throwIcon = (o: Throwable) => (o.icon ? { src: `/assets/icons/${o.icon}.png`, big: false } : iconFor({ name: o.name, kind: 'weapon' } as HotbarEntry));
 
 /** Targeting for a character's bar: `start` aims (or sends right away when the entry needs no target),
  *  `onAim` sends the `use` with what was picked on the map; `after` sees the server's answer. */
 export function useAim(state: GameState, charId: Id | undefined, after?: (e: HotbarEntry, res: Awaited<ReturnType<typeof send>>) => void) {
-  const [aim, setAim] = useState<(Aim & { entry: HotbarEntry }) | null>(null);
-  const start = (e: HotbarEntry) => {
+  const [aim, setAim] = useState<(Aim & { entry: HotbarEntry; item?: string }) | null>(null);
+  /** `o`: the picked thing to throw (Throw): its range, hit and damage go into the aim, its id into `item`. */
+  const start = (e: HotbarEntry, o?: Throwable) => {
     const tok = charId && tokenOfChar(state, charId);
     if (!charId || !tok) return;
-    if (e.target === 'token') setAim({ kind: 'token', from: tok.id, count: e.count || 1, rangeFt: e.rangeFt, label: nameOf(e), entry: e });
+    if (o) e = { ...e, rangeFt: o.longFt, hit: o.hit, damage: o.dmg };
+    if (e.target === 'token') setAim({ kind: 'token', from: tok.id, count: e.count || 1, rangeFt: e.rangeFt, label: o ? throwName(o) : nameOf(e), entry: e, ...(o ? { item: o.id } : {}) });
     else if (e.target === 'area' && e.area) setAim({ kind: 'area', from: tok.id, shape: e.area.shape, sizeFt: e.area.sizeFt, rangeFt: e.rangeFt || 0, label: nameOf(e), entry: e });
     else send({ type: 'use', char: charId, action: e.id });
   };
   const onAim = (r: AimResult) => {
-    const e = aim?.entry;
+    const e = aim?.entry, item = aim?.item;
     setAim(null);
     if (!r || !e || !charId) return;
-    void send({ type: 'use', char: charId, action: e.id, ...r }).then(res => after?.(e, res));
+    void send({ type: 'use', char: charId, action: e.id, ...r, ...(item ? { item } : {}) }).then(res => after?.(e, res));
   };
   const hint = aim ? (id: Id) => hitHint(state, aim.entry, id) : undefined;
   return { aim, setAim, start, onAim, hint };
@@ -61,13 +66,15 @@ const dragOf = (ev: DragEvent): Drag | undefined => {
 };
 
 /** `onInventory` shows the Inventory button (the player's drawer); `onClose` a Close button (the DM's bar). */
-export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInventory, onClose, compact }: { state: GameState; mine: Character; compact?: boolean; aim?: string; onPick: (e: HotbarEntry) => void; onCancel: () => void; onSheet: () => void; onInventory?: () => void; onClose?: () => void }) {
+export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInventory, onClose, compact }: { state: GameState; mine: Character; compact?: boolean; aim?: string; onPick: (e: HotbarEntry, o?: Throwable) => void; onCancel: () => void; onSheet: () => void; onInventory?: () => void; onClose?: () => void }) {
   const hb = useMemo(() => hotbarOf(state, mine.id), [state, mine.id]);
   const eco = hb.economy;
   const s = mine.sheet;
   const [creative, setCreative] = useState('');
   const [askCreative, setAskCreative] = useState(false);
   const [tip, setTip] = useState<HotbarEntry | null>(null);
+  const [throwing, setThrowing] = useState<HotbarEntry | null>(null); // Throw's "what?" menu
+  const pick = (e: HotbarEntry) => (e.options ? setThrowing(x => (x ? null : e)) : onPick(e));
   const [tab, setTabState] = useState<Tab>(() => loadTab(mine.id));
   const setTab = (x: Tab) => (setTabState(x), saveTab(mine.id, x));
   const [saved, setSaved] = useState<Bar | undefined>(() => loadBar(mine.id));
@@ -178,7 +185,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
                     if (ev.pointerType === 'touch' && tip?.id !== e.id) return setTip(e);
                     setTip(null);
                     if (e.disabled) return;
-                    aim === e.id ? onCancel() : onPick(e);
+                    aim === e.id ? onCancel() : pick(e);
                   }}>
                   {(ic => <img src={ic.src} className={ic.big ? 'big' : ''} alt="" draggable={false} />)(iconFor(e))}
                   {k}
@@ -208,7 +215,21 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
           <div className="row"><button className="btn gold grow">{t('pl.askDm')}</button><button type="button" className="btn" onClick={() => setAskCreative(false)}>{t('pl.cancel')}</button></div>
         </form>
       )}
-      <HotkeyBar row={slots.slice(0, cols)} onPick={onPick} />
+      {throwing && (
+        <div className="win col throwmenu" role="menu" aria-label={t('hb.throw.pick')}>
+          <span className="ttl">{t('hb.throw.pick')}</span>
+          {(hb.entries.find(x => x.id === throwing.id)?.options || []).map(o => (
+            <button key={o.id} role="menuitem" className="row throwopt" onClick={() => (setThrowing(null), onPick(throwing, o))}>
+              {(ic => <img src={ic.src} className={ic.big ? 'big' : ''} alt="" draggable={false} />)(throwIcon(o))}
+              <span className="grow">{throwName(o)}</span>
+              <span className="dim">{t('hb.throw.range', { near: o.rangeFt, far: o.longFt })}</span>
+              <span>{(d => `${d.expr} ${d.type ? typeName(d.type) : ''}`)(splitDamage(o.dmg))}</span>
+            </button>
+          ))}
+          <button className="btn" onClick={() => setThrowing(null)}>{t('pl.cancel')}</button>
+        </div>
+      )}
+      <HotkeyBar row={slots.slice(0, cols)} onPick={pick} />
     </div>
   );
 }

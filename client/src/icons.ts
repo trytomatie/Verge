@@ -9,7 +9,7 @@ const OURS: [string, string][] = [
   ['longsword', 'longsword'], ['greatsword', 'longsword'], ['rapier', 'shortsword'], ['scimitar', 'shortsword'], ['shortsword', 'shortsword'], ['short sword', 'shortsword'],
   ['sword', 'longsword'], ['dagger', 'dagger'], ['knife', 'dagger'], ['greataxe', 'greataxe'], ['battleaxe', 'greataxe'], ['handaxe', 'handaxe'], ['axe', 'handaxe'],
   ['mace', 'mace'], ['club', 'mace'], ['hammer', 'mace'], ['staff', 'quarterstaff'], ['spear', 'spear'], ['javelin', 'spear'], ['trident', 'spear'],
-  ['crossbow', 'crossbow'], ['bow', 'shortbow'], ['sling', 'sling'], ['unarmed', 'fist'], ['fist', 'fist'],
+  ['crossbow', 'crossbow'], ['bow', 'shortbow'], ['sling', 'sling'], ['unarmed', 'fist'], ['fist', 'fist'], ['throw', 'dagger'], // shortcut: Throw borrows the dagger until it has its own icon
   ['dash', 'dash'], ['dodge', 'dodge'], ['disengage', 'disengage'], ['hide', 'hide'], ['help', 'help'], ['shove', 'shove'], ['grapple', 'grapple'],
   ['rage', 'rage'], ['second wind', 'second_wind'], ['sneak attack', 'sneak_attack'], ['action surge', 'action_surge'], ['death save', 'death_save'],
   ['fire bolt', 'fire_bolt'], ['magic missile', 'magic_missile'], ['burning hands', 'burning_hands'], ['cure wounds', 'cure_wounds'], ['healing word', 'healing_word'],

@@ -36,6 +36,11 @@ Open the link, type your name and the table password, pick your character.
   click cancels. The gems on the tabs light up while action, bonus action and reaction are free. The engine
   rolls and applies everything.
 - **Talk** (free action): pick someone and say something to them; the AI DM answers in their voice.
+- **Throw** (action): opens a small menu of what you can throw: thrown weapons (spear, dagger, handaxe,
+  javelin: on the bar they are melee only), throwable things in your inventory (flask of oil, alchemist's
+  fire, acid, holy water, torch, bottle, rock) and "something nearby" (1d4). Pick one, then the target;
+  beyond normal range you roll with disadvantage. Flasks and other items are used up; a thrown weapon stays
+  on your sheet (no picking it up yet). Holy water only hurts fiends and undead.
 - **Gambit** (gold button): anything not on the bar ("throw flour in the kobold's eyes"). The DM rules
   on it; you have 2 per fight unless the DM changes that.
 - **End turn** when you're done. At 0 HP the bar turns into death saves.

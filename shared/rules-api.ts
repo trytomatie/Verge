@@ -6,7 +6,8 @@
 //   setInitiative{ order: {token, init}[] }    DM edits the order
 //   nextTurn     {}                             end the current turn (players: only their own); skips the dead
 //   endCombat    {}
-//   use          { char, action, targets?, at?, dir? }  run a hotbar entry (HotbarEntry.id); targets = token ids
+//   use          { char, action, targets?, at?, dir?, item? }  run a hotbar entry (HotbarEntry.id); targets = token ids;
+//                                               item = a Throwable id (or name) for 'act:throw'
 //   creative     { char, text }                 a creative action: spends a charge, queues a ruling for the DM
 //   rule         { queue, allow, check?: {skill|ability, dc}, damage?, text? }  DM/AI rules on a queued creative action
 //   deathSave    { char }
@@ -40,6 +41,22 @@ export interface HotbarEntry {
   uses?: { left: number; max: number }; // feature uses (Rage 2/2)
   disabled?: string; // why it can't be used right now (no slot left, action spent, not your turn)
   text?: string; // one-line description for the tooltip
+  options?: Throwable[]; // Throw: what can be thrown (send the id as `item`)
+}
+
+/** One thing to throw: a thrown-capable weapon (id "w:<i>"), an inventory item ("inv:<i>") or "nearby". */
+export interface Throwable {
+  id: string;
+  name: string; // campaign content (weapon or inventory text); nameMsg for "something nearby"
+  nameMsg?: string;
+  rangeFt: number; // normal range
+  longFt: number; // long range (disadvantage beyond rangeFt)
+  hit: number;
+  dmg: string; // "1d6+2 piercing"
+  icon?: string; // a name client/src/icons.ts knows (dagger, spear, flask, rock, torch)
+  fx: string; // the projectile ('fx' event name)
+  undeadOnly?: boolean; // holy water: harms only fiends and undead
+  consumed?: boolean; // removed from the inventory when thrown
 }
 
 export interface Hotbar {

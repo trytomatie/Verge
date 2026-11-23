@@ -27,7 +27,10 @@ other PCs and runs the table).
 - **Rules** (`server/rules/`, contract in `shared/rules-api.ts`): automatic judging (attack vs AC, saves,
   damage applied), spells and slots, action economy, initiative, death saves, rests, creative charges +
   `rule`, `monsterTurn` from tactics keywords, dialogue. `shared/hotbar.ts` `hotbarOf()` builds the action
-  bar on both sides; `shared/spells.ts` holds spell/weapon/class data.
+  bar on both sides; `shared/spells.ts` holds spell/weapon/class data. Melee weapons on the bar are melee
+  only; `act:throw` carries `options` (`throwablesOf`: thrown weapons, inventory flasks/torch/rock, "nearby")
+  and `use` takes `item` (id or loose name; consumables are used up, thrown weapons aren't tracked); the
+  bar opens a "Throw what?" menu, `useAim` passes `item` through.
 - **AI** (`server/mcp.ts`): stateless streamable-HTTP MCP at `/mcp` (Bearer token, or `/mcp/<token>` for
   app connectors). Tools act as `{role:'ai'}`, gated by `settings.aiRole`; names are matched loosely
   (`pick`: id, name, prefix or a word inside; case/punctuation ignored). `wait_for_events` long-polls the

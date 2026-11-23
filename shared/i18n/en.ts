@@ -424,7 +424,11 @@ export const en: Record<string, string> = {
   'hb.heal.text': 'Heal {dice}',
   'hb.ranged': 'Ranged {near}/{far} ft',
   'hb.melee': 'Melee, reach {reach} ft',
-  'hb.meleeThrown': 'Melee, reach {reach} ft, thrown {near}/{far} ft',
+  'hb.throw': 'Throw',
+  'hb.throw.text': 'Throw a weapon, a flask or whatever is at hand at a creature. Beyond normal range: disadvantage.',
+  'hb.throw.nearby': 'Something nearby',
+  'hb.throw.pick': 'Throw what?',
+  'hb.throw.range': '{near}/{far} ft',
 
   /* ------------------------------------------------------------ rules words */
   'ab.str': 'STR',
@@ -666,6 +670,7 @@ export const en: Record<string, string> = {
   'err.saySomething': 'Say something',
   'err.wrongPassword': 'Wrong password',
   'err.tooManyTries': 'Too many tries, wait a few minutes',
+  'err.noThrowable': 'Nothing to throw called "{item}"',
   'err.notConnected': 'Not connected',
   'err.disconnected': 'Disconnected',
   'err.refused': 'Refused',
