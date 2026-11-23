@@ -68,6 +68,8 @@ export class MapStage {
   private dead = false;
   private queue: { at: number; e: GameEvent }[] = []; // events waiting for a walk to finish (see event())
   private heldTill = new Map<Id, number>();
+  private shown = new Map<Id, Character | undefined>(); // the character state each token last showed (see update)
+  private holding = (id: Id, now: number) => (this.heldTill.get(id) ?? 0) > now || this.queue.some(q => eventTokens(q.e).includes(id));
   private incoming = new Map<Id, number>(); // token -> when a spell on its way hits it
   private lastCast: { from?: Id; t: number; n: number } | null = null;
   private ro: ResizeObserver | null = null;
@@ -189,14 +191,18 @@ export class MapStage {
     const seen = new Set<Id>();
     for (const t of Object.values(sc.tokens)) {
       seen.add(t.id);
-      const c = this.charOf(t);
+      // a token with events still queued (walk up, then the hit) keeps showing what it showed (HP bar,
+      // down pose, conditions) until they have played: no dropping dead before the blow lands
+      const held = this.holding(t.id, now) && this.shown.has(t.id);
+      const c = held ? this.shown.get(t.id) : this.charOf(t);
+      if (!held) this.shown.set(t.id, c);
       const d = { t, c, selected: this.p.selected === t.id, showHp: showHp || (!!c && c.sheet.hp.cur < c.sheet.hp.max), animMs: this.state.settings.animMs };
       let v = this.tokens.get(t.id);
       const first = !v;
       if (!v) this.tokens.set(t.id, (v = new TokenView(this.tokenLayer, d)));
       v.update(d, g, this.kit, now, first || force);
     }
-    for (const [id, v] of this.tokens) if (!seen.has(id)) v.destroy(), this.tokens.delete(id);
+    for (const [id, v] of this.tokens) if (!seen.has(id) && !this.holding(id, now)) v.destroy(), this.tokens.delete(id), this.shown.delete(id);
     // aim changed: start over
     if (this.p.aim !== this.aimRef) {
       this.aimRef = this.p.aim;
@@ -864,6 +870,10 @@ export class MapStage {
       const due = this.queue.filter(q => q.at <= now);
       if (due.length) (this.queue = this.queue.filter(q => q.at > now)), due.forEach(q => this.play(q.e));
     }
+    // holds that ran out: show the latest state now (after the queued hit has played)
+    let freed = false;
+    for (const [id, at] of this.heldTill) if (at <= now && !this.queue.some(q => eventTokens(q.e).includes(id))) this.heldTill.delete(id), (freed = true);
+    if (freed) this.update();
     this.wasdStep(now);
     // condition icons: 40 px art at half size in device px when that is whole (2x screens), else 20 css px
     const icon = (res >= 2 ? Math.round(res / 2) / res : 0.5) / this.zoom;

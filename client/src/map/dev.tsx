@@ -148,15 +148,17 @@ function Harness() {
       emit({ type: 'fx', fx, from: 'ta', at: [8, 6] });
     }]),
     // the engine's "walk into range, then attack" arrives in one go: the swing and the number must wait
-    ['walk+attack', () => setState(s => {
+    // and the state that follows already has the thug dead: the map holds that until the blow lands
+    ['walk+kill', () => setState(s => {
       const n = structuredClone(s);
       const t = n.scenes.s1.tokens.tb, to = n.scenes.s1.tokens.t1;
       const x = to.x - 1, y = to.y, from: [number, number] = [t.x, t.y];
-      setTimeout(() => {
-        emit({ type: 'walk', token: 'tb', path: [from, [x, y]] });
-        emit({ type: 'anim', token: 'tb', anim: 'attack', target: 't1' });
-        emit({ type: 'damage', token: 't1', amount: 8 });
-      });
+      n.characters.th1.sheet.hp.cur = 0;
+      n.characters.th1.conditions = ['dead'];
+      // as the server does: the events go out before the new state is drawn
+      emit({ type: 'walk', token: 'tb', path: [from, [x, y]] });
+      emit({ type: 'anim', token: 'tb', anim: 'attack', target: 't1' });
+      emit({ type: 'damage', token: 't1', amount: 8 });
       Object.assign(t, { x, y, facing: 'right' });
       return n;
     })],
