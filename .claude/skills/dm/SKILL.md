@@ -142,6 +142,29 @@ the `talk` result add a short `Memory of <name>` block (once per conversation, a
 play them by it. `look_at_table` lists who has a memory. The human DM sees each change in the log and
 can edit it on the character card. Plot and quest flags still go in `note`.
 
+## Maps: walls and doors
+
+Every scene you make or open needs collision, or tokens walk through walls and see through them. You
+can see the map: `view_map` returns the picture with cell numbers in the margins (x on top, y on the
+left, each number over its cell) and the collision tinted on top (red walls, teal low furniture,
+orange closed doors, green open doors, purple frame = locked, white boxes = tokens).
+
+1. `view_map scene=<id>`: does the grid fit the picture (lines on the floor tiles)? If not, ask the DM
+   to fix it in Scenes > Edit grid.
+2. `suggest_walls scene=<id>`: the editor's guess from dark and busy squares. It replaces the walls.
+3. `view_map` again. Big map: zoom in with `region="x1,y1-x2,y2"`, a part at a time.
+4. Fix it with few calls: `set_walls remove=[...]` for wrong cells (floor, rugs, doorways), `set_walls
+   add=["2,1-20,1-20,14"]` for walls as lines and polylines, `{x,y,w,h,outline:true}` for a room's
+   walls, `low=true` for tables, counters, crates (they block movement but not sight).
+5. Doors: every gap in a wall where the picture shows a door, `set_doors add=["10,4"]` (on a fine scene
+   span the doorway: `"20,10-24,10"`); `locked=true` for locked ones, `open=true` for open ones. A door
+   over wall cells replaces them. An open archway is just a gap, no door.
+6. `view_map` to verify: walls closed all round, no walls on the floor, doors where the picture has them.
+
+Fine scenes (1 ft cells): a 5 ft wall is 5 cells thick only if the picture shows it so; a 1-cell line
+blocks too. During play, players open and close doors next to them themselves; you can with `set_doors
+door=<id or "x,y"> open=true|false`, and lock or unlock with `locked`.
+
 ## Style and speed
 
 - Short. The visuals carry it: sprites, numbers, bubbles. `narrate` only for big moments (scene
@@ -225,7 +248,7 @@ becomes a `job_create` with a short brief, and you keep playing.
 
 You build, never play. Loop: `wait_for_events` (returns at once while jobs wait) -> `job_take
 worker=<your name>` (one job at a time) -> build it with care (`create_npc` with a full statblock;
-`create_scene` from a map picture, then `set_walls` and `set_entry`; `shop`; `add_quest`; `handout`;
+`create_scene` from a map picture, then walls and doors (see Maps: walls and doors) and `set_entry`; `shop`; `add_quest`; `handout`;
 `reward_draft`) -> check it (`look_at_table`, the list tools) -> `job_done id= text="<one line>"
 refs=[{type, id}]` so the DM can open it, or `job_fail` with the reason. A job from a DM request: answer
 the request too (`create_npc request=`, `create_scene request=`). Unclear brief: `ask_dm`, then go on with

@@ -41,7 +41,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
   live: new Set([
     ...COMMON, 'reply_dm', 'job_create',
     'say', 'narrate', 'talk', 'talk_end', 'emote', 'sfx', 'music', 'ambience', 'roll_dice',
-    'move_token', 'place_token', 'remove_token', 'reveal', 'scene', 'set_fog', 'set_light',
+    'move_token', 'place_token', 'remove_token', 'reveal', 'scene', 'set_fog', 'set_light', 'set_doors', 'view_map',
     'start_combat', 'set_tactics', 'monster_turn', 'next_turn', 'end_combat', 'hotbar', 'use_action',
     'set_hp', 'death_save', 'rest', 'rule', 'reward', 'encounter', 'list_npcs', 'list_scenes', 'note', 'read_log', 'act',
     'remember', 'feel', 'recall', 'forget', // what characters remember (server/memory.ts)
@@ -49,7 +49,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
   worker: new Set([
     ...COMMON, 'job_take', 'job_done', 'job_fail', 'job_list',
     // creation: creatures, scenes and maps, shops, quests, handouts, items
-    'create_npc', 'ai_request_done', 'list_npcs', 'create_pc', 'create_scene', 'set_walls', 'set_entry', 'list_scenes',
+    'create_npc', 'ai_request_done', 'list_npcs', 'create_pc', 'create_scene', 'set_walls', 'set_doors', 'suggest_walls', 'view_map', 'set_entry', 'list_scenes',
     'shop', 'list_shops', 'list_items', 'reward_draft', 'handout', 'add_quest', 'update_quest', 'complete_objective',
     'journal_entry', 'read_log', 'note', 'encounter',
   ]),
@@ -66,7 +66,7 @@ export function roleRefusal(s: GameState, role: SessionRole, tool: string): stri
 /* ------------------------------------------------------------------- the board lock */
 
 // Tools that change the map. While the board is locked only the live DM may call them.
-export const MAP_TOOLS = new Set(['move_token', 'place_token', 'remove_token', 'reveal', 'scene', 'set_walls', 'set_fog', 'set_light', 'set_entry', 'start_combat', 'loot_pile', 'act']);
+export const MAP_TOOLS = new Set(['move_token', 'place_token', 'remove_token', 'reveal', 'scene', 'set_walls', 'set_doors', 'suggest_walls', 'set_fog', 'set_light', 'set_entry', 'start_combat', 'loot_pile', 'act']);
 // Live tools that run a creature's turn: the board is locked while one is in flight.
 export const TURN_TOOLS = new Set(['monster_turn', 'use_action', 'move_token', 'next_turn']);
 

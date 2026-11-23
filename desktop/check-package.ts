@@ -7,6 +7,8 @@ import path from 'node:path';
 
 /** The campaign seeds the installer ships. Add one here AND as its own extraResources entry. */
 export const SEEDS = ['guild-of-last-resort'];
+/** The node_modules the app ships (esbuild leaves them out of the bundle): sharp and what it loads at runtime. */
+export const NATIVE = ['sharp', '@img', 'detect-libc', 'semver'];
 
 interface Entry {
   from: string;
@@ -29,7 +31,8 @@ export function configProblems(cfg: { extraResources?: Entry[]; files?: string[]
     if (from.startsWith('campaigns-custom')) out.push(`custom campaigns never ship: ${e.from}`);
     if (from === 'saves' || from.startsWith('saves/') || from.endsWith('verge.config.json')) out.push(`private data in extraResources: ${e.from}`);
   }
-  for (const f of cfg.files || []) if (!f.startsWith('!') && !/^(desktop\/dist\/main\.mjs|package\.json)$/.test(f)) out.push(`unexpected app file pattern: ${f}`);
+  // the bundle, package.json and the native image library with its runtime dependencies (NATIVE)
+  for (const f of cfg.files || []) if (!f.startsWith('!') && !/^(desktop\/dist\/main\.mjs|package\.json)$/.test(f) && !NATIVE.some(m => f === `node_modules/${m}/**/*`)) out.push(`unexpected app file pattern: ${f}`);
   return out;
 }
 

@@ -37,10 +37,11 @@ import { createSessions, isHeavy, lockRefusal, roleRefusal, routes, sessionOf, w
 import { answerLine, askTools, openAskLine } from './ask-mcp.ts';
 import { MEMORY_TOOLS, memoryTools } from './memory-mcp.ts';
 import { createMemoryContext, memoryListLine, memTarget, tail, talkersIn } from './memory.ts';
+import { doorLines, mapTools, type MapFile, type ToolOut } from './map-mcp.ts';
 
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
-type ToolFn = (a: any) => string | Promise<string>;
+type ToolFn = (a: any) => ToolOut | Promise<ToolOut>; // text, or text + an image (view_map)
 interface ToolDef {
   name: string;
   description: string;
@@ -178,7 +179,7 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
 /* ------------------------------------------------------------------------ the tools */
 
 type StoreMap = (bytes: Buffer, name: string) => { url: string; w: number; h: number } | string;
-export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPresence }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; campaigns?: CampaignApi; onLink?: (l: AiSession[]) => void; onPresence?: (p: AiPresence) => void }) {
+export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLink, onPresence }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; mapFile?: MapFile; campaigns?: CampaignApi; onLink?: (l: AiSession[]) => void; onPresence?: (p: AiPresence) => void }) {
   // Which AI sessions are connected (role, name), listening (a wait_for_events open), busy or gone, and what
   // each does (server/heavy.ts). Told to onLink when it changes.
   const sessions = createSessions({ onChange: onLink, state: () => table.state });
@@ -275,7 +276,8 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
       L.push(fine
         ? `Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} cells of 1 ft (fine grid: a medium creature covers 5x5 cells, large 10x10; a token's x,y is its top-left cell; distances are straight-line feet edge to edge, within 5 ft = next to); x right, y down, 0-based`
         : `Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} squares, ${sc.grid.feet} ft each; x right, y down, 0-based`);
-      L.push(sc.walls?.length ? `Walls: ${sc.walls.length} blocked ${unit}${sc.low?.length ? `, ${sc.low.length} of them low furniture (no sight block)` : ''} (set_walls edits them)` : `Walls: none yet (set_walls marks blocked ${unit})`);
+      L.push(sc.walls?.length ? `Walls: ${sc.walls.length} blocked ${unit}${sc.low?.length ? `, ${sc.low.length} of them low furniture (no sight block)` : ''} (set_walls edits them, view_map shows them)` : `Walls: none yet (suggest_walls, view_map, then set_walls marks blocked ${unit})`);
+      if (sc.doors?.length) L.push(`${doorLines(sc)} (set_doors edits them)`);
       L.push(sc.entry ? `Entry (where the party arrives): ${sc.entry}` : 'Entry: none (the party arrives in the middle; set_entry marks one)');
       L.push(sc.fog ? `Fog: ${sc.grid.cols * sc.grid.rows - sc.fog.revealed.length} ${unit} hidden from players (${sc.fogManual ? 'manual: set_fog reveals' : 'auto: lifts where the PCs see on walled or dark maps; set_fog reveals more'})` : 'Fog: none (set_fog all=hide covers the map)');
       const warn = sightNote(true);
@@ -314,7 +316,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
     const jobs = openJobs(s).filter(j => !s.requests?.some(r => r.job === j.id && r.status === 'open')); // DM requests list theirs below
     if (jobs.length) L.push(`Open jobs (job_list, job_take):`, ...jobs.map(j => '  ' + jobLine(s, j)));
     const asks = (s.requests || []).filter(r => r.status === 'open');
-    if (asks.length) L.push('DM requests (make each, then answer): ' + asks.map(r => `[${r.id}] make a ${r.kind}: ${cut(r.text, 300)} -> ${r.kind === 'creature' ? `create_npc request=${r.id}` : r.kind === 'scene' ? `create_scene request=${r.id} (make the map picture yourself)` : r.kind === 'recap' ? `read_log, then journal_entry kind=recap request=${r.id}` : `ai_request_done request=${r.id}`}`).join(' | '));
+    if (asks.length) L.push('DM requests (make each, then answer): ' + asks.map(r => `[${r.id}] make a ${r.kind}: ${cut(r.text, 300)} -> ${r.kind === 'creature' ? `create_npc request=${r.id}` : r.kind === 'scene' ? `create_scene request=${r.id} (make the map picture yourself; then suggest_walls, view_map, set_walls / set_doors, view_map)` : r.kind === 'recap' ? `read_log, then journal_entry kind=recap request=${r.id}` : `ai_request_done request=${r.id}`}`).join(' | '));
     const asked = openAskLine(s); // ask_dm
     if (asked) L.push(asked);
     const told = deskIsMine() ? unanswered(s) : []; // heavy mode: the dispatcher answers the DM chat
@@ -409,6 +411,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
     ...libraryTools({ run, st }), // create_npc, ai_request_done
     ...shopTools({ run, st, findChar, pick }), // shop, list_shops, list_items, give_item, give_gold, loot_pile, equip
     ...handoutTools({ run, st, storeMap }), // handout
+    ...mapTools({ run, st, pick, mapFile }), // view_map, suggest_walls, set_walls, set_doors
     ...rewardTools({ run, st, findChar }), // reward, reward_draft
     ...journalTools({ run, st, pick }), // add_quest, update_quest, complete_objective, journal_entry, read_log
     ...lobbyTools({ run, st, campaigns }), // approve_player, deny_player, list/switch/create_campaign
@@ -572,30 +575,6 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
       },
     },
     {
-      name: 'set_walls',
-      description: 'Mark blocked squares (walls, pillars, deep water) on a scene (default: the active one) so tokens path around them and never walk through. Squares (1 ft cells on a fine-grid scene) as "x,y" or rectangles {x,y,w,h}. set replaces all walls, then add, then remove. Walls block sight; low=true marks the set/added squares as low furniture instead (tables, counters, crates: block movement, give half cover, never block sight). After generating or opening a map, wall off what the picture shows; furniture is always low.',
-      shape: (() => {
-        const sq = z.array(z.union([z.string(), z.object({ x: z.number().int(), y: z.number().int(), w: z.number().int().optional(), h: z.number().int().optional() })]));
-        return { scene: z.string().optional(), set: sq.optional(), add: sq.optional(), remove: sq.optional(), low: z.boolean().optional() };
-      })(),
-      fn: a => {
-        let id: string | undefined;
-        if (a.scene) {
-          const sc = pick(Object.values(st().scenes), a.scene, x => x.id, x => x.name, 'scene');
-          if (err(sc)) return sc;
-          id = sc.id;
-        }
-        type Sq = string | { x: number; y: number; w?: number; h?: number };
-        const expand = (l?: Sq[]) => l?.flatMap(q => {
-          if (typeof q === 'string') return [q];
-          const out: string[] = [];
-          for (let j = 0; j < Math.min(1000, q.h ?? 1); j++) for (let i = 0; i < Math.min(1000, q.w ?? 1); i++) out.push(`${q.x + i},${q.y + j}`);
-          return out;
-        });
-        return run('walls', { scene: id, set: expand(a.set), add: expand(a.add), remove: expand(a.remove), low: a.low });
-      },
-    },
-    {
       name: 'set_fog',
       description: 'Fog of war on the active scene: players see the map and their PCs but no NPC tokens under the fog. all="hide" covers the map, all="reveal" lifts the fog; then reveal / hide squares (1 ft cells on a fine-grid scene; "x,y" or rectangles {x,y,w,h}). On maps with walls or darkness the fog lifts by itself where the PCs see and explored squares stay open; auto=false makes it manual (only you reveal), auto=true turns that back on.',
       shape: (() => {
@@ -621,7 +600,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
     },
     {
       name: 'create_scene',
-      description: 'Add a battle map scene from a picture you made or have: image_path (a PNG/JPEG/WEBP file on this machine) or image_base64, up to 25 MB. Grid: cols/rows = the squares the picture shows (the square size follows from the picture width), or grid_size in px with offset_x/offset_y; default 20 squares across. fine=true makes a fine grid (1 ft cells, free movement): cols/rows count feet, grid_size is px per foot (default 100 ft across). fog=true starts fully fogged, entry="x,y" is where the party arrives, activate=true switches to it (not during a fight; brings the party unless bring_party=false); request=<id> answers a DM scene request. Then wall it off with set_walls scene=<id>. The DM can fine-tune the grid in Scenes > Edit grid.',
+      description: 'Add a battle map scene from a picture you made or have: image_path (a PNG/JPEG/WEBP file on this machine) or image_base64, up to 25 MB. Grid: cols/rows = the squares the picture shows (the square size follows from the picture width), or grid_size in px with offset_x/offset_y; default 20 squares across. fine=true makes a fine grid (1 ft cells, free movement): cols/rows count feet, grid_size is px per foot (default 100 ft across). fog=true starts fully fogged, entry="x,y" is where the party arrives, activate=true switches to it (not during a fight; brings the party unless bring_party=false); request=<id> answers a DM scene request. Then place the collision: view_map scene=<id> (check the grid fits the picture), suggest_walls scene=<id>, view_map again, fix with set_walls (lines, rectangles, remove), put doors on the gaps in walls with set_doors, view_map to verify. The DM can fine-tune the grid in Scenes > Edit grid.',
       shape: {
         name: z.string(), image_path: z.string().optional(), image_base64: z.string().optional(),
         cols: z.number().int().optional(), rows: z.number().int().optional(), grid_size: z.number().optional(),
@@ -859,7 +838,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
   ];
 
   /** Wraps a tool with the AI-role gate, metrics and error handling. */
-  async function call(def: ToolDef, args: any, sess: Sess = MAIN): Promise<string> {
+  async function call(def: ToolDef, args: any, sess: Sess = MAIN): Promise<ToolOut> {
     const s = st();
     const role = s.settings.aiRole;
     const heavyRole = isHeavy(s) && sess.role !== 'main';
@@ -904,9 +883,10 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
     );
     for (const def of tools) {
       // shortcut: loose typing; the SDK's generic tool types are heavy for 30 tools and zod validates anyway.
-      (server.registerTool as any).call(server, def.name, { description: def.description, inputSchema: strictInput(def.name, def.shape) }, async (args: unknown) => ({
-        content: [{ type: 'text', text: await call(def, args, sess) }],
-      }));
+      (server.registerTool as any).call(server, def.name, { description: def.description, inputSchema: strictInput(def.name, def.shape) }, async (args: unknown) => {
+        const out = await call(def, args, sess);
+        return typeof out === 'string' ? { content: [{ type: 'text', text: out }] } : { content: [{ type: 'image', ...out.image }, { type: 'text', text: out.text }] };
+      });
     }
     return server;
   }

@@ -595,7 +595,7 @@ export const en: Record<string, string> = {
   'scn.askPh': 'Describe the map: a damp cellar with barrels, 20 x 15 squares, one stair up',
   'scn.askSend': 'Send to the AI',
   'scn.askOff': 'The AI is switched off (Settings / ai tab): it will see the request once it is on.',
-  'scn.ask.open': 'The AI is drawing the map... it opens here when it is done.',
+  'scn.ask.open': 'The AI is drawing the map and placing its walls and doors... it opens here when it is done.',
   'scn.ask.done': 'Done: the new scene is open for review.',
   'scn.askFailed': 'The AI could not make it: {reason}',
   'tab.npcs': 'npcs',

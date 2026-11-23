@@ -150,6 +150,7 @@ export function shapeCells(shape: CellShape, cols: number, rows: number): string
       for (let i = 0; i < w; i++) if (!shape.outline || i === 0 || j === 0 || i === w - 1 || j === h - 1) put(x + i, y + j);
   }
   if (out.size > MAX_SHAPE) return 'That shape is too big';
+  if (!out.size) return `${JSON.stringify(shape)} is not inside the ${cols}x${rows} grid (x 0-${cols - 1}, y 0-${rows - 1})`;
   return [...out];
 }
 

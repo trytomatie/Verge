@@ -594,7 +594,7 @@ export const de: Record<string, string> = {
   'scn.askPh': 'Beschreib die Karte: ein feuchter Keller mit Fässern, 20 x 15 Felder, eine Treppe nach oben',
   'scn.askSend': 'An die KI schicken',
   'scn.askOff': 'Die KI ist ausgeschaltet (Einstellungen / KI-Reiter): sie sieht die Anfrage, sobald sie an ist.',
-  'scn.ask.open': 'Die KI zeichnet die Karte... sie öffnet sich hier, wenn sie fertig ist.',
+  'scn.ask.open': 'Die KI zeichnet die Karte und setzt Wände und Türen... sie öffnet sich hier, wenn sie fertig ist.',
   'scn.ask.done': 'Fertig: die neue Szene ist zur Durchsicht offen.',
   'scn.askFailed': 'Die KI konnte sie nicht machen: {reason}',
   'tab.npcs': 'NSC',

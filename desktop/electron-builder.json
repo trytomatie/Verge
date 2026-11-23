@@ -5,7 +5,8 @@
   "executableName": "Verge",
   "copyright": "Verge",
   "directories": { "buildResources": "desktop/build", "output": "desktop/release" },
-  "files": ["desktop/dist/main.mjs", "package.json", "!node_modules/**/*"],
+  "files": ["desktop/dist/main.mjs", "package.json", "!node_modules/**/*", "node_modules/sharp/**/*", "node_modules/@img/**/*", "node_modules/detect-libc/**/*", "node_modules/semver/**/*"],
+  "asarUnpack": ["node_modules/sharp/**/*", "node_modules/@img/**/*"],
   "extraResources": [
     { "from": "dist", "to": "app-files/dist" },
     { "from": "assets", "to": "app-files/assets" },

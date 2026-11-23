@@ -235,7 +235,13 @@ export async function startServer(opts: ServerOptions = {}) {
     return n > limit ? Buffer.alloc(limit + 1) : Buffer.concat(parts);
   }
 
-  const mcp = createMcp({ table, hub, auth, campaigns: { list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name), onLink: l => ((aiLink = l), broadcastState()), onPresence: p => ((aiPresence = p), broadcastState()) });
+  /** The file behind a /c/ URL (a map picture for view_map): the seed folder first, then the uploads, like /c/ serves. */
+  const mapFile = (url: string) => {
+    const rel = decodeURIComponent(url.replace(/^\/c\//, '').split('?')[0]);
+    if (!url.startsWith('/c/') || rel.split(/[\\/]/).includes('..')) return undefined;
+    return [campaignDir(cfg.campaign, seeds), path.join(savesDir, cfg.campaign)].map(d => path.join(d, rel)).find(f => fs.existsSync(f) && fs.statSync(f).isFile());
+  };
+  const mcp = createMcp({ table, hub, auth, mapFile, campaigns:{ list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name), onLink: l => ((aiLink = l), broadcastState()), onPresence: p => ((aiPresence = p), broadcastState()) });
   // Heavy AI mode: a job whose worker disconnected or went quiet goes back to waiting (server/heavy.ts).
   const staleTimer = setInterval(() => {
     for (const id of staleJobIds(table.state, n => mcp.sessions.lastOfWorker(n), Date.now())) table.act({ role: 'dm' }, { type: 'jobRetry', id });

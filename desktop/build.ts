@@ -12,8 +12,9 @@ export const bundleOptions = (entry: string, outfile: string): BuildOptions => (
   platform: 'node',
   format: 'esm',
   target: 'node24',
-  // electron is the runtime; vite is only loaded with --dev; ws's optional native speed-ups
-  external: ['electron', 'vite', 'bufferutil', 'utf-8-validate'],
+  // electron is the runtime; vite is only loaded with --dev; ws's optional native speed-ups; sharp (map
+  // pictures for the AI, server/mapview.ts) is native: shipped as node_modules and unpacked from the asar
+  external: ['electron', 'vite', 'bufferutil', 'utf-8-validate', 'sharp'],
   // CommonJS packages inside an ES module bundle still call require() for Node's built-ins
   banner: { js: "import { createRequire as __vergeRequire } from 'node:module'; const require = __vergeRequire(import.meta.url);" },
   logLevel: 'warning',

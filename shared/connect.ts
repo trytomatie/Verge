@@ -142,7 +142,7 @@ const HEAVY_TEXT: Record<HeavyRole, string[]> = {
     'Loop:',
     '1. wait_for_events (pass the `since` it returns): it returns at once when jobs are waiting.',
     '2. job_take worker=<your name> takes the next job (or id=<job> for a given one). Only take one at a time.',
-    '3. Build it well with your tools (create_npc with a full statblock; create_scene from a map picture, then set_walls and set_entry; shop; add_quest; handout; reward_draft). Check the result with look_at_table or the list tools.',
+    '3. Build it well with your tools (create_npc with a full statblock; create_scene from a map picture, then suggest_walls, view_map, set_walls / set_doors and set_entry; shop; add_quest; handout; reward_draft). Check the result with look_at_table or the list tools.',
     '4. job_done id=<job> text="<what you made, one line>" refs=[{type, id}] so the DM can open it; job_fail with a reason if it cannot be done. A job from a DM request: answer the request too (create_npc request=<id>, create_scene request=<id>).',
     '5. Unclear brief: ask_dm with your question and 1-3 likely answers, then go on with the best guess if no answer comes.',
     'Go back to 1. Never stop the loop on your own. Map changes on the active scene can answer "Busy, try again" during a creature\'s turn: wait a few seconds and retry.',

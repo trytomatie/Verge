@@ -12,8 +12,8 @@ type Tool = { name: string; description: string; shape: z.ZodRawShape; fn: (a: a
 /** What to build a job of each kind with, and which ref to hand back. */
 export const JOB_HOW: Record<Job['kind'], string> = {
   npc: 'create_npc (a stat block or fields; a portrait/sprite if you can), then job_done with refs [{type:"library", id}]',
-  map: 'make the map picture, create_scene (image_path, grid, walls/entry), then job_done with refs [{type:"scene", id}]',
-  scene: 'set up the scene (create_scene or scene, place_token with hidden:true, set_walls, set_light, notes), then job_done with refs [{type:"scene", id}]',
+  map: 'make the map picture, create_scene (image_path, grid, entry), then the collision: suggest_walls, view_map, fix with set_walls and set_doors, view_map to verify; then job_done with refs [{type:"scene", id}]',
+  scene: 'set up the scene (create_scene or scene; walls and doors: suggest_walls, view_map, set_walls, set_doors; place_token with hidden:true, set_light, notes), then job_done with refs [{type:"scene", id}]',
   shop: 'shop (keeper, stock, prices; closed until the DM opens it), then job_done with refs [{type:"shop", id}]',
   quest: 'add_quest (objectives, hidden until revealed), plus any NPCs it needs, then job_done with refs [{type:"quest", id}]',
   item: 'list_items to find it, or describe a new one; then job_done with refs [{type:"item", id:<item name>}]',
