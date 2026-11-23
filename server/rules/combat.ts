@@ -16,7 +16,7 @@ import { pathFeet, reachable, segmentClear, type Sq } from '../../shared/collisi
 import { boxesSee } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 import {
-  addCond, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, heal, hostile, inArea, initRoll, isFightCond, isOut,
+  addCond, adjFt, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, heal, hostile, inArea, initRoll, isFightCond, isOut,
   name, natOf, rollEv, saveRoll, setDead, settle, signed, skillMsg, stamp, walk, applyHit, type Hit,
 } from './core.ts';
 
@@ -108,7 +108,7 @@ function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number, 
   const along = (q: { x: number; y: number }) => Math.hypot(q.x - me.x, q.y - me.y);
   const to = reachable(scene(s), me, me.size, budget)
     .filter(q => gap(s, { ...q, size: me.size }, t) <= rangeFt && freeAt(s, q.x, q.y, me.size, me.id))
-    .sort((a, b) => a.steps - b.steps || along(a) - along(b))[0];
+    .sort((a, b) => a.ft - b.ft || a.steps - b.steps || along(a) - along(b))[0];
   if (!to) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: Math.floor(budget) });
   const squares = to.path();
   if (squares[0][0] !== me.x || squares[0][1] !== me.y) squares.unshift([me.x, me.y]);
@@ -200,7 +200,7 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       if (r.c.id === c.id) return refuse('err.helpSelf');
       if (hostile(c, r.c)) return refuse('err.helpAllies');
       // 5e: you distract a creature within 5 ft of you; the ally gets advantage against it
-      if (!bodies(s).some(b => hostile(c, b.c) && !isOut(b.c) && gap(s, me, b.t) <= ftPer(s))) return refuse('err.helpEnemy');
+      if (!bodies(s).some(b => hostile(c, b.c) && !isOut(b.c) && gap(s, me, b.t) <= adjFt(s))) return refuse('err.helpEnemy');
       addCond(r.c, 'helped', ctx);
       ctx.log('act', msg('log.helps', { target: name(r.c) }), { who });
       return { data: { helped: name(r.c) } };
@@ -209,7 +209,7 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       const r = liveTarget(ctx, targets);
       if (isRefusal(r)) return r;
       if (r.c.id === c.id) return refuse('err.shoveSelf');
-      const far = tooFar(ctx, me, r.t, ftPer(s), 'Shove');
+      const far = tooFar(ctx, me, r.t, adjFt(s), 'Shove');
       if (far) return far;
       const mine = checkRoll(ctx, c, 'athletics', `Shove -> ${name(r.c)}`).total;
       const resist = checkBonus(r.c.sheet, 'athletics') >= checkBonus(r.c.sheet, 'acrobatics') ? 'athletics' : 'acrobatics';

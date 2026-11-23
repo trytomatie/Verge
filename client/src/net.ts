@@ -2,6 +2,11 @@
 import { useSyncExternalStore } from 'react';
 import type { Action, GameEvent, ServerMsg } from '../../shared/protocol.ts';
 import type { GameState, Id } from '../../shared/types.ts';
+import { unpackScene } from '../../shared/grid.ts';
+
+/** Big scenes come with their walls, fog and vision packed (shared/grid.ts packScene). */
+const unpackState = (s: GameState): GameState =>
+  Object.values(s.scenes).some(sc => sc.packed) ? { ...s, scenes: Object.fromEntries(Object.entries(s.scenes).map(([id, sc]) => [id, unpackScene(sc)])) } : s;
 
 export type Me = { role: 'dm' | 'player'; id?: Id; name?: string };
 /** errorKey/errorParams: the refusal as a translation key (render with errorText from shared/i18n). */
@@ -31,7 +36,7 @@ export function connect() {
   ws.onmessage = ev => {
     const m: ServerMsg = JSON.parse(ev.data);
     if (m.t === 'hello') me = m.you;
-    else if (m.t === 'state') (state = m.s), (lobby = null);
+    else if (m.t === 'state') (state = unpackState(m.s)), (lobby = null);
     else if (m.t === 'lobby') lobby = m.status;
     else if (m.t === 'ev') return eventSubs.forEach(f => f(m.e));
     else if (m.t === 'pos') {

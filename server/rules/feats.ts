@@ -23,7 +23,7 @@ import { charOfToken, refuse, tokenOfChar, type Ctx, type Result } from '../tabl
 import type { AttackInfo, AttackedInfo, CastInfo, CastingInfo, DamageInfo, HitInfo, RolledInfo, RollInfo, SavedInfo, UseOpts } from './classes.ts';
 import { offerReaction, spendUse } from './classes.ts';
 import { common, isRefusal, liveTarget, weaponAttack } from './combat.ts';
-import { addCond, bodies, coverAc, dropConds, ftPer, gap, has, heal, hostile, isOut, name, rollEv, stamp } from './core.ts';
+import { addCond, bodies, coverAc, dropConds, adjFt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, stamp } from './core.ts';
 
 const res = (c: Character) => (c.resources ??= {});
 const POLEARM = /glaive|halberd|quarterstaff|\bspear\b/i;
@@ -89,7 +89,7 @@ export function attack(x: AttackInfo) {
   if (powerOn(x)) x.bonus += '-5';
   if (!x.a.spell && !x.a.melee) {
     if (x.a.longRange && hasFeat(att, 'sharpshooter')) x.adv(1, 'sharpshooter'); // cancels the long-range disadvantage
-    const pressed = bodies(s).some(b => b.c.id !== att.id && hostile(att, b.c) && !isOut(b.c) && gap(s, x.atok, b.t) <= ftPer(s));
+    const pressed = bodies(s).some(b => b.c.id !== att.id && hostile(att, b.c) && !isOut(b.c) && gap(s, x.atok, b.t) <= adjFt(s));
     if (pressed && hasFeat(att, 'crossbow-expert')) x.adv(1, 'crossbow-expert'); // cancels "enemy next to you"
   }
   // Alert: a creature it can't see gets no advantage for being unseen
@@ -188,7 +188,7 @@ export function attacked(x: AttackedInfo) {
   // Sentinel: a creature next to you attacked someone else (who hasn't the feat): a melee attack back
   if (!s.combat || isOut(att)) return;
   for (const b of bodies(s)) {
-    if (b.c.id === att.id || b.c.id === tgt.id || !hasFeat(b.c, 'sentinel') || hasFeat(tgt, 'sentinel') || !hostile(b.c, att) || !canReact(ctx, b.c) || gap(s, b.t, x.atok) > ftPer(s)) continue;
+    if (b.c.id === att.id || b.c.id === tgt.id || !hasFeat(b.c, 'sentinel') || hasFeat(tgt, 'sentinel') || !hostile(b.c, att) || !canReact(ctx, b.c) || gap(s, b.t, x.atok) > adjFt(s)) continue;
     strikeBack(ctx, b.c, b.t, att, 'feat-sentinel', 'log.featSentinel');
     if (isOut(att)) return;
   }
@@ -219,7 +219,7 @@ export function cast(x: CastInfo) {
   const me = tokenOfChar(s, c.id);
   if (!s.combat || !me || isOut(c)) return;
   for (const b of bodies(s)) {
-    if (b.c.id === c.id || !hasFeat(b.c, 'mage-slayer') || !hostile(b.c, c) || !canReact(ctx, b.c) || gap(s, b.t, me) > ftPer(s)) continue;
+    if (b.c.id === c.id || !hasFeat(b.c, 'mage-slayer') || !hostile(b.c, c) || !canReact(ctx, b.c) || gap(s, b.t, me) > adjFt(s)) continue;
     strikeBack(ctx, b.c, b.t, c, 'feat-mage-slayer', 'log.featMageSlayer');
     if (isOut(c)) return;
   }
@@ -242,7 +242,7 @@ export function roll(x: RollInfo) {
     x.adv(-1, 'mage-slayer');
   }
   const by = casters.get(ctx), me = tokenOfChar(ctx.state, x.c.id), them = by && by !== x.c.id ? tokenOfChar(ctx.state, by) : undefined;
-  if (them && me && hasFeat(x.c, 'mage-slayer') && gap(ctx.state, me, them) <= ftPer(ctx.state)) x.adv(1, 'mage-slayer');
+  if (them && me && hasFeat(x.c, 'mage-slayer') && gap(ctx.state, me, them) <= adjFt(ctx.state)) x.adv(1, 'mage-slayer');
 }
 
 /** Bountiful Luck: a failed save (known DC) on a natural 1 is rolled again. */

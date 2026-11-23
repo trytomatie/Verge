@@ -14,6 +14,7 @@ import readline from 'node:readline';
 import WebSocket from 'ws';
 import type { Action, ServerMsg } from '../shared/protocol.ts';
 import type { GameState } from '../shared/types.ts';
+import { unpackScene } from '../shared/grid.ts';
 
 const argv = process.argv.slice(2);
 const opt = (f: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : undefined);
@@ -43,7 +44,7 @@ const firstState = new Promise<void>(res => {
   ws.on('message', raw => {
     const m: ServerMsg = JSON.parse(String(raw));
     if (m.t === 'state') {
-      state = m.s;
+      state = { ...m.s, scenes: Object.fromEntries(Object.entries(m.s.scenes).map(([id, sc]) => [id, unpackScene(sc)])) }; // big scenes come packed
       res();
     } else if (m.t === 'res') {
       waiting.get(m.id)?.(m);

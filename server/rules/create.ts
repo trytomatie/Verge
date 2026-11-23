@@ -10,22 +10,18 @@ import { SPELLS, spellKey, title } from '../../shared/spells.ts';
 import { buildSheet, levelOffer, rollScores, START_GOLD, validateCreate, validateLevel, applyLevel, type CreateInput, type LevelInput } from '../../shared/create.ts';
 import type { Character, Id } from '../../shared/types.ts';
 import { msg } from '../../shared/i18n/index.ts';
+import { sizeCells } from '../../shared/grid.ts';
+import { freeSpot } from '../../shared/scenes.ts';
 import { controls, isDmSide, newId, refuse, scene, type Ctx, type Handler } from '../table.ts';
 
 const PORTRAIT = /^(\/c\/[\w./-]{1,200}|\/assets\/[\w./-]{1,200}|data:image\/png;base64,[A-Za-z0-9+/=]{1,60000})$/;
 
-/** The first free square near the middle of the active scene. */
+/** The first free spot near the middle of the active scene for a medium token (5 x 5 cells on fine scenes). */
 function freeSquare(ctx: Ctx): { x: number; y: number } | undefined {
   const sc = scene(ctx.state);
   if (!sc) return;
-  const taken = new Set([...Object.values(sc.tokens).map(t => `${t.x},${t.y}`), ...(sc.walls || [])]);
-  const cx = Math.floor(sc.grid.cols / 2), cy = Math.floor(sc.grid.rows / 2);
-  for (let r = 0; r < Math.max(sc.grid.cols, sc.grid.rows); r++)
-    for (let dx = -r; dx <= r; dx++)
-      for (let dy = -r; dy <= r; dy++) {
-        const x = cx + dx, y = cy + dy;
-        if (x >= 0 && y >= 0 && x < sc.grid.cols && y < sc.grid.rows && !taken.has(`${x},${y}`)) return { x, y };
-      }
+  const size = sizeCells(1, sc.grid);
+  return freeSpot(sc, Math.floor((sc.grid.cols - size + 1) / 2), Math.floor((sc.grid.rows - size + 1) / 2), size);
 }
 
 export const createHandlers: Record<string, Handler> = {
@@ -84,7 +80,7 @@ export const createHandlers: Record<string, Handler> = {
     const at = !s.combat ? freeSquare(ctx) : undefined;
     if (at) {
       token = newId('t');
-      scene(s).tokens[token] = { id: token, charId: id, x: at.x, y: at.y, size: 1 };
+      scene(s).tokens[token] = { id: token, charId: id, x: at.x, y: at.y, size: sizeCells(1, scene(s).grid) };
     }
     ctx.log('sys', msg('log.cc.created', { name: sheet.name, race: sheet.race || '', cls: sheet.cls || '' }));
     if (inp.gold) ctx.log('roll', msg('log.cc.gold', { name: sheet.name, gold }), { who: sheet.name });

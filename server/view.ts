@@ -3,17 +3,21 @@
 import { voiceOf } from '../shared/audio.ts';
 import { heldBy, holderOf } from '../shared/hotbar.ts';
 import type { GameEvent } from '../shared/protocol.ts';
-import type { GameState, Id, Sheet } from '../shared/types.ts';
+import type { GameState, Id, Sheet, Token } from '../shared/types.ts';
 import type { Who } from './auth.ts';
 import { playerDrawings } from './drawings.ts';
 import { playerHandouts } from './handouts.ts';
 import { playerRewards } from './rewards.ts';
 import { journalFor } from './journal.ts';
 import { boxSeen, visionFor, visionMatters, visToString } from '../shared/vision.ts';
+import { isFine, keySet } from '../shared/grid.ts';
 
-const fogged = (s: GameState, x: number, y: number) => {
-  const fog = s.scenes[s.activeScene]?.fog;
-  return !!fog && !fog.revealed.includes(`${x},${y}`);
+/** Is the token under the fog? Its top-left square; on fine scenes (a medium token is 5 x 5 cells) its middle. */
+const fogged = (s: GameState, t: Token) => {
+  const sc = s.scenes[s.activeScene], fog = sc?.fog;
+  if (!fog) return false;
+  const m = isFine(sc.grid) ? Math.floor(t.size / 2) : 0;
+  return !keySet(fog.revealed).has(m ? `${Math.round(t.x) + m},${Math.round(t.y) + m}` : `${t.x},${t.y}`);
 };
 
 /** What this player's PCs on the scene see together (shared/vision.ts), or null: no limit (the DM, no PC
@@ -24,7 +28,7 @@ export function visionOf(s: GameState, who?: Who) {
   const vis = visionFor(s, heldBy(s, who.id).map(c => c.id)); // their own PC and their battle extras
   if (!vis || !sc.fog) return vis;
   // fog the DM keeps (manual, or not lifted yet) stays black: no grey darkvision map or dim squares under it
-  const open = new Set(sc.fog.revealed), cols = sc.grid.cols;
+  const open = keySet(sc.fog.revealed), cols = sc.grid.cols;
   return vis.map((v, i) => (v && open.has(`${i % cols},${(i / cols) | 0}`) ? v : 0));
 }
 
@@ -36,7 +40,7 @@ export function tokenVisible(s: GameState, tokenId: Id, who?: Who, vis = visionO
   if (!t || t.hidden) return false;
   if (t.charId && s.characters[t.charId]?.kind === 'pc') return true;
   if (t.seenAt && t.seenAt === `${Math.round(t.x)},${Math.round(t.y)}`) return true; // it attacked from there (server/sight.ts)
-  return !fogged(s, t.x, t.y) && (!vis || boxSeen(vis, sc, t));
+  return !fogged(s, t) && (!vis || boxSeen(vis, sc, t));
 }
 
 /** The event as a player may see it, or null: secret rolls and anything done by or to an unseen token

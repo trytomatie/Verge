@@ -17,7 +17,7 @@ import type { Ability, Character, GameState, Token } from '../../../shared/types
 import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { spendUse, type AttackedInfo, type AttackInfo, type DamageInfo, type HitInfo, type RollInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, target, tooFar } from '../combat.ts';
-import { addCond, bodies, dropConds, ftPer, gap, has, heal, hostile, isOut, name, saveRoll } from '../core.ts';
+import { addCond, bodies, dropConds, adjFt, ftPer, gap, has, heal, hostile, isOut, name, saveRoll } from '../core.ts';
 
 /* ------------------------------------------------------------ creature kinds */
 
@@ -94,7 +94,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       if (isRefusal(r)) return r;
       if (has(r.c, 'dead')) return refuse('err.isDead', { name: name(r.c) });
       if (isKind(s, r.c, 'undead') || isKind(s, r.c, 'construct')) return refuse('err.palNotLiving');
-      const far = tooFar(ctx, me, r.t, ftPer(s), f.name);
+      const far = tooFar(ctx, me, r.t, adjFt(s), f.name);
       if (far) return far;
       const left = usesLeft(c, f), need = r.c.sheet.hp.max - r.c.sheet.hp.cur;
       const ill = ['poisoned', 'diseased'].find(x => has(r.c, x));
@@ -272,7 +272,7 @@ export function attack(x: AttackInfo) {
   // Protection: a paladin next to the target, with a shield and a reaction left. shortcut: used whenever it
   // can (no "Use it?" prompt, the roll can't wait); upgrade with a held attack like Shield.
   const guard = bodies(s).find(b => b.c.id !== att.id && b.c.id !== tgt.id && paladinStyle(b.c) === 'protection' && !isOut(b.c)
-    && !hostile(b.c, tgt) && hostile(b.c, att) && gap(s, b.t, x.ttok) <= ftPer(s) && s.combat?.economy[b.c.id]?.reaction
+    && !hostile(b.c, tgt) && hostile(b.c, att) && gap(s, b.t, x.ttok) <= adjFt(s) && s.combat?.economy[b.c.id]?.reaction
     && /shield/i.test([...b.c.sheet.inventory, ...b.c.sheet.features].join(' ')));
   if (guard) {
     s.combat!.economy[guard.c.id].reaction = false;

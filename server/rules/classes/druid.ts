@@ -14,7 +14,8 @@ import { msg } from '../../../shared/i18n/index.ts';
 import { resisted } from '../../../shared/statblock.ts';
 import { statsOf } from '../../../shared/spells.ts';
 import type { Ability, Character, Sheet, Token } from '../../../shared/types.ts';
-import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
+import { refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
+import { perSquare } from '../../../shared/grid.ts';
 import { spendUse, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
 import { addCond, allyNextTo, dropConds, has, heal, name, rollEv, saveRoll } from '../core.ts';
@@ -42,7 +43,7 @@ function pickBeast(c: Character, item?: string): Beast | string {
 }
 
 /** Puts the creature into a beast's body (Wild Shape). */
-export function shapeInto(c: Character, me: Token | undefined, b: Beast) {
+export function shapeInto(c: Character, me: Token | undefined, b: Beast, perSq = 1) { // perSq: cells per 5 ft square (shared/grid.ts)
   const sh = c.sheet, old = sh.abilities;
   const saved: Partial<Sheet> = {
     abilities: { ...old }, ac: sh.ac, speed: sh.speed, initBonus: sh.initBonus, hp: { ...sh.hp },
@@ -75,7 +76,7 @@ export function shapeInto(c: Character, me: Token | undefined, b: Beast) {
   sh.hp = { cur: b.hp, max: b.hp, temp: sh.hp.temp };
   c.form = { id: b.id, name: b.name, saved, size: me?.size };
   // shortcut: a Large form grows the token in place without checking the room around it
-  if (me) me.size = b.size;
+  if (me) me.size = Math.max(1, Math.round(b.size * perSq));
 }
 
 /** Ends a temporary form: the saved sheet fields come back (HP changed in place: damage() holds the object). */
@@ -102,7 +103,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       if (c.form) return refuse('err.druid.already', { name: who });
       const b = pickBeast(c, opts.item);
       if (typeof b === 'string') return b;
-      shapeInto(c, me, b);
+      shapeInto(c, me, b, perSquare(scene(ctx.state)?.grid));
       spendUse(c, shapeUses()); // Combat Wild Shape spends the same uses
       ctx.log('act', msg('log.druid.shape', { _beast: `beast.${b.id}` }), { who });
       return { data: { form: b.id } };
@@ -115,7 +116,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       // no pick: the earth elemental (the most HP)
       const b = said ? ELEMENTALS.find(x => x.id === said || x.id === `${said}-elemental`) : ELEMENTALS[1];
       if (!b) return refuse('err.druid.notElemental', { beast: String(opts.item) });
-      shapeInto(c, me, b);
+      shapeInto(c, me, b, perSquare(scene(ctx.state)?.grid));
       spendUse(c, ws, 2);
       ctx.log('act', msg('log.druid.shape', { _beast: `beast.${b.id}` }), { who });
       return { data: { form: b.id } };

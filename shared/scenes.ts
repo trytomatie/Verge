@@ -6,11 +6,14 @@ import { isBlocked, reachable } from './collision.ts';
 export type Grid = Scene['grid'];
 
 /** Limits for a scene's grid (the server refuses anything outside). */
-export const GRID_LIMITS = { size: [8, 1000], feet: [1, 100], squares: [1, 200] } as const;
+// Fine scenes (feet = 1, shared/grid.ts) have 1 ft cells: a smaller cell size in px and more of them.
+export const GRID_LIMITS = { size: [8, 1000], feet: [5, 100], squares: [1, 200], fineSize: [1, 200], cells: [1, 1000] } as const;
 
-/** Whole squares that fit on a w x h px picture with this square size and offset (at least 1 each way). */
-export function gridFit(w: number, h: number, size: number, offsetX = 0, offsetY = 0) {
-  const fit = (len: number, off: number) => Math.max(1, Math.min(GRID_LIMITS.squares[1], Math.floor((len - off) / size)));
+/** Whole squares that fit on a w x h px picture with this square size and offset (at least 1 each way);
+ *  `fine`: 1 ft cells (up to GRID_LIMITS.cells each way). */
+export function gridFit(w: number, h: number, size: number, offsetX = 0, offsetY = 0, fine = false) {
+  const max = fine ? GRID_LIMITS.cells[1] : GRID_LIMITS.squares[1];
+  const fit = (len: number, off: number) => Math.max(1, Math.min(max, Math.floor((len - off) / size)));
   return { cols: fit(w, offsetX), rows: fit(h, offsetY) };
 }
 
@@ -20,6 +23,12 @@ export function gridFromBox(x0: number, y0: number, x1: number, y1: number, n: n
   if (!(size >= GRID_LIMITS.size[0])) return null;
   const mod = (v: number) => Math.round((((v % size) + size) % size) * 10) / 10;
   return { size, offsetX: mod(Math.min(x0, x1)), offsetY: mod(Math.min(y0, y1)) };
+}
+
+/** A fine grid's scale (px per foot = the cell size) from a line the DM dragged over something `ft` feet long. */
+export function scaleFromLine(x0: number, y0: number, x1: number, y1: number, ft: number) {
+  const size = Math.round((Math.hypot(x1 - x0, y1 - y0) / ft) * 100) / 100;
+  return ft > 0 && size >= GRID_LIMITS.fineSize[0] && size <= GRID_LIMITS.fineSize[1] ? size : null;
 }
 
 /**
@@ -88,6 +97,17 @@ export function splitFurniture(keys: string[], cols: number, rows: number): { wa
     (wall ? walls : low).push(...group);
   }
   return { walls, low };
+}
+
+/** The nearest top-left cell to (x, y) (rings outward, `from` = the first ring) where a token of `size`
+ *  fits: inside the grid, off the walls, not overlapping another token (`skip`: one to ignore). */
+export function freeSpot(sc: Scene, x: number, y: number, size: number, from = 0, skip?: string): { x: number; y: number } | undefined {
+  const boxes = Object.values(sc.tokens).filter(t => t.id !== skip);
+  const ok = (i: number, j: number) => !isBlocked(sc, i, j, size) && !boxes.some(b => i < b.x + b.size && b.x < i + size && j < b.y + b.size && b.y < j + size);
+  x = Math.round(x), y = Math.round(y);
+  for (let r = from; r < Math.max(sc.grid.cols, sc.grid.rows); r++)
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && ok(x + dx, y + dy)) return { x: x + dx, y: y + dy };
 }
 
 /**

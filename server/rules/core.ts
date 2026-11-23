@@ -13,6 +13,7 @@ import { hooks, type AttackInfo, type HitInfo, type RolledInfo, type RollInfo } 
 import { resisted } from '../../shared/statblock.ts';
 import { giveAway } from '../sight.ts';
 import { adeptIgnores } from './feats.ts';
+import { boxFeet, cellFeet, isFine, nearFt, sizeCells, cellsToSquares } from '../../shared/grid.ts';
 
 /** Events are held back until the handler succeeds: a refusal halfway through must not animate anything. */
 export const buffered = (h: Handler): Handler => (ctx, a) => {
@@ -34,13 +35,27 @@ export const spellHooks: {
   marks?: (ctx: Ctx, att: Character, targetTok: Id, spell: boolean) => { expr: string; names: string[] }; // Hex, smites
   zero?: (ctx: Ctx, c: Character) => boolean; // damage would drop it to 0 HP: true = it stays at 1 (Death Ward)
 } = {};
+/** Feet per grid cell (5, or 1 on fine scenes): turns feet into cells for pushes and walks. */
 export const ftPer = (s: GameState) => scene(s)?.grid.feet || 5;
+/** "Next to you" / "within 5 ft" (shared/grid.ts nearFt): one square, or 5 ft on fine scenes. */
+export const adjFt = (s: GameState) => nearFt(scene(s)?.grid);
 
-/** Feet between the nearest squares of two tokens (diagonals count as straight moves). */
+/** Feet between two tokens (shared/grid.ts boxFeet): squares counted, diagonals as straight moves; on fine
+ *  scenes the straight line between their edges. */
 export function gap(s: GameState, a: Pick<Token, 'x' | 'y' | 'size'>, b: Pick<Token, 'x' | 'y' | 'size'>) {
-  const dx = Math.max(0, b.x - (a.x + a.size - 1), a.x - (b.x + b.size - 1));
-  const dy = Math.max(0, b.y - (a.y + a.size - 1), a.y - (b.y + b.size - 1));
-  return Math.max(dx, dy) * ftPer(s);
+  return boxFeet(a, b, ftPer(s));
+}
+
+/** A token's creature size in 5 ft squares (1 = medium, 2 = large...), whatever the scene's unit. */
+export const sizeSq = (s: GameState, t: Pick<Token, 'size'>) => cellsToSquares(t.size, scene(s)?.grid);
+/** Token cells for a creature size in 5 ft squares on the active scene. */
+export const cellsFor = (s: GameState, squares: number) => sizeCells(squares, scene(s)?.grid);
+
+/** Feet from a token to a cell (a spell's point, a teleport's landing): counted from its top-left square on
+ *  5 ft squares (as always), from its edge on fine scenes. */
+export function pointFt(s: GameState, me: Pick<Token, 'x' | 'y' | 'size'>, at: readonly [number, number]) {
+  const f = ftPer(s);
+  return isFine(scene(s)?.grid) ? boxFeet(me, { x: at[0], y: at[1], size: 1 }, f) : cellFeet(at[0] - me.x, at[1] - me.y, f);
 }
 
 export const hostile = (a: Character, b: Character) => a.side !== b.side && a.side !== 'neutral' && b.side !== 'neutral';
@@ -227,7 +242,7 @@ function advantage(s: GameState, att: Character, atok: Token, tgt: Character, tt
   if (has(att, 'invisible')) add(1, 'unseen');
   if (has(att, 'blinded') || has(att, 'frightened')) add(-1, 'hindered');
   if (helpless || has(tgt, 'restrained')) add(1, 'helpless target');
-  if (has(tgt, 'prone')) add(dist <= ftPer(s) ? 1 : -1, 'prone target');
+  if (has(tgt, 'prone')) add(dist <= adjFt(s) ? 1 : -1, 'prone target');
   if (has(tgt, 'hidden')) add(-1, 'hidden target');
   if (has(att, 'helped')) add(1, 'helped');
   if (has(att, 'hidden')) add(1, 'unseen');
@@ -237,18 +252,18 @@ function advantage(s: GameState, att: Character, atok: Token, tgt: Character, tt
   if (!sees(s, att, atok, ttok)) add(-1, 'hidden target');
   if (!helpless && !sees(s, tgt, ttok, atok)) add(1, 'unseen');
   if (a.melee && s.settings.flanking && flanked(s, att, atok, tgt, ttok)) add(1, 'flanking');
-  if (!a.melee && bodies(s).some(b => b.c.id !== att.id && hostile(att, b.c) && !isOut(b.c) && gap(s, atok, b.t) <= ftPer(s))) add(-1, 'enemy next to you');
+  if (!a.melee && bodies(s).some(b => b.c.id !== att.id && hostile(att, b.c) && !isOut(b.c) && gap(s, atok, b.t) <= adjFt(s))) add(-1, 'enemy next to you');
   return Object.assign(r, { helpless, dist });
 }
 
 /** Optional flanking rule (settings.flanking): the attacker is next to the target and an ally that can act
  *  stands next to it on the opposite side. shortcut: compares token centres, so big creatures flank loosely. */
 export function flanked(s: GameState, att: Character, atok: Token, tgt: Character, ttok: Token) {
-  if (gap(s, atok, ttok) > ftPer(s)) return false;
+  if (gap(s, atok, ttok) > adjFt(s)) return false;
   const mid = (t: Token) => [t.x + t.size / 2, t.y + t.size / 2];
   const [tx, ty] = mid(ttok), [ax, ay] = mid(atok);
   return bodies(s).some(b => {
-    if (b.c.id === att.id || b.c.id === tgt.id || hostile(att, b.c) || !hostile(b.c, tgt) || isOut(b.c) || gap(s, b.t, ttok) > ftPer(s)) return false;
+    if (b.c.id === att.id || b.c.id === tgt.id || hostile(att, b.c) || !hostile(b.c, tgt) || isOut(b.c) || gap(s, b.t, ttok) > adjFt(s)) return false;
     const [bx, by] = mid(b.t);
     return Math.sign(bx - tx) === -Math.sign(ax - tx) && Math.sign(by - ty) === -Math.sign(ay - ty);
   });
@@ -262,7 +277,7 @@ export function coverAc(s: GameState, att: Character, atok: Token, tgt: Characte
 
 /** Is a creature hostile to `tgt` (other than the attacker) standing next to it? (Sneak Attack) */
 export function allyNextTo(s: GameState, att: Character, tgt: Character, ttok: Token) {
-  return bodies(s).some(b => b.c.id !== att.id && b.c.id !== tgt.id && !hostile(att, b.c) && hostile(b.c, tgt) && !isOut(b.c) && gap(s, b.t, ttok) <= ftPer(s));
+  return bodies(s).some(b => b.c.id !== att.id && b.c.id !== tgt.id && !hostile(att, b.c) && hostile(b.c, tgt) && !isOut(b.c) && gap(s, b.t, ttok) <= adjFt(s));
 }
 
 /** Rolls an attack against AC and its damage (doubled dice on a crit). Class hooks (server/rules/classes.ts)
@@ -290,7 +305,7 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   const react = hit && nat < x.critOn ? spellHooks.hit?.(ctx, att, tgt, r.total, ac) : undefined;
   if (react === 'miss') hit = false;
   // 5e: a hit on an unconscious or paralyzed creature from within 5 ft is a crit
-  const crit = hit && (nat >= x.critOn || !!x.critHit || (helpless && dist <= ftPer(s)));
+  const crit = hit && (nat >= x.critOn || !!x.critHit || (helpless && dist <= adjFt(s)));
   if (a.spell) ctx.emit({ type: 'fx', fx: a.name.toLowerCase(), from: atok.id, to: ttok.id });
   let expr = a.dmg;
   const extras: string[] = [];
@@ -365,18 +380,21 @@ export function inArea(s: GameState, shape: string, sizeFt: number, origin: 'sel
   const cx = caster.x + caster.size / 2, cy = caster.y + caster.size / 2;
   const x = p.x + p.size / 2, y = p.y + p.size / 2;
   const px = at[0] + 0.5, py = at[1] + 0.5;
+  // 5 ft squares: a token counts by its centre (half a square of slack); fine scenes: any part of it inside
+  const fine = isFine(scene(s)?.grid), half = fine ? p.size / 2 : 0;
   if (origin === 'point') {
-    if (shape === 'circle') return Math.hypot(x - px, y - py) <= cell + 0.01;
-    return Math.abs(x - px) < cell / 2 && Math.abs(y - py) < cell / 2; // cube centred on the point
+    if (shape === 'circle') return Math.hypot(Math.max(0, Math.abs(x - px) - half), Math.max(0, Math.abs(y - py) - half)) <= cell + 0.01;
+    return Math.abs(x - px) < cell / 2 + half && Math.abs(y - py) < cell / 2 + half; // cube centred on the point
   }
   if (p.id === caster.id) return false;
   if (shape === 'circle') return gap(s, caster, p) <= sizeFt;
   const ang = Math.atan2(py - cy, px - cx);
   const dx = x - cx, dy = y - cy;
   const along = dx * Math.cos(ang) + dy * Math.sin(ang), across = -dx * Math.sin(ang) + dy * Math.cos(ang);
-  if (shape === 'cone') return along > 0 && along <= cell + 0.5 && Math.abs(across) <= along / 2 + 0.5;
-  if (shape === 'line') return along > 0 && along <= cell + 0.5 && Math.abs(across) <= 0.5;
-  if (shape === 'cube') return along > 0 && along <= cell + 0.5 && Math.abs(across) < cell / 2;
+  const slack = fine ? half : 0.5, start = fine ? caster.size / 2 : 0; // fine: measured from the caster's edge
+  if (shape === 'cone') return along > 0 && along <= cell + start + slack && Math.abs(across) <= Math.max(0, along - start) / 2 + slack;
+  if (shape === 'line') return along > 0 && along <= cell + start + slack && Math.abs(across) <= (fine ? 2.5 : 0) + slack;
+  if (shape === 'cube') return along > 0 && along <= cell + start + slack && Math.abs(across) < cell / 2 + (fine ? half : 0);
   return false;
 }
 

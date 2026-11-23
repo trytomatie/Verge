@@ -14,19 +14,37 @@
 // dark as dim (in grey) within its range.
 import type { Character, GameState, Id, Scene, Token } from './types.ts';
 import { footprint, sqKey } from './collision.ts';
+import { boxFeet, keySet } from './grid.ts';
 import { itemFx } from './magic.ts';
 
 type Box = Pick<Token, 'x' | 'y' | 'size'>;
 const ft = (sc: Scene) => sc.grid.feet || 5;
-// walls that block sight: low ones (Scene.low: tables, counters) don't, they only give half cover
-const wallSet = (sc: Scene) => {
-  const low = new Set(sc.low || []);
-  return new Set((sc.walls || []).filter(k => !low.has(k)));
-};
-const wallKey = (sc: Scene) => [...wallSet(sc)].join(';');
+
+/** Walls that block sight as a cell grid (low ones, Scene.low: tables, counters, don't: they only give half
+ *  cover). `id` changes with the walls (memo keys). Cached per walls / low list: both are always replaced,
+ *  never changed in place. */
+type Walls = { size: number; id: number; has: (x: number, y: number) => boolean };
+const wallCache = new WeakMap<object, { low: unknown; cols: number; rows: number; w: Walls }>();
+const NONE: string[] = [];
+let wallIds = 0;
+function wallsOf(sc: Scene): Walls {
+  const list = sc.walls || NONE, { cols, rows } = sc.grid;
+  const c = wallCache.get(list);
+  if (c && c.low === sc.low && c.cols === cols && c.rows === rows) return c.w;
+  const m = new Uint8Array(cols * rows), low = new Set(sc.low || []);
+  let size = 0;
+  for (const k of list) {
+    if (low.has(k)) continue;
+    const i = k.indexOf(','), x = +k.slice(0, i), y = +k.slice(i + 1);
+    if (x >= 0 && y >= 0 && x < cols && y < rows && !m[y * cols + x]) (m[y * cols + x] = 1), size++;
+  }
+  const w: Walls = { size, id: size ? ++wallIds : 0, has: (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && m[y * cols + x] === 1 };
+  wallCache.set(list, { low: sc.low, cols, rows, w });
+  return w;
+}
 
 /** Does a line from the centre of square (ax, ay) to the centre of (bx, by) get past the walls? */
-export function lineOfSight(sc: Scene, ax: number, ay: number, bx: number, by: number, walls = wallSet(sc)) {
+export function lineOfSight(sc: Scene, ax: number, ay: number, bx: number, by: number, walls = wallsOf(sc)) {
   if (!walls.size) return true;
   const nx = Math.abs(bx - ax), ny = Math.abs(by - ay), sx = Math.sign(bx - ax), sy = Math.sign(by - ay);
   let x = ax, y = ay;
@@ -34,18 +52,28 @@ export function lineOfSight(sc: Scene, ax: number, ay: number, bx: number, by: n
     // which grid line the line crosses next: compare (ix + 0.5) / nx with (iy + 0.5) / ny in integers
     const d = (1 + 2 * ix) * ny - (1 + 2 * iy) * nx;
     if (d === 0) {
-      if (walls.has(sqKey(x + sx, y)) && walls.has(sqKey(x, y + sy))) return false; // a sealed corner
+      if (walls.has(x + sx, y) && walls.has(x, y + sy)) return false; // a sealed corner
       x += sx, y += sy, ix++, iy++;
     } else if (d < 0) x += sx, ix++;
     else y += sy, iy++;
-    if ((x !== bx || y !== by) && walls.has(sqKey(x, y))) return false;
+    if ((x !== bx || y !== by) && walls.has(x, y)) return false;
   }
   return true;
 }
 
+/** The cells a token looks from / is seen at: all of them on 5 ft squares; on fine scenes (a medium token is
+ *  25 cells) its centre and four corners, which keeps sight checks cheap. */
+function eyeCells(sc: Scene, b: Box): [number, number][] {
+  const x = Math.round(b.x), y = Math.round(b.y), n = b.size;
+  if (sc.grid.feet !== 1 || n < 3) return footprint(x, y, n);
+  const e = n - 1, m = Math.floor(n / 2);
+  return [[x + m, y + m], [x, y], [x + e, y], [x, y + e], [x + e, y + e]];
+}
+
 /** Can anything of token box `a` see anything of box `b` (any square of one to any square of the other)? */
-export function boxesSee(sc: Scene, a: Box, b: Box, walls = wallSet(sc)) {
-  const fa = footprint(Math.round(a.x), Math.round(a.y), a.size), fb = footprint(Math.round(b.x), Math.round(b.y), b.size);
+export function boxesSee(sc: Scene, a: Box, b: Box, walls = wallsOf(sc)) {
+  if (!walls.size) return true;
+  const fa = eyeCells(sc, a), fb = eyeCells(sc, b);
   return fa.some(([ax, ay]) => fb.some(([bx, by]) => lineOfSight(sc, ax, ay, bx, by, walls)));
 }
 
@@ -53,7 +81,7 @@ export function boxesSee(sc: Scene, a: Box, b: Box, walls = wallSet(sc)) {
  *  centre to the four corners of the target's square (pulled in a little): 1-2 of them blocked by walls =
  *  half, 3+ = three-quarters; another creature on the centre line = at least half. */
 export function coverOf(sc: Scene, att: Box, tgt: Box, others: Box[] = []) {
-  const walls = wallSet(sc);
+  const walls = wallsOf(sc);
   const ax = Math.round(att.x) + att.size / 2, ay = Math.round(att.y) + att.size / 2;
   const tx = Math.round(tgt.x), ty = Math.round(tgt.y), s = tgt.size, k = 0.15;
   const corners = [[tx + k, ty + k], [tx + s - k, ty + k], [tx + k, ty + s - k], [tx + s - k, ty + s - k]];
@@ -67,10 +95,10 @@ export function coverOf(sc: Scene, att: Box, tgt: Box, others: Box[] = []) {
     }
     return false;
   };
-  const wallAt = (x: number, y: number) => walls.has(sqKey(Math.floor(x), Math.floor(y)));
+  const wallAt = (x: number, y: number) => walls.has(Math.floor(x), Math.floor(y));
   const n = walls.size ? corners.filter(([x, y]) => blocked(x, y, wallAt)).length : 0;
   let cover = n >= 3 ? 5 : n >= 1 ? 2 : 0;
-  const low = new Set(sc.low || []);
+  const low = keySet(sc.low || NONE);
   if (!cover && low.size && blocked(tx + s / 2, ty + s / 2, (x, y) => low.has(sqKey(Math.floor(x), Math.floor(y))))) cover = 2;
   if (!cover && others.length && blocked(tx + s / 2, ty + s / 2, (x, y) => others.some(o => near(x, y, o)))) cover = 2;
   return cover;
@@ -116,6 +144,14 @@ export function lightSources(s: GameState, sc: Scene) {
 }
 
 const LEVEL = { dark: 0, dim: 1, bright: 2 } as const;
+const arrIds = new WeakMap<Uint8Array, number>();
+let arrN = 0;
+/** A memo key for a (memoised, never changed) light array: cheaper than joining 30k cells. */
+const idOf = (a: Uint8Array) => {
+  let n = arrIds.get(a);
+  if (!n) arrIds.set(a, (n = ++arrN));
+  return n;
+};
 const cache = new Map<string, Uint8Array>();
 function memo(key: string, f: () => Uint8Array) {
   let v = cache.get(key);
@@ -132,10 +168,10 @@ export function lightLevels(s: GameState, sc: Scene): Uint8Array {
   const { cols, rows } = sc.grid;
   const base = LEVEL[sc.light || 'bright'];
   const srcs = base === 2 ? [] : lightSources(s, sc);
-  return memo(`L|${sc.id}|${cols}x${rows}|${base}|${wallKey(sc)}|${JSON.stringify(srcs)}`, () => {
+  return memo(`L|${sc.id}|${cols}x${rows}|${base}|${wallsOf(sc).id}|${JSON.stringify(srcs)}`, () => {
     const out = new Uint8Array(cols * rows).fill(base);
     if (base === 2) return out;
-    const walls = wallSet(sc), f = ft(sc);
+    const walls = wallsOf(sc), f = ft(sc);
     for (const l of srcs) {
       const r = (l.bright + l.dim) / f, rb = l.bright / f;
       const cx = l.x + (l.size - 1) / 2, cy = l.y + (l.size - 1) / 2;
@@ -172,17 +208,20 @@ export function visionFor(s: GameState, charIds: Id[]): Uint8Array | null {
   const { cols, rows } = sc.grid;
   const light = lightLevels(s, sc);
   const eyes = viewers.map(({ t, c }) => ({ x: Math.round(t.x), y: Math.round(t.y), size: t.size, dv: blind(c) ? -1 : darkvisionOf(s, c) / ft(sc) }));
-  return memo(`V|${sc.id}|${cols}x${rows}|${wallKey(sc)}|${JSON.stringify(eyes)}|${light.join('')}`, () => {
+  const fine = sc.grid.feet === 1; // 1 ft cells: straight-line distances, one eye in the token's middle
+  return memo(`V|${sc.id}|${cols}x${rows}|${wallsOf(sc).id}|${JSON.stringify(eyes)}|${idOf(light)}`, () => {
     const out = new Uint8Array(cols * rows);
-    const walls = wallSet(sc);
+    const walls = wallsOf(sc);
     for (const e of eyes) {
       if (e.dv < 0) continue;
-      const from = footprint(e.x, e.y, e.size);
+      const m = Math.floor(e.size / 2);
+      const from: [number, number][] = fine ? [[e.x + m, e.y + m]] : footprint(e.x, e.y, e.size);
       for (let y = 0; y < rows; y++)
         for (let x = 0; x < cols; x++) {
           const i = y * cols + x;
           if (out[i] === 3) continue;
-          const d = Math.max(0, Math.abs(x - (e.x + (e.size - 1) / 2)) - (e.size - 1) / 2, Math.abs(y - (e.y + (e.size - 1) / 2)) - (e.size - 1) / 2);
+          const ex = Math.max(0, Math.abs(x - (e.x + (e.size - 1) / 2)) - (e.size - 1) / 2), ey = Math.max(0, Math.abs(y - (e.y + (e.size - 1) / 2)) - (e.size - 1) / 2);
+          const d = fine ? Math.hypot(ex, ey) : Math.max(ex, ey);
           const v = seenAs(light[i], e.dv > 0 && d <= e.dv + 0.01);
           if (v <= out[i]) continue;
           if (from.some(([fx, fy]) => lineOfSight(sc, fx, fy, x, y, walls))) out[i] = v;
@@ -208,13 +247,14 @@ export function sees(s: GameState, c: Character, from: Box, to: Box) {
   return footprint(Math.round(to.x), Math.round(to.y), to.size).some(([x, y]) => {
     if (x < 0 || y < 0 || x >= sc.grid.cols || y >= sc.grid.rows) return false;
     if (light[y * sc.grid.cols + x] > 0) return true;
+    if (f === 1) return dv > 0 && boxFeet(from, { x, y, size: 1 }, 1) <= dv;
     const dx = Math.max(0, x - (from.x + from.size - 1), from.x - x), dy = Math.max(0, y - (from.y + from.size - 1), from.y - y);
     return dv > 0 && Math.max(dx, dy) * f <= dv;
   });
 }
 
 /** Does vision matter on this scene (walls or less than bright light)? Otherwise everyone sees everything. */
-export const visionMatters = (sc?: Scene) => !!sc && (wallSet(sc).size > 0 || (sc.light || 'bright') !== 'bright');
+export const visionMatters = (sc?: Scene) => !!sc && (wallsOf(sc).size > 0 || (sc.light || 'bright') !== 'bright');
 
 /** Vision as the digit string players get (Scene.vis) and back. */
 export const visToString = (v: Uint8Array) => v.join('');

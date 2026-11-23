@@ -12,7 +12,7 @@ import type { Character, GameState, Id, Token } from '../../../shared/types.ts';
 import { charOfToken, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { offerReaction, spendUse, type AttackInfo, type AttackedInfo, type CastInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo, type RolledInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
-import { addCond, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, route, saveRoll, settle, stamp, walk, type Hit } from '../core.ts';
+import { addCond, bodies, dropConds, freeAt, adjFt, ftPer, sizeSq, pointFt, gap, has, heal, hostile, isOut, name, rollEv, route, saveRoll, settle, stamp, walk, type Hit } from '../core.ts';
 
 const ROUNDS = 10; // one minute
 const FEAT = new Map(FEATURES.filter(f => f.cls === 'cleric').map(f => [f.id, f]));
@@ -37,7 +37,7 @@ const asks = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 const res = (ok: boolean) => (ok ? 'frag.cleric.saved' : 'frag.cleric.failed');
 const dupId = (c: Character) => `dup-${c.id}`;
 const dupOf = (s: GameState, c: Character) => scene(s)?.tokens[dupId(c)];
-const feetTo = (s: GameState, a: { x: number; y: number }, b: [number, number]) => Math.max(Math.abs(a.x - b[0]), Math.abs(a.y - b[1])) * ftPer(s);
+const feetTo = (s: GameState, a: { x: number; y: number; size: number }, b: [number, number]) => pointFt(s, a, b);
 
 /** The highest a dice expression can roll ("2d8+3" -> 19). */
 export const maxOf = (expr: string) =>
@@ -79,7 +79,7 @@ function destroyUndead(ctx: Ctx, c: Character, turned: Character[]) {
 /** Pushes a Large or smaller creature straight away from `from`, up to `ft`, stopping at walls and creatures. */
 function pushAway(ctx: Ctx, from: Token, t: Token, ft: number) {
   const s = ctx.state;
-  if (t.size > 2) return 0;
+  if (sizeSq(s, t) > 2) return 0;
   const dx = Math.sign(t.x - from.x), dy = Math.sign(t.y - from.y);
   let moved = 0;
   for (let i = 0; i < Math.round(ft / ftPer(s)) && (dx || dy); i++) {
@@ -314,7 +314,7 @@ export function attack(x: AttackInfo) {
   }
   if (!x.a.spell && hasFeature(x.att, 'war-priest') && turnInfo(s).charId === x.att.id) (x.att.resources ??= {})._attacked = stamp(s);
   const dup = dupOf(s, x.att);
-  if (dup && x.dist <= ftPer(s) && gap(s, dup, x.ttok) <= ftPer(s)) x.adv(1, 'duplicity');
+  if (dup && x.dist <= adjFt(s) && gap(s, dup, x.ttok) <= adjFt(s)) x.adv(1, 'duplicity');
   if (x.att.resources?._shadowCloak) delete x.att.resources._shadowCloak; // attacking ends Cloak of Shadows (the engine drops 'invisible')
   // shortcut: Warding Flare goes off by itself (the roll can't wait for an answer); add an auto/ask setting per player when wanted
   const t = x.tgt, f = FEAT.get('warding-flare')!;

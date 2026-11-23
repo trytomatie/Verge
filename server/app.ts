@@ -19,6 +19,7 @@ import { campaignDir, load, makeSaver, ROOT } from './store.ts';
 import { createTable } from './table.ts';
 import { startTunnel, type Tunnel } from './tunnel.ts';
 import { eventFor, tokenVisible, viewFor } from './view.ts';
+import { packScene } from '../shared/grid.ts';
 import { visionMatters } from '../shared/vision.ts';
 
 export interface ServerOptions {
@@ -72,7 +73,8 @@ export async function startServer(opts: ServerOptions = {}) {
   let aiPresence: GameState['aiPresence'] = 'away'; // here / dozing / waking / away (server/presence.ts); everyone sees it
   const stateFor = (who: Who): GameState => {
     const p = table.state.settings.aiRole === 'off' ? undefined : aiPresence;
-    return who.role === 'dm' ? { ...viewFor(table.state, who), aiLink, aiPresence: p } : { ...viewFor(table.state, who), aiPresence: p };
+    const v = who.role === 'dm' ? { ...viewFor(table.state, who), aiLink, aiPresence: p } : { ...viewFor(table.state, who), aiPresence: p };
+    return { ...v, scenes: Object.fromEntries(Object.entries(v.scenes).map(([id, sc]) => [id, packScene(sc)])) }; // big cell lists as run lengths (net.ts unpacks)
   };
   let broadcastQueued = false;
   // shortcut: sends each client its whole filtered state per change; switch to diffs if states get big.

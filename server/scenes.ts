@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { GRID_LIMITS, gridFit, type Grid } from '../shared/scenes.ts';
+import { convertScene, isFine } from '../shared/grid.ts';
 import type { Scene } from '../shared/types.ts';
 import { isDmSide, switchScene, tidyLow, type Handler } from './table.ts';
 import { requestFinished } from './jobs.ts';
@@ -63,18 +64,20 @@ const inRange = (v: number, [lo, hi]: readonly [number, number]) => Number.isFin
 
 /** A full grid from a partial one: missing fields come from `base`, then the map (squares that fit), then defaults. */
 export function normGrid(g: Partial<Grid> | undefined, map: Scene['map'], base?: Grid): Grid | string {
-  const size = num(g?.size) ?? base?.size ?? 100;
-  if (!inRange(size, GRID_LIMITS.size)) return `Grid size is ${GRID_LIMITS.size[0]}-${GRID_LIMITS.size[1]} px`;
+  // feet 1 = a fine scene (1 ft cells, shared/grid.ts): smaller cells in px, more of them
+  const feet = num(g?.feet) ?? base?.feet ?? 5;
+  if (feet !== 1 && !inRange(feet, GRID_LIMITS.feet)) return `Feet per square is 1 (fine grid) or ${GRID_LIMITS.feet[0]}-${GRID_LIMITS.feet[1]}`;
+  const fine = feet === 1, sizes = fine ? GRID_LIMITS.fineSize : GRID_LIMITS.size, counts = fine ? GRID_LIMITS.cells : GRID_LIMITS.squares;
+  const size = num(g?.size) ?? base?.size ?? (fine ? 20 : 100);
+  if (!inRange(size, sizes)) return `Grid size is ${sizes[0]}-${sizes[1]} px`;
   const offsetX = num(g?.offsetX) ?? base?.offsetX ?? 0, offsetY = num(g?.offsetY) ?? base?.offsetY ?? 0;
   if (!(offsetX >= 0 && offsetX < size && offsetY >= 0 && offsetY < size)) return 'Grid offset is 0 up to the square size';
-  const feet = num(g?.feet) ?? base?.feet ?? 5;
-  if (!inRange(feet, GRID_LIMITS.feet)) return `Feet per square is ${GRID_LIMITS.feet[0]}-${GRID_LIMITS.feet[1]}`;
   // a new size or offset refits the squares to the picture unless cols/rows are given too
   const refit = map && (g?.size !== undefined || g?.offsetX !== undefined || g?.offsetY !== undefined || !base);
-  const fit = map ? gridFit(map.w, map.h, size, offsetX, offsetY) : undefined;
+  const fit = map ? gridFit(map.w, map.h, size, offsetX, offsetY, fine) : undefined;
   const cols = num(g?.cols) ?? (refit ? fit!.cols : base?.cols ?? 20), rows = num(g?.rows) ?? (refit ? fit!.rows : base?.rows ?? 15);
-  if (!Number.isInteger(cols) || !Number.isInteger(rows) || !inRange(cols, GRID_LIMITS.squares) || !inRange(rows, GRID_LIMITS.squares))
-    return `A scene is ${GRID_LIMITS.squares[0]}-${GRID_LIMITS.squares[1]} squares each way`;
+  if (!Number.isInteger(cols) || !Number.isInteger(rows) || !inRange(cols, counts) || !inRange(rows, counts))
+    return `A scene is ${counts[0]}-${counts[1]} ${fine ? 'cells' : 'squares'} each way`;
   return { size, offsetX, offsetY, feet, cols, rows };
 }
 
@@ -131,8 +134,9 @@ export const sceneHandlers: Record<string, Handler> = {
   },
 
   /** Rename a scene, change its grid or its entry ("x,y", '' or null clears it); squares that fall off a
-   *  smaller grid lose their walls/fog/entry and tokens move back inside. */
-  sceneUpdate(ctx, a: { id: string; name?: string; grid?: Partial<Grid>; entry?: string | null }) {
+   *  smaller grid lose their walls/fog/entry and tokens move back inside. `fine` (or a grid with feet 1 / 5+)
+   *  switches between 5 ft squares and 1 ft cells: tokens, walls, fog and entry convert (shared/grid.ts). */
+  sceneUpdate(ctx, a: { id: string; name?: string; grid?: Partial<Grid>; entry?: string | null; fine?: boolean }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM edits scenes';
     const sc = ctx.state.scenes[a.id];
     if (!sc) return 'No such scene';
@@ -140,6 +144,12 @@ export const sceneHandlers: Record<string, Handler> = {
       const name = cleanName(a.name);
       if (!name) return 'Give the scene a name';
       sc.name = name;
+    }
+    const fine = a.fine ?? (a.grid?.feet !== undefined ? Number(a.grid.feet) === 1 : undefined);
+    if (fine !== undefined && fine !== isFine(sc.grid)) {
+      if (ctx.state.combat && ctx.state.activeScene === sc.id) return 'End the fight first';
+      convertScene(sc, fine ? 'fine' : 'normal');
+      if (a.grid && !fine && a.grid.feet === undefined) a.grid = { ...a.grid, feet: 5 };
     }
     if (a.grid) {
       const g = normGrid(a.grid, sc.map, sc.grid);

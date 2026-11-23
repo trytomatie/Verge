@@ -20,6 +20,7 @@ import { audioHandlers } from './audio.ts';
 import { lightHandlers } from './light.ts';
 import { provokingWalk } from './rules/opportunity.ts';
 import { sizeSquares } from '../shared/statblock.ts';
+import { cellFeet, cellsToSquares, sizeCells } from '../shared/grid.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
 import { findPath, pathFeet, segmentClear } from '../shared/collision.ts';
 import { arrivalSquares } from '../shared/scenes.ts';
@@ -83,10 +84,12 @@ export function switchScene(s: GameState, id: Id, party: boolean) {
   const pcs = Object.values(from.tokens).filter(t => t.charId && s.characters[t.charId]?.kind === 'pc');
   const coming = new Set(pcs.map(t => t.charId));
   for (const t of Object.values(to.tokens)) if (coming.has(t.charId)) delete to.tokens[t.id]; // left here last time
-  const spots = arrivalSquares(to, pcs.map(t => t.size), Object.values(to.tokens));
+  // sizes follow the new scene's unit (a medium PC is 1 square, or 5 cells on a fine scene)
+  const sizes = pcs.map(t => sizeCells(cellsToSquares(t.size, from.grid), to.grid));
+  const spots = arrivalSquares(to, sizes, Object.values(to.tokens));
   pcs.forEach((t, i) => {
     delete from.tokens[t.id];
-    to.tokens[t.id] = { ...t, ...spots[i] };
+    to.tokens[t.id] = { ...t, ...spots[i], size: sizes[i], seenAt: undefined };
   });
   return pcs.length;
 }
@@ -100,9 +103,9 @@ export function tidyLow(sc: Scene) {
 }
 
 export const nameOf = (s: GameState, tokenId: Id) => charOfToken(s, tokenId)?.sheet.name || tokenOf(s, tokenId)?.name || '?';
-/** Distance in feet between squares (5e default: diagonals cost the same as straight moves). */
-export const feet = (s: GameState, ax: number, ay: number, bx: number, by: number) =>
-  Math.max(Math.abs(ax - bx), Math.abs(ay - by)) * (scene(s)?.grid.feet || 5);
+/** Distance in feet between cells (5e default: diagonals cost the same as straight moves; straight-line
+ *  feet on fine scenes, shared/grid.ts). */
+export const feet = (s: GameState, ax: number, ay: number, bx: number, by: number) => cellFeet(bx - ax, by - ay, scene(s)?.grid.feet || 5);
 
 /** May this actor control this character? DM and AI: always; players: their own PC and their battle extras. */
 export function controls(ctx: Ctx, charId: Id | undefined) {
@@ -297,7 +300,7 @@ const core: Record<string, Handler> = {
       if (old) delete scene(s).tokens[old.id];
     }
     const id = newId('t');
-    scene(s).tokens[id] = { id, charId, name: a.name, x: Math.round(a.x), y: Math.round(a.y), size: a.size || sizeSquares(a.libraryId && s.library[a.libraryId]?.size), hidden: a.hidden };
+    scene(s).tokens[id] = { id, charId, name: a.name, x: Math.round(a.x), y: Math.round(a.y), size: sizeCells(a.size || sizeSquares(a.libraryId && s.library[a.libraryId]?.size), scene(s).grid), hidden: a.hidden };
     // placed during a fight (and visible): rolls initiative and joins it
     if (s.combat && !a.hidden && charId) rulesHandlers.joinFight(ctx, { token: id });
     return { data: { token: id, char: charId } };
@@ -324,7 +327,7 @@ const core: Record<string, Handler> = {
     // revealed during a fight: joins it (if it isn't in the order yet)
     const cb = ctx.state.combat;
     if (a.hidden === false && cb && t.charId && !cb.order.some(o => o.tokenId === t.id)) rulesHandlers.joinFight(ctx, { token: t.id });
-    if (a.size) t.size = Math.max(1, Math.min(6, Math.round(a.size)));
+    if (a.size) t.size = sizeCells(Math.max(0.5, Math.min(6, a.size)), scene(ctx.state).grid); // size in 5 ft squares (1 = medium)
     if (a.name !== undefined) t.name = String(a.name);
   },
 

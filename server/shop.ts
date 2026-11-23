@@ -9,7 +9,9 @@ import { attune } from './rules/items.ts';
 import { dropMissing, equipItem } from '../shared/equip.ts';
 import type { Character, GameState, Id, Shop, Token } from '../shared/types.ts';
 import { controls, isDmSide, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler } from './table.ts';
-import { gap, ftPer } from './rules/core.ts';
+import { adjFt, gap } from './rules/core.ts';
+import { isFine, sizeCells } from '../shared/grid.ts';
+import { freeSpot } from '../shared/scenes.ts';
 
 /** Something that holds items and gold: a character or a loot pile (a marker token with `loot`). */
 interface Holder {
@@ -38,7 +40,7 @@ const tokOf = (s: GameState, h: Holder) => h.pile || (h.char && tokenOfChar(s, h
 /** Within 5 ft of each other on the map (loot piles are taken from next to them). */
 function near(s: GameState, a: Holder, b: Holder) {
   const ta = tokOf(s, a), tb = tokOf(s, b);
-  return !!ta && !!tb && gap(s, ta, tb) <= ftPer(s);
+  return !!ta && !!tb && gap(s, ta, tb) <= adjFt(s);
 }
 /** Is this shop open to this character? */
 export const shopOpenTo = (sh: Shop, charId: Id) => sh.open && (!sh.for?.length || sh.for.includes(charId));
@@ -135,6 +137,10 @@ function moveGold(from: Holder | undefined, to: Holder | undefined, amount: unkn
 /** The first free square next to a token (no wall, no other token), else its own square. */
 function besides(s: GameState, t: Token): [number, number] {
   const sc = scene(s), walls = new Set(sc.walls || []);
+  if (isFine(sc.grid)) {
+    const p = freeSpot(sc, t.x + t.size, t.y, sizeCells(1, sc.grid), 0, t.id);
+    return p ? [p.x, p.y] : [Math.round(t.x), Math.round(t.y)];
+  }
   const taken = new Set(Object.values(sc.tokens).map(k => `${Math.round(k.x)},${Math.round(k.y)}`));
   for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
     const x = Math.round(t.x) + dx, y = Math.round(t.y) + dy, k = `${x},${y}`;
@@ -145,7 +151,7 @@ function besides(s: GameState, t: Token): [number, number] {
 
 function newPile(s: GameState, x: number, y: number, name: string, hidden?: boolean): Token {
   const id = newId('t');
-  const t: Token = { id, name, x, y, size: 1, loot: { items: [], gold: 0 }, ...(hidden ? { hidden: true } : {}) };
+  const t: Token = { id, name, x, y, size: sizeCells(1, scene(s).grid), loot: { items: [], gold: 0 }, ...(hidden ? { hidden: true } : {}) };
   scene(s).tokens[id] = t;
   return t;
 }

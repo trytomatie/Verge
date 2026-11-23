@@ -15,7 +15,7 @@ import type { Ability, Attack, Character, Id, Token } from '../../../shared/type
 import { charOfToken, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { hooks as classHooks, offerReaction, spendUse, type AttackInfo, type AttackedInfo, type CastInfo, type CastingInfo, type HitInfo, type RolledInfo, type RollInfo, type SavedInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
-import { addCond, bodies, damage, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, stamp, walk } from '../core.ts';
+import { addCond, bodies, damage, dropConds, freeAt, adjFt, ftPer, sizeSq, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, stamp, walk } from '../core.ts';
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -294,7 +294,7 @@ export function attack(x: AttackInfo) {
   // shortcut: used by itself for players too (the roll can't wait for an answer), add a toggle if it bothers anyone
   for (const b of bodies(s)) {
     if (b.c.id === att.id || b.c.id === tgt.id || !styled(b.c, 'protection') || !hasShield(b.c)) continue;
-    if (hostile(b.c, tgt) || !hostile(b.c, att) || !canReact(ctx, b.c) || gap(s, b.t, x.ttok) > ftPer(s)) continue;
+    if (hostile(b.c, tgt) || !hostile(b.c, att) || !canReact(ctx, b.c) || gap(s, b.t, x.ttok) > adjFt(s)) continue;
     spendReaction(ctx, b.c);
     x.adv(-1, 'protection');
     ctx.log('act', msg('log.protects', { name: name(tgt) }), { who: name(b.c) });
@@ -346,8 +346,8 @@ export function hit(x: HitInfo) {
 /** Sweeping Attack: another enemy next to the target and in the attacker's reach. */
 function sweepTarget(x: AttackInfo) {
   const s = x.ctx.state, w = weaponOf(x.att, x.a.name);
-  const reach = (w && weaponInfo(w).reach) || ftPer(s);
-  return bodies(s).find(b => b.c.id !== x.tgt.id && b.c.id !== x.att.id && hostile(x.att, b.c) && !isOut(b.c) && gap(s, b.t, x.ttok) <= ftPer(s) && gap(s, x.atok, b.t) <= reach);
+  const reach = (w && weaponInfo(w).reach) || adjFt(s);
+  return bodies(s).find(b => b.c.id !== x.tgt.id && b.c.id !== x.att.id && hostile(x.att, b.c) && !isOut(b.c) && gap(s, b.t, x.ttok) <= adjFt(s) && gap(s, x.atok, b.t) <= reach);
 }
 
 /** After the attack line: maneuver riders, Riposte and Parry. */
@@ -393,7 +393,7 @@ export function attacked(x: AttackedInfo) {
 function rider(x: AttackedInfo, mv: string) {
   const { att, tgt, ctx, out } = x, s = ctx.state, ttok = x.ttok;
   if (!out.held && out.damage >= tgt.sheet.hp.cur + tgt.sheet.hp.temp) return; // the hit drops it anyway
-  const big = ttok.size > 2; // Huge or larger
+  const big = sizeSq(s, ttok) > 2; // Huge or larger
   switch (mv) {
     case 'trip-attack':
       if (big || saveLine(ctx, att, tgt, mv, 'str') || !addCond(tgt, 'prone', ctx)) return;

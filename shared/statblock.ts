@@ -10,7 +10,7 @@ import { SPELLS, avgDice } from './spells.ts';
 export const SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const;
 export type Size = (typeof SIZES)[number];
 /** Token squares per size (tiny shares a square, drawn as 1). */
-export const sizeSquares = (s?: string) => ({ large: 2, huge: 3, gargantuan: 4 })[s as 'large'] || 1;
+export const sizeSquares = (s?: string) => ({ tiny: 0.5, large: 2, huge: 3, gargantuan: 4 })[s as 'large'] || 1; // 5 ft squares (tiny: 3 cells on fine scenes)
 
 export const DAMAGE_TYPES = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder'];
 export const CONDITIONS = ['blinded', 'charmed', 'deafened', 'exhaustion', 'frightened', 'grappled', 'incapacitated', 'invisible', 'paralyzed', 'petrified', 'poisoned', 'prone', 'restrained', 'stunned', 'unconscious'];

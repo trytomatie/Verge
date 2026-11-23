@@ -11,10 +11,11 @@ import { msg } from '../../../shared/i18n/index.ts';
 import { SPELLS, spellCount, statsOf, type SpellDef } from '../../../shared/spells.ts';
 import type { Character, Id, Token } from '../../../shared/types.ts';
 import { darkvisionOf } from '../../../shared/vision.ts';
-import { charOfToken, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
+import { charOfToken, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
+import { perSquare } from '../../../shared/grid.ts';
 import { offerReaction, spendUse, type AttackedInfo, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type RollInfo, type SpareInfo } from '../classes.ts';
 import { isRefusal, target } from '../combat.ts';
-import { addCond, attackRoll, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, spellHooks, stamp, type AttackSpec, type Hit } from '../core.ts';
+import { addCond, attackRoll, bodies, dropConds, freeAt, adjFt, ftPer, sizeSq, pointFt, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, spellHooks, stamp, type AttackSpec, type Hit } from '../core.ts';
 import { castSpell } from '../spells.ts';
 import { revert, shapeInto } from './druid.ts';
 
@@ -95,7 +96,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       if (!STONE.includes(opt)) return refuse('err.wiz.badPick', { list: STONE.join(', ') });
       const r = targets.length ? target(ctx, targets) : { t: me, c };
       if (isRefusal(r)) return r;
-      if (r.c.id !== c.id && (hostile(c, r.c) || gap(s, me, r.t) > ftPer(s))) return refuse('err.pickTarget');
+      if (r.c.id !== c.id && (hostile(c, r.c) || gap(s, me, r.t) > adjFt(s))) return refuse('err.pickTarget');
       dropStone(ctx, c);
       c.conditions.push(`stone:${r.c.id}:${opt}`);
       if (opt === 'speed') r.c.sheet.speed += 10;
@@ -108,7 +109,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       const said = String(opts.item || '').toLowerCase().trim();
       const b = said ? SHAPES().find(x => x.id === said.replace(/[\s_]+/g, '-') || x.name.toLowerCase() === said) : SHAPES().reduce((a, x) => (x.cr > a.cr || (x.cr === a.cr && x.hp > a.hp) ? x : a));
       if (!b) return refuse('err.wiz.badPick', { list: SHAPES().map(x => x.id).join(', ') });
-      shapeInto(c, me, b);
+      shapeInto(c, me, b, perSquare(scene(ctx.state)?.grid));
       res(c)._shape = 1;
       spendUse(c, f);
       ctx.log('act', msg('log.wiz.shape', { _beast: `beast.${b.id}` }), { who });
@@ -249,7 +250,7 @@ function gaze(ctx: Ctx, c: Character, me: Token, targets: Token[]): Result {
   if (r.c.id === c.id) return refuse('err.pickTarget');
   if (isOut(r.c)) return refuse('err.pickLiving');
   const d = gap(ctx.state, me, r.t);
-  if (d > ftPer(ctx.state)) return refuse('err.tooFarTo', { name: name(r.c), d, what: 'Hypnotic Gaze', ft: ftPer(ctx.state) });
+  if (d > adjFt(ctx.state)) return refuse('err.tooFarTo', { name: name(r.c), d, what: 'Hypnotic Gaze', ft: adjFt(ctx.state) });
   const who = name(c);
   if (gazeOf(c) === r.c.id) {
     res(c)._gazeLeft = 2; // until the end of your next turn again
@@ -305,7 +306,7 @@ const SPECS = new Map<Id, AttackSpec>();
 function divertTo(ctx: Ctx, w: Character, att: Character, a: AttackSpec | undefined) {
   const s = ctx.state, atok = tokenOfChar(s, att.id), wtok = tokenOfChar(s, w.id);
   if (!atok || !wtok) return;
-  const reach = Math.max(a?.melee ? ftPer(s) : 60, gap(s, atok, wtok));
+  const reach = Math.max(a?.melee ? adjFt(s) : 60, gap(s, atok, wtok));
   return bodies(s)
     .filter(b => b.c.id !== w.id && b.c.id !== att.id && !has(b.c, 'dead') && gap(s, atok, b.t) <= reach)
     .sort((x, y) => gap(s, atok, x.t) - gap(s, atok, y.t))[0];
@@ -335,12 +336,12 @@ function transpose(ctx: Ctx, c: Character, me: Token, f: Feature, at?: [number, 
   const s = ctx.state;
   if (!Array.isArray(at) || at.length !== 2) return refuse('err.pickSquare');
   const x = Math.round(Number(at[0])), y = Math.round(Number(at[1]));
-  const d = Math.max(Math.abs(x - me.x), Math.abs(y - me.y)) * ftPer(s);
+  const d = pointFt(s, me, [x, y]);
   if (d > 30) return refuse('err.tooFarFor', { d, what: f.name, ft: 30 });
   const there = bodies(s).find(b => b.t.id !== me.id && !has(b.c, 'dead') && x >= b.t.x && x < b.t.x + b.t.size && y >= b.t.y && y < b.t.y + b.t.size);
   ctx.emit({ type: 'fx', fx: 'misty step', from: me.id, at: [x, y] });
   if (there) {
-    if (hostile(c, there.c) || there.c.side !== c.side || there.t.size > 1 || me.size > 1) return refuse('err.wiz.swap');
+    if (hostile(c, there.c) || there.c.side !== c.side || sizeSq(s, there.t) > 1 || sizeSq(s, me) > 1) return refuse('err.wiz.swap');
     const [ox, oy] = [me.x, me.y];
     Object.assign(me, { x: there.t.x, y: there.t.y });
     Object.assign(there.t, { x: ox, y: oy });
@@ -557,7 +558,7 @@ export function turnEnd(ctx: Ctx, c: Character) {
   if (!id) return;
   const me = tokenOfChar(ctx.state, c.id), them = tokenOfChar(ctx.state, id);
   res(c)._gazeLeft = (c.resources?._gazeLeft || 1) - 1;
-  if (!c.resources!._gazeLeft || !me || !them || gap(ctx.state, me, them) > ftPer(ctx.state)) endGaze(ctx, c, id);
+  if (!c.resources!._gazeLeft || !me || !them || gap(ctx.state, me, them) > adjFt(ctx.state)) endGaze(ctx, c, id);
 }
 
 /* ---------------------------------------------------------------- rests */

@@ -14,7 +14,7 @@ import type { Character, Token } from '../../../shared/types.ts';
 import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { spendUse, type AttackInfo, type DamageInfo, type HitInfo, type RollInfo } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
-import { addCond, bodies, dropConds, ftPer, gap, has, hostile, isOut, name, rollEv, saveRoll, setDead, stamp } from '../core.ts';
+import { addCond, bodies, dropConds, adjFt, ftPer, gap, has, hostile, isOut, name, rollEv, saveRoll, setDead, stamp } from '../core.ts';
 import type { AttackSpec } from '../core.ts';
 import { endConcentration } from '../spells.ts';
 
@@ -187,7 +187,7 @@ export function attack(x: AttackInfo) {
   if (has(att, 'reckless') && mine && strMelee(att, a)) x.adv(1, 'reckless');
   // Wolf: friends of a raging wolf-totem barbarian have advantage on melee attacks against foes next to them
   if (a.melee && !a.spell) {
-    const wolf = bodies(s).find(b => b.c.id !== att.id && b.c.side === att.side && has(b.c, 'raging') && totemOf(b.c) === 'wolf' && hasFeature(b.c, 'totem-spirit') && hostile(b.c, tgt) && gap(s, b.t, x.ttok) <= ftPer(s));
+    const wolf = bodies(s).find(b => b.c.id !== att.id && b.c.side === att.side && has(b.c, 'raging') && totemOf(b.c) === 'wolf' && hasFeature(b.c, 'totem-spirit') && hostile(b.c, tgt) && gap(s, b.t, x.ttok) <= adjFt(s));
     if (wolf) x.adv(1, 'wolf totem');
   }
   // shortcut: exhaustion effects live here because Frenzy is its only source; move them to core when another one appears

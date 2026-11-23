@@ -11,6 +11,7 @@
 // nothing in reach from any square it Dashes: melee creatures toward the target, ranged ones only until
 // their longest spell or shot reaches it.
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
+import { perSquare } from '../../shared/grid.ts';
 import { HIT, pickSpell, type SpellPlan } from './monster-spells.ts';
 import { castSpell } from './spells.ts';
 import { buildEntries, humanHolder, weaponsOf } from '../../shared/hotbar.ts';
@@ -20,7 +21,7 @@ import { reachable } from '../../shared/collision.ts';
 import { charOfToken, isDmSide, scene, tokenOf, type Ctx, type Handler } from '../table.ts';
 import { advance, weaponAttack } from './combat.ts';
 import { hooks } from './classes.ts';
-import { bark, bodies, freeAt, ftPer, gap, has, hostile, isOut, name, route } from './core.ts';
+import { bark, bodies, freeAt, adjFt, ftPer, gap, has, hostile, isOut, name, route } from './core.ts';
 import { boxesSee, sees } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 
@@ -83,7 +84,7 @@ function bestAttack(ctx: Ctx, attacks: Attack[], from: Pos, foe: Token, foes: To
     const melee = dist <= wi.reach;
     if (!melee && !(wi.range && dist <= wi.range[1])) continue;
     if (!boxesSee(scene(s), from, foe)) continue; // no line of sight from there
-    const hindered = !melee && (dist > wi.range![0] || foes.some(f => gap(s, from, f) <= ftPer(s)));
+    const hindered = !melee && (dist > wi.range![0] || foes.some(f => gap(s, from, f) <= adjFt(s)));
     const value = avgHit(w.damage) * (hindered ? 0.5 : 1);
     if (!best || value > best.value) best = { w, value, melee };
   }
@@ -93,8 +94,11 @@ function bestAttack(ctx: Ctx, attacks: Attack[], from: Pos, foe: Token, foes: To
 /** Squares the token can walk to (around walls) with `budget` squares of movement and stand on. */
 function squares(ctx: Ctx, t: Token, budget: number): (Pos & { steps: number })[] {
   const s = ctx.state;
+  // fine scenes (1 ft cells): every 5th cell each way is plenty and keeps the turn fast (a 30 ft move has
+  // ~2800 cells); the 5 ft lattice always lands in a 5 ft reach band around a target
+  const k = perSquare(scene(s).grid);
   return [{ x: t.x, y: t.y, size: t.size, steps: 0 }, ...reachable(scene(s), t, t.size, budget * ftPer(s))
-    .filter(p => (p.x !== t.x || p.y !== t.y) && freeAt(s, p.x, p.y, t.size, t.id))
+    .filter(p => (p.x !== t.x || p.y !== t.y) && (k === 1 || ((p.x - t.x) % k === 0 && (p.y - t.y) % k === 0)) && freeAt(s, p.x, p.y, t.size, t.id))
     .map(p => ({ x: p.x, y: p.y, size: t.size, steps: p.steps }))];
 }
 
@@ -129,7 +133,7 @@ export const monsterHandlers: Record<string, Handler> = {
       return finish({ ...out, stuck });
     }
 
-    const foes = bodies(s).filter(b => hostile(c, b.c) && !has(b.c, 'dead') && (tac.finish || !isOut(b.c)) && (!has(b.c, 'hidden') || gap(s, tok, b.t) <= ftPer(s)));
+    const foes = bodies(s).filter(b => hostile(c, b.c) && !has(b.c, 'dead') && (tac.finish || !isOut(b.c)) && (!has(b.c, 'hidden') || gap(s, tok, b.t) <= adjFt(s)));
     const foeToks = foes.filter(b => !isOut(b.c)).map(b => b.t);
     if (!foes.length) {
       ctx.log('act', msg('log.waits', { name: name(c) }));

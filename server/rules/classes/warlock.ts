@@ -11,7 +11,7 @@ import { SPELLS, acOf, mod, statsOf, title } from '../../../shared/spells.ts';
 import type { Character, Token } from '../../../shared/types.ts';
 import { charOfToken, newId, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { offerReaction, spendUse, type AttackInfo, type AttackedInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo, type SpareInfo } from '../classes.ts';
-import { addCond, bodies, damage, dropConds, freeAt, ftPer, has, hostile, inArea, isOut, name, rollEv, saveRoll, signed, stamp, walk } from '../core.ts';
+import { addCond, bodies, damage, dropConds, freeAt, ftPer, sizeSq, pointFt, has, hostile, inArea, isOut, name, rollEv, saveRoll, signed, stamp, walk } from '../core.ts';
 import { activeOf, aimPoint, castSpell, endEffect } from '../spells.ts';
 
 const isRefusal = (x: unknown): x is string => typeof x === 'string';
@@ -60,7 +60,7 @@ function mistyEscape(ctx: Ctx, c: Character, me: Token, from: Token | undefined,
   addCond(c, 'invisible');
   res(c)['misty-escape-on'] = 1; // ends at the start of the warlock's next turn (turnStart)
   const to = escapeTo(ctx, me, from, at);
-  const ft = to ? Math.max(Math.abs(to[0] - me.x), Math.abs(to[1] - me.y)) * ftPer(ctx.state) : 0;
+  const ft = to ? pointFt(ctx.state, me, to) : 0;
   ctx.emit({ type: 'fx', fx: 'misty step', from: me.id, at: to || [me.x, me.y] });
   if (to) Object.assign(me, { x: to[0], y: to[1] }); // a teleport: no walk, no movement used
   ctx.log('act', msg('log.wl.misty', { ft }), { who: name(c) });
@@ -249,7 +249,7 @@ export function hit(x: HitInfo) {
     if (m) x.extra(signed(m), 'agonizing');
   }
   // a hit waiting for the target's Shield answer doesn't push yet (shortcut: and won't after a "no" either)
-  if (hasFeature(att, 'inv-repelling-blast') && x.ttok.size <= 2 && !x.tgt.ask?.hit) {
+  if (hasFeature(att, 'inv-repelling-blast') && sizeSq(x.ctx.state, x.ttok) <= 2 && !x.tgt.ask?.hit) {
     const s = x.ctx.state, t = x.ttok;
     const dx = Math.sign(t.x - x.atok.x), dy = Math.sign(t.y - x.atok.y);
     let moved = 0;

@@ -1,6 +1,8 @@
-// Collision on the map grid: walls are blocked squares (Scene.walls, "x,y"); everything else is walkable.
+// Collision on the map grid: walls are blocked cells (Scene.walls, "x,y"); everything else is walkable.
 // Pure functions, used by the server (moves, approach, monster turns) and the client (path preview).
+// Cells are 5 ft squares or 1 ft cells on fine scenes (shared/grid.ts): the search costs steps in feet.
 import type { Scene } from './types.ts';
+import { pathFeet as feetOfPath } from './grid.ts';
 
 export type Sq = [number, number];
 type Pt = { x: number; y: number };
@@ -9,7 +11,35 @@ type Pt = { x: number; y: number };
 const EPS = 0.1;
 
 export const sqKey = (x: number, y: number) => `${x},${y}`;
-const wallsOf = (scene: Scene) => new Set(scene.walls || []);
+
+/** The walls as a cell grid with a summed-area table (a token's whole box is checked in O(1)). Cached per
+ *  walls list: Scene.walls is always replaced, never changed in place. */
+type Cells = { cols: number; rows: number; wall: Uint8Array; sat: Int32Array };
+const cellCache = new WeakMap<object, Cells>();
+const NO_WALLS: string[] = [];
+function cellsOf(scene: Scene): Cells {
+  const { cols, rows } = scene.grid;
+  const list = scene.walls || NO_WALLS;
+  const old = cellCache.get(list);
+  if (old && old.cols === cols && old.rows === rows) return old;
+  const wall = new Uint8Array(cols * rows);
+  for (const k of list) {
+    const c = k.indexOf(','), x = +k.slice(0, c), y = +k.slice(c + 1);
+    if (x >= 0 && y >= 0 && x < cols && y < rows) wall[y * cols + x] = 1;
+  }
+  const W = cols + 1, sat = new Int32Array(W * (rows + 1));
+  for (let y = 0; y < rows; y++)
+    for (let x = 0, run = 0; x < cols; x++) (run += wall[y * cols + x]), (sat[(y + 1) * W + x + 1] = sat[y * W + x + 1] + run);
+  const out = { cols, rows, wall, sat };
+  cellCache.set(list, out);
+  return out;
+}
+/** Is the whole box (integer corner) inside the grid and free of walls? */
+function boxFree(c: Cells, x: number, y: number, size: number) {
+  if (x < 0 || y < 0 || x + size > c.cols || y + size > c.rows) return false;
+  const W = c.cols + 1, s = c.sat;
+  return s[(y + size) * W + x + size] - s[y * W + x + size] - s[(y + size) * W + x] + s[y * W + x] === 0;
+}
 
 /** The squares a token of `size` at (x, y) covers (positions may be fractional). */
 export function footprint(x: number, y: number, size = 1): Sq[] {
@@ -19,73 +49,88 @@ export function footprint(x: number, y: number, size = 1): Sq[] {
   return out;
 }
 
-function blockedIn(scene: Scene, walls: Set<string>, x: number, y: number, size: number, ignore?: Set<string>) {
-  const g = scene.grid;
-  return footprint(x, y, size).some(([i, j]) => {
-    if (i < 0 || j < 0 || i >= g.cols || j >= g.rows) return true;
-    const k = sqKey(i, j);
-    return walls.has(k) && !ignore?.has(k);
-  });
+function blockedIn(c: Cells, x: number, y: number, size: number, ignore?: Set<number>) {
+  if (Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(size) && !ignore) return !boxFree(c, x, y, size);
+  for (let j = Math.floor(y + EPS); j < Math.ceil(y + size - EPS); j++)
+    for (let i = Math.floor(x + EPS); i < Math.ceil(x + size - EPS); i++) {
+      if (i < 0 || j < 0 || i >= c.cols || j >= c.rows) return true;
+      const k = j * c.cols + i;
+      if (c.wall[k] && !ignore?.has(k)) return true;
+    }
+  return false;
 }
 
 /** Does a token of `size` at (x, y) overlap a wall or stick out of the map? */
 export function isBlocked(scene: Scene, x: number, y: number, size = 1) {
-  return blockedIn(scene, wallsOf(scene), x, y, size);
+  return blockedIn(cellsOf(scene), x, y, size);
 }
 
 /** Can a token slide in a straight line from `from` to `to`? Walls already under it at the start don't
  *  count, so a token standing in a freshly drawn wall can still step out. */
 export function segmentClear(scene: Scene, from: Pt, to: Pt, size = 1) {
-  const walls = wallsOf(scene);
-  if (!walls.size) return true;
-  const ignore = new Set(footprint(from.x, from.y, size).map(([i, j]) => sqKey(i, j)));
+  if (!scene.walls?.length) return true;
+  const c = cellsOf(scene);
+  const ignore = new Set<number>();
+  for (const [i, j] of footprint(from.x, from.y, size)) if (i >= 0 && j >= 0 && i < c.cols && j < c.rows && c.wall[j * c.cols + i]) ignore.add(j * c.cols + i);
   const n = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 0.1));
   for (let i = 1; i <= n; i++) {
     const k = i / n;
-    if (blockedIn(scene, walls, from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, size, ignore)) return false;
+    if (blockedIn(c, from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, size, ignore.size ? ignore : undefined)) return false;
   }
   return true;
 }
 
-/** Feet along a path of squares: diagonals count as straight moves (5e). */
-export const pathFeet = (path: Sq[], feetPer = 5) =>
-  path.slice(1).reduce((n, p, i) => n + Math.max(Math.abs(p[0] - path[i][0]), Math.abs(p[1] - path[i][1])), 0) * feetPer;
+/** Feet along a path of squares: diagonals count as straight moves (5e); straight-line feet on fine scenes. */
+export const pathFeet = (path: Sq[], feetPer = 5) => feetOfPath(path, feetPer);
 
-type Node = { x: number; y: number; steps: number; g: number; prev?: string };
+type Node = { x: number; y: number; steps: number; g: number; prev: number };
 const DIRS: Sq[] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
-/** Dijkstra (A* when there is a goal) over squares, 8-way, diagonals never cut a blocked corner. A diagonal
- *  costs a hair more than a straight step, so equal-length paths come out straight. `occupied` marks more
- *  squares a token can't stand on (e.g. enemies). The start square is never checked. */
-function search(scene: Scene, from: Pt, size: number, maxSteps: number, occupied?: (x: number, y: number) => boolean, goal?: Pt) {
-  const walls = wallsOf(scene);
-  const start: Node = { x: Math.round(from.x), y: Math.round(from.y), steps: 0, g: 0 };
-  const free = (x: number, y: number) => !blockedIn(scene, walls, x, y, size) && !occupied?.(x, y);
-  const h = (n: Pt) => (goal ? Math.max(Math.abs(n.x - goal.x), Math.abs(n.y - goal.y)) : 0);
-  const seen = new Map<string, Node>([[sqKey(start.x, start.y), start]]);
-  const done = new Set<string>();
-  const open: Node[] = [start]; // binary heap on g + h
-  const f = (n: Node) => n.g + h(n);
+/** Dijkstra (A* when there is a goal) over cells, 8-way, diagonals never cut a blocked corner. `g` is the
+ *  cost in steps: on 5 ft squares a diagonal costs a hair more than a straight step (so equal-length paths
+ *  come out straight), on fine scenes it costs sqrt 2. `maxCost` bounds g. `occupied` marks more cells a
+ *  token can't stand on (e.g. enemies). The start cell is never checked. */
+function search(scene: Scene, from: Pt, size: number, maxCost: number, occupied?: (x: number, y: number) => boolean, goal?: Pt) {
+  const c = cellsOf(scene), cols = c.cols;
+  const fine = scene.grid.feet === 1, diag = fine ? Math.SQRT2 : 1.001;
+  const start: Node = { x: Math.round(from.x), y: Math.round(from.y), steps: 0, g: 0, prev: -1 };
+  const free = (x: number, y: number) => boxFree(c, x, y, size) && !occupied?.(x, y);
+  const h = (n: Pt) => {
+    if (!goal) return 0;
+    const dx = Math.abs(n.x - goal.x), dy = Math.abs(n.y - goal.y);
+    return fine ? Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy) : Math.max(dx, dy);
+  };
+  const id = (x: number, y: number) => y * cols + x;
+  const seen = new Map<number, Node>([[id(start.x, start.y), start]]);
+  const done = new Set<number>();
+  const open: Node[] = [start]; // binary heap on f = g + h
+  const fs: number[] = [h(start)];
+  const swap = (a: number, b: number) => {
+    [open[a], open[b]] = [open[b], open[a]];
+    [fs[a], fs[b]] = [fs[b], fs[a]];
+  };
   const push = (n: Node) => {
     let i = open.push(n) - 1;
+    fs.push(n.g + h(n));
     while (i > 0) {
       const p = (i - 1) >> 1;
-      if (f(open[p]) <= f(open[i])) break;
-      [open[p], open[i]] = [open[i], open[p]];
+      if (fs[p] <= fs[i]) break;
+      swap(p, i);
       i = p;
     }
   };
   const pop = () => {
-    const top = open[0], last = open.pop()!;
+    const top = open[0], last = open.pop()!, lf = fs.pop()!;
     if (open.length) {
       open[0] = last;
+      fs[0] = lf;
       for (let i = 0; ; ) {
         const l = 2 * i + 1, r = l + 1;
         let m = i;
-        if (l < open.length && f(open[l]) < f(open[m])) m = l;
-        if (r < open.length && f(open[r]) < f(open[m])) m = r;
+        if (l < open.length && fs[l] < fs[m]) m = l;
+        if (r < open.length && fs[r] < fs[m]) m = r;
         if (m === i) break;
-        [open[m], open[i]] = [open[i], open[m]];
+        swap(m, i);
         i = m;
       }
     }
@@ -93,50 +138,62 @@ function search(scene: Scene, from: Pt, size: number, maxSteps: number, occupied
   };
   while (open.length) {
     const n = pop();
-    const k = sqKey(n.x, n.y);
+    const k = id(n.x, n.y);
     if (done.has(k)) continue;
     done.add(k);
     if (goal && n.x === goal.x && n.y === goal.y) break;
-    if (n.steps >= maxSteps) continue;
     for (const [dx, dy] of DIRS) {
-      const x = n.x + dx, y = n.y + dy, nk = sqKey(x, y);
-      if (done.has(nk) || !free(x, y)) continue;
-      if (dx && dy && (!free(n.x + dx, n.y) || !free(n.x, n.y + dy))) continue;
-      const g = n.g + (dx && dy ? 1.001 : 1);
+      const x = n.x + dx, y = n.y + dy;
+      if (x < 0 || y < 0 || x >= cols || y >= c.rows) continue;
+      const nk = id(x, y);
+      if (done.has(nk)) continue;
+      const g = n.g + (dx && dy ? diag : 1);
+      if (g > maxCost) continue;
       const old = seen.get(nk);
       if (old && old.g <= g) continue;
+      if (!free(x, y)) continue;
+      if (dx && dy && (!free(n.x + dx, n.y) || !free(n.x, n.y + dy))) continue;
       const m: Node = { x, y, steps: n.steps + 1, g, prev: k };
       seen.set(nk, m);
       push(m);
     }
   }
-  return { seen, done };
+  return { seen, done, id };
 }
 
-function trace(seen: Map<string, Node>, x: number, y: number): Sq[] {
+function trace(seen: Map<number, Node>, k: number): Sq[] {
   const out: Sq[] = [];
-  for (let n = seen.get(sqKey(x, y)); n; n = n.prev ? seen.get(n.prev) : undefined) out.unshift([n.x, n.y]);
+  for (let n = seen.get(k); n; n = n.prev >= 0 ? seen.get(n.prev) : undefined) out.unshift([n.x, n.y]);
   return out;
 }
 
-const stepsFor = (scene: Scene, maxFeet?: number) => (maxFeet === undefined ? Infinity : Math.floor(maxFeet / (scene.grid.feet || 5) + 1e-9));
+/** The search's cost bound for `maxFeet`: whole steps on 5 ft squares (the 1.001 diagonals fit under the
+ *  +0.5); on fine scenes the straight-line feet that still round to maxFeet. */
+function costFor(scene: Scene, maxFeet?: number) {
+  if (maxFeet === undefined) return Infinity;
+  const feet = scene.grid.feet || 5;
+  return feet === 1 ? maxFeet + 0.49 : Math.floor(maxFeet / feet + 1e-9) + 0.5;
+}
 
 /** The shortest square path for a token of `size` from `from` (rounded to its square) to the square `to`,
  *  within `maxFeet` if given; null if walls (or `occupied` squares) leave no way. Starts with `from` as given. */
 export function findPath(scene: Scene, from: Pt, to: Pt, size = 1, maxFeet?: number, occupied?: (x: number, y: number) => boolean): Sq[] | null {
   const goal = { x: Math.round(to.x), y: Math.round(to.y) };
-  const { seen, done } = search(scene, from, size, stepsFor(scene, maxFeet), occupied, goal);
-  if (!done.has(sqKey(goal.x, goal.y))) return null;
-  const path = trace(seen, goal.x, goal.y);
+  if (goal.x < 0 || goal.y < 0 || goal.x >= scene.grid.cols || goal.y >= scene.grid.rows) return null;
+  const { seen, done, id } = search(scene, from, size, costFor(scene, maxFeet), occupied, goal);
+  if (!done.has(id(goal.x, goal.y))) return null;
+  const path = trace(seen, id(goal.x, goal.y));
   if (path[0][0] !== from.x || path[0][1] !== from.y) path.unshift([from.x, from.y]);
   return path;
 }
 
-/** Every square a token of `size` can walk to from `from` within `maxFeet`, with the path to each. */
+/** Every square a token of `size` can walk to from `from` within `maxFeet`, with the path to each and its
+ *  cost in feet (`ft`). */
 export function reachable(scene: Scene, from: Pt, size = 1, maxFeet?: number, occupied?: (x: number, y: number) => boolean) {
-  const { seen, done } = search(scene, from, size, stepsFor(scene, maxFeet), occupied);
+  const { seen, done } = search(scene, from, size, costFor(scene, maxFeet), occupied);
+  const feet = scene.grid.feet || 5, fine = feet === 1;
   return [...done].map(k => {
     const n = seen.get(k)!;
-    return { x: n.x, y: n.y, steps: n.steps, path: () => trace(seen, n.x, n.y) };
+    return { x: n.x, y: n.y, steps: n.steps, ft: fine ? Math.round(n.g) : n.steps * feet, path: () => trace(seen, k) };
   });
 }

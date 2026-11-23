@@ -1,5 +1,6 @@
 // The game state. The server owns it; clients get a filtered copy (see server/view.ts).
-// Positions are in grid squares (integers); the map image lines up through Scene.grid.
+// Positions are in grid cells (integers); the map image lines up through Scene.grid. A cell is grid.feet feet:
+// 5 ft squares, or 1 ft cells on fine scenes (shared/grid.ts).
 import type { ClassId } from './classes/types.ts';
 import type { Slot } from './items.ts';
 import type { AudioState, Voice } from './audio.ts';
@@ -224,7 +225,7 @@ export interface Token {
   name?: string; // shown when there is no character
   x: number;
   y: number;
-  size: number; // squares (1 = medium)
+  size: number; // cells per side (1 = medium on 5 ft squares, 5 on fine scenes: shared/grid.ts sizeCells)
   hidden?: boolean; // DM-only
   facing?: 'down' | 'up' | 'left' | 'right';
   loot?: { items: string[]; gold: number }; // a loot pile (chest/bag marker): players next to it take from it
@@ -253,6 +254,8 @@ export interface Scene {
   light?: 'bright' | 'dim' | 'dark';
   lights?: LightSource[];
   vis?: string;
+  // Wire only (shared/grid.ts packScene): walls, low, fog and vis of big scenes as run lengths; net.ts unpacks.
+  packed?: { walls?: string; low?: string; fog?: string; vis?: string };
   drawings?: Drawing[]; // pen, shapes, spell templates, text labels (shared/drawings.ts); layer 'dm' is DM-only
   notes?: string; // DM-only
 }

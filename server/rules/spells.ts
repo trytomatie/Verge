@@ -15,7 +15,7 @@ import { answerOpportunity } from './opportunity.ts';
 import { giveAway } from '../sight.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import {
-  addCond, applyHit, attackRoll, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, inArea, isOut, name, rollEv,
+  addCond, applyHit, attackRoll, bodies, dropConds, freeAt, ftPer, gap, pointFt, has, heal, hostile, inArea, isOut, name, rollEv,
   rollMods, saveRoll, settle, signed, spellHooks, type Hit,
 } from './core.ts';
 
@@ -479,7 +479,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const at = sp.origin === 'self' && sp.shape === 'circle' ? ([me.x, me.y] as [number, number]) : aimPoint(me, a);
       if (!at) return refuse('err.aim');
       if (sp.origin === 'point') {
-        const d = Math.max(Math.abs(at[0] - me.x), Math.abs(at[1] - me.y)) * ftPer(s);
+        const d = pointFt(s, me, at);
         if (d > (sp.range || 0)) return refuse('err.tooFarFor', { d, what: nm, ft: sp.range || 0 });
       }
       const inside = bodies(s).filter(b => !has(b.c, 'dead') && inArea(s, sp.shape!, sp.size!, sp.origin!, me, at, b.t) && (!sp.foes || hostile(c, b.c)));
@@ -627,7 +627,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
     case 'move': {
       const at = aimPoint(me, a);
       if (!at) return refuse('err.pickSquare');
-      const d = Math.max(Math.abs(at[0] - me.x), Math.abs(at[1] - me.y)) * ftPer(s);
+      const d = pointFt(s, me, at);
       if (d > (sp.range || 0)) return refuse('err.tooFarFor', { d, what: nm, ft: sp.range || 0 });
       if (!freeAt(s, at[0], at[1], me.size, me.id)) return refuse('err.squareTaken');
       ctx.emit({ type: 'fx', fx: key, from: me.id, at });

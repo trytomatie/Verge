@@ -15,7 +15,7 @@ import type { Attack, Character, GameState, Token } from '../../../shared/types.
 import { charOfToken, newId, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { offerReaction, type AttackedInfo, type AttackInfo, type CastingInfo, type HitInfo, type RolledInfo, type RollInfo, type UseOpts } from '../classes.ts';
 import { common, isRefusal, weaponAttack } from '../combat.ts';
-import { addCond, bodies, dropConds, freeAt, ftPer, gap, has, hostile, isOut, name, route, stamp, walk } from '../core.ts';
+import { addCond, bodies, dropConds, freeAt, adjFt, ftPer, sizeSq, cellsFor, gap, has, hostile, isOut, name, route, stamp, walk } from '../core.ts';
 
 const pick = (c: Character, id: string) => {
   const v = c.sheet.choices?.[id];
@@ -154,7 +154,7 @@ export function attacked(x: AttackedInfo) {
  *  shortcut: the hook runs before the attacker's roll, so an AI ranger's counter is logged before the attack it answers. */
 function giantKiller(x: AttackInfo) {
   const { ctx, att, tgt } = x;
-  if (inner || preyOf(tgt) !== 'giant-killer' || x.atok.size < 2 || x.dist > ftPer(ctx.state) || !hostile(att, tgt)) return;
+  if (inner || preyOf(tgt) !== 'giant-killer' || sizeSq(ctx.state, x.atok) < 2 || x.dist > adjFt(ctx.state) || !hostile(att, tgt)) return;
   if (isOut(tgt) || INCAP.some(k => has(tgt, k)) || has(att, 'dead')) return;
   const eco = ctx.state.combat?.economy[tgt.id];
   if (eco && !eco.reaction) return;
@@ -273,7 +273,7 @@ function beastStrike(ctx: Ctx, b: Character, t: Token, foe: Token): Result {
   if (has(fc, 'dead')) return refuse('err.alreadyDead', { name: name(fc) });
   const w = b.sheet.attacks.slice().sort((p, q) => avgDice(splitDmg(q.damage).expr) - avgDice(splitDmg(p.damage).expr))[0];
   if (!w) return refuse('err.pickTarget');
-  const reach = weaponInfo(w).reach || ftPer(s);
+  const reach = weaponInfo(w).reach || adjFt(s);
   if (gap(s, t, foe) > reach) {
     const left = moveLeft(ctx, b);
     const to = reachable(scene(s), t, t.size, Number.isFinite(left) ? left : undefined)
@@ -312,15 +312,16 @@ function callCompanion(ctx: Ctx, c: Character, me: Token): Result {
   if (!tokenOfChar(s, id)) {
     const g = scene(s).grid;
     let spot: [number, number] | undefined;
-    for (let r = 1; r <= 2 && !spot; r++)
+    const k = cellsFor(s, 1); // a medium companion: 1 square, 5 x 5 cells on fine scenes
+    for (let r = k; r <= 2 * k && !spot; r++)
       for (let dy = -r; dy <= r + me.size - 1 && !spot; dy++)
         for (let dx = -r; dx <= r + me.size - 1 && !spot; dx++) {
           const x = me.x + dx, y = me.y + dy;
-          if (x >= 0 && y >= 0 && x < g.cols && y < g.rows && freeAt(s, x, y, 1)) spot = [x, y];
+          if (x >= 0 && y >= 0 && x < g.cols && y < g.rows && freeAt(s, x, y, k)) spot = [x, y];
         }
     if (!spot) return refuse('err.ranger.companionNoRoom');
     const tid = newId('t');
-    scene(s).tokens[tid] = { id: tid, charId: id, x: spot[0], y: spot[1], size: 1 };
+    scene(s).tokens[tid] = { id: tid, charId: id, x: spot[0], y: spot[1], size: k };
   }
   ctx.log('act', msg(keep ? 'log.ranger.companionCalled' : 'log.ranger.companionNew', { name: name(b) }), { who });
   return { data: { companion: id, name: name(b), hp: b.sheet.hp.cur } };
@@ -391,7 +392,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       if (!t || !charOfToken(s, t.id)) return refuse('err.pickTarget');
       if (t.id === me.id) return refuse('err.attackSelf');
       if (t.x === r._hbX && t.y === r._hbY) return refuse('err.ranger.hordeOther');
-      if (gap(s, t, { x: r._hbX ?? 0, y: r._hbY ?? 0, size: r._hbS || 1 }) > ftPer(s)) return refuse('err.ranger.hordeNear');
+      if (gap(s, t, { x: r._hbX ?? 0, y: r._hbY ?? 0, size: r._hbS || 1 }) > adjFt(s)) return refuse('err.ranger.hordeNear');
       const w = weaponsOf(c)[r._hbW];
       if (!w) return refuse('err.ranger.hordeFirst');
       inner = true;

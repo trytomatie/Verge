@@ -12,7 +12,7 @@ import { buildEntries, slotFor } from '../../shared/hotbar.ts';
 import { SPELLS, avgDice, avgHit, innateOf, rangeOf, spellCount, spellDice, statsOf } from '../../shared/spells.ts';
 import { boxesSee } from '../../shared/vision.ts';
 import { scene, type Ctx } from '../table.ts';
-import { bodies, ftPer, gap, has, hostile, inArea, isOut } from './core.ts';
+import { bodies, gap, has, hostile, inArea, isOut, pointFt } from './core.ts';
 import { activeOf, concOf } from './spells.ts';
 
 export interface SpellPlan {
@@ -104,7 +104,7 @@ export function pickSpell(ctx: Ctx, c: Character, me: Token, foes: Token[], tac:
         case 'area': {
           const self = sp.origin === 'self' && sp.shape === 'circle';
           const points: [number, number][] = self ? [[me.x, me.y]] : foes
-            .filter(t => (sp.origin === 'point' ? Math.max(Math.abs(t.x - me.x), Math.abs(t.y - me.y)) * ftPer(s) <= (sp.range || 0) : gap(s, me, t) <= (sp.size || 0)))
+            .filter(t => (sp.origin === 'point' ? pointFt(s, me, [t.x, t.y]) <= (sp.range || 0) : gap(s, me, t) <= (sp.size || 0)))
             .map(t => [t.x, t.y]);
           const pool = sp.pool ? avgDice(spellDice(sp, lvl, st.castLevel)) : 0;
           for (const at of points) {
