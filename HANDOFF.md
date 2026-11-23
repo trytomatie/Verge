@@ -292,10 +292,26 @@ other PCs and runs the table).
   (AI only, MCP `reply_dm`, allowed for every AI role). The DM's line reaches the AI as the hub action
   main.ts pushes: `compact` turns it into `DM tells you (an instruction from the human DM: do it, then
   answer with reply_dm): "..."`; `look_at_table` lists DM lines after the AI's last reply as `unanswered`.
-  AI link status: `createMcp({onLink})` reports `listening` (a wait_for_events open) / `busy` / unset (no
-  call for 90 s, or role off); main.ts keeps it in memory and adds it as `aiLink` to the DM's view only.
-  UI: the "AI DM" tab next to Log, unread badge, `AiLink` status. Tests: `tests/chat.test.ts`,
+  AI link status: `createMcp({onLink})` reports the list of connected sessions (`AiSession` {key, role, name,
+  status listening / busy / gone, doing}; gone = no call for 90 s, dropped 10 min later); main.ts keeps it in
+  memory and adds it as `aiLink` to the DM's view only. UI: the "AI DM" tab next to Log, unread badge,
+  `AiLink` status (one dot per role in heavy mode). Tests: `tests/chat.test.ts`,
   `tests/e2e/aichat.spec.ts`. Not built: players whispering to the DM.
+- **Heavy AI mode** (`server/heavy.ts`, `Settings.aiMode 'heavy'`; UI `client/src/dm/HeavyAi.tsx`, texts
+  `shared/i18n/heavy.*.ts`, prompts `heavyPrompt`/`heavyConfig`/`heavyCommand` in `shared/connect.ts`): an MCP
+  request names its session with `?role=dispatch|live|worker&name=` (or `X-Verge-Role`/`X-Verge-Name`);
+  no role = `main`, all tools (budget/light, and old links). mcp.ts keeps the session per call in an
+  `AsyncLocalStorage`. Only in heavy mode: `ROLE_TOOLS` allowlists (`roleRefusal`: "Not your job ... belongs
+  to ..."; every role has `ask_dm`); routing in `wait_for_events` (`routes`): the dispatcher gets dmChat /
+  aiRequest / join (and `sys` log lines), the live DM the rest plus `pass` hub entries from MCP
+  `pass_to_live` (and the desk lines while no dispatcher is connected; `look_at_table` lists `unanswered`
+  only to whoever owns the desk), workers only waiting jobs (re-checked every 2 s; returns at once while
+  jobs wait). Another session's actions count as news (`ownBy`). Board lock (`lockRefusal`): `MAP_TOOLS`
+  by dispatch/worker are refused "Busy, try again" during a fight on the DM side's turn (NPC or a PC no
+  human plays) and while a live turn tool (`TURN_TOOLS`) runs; refused, never queued. Stale jobs: main.ts
+  every 30 s runs `staleJobIds` (the job core's `requeueStale` on a copy whose claim time is the later of
+  claim and the worker's last call, 5 min) and puts each back with `jobRetry`. Tests: `tests/heavy.test.ts`,
+  `tests/e2e/heavy.spec.ts`.
 - **AI DM asks the DM** (`server/ask.ts`, `server/ask-mcp.ts`, `client/src/dm/AskDm.tsx` + `ask.css`, texts
   `ask.*` in `shared/i18n/chat.*.ts`): MCP `ask_dm {question, options 1-3 {label, description?}, context?,
   wait?}` (strict; in `NPC_TOOLS`, so every AI role) runs action `askDm` (AI only) -> `GameState.asks[]`

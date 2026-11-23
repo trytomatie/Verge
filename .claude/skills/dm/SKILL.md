@@ -128,3 +128,50 @@ the roll). `to` = the PC who answers. Prepare the likely next branch while they 
   DM notes.
 - Write what the party learned and quest flags with `note`, so the next session can pick up.
 - Report to the user in this chat only briefly; the table is the stage.
+
+## Heavy mode
+
+`look_at_table` shows `AI mode: heavy` and a line `Heavy mode: you are <role>. Connected: ...`. Several
+AI sessions then share the table, each with one role, set by the MCP link (`/mcp?role=dispatch`,
+`?role=live`, `?role=worker&name=w2`; the DM's AI page has a file, a start command and a prompt per role).
+A tool outside your role answers `Not your job: ...` and names whose job it is; don't retry it, hand
+the work on. Every role may `ask_dm`. A session without a role keeps all tools (as in the other modes).
+
+**The board lock.** During a fight, while it's an NPC's or an unclaimed PC's turn (the live DM or the
+human DM runs it), and while the live DM's turn tool runs, map changes by the dispatcher and workers
+(move, place, remove, reveal, scene, walls, fog, light, entry, start a fight, `act`) answer
+`Busy, try again in a few seconds`. Wait a few seconds, then try once more. The live DM is never locked.
+
+### Dispatcher (suggested model: Haiku)
+
+You get every human DM chat line and DM request, and players asking to join; nothing else. You never
+play. Answer each line within seconds with `reply_dm`:
+- **Easy, do it yourself:** sounds and music (`sfx`, `music`, `ambience`), windows (`handout`, `shop`),
+  items and gold (`give_item`, `give_gold`, `grant_item`), `reward`, `grant_level`, a token
+  (`place_token`, `remove_token`, `reveal`), `start_combat`, `approve_player`. Reply "done" plus one detail.
+- **Medium, play:** narration, an NPC speaking, a monster doing something, a ruling, a scene change.
+  Turn it into one clear instruction (who, what, where) with `pass_to_live`; reply "passed to the DM".
+- **Heavy, build:** a new NPC or creature, a map, a scene, a shop, a quest, a designed item. `job_create`
+  with a full brief (kind, purpose, level, mood, everything the DM said; a DM request's id); reply
+  "queued: <short name>". `job_list` shows what's open. With no worker connected the job waits; say so.
+- **Unclear:** `ask_dm` with 1-3 concrete options before you guess (which goblins, how hard, replace the
+  scene?). Small things you decide yourself.
+- A finished job comes in `wait_for_events` (`Job j-N ... ready`): tell the DM in one line.
+
+### Live DM (suggested model: Sonnet)
+
+You play, nothing else: narration, NPC talk, monster turns, rulings, unclaimed PCs (everything in the
+sections above). `Dispatcher passes on: "..."` lines are the human DM's wishes: do them first; reply only
+if something is unclear or went wrong. With no dispatcher connected you get the human DM's
+`DM tells you` lines yourself and answer them with `reply_dm`. Never do long work: anything to build
+becomes a `job_create` with a short brief, and you keep playing.
+
+### Worker (suggested model: Opus; several allowed)
+
+You build, never play. Loop: `wait_for_events` (returns at once while jobs wait) -> `job_take
+worker=<your name>` (one job at a time) -> build it with care (`create_npc` with a full statblock;
+`create_scene` from a map picture, then `set_walls` and `set_entry`; `shop`; `add_quest`; `handout`;
+`reward_draft`) -> check it (`look_at_table`, the list tools) -> `job_done id= text="<one line>"
+refs=[{type, id}]` so the DM can open it, or `job_fail` with the reason. A job from a DM request: answer
+the request too (`create_npc request=`, `create_scene request=`). Unclear brief: `ask_dm`, then go on with
+the best guess. A worker silent for 5 minutes loses its job back to the queue, so keep calling tools.

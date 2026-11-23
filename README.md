@@ -342,6 +342,24 @@ AI: MCP `ask_dm {question, options: [{label, description?}], context?, wait?}` r
 the answer arrives in `wait_for_events` ("DM answered your question q-N ...") and `look_at_table` lists
 open questions. `wait: true` waits up to 60 s for the answer and returns it. At most 10 open questions.
 
+**Heavy mode** (AI mode "Heavy" on the **AI** page): instead of one AI, several Claude Code windows, each
+with one job:
+- **Dispatcher** (Haiku): reads your AI DM chat and requests. Small things it does at once (sounds,
+  handouts, shops, items, rewards, a token, starting a fight), play it passes to the live DM, big work
+  (an NPC, a map, a shop, a quest) it files as a job, and it answers you right away: "done", "passed to the
+  DM" or "queued: Goblin chieftain". When something is unclear it asks you back.
+- **Live DM** (Sonnet): only plays: narration, NPC talk, monster turns, rulings.
+- **Workers** (Opus, as many as you like): take the jobs from the DM queue and build them.
+
+On the AI page under Heavy each role has three steps: save its file (`verge-dispatch.json` ...), start
+Claude Code in that folder with the command shown (`claude --model haiku --strict-mcp-config --mcp-config
+verge-dispatch.json`), paste its prompt. For a second worker change the worker name first. The page lists
+every connected session (role, worker name, listening / at work / gone, what it does now); next to the
+AI DM tab one dot per role shows the same at a glance. Without a dispatcher the live DM reads your chat
+itself; without a worker jobs wait and the queue says so. During a creature's turn only the live DM moves
+things on the map; the others get "busy, try again". A job whose worker went quiet for 5 minutes goes
+back to waiting.
+
 - A tool call with a misspelled argument (`give_gold gold=60`) is refused with the valid argument names,
   so the AI can correct itself instead of silently losing the value.
 - `create_pc cls=<class>` makes a PC from the class's suggested build (optionally another race,
