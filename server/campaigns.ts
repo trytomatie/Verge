@@ -55,6 +55,7 @@ function fresh(s: GameState) {
   s.narration = undefined;
   s.requests = undefined;
   s.chat = undefined;
+  s.asks = undefined;
   s.jobs = undefined;
   s.settings.allowNames = undefined;
   for (const c of Object.values(s.characters)) delete c.player;

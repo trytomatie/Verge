@@ -20,6 +20,7 @@ import { CreatureButtons, NewCreatureButton } from './CreatureEditor.tsx';
 import { bringParty, openSceneEditor, SceneEditorHost, switchToScene } from './SceneEditor.tsx';
 import { GrantSpellHost } from './GrantSpell.tsx';
 import { GiveItemHost } from './GiveItem.tsx';
+import { AskDmHost, AskQueueCards, openAskCount } from './AskDm.tsx';
 import { DockTabs, npcDrag, ToolsBar } from './ToolsBar.tsx';
 import { DrawPalette } from '../draw/DrawPalette.tsx';
 import { useDrawTool } from '../draw/tool.ts';
@@ -141,6 +142,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           <SceneEditorHost state={state} />
           <GrantSpellHost state={state} />
           <GiveItemHost state={state} />
+          <AskDmHost state={state} />
           {dock === 'tools' && <ToolsBar state={state} dm={me.id || 'dm'} target={charOfToken(state, selected)} brush={brush} setBrush={setBrush} hidden={spawnHidden} setHidden={setSpawnHidden} draw={ds} />}
           {dock === 'tools' && ds.tool && <DrawPalette state={state} dm ds={ds} onClose={() => ds.setTool(null)} />}
           {dock === 'party' && barChar && (
@@ -222,10 +224,11 @@ function Initiative({ state, open }: { state: GameState; open: (c: CardRef) => v
 function Queue({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
   return (
     <div className="win col" style={{ flex: '1 1 45%', minHeight: 0 }}>
-      <span className="ttl">{t('dm.attentionN', { count: state.queue.length })}</span>
+      <span className="ttl">{t('dm.attentionN', { count: state.queue.length + openAskCount(state) })}</span>
       <div className="col scroll grow">
+        <AskQueueCards state={state} />
         {state.queue.map(q => <QueueCard key={q.id} state={state} q={q} onOpen={() => open({ kind: 'queue', id: q.id })} />)}
-        {!state.queue.length && <span className="dim">{t('dm.nothingWaiting')}</span>}
+        {!state.queue.length && !openAskCount(state) && <span className="dim">{t('dm.nothingWaiting')}</span>}
       </div>
     </div>
   );

@@ -12,4 +12,14 @@ export const chatDe: Record<string, string> = {
   'chat.link.busy': 'KI arbeitet',
   'chat.link.none': 'Keine KI verbunden',
   'chat.link.off': 'KI ausgeschaltet',
+  'chat.question': 'Frage',
+  'chat.answer': 'Deine Antwort',
+  // Fragen der KI-SL an die SL (client/src/dm/AskDm.tsx)
+  'ask.title': 'Frage der KI-SL',
+  'ask.of': '{n} von {count}',
+  'ask.own': 'Eigene Antwort',
+  'ask.send': 'Senden',
+  'ask.later': 'Später',
+  'ask.answer': 'Antworten',
+  'ask.keys': 'Tasten 1-{count} wählen einen Vorschlag',
 };

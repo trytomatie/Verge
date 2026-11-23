@@ -32,11 +32,11 @@ export function AiChat({ state }: { state: GameState }) {
         {!lines.length && <span className="dim" style={{ fontSize: 13 }}>{t('chat.empty')}</span>}
         {lines.map(l => (
           <div key={l.n} className={`chat-line ${l.from}`} style={{ alignSelf: l.from === 'dm' ? 'flex-end' : 'flex-start', maxWidth: '85%', textAlign: l.from === 'dm' ? 'right' : 'left' }}>
-            <span className="dim" style={{ fontSize: 11 }}>{t(l.from === 'dm' ? 'chat.you' : 'chat.ai')}</span>
+            <span className="dim" style={{ fontSize: 11 }}>{t(l.from === 'dm' ? 'chat.you' : 'chat.ai')}{l.ask ? ` · ${t(l.from === 'dm' ? 'chat.answer' : 'chat.question')}` : ''}</span>
             <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', padding: '3px 7px', border: `var(--s) solid ${l.from === 'dm' ? 'var(--gold-dim)' : '#4a6a4a'}`, background: l.from === 'dm' ? 'rgba(214, 178, 106, .10)' : 'rgba(79, 191, 58, .08)' }}>{l.text}</div>
           </div>
         ))}
-        {last?.from === 'dm' && <span className="dim" style={{ fontSize: 11, alignSelf: 'flex-end' }}>{t('chat.waiting')}</span>}
+        {last?.from === 'dm' && !last.ask && <span className="dim" style={{ fontSize: 11, alignSelf: 'flex-end' }}>{t('chat.waiting')}</span>}
       </div>
       <form className="row" style={{ gap: 4 }} onSubmit={e => (e.preventDefault(), go())}>
         <textarea id="dm-ai-chat" className="field grow" rows={1} style={{ resize: 'none' }} placeholder={t('chat.ph')} aria-label={t('chat.label')} value={text}

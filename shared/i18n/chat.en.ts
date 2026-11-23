@@ -12,4 +12,14 @@ export const chatEn: Record<string, string> = {
   'chat.link.busy': 'AI at work',
   'chat.link.none': 'No AI connected',
   'chat.link.off': 'AI switched off',
+  'chat.question': 'Question',
+  'chat.answer': 'Your answer',
+  // the AI DM's questions to the DM (client/src/dm/AskDm.tsx)
+  'ask.title': 'Question from the AI DM',
+  'ask.of': '{n} of {count}',
+  'ask.own': 'Own answer',
+  'ask.send': 'Send',
+  'ask.later': 'Later',
+  'ask.answer': 'Answer',
+  'ask.keys': 'Keys 1-{count} pick a suggestion',
 };

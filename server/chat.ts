@@ -8,12 +8,13 @@ import type { Ctx, Handler } from './table.ts';
 export const CHAT_KEEP = 200;
 export const CHAT_MAX = 2000; // characters per line
 
-/** The DM's lines since the AI's last reply (what it still has to answer). */
+/** The DM's lines since the AI's last reply (what it still has to answer); answers to ask_dm questions
+ *  (ChatLine.ask) come to the AI as their own event and owe no reply. */
 export const unanswered = (s: GameState): ChatLine[] => {
   const list = s.chat || [];
   let i = list.length;
   while (i > 0 && list[i - 1].from === 'dm') i--;
-  return list.slice(i);
+  return list.slice(i).filter(l => !l.ask);
 };
 
 function add(ctx: Ctx, from: ChatLine['from'], text: unknown): string | { data: { n: number } } {

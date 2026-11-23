@@ -124,6 +124,7 @@ export function viewFor(s: GameState, who: Who): GameState {
     rewardDrafts: undefined, // prepared rewards are DM-only
     requests: undefined, // DM -> AI requests
     chat: undefined, // the DM <-> AI DM chat
+    asks: undefined, // the AI DM's questions to the DM
     jobs: undefined, // background jobs for the AI (server/jobs.ts)
     aiLink: undefined,
     shops: playerShops(s, who.id), // only open ones this player's PC may trade with

@@ -27,6 +27,7 @@ import { lobbyTools, type CampaignApi } from './lobby-mcp.ts';
 import { partyTools } from './party-mcp.ts';
 import { sightWarning } from './sight.ts';
 import { unanswered } from './chat.ts';
+import { answerLine, askTools, openAskLine } from './ask-mcp.ts';
 import { jobTools } from './job-mcp.ts';
 import { aiModeOf, jobLine, openJobs } from './jobs.ts';
 
@@ -41,7 +42,7 @@ interface ToolDef {
 }
 
 // Tools each AI role may use ('codm' and 'full' get everything).
-const NPC_TOOLS = new Set(['look_at_table', 'wait_for_events', 'say', 'talk', 'talk_end', 'roll_dice', 'reply_dm']);
+const NPC_TOOLS = new Set(['look_at_table', 'wait_for_events', 'say', 'talk', 'talk_end', 'roll_dice', 'reply_dm', 'ask_dm']);
 const LINK_IDLE_MS = 90_000; // no MCP call for this long = the AI counts as gone (aiLink unset)
 const QUIET = new Set(['look_at_table', 'wait_for_events']); // not counted as a reaction
 
@@ -149,6 +150,10 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
     } else if (h.kind === 'action') {
       const a = (h.action || {}) as Record<string, unknown>;
       if (ACTION_SEEN.has(String(a.type))) continue;
+      if (a.type === 'answerAsk') {
+        out.push(answerLine(s, a));
+        continue;
+      }
       if (a.type === 'dmChat') {
         out.push(`${DM_SAYS}: "${cut(String(a.text ?? ''), 2000)}"`);
         continue;
@@ -280,6 +285,8 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     if (jobs.length) L.push(`Open jobs (job_list, job_take):`, ...jobs.map(j => '  ' + jobLine(s, j)));
     const asks = (s.requests || []).filter(r => r.status === 'open');
     if (asks.length) L.push('DM requests (make each, then answer): ' + asks.map(r => `[${r.id}] make a ${r.kind}: ${cut(r.text, 300)} -> ${r.kind === 'creature' ? `create_npc request=${r.id}` : r.kind === 'scene' ? `create_scene request=${r.id} (make the map picture yourself)` : r.kind === 'recap' ? `read_log, then journal_entry kind=recap request=${r.id}` : `ai_request_done request=${r.id}`}`).join(' | '));
+    const asked = openAskLine(s); // ask_dm
+    if (asked) L.push(asked);
     const told = unanswered(s);
     if (told.length) L.push(`${DM_SAYS}, unanswered: ` + told.map(c => `"${cut(c.text, 500)}"`).join(' | '));
     if (s.talk) L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open`);
@@ -354,6 +361,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     ...journalTools({ run, st, pick }), // add_quest, update_quest, complete_objective, journal_entry, read_log
     ...lobbyTools({ run, st, campaigns }), // approve_player, deny_player, list/switch/create_campaign
     ...partyTools({ run, st, findChar, pick }), // create_pc, grant_level, encounter
+    ...askTools({ run, st, hub, mine: n => own.add(n) }), // ask_dm (every AI role: NPC_TOOLS)
     ...jobTools({ run, st }), // job_create, job_list, job_take, job_done, job_fail
     {
       name: 'look_at_table',
@@ -363,7 +371,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     },
     {
       name: 'wait_for_events',
-      description: 'Long-poll what players and the DM do (speech, moves, rolls, hotbar uses, gambits (creative actions), talk replies, turns, damage, rules results, and "DM tells you" instructions from the human DM: do those first, then reply_dm). Pass the `since` from the previous answer; returns as soon as something happens or after timeout_s. Your own actions are left out. Loop on it between your actions.',
+      description: 'Long-poll what players and the DM do (speech, moves, rolls, hotbar uses, gambits (creative actions), talk replies, turns, damage, rules results, and "DM tells you" instructions from the human DM: do those first, then reply_dm; "DM answered your question" for ask_dm). Pass the `since` from the previous answer; returns as soon as something happens or after timeout_s. Your own actions are left out. Loop on it between your actions.',
       shape: {
         since: z.union([z.string(), z.number()]).optional().describe('Cursor "hub:log" from the last answer or look_at_table; omit on the first call'),
         timeout_s: z.number().optional().describe('1-50, default 25'),

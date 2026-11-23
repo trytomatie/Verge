@@ -296,6 +296,18 @@ other PCs and runs the table).
   call for 90 s, or role off); main.ts keeps it in memory and adds it as `aiLink` to the DM's view only.
   UI: the "AI DM" tab next to Log, unread badge, `AiLink` status. Tests: `tests/chat.test.ts`,
   `tests/e2e/aichat.spec.ts`. Not built: players whispering to the DM.
+- **AI DM asks the DM** (`server/ask.ts`, `server/ask-mcp.ts`, `client/src/dm/AskDm.tsx` + `ask.css`, texts
+  `ask.*` in `shared/i18n/chat.*.ts`): MCP `ask_dm {question, options 1-3 {label, description?}, context?,
+  wait?}` (strict; in `NPC_TOOLS`, so every AI role) runs action `askDm` (AI only) -> `GameState.asks[]`
+  (`DmAsk`: id `q-N`, status open/answered, answer, choice; DM-only in `viewFor`, cleared for a fresh
+  campaign, no undo step; max 10 open, 50 kept) plus a `ChatLine` with `ask` = the id. `answerAsk {id,
+  choice | text}` (human DM only) answers and adds the DM's chat line (`ask` lines don't count as
+  `unanswered`). The answer reaches the AI as the hub action main.ts pushes, worded by `answerLine`
+  ("DM answered your question q-N (...)"); `look_at_table` lists open ones (`openAskLine`). `wait: true`
+  polls up to 60 s (`ASK_WAIT_MS`) and marks that hub entry as the AI's own so wait_for_events skips it.
+  DM screen: `AskDmHost` shows the first open question not put aside, chime (`playSfx('chime')`, local) when
+  a new one arrives; keys 1-3 pick, Enter sends an own answer, "Later"/Esc puts it aside (per browser tab,
+  in memory); `AskQueueCards` in the DM queue reopen it. Tests: `tests/ask.test.ts`, `tests/e2e/askdm.spec.ts`.
 - **DM tools** (`client/src/dm/ToolsBar.tsx`, the dock tab next to Party): a hotbar of 5 pages x 12 x 3
   slots (44 px, 1x frames); page layout logic in `barLayout.ts` (`DM_TOOLS`, `toolPages`/`setTool`/
   `clearTool`/`addTool`, tested; localStorage `verge.dmtools.<dmId>`, `verge.dmtoolpage.<dmId>`). A slot is

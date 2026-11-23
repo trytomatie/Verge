@@ -333,6 +333,15 @@ in the thread. The players never see this chat. It is saved with the campaign (t
 number on the tab counts new answers while the Log is open; next to the tabs you see whether the AI is
 listening, at work, not connected or switched off.
 
+**Questions from the AI DM:** when your request is unclear, the AI can ask you back. A window "Question
+from the AI DM" pops up (with a chime) showing the question, why it asks, and 1-3 suggested answers: click
+one or press 1-3, or type your own answer and press Enter. "Later" (or Esc) puts it aside: it stays in the
+DM queue with an "Answer" button to open it again. Several questions come one after another. Questions
+and answers also show in the AI DM chat and are saved with the campaign; players never see them. For the
+AI: MCP `ask_dm {question, options: [{label, description?}], context?, wait?}` returns at once with an id;
+the answer arrives in `wait_for_events` ("DM answered your question q-N ...") and `look_at_table` lists
+open questions. `wait: true` waits up to 60 s for the answer and returns it. At most 10 open questions.
+
 - A tool call with a misspelled argument (`give_gold gold=60`) is refused with the valid argument names,
   so the AI can correct itself instead of silently losing the value.
 - `create_pc cls=<class>` makes a PC from the class's suggested build (optionally another race,
