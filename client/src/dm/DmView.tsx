@@ -1,4 +1,4 @@
-// The DM's screen ("GM screen", wireframe B): initiative and the needs-attention queue on the left,
+// The DM's screen ("GM screen", wireframe B): initiative and the DM queue on the left,
 // the map in the middle with the log, dice and narration under it, info cards on the right.
 // Clicking anything (token, tracker row, log line, queue item, NPC) opens its card; cards can be pinned.
 import { useEffect, useState } from 'react';

@@ -64,7 +64,7 @@ test('the DM sees the table, opens an NPC card and starts a fight', async ({ pag
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`/dm?key=${cfg.dmKey}`);
-  await expect(page.getByText('Needs attention')).toBeVisible();
+  await expect(page.getByText('DM queue')).toBeVisible();
   await page.getByRole('button', { name: 'npcs' }).click();
   await page.getByRole('button', { name: /Snikkle/ }).first().click();
   await expect(page.getByRole('button', { name: 'Place on map' })).toBeVisible();

@@ -145,7 +145,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   "Lv +1" (or the token menu's "Grant a level") lets a PC level up, "Level up" opens the screen for a PC
   you run. Settings: "Players may create characters".
 - **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Engine plays" runs a
-  monster's turn) and **Needs attention** (gambits to rule on: allow, optionally with a check
+  monster's turn) and **DM queue** (gambits to rule on: allow, optionally with a check
   and DC, or no).
 - **Centre:** the map (drag any token), the log, dice (one click per die; the Dis | Normal | Adv switch and the Secret switch; or type `2d6+3`), narration
   (Banner shows it over the map, under the players' turn order and plaque; Say speaks as the selected token).
@@ -168,6 +168,11 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   table tools, page 2 ("Sounds") with the sounds. Make it yours: drag slots to swap them, drag one off or
   right-click it to remove it, **All tools** opens a drawer to drag tools (and NPCs) from; dropping on a
   page tab adds it to that page. Remembered in this browser.
+  - The drawer has a **search box** (names, tooltips and keywords in English and German: "fog", "nebel",
+    "table", "initiative", "door"…) and folds the tools into **groups** (Fog of war, Walls, Fight, Light,
+    Drawing, Sound effects, Music, Ambience, Spawn creatures…). Drag a single tool, or drag a group's header
+    onto a slot: a **group slot** (small arrow in its corner) opens its tools as a dropdown on click or its
+    number key; picking one uses it and closes the list.
   - **Fog of war:** Reveal / Hide are brushes (drag on the map, Esc or right-click stops), the brush size
     slot cycles 1x1 / 3x3 / 5x5; Reveal all lifts the fog, Fog all covers the map. Players see fogged
     squares as black and no NPCs under them (their own PCs always); you see the fog see-through. On maps
@@ -260,7 +265,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   "Spellcasting." and "Innate Spellcasting." traits too (spells Verge doesn't have yet stay as a note). **Ask the AI:**
   describe the creature; the AI DM builds it (`create_npc`) and it opens in the editor for you to check.
   Saving, editing and deleting are undoable; placed copies keep their own stats.
-- **Lobby** (settings): **Players need my approval to join**. A new name lands in Needs attention and a
+- **Lobby** (settings): **Players need my approval to join**. A new name lands in the DM queue and a
   popup with **Let in / Always allow / Deny**; known players walk in. The player list there has **Kick**
   (two clicks: disconnects, frees their PC, needs approval again). **The AI may let players in** allows
   the MCP tools `approve_player` / `deny_player`. The lobby is per campaign.
