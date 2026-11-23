@@ -8,7 +8,7 @@
 import type { Character, Id, ReactionAsk, SpellEffect, Token } from '../../shared/types.ts';
 import { SPELLS, rangeOf, spellCount, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
 import { used } from '../../shared/hotbar.ts';
-import { answerFeature } from './classes.ts';
+import { answerFeature, hooks as classHooks } from './classes.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import {
@@ -105,7 +105,7 @@ export function spellTurnStart(ctx: Ctx, c: Character) {
       const xt = tokenOfChar(s, x.id), ct = tokenOfChar(s, c.id);
       if (!xt || !ct || gap(s, xt, ct) > sp.aura) continue;
       const rolled = Math.max(0, rollEv(ctx, name(x), `${title(e.spell)} damage`, spellDice(sp, e.slot, statsOf(x).level)).total);
-      saves(ctx, x, e.spell, sp, [c], rolled, e.dc ?? statsOf(x).spellDc);
+      saves(ctx, x, e.spell, sp, [c], rolled, e.dc ?? statsOf(x).spellDc, e.slot);
     }
   }
 }
@@ -319,8 +319,10 @@ export function castSpell(ctx: Ctx, c: Character, me: Token, key: string, target
     if (sp.conc) endConcentration(ctx, c);
     else if (active && sp.rounds) endEffect(ctx, c, active, true);
   }
+  const alive = Object.values(s.characters).filter(x => !has(x, 'dead')).map(x => x.id);
   const r = resolve(ctx, c, me, key, sp, slot, targets, a, again, moveMark);
   if (isRefusal(r)) return r;
+  classHooks.cast({ ctx, c, key, slot, killed: alive.filter(id => s.characters[id] && has(s.characters[id], 'dead')) }); // Arcane Ward, Grim Harvest
   if (a.ritual) ctx.log('act', msg('log.spRitual', { _sp: spKey(key) }), { who: name(c) });
   const hold = r.hold;
   if (!again && !moveMark && sp.rounds > 0 && (sp.conc || hold.targets.length || hold.self?.length || hold.hp || sp.aura || sp.again)) {
@@ -407,7 +409,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         rolled = Math.max(0, rollEv(ctx, who, `${nm} damage`, wounded ? spellDice(sp, slot, st.level, sp.hurt) : dmg).total);
       }
       list.forEach(t => cast(t));
-      const r = saves(ctx, c, key, sp, chars, rolled, st.spellDc);
+      const r = saves(ctx, c, key, sp, chars, rolled, st.spellDc, slot);
       return { data: r.data, hold: { targets: r.failed } };
     }
     case 'area': {
@@ -443,7 +445,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         settle(ctx, `${who}: ${nm}`, inside.map(b => ({ char: b.c.id, damage: rolled, type: sp.type, cond: sp.cond })));
         return { data: { affected: inside.map(b => name(b.c)), damage: rolled }, hold: { targets: conds.length ? inside.map(b => b.c.id) : [] } };
       }
-      const r = saves(ctx, c, key, sp, inside.map(b => b.c), rolled, st.spellDc);
+      const r = saves(ctx, c, key, sp, inside.map(b => b.c), rolled, st.spellDc, slot);
       return { data: r.data, hold: { targets: r.failed } };
     }
     case 'auto': {
@@ -573,11 +575,18 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
 }
 
 /** Saving throws against one damage roll: failed = full damage and the conditions, saved = half or none. */
-function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Character[], rolled: number, dc: number) {
+function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Character[], rolled: number, dc: number, slot = sp.lvl) {
   const hits: Hit[] = [];
   const out: Record<string, string> = {};
   const failed: Id[] = [];
+  const spared = classHooks.spare({ ctx, c, key, slot, chars }); // Sculpt Spells: they succeed without a roll
   for (const x of chars) {
+    if (spared.has(x.id)) {
+      const dmg = spared.get(x.id) || !sp.half ? 0 : Math.floor(rolled / 2);
+      if (dmg) hits.push({ char: x.id, damage: dmg, type: sp.type, by: c.id });
+      out[name(x)] = 'saved';
+      continue;
+    }
     const sv = saveRoll(ctx, x, sp.save!);
     const ok = sv >= dc;
     const dmg = ok ? (sp.half ? Math.floor(rolled / 2) : 0) : rolled;

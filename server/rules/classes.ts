@@ -74,6 +74,26 @@ export interface DamageInfo {
   crit?: boolean;
 }
 
+/** A spell that was just cast (server/rules/spells.ts castSpell): Arcane Ward, Grim Harvest. */
+export interface CastInfo {
+  ctx: Ctx;
+  c: Character;
+  key: string; // spell key (shared/spells)
+  slot: number; // slot level spent (0: cantrip; a ritual: the spell's level)
+  killed: Id[]; // creatures that died from it
+}
+
+/** Saving throws against the caster's own spell are about to be rolled: `spare` a creature to have it
+ *  succeed without rolling, `unharmed` = no damage even where a success takes half (Sculpt Spells). */
+export interface SpareInfo {
+  ctx: Ctx;
+  c: Character;
+  key: string;
+  slot: number;
+  chars: Character[];
+  spare(id: Id, unharmed: boolean): void;
+}
+
 export interface ClassModule {
   /** Runs a feature of this class (or its subclasses) from the bar (`use` with action `feat:<id>`). The
    *  caller checked uses, turn and economy, walked into range (rangeFt 5 for 'token' features) and spends
@@ -87,6 +107,8 @@ export interface ClassModule {
   turnStart?(ctx: Ctx, c: Character): void;
   turnEnd?(ctx: Ctx, c: Character): void;
   rest?(ctx: Ctx, c: Character, kind: Recovery): void; // after the engine's own rest handling
+  cast?(x: CastInfo): void;
+  spare?(x: SpareInfo): void;
 }
 
 export const MODULES: Record<ClassId, ClassModule> = { barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock, wizard };
@@ -106,6 +128,13 @@ export const hooks = {
   turnStart: (ctx: Ctx, c: Character) => all().forEach(m => m.turnStart?.(ctx, c)),
   turnEnd: (ctx: Ctx, c: Character) => all().forEach(m => m.turnEnd?.(ctx, c)),
   rest: (ctx: Ctx, c: Character, kind: Recovery) => all().forEach(m => m.rest?.(ctx, c, kind)),
+  cast: (x: CastInfo) => all().forEach(m => m.cast?.(x)),
+  /** Creature id -> unharmed, for the creatures spared from this spell's saves. */
+  spare: (x: Omit<SpareInfo, 'spare'>) => {
+    const out = new Map<Id, boolean>();
+    all().forEach(m => m.spare?.({ ...x, spare: (id, unharmed) => void out.set(id, unharmed || !!out.get(id)) }));
+    return out;
+  },
 };
 
 /* --------------------------------------------------------------- reactions */
@@ -117,7 +146,8 @@ export const hooks = {
  *  (already asked, reaction spent). NPCs and the AI don't get asked: decide for them in the hook. */
 export function offerReaction(ctx: Ctx, c: Character, featureId: string, by: Character) {
   const eco = ctx.state.combat?.economy[c.id];
-  if (c.ask || (eco && !eco.reaction)) return false;
+  const free = FEATURES.find(x => x.id === featureId)?.cost === 'free'; // offered, but takes no reaction (Portent)
+  if (c.ask || (eco && !eco.reaction && !free)) return false;
   c.ask = { id: newId('r'), spell: '', feature: featureId, by: by.id, byName: by.sheet.name };
   return true;
 }
@@ -129,5 +159,5 @@ export function answerFeature(ctx: Ctx, c: Character, featureId: string, by: Id)
   if (!f || !me || !MODULES[f.cls].use) return;
   const r = MODULES[f.cls].use!(ctx, c, me, f, them ? [them] : [], {});
   const eco = ctx.state.combat?.economy[c.id];
-  if (typeof r !== 'string' && eco) eco.reaction = false;
+  if (typeof r !== 'string' && eco && f.cost !== 'free') eco.reaction = false;
 }
