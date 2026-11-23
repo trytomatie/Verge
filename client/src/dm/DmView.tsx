@@ -1,4 +1,4 @@
-// The DM's screen ("GM screen", wireframe B): initiative and the needs-attention queue on the left,
+// The DM's screen ("GM screen", wireframe B): initiative and the DM queue on the left,
 // the map in the middle with the log, dice and narration under it, info cards on the right.
 // Clicking anything (token, tracker row, log line, queue item, NPC) opens its card; cards can be pinned.
 import { useEffect, useState } from 'react';
@@ -11,22 +11,28 @@ import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { charOfToken, CharCard, condName, currentTokenId, Dice, HpBar, LangPicker, LogList, logText, Portrait, Section, send, Toasts, tokensOf } from '../ui.tsx';
 import { ConnectAi } from './ConnectAi.tsx';
+import { AiChat, AiLink } from './AiChat.tsx';
 import { DmTrade } from '../shop/DmTrade.tsx';
 import { Campaigns } from './Campaigns.tsx';
 import { TableRules } from './TableRules.tsx';
 import { JoinActions, JoinToast, LobbySettings } from '../lobby/Lobby.tsx';
 import { CreatureButtons, NewCreatureButton } from './CreatureEditor.tsx';
 import { bringParty, openSceneEditor, SceneEditorHost, switchToScene } from './SceneEditor.tsx';
+import { GrantSpellHost } from './GrantSpell.tsx';
+import { GiveItemHost } from './GiveItem.tsx';
+import { AskDmHost, AskQueueCards, openAskCount } from './AskDm.tsx';
 import { DockTabs, npcDrag, ToolsBar } from './ToolsBar.tsx';
 import { DrawPalette } from '../draw/DrawPalette.tsx';
 import { useDrawTool } from '../draw/tool.ts';
 import { HandoutsPanel } from '../handouts/Handouts.tsx';
+import { RewardPanel } from '../rewards/RewardPanel.tsx';
 import type { Brush } from '../map/api.ts';
 import { SoundPicker } from '../sfx.tsx';
 import { AudioSettings } from '../audio/ui.tsx';
 import { Toggle } from '../toggle.tsx';
 import { dmTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
 import { DmJournalButton } from '../journal/DmJournal.tsx';
+import { JobCards, OPEN_REF, type JobRef } from './Jobs.tsx';
 import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
 
@@ -135,6 +141,9 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           )}
           <DockTabs mode={dock} setMode={setDockMode} />
           <SceneEditorHost state={state} />
+          <GrantSpellHost state={state} />
+          <GiveItemHost state={state} />
+          <AskDmHost state={state} />
           {dock === 'tools' && <ToolsBar state={state} dm={me.id || 'dm'} target={charOfToken(state, selected)} brush={brush} setBrush={setBrush} hidden={spawnHidden} setHidden={setSpawnHidden} draw={ds} />}
           {dock === 'tools' && ds.tool && <DrawPalette state={state} dm ds={ds} onClose={() => ds.setTool(null)} />}
           {dock === 'party' && barChar && (
@@ -143,10 +152,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           )}
         </div>
         <div className="win row" style={{ height: 230, flex: 'none', alignItems: 'stretch', gap: 12, overflow: 'hidden' }}>
-          <div className="col grow" style={{ contain: 'size', minHeight: 0, overflow: 'hidden' }}>
-            <span className="ttl">{t('dm.log')}</span>
-            <LogList entries={state.log.slice(-80)} onPick={e => open({ kind: 'log', n: e.n })} />
-          </div>
+          <LogOrChat state={state} open={open} />
           <div style={{ width: 2, background: 'var(--edge-in)' }} />
           <div className="col" style={{ width: 470, minWidth: 0, flexShrink: 1, gap: 6 }}>
             <span className="ttl">{t('dm.dice')}</span>
@@ -219,13 +225,22 @@ function Initiative({ state, open }: { state: GameState; open: (c: CardRef) => v
 function Queue({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
   return (
     <div className="win col" style={{ flex: '1 1 45%', minHeight: 0 }}>
-      <span className="ttl">{t('dm.attentionN', { count: state.queue.length })}</span>
+      <span className="ttl">{t('dm.attentionN', { count: state.queue.length + openAskCount(state) })}</span>
       <div className="col scroll grow">
+        <AskQueueCards state={state} />
         {state.queue.map(q => <QueueCard key={q.id} state={state} q={q} onOpen={() => open({ kind: 'queue', id: q.id })} />)}
-        {!state.queue.length && <span className="dim">{t('dm.nothingWaiting')}</span>}
+        {!state.queue.length && !openAskCount(state) && <span className="dim">{t('dm.nothingWaiting')}</span>}
+        <JobCards state={state} onOpenRef={r => openRef(r, open)} />
       </div>
     </div>
   );
+}
+
+/** A job's result: library entries and scenes open their card; shops, handouts, items and quests go to their panel. */
+function openRef(r: JobRef, open: (c: CardRef) => void) {
+  if (r.type === 'library') open({ kind: 'npc', id: r.id });
+  else if (r.type === 'scene') open({ kind: 'scene', id: r.id });
+  else window.dispatchEvent(new CustomEvent(OPEN_REF, { detail: r }));
 }
 
 function QueueCard({ state, q, onOpen }: { state: GameState; q: QueueItem; onOpen?: () => void }) {
@@ -272,6 +287,30 @@ function TopBar({ state }: { state: GameState }) {
         label={state.settings.prep ? t('dm.prepOn') : t('dm.prep')} />
       <DmJournalButton state={state} />
       <button className="chip" onClick={() => send({ type: 'undo' })} title={t('dm.undoTip')}>{t('dm.undo')}</button>
+    </div>
+  );
+}
+
+/** The bottom panel's left half: the Log, or the private chat with the AI DM (a badge counts unread replies). */
+function LogOrChat({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
+  const [tab, setTab] = useState<'log' | 'chat'>('log');
+  const lastAi = state.chat?.findLast(l => l.from === 'ai')?.n || 0;
+  const [seen, setSeen] = useState(lastAi);
+  useEffect(() => {
+    if (tab === 'chat') setSeen(lastAi);
+  }, [tab, lastAi]);
+  const unread = (state.chat || []).filter(l => l.from === 'ai' && l.n > seen).length;
+  return (
+    <div className="col grow" style={{ contain: 'size', minHeight: 0, overflow: 'hidden' }}>
+      <div className="row" role="tablist" style={{ gap: 6 }}>
+        <button role="tab" aria-selected={tab === 'log'} className={`tab ttl ${tab === 'log' ? 'on' : ''}`} style={{ padding: '0 4px' }} onClick={() => setTab('log')}>{t('dm.log')}</button>
+        <button role="tab" aria-selected={tab === 'chat'} className={`tab ttl ${tab === 'chat' ? 'on' : ''}`} style={{ padding: '0 4px' }} onClick={() => setTab('chat')}>
+          {t('chat.tab')}{unread > 0 && <span className="badge" style={{ marginLeft: 4, color: '#0c0b0f', background: 'var(--gold)', padding: '0 4px', fontSize: 12 }}>{unread}</span>}
+        </button>
+        <span className="grow" />
+        <AiLink state={state} />
+      </div>
+      {tab === 'log' ? <LogList entries={state.log.slice(-80)} onPick={e => open({ kind: 'log', n: e.n })} /> : <AiChat state={state} />}
     </div>
   );
 }
@@ -383,7 +422,16 @@ function placeNear(state: GameState, libraryId: Id) {
 }
 
 function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
-  const [tab, setTab] = useState<'npcs' | 'scenes' | 'party' | 'notes' | 'handouts' | 'ai' | 'settings' | 'campaigns' | 'trade'>('npcs');
+  const [tab, setTab] = useState<'npcs' | 'scenes' | 'party' | 'notes' | 'handouts' | 'rewards' | 'ai' | 'settings' | 'campaigns' | 'trade'>('npcs');
+  useEffect(() => {
+    const go = (e: Event) => {
+      const r = (e as CustomEvent<JobRef>).detail;
+      if (r.type === 'shop' || r.type === 'item') setTab('trade');
+      else if (r.type === 'handout') setTab('handouts');
+    };
+    window.addEventListener(OPEN_REF, go);
+    return () => window.removeEventListener(OPEN_REF, go);
+  }, []);
   const [notes, setNotes] = useState(state.notes || '');
   const pcs = Object.values(state.characters).filter(c => c.kind === 'pc');
   const [creating, setCreating] = useState(false); // character creation (create/Create.tsx)
@@ -391,7 +439,7 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
   return (
     <div className="win col" style={{ flex: 'none' }}>
       <div className="row wrap" style={{ gap: 0 }}>
-        {(['npcs', 'scenes', 'party', 'notes', 'handouts', 'ai', 'settings', 'campaigns', 'trade'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
+        {(['npcs', 'scenes', 'party', 'notes', 'handouts', 'rewards', 'ai', 'settings', 'campaigns', 'trade'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
       </div>
       {tab === 'npcs' && (
         <div className="col">
@@ -443,6 +491,7 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
       )}
       {tab === 'ai' && <ConnectAi state={state} />}
       {tab === 'handouts' && <HandoutsPanel state={state} />}
+      {tab === 'rewards' && <RewardPanel state={state} />}
       {tab === 'settings' && <SettingsPanel state={state} />}
       {tab === 'trade' && <DmTrade state={state} />}
       {tab === 'campaigns' && <Campaigns />}

@@ -6,6 +6,7 @@ import { msg } from '../shared/i18n/index.ts';
 import { cleanTemplate } from '../shared/statblock.ts';
 import type { AiRequest, GameState, NpcTemplate } from '../shared/types.ts';
 import { isDmSide, type Ctx, type Handler } from './table.ts';
+import { jobForRequest, requestFinished } from './jobs.ts';
 
 const REQUESTS_KEEP = 30;
 
@@ -25,6 +26,7 @@ function finishRequest(ctx: Ctx, id: string, status: 'done' | 'failed', result?:
   r.status = status;
   if (result) r.result = result;
   if (reason) r.reason = String(reason).slice(0, 500);
+  requestFinished(ctx, r);
 }
 
 export const libraryHandlers: Record<string, Handler> = {
@@ -67,6 +69,7 @@ export const libraryHandlers: Record<string, Handler> = {
     const list = (ctx.state.requests ??= []);
     const n = 1 + Math.max(0, ...list.map(r => Number(r.id.slice(2)) || 0));
     const r: AiRequest = { id: `r-${n}`, kind, text, status: 'open', t: Date.now() };
+    jobForRequest(ctx.state, r, r.t); // shows in the DM queue's job list too
     list.push(r);
     if (list.length > REQUESTS_KEEP) list.splice(0, list.length - REQUESTS_KEEP);
     ctx.log('sys', msg('log.aiAsk', { kind, text, id: r.id }), { secret: true });

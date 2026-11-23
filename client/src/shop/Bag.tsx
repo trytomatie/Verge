@@ -6,6 +6,7 @@ import { type DragEvent, useState } from 'react';
 import { t } from '../../../shared/i18n/index.ts';
 import { defOf, parseLine, weightOf, SLOTS } from '../../../shared/items.ts';
 import { equipOf, fits, slotFor, wornCount } from '../../../shared/equip.ts';
+import { isAttuned } from '../../../shared/magic.ts';
 import type { Character, GameState } from '../../../shared/types.ts';
 import { TokenMenu, type MenuItem } from '../tokenmenu.tsx';
 import { send } from '../ui.tsx';
@@ -22,7 +23,11 @@ export const DRAG_EVENT = 'verge-itemdrag'; // on window when a bag drag starts 
 export function itemMenu(state: GameState, c: Character, line: string): MenuItem[] {
   const d = defOf(line), { n } = parseLine(line), out: MenuItem[] = [];
   const eq = equipOf(c.sheet);
-  if (d?.heal) out.push({ id: 'drink', label: t('inv.drink'), icon: itemSrc(line).src, on: () => void send({ type: 'use', char: c.id, action: `item:${d.key}` }) });
+  if (d?.heal || d?.potion) out.push({ id: 'drink', label: t('inv.drink'), icon: itemSrc(line).src, on: () => void send({ type: 'use', char: c.id, action: `item:${d.key}` }) });
+  if (d?.attune) {
+    const on = isAttuned(c.sheet, line);
+    out.push({ id: 'attune', label: on ? t('inv.unattune') : t('inv.attune'), hint: `${c.sheet.attuned?.length || 0}/3`, on: () => void send({ type: 'attune', char: c.id, item: line, on: !on }) });
+  }
   const worn = SLOTS.find(s => eq[s] === parseLine(line).name);
   if (worn) out.push({ id: 'unequip', label: t('inv.unequip'), on: () => void send({ type: 'unequip', char: c.id, slot: worn }) });
   else if (d && slotFor(eq, d)) out.push({ id: 'equip', label: t('inv.equip'), on: () => void send({ type: 'equip', char: c.id, item: line }) });
@@ -48,7 +53,7 @@ export function Bag({ state, c, readOnly, doll }: { state: GameState; c: Charact
     drag.line = line;
     drag.char = c.id;
     ev.dataTransfer.setData(ITEM_TYPE, line);
-    if (d?.heal) ev.dataTransfer.setData('text/plain', JSON.stringify({ id: `item:${d.key}` })); // the bar's Custom page takes it
+    if (d?.heal || d?.potion) ev.dataTransfer.setData('text/plain', JSON.stringify({ id: `item:${d.key}` })); // the bar's Custom page takes it
     ev.dataTransfer.effectAllowed = 'copyMove';
     setTip(null);
     dispatchEvent(new Event(DRAG_EVENT));
@@ -84,11 +89,12 @@ export function Bag({ state, c, readOnly, doll }: { state: GameState; c: Charact
               <img src={ic.src} alt="" className={ic.big ? '' : 'old'} />
               {left > 1 && <span className="n">{left}</span>}
               {worn > 0 && <span className="k">{t('inv.worn')}</span>}
+              {isAttuned(s, line) && <span className="k" style={{ left: 'auto', right: -4, color: '#e8c66a' }} title={t('inv.attuned')}>✦</span>}
             </button>
           );
         })}
       </div>
-      {tip && <ItemTip line={tip.line} at={tip.at} foot={readOnly ? [] : [t('inv.hint')]} />}
+      {tip && <ItemTip line={tip.line} at={tip.at} c={c} foot={readOnly ? [] : [t('inv.hint')]} />}
       {menu && <TokenMenu at={{ x: menu.x, y: menu.y }} title={itemName(menu.line)} items={itemMenu(state, c, menu.line)} onClose={() => setMenu(null)} />}
     </div>
   );

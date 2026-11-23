@@ -56,7 +56,7 @@ export function use(ctx: Ctx, c: Character, _me: Token, f: Feature, targets: Tok
       return { data: { slot, points: pointsLeft(c) } };
     }
     case 'tides-of-chaos':
-      addCond(c, 'tides');
+      addCond(c, 'tides', ctx);
       spendUse(c, f);
       ctx.log('act', msg('log.tides'), { who });
       return { data: { done: f.id } };
@@ -66,7 +66,7 @@ export function use(ctx: Ctx, c: Character, _me: Token, f: Feature, targets: Tok
       if (pointsLeft(c) < 1) return refuse('err.affinityPoints');
       spendUse(c, font());
       delete c.resources._affinity;
-      timed(c, 'affinity-resist', 600); // an hour; a rest ends it too
+      timed(ctx, c, 'affinity-resist', 600); // an hour; a rest ends it too
       ctx.log('act', msg('log.affinity', { type: ancestryType(c) }), { who });
       return { data: { resist: ancestryType(c) } };
     }
@@ -128,7 +128,7 @@ export function casting(x: CastingInfo): string | void {
   const copy = { ...sp, ...(aff ? { mod: true } : {}) };
   const cast: Cast = { c, key: x.key, save: sp.save, careful: 0, allDis: dis, empower: 0, max };
   if (meta.length) {
-    const known = hasFeature(c, 'metamagic') ? metaKnown(c) : [];
+    const known = metaKnown(c); // a sorcerer's picks and Metamagic Adept's
     const bad = meta.find(m => !METAMAGIC.includes(m) || !known.includes(m));
     if (bad) return refuse('err.metaUnknown', { id: bad });
     if (meta.length > 2 || (meta.length === 2 && !meta.includes('empowered'))) return refuse('err.metaOne');
@@ -144,7 +144,7 @@ export function casting(x: CastingInfo): string | void {
       if (m === 'extended') copy.rounds = sp.rounds * 2;
       if (m === 'distant') {
         copy.range = (sp.range || 0) <= 5 ? 30 : sp.range! * 2;
-        addCond(c, 'distant'); // rangeOf (ClassDef.spellRange) reads it during the cast
+        addCond(c, 'distant', ctx); // rangeOf (ClassDef.spellRange) reads it during the cast
       }
       if (m === 'heightened') cast.heighten = (x.targets[0] && charOfToken(ctx.state, x.targets[0].id)?.id) || '';
       if (m === 'twinned') {
@@ -310,9 +310,8 @@ export function rest(_ctx: Ctx, c: Character) {
 
 /* ------------------------------------------------------- wild magic surge */
 
-const timed = (c: Character, cond: string, turns: number) => {
-  addCond(c, cond);
-  (c.resources ??= {})[`_t:${cond}`] = turns;
+const timed = (ctx: Ctx, c: Character, cond: string, turns: number) => {
+  if (addCond(c, cond, ctx)) (c.resources ??= {})[`_t:${cond}`] = turns; // not on a creature immune to it
 };
 
 /** Living creatures within `ft` of c, nearest first (c itself only with `self`). */
@@ -331,7 +330,7 @@ function burst(ctx: Ctx, c: Character, list: Character[], ab: 'dex', dice: strin
   const dc = statsOf(c).spellDc;
   const rolled = dice ? rollEv(ctx, name(c), 'Wild Magic', dice).total : 0;
   const hits: Hit[] = list.map(x => {
-    const ok = saveRoll(ctx, x, ab) >= dc;
+    const ok = saveRoll(ctx, x, ab, cond ? [cond] : undefined, dc) >= dc;
     return { char: x.id, damage: ok ? Math.floor(rolled / 2) : rolled, type, cond: ok ? undefined : cond, by: c.id };
   });
   settle(ctx, `${name(c)}: Wild Magic`, hits);
@@ -339,7 +338,7 @@ function burst(ctx: Ctx, c: Character, list: Character[], ab: 'dex', dice: strin
 
 /** The d100 table, two numbers per entry (1 = 01-02 ... 50 = 99-00); entries not listed are narrated. */
 const SURGE: Record<number, (ctx: Ctx, c: Character) => void> = {
-  1: (_ctx, c) => timed(c, 'surging', 10),
+  1: (ctx, c) => timed(ctx, c, 'surging', 10),
   4: (ctx, c) => burst(ctx, c, around(ctx, c, 20, true), 'dex', '8d6', 'fire'),
   5: (ctx, c) => {
     const t = foes(ctx, c, 120)[0];
@@ -348,11 +347,11 @@ const SURGE: Record<number, (ctx: Ctx, c: Character) => void> = {
     settle(ctx, `${name(c)}: Wild Magic`, [{ char: t.id, damage: each * 7, type: 'force', by: c.id }]);
   },
   6: (ctx, c) => void rollEv(ctx, name(c), 'Wild Magic (inches)', '1d10'),
-  8: (_ctx, c) => timed(c, 'surge-regen', 10),
+  8: (ctx, c) => timed(ctx, c, 'surge-regen', 10),
   10: (ctx, c) => burst(ctx, c, around(ctx, c, 5, true), 'dex', '', undefined, 'prone'),
-  11: (_ctx, c) => addCond(c, 'surge-dis'),
-  13: (_ctx, c) => timed(c, 'third-eye', 10),
-  14: (_ctx, c) => timed(c, 'surge-quick', 10),
+  11: (ctx, c) => addCond(c, 'surge-dis', ctx),
+  13: (ctx, c) => timed(ctx, c, 'third-eye', 10),
+  14: (ctx, c) => timed(ctx, c, 'surge-quick', 10),
   15: (ctx, c) => {
     const me = tokenOfChar(ctx.state, c.id);
     if (!me) return;
@@ -364,14 +363,14 @@ const SURGE: Record<number, (ctx: Ctx, c: Character) => void> = {
     Object.assign(me, { x, y });
     ctx.log('act', msg('log.surgeTeleport'), { who: name(c) });
   },
-  17: (_ctx, c) => addCond(c, 'surge-max'),
+  17: (ctx, c) => addCond(c, 'surge-max', ctx),
   18: (ctx, c) => void rollEv(ctx, name(c), 'Wild Magic (years)', '1d10'),
   20: (ctx, c) => heal(ctx, c, rollEv(ctx, name(c), 'Wild Magic', '2d10').total, 'Wild Magic'),
-  21: (_ctx, c) => {
-    addCond(c, 'potted-plant');
-    addCond(c, 'incapacitated');
+  21: (ctx, c) => {
+    addCond(c, 'potted-plant', ctx);
+    addCond(c, 'incapacitated', ctx);
   },
-  26: (_ctx, c) => timed(c, 'spectral-shield', 10),
+  26: (ctx, c) => timed(ctx, c, 'spectral-shield', 10),
   30: (ctx, c) => {
     const max = statsOf(c).slotsMax;
     const slot = max.findIndex((_m, i) => used(c, `slot${i + 1}`) > 0) + 1;
@@ -386,14 +385,14 @@ const SURGE: Record<number, (ctx: Ctx, c: Character) => void> = {
     settle(ctx, `${name(c)}: Wild Magic`, list.map(x => ({ char: x.id, damage: n, type: 'lightning', by: c.id })));
   },
   34: (ctx, c) => {
-    if (around(ctx, c, 1e9).length) timed(c, 'frightened', 2); // until the end of your next turn
+    if (around(ctx, c, 1e9).length) timed(ctx, c, 'frightened', 2); // until the end of your next turn
   },
-  36: (_ctx, c) => timed(c, 'surge-resist', 10),
+  36: (ctx, c) => timed(ctx, c, 'surge-resist', 10),
   37: (ctx, c) => {
     const list = around(ctx, c, 60);
     if (list.length) settle(ctx, `${name(c)}: Wild Magic`, [{ char: list[ctx.rng(list.length) - 1].id, damage: 0, cond: 'poisoned' }]);
   },
-  41: (ctx, c) => void (ctx.state.combat && addCond(c, 'surge-action')), // used by `entry`, gone at the turn end
+  41: (ctx, c) => void (ctx.state.combat && addCond(c, 'surge-action', ctx)), // used by `entry`, gone at the turn end
   42: (ctx, c) => {
     const list = around(ctx, c, 30);
     if (!list.length) return;
@@ -401,8 +400,8 @@ const SURGE: Record<number, (ctx: Ctx, c: Character) => void> = {
     settle(ctx, `${name(c)}: Wild Magic`, hits);
     heal(ctx, c, hits.reduce((t, h) => t + h.damage, 0), 'Wild Magic');
   },
-  45: (_ctx, c) => addCond(c, 'invisible'),
-  48: (ctx, c) => around(ctx, c, 30, true).forEach(x => timed(x, 'pierce-vulnerable', 10)),
+  45: (ctx, c) => addCond(c, 'invisible', ctx),
+  48: (ctx, c) => around(ctx, c, 30, true).forEach(x => timed(ctx, x, 'pierce-vulnerable', 10)),
   50: (ctx, c) => {
     (c.resources ??= {})['font-of-magic'] = 0;
     ctx.log('act', msg('log.surgePoints'), { who: name(c) });

@@ -6,7 +6,9 @@ import type { Action } from '../../shared/protocol.ts';
 import { ABILITIES, type Ability, type Character, type GameState, type Id, type LogEntry } from '../../shared/types.ts';
 import { createPortal } from 'react-dom';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
-import { SKILLS, spellKey, spellOf } from '../../shared/spells.ts';
+import { SKILLS, spellKey, spellOf, title } from '../../shared/spells.ts';
+import { grantHow, openGrantSpell, spellIcon } from './dm/GrantSpell.tsx';
+import { openGiveItem } from './dm/GiveItem.tsx';
 import { bonusParts, featKey } from './sheetTips.ts';
 import items from '../../assets/icons/index.json';
 import uiElements from '../../assets/ui/elements.json';
@@ -298,6 +300,8 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
           <button className="chip">{t('card.hp')}</button>
           {tok && <button type="button" className="chip" onClick={() => send({ type: 'updateToken', token: tok.id, hidden: !tok.hidden })}>{tok.hidden ? t('card.reveal') : t('card.hide')}</button>}
           <ConditionAdd c={c} />
+          {c.kind === 'pc' && <button type="button" className="chip" onClick={() => openGrantSpell(c.id)}>{t('gs.menu')}</button>}
+          <button type="button" className="chip" onClick={() => openGiveItem(c.id)}>{t('tm.giveItem')}</button>
         </form>
       )}
       {(dm || (!readOnly && !isNpcView)) && <VoiceRow state={state} c={c} />}
@@ -380,6 +384,22 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
               </div>
             </SheetSection>
           )}
+          {!!s.granted?.length && (
+            <SheetSection title={t('gs.granted')}>
+              <div className="sh-list sh-granted">
+                {s.granted.map(g => (
+                  <div key={g.key} className="sh-row" {...tip.on({ title: t(`sp.${g.key}`), src: spellIcon(g.key).src, lines: [grantHow(g.per), ...spellLines(g.key)] })}>
+                    <EntryIcon name={title(g.key)} kind="spell" /><span className="n">{t(`sp.${g.key}`)}</span><span className="h">{grantHow(g.per)}</span>
+                    {dm && !readOnly && <button className="icon-btn" onClick={() => send({ type: 'ungrantSpell', char: c.id, spell: g.key })} aria-label={t('gs.remove', { spell: t(`sp.${g.key}`) })} title={t('gs.remove', { spell: t(`sp.${g.key}`) })}>✕</button>}
+                  </div>
+                ))}
+              </div>
+            </SheetSection>
+          )}
+          {!!s.feats?.length && <SheetSection title={t('card.feats')}><ul className="sh-feats">{s.feats.map(f => {
+            const picks = Object.values(f.picks || {}).flat().map(x => x.replace(/[-_]/g, ' ')).join(', ');
+            return <li key={f.id} {...tip.on({ title: t(`feat.${f.id}`), lines: [t(`feat.${f.id}.text`), picks] })}>{t(`feat.${f.id}`)}{f.ab ? ` (${abbr(f.ab)} +1)` : ''}{picks ? `: ${picks}` : ''}</li>;
+          })}</ul></SheetSection>}
           {s.features.length > 0 && <SheetSection title={t('card.features')}><ul className="sh-feats">{s.features.map((f, i) => {
             const fk = featKey(f);
             const known = hasKey(`sh.feat.${fk.key}`);

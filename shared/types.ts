@@ -4,6 +4,7 @@ import type { ClassId } from './classes/types.ts';
 import type { Slot } from './items.ts';
 import type { AudioState, Voice } from './audio.ts';
 import type { SheetFeat } from './feats.ts';
+import type { Applied } from './magic.ts';
 
 export type Id = string;
 export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
@@ -16,6 +17,7 @@ export interface Attack {
   damage: string; // "1d6+3 piercing"
   range?: string; // "80/320 ft" or "reach 10 ft"; empty = melee 5 ft
   hand?: 'off'; // the off-hand weapon (two-weapon fighting): a bonus action, no ability bonus to damage
+  icon?: string; // a pixel icon id the DM chose (icon_lib_weapon_katana); none = picked by the name
 }
 
 /** Our own minimal 5e sheet, used for PCs and NPCs alike (NPCs simply leave most of it empty). */
@@ -48,6 +50,7 @@ export interface Sheet {
   skills: Record<string, number>; // total bonus by skill key ("sleight_of_hand": 7)
   attacks: Attack[];
   spells: string[]; // spell names; rules look them up
+  granted?: { key: string; per?: number }[]; // spells the DM granted (MCP grant_spell): per unset = cast with slots (also in `spells`, always prepared, kept on level-ups); per = innate, uses per long rest (0 = at will)
   slots?: number[]; // max spell slots per level, index 0 = level 1
   spellcasting?: CreatureCasting; // creatures (Creature Editor): DC, attack and innate spells; slot spells stay in spells/slots
   features: string[];
@@ -60,6 +63,8 @@ export interface Sheet {
   immune?: string[]; // damage types ignored
   vulnerable?: string[]; // damage types taken double
   feats?: SheetFeat[]; // feats taken instead of an Ability Score Improvement (shared/feats.ts)
+  attuned?: string[]; // names of the magic items it is attuned to (at most 3; shared/magic.ts)
+  itemFx?: Applied; // what magic items added to AC, speed, scores and max HP (shared/magic.ts syncItems)
 }
 
 /** A creature's own spellcasting (NPC stat blocks; PCs get theirs from the class). Spells cast with slots are
@@ -178,6 +183,35 @@ export interface AiRequest {
   result?: Id; // what was made (library id for a creature, scene id for a scene)
   reason?: string; // why it failed
   t: number;
+  job?: Id; // the job it shows as in the DM queue (server/jobs.ts); finishing either finishes both
+}
+
+/** One AI session connected over MCP (server/heavy.ts): its role ('main' = the single AI of budget/light
+ *  mode), name, whether it waits for news (listening), works (busy) or went quiet (gone), and what it does. */
+export interface AiSession {
+  key: string;
+  role: 'main' | 'dispatch' | 'live' | 'worker';
+  name: string;
+  status: 'listening' | 'busy' | 'gone';
+  doing?: string;
+  last: number;
+}
+
+/** A background job for the AI: a big piece of content (NPC, map, scene, shop, quest...) built while the live
+ *  DM keeps playing (server/jobs.ts). DM-only. */
+export interface Job {
+  id: Id;
+  kind: 'npc' | 'map' | 'scene' | 'shop' | 'quest' | 'item' | 'other';
+  brief: string;
+  from: 'dm' | 'ai' | 'player';
+  status: 'waiting' | 'working' | 'ready' | 'failed' | 'cancelled';
+  worker?: string;
+  claimedAt?: number;
+  result?: { text: string; refs?: { type: 'library' | 'scene' | 'shop' | 'quest' | 'handout' | 'item'; id: string }[] };
+  error?: string;
+  created: number;
+  updated: number;
+  priority?: number;
 }
 
 export interface Token {
@@ -241,6 +275,38 @@ export interface Handout {
   image?: string; // url
   shown?: number; // ms when last shown (players get it from then on; a newer time pops it up again)
   to?: Id[]; // player ids it was shown to; undefined = everyone. DM-only (stripped for players)
+  t: number;
+}
+
+/** One line of a reward: an item (name, n = count), a spell (name), gold (n gp), xp (n), levels (n) or a free text line. */
+export interface RewardLine {
+  kind: 'item' | 'spell' | 'gold' | 'xp' | 'level' | 'text';
+  name?: string;
+  n?: number;
+  per?: number; // spell: cast innate, this many per long rest (0 = at will); unset = with spell slots
+}
+
+/** A reward the DM prepared and hasn't given yet (server/rewards.ts); DM-only, players never see drafts. */
+export interface RewardDraft {
+  id: Id;
+  title: string;
+  text?: string;
+  lines: RewardLine[]; // may be empty while it is being prepared
+  to?: 'party' | Id[]; // unset: asked when it is given
+  choose?: number;
+}
+
+/** A reward popup (server/rewards.ts): shown to the PCs in `to` (their players see it) and granted to each of
+ *  them when shown, or, with `choose`, the lines each of them picks. */
+export interface Reward {
+  id: Id;
+  title: string;
+  text?: string; // flavour text
+  lines: RewardLine[];
+  to: Id[]; // the PCs who get it (players see only their own PCs here)
+  party?: boolean; // made for the whole party: every player sees it
+  choose?: number; // each PC picks this many lines (granted on take); unset = everything granted at once
+  taken?: Record<Id, number[]>; // PC id -> picked line indexes
   t: number;
 }
 
@@ -341,6 +407,7 @@ export interface Player {
 export interface Settings {
   creativeCharges: number; // per fight, default 2
   aiRole: 'off' | 'full' | 'codm' | 'npcs';
+  aiMode?: 'budget' | 'light' | 'heavy'; // how the AI splits work (server/jobs.ts aiModeOf); unset = 'light'
   dmCalcs: boolean; // true = the DM rules on verdicts instead of the engine
   animMs: number; // walk animation per square, 0 = off
   potionBonus?: boolean; // house rule (BG3): drinking a potion is a bonus action
@@ -375,6 +442,28 @@ export interface Shop {
   for?: Id[]; // character ids it is open to; unset = everyone
 }
 
+/** One line of the DM <-> AI DM chat (server/chat.ts). DM-only. */
+export interface ChatLine {
+  n: number;
+  from: 'dm' | 'ai';
+  text: string;
+  t: number;
+  ask?: Id; // a question of the AI (server/ask.ts) or the DM's answer to it; no reply_dm owed
+}
+
+/** A question the AI DM asks the human DM (MCP ask_dm, server/ask.ts). DM-only. */
+export interface DmAsk {
+  id: Id; // 'q-N'
+  question: string;
+  context?: string;
+  options: { label: string; description?: string }[]; // 1-3 suggested answers
+  status: 'open' | 'answered';
+  answer?: string;
+  choice?: number; // 1-based option the DM picked (unset: their own answer)
+  t: number;
+  at?: number; // when answered
+}
+
 export interface Talk {
   id: Id;
   npc: string;
@@ -401,7 +490,13 @@ export interface GameState {
   shops?: Record<Id, Shop>;
   notes?: string; // campaign notes, DM-only
   requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
+  chat?: ChatLine[]; // the DM <-> AI DM chat (server/chat.ts), DM-only
+  asks?: DmAsk[]; // the AI DM's questions to the DM (server/ask.ts), DM-only
+  jobs?: Job[]; // background jobs for the AI (server/jobs.ts), DM-only
+  aiLink?: AiSession[]; // runtime only: the connected AI sessions, added to the DM's view by main.ts (server/heavy.ts)
   handouts?: Handout[]; // players get the ones shown to them (view.ts)
+  rewards?: Reward[]; // reward popups (server/rewards.ts); players get the ones meant for them (view.ts)
+  rewardDrafts?: RewardDraft[]; // prepared rewards (server/rewards.ts), DM-only
   journal?: Journal; // quests, party notes, people & places, recaps (server/journal.ts; filtered in view.ts)
   audio?: AudioState; // the music and ambience every client plays (server/audio.ts)
   logN: number;

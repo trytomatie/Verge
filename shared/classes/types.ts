@@ -52,6 +52,7 @@ export interface ClassFeature {
   choices?: Choice;
   picks?: (c: Character) => PickOption[] | undefined; // a "which one?" menu on the bar (Wild Shape forms); the pick is sent as `item`; undefined = no menu right now
   when?: (c: Character) => boolean; // only with this pick (an invocation, a pact boon); the feature exists only when true
+  granted?: (c: Character) => boolean; // had whatever the class, level and subclass: a feat's pick (Martial Adept's maneuvers, Eldritch Adept's invocation)
 }
 
 export interface Spellcasting {

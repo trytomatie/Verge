@@ -4,6 +4,9 @@
 //   createCharacter {input, override?}     a new PC (players: when settings.allowCreate; DM: override skips checks)
 //   grantLevel {char, n?}                  DM: the PC may level up n more times
 //   levelUp {char, input, override?}       take a granted level (the DM may level any PC)
+//   grantSpell {char, spell, per?}         DM: give a PC any spell (per unset = cast with slots, else innate per long rest)
+//   ungrantSpell {char, spell}             DM: take a granted spell away again
+import { SPELLS, spellKey, title } from '../../shared/spells.ts';
 import { buildSheet, levelOffer, rollScores, START_GOLD, validateCreate, validateLevel, applyLevel, type CreateInput, type LevelInput } from '../../shared/create.ts';
 import type { Character, Id } from '../../shared/types.ts';
 import { msg } from '../../shared/i18n/index.ts';
@@ -98,6 +101,37 @@ export const createHandlers: Record<string, Handler> = {
     if (total <= 0) return refuse('err.cc.maxLevel');
     c.levelUps = total;
     ctx.log('sys', msg('log.cc.granted', { name: c.sheet.name, level: c.sheet.level + total }));
+  },
+
+  grantSpell(ctx, a: { char: Id; spell: string; per?: number }) {
+    if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
+    const c = ctx.state.characters[a.char];
+    if (!c || c.kind !== 'pc') return refuse('err.cc.notPc');
+    const key = spellKey(String(a.spell || ''));
+    if (!SPELLS[key]) return refuse('err.cc.noSpell');
+    const per = a.per === undefined || a.per === null ? undefined : Math.max(0, Math.min(9, Math.round(Number(a.per)) || 0));
+    const sh = c.sheet;
+    sh.granted = [...(sh.granted || []).filter(g => g.key !== key), per === undefined ? { key } : { key, per }];
+    const name = title(key);
+    const has = sh.spells.some(x => spellKey(x) === key);
+    if (per === undefined && !has) sh.spells.push(name);
+    if (per !== undefined && has) sh.spells = sh.spells.filter(x => spellKey(x) !== key);
+    ctx.log('sys', msg(per === undefined ? 'log.cc.spell' : per ? 'log.cc.spellInnate' : 'log.cc.spellAtWill', { name: sh.name, spell: name, per: per || 0 }));
+  },
+
+  ungrantSpell(ctx, a: { char: Id; spell: string }) {
+    if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
+    const c = ctx.state.characters[a.char];
+    if (!c || c.kind !== 'pc') return refuse('err.cc.notPc');
+    const key = spellKey(String(a.spell || ''));
+    const sh = c.sheet;
+    const g = sh.granted?.find(x => x.key === key);
+    if (!g) return refuse('err.cc.notGranted');
+    sh.granted = sh.granted!.filter(x => x !== g);
+    if (!sh.granted.length) delete sh.granted;
+    // shortcut: a slot grant of a spell the PC already knew takes it off the list too (a grant doesn't record that); the DM re-adds it on a level-up
+    if (g.per === undefined) sh.spells = sh.spells.filter(x => spellKey(x) !== key);
+    ctx.log('sys', msg('log.cc.unspell', { name: sh.name, spell: title(key) }));
   },
 
   levelUp(ctx, a: { char: Id; input: LevelInput; override?: boolean }) {

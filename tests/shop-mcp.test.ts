@@ -52,3 +52,22 @@ test('loot and gold: pile, give, take, split; equip', async () => {
   assert.match(await call('equip', { char: 'Wen', item: 'chain mail' }), /Wen equips Chain mail/);
   assert.match(await call('equip', { char: 'Wen' }), /body: Chain mail/);
 });
+
+test('magic items: grant_item (loose name, equip, attune, charges), attune, list_items by rarity, ungrant_item; unknown args refused', async () => {
+  table.state.characters.zib.sheet.spells = ['Fire Bolt'];
+  const out = await call('grant_item', { char: 'Zib', item: 'wand of fireball', attune: true, charges: 4 });
+  assert.match(out, /Zib gets 1 x Wand of fireballs; Wand of fireballs: wand, rare, attunement \(caster\).*; attuned \(1\/3\); 4\/7 charges/);
+  assert.match(await call('grant_item', { char: 'Wen', item: 'Cloak of protection', equip: true }), /worn: cloak/);
+  assert.match(await call('attune', { char: 'Wen', item: 'cloak of protection' }), /Wen is attuned to: Cloak of protection/);
+  assert.match(await call('equip', { char: 'Wen' }), /attuned \(1\/3\): Cloak of protection; magic items working: Cloak of protection/);
+  assert.match(await call('grant_item', { char: 'Wen', item: "Grandpa's pipe" }), /custom item/);
+  assert.match(await call('grant_item', { char: 'Wen', item: 'Holy avenger', attune: true }), /not attuned \(.*attune/);
+  assert.match(await call('grant_item', { char: 'Wen', item: 'x', bonus: 1 }), /Unknown argument bonus for grant_item\. Valid arguments: char \(required\), item \(required\), qty, equip, attune, charges/);
+  const leg = await call('list_items', { magic: true, rarity: 'legendary' });
+  assert.match(leg, /Vorpal sword: weapon, legendary, attunement/);
+  assert.doesNotMatch(leg, /rare,/);
+  assert.match(await call('list_items', { query: 'flammenzunge', details: true }), /Flame tongue: .* - .*fire/);
+  assert.match(await call('ungrant_item', { char: 'Zib', item: 'Wand of fireballs' }), /Zib has: nothing/);
+  assert.equal(table.state.characters.zib.sheet.attuned, undefined);
+  assert.match(await call('shop', { name: 'Curio Cabinet', add_magic: { rarity: 'rare', n: 2 } }), /Curio Cabinet .*: .*x1, .*x1/);
+});

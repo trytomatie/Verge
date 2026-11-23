@@ -6,7 +6,8 @@ import type { Attack, Character, Economy, GameState, Id } from './types.ts';
 import { SPELLS, dayKey, innateOf, innateSpells, mod, rangeOf, ridersOf, spellCount, spellDice, spellKey, splitDmg, statsOf, title, upcasts, weaponInfo, type SpellDef } from './spells.ts';
 
 import { CLASSES, FEATURES, alwaysPrepared, type Feature } from './classes/index.ts';
-import { usableItems } from './items.ts';
+import { defOf, parseLine, type ItemDef } from './items.ts';
+import { activeItems, chargesLeft, scrollDc, scrollSpell } from './magic.ts';
 import { featActionsOf } from './feats.ts';
 
 // Class features live in shared/classes (one file per class); names and texts are translated: the name key
@@ -94,12 +95,13 @@ const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const BY_NAME = FEATURES.filter(f => FEATURES.filter(g => g.name === f.name).length === 1).map(f => ({ f, re: new RegExp(`^${f.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z])`) }));
 
 /** The class features a creature has: its class's (and subclass's) up to its level, plus any feature named
- *  on its sheet ("Sneak Attack 1d6" on a monster, "Rage" on anyone). */
+ *  on its sheet ("Sneak Attack 1d6" on a monster, "Rage" on anyone) or granted by a feat (`granted`: Martial Adept). */
 export const featuresOf = (c: Character): Feature[] => {
   const st = statsOf(c);
   const named = c.sheet.features.map(f => f.toLowerCase());
   const byName = new Set(BY_NAME.filter(x => named.some(n => x.re.test(n))).map(x => x.f));
-  return FEATURES.filter(f => (st.cls === f.cls && st.level >= f.level && (!f.sub || f.sub === st.sub) && (!f.when || f.when(c))) || byName.has(f));
+  const feats = !!c.sheet.feats?.length;
+  return FEATURES.filter(f => (st.cls === f.cls && st.level >= f.level && (!f.sub || f.sub === st.sub) && (!f.when || f.when(c))) || byName.has(f) || (feats && !!f.granted?.(c)));
 };
 
 /** Does the creature have this feature (class, level, subclass or named on the sheet)? */
@@ -218,7 +220,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     const { expr, type } = splitDmg(w.damage);
     // a melee weapon stays melee (reach); throwing it is the Throw action
     return {
-      id: `w:${i}`, name: w.name, kind: 'weapon', cost: w.hand === 'off' ? 'bonus' : 'action', target: 'token', hit: w.bonus, // off hand: two-weapon fighting
+      id: `w:${i}`, name: w.name, ...(w.icon ? { icon: w.icon } : {}), kind: 'weapon', cost: w.hand === 'off' ? 'bonus' : 'action', target: 'token', hit: w.bonus, // off hand: two-weapon fighting
       rangeFt: wi.range && !wi.reach ? wi.range[1] : wi.reach,
       damage: [{ expr, type }, ...ridersOf(w.damage)].map(d => `${d.expr}${d.type ? ' ' + d.type : ''}`).join(' + '),
       ...text(wi.range && !wi.reach ? msg('hb.ranged', { near: wi.range[0], far: wi.range[1] }) : msg('hb.melee', { reach: wi.reach })),
@@ -253,10 +255,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
   }
   for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
   const throws = throwablesOf(c);
-  // potions in the bag (shared/items.ts): drink one; a bonus action with the BG3 house rule
-  for (const d of usableItems(c.sheet.inventory)) {
-    out.push({ id: `item:${d.key}`, name: d.name, nameMsg: msg(`item.${d.key}`), kind: 'action', cost: s?.settings.potionBonus ? 'bonus' : 'action', target: 'self', damage: `${d.heal} healing`, ...text(msg('hb.drink', { heal: d.heal! })) });
-  }
+  out.push(...itemEntries(c, s));
   out.push({ id: 'act:throw', name: 'Throw', nameMsg: msg('hb.throw'), kind: 'action', cost: 'action', target: 'token', rangeFt: Math.max(...throws.map(o => o.longFt)), options: throws, ...text(msg('hb.throw.text')) });
   for (const f of [...featuresOf(c), ...(featActionsOf(c) as unknown as Feature[])]) { // feats' entries too (shared/feats.ts FEAT_ACTIONS)
     if (!f.cost) continue; // sheet-only feature
@@ -269,6 +268,67 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     if (f.passive) Object.assign(e, block(msg('err.passive')));
     if (f.picks) e.picks = f.picks(c);
     out.push(e);
+  }
+  return out;
+}
+
+/** Item entries (server/rules/items.ts resolves them): potions to drink (a bonus action with the BG3 house
+ *  rule), an item's own action (Pearl of Power, manuals), and spells from items that work for the creature
+ *  (charges, at will, once a day), from spell potions and from scrolls ("Spell scroll: Fireball"). */
+export function itemEntries(c: Character, s?: GameState): HotbarEntry[] {
+  const out: HotbarEntry[] = [];
+  const st = statsOf(c);
+  const seen = new Set<string>();
+  const lines = c.sheet.inventory.map(l => [parseLine(l).name, defOf(l)] as const).filter((x): x is readonly [string, ItemDef] => !!x[1]);
+  const active = new Set(activeItems(c.sheet).map(([, d]) => d.key));
+  const spellFrom = (d: ItemDef, key: string, o: { cost?: number; per?: number; level?: number; maxLevel?: number; dc?: number; atk?: number; scroll?: boolean; potion?: boolean }) => {
+    const sp = SPELLS[key];
+    const id = `item:${d.key}|${key}`;
+    if (!sp || seen.has(id)) return;
+    seen.add(id);
+    const e = spellEntry(c, key, sp, s);
+    const lvl = o.level ?? sp.lvl;
+    Object.assign(e, { id, name: title(key), nameMsg: msg('hb.itemSpell', { _item: `item.${d.key}`, _sp: `sp.${key}` }), slot: 0, upcast: undefined, innate: true });
+    const dice = spellDice(sp, lvl, st.castLevel);
+    if (dice && sp.type && sp.kind !== 'heal') e.damage = `${dice} ${sp.type}`;
+    if (o.dc !== undefined && e.save) e.save = { ...e.save, dc: o.dc };
+    if (o.atk !== undefined && e.hit !== undefined) e.hit = o.atk;
+    if (o.potion || o.scroll) e.uses = undefined;
+    else if (o.per) {
+      e.uses = { left: Math.max(0, o.per - used(c, `iday:${d.key}|${key}`)), max: o.per };
+      if (!e.uses.left) Object.assign(e, block(msg('err.noneLeft')));
+    } else if (o.cost) {
+      const left = chargesLeft(c, d);
+      e.uses = { left, max: d.charges?.max || left };
+      if (left < o.cost) Object.assign(e, block(msg('err.noCharges', { _item: `item.${d.key}`, n: left })));
+      else if (o.maxLevel && o.maxLevel > lvl) e.upcast = Array.from({ length: Math.min(o.maxLevel - lvl, left - o.cost) + 1 }, (_, i) => lvl + i);
+    }
+    if (s?.combat && !['action', 'bonus', 'reaction'].includes(sp.time)) Object.assign(e, block(msg('err.castTimeFight')));
+    out.push(e);
+  };
+  for (const [nm, d] of lines) {
+    if ((d.heal || d.potion) && !seen.has(d.key)) {
+      seen.add(d.key);
+      const heal = d.heal || d.potion?.heal;
+      out.push({ id: `item:${d.key}`, name: d.name, nameMsg: msg(`item.${d.key}`), kind: 'action', cost: s?.settings.potionBonus ? 'bonus' : 'action', target: 'self', ...(heal ? { damage: `${heal} healing` } : {}), ...text(heal ? msg('hb.drink', { heal }) : msg(`item.${d.key}.text`)) });
+    }
+    if (d.use && !seen.has(d.key) && (!d.attune || c.sheet.attuned?.includes(nm))) {
+      seen.add(d.key);
+      const e: HotbarEntry = { id: `item:${d.key}`, name: d.name, nameMsg: msg('hb.itemUse', { _item: `item.${d.key}` }), kind: 'action', cost: 'action', target: 'self', ...text(msg(`item.${d.key}.text`)) };
+      if (d.use !== 'book') {
+        e.uses = { left: used(c, `iday:${d.key}`) ? 0 : 1, max: 1 };
+        if (!e.uses.left) Object.assign(e, block(msg('err.noneLeft')));
+      }
+      out.push(e);
+    }
+    if (d.type === 'scroll') {
+      const k = scrollSpell(nm);
+      if (k) spellFrom(d, k, { scroll: true, ...scrollDc(SPELLS[k].lvl) });
+    }
+    if (!d.spells) continue;
+    const potion = d.mtype === 'potion';
+    if (!potion && !active.has(d.key)) continue;
+    for (const is of d.spells) spellFrom(d, is.key, { ...is, cost: is.per || potion ? 0 : (is.cost ?? 1), potion });
   }
   return out;
 }

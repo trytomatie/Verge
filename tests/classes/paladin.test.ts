@@ -7,6 +7,7 @@ import { hotbarOf } from '../../shared/hotbar.ts';
 import { acOf, statsOf } from '../../shared/spells.ts';
 import type { GameState } from '../../shared/types.ts';
 import { DM, fight, type HeroOpts } from './helper.ts';
+import { addCond } from '../../server/rules/core.ts'; // after the helper (it loads the table first: import cycle)
 
 const err = (r: unknown) => (r as { error?: string }).error ?? '';
 const CHA = { abilities: { cha: 16 } }; // +3
@@ -160,15 +161,12 @@ test('paladin: Divine Smite readies, picks the slot, adds 2d8 +1d8 a level (max 
   assert.equal(miss.hero().resources?.slot1, undefined);
 });
 
-test('paladin: Divine Health keeps disease away', () => {
+test("paladin: Divine Health: can't be diseased", () => {
   const t = pal(3, { noFight: true });
-  t.hero().conditions.push('diseased');
-  t.table.act(DM, { type: 'rest', kind: 'short' });
+  assert.equal(addCond(t.hero(), 'diseased'), false); // core addCond asks the class `immune` hook
   assert.ok(!t.hero().conditions.includes('diseased'));
   const low = pal(2, { noFight: true });
-  low.hero().conditions.push('diseased');
-  low.table.act(DM, { type: 'rest', kind: 'short' });
-  assert.ok(low.hero().conditions.includes('diseased'));
+  assert.equal(addCond(low.hero(), 'diseased'), true);
 });
 
 test('paladin: Fighting Styles (Defense, Dueling, Great Weapon Fighting, Protection)', () => {

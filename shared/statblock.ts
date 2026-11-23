@@ -135,7 +135,8 @@ export function cleanTemplate(x: unknown): NpcTemplate | string {
     const n = str(a?.name, 60).trim();
     if (!n) return [];
     const r = str(a.range, 60).trim();
-    return [{ name: n, bonus: num(a.bonus, -20, 30, 0), damage: str(a.damage, 80).trim() || '1', ...(r ? { range: r } : {}) }];
+    const icon = str(a.icon, 80);
+    return [{ name: n, bonus: num(a.bonus, -20, 30, 0), damage: str(a.damage, 80).trim() || '1', ...(r ? { range: r } : {}), ...(/^icon_[a-z0-9_]+$/.test(icon) ? { icon } : {}) }];
   });
   const saves: Partial<Record<Ability, number>> = {};
   for (const a of ABILITIES) if (sh.saves?.[a] !== undefined && Number.isFinite(Number(sh.saves[a]))) saves[a] = num(sh.saves[a], -10, 30, 0);

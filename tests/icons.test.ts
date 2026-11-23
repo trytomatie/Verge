@@ -29,3 +29,13 @@ test('throwables: flask, rock, torch and oil get our icons when drawn', () => {
   }
   assert.equal(throwIconFor({ name: 'Dagger' }).src, '/assets/ui/1x/icon_dagger.png');
 });
+
+test('a chosen icon (creature attack, icon picker) wins over the name; a bad id is dropped when the template is cleaned', async () => {
+  const { cleanTemplate } = await import('../shared/statblock.ts');
+  assert.equal(iconFor({ ...entry('Longsword', 'weapon'), icon: 'icon_lib_weapon_katana' }).src, '/assets/ui/1x/icon_lib_weapon_katana.png');
+  assert.equal(iconFor({ ...entry('Longsword', 'weapon'), icon: 'icon_nope_never' }).src, '/assets/ui/1x/icon_longsword.png');
+  const t = cleanTemplate({ sheet: { name: 'Ninja', attacks: [{ name: 'Katana', bonus: 4, damage: '1d8+2 slashing', icon: 'icon_lib_weapon_katana' }, { name: 'Kick', bonus: 4, damage: '1d4', icon: '../x' }] } });
+  assert.ok(typeof t !== 'string');
+  assert.equal(t.sheet.attacks[0].icon, 'icon_lib_weapon_katana');
+  assert.equal(t.sheet.attacks[1].icon, undefined);
+});

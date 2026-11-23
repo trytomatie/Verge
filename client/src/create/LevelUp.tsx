@@ -12,15 +12,22 @@ import { CLASSES } from '../../../shared/classes/index.ts';
 import { usePixelTip } from '../pixeltip.tsx';
 import { asList, FeatureBox, Group, label, SpellGrid } from './parts.tsx';
 import { AbilityTip, SubclassTip } from './tips.tsx';
+import { FeatPick, featSummary } from './FeatPick.tsx';
+import { featAbility } from '../../../shared/feat-rules.ts';
+import { Segmented } from '../toggle.tsx';
+import { useGame } from '../net.ts';
 
 export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClose: () => void }) {
   const sh = c.sheet;
   const [inp, setInp] = useState<LevelInput>({ hp: 'avg' });
   const [busy, setBusy] = useState(false);
   const tip = usePixelTip();
+  const featsOn = useGame().state?.settings.feats !== false; // the optional feat rule (table rules)
+  const [mode, setMode] = useState<'asi' | 'feat'>('asi');
   const set = (p: Partial<LevelInput>) => setInp(o => ({ ...o, ...p }));
   const picks: Picks = inp.choices || {};
-  const o = levelOffer(sh, inp.subclass, picks, withAsi(sh.abilities, inp.asi));
+  const featAb = featAbility(inp.feat);
+  const o = levelOffer(sh, inp.subclass, picks, withAsi(sh.abilities, inp.feat ? (featAb ? { [featAb]: 1 } : {}) : inp.asi));
   if (!o) return null;
   const err = validateLevel(sh, inp);
   const have = new Set(sh.spells.map(s => s.trim().toLowerCase()));
@@ -77,12 +84,19 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
               <div className="col">
                 {o.features.filter(f => !spellPickKind(plan, f)).map(f => (
                   <FeatureBox key={f.id} f={f} level={o.level} value={asList(picks[f.id])} onChange={f.choices ? v => setPick(f.id, v, f.choices!.count) : undefined}
-                    disabled={x => (f.choices?.key === 'sp' ? have.has(x) : f.choices?.key !== 'skill' ? pickedBefore(sh, f).has(x) : f.id.startsWith('expertise') ? !known.has(x) || (sh.profs?.expertise || []).includes(x) : known.has(x))} />
+                    disabled={x => (f.choices?.key === 'sp' ? have.has(x) : f.choices?.key !== 'skill' ? pickedBefore(sh, f, picks).has(x) : f.id.startsWith('expertise') ? !known.has(x) || (sh.profs?.expertise || []).includes(x) : known.has(x))} />
                 ))}
                 {!o.features.some(f => !spellPickKind(plan, f)) && <span className="dim">{t('lv.nothing')}</span>}
               </div>
             </Group>
-            {o.asi && (
+            {o.asi && featsOn && (
+              <Group title={t('lv.asiOrFeat')}>
+                <Segmented label={t('lv.asiOrFeat')} value={mode} options={[{ v: 'asi', label: t('lv.mode.asi') }, { v: 'feat', label: t('lv.mode.feat') }]}
+                  onChange={m => (setMode(m), set(m === 'feat' ? { asi: undefined } : { feat: undefined }))} />
+                {mode === 'feat' && <FeatPick sh={sh} value={inp.feat} onChange={f => set({ feat: f })} />}
+              </Group>
+            )}
+            {o.asi && (!featsOn || mode === 'asi') && (
               <Group title={t('lv.asi')} right={<span className={`cc-count ${asiUsed === 2 ? 'ok' : ''}`}>{t('cc.picked', { n: asiUsed, max: 2 })}</span>}>
                 <span className="dim">{t('lv.asiHint')}</span>
                 <div className="cc-abils">
@@ -121,6 +135,7 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
             {slots.length > 0 && <span>{t('lv.slots', { slots: slots.join(' / ') })}</span>}
             {o.features.map(f => <span key={f.id} className="cc-up">+ {hasKey(`hb.${f.id}`) ? t(`hb.${f.id}`) : f.name}{picks[f.id] && !spellPickKind(plan, f) ? `: ${asList(picks[f.id]).map(x => (f.choices!.key === 'skill' ? skillLabel(x) : label(f.choices!.key, x))).join(', ')}` : ''}</span>)}
             {o.asi && ABILITIES.filter(a => inp.asi?.[a]).map(a => <span key={a} className="cc-up">{abbr(a)} {sign(inp.asi![a]!)}</span>)}
+            {o.asi && inp.feat && <span className="cc-up">+ {t('lv.mode.feat')}: {featSummary(inp.feat)}</span>}
             <span className="grow" />
             <span className={err ? 'cc-err' : 'cc-ok'}>{err ? t('cc.missing', { what: tm(err) }) : t('cc.ready')}</span>
             <button className="btn gold" disabled={busy || (!!err && !dm)} onClick={confirm}>{t('lv.confirm')}</button>

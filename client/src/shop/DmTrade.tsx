@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { t } from '../../../shared/i18n/index.ts';
 import { ITEM_LIST, coins } from '../../../shared/items.ts';
+import { RARITIES } from '../../../shared/magic/data.ts';
 import type { GameState, Id, Shop } from '../../../shared/types.ts';
 import { send, tokensOf } from '../ui.tsx';
 import { Coins } from './itemui.tsx';
@@ -16,6 +17,8 @@ const PRESETS: Record<string, [string, number][]> = {
 };
 
 function ShopEdit({ state, sh }: { state: GameState; sh: Shop }) {
+  const [rarity, setRarity] = useState('uncommon');
+  const [nMagic, setNMagic] = useState('3');
   const [rows, setRows] = useState(sh.stock.map(r => ({ item: r.item, qty: String(r.qty), price: r.price === undefined ? '' : String(r.price) })));
   const save = (patch: Record<string, unknown>) => send({ type: 'shopUpdate', shop: sh.id, ...patch });
   const saveRows = (next = rows) => save({ stock: next.filter(r => r.item.trim()).map(r => ({ item: r.item.trim(), qty: r.qty === '' ? -1 : Number(r.qty), ...(r.price !== '' ? { price: Number(r.price) } : {}) })) });
@@ -40,6 +43,14 @@ function ShopEdit({ state, sh }: { state: GameState; sh: Shop }) {
         </div>
       ))}
       <button className="chip" onClick={() => setRows([...rows, { item: '', qty: '1', price: '' }])}>{t('shop.addRow')}</button>
+      <span className="dim">{t('shop.magicStock')}</span>
+      <div className="row">
+        <select className="field grow" value={rarity} onChange={e => setRarity(e.target.value)} aria-label={t('give.rarity')}>
+          {RARITIES.map(r => <option key={r} value={r}>{t(`rarity.${r}`)}</option>)}
+        </select>
+        <input className="field" style={{ width: 44 }} value={nMagic} aria-label={t('shop.qty')} onChange={e => setNMagic(e.target.value)} />
+        <button className="chip" onClick={() => save({ addMagic: { rarity, n: Math.max(1, Number(nMagic) || 1) } })}>{t('shop.addMagic', { n: Math.max(1, Number(nMagic) || 1) })}</button>
+      </div>
       <span className="dim">{t('shop.for')}</span>
       <div className="row wrap">
         {pcs.map(p => {

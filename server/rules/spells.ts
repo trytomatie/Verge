@@ -23,7 +23,7 @@ type Refusal = string;
 const isRefusal = (x: unknown): x is Refusal => typeof x === 'string';
 /** Conditions that end concentration (and stop a creature from acting). */
 export const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'down', 'dead'];
-const spKey = (key: string) => `sp.${key}`;
+const spKey = (key: string) => (key.startsWith('item:') ? `item.${key.slice(5)}` : `sp.${key}`); // potion effects: 'item:<key>'
 const condsOf = (sp: SpellDef) => (sp.cond ? sp.cond.split(',') : []);
 const up = (sp: SpellDef, slot: number): Record<string, string | number> => (slot > sp.lvl && sp.lvl > 0 ? { _up: 'frag.upcast', slot } : { _up: '' });
 
@@ -119,14 +119,14 @@ export function spellTurnEnd(ctx: Ctx, c: Character) {
   for (const x of Object.values(s.characters)) {
     for (const e of [...(x.effects || [])]) {
       if (!e.save || !e.targets.includes(c.id) || has(c, 'dead')) continue;
-      const sv = saveRoll(ctx, c, e.save.ab, e.conds);
+      const sv = saveRoll(ctx, c, e.save.ab, e.conds, e.save.dc);
       const ok = sv >= e.save.dc;
       ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey(e.spell), sv, dc: e.save.dc, _ab: `ab.${e.save.ab}`, _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
       if (!ok) {
         const sp = SPELLS[e.spell];
         if (sp?.tick) {
           const n = Math.max(0, rollEv(ctx, name(x), `${title(e.spell)} damage`, spellDice(sp, e.slot, statsOf(x).castLevel, sp.tick)).total);
-          settle(ctx, `${name(x)}: ${title(e.spell)}`, [{ char: c.id, damage: n, type: sp.type, by: x.id }]);
+          settle(ctx, `${name(x)}: ${title(e.spell)}`, [{ char: c.id, damage: n, type: sp.type, by: x.id, spell: true }]);
         }
         continue;
       }
@@ -161,7 +161,7 @@ spellHooks.damaged = (ctx, c, n) => {
   if (isOut(c) || INCAP.some(x => has(c, x))) return endConcentration(ctx, c, true);
   if (classHooks.keepFocus(ctx, c, e.spell)) return; // Focused Conjuration
   const dc = Math.max(10, Math.floor(n / 2));
-  const sv = saveRoll(ctx, c, 'con', ['concentration']); // War Caster: advantage
+  const sv = saveRoll(ctx, c, 'con', ['concentration'], dc); // War Caster: advantage
   ctx.log('roll', msg('log.concSave', { _sp: spKey(e.spell), sv, dc, _res: sv >= dc ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
   if (sv < dc) endConcentration(ctx, c, true);
 };
@@ -310,6 +310,7 @@ export interface CastOpts {
   slot?: number; // the slot level to spend (upcasting); default: the lowest free one
   ritual?: boolean; // out of a fight, a ritual spell takes no slot
   meta?: string[]; // cast options (Metamagic), checked by the class hooks (`casting`)
+  fromItem?: { level: number; dc?: number; atk?: number; noConc?: boolean }; // cast from a magic item (server/rules/items.ts): at this level, no slot; its own DC / attack bonus
 }
 
 /** Is the mark of this spell free to move (its creature is down, dead or gone)? */
@@ -324,17 +325,32 @@ export function markMovable(s: Ctx['state'], c: Character, key: string) {
 /** Casts a spell from the bar (or as a reaction): checks the cast time, spends the slot, swaps the
  *  concentration, resolves it and records what lasts. */
 export function castSpell(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], a: CastOpts): Result {
+  const it = a.fromItem;
+  if (!it || (it.dc === undefined && it.atk === undefined)) return cast(ctx, c, me, key, targets, a);
+  // an item's own save DC / attack bonus: the sheet's creature spellcasting for the length of this cast
+  const keep = c.sheet.spellcasting, st = statsOf(c);
+  c.sheet.spellcasting = { ability: (st.castAb as 'int' | 'wis' | 'cha') || 'int', dc: it.dc ?? st.spellDc, atk: it.atk ?? st.spellAtk, fixed: true, ...(keep?.level ? { level: keep.level } : {}) };
+  try {
+    return cast(ctx, c, me, key, targets, a);
+  } finally {
+    if (keep) c.sheet.spellcasting = keep;
+    else delete c.sheet.spellcasting;
+  }
+}
+
+function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], a: CastOpts): Result {
   const s = ctx.state;
   // class hooks (Metamagic) may refuse, or change the spell for this cast only (range, duration, targets)
   const pre: CastingInfo = { ctx, c, me, key, sp: SPELLS[key], targets, slot: a.slot, meta: a.meta };
   const no = classHooks.casting(pre);
   if (no) return no;
-  const sp = pre.sp;
+  const sp = a.fromItem?.noConc && pre.sp.conc ? { ...pre.sp, conc: false } : pre.sp; // Ring of Invisibility, potions: no concentration
   const active = activeOf(c, key);
   const again = !!(sp.again && active);
   const moveMark = sp.kind === 'mark' && !sp.self && markMovable(s, c, key);
   let slot = 0;
-  if (a.ritual) {
+  if (a.fromItem) slot = Math.max(sp.lvl, a.fromItem.level); // a magic item: its level, no slot
+  else if (a.ritual) {
     if (!sp.ritual) return refuse('err.notRitual');
     if (s.combat) return refuse('err.ritualFight');
     slot = sp.lvl;
@@ -489,7 +505,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const rolled = dmg ? Math.max(0, rollEv(ctx, who, `${nm} damage`, dmg).total) : 0;
       if (!sp.save) {
         // no save (Cloud of Daggers, Hunger of Hadar): everyone inside takes it
-        settle(ctx, `${who}: ${nm}`, inside.map(b => ({ char: b.c.id, damage: rolled, type: sp.type, cond: sp.cond })));
+        settle(ctx, `${who}: ${nm}`, inside.map(b => ({ char: b.c.id, damage: rolled, type: sp.type, cond: sp.cond, spell: true })));
         return { data: { affected: inside.map(b => name(b.c)), damage: rolled }, hold: { targets: conds.length ? inside.map(b => b.c.id) : [] } };
       }
       const r = saves(ctx, c, key, sp, inside.map(b => b.c), rolled, st.spellDc, slot);
@@ -511,7 +527,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         cast(t);
       }
       ctx.log('act', msg('log.spDarts', { _sp: spKey(key), ...lineUp, hits: [...per].map(([id, d]) => `${name(s.characters[id])} ${d}`).join(', '), type: String(sp.type) }), { who });
-      settle(ctx, `${who}: ${nm}`, [...per].map(([char, d]) => ({ char, damage: d, type: sp.type, by: c.id })));
+      settle(ctx, `${who}: ${nm}`, [...per].map(([char, d]) => ({ char, damage: d, type: sp.type, by: c.id, spell: true })));
       return { data: { damage: Object.fromEntries([...per].map(([id, d]) => [name(s.characters[id]), d])) }, hold: { targets: [], on: darts[0].id } };
     }
     case 'heal': {
@@ -567,7 +583,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const self = chars.length === 1 && chars[0] === c;
       ctx.log('act', self ? msg('log.spSelf', { _sp: spKey(key), ...lineUp }) : msg('log.spOn', { _sp: spKey(key), ...lineUp, targets: chars.map(x => name(x!)).join(', ') }), { who });
       for (const x of chars as Character[]) {
-        for (const cond of conds) addCond(x, cond);
+        for (const cond of conds) addCond(x, cond, ctx); // immunities and auras apply (logged)
         for (const cond of sp.cures || []) {
           if (!has(x, cond)) continue;
           dropConds(x, y => y === cond);
@@ -648,7 +664,7 @@ function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Charact
       out[name(x)] = 'saved';
       continue;
     }
-    const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','));
+    const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','), dc);
     const ok = sv >= dc;
     const dmg = classHooks.saveDamage({ ctx, c: x, ab: sp.save!, saved: ok, half: !!sp.half, rolled, amount: ok ? (sp.half ? Math.floor(rolled / 2) : 0) : rolled }); // Evasion
     const dealt = sp.noKill ? Math.min(dmg, Math.max(0, x.sheet.hp.cur + x.sheet.hp.temp - 1)) : dmg; // Harm leaves 1 HP
@@ -657,6 +673,7 @@ function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Charact
     if (!ok && sp.cond) failed.push(x.id);
     ctx.log('roll', msg('log.spSave', { _sp: spKey(key), target: name(x), sv, dc, dmg: dealt, type: sp.type ? ' ' + sp.type : '', _ab: `ab.${sp.save}`, _res: ok ? 'frag.saved' : 'frag.failed', _dmg: dealt ? 'frag.saveDmg' : '' }), { who: name(c) });
   }
+  for (const h of hits) h.spell = true; // spell damage, also at a turn start (Spirit Guardians): Aura of Warding
   settle(ctx, `${name(c)}: ${title(key)}`, hits);
   return { data: { saves: out, damage: rolled }, failed };
 }

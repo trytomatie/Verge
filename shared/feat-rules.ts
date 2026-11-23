@@ -21,6 +21,8 @@ export const FEAT_WEAPONS = ['club', 'dagger', 'greatclub', 'handaxe', 'javelin'
   'warhammer', 'whip', 'blowgun', 'hand-crossbow', 'heavy-crossbow', 'longbow'];
 
 const keysOf = (sh: Sheet) => new Set(sh.spells.map(s => s.trim().toLowerCase()));
+/** Every class choice on the sheet (styles, maneuvers, Metamagic, invocations...). */
+const classPicks = (sh: Sheet) => new Set(Object.values(sh.choices || {}).flat());
 /** The label key prefix of a choice's options (`<key>.<option>`). */
 export function choiceKey(ch: FeatChoice, opt?: string): string {
   switch (ch.from) {
@@ -49,10 +51,11 @@ export function featOptions(ch: FeatChoice, sh: Sheet, picks: Record<string, str
     case 'artisan': return ARTISAN.filter(k => !tools.has(k));
     case 'language': return LANGUAGES.filter(l => l !== 'common');
     case 'weapon': return FEAT_WEAPONS.filter(w => !(sh.profs?.weapons || []).includes(w));
-    case 'maneuver': return MANEUVERS;
-    case 'meta': return METAMAGIC;
-    case 'inv': return INVOCATIONS;
-    case 'style': return FIGHTING_STYLES;
+    // class options the sheet already has (a fighter's style, a sorcerer's Metamagic) can't be taken again
+    case 'maneuver': return MANEUVERS.filter(o => !classPicks(sh).has(o));
+    case 'meta': return METAMAGIC.filter(o => !classPicks(sh).has(o));
+    case 'inv': return INVOCATIONS.filter(o => !classPicks(sh).has(o));
+    case 'style': return FIGHTING_STYLES.filter(o => !classPicks(sh).has(o));
     case 'expertise': {
       const mine = Object.entries(picks).filter(([id]) => id !== ch.id).flatMap(([, v]) => v).filter(k => SKILL_KEYS.includes(k));
       const exp = new Set(sh.profs?.expertise || []);

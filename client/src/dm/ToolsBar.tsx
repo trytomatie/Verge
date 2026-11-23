@@ -3,15 +3,17 @@
 // slots for library NPCs). Pages are arranged by drag and drop (from the "All tools" drawer or the NPC
 // library) and saved per DM in localStorage (barLayout.ts); keys 1-8 use the open page's first row.
 import { type DragEvent, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { t } from '../../../shared/i18n/index.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
 import { type Brush, NPC_DRAG } from '../map/api.ts';
 import { uiHave } from '../player/bar.tsx';
-import { addTool, clearTool, DM_TOOLS, loadToolPage, loadTools, saveToolPage, saveTools, setTool, isSoundPage, isMusicPage, TOOL_PAGES, type ToolPages } from '../player/barLayout.ts';
+import { addTool, clearTool, TOOL_GROUPS, loadToolPage, loadTools, saveToolPage, saveTools, setTool, isSoundPage, isMusicPage, TOOL_PAGES, type ToolPages } from '../player/barLayout.ts';
 import { Portrait, send } from '../ui.tsx';
 import { toolIcon, type DrawState, type ToolId } from '../draw/tool.ts';
 import { MusicPanel, musicTool } from '../audio/ui.tsx';
 import { lightTool, usePreview } from '../map/vision.ts';
+import { toolMatches } from './toolKeywords.ts';
 
 /** Party (the action bar) or DM tools: the tab pair that sits on top of the dock. */
 export function DockTabs({ mode, setMode }: { mode: 'party' | 'tools'; setMode: (m: 'party' | 'tools') => void }) {
@@ -34,7 +36,7 @@ export const npcDrag = (id: Id) => ({
 });
 
 /** A slot's tool: its icon (or the label while the icon isn't drawn), tooltip, lit state and what a click does. */
-type Def = { icon?: string; npc?: Id; label: string; tip: string; on?: boolean; toggle?: boolean; off?: boolean; sound?: boolean; short?: string; badge?: string; run: () => void };
+type Def = { icon?: string; npc?: Id; group?: string; label: string; tip: string; on?: boolean; toggle?: boolean; off?: boolean; sound?: boolean; short?: string; badge?: string; run: () => void };
 /** What a dragged tool carries: its id, and its slot when it comes from the open page. */
 type Drag = { tool: string; from?: number };
 const TOOL_DRAG = 'application/x-verge-tool';
@@ -58,6 +60,10 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
   });
   const [size, setSize] = useState(brush && brush.mode !== 'spawn' ? brush.size : 1);
   const [pages, setPages] = useState<ToolPages>(() => loadTools(dm));
+  const [query, setQuery] = useState('');
+  const [folded, setFolded] = useState<string[]>([]); // the panel's folded groups (all open by default)
+  const [fly, setFly] = useState<{ group: string; left: number } | null>(null); // a group slot's open dropdown
+  const members = (g: string) => (g === 'npc' ? Object.keys(state.library).map(n => `npc:${n}`) : TOOL_GROUPS.find(x => x.id === g)?.tools || []);
   const [pg, setPgState] = useState(() => loadToolPage(dm));
   const setPg = (p: number) => (setPgState(p), saveToolPage(dm, p));
   const commit = (f: (p: ToolPages) => ToolPages) => setPages(prev => (n => (saveTools(dm, n), n))(f(prev)));
@@ -74,6 +80,11 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
   });
   const def = (id: string | null): Def | undefined => {
     if (!id) return undefined;
+    if (id.startsWith('group:')) {
+      const g = id.slice(6), ms = members(g).map(m => def(m)).filter((d): d is Def => !!d);
+      const first = ms.find(d => d.icon && uiHave.has(d.icon));
+      return { group: g, icon: g === 'npc' ? 'icon_dm_spawn' : first?.icon, label: t(`dm.group.${g}`), tip: t('dm.group.slotTip'), on: ms.some(d => d.on && !d.toggle) || fly?.group === g, run: () => {} };
+    }
     if (id.startsWith('sfx:')) {
       const n = id.slice(4);
       return { icon: `icon_dm_sfx_${n}`, sound: true, short: t(`sfx.${n}`), label: t('dm.tool.sound', { name: t(`sfx.${n}`) }), tip: t('dm.tool.sfxTip'), run: () => send({ type: 'sfx', name: n }) };
@@ -131,14 +142,29 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
   const slots = pages[pg];
 
   // keys 1-8: the open page's first row
-  const latest = useRef({ slots, def });
-  latest.current = { slots, def };
+  // a group slot opens its dropdown above itself; again (or Esc, or a pick) closes it
+  const toggleFly = (g: string, el: Element | null) => {
+    const bar = ref.current?.getBoundingClientRect(), r = el?.getBoundingClientRect();
+    setTip(null);
+    setFly(f => (f?.group === g ? null : { group: g, left: r && bar ? r.left - bar.left : 0 }));
+  };
+  const latest = useRef({ slots, def, toggleFly });
+  latest.current = { slots, def, toggleFly };
+  useEffect(() => {
+    if (!fly) return;
+    const esc = (ev: KeyboardEvent) => ev.key === 'Escape' && setFly(null);
+    const away = (ev: MouseEvent) => !(ev.target as HTMLElement)?.closest('.toolflyout, [data-group]') && setFly(null);
+    addEventListener('keydown', esc);
+    addEventListener('mousedown', away);
+    return () => (removeEventListener('keydown', esc), removeEventListener('mousedown', away));
+  }, [fly]);
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
       if ((ev.target as HTMLElement)?.closest('input, textarea, select') || ev.ctrlKey || ev.altKey || ev.metaKey || !/^[1-8]$/.test(ev.key)) return;
       const { slots, def } = latest.current;
       const d = def(slots[Number(ev.key) - 1]);
-      if (d && !d.off) d.run();
+      if (d?.group) latest.current.toggleFly(d.group, document.querySelector(`.toolsbar [data-slot="${Number(ev.key) - 1}"]`));
+      else if (d && !d.off) d.run();
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
@@ -198,6 +224,21 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
   const lamp = (d: Def) => d.toggle && <i className={`lamp ${d.on ? 'lit' : ''}`} aria-hidden />;
   const hover = (d: Def, slot?: boolean) => ({ onMouseEnter: () => setTip({ ...d, slot }), onMouseLeave: () => setTip(x => (x?.label === d.label ? null : x)) });
 
+  // a grid of tools (the drawer's groups, a group slot's dropdown): click uses, drag puts one tool on a slot
+  const toolGrid = (ids: string[], pick: boolean) => (
+    <div className="icongrid" style={pick ? { gridTemplateColumns: `repeat(${Math.min(ids.length, 12)}, 44px)` } : undefined}>
+      {ids.map(id => (d => d && (
+        <button key={id} data-tool={id} aria-label={d.label} {...slotProps(d)} {...drag(id)} {...hover(d)}
+          onClick={() => { if (!d.off) d.run(); if (pick) setFly(null); }}>
+          {icon(d)}
+          {d.sound && <i className="sfxbadge" aria-hidden />}
+          {lamp(d)}
+          {d.badge && drawn(d) && <span className="n">{d.badge}</span>}
+        </button>
+      ))(def(id)))}
+    </div>
+  );
+
   // the tooltip sits over the bar, or over the drawer while it's open
   const tipWin = tip && (
     <div className="win col tip">
@@ -209,7 +250,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
 
   return (
     <div ref={ref} className="win row actionbar compact toolsbar" aria-label={t('dm.dock.tools')}>
-      {tip && !drawer && tipWin}
+      {tip && !drawer && !fly && tipWin}
       <div className="col grow barmain">
         <div className="row bartabs" role="tablist" aria-label={t('dm.tool.pages')}>
           {Array.from({ length: TOOL_PAGES }, (_, p) => (
@@ -230,9 +271,11 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
                 {...drop(i)} {...drag(id, i)} {...hover(d, true)}
                 onDragEnd={ev => ev.dataTransfer.dropEffect === 'none' && commit(p => clearTool(p, pg, i))}
                 onContextMenu={ev => (ev.preventDefault(), setTip(null), commit(p => clearTool(p, pg, i)))}
-                onClick={() => !d.off && d.run()}>
+                data-group={d.group} aria-haspopup={d.group ? 'true' : undefined} aria-expanded={d.group ? fly?.group === d.group : undefined}
+                onClick={ev => (d.group ? toggleFly(d.group, ev.currentTarget) : !d.off && d.run())}>
                 {icon(d)}
                 {d.sound && <i className="sfxbadge" aria-hidden />}
+                {d.group && <i className="grpbadge" aria-hidden />}
                 {lamp(d)}
                 {k}
                 {d.badge && drawn(d) && <span className="n">{d.badge}</span>}
@@ -242,21 +285,43 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
         </div>
       </div>
       {mixer && !drawer && <MusicPanel state={state} send={send} onClose={() => setMixer(false)} />}
-      {drawer && (
-        <div className="win col tooldrawer" aria-label={t('dm.tool.palette')}>
-          {tip && tipWin}
-          <span className="ttl">{t('dm.tool.palette')}</span>
-          <span className="dim">{t('dm.tool.paletteHint')}</span>
-          <div className="icongrid">
-            {[...DM_TOOLS, ...Object.keys(state.library).map(n => `npc:${n}`)].map(id => (d => d && (
-              <button key={id} data-tool={id} aria-label={d.label} {...slotProps(d)} {...drag(id)} {...hover(d)} onClick={() => !d.off && d.run()}>
-                {icon(d)}
-                {d.sound && <i className="sfxbadge" aria-hidden />}
-                {lamp(d)}
-                {d.badge && drawn(d) && <span className="n">{d.badge}</span>}
-              </button>
-            ))(def(id)))}
+      {drawer && createPortal(
+        <div className="win col tooldrawer toolpanel" aria-label={t('dm.tool.palette')}>
+          {tip && <div className="paneltip">{tipWin}</div>}
+          <div className="row toolpanelhead">
+            <span className="ttl grow">{t('dm.tool.palette')}</span>
+            <button className="btn" onClick={() => setDrawer(false)} aria-label={t('dm.tool.close')}>✕</button>
           </div>
+          <span className="dim">{t('dm.tool.paletteHint')}</span>
+          <input className="field toolsearch" type="search" autoFocus value={query} placeholder={t('dm.tool.search')} aria-label={t('dm.tool.search')}
+            onChange={e => setQuery(e.target.value)} onKeyDown={e => (e.stopPropagation(), e.key === 'Escape' && setQuery(''))} />
+          <div className="col toolgroups">
+            {TOOL_GROUPS.map(({ id: g }) => {
+              const label = t(`dm.group.${g}`);
+              const all = members(g), whole = !!query && toolMatches(query, `group:${g}`, label, '');
+              const shown = all.filter(id => (d => d && (whole || toolMatches(query, id, d.label, d.tip)))(def(id)));
+              if (query && !shown.length) return null;
+              const open = !!query || !folded.includes(g);
+              return (
+                <div key={g} className="col toolgroup">
+                  <button className={`row grouphead ${open ? 'open' : ''}`} aria-expanded={open} data-group-head={g} {...drag(`group:${g}`)}
+                    onMouseEnter={() => setTip({ label, tip: t('dm.group.tip'), run: () => {} })} onMouseLeave={() => setTip(null)}
+                    onClick={() => setFolded(o => (o.includes(g) ? o.filter(x => x !== g) : [...o, g]))}>
+                    <i className="chev" aria-hidden />{label}<span className="dim">{all.length}</span>
+                  </button>
+                  {open && (shown.length ? toolGrid(shown, false) : <span className="dim">{t('dm.group.empty')}</span>)}
+                </div>
+              );
+            })}
+          </div>
+        </div>,
+        document.body,
+      )}
+      {fly && (
+        <div className="win col toolflyout" style={{ left: fly.left }} aria-label={t(`dm.group.${fly.group}`)}>
+          {tip && !drawer && tipWin}
+          <span className="ttl">{t(`dm.group.${fly.group}`)}</span>
+          {members(fly.group).length ? toolGrid(members(fly.group), true) : <span className="dim">{t('dm.group.empty')}</span>}
         </div>
       )}
     </div>

@@ -1,7 +1,10 @@
 // The AI's shop, loot and item tools (spread into server/mcp.ts). Names resolve loosely (characters, shops,
 // loot piles); the keeper talks through the usual say/talk tools.
 import { z } from 'zod';
-import { ITEM_LIST, coinText, defOf, parseLine } from '../shared/items.ts';
+import { ITEM_LIST, coinText, defOf, parseLine, type ItemDef } from '../shared/items.ts';
+import { RARITIES } from '../shared/magic/data.ts';
+import { activeItems, chargesLeft } from '../shared/magic.ts';
+import { en } from '../shared/i18n/en.ts';
 import { equipOf } from '../shared/equip.ts';
 import type { Character, GameState, Shop, Token } from '../shared/types.ts';
 
@@ -9,6 +12,15 @@ type Run = (type: string, args?: Record<string, unknown>) => string;
 type Tool = { name: string; description: string; shape: z.ZodRawShape; fn: (a: any) => string };
 type Find = (q: string) => Character | string;
 type Pick = <T>(items: T[], query: string, id: (x: T) => string, name: (x: T) => string, what: string) => T | string;
+
+const RARITY = z.enum(RARITIES as [string, ...string[]]);
+/** One line about an item for the AI: type, rarity, attunement, price, numbers, charges, what it casts. */
+export function itemLine(d: ItemDef, full = false) {
+  const bits = [d.mtype || d.type, d.rarity, d.attune && (typeof d.attune === 'string' ? `attunement (${d.attune})` : 'attunement'), coinText(d.cost), d.dmg, d.plus && `+${d.plus}`, d.ac && `AC ${d.ac}`, d.heal && `heals ${d.heal}`,
+    d.charges && `${d.charges.max} charges${d.charges.regain ? ` (+${d.charges.regain} at dawn)` : ''}`, d.spells?.length && `casts ${d.spells.map(s => s.key + (s.per ? ' 1/day' : s.cost === 0 ? ' at will' : '')).join(', ')}`].filter(Boolean);
+  const text = full && en[`item.${d.key}.text`];
+  return `${d.name}: ${bits.join(', ')}${text ? ` - ${text}` : ''}`;
+}
 
 const SLOT = z.enum(['head', 'cloak', 'body', 'hands', 'feet', 'amulet', 'ring1', 'ring2', 'main', 'off', 'ranged']);
 
@@ -33,6 +45,29 @@ export function shopTools({ run, st, findChar, pick }: { run: Run; st: () => Gam
   };
   const shopLine = (s: Shop) => `${s.name} (${s.id})${s.keeper ? `, keeper ${s.keeper}` : ''}, ${s.open ? 'OPEN' + (s.for?.length ? ` to ${s.for.map(id => st().characters[id]?.sheet.name).join(', ')}` : ' to all') : 'closed'}, prices x${s.mult}, buys at ${s.buyPct}%: ${s.stock.map(r => `${r.item}${r.qty >= 0 ? ` x${r.qty}` : ''}${r.price !== undefined ? ` @${r.price}gp` : ''}`).join(', ') || 'no stock'}`;
 
+  /** grant_item: runs grantItem, then says what landed (the item line, slot, attunement, charges, what didn't work). */
+  const grantSummary = (a: { char: string; item: string; qty?: number; equip?: boolean; attune?: boolean; charges?: number }) => {
+    const c = findChar(a.char);
+    if (typeof c === 'string') return c;
+    const r = run('grantItem', { char: c.id, item: a.item, qty: a.qty, equip: a.equip, attune: a.attune, charges: a.charges });
+    if (r.startsWith('Refused')) return r;
+    let data: { item: string; catalog: boolean; notes: string[] } = { item: a.item, catalog: false, notes: [] };
+    try {
+      data = JSON.parse(r.split('\n').find(l => l.startsWith('{"item"')) || ''); // run(): log lines, then the action's data
+    } catch {
+      /* plain ok */
+    }
+    const ch = st().characters[c.id], def = data.catalog ? defOf(data.item) : undefined;
+    const parts = [`${ch.sheet.name} gets ${a.qty || 1} x ${data.item}${data.catalog ? '' : ' (custom item, not in the list: the DM decides what it does)'}`];
+    if (def) parts.push(itemLine(def));
+    const eq = Object.entries(equipOf(ch.sheet)).find(([, v]) => v === data.item);
+    if (eq) parts.push(`worn: ${eq[0]}, AC ${ch.sheet.ac}`);
+    if (ch.sheet.attuned?.includes(data.item)) parts.push(`attuned (${ch.sheet.attuned.length}/3)`);
+    if (def?.charges) parts.push(`${chargesLeft(ch, def)}/${def.charges.max} charges`);
+    if (data.notes?.length) parts.push(data.notes.join(', '));
+    return parts.join('; ');
+  };
+
   return [
     {
       name: 'shop',
@@ -44,11 +79,12 @@ export function shopTools({ run, st, findChar, pick }: { run: Run; st: () => Gam
         name: z.string(), keeper: z.string().optional(),
         stock: z.array(z.union([z.string(), z.object({ item: z.string(), qty: z.number().int().optional(), price: z.number().optional() })])).optional(),
         mult: z.number().optional(), buy_pct: z.number().optional(), open: z.boolean().optional(), for_chars: z.array(z.string()).optional(),
+        add_magic: z.object({ rarity: RARITY, n: z.number().int().min(1).max(20).optional() }).optional().describe('stock n random magic items of a rarity (spell scrolls: stock "Spell scroll: <spell>" by name)'),
       },
       fn: a => {
         const f = ids(a.for_chars);
         if (typeof f === 'string') return f;
-        const patch: Record<string, unknown> = { keeper: a.keeper, stock: a.stock, mult: a.mult, buyPct: a.buy_pct, ...(a.for_chars ? { for: f } : {}) };
+        const patch: Record<string, unknown> = { keeper: a.keeper, stock: a.stock, mult: a.mult, buyPct: a.buy_pct, addMagic: a.add_magic, ...(a.for_chars ? { for: f } : {}) };
         for (const k of Object.keys(patch)) if (patch[k] === undefined) delete patch[k];
         const found = Object.values(st().shops || {}).find(s => s.name.toLowerCase() === String(a.name).trim().toLowerCase());
         let id = found?.id, out: string[] = [];
@@ -74,11 +110,15 @@ export function shopTools({ run, st, findChar, pick }: { run: Run; st: () => Gam
     },
     {
       name: 'list_items',
-      description: 'Search the item list (PHB weapons, armor, gear, tools, potions, ammo, a few magic items): name, type, price, weight, damage/AC/healing.',
-      shape: { query: z.string().optional().describe('part of a name or a type: weapon, armor, potion, tool, gear, ammo') },
+      description: "Search the item list: PHB weapons, armor, gear, tools, potions, ammo, and every DMG magic item plus Xanathar's common ones (rarity, attunement, charges, spells it casts). magic=true: magic items only; rarity filters; details=true adds the rules text (use it on a short list).",
+      shape: {
+        query: z.string().optional().describe('part of a name (English or German) or a type: weapon, armor, potion, tool, gear, ammo, ring, rod, staff, wand, wondrous, scroll'),
+        magic: z.boolean().optional(), rarity: RARITY.optional(), details: z.boolean().optional(),
+      },
       fn: a => {
         const q = String(a.query || '').toLowerCase();
-        const list = ITEM_LIST.filter(d => !q || d.name.toLowerCase().includes(q) || d.type === q);
+        const list = ITEM_LIST.filter(d => (!q || d.name.toLowerCase().includes(q) || d.de.toLowerCase().includes(q) || d.type === q || d.mtype === q) && (!a.magic || d.rarity) && (!a.rarity || d.rarity === a.rarity));
+        if (a.magic || a.rarity || a.details) return list.slice(0, 80).map(d => itemLine(d, a.details)).join('\n') + (list.length > 80 ? `\n... ${list.length - 80} more` : '') || 'No such item';
         return list.slice(0, 80).map(d => `${d.name}: ${d.type}, ${coinText(d.cost)}, ${d.wt} lb${d.dmg ? `, ${d.dmg}` : ''}${d.ac ? `, AC ${d.ac}` : ''}${d.heal ? `, heals ${d.heal}` : ''}${d.props?.length ? ` (${d.props.join(', ')})` : ''}`).join('\n') + (list.length > 80 ? `\n... ${list.length - 80} more` : '') || 'No such item';
       },
     },
@@ -93,6 +133,34 @@ export function shopTools({ run, st, findChar, pick }: { run: Run; st: () => Gam
         const from = a.from ? holder(a.from) : undefined;
         if (typeof from === 'string') return from;
         return run('giveItem', { to: to.id, item: a.item, qty: a.qty, ...(from ? { from: from.id } : {}) });
+      },
+    },
+    {
+      name: 'grant_item',
+      description: 'Give a character ANY item from nowhere (rewards, loot, a quest item): catalog or magic item by key or name, matched loosely ("flame tongue", "wand of fireball"), or a custom name kept as written. qty (default 1); equip=true puts it on / in hand; attune=true attunes it (max 3, class limits); charges = charges left (wands, staffs, rings). Replies what landed. Take it back with ungrant_item.',
+      shape: { char: z.string().describe('character id or name, or its token'), item: z.string(), qty: z.number().int().min(1).max(9999).optional(), equip: z.boolean().optional(), attune: z.boolean().optional(), charges: z.number().int().min(0).optional() },
+      fn: a => grantSummary(a),
+    },
+    {
+      name: 'ungrant_item',
+      description: 'Take items away from a character again (qty, default 1): the item vanishes (to move it somewhere, use give_item).',
+      shape: { char: z.string(), item: z.string(), qty: z.number().int().min(1).optional() },
+      fn: a => {
+        const c = findChar(a.char);
+        if (typeof c === 'string') return c;
+        const r = run('ungrantItem', { char: c.id, item: a.item, qty: a.qty });
+        return r.startsWith('Refused') ? r : `${c.sheet.name} has: ${st().characters[c.id].sheet.inventory.join(', ') || 'nothing'}`;
+      },
+    },
+    {
+      name: 'attune',
+      description: 'Attune a character to a magic item in its bag (end=true ends it). Max 3 attuned items; out of a fight. Most rings, cloaks, staffs and wands only work attuned.',
+      shape: { char: z.string(), item: z.string(), end: z.boolean().optional() },
+      fn: a => {
+        const c = findChar(a.char);
+        if (typeof c === 'string') return c;
+        const r = run('attune', { char: c.id, item: a.item, on: !a.end });
+        return r.startsWith('Refused') ? r : `${c.sheet.name} is attuned to: ${st().characters[c.id].sheet.attuned?.join(', ') || 'nothing'}`;
       },
     },
     {
@@ -131,7 +199,10 @@ export function shopTools({ run, st, findChar, pick }: { run: Run; st: () => Gam
           if (!slot) return 'Which slot?';
           return run('unequip', { char: c.id, slot });
         }
-        if (!a.item) return `${c.sheet.name} wears: ${Object.entries(equipOf(c.sheet)).map(([k, v]) => `${k}: ${v}`).join(', ') || 'nothing'}; AC ${c.sheet.ac}; bag: ${c.sheet.inventory.map(l => parseLine(l).n > 1 ? l : l).join(', ')}; ${coinText(c.sheet.gold || 0)}`;
+        if (!a.item) {
+          const magic = activeItems(c.sheet).map(([n, d]) => `${n}${d.charges ? ` (${chargesLeft(c, d)}/${d.charges.max} charges)` : ''}`);
+          return `${c.sheet.name} wears: ${Object.entries(equipOf(c.sheet)).map(([k, v]) => `${k}: ${v}`).join(', ') || 'nothing'}; AC ${c.sheet.ac}; attuned (${c.sheet.attuned?.length || 0}/3): ${c.sheet.attuned?.join(', ') || 'nothing'}; magic items working: ${magic.join(', ') || 'none'}; bag: ${c.sheet.inventory.join(', ')}; ${coinText(c.sheet.gold || 0)}`;
+        }
         return run('equip', { char: c.id, item: a.item, slot: a.slot });
       },
     },

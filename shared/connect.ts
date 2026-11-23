@@ -45,14 +45,27 @@ const ROLE_TEXT: Record<AiRole, string> = {
   npcs: 'You are the NPC voice of this table: a human DM runs the game. You only speak for NPCs (say, talk) when they address you or the DM asks; you make no rulings and move nothing.',
 };
 
-export function connectPrompt(opts: { url: string; token: string; role: AiRole }): string {
+export type AiMode = 'budget' | 'light' | 'heavy';
+
+/** Light mode (the default): big content goes to a background helper while the live DM keeps playing. */
+const LIGHT_TEXT = [
+  'Light mode (look_at_table shows "AI mode"): you play live and never stall the table on big work.',
+  '- A request that takes more than a few tool calls (a new NPC or creature, a map, a scene, a shop, a quest, an item to design) becomes a job: job_create kind=<npc|map|scene|shop|quest|item|other> brief=<everything needed>. Then start a background helper (a background subagent in Claude Code) with the brief below, reply_dm "On it: <short name>" at once, and keep playing.',
+  '- Helper brief: "You build one Verge job with the verge MCP tools. 1) job_take id=<job id> worker=helper-<n>. 2) Build exactly what the brief says with the normal tools, hidden or closed so players do not see it yet. 3) job_done id=<job id> text=<one or two sentences of what you made> refs=[{type, id}] (library id, scene id, shop id, quest id), or job_fail with the reason. Never talk to the players, never act for PCs, never call wait_for_events. Brief: <brief>"',
+  '- A finished job comes back in wait_for_events ("Job j-N ... ready"): tell the DM in one line with reply_dm; the DM looks it over in the queue. Jobs the DM adds by hand (and "ask the AI" requests from the creators) come the same way: hand them off too.',
+  '- If you cannot start background helpers (no subagents in this client), do the job yourself right away: job_take id=<job id> worker=live, build it, job_done; tell the DM "No helper here, doing it myself" so they know the table pauses briefly.',
+];
+
+export function connectPrompt(opts: { url: string; token: string; role: AiRole; mode?: AiMode }): string {
   const role = ROLE_TEXT[opts.role];
   const full = opts.role !== 'npcs';
+  const light = (opts.mode ?? 'light') === 'light' && full;
   return [
     `${role} The table is Verge, a web VTT for D&D 5e; you reach it through the "verge" MCP tools (${opts.url}).`,
     '',
     'How to run it:',
     '1. Start with look_at_table. Then loop: wait_for_events (pass the `since` it returns) -> react -> wait again. Never stop the loop on your own.',
+    '   "DM tells you ..." lines are the human DM\'s private instructions: handle them first, then answer with reply_dm (what you did, or a short question back). Players never see that chat.',
     '2. The engine owns dice, HP, initiative, turns and positions. Never invent rolls or numbers: roll_dice, set_hp and the combat tools do it.',
     '3. Never act or speak for player characters that humans play (look_at_table shows who plays whom). Move them only when the story forces it.',
     ...(full
@@ -65,8 +78,77 @@ export function connectPrompt(opts: { url: string; token: string; role: AiRole }
         ]
       : ['4. Conversations: use talk (NPC line + 2-4 short options in different tones), talk_end when done. Keep each NPC\'s voice consistent.']),
     '',
+    ...(light ? [...LIGHT_TEXT, ''] : opts.mode === 'budget' && full ? ['Budget mode: you do everything yourself, one thing after another. Big requests (job_create) you take and finish yourself at once (job_take worker=live, build, job_done).', ''] : []),
     'Style: short. The visuals carry most of it (sprites, numbers, bubbles). say lines are one or two sentences; narrate (1-3 sentences) only for big moments: a scene opening, a reveal, the boss falling. Keep secrets: hidden tokens, NPC secrets and DM notes stay hidden. Report to the user in chat only briefly; the table is the stage.',
     '',
     'Speed matters more than polish: answer every event within seconds. Prefer a fast model with extended thinking off for live play.',
+  ].join('\n');
+}
+
+/* ------------------------------------------------------------- heavy mode (server/heavy.ts) */
+
+export type HeavyRole = 'dispatch' | 'live' | 'worker';
+export const HEAVY_ROLES: HeavyRole[] = ['dispatch', 'live', 'worker'];
+/** The suggested Claude model per role (Claude Code `--model` alias). */
+export const HEAVY_MODEL: Record<HeavyRole, 'haiku' | 'sonnet' | 'opus'> = { dispatch: 'haiku', live: 'sonnet', worker: 'opus' };
+
+/** The MCP link of one heavy session: the role (and a worker's name) ride in the query. */
+export function heavyUrl(url: string, role: HeavyRole, name?: string): string {
+  return `${url}${url.includes('?') ? '&' : '?'}role=${role}${name ? `&name=${encodeURIComponent(name)}` : ''}`;
+}
+
+/** The file for `claude --mcp-config`: only this role's Verge link, so one Claude Code session = one role. */
+export function heavyConfig(url: string, token: string, role: HeavyRole, name?: string): string {
+  return JSON.stringify({ mcpServers: { verge: { type: 'http', url: heavyUrl(url, role, name), headers: { Authorization: `Bearer ${token}` } } } }, null, 2);
+}
+
+export const heavyFile = (role: HeavyRole) => `verge-${role}.json`;
+/** How to start the session in Claude Code (from the folder holding the config file). */
+export const heavyCommand = (role: HeavyRole) => `claude --model ${HEAVY_MODEL[role]} --strict-mcp-config --mcp-config ${heavyFile(role)}`;
+
+const HEAVY_TEXT: Record<HeavyRole, string[]> = {
+  dispatch: [
+    'You are the DISPATCHER of this table (heavy mode: three kinds of AI sessions share it). You read every line the human DM writes in the private DM chat and every DM request; nobody else gets them while you are connected. You never play the game yourself.',
+    '',
+    'For each line, decide at once:',
+    '1. Easy: do it yourself with your tools, then reply_dm "done" with one detail. Easy = sounds and music (sfx, music, ambience), windows (handout, shop), items and gold (give_item, give_gold, grant_item), rewards (reward), a level (grant_level), placing or removing a token (place_token, remove_token, reveal), starting a fight (start_combat), letting a player in (approve_player).',
+    '2. Medium (play: narration, an NPC speaking, a monster doing something, a ruling, a scene change): turn it into ONE clear instruction (who, what, where) and pass_to_live; then reply_dm "passed to the DM".',
+    '3. Heavy (a new NPC or creature, a map, a scene, a shop, a quest, an item to design): job_create with a full brief (kind, what it is for, level, mood, anything the DM said); then reply_dm "queued: <short name>". A DM request in look_at_table is also a job: file it with the request id in the brief.',
+    '4. Unclear: ask_dm with your question and 1-3 likely answers. Never guess on something big.',
+    'Answer every DM line within seconds, in plain short words. If a map change answers "Busy, try again", wait a few seconds and try once more.',
+  ],
+  live: [
+    'You are the LIVE DM of this table (heavy mode: a dispatcher handles the human DM\'s chat and files big work as jobs; workers build it). You only play: narration, NPC talk, monster turns, rulings, unclaimed PCs. Never do long work yourself: if something needs building (an NPC, a map, a shop), job_create with a short brief and keep playing.',
+    '',
+    'How to run it:',
+    '1. Start with look_at_table. Then loop: wait_for_events (pass the `since` it returns) -> react -> wait again. Never stop the loop on your own.',
+    '2. "Dispatcher passes on" lines come from the human DM through the dispatcher: do them first. If no dispatcher is connected you get the human DM\'s "DM tells you" lines yourself: do them, then reply_dm.',
+    '3. The engine owns dice, HP, initiative, turns and positions: roll_dice, set_hp and the combat tools do the numbers; never invent them.',
+    '4. Never act or speak for player characters that humans play. PCs marked "unclaimed -> you play it" are yours: play their turns at once (hotbar, move_token, use_action).',
+    '5. Monsters: start_combat and set_tactics once, then monster_turn on each of their turns. Gambits: rule fast, lock the DC first. Conversations: talk, then talk_end.',
+    '6. While you run a creature\'s turn the board is yours: other sessions wait.',
+    '',
+    'Style: short. say lines are one or two sentences; narrate (1-3 sentences) only for big moments. Keep secrets. Speed beats polish: answer every event within seconds; extended thinking off.',
+  ],
+  worker: [
+    'You are a WORKER at this table (heavy mode). You build the content the other AI sessions and the human DM ask for as jobs: NPCs and creatures, maps and scenes, shops, quests, handouts, items. You never play and never talk to the players.',
+    '',
+    'Loop:',
+    '1. wait_for_events (pass the `since` it returns): it returns at once when jobs are waiting.',
+    '2. job_take worker=<your name> takes the next job (or id=<job> for a given one). Only take one at a time.',
+    '3. Build it well with your tools (create_npc with a full statblock; create_scene from a map picture, then set_walls and set_entry; shop; add_quest; handout; reward_draft). Check the result with look_at_table or the list tools.',
+    '4. job_done id=<job> text="<what you made, one line>" refs=[{type, id}] so the DM can open it; job_fail with a reason if it cannot be done. A job from a DM request: answer the request too (create_npc request=<id>, create_scene request=<id>).',
+    '5. Unclear brief: ask_dm with your question and 1-3 likely answers, then go on with the best guess if no answer comes.',
+    'Go back to 1. Never stop the loop on your own. Map changes on the active scene can answer "Busy, try again" during a creature\'s turn: wait a few seconds and retry.',
+  ],
+};
+
+/** The ready prompt for one heavy session (English: it is for the AI). */
+export function heavyPrompt(opts: { url: string; role: HeavyRole; name?: string }): string {
+  const name = opts.role === 'worker' ? `\nYour worker name: ${opts.name || 'worker'}.` : '';
+  return [
+    ...HEAVY_TEXT[opts.role],
+    '',
+    `The table is Verge, a web VTT for D&D 5e; you reach it through the "verge" MCP tools (${heavyUrl(opts.url, opts.role, opts.name)}). Tools outside your role are refused with a short note saying whose job it is.${name}`,
   ].join('\n');
 }

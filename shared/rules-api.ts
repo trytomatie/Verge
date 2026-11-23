@@ -49,6 +49,7 @@ export interface HotbarEntry {
   innate?: boolean; // a creature's innate spell: no slot (at will, or `uses` per day)
   disabled?: string; // why it can't be used right now (no slot left, action spent, not your turn)
   text?: string; // one-line description for the tooltip
+  icon?: string; // a chosen pixel icon id (a creature attack's Attack.icon), shown before the name-based one
   options?: Throwable[]; // Throw: what can be thrown (send the id as `item`)
   picks?: PickOption[]; // a feature's "which one?" menu (Wild Shape forms): send the id as `item`
 }

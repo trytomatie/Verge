@@ -4,13 +4,25 @@ import { spellsDe } from './spells.de.ts';
 import { shopDe } from './shop.de.ts';
 import { itemTexts } from '../items.ts';
 import { creatureDe } from './creature.de.ts';
+import { chatDe } from './chat.de.ts';
+import { jobDe } from './job.de.ts';
+import { heavyDe } from './heavy.de.ts';
 import { classTexts } from '../classes/index.ts';
 import { createDe } from './create.de.ts';
+import { magicDe } from './magic.de.ts';
+import { magicTexts } from '../magic/texts.ts';
+import { rewardDe } from './reward.de.ts';
 
 export const de: Record<string, string> = {
   ...createDe, // character creation, level-up, races, backgrounds
+  ...rewardDe, // Belohnungs-Fenster
+  ...magicDe, // magische Gegenstände (Texte: shared/magic/text-*.ts)
+  ...magicTexts.de,
   ...classTexts.de,
   ...creatureDe, // Kreaturen-Editor
+  ...heavyDe, // heavy AI mode
+  ...chatDe, // Chat der SL mit der KI-SL
+  ...jobDe, // background jobs, AI mode
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
   'app.connecting': 'Verbinde...',
@@ -64,8 +76,8 @@ export const de: Record<string, string> = {
   'rules.flanking.tip': 'Ein Nahkampfangriff hat Vorteil, wenn ein Verbündeter auf der anderen Seite des Ziels steht',
   'rules.playersRollInit': 'Spieler würfeln ihre Initiative selbst',
   'rules.playersRollInit.tip': 'Spieler online drücken Initiative würfeln; bis dahin warten sie am Ende der Reihenfolge',
-  'rules.dmCalcs': 'SL entscheidet Treffer und Rettungswürfe (statt der Engine)',
-  'rules.dmCalcs.tip': 'Die Engine fragt dich, statt Angriffe und Rettungswürfe selbst zu entscheiden',
+  'rules.dmCalcs': 'SL entscheidet Treffer und Rettungswürfe (statt des Spiels)',
+  'rules.dmCalcs.tip': 'Das Spiel fragt dich, statt Angriffe und Rettungswürfe selbst zu entscheiden',
   'rules.enemyHp': 'Gegner-TP für Spieler',
   'rules.enemyHp.tip': 'Was Spieler von den Trefferpunkten der NSC sehen',
   'rules.enemyHp.pct': 'Prozent',
@@ -75,7 +87,7 @@ export const de: Record<string, string> = {
   'rules.critRule.tip': 'Wie ein kritischer Treffer seinen Schaden würfelt',
   'rules.critRule.double': 'doppelte Würfel',
   'rules.critRule.max': 'Maximum + ein Wurf',
-  'camp.failed': 'Das hat nicht geklappt',
+  'camp.failed': 'Die Kampagne konnte nicht geändert werden',
   'camp.badFile': 'Keine Kampagnendatei',
   'camp.imported': 'Kampagne importiert',
   'camp.builtin': 'eingebaut',
@@ -120,7 +132,7 @@ export const de: Record<string, string> = {
   'dice.nat20': 'Natürliche 20!',
   'dice.nat1': 'Natürliche 1',
   'card.playedBy': 'gespielt von {name}',
-  'card.aiPlays': 'KI spielt',
+  'card.aiPlays': 'SL spielt',
   'card.unclaimed': 'frei',
   'card.stats': 'TP {cur}/{max}{temp} · RK {ac} · {speed} ft · Init {init}',
   'card.hp': 'TP',
@@ -277,9 +289,9 @@ export const de: Record<string, string> = {
   'dm.endFight': 'Kampf beenden',
   'dm.noFight': 'Kein Kampf. „Kampf beginnen“ würfelt die Initiative für alle auf der Karte.',
   'dm.nextTurn': 'Nächster Zug ▸',
-  'dm.enginePlays': 'Engine spielt',
-  'dm.attention': 'Braucht Aufmerksamkeit',
-  'dm.attentionN': 'Braucht Aufmerksamkeit · {count}',
+  'dm.enginePlays': 'Automatischer Zug',
+  'dm.attention': 'SL-Warteschlange',
+  'dm.attentionN': 'SL-Warteschlange · {count}',
   'dm.nothingWaiting': 'Nichts wartet.',
   'dm.checkPh': 'Probe: ge',
   'dm.check': 'Probe (Fertigkeit oder Attribut)',
@@ -335,8 +347,24 @@ export const de: Record<string, string> = {
   'dm.tool.page': 'Seite {n}',
   'dm.tool.pageTip': 'Werkzeug hierher ziehen, um es dieser Seite hinzuzufügen',
   'dm.tool.emptyTip': 'Leer: ein Werkzeug oder einen NSC aus der Bibliothek hierher ziehen',
+  'dm.group.fog': "Nebel des Krieges",
+  'dm.group.walls': "Mauern und Möbel",
+  'dm.group.scene': "Szene",
+  'dm.group.fight': "Kampf",
+  'dm.group.rest': "Rasten",
+  'dm.group.light': "Licht und Sicht",
+  'dm.group.draw': "Zeichnen",
+  'dm.group.sfx': "Soundeffekte",
+  'dm.group.music': "Musik",
+  'dm.group.amb': "Atmosphäre",
+  'dm.group.npc': "Kreaturen platzieren",
+  'dm.group.tip': "Eine Gruppe: Klick öffnet ihre Werkzeuge. Ziehe die Gruppe oder ein einzelnes Werkzeug auf einen Platz.",
+  'dm.group.slotTip': "Klick öffnet die Liste; wähle ein Werkzeug.",
+  'dm.group.empty': "Leer",
+  'dm.tool.close': 'Schließen',
   'dm.tool.palette': 'Alle Werkzeuge',
   'dm.tool.paletteTip': 'Alle Werkzeuge, zum Ziehen auf deine Seiten',
+  'dm.tool.search': 'Werkzeuge suchen (Nebel, Mauer, Rast, Geräusch…)',
   'dm.tool.paletteHint': 'Auf einen Platz ziehen (NSC auch aus der Bibliotheksliste); Klick benutzt.',
   'dm.tool.sound': 'Geräusch: {name}',
   'dm.tool.startFightTip': 'Initiative für alle auf der Karte würfeln',
@@ -392,7 +420,7 @@ export const de: Record<string, string> = {
   'voice.wave.triangle': 'Weich',
   'voice.wave.sawtooth': 'Summen',
   'voice.wave.noise': 'Zischen',
-  'voice.sample': 'Hallo! Ich bin {name}, und so klinge ich.',
+  'voice.sample': 'Seid gegrüßt. Ich bin {name}.',
   'proc.tavern': 'Taverne',
   'proc.dungeon': 'Verlies',
   'proc.forest': 'Wald',
@@ -515,7 +543,7 @@ export const de: Record<string, string> = {
   'logkind.act': 'Aktion',
   'logkind.sys': 'System',
   'set.gambits': 'Gambits pro Kampf',
-  'set.dmCalcs': 'Der SL entscheidet über Treffer und Rettungswürfe (statt der Engine)',
+  'set.dmCalcs': 'Der SL entscheidet über Treffer und Rettungswürfe (statt des Spiels)',
   'set.anim': 'Laufanimation pro Feld (ms)',
   'set.font': 'Schrift',
 
@@ -529,7 +557,7 @@ export const de: Record<string, string> = {
   'ai.short.full': 'volle SL',
   'ai.short.codm': 'Co-SL',
   'ai.short.npcs': 'NSC',
-  'ai.intro': 'Die KI läuft über dein eigenes Claude- oder Codex-Abo und verbindet sich mit diesem Tisch. Alles, was sie tut, ist im Protokoll gekennzeichnet, und du kannst es rückgängig machen.',
+  'ai.intro': 'Die KI läuft über dein eigenes Claude- oder Codex-Abo und verbindet sich mit diesem Tisch. Ihre Züge sind im Protokoll markiert und lassen sich rückgängig machen.',
   'ai.mcpLink': 'MCP-Link',
   'ai.token': 'Token',
   'ai.copyPrompt': 'SL-Prompt kopieren',
@@ -573,7 +601,7 @@ export const de: Record<string, string> = {
   'pl.pick': 'Wähle deinen Charakter',
   'pl.playedBy': 'gespielt von {name}',
   'pl.takeOver': '{name} (offline): übernehmen',
-  'pl.aiPlays': 'gerade spielt ihn die KI',
+  'pl.aiPlays': 'gerade spielt ihn der SL',
   'pl.free': 'frei',
   'pl.tab.custom': 'Eigene',
   'pl.tab.action': 'Aktionen',
@@ -754,6 +782,7 @@ export const de: Record<string, string> = {
   'tm.back': 'Zurück',
   'tm.nothing': 'Hier gibt es nichts zu tun',
   'tm.amount': 'Menge',
+  'tm.amountTip': 'Mit dem Mausrad ändern (Umschalt: 5 auf einmal)',
   'tm.open': 'Karte öffnen',
   'tm.control': 'Steuern',
   'tm.hp': 'TP {cur}/{max}',
@@ -798,6 +827,7 @@ export const de: Record<string, string> = {
   'log.heals': '{name} heilt {n} ({why})',
   'log.healsPc': '{name} heilt {n} ({why}): {cur}/{max} TP',
   'log.isCond': '{name} ist {_cond}',
+  'log.condImmune': '{name} kann nicht {_cond} werden',
   'log.attack': '{atk} -> {target}: {total}{_adv}{_ac}, {_res}{_dmg}{_extra}',
   'frag.adv': ' (Vorteil: {_why})',
   'frag.dis': ' (Nachteil: {_why})',

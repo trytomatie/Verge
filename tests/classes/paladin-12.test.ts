@@ -10,7 +10,7 @@ import { hotbarOf } from '../../shared/hotbar.ts';
 import { statsOf } from '../../shared/spells.ts';
 import type { Ability, GameState } from '../../shared/types.ts';
 import { createTable, type Ctx } from '../../server/table.ts';
-import { saveRoll } from '../../server/rules/core.ts';
+import { addCond, applyHit, saveRoll } from '../../server/rules/core.ts';
 import { makeState } from '../fixture.ts';
 import { DM, P1, fight, type HeroOpts } from './helper.ts';
 
@@ -21,6 +21,8 @@ const dmgRolls = (events: { type: string }[]) => (events as { type: string; labe
 const logText = (s: GameState) => s.log.map(e => e.text).join('\n');
 /** A save rolled straight through the engine (d20 = 10), as any spell or feature would roll it. */
 const save = (s: GameState, id: string, ab: Ability) => saveRoll({ state: s, actor: DM, rng: () => 10, emit: () => {}, log: () => ({}) as never } as unknown as Ctx, s.characters[id], ab);
+/** A ctx straight on the state whose log lines land in the state's log. */
+const ctxOf = (s: GameState) => ({ state: s, actor: DM, rng: () => 10, emit: () => {}, log: (_k: string, text: string) => void s.log.push({ text } as never) }) as unknown as Ctx;
 
 test('paladin 4-12: data (features by level, oath spells at 5 and 9, slots up to 3rd level, texts)', () => {
   const p = CLASSES.paladin;
@@ -101,11 +103,17 @@ test('paladin: Aura of Protection adds CHA to saves of the paladin and allies wi
   assert.equal(save(s, 'zib', 'wis'), zibSave - 3);
 });
 
-test('paladin: Aura of Courage (10) and Aura of Devotion (7) sweep frightened / charmed off allies nearby', () => {
+test("paladin: Aura of Courage (10) and Aura of Devotion (7): allies nearby can't be frightened / charmed", () => {
   const t = pal(10);
   const s = t.table.state;
+  // core addCond asks the class `immune` hook: the condition never lands
+  applyHit(ctxOf(s), { char: 'zib', damage: 0, cond: 'frightened' });
+  assert.ok(!s.characters.zib.conditions.includes('frightened'));
+  assert.match(logText(s), /condImmune.*frightened/);
+  assert.equal(addCond(s.characters.hero, 'frightened'), false); // the paladin's own aura, even without a ctx
+  assert.equal(addCond(s.characters.hero, 'charmed', ctxOf(s)), true); // no Devotion
+  // walked into the aura already frightened: gone at the next turn start
   s.characters.zib.conditions.push('frightened');
-  s.characters.hero.conditions.push('charmed'); // no Devotion: stays
   t.table.act(P1, { type: 'nextTurn' });
   assert.ok(!t.table.state.characters.zib.conditions.includes('frightened'));
   assert.ok(t.table.state.characters.hero.conditions.includes('charmed'));
@@ -113,16 +121,17 @@ test('paladin: Aura of Courage (10) and Aura of Devotion (7) sweep frightened / 
   // Devotion at 7: charmed; frightened only from 10
   const d = pal(7, { subclass: 'devotion' });
   const ds = d.table.state;
-  ds.characters.zib.conditions.push('charmed', 'frightened');
-  save(ds, 'zib', 'wis'); // a save checks it too
-  assert.ok(!ds.characters.zib.conditions.includes('charmed'));
-  assert.ok(ds.characters.zib.conditions.includes('frightened'));
+  assert.equal(addCond(ds.characters.zib, 'charmed', ctxOf(ds)), false);
+  assert.equal(addCond(ds.characters.zib, 'frightened', ctxOf(ds)), true);
   // far away or knocked out: no help
   const far = pal(10);
   far.table.state.scenes.s1.tokens.tz.x = 8;
-  far.table.state.characters.zib.conditions.push('frightened');
+  assert.equal(addCond(far.table.state.characters.zib, 'frightened', ctxOf(far.table.state)), true);
   far.table.act(P1, { type: 'nextTurn' });
   assert.ok(far.table.state.characters.zib.conditions.includes('frightened'));
+  const out = pal(10);
+  out.hero().sheet.hp.cur = 0;
+  assert.equal(addCond(out.table.state.characters.zib, 'frightened', ctxOf(out.table.state)), true);
 });
 
 test('paladin: Aura of Warding (Ancients 7) halves spell damage for the paladin and allies nearby, not weapon damage', () => {
@@ -152,6 +161,25 @@ test('paladin: Aura of Warding (Ancients 7) halves spell damage for the paladin 
   zib.cur = zib.max = 40;
   far.table.act(DM, { type: 'use', char: far.foe.char, action: 'spell:fire bolt', targets: ['tz'] });
   assert.equal(far.table.state.characters.zib.sheet.hp.cur, 20);
+});
+
+test('paladin: Aura of Warding also halves lasting spell effects at a turn start and hits held for a reaction (Hit.spell)', () => {
+  const t = pal(7, { subclass: 'ancients' });
+  const s = t.table.state;
+  const zib = s.characters.zib.sheet.hp;
+  zib.cur = zib.max = 40;
+  // the kobold keeps Spirit Guardians up (DC 30: Zib fails); it bites at Zib's turn start (3d8 = 12 -> 6)
+  s.characters[t.foe.char].effects = [{ id: 'e1', spell: 'spirit guardians', slot: 3, left: 10, targets: [], dc: 30 }];
+  t.table.act(P1, { type: 'nextTurn' }); // the kobold
+  t.table.act(DM, { type: 'nextTurn' }); // Zib
+  assert.equal(t.table.state.characters.zib.sheet.hp.cur, 34);
+  assert.match(logText(t.table.state), /Aura of Warding halves/);
+  // a spell hit applied later (after a Shield prompt) keeps its flag; a weapon hit stays whole
+  const s2 = t.table.state;
+  applyHit(ctxOf(s2), { char: 'zib', damage: 10, type: 'fire', spell: true });
+  assert.equal(s2.characters.zib.sheet.hp.cur, 29);
+  applyHit(ctxOf(s2), { char: 'zib', damage: 10, type: 'slashing' });
+  assert.equal(s2.characters.zib.sheet.hp.cur, 19);
 });
 
 test('paladin: Relentless Avenger (Vengeance 7) tells the DM the paladin may move half its speed after an opportunity hit', () => {

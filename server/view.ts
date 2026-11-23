@@ -6,6 +6,7 @@ import type { GameState, Id, Sheet } from '../shared/types.ts';
 import type { Who } from './auth.ts';
 import { playerDrawings } from './drawings.ts';
 import { playerHandouts } from './handouts.ts';
+import { playerRewards } from './rewards.ts';
 import { journalFor } from './journal.ts';
 import { boxSeen, visionFor, visionMatters, visToString } from '../shared/vision.ts';
 
@@ -40,7 +41,7 @@ export function tokenVisible(s: GameState, tokenId: Id, who?: Who, vis = visionO
 /** The event as a player may see it, or null: secret rolls and anything done by or to an unseen token
  *  are dropped; an unseen NPC's speech keeps its words but loses its token (no bubble gives it away). */
 export function eventFor(s: GameState, e: GameEvent, who?: Who): GameEvent | null {
-  if ('secret' in e && e.secret) return null;
+  if ('secret' in e && e.secret) return null; // also every 'job' event (DM-only, server/jobs.ts)
   // table rule: no damage numbers for players (the hit still shows)
   if (e.type === 'damage' && s.settings.showDamage === false && !e.heal) e = { ...e, amount: 0, noNum: true };
   const vis = visionOf(s, who);
@@ -118,8 +119,14 @@ export function viewFor(s: GameState, who: Who): GameState {
     },
     notes: undefined,
     handouts: playerHandouts(s, who), // only the ones shown to this player
+    rewards: playerRewards(s, who), // only the ones for the party or this player's PCs
     journal: journalFor(s, who), // no hidden quests/entries, DM notes or others' private notes
+    rewardDrafts: undefined, // prepared rewards are DM-only
     requests: undefined, // DM -> AI requests
+    chat: undefined, // the DM <-> AI DM chat
+    asks: undefined, // the AI DM's questions to the DM
+    jobs: undefined, // background jobs for the AI (server/jobs.ts)
+    aiLink: undefined,
     shops: playerShops(s, who.id), // only open ones this player's PC may trade with
   };
 }

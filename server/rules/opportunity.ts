@@ -5,6 +5,7 @@
 // opportunity attacks"); a player's PC gets the "Opportunity attack?" prompt (Character.ask, answered with
 // `react`) and the walk waits for the answer: then the rest of the path is walked, or the paused monster
 // turn / bar action runs again from where the mover stopped. Unanswered by the end of the turn = declined.
+// A Polearm Master's polearm reach provokes on the way in too (feats.ts polearmReach).
 import type { Attack, Character, OpportunityPause, Token } from '../../shared/types.ts';
 import type { Sq } from '../../shared/collision.ts';
 import { pathFeet } from '../../shared/collision.ts';
@@ -16,7 +17,7 @@ import { charOfToken, newId, tokenOf, tokenOfChar, type Ctx, type Result } from 
 import { bodies, ftPer, gap, has, hostile, isOut, name, walk } from './core.ts';
 import { isRefusal, weaponAttack } from './combat.ts';
 import { rulesHandlers } from './index.ts';
-import { mobileSafe, sentinelIgnoresDisengage } from './feats.ts';
+import { mobileSafe, polearmReach, sentinelIgnoresDisengage } from './feats.ts';
 
 const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious'];
 /** Can't keep walking after the attack (or at all). */
@@ -86,13 +87,16 @@ export function provokingWalk(ctx: Ctx, t: Token, path: Sq[], o: WalkOpts = {}):
   const free = (f: Character) => (!has(c, 'disengaged') || sentinelIgnoresDisengage(f)) && !mobileSafe(ctx, c, f);
   const foes = bodies(s).filter(b => b.t.id !== t.id && !o.done?.includes(b.c.id) && hostile(b.c, c) && ready(ctx, b.c) && reachOf(b.c) > 0 && !holdsBack(ctx, b.c) && free(b.c));
   if (!foes.length) return plain();
-  // where the walk leaves each reach (positions counted by the square the mover stands on)
+  // where the walk leaves each reach (positions counted by the square the mover stands on), or enters a Polearm
+  // Master's polearm reach (feats.ts): the first of the two
   const pts = dense(path, !!o.free);
   let at = -1, who: typeof foes = [];
   for (const f of foes) {
-    const reach = reachOf(f.c);
-    const inside = (p: { x: number; y: number }) => gap(s, { x: Math.round(p.x), y: Math.round(p.y), size: t.size }, f.t) <= reach;
-    const i = pts.findIndex((p, k) => k < pts.length - 1 && inside(p) && !inside(pts[k + 1]));
+    const reach = reachOf(f.c), pole = polearmReach(f.c);
+    const inside = (p: { x: number; y: number }, ft = reach) => gap(s, { x: Math.round(p.x), y: Math.round(p.y), size: t.size }, f.t) <= ft;
+    const left = pts.findIndex((p, k) => k < pts.length - 1 && inside(p) && !inside(pts[k + 1]));
+    const entered = pole ? pts.findIndex((p, k) => k > 0 && inside(p, pole) && !inside(pts[k - 1], pole)) : -1;
+    const i = left < 0 ? entered : entered < 0 ? left : Math.min(left, entered);
     if (i < 0 || !sees(s, f.c, f.t, { ...pts[i], size: t.size })) continue; // only a creature that sees it go
     if (at < 0 || i < at) (at = i), (who = [f]);
     else if (i === at) who.push(f);

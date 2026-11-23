@@ -86,3 +86,35 @@ test('DM tools: pages of slots, an NPC spawn slot by drag and drop, right-click 
   await expect(page.getByRole('radio', { name: 'Adv' })).toBeFocused();
   expect(errors).toEqual([]);
 });
+
+test('DM tools drawer: search by keyword, groups fold, a group dragged onto a slot opens as a dropdown', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(`/dm?key=${cfg.dmKey}`);
+  await page.getByRole('tab', { name: 'DM tools' }).click();
+  await page.getByRole('button', { name: 'All tools' }).click();
+  const drawer = page.locator('.tooldrawer');
+  await expect(drawer.locator('[data-tool="sfx:door"]')).toBeVisible(); // every group open at first
+  await drawer.getByRole('searchbox').fill('door');
+  await expect(drawer.locator('[data-tool="sfx:door"]')).toBeVisible();
+  await expect(drawer.locator('[data-tool="wall"]')).toHaveCount(0);
+  await drawer.getByRole('searchbox').fill('nebel');
+  await expect(drawer.locator('[data-tool="fogAll"]')).toBeVisible();
+  await drawer.getByRole('searchbox').fill('');
+  await expect(drawer.locator('[data-tool^="sfx:"]')).toHaveCount(7);
+  await drawer.locator('[data-group-head="sfx"]').click(); // folds
+  await expect(drawer.locator('[data-tool^="sfx:"]')).toHaveCount(0);
+  await drawer.locator('[data-group-head="sfx"]').click();
+
+  await page.getByRole('tab', { name: 'Page 5' }).click();
+  const slot = page.locator('.toolsbar [data-slot="0"]');
+  await drawer.locator('[data-group-head="sfx"]').dragTo(slot);
+  await expect(slot).toHaveAttribute('data-tool', 'group:sfx');
+  await page.getByRole('button', { name: 'All tools' }).click(); // close the drawer
+  await slot.click();
+  const fly = page.locator('.toolflyout');
+  await expect(fly.locator('[data-tool^="sfx:"]')).toHaveCount(7);
+  await page.keyboard.press('Escape');
+  await expect(fly).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

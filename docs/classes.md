@@ -35,12 +35,19 @@ tables (`common.slotsFor`), the spell engine spends them; Pact Magic slots come 
     rest clears every `rest: 'short'` feature, a long rest clears all resources.
   - `choices: { count, options, key }`: what the level-up screen offers; the pick is saved in
     `Sheet.choices[<feature id>]` (string, or string[] when count > 1); option labels are `<key>.<option>`.
+    More picks later = another feature with the same `key` (`metamagic-10`, `maneuvers-7`): options picked through
+    one of them, before or in the same level-up, are neither offered nor accepted (`create.ts pickedBefore`).
   - `choices.grants` (`skill` / `expertise` / `skill+expertise`): what a pick does to `Sheet.profs` in character
     creation and level-up (`shared/create.ts`). Unset: skill picks of an `expertise*` feature give expertise, other
     skill picks proficiency. Set it where that guess is wrong (Blessings of Knowledge: `skill+expertise`).
     Picks with key `sp` are spell keys and go into `Sheet.spells`; when all options are from the class's own
     list (wizard Cantrips / Spellbook) they replace that many of the spell step's picks.
   - ids are unique across all classes (`fighting-style`, `fighting-style-paladin`); tests check.
+  - `granted(c)`: the feature is had whatever the class, level and subclass (`featuresOf`): a feat's pick brings
+    it (Martial Adept's maneuvers, Eldritch Adept's invocation). Feat picks are read with `featPicks(sheet, feat,
+    choice)` (common.ts); the class readers add them to their own (`stylesOf`, `maneuversOf`, `metaKnown`,
+    `hasInvocation`), with Martial Adept's die (`supLeft`, `supDieOf`: d6 without Battle Master) and Metamagic
+    Adept's 2 sorcery points (`pointsMax`).
 - `subclassLevel`, `subclasses: { id, name, features, spells?, expanded?, spellcasting? }`.
 - derived stats shared by the sheet, bar and engine: `ac(c, ac)`, `speed(c, ft)`, `dcAbility`
   (monk: Ki DC), `unarmedDie(level)` (Martial Arts). `acOf` / `speedOf` in `shared/spells.ts` apply them.
@@ -76,8 +83,9 @@ A class module exports any of these as `function` declarations (not `const`: imp
 | `rolled(x)` | an attack was rolled, hit or miss not decided | change `x.total` / `x.ac`: Bardic Inspiration, Cutting Words, Combat Inspiration, Precision Attack |
 | `attacked(x)` | the attack is decided and logged, damage not applied yet | lower `x.out.damage`, riders, reactions to a miss: Parry, Riposte, maneuver saves |
 | `roll(x)` | before a save or check (`kind 'init'`: initiative) | `x.adv`, `x.bonus`: Danger Sense, Jack of All Trades, Rage (STR); `x.against` = the conditions a failed save brings (spell saves; `saveRoll(ctx, c, ab, against)`): Countercharm; `x.min` = checks: a lower natural d20 counts as this (Reliable Talent) |
-| `attacks(c)` | a weapon attack with the action | weapon attacks per Attack action (Extra Attack: 2; the highest wins). The first spends the action, the rest count down in `Economy.attacks` and stay usable on the bar |
-| `damaged(x)` | damage about to be taken | return the new amount: Rage resistance, Relentless-style "drop to 1" |
+| `attacks(c)` | a weapon attack with the action | weapon attacks per Attack action (Extra Attack: 2; the highest wins). The first spends the action, the rest count down in `Economy.attacks` and stay usable on the bar. Engine-played creatures without a Multiattack trait use it too (monster.ts `multiattackOf`) |
+| `damaged(x)` | damage about to be taken | return the new amount: Rage resistance, Relentless-style "drop to 1"; `x.spell` = spell damage (`Hit.spell`: a cast, a lasting effect's tick, a hit held for a reaction): Aura of Warding |
+| `saved(x)` | a save failed against a DC the caller passed (`saveRoll(ctx, c, ab, against, dc)`: spell saves, repeat saves, concentration, every class module's own saves with a known DC) | return the new total; `x.again()` rolls the same save once more: Indomitable; `x.nat()` = the natural die (Bountiful Luck). Pass the DC wherever you know it |
 | `saveDamage(x)` | a spell's damage after the target's save (`x.saved`, `x.half`, `x.rolled`) | return the new amount: Evasion (rogue, monk) |
 | `turnStart` / `turnEnd(ctx, c)` | each creature's turn | effects that end or tick |
 | `rest(ctx, c, kind)` | after a short / long rest | resources the engine doesn't restore (Pact slots) |
@@ -86,20 +94,23 @@ A class module exports any of these as `function` declarations (not `const`: imp
 | `cast(x)` | a spell was cast (`x.slot`, `x.killed`) | Arcane Ward, Grim Harvest |
 | `spare(x)` | saves against the caster's own spell | `x.spare(id, unharmed)`: Sculpt Spells |
 | `keepFocus(ctx, c, key)` | damage would ask for a concentration save on spell `key` | return true to keep concentrating without the save: Focused Conjuration |
+| `immune(c, cond, ctx?)` | `addCond` is about to put a condition on a creature (core.ts) | return true and it doesn't land (logged when the caller passed a ctx): Mindless Rage, Nature's Ward, Purity of Body, Divine Health, Auras of Courage / Devotion (`ctx` to look at the scene; unset when the caller has none). Stat-block `condImmune` is checked there too |
 
 **Reactions** use the same mechanism as the spells (Shield, Hellish Rebuke): `Character.ask`, shown to
 the player as a "Use it?" prompt and answered with the `react` action. From any hook (e.g. `damaged`,
 `attack`), call `offerReaction(ctx, c, '<feature id>', attacker)` (classes.ts); a yes runs your `use`
-with the attacker as the target and spends the reaction. Only ask PCs whose player is online; decide for
+with the attacker as the target and spends the reaction. Feats' reaction entries (`FEAT_ACTIONS`: Sentinel,
+Mage Slayer, Defensive Duelist, Second Chance) go the same way to `server/rules/feats.ts` `use`. Only ask PCs whose player is online; decide for
 NPCs and AI-played PCs in the hook. A `feat:` entry with cost `'reaction'` can also be used from the bar
 on others' turns.
 
 Every hook runs for every creature (PCs, NPCs, monsters): check first that it's yours, with
 `hasFeature(c, '<feature id>')` (class + level + subclass, or the feature named on an NPC sheet) or a
 condition you set. Read picks from `c.sheet.choices`. Helpers: `spendUse` (classes.ts); `target`,
-`liveTarget`, `tooFar`, `common`, `weaponAttack`, `isRefusal` (combat.ts); `heal`, `damage`, `addCond`,
-`dropConds`, `has`, `rollEv`, `checkRoll`, `saveRoll`, `allyNextTo`, `stamp` (core.ts). Refuse with
-`refuse(key, params)`; the table rolls everything back. Conditions that last only a fight go in
+`liveTarget`, `tooFar`, `common`, `weaponAttack`, `isRefusal` (combat.ts); `heal`, `damage`, `addCond(c, cond, ctx?)`
+(pass the ctx when you have it, and check its result: false = immune), `dropConds`, `has`, `rollEv`, `checkRoll`, `saveRoll`, `allyNextTo`, `stamp` (core.ts). Refuse with
+`refuse(key, params)`; the table rolls everything back. Pass the ctx to `addCond` whenever the condition lands
+on another creature (immunities, auras). Conditions that last only a fight go in
 `FIGHT_CONDS` (core.ts) - ask the foundation, or clear them yourself in `rest`.
 
 ## Adding a feature
@@ -143,8 +154,8 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   `attacks` hook) - [tested] Fast Movement (+10 ft in `speed`, not in heavy armor) - [tested] Feral Instinct
   (initiative advantage; raging ends `surprised`) - [tested] Brutal Critical (bar info; extra weapon dice rolled
   apart on a melee crit) - [tested] Relentless Rage (bar info; CON save DC 10 +5 per try at 0 HP while raging,
-  reset by a rest). Berserker: [tested] Mindless Rage (charmed / frightened shed at rage start and at each hook:
-  no condition-immunity hook yet), [tested] Intimidating Presence (30 ft, WIS save, kept up with the action,
+  reset by a rest). Berserker: [tested] Mindless Rage (`immune` to charmed / frightened while raging;
+  either one is shed when the rage starts), [tested] Intimidating Presence (30 ft, WIS save, kept up with the action,
   saved = immune until a long rest, ends past 60 ft; no line-of-sight check). Totem Warrior: [tested] Aspect of
   the Beast (pick; bear: advantage on plain STR checks; eagle / wolf narrated), [tested] Spirit Walker
   (Commune with Nature ritual entry, out of combat, DM answers)
@@ -207,8 +218,8 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   cantrips 3 / 4, slots to 6th level, ASIs (shared). Land: [tested] circle spells at 5 / 7 / 9 (`CIRCLE_SPELLS`; 4th-5th
   level keys come from the spells work), [tested] Land's Stride (advantage on saves vs `PLANT_SPELLS`: the cast's own
   saves through `casting`/`cast` keyed by ctx, repeats through the lasting effect; the bar button logs "unhindered" for
-  the DM: no difficult terrain on the map yet), [tested] Nature's Ward (poison damage 0; poisoned / diseased dropped at
-  turn start / end and rests, no condition-immunity hook yet; the button ends charmed / frightened, DM checks the source).
+  the DM: no difficult terrain on the map yet), [tested] Nature's Ward (poison damage 0; `immune` to poisoned / diseased;
+  the button ends charmed / frightened, DM checks the source).
   Moon: [tested] Circle Forms CR 2-4 (6 new SRD beasts: polar bear, saber-toothed tiger, rhinoceros, giant scorpion,
   ankylosaurus, elephant; `rider` attacks), Primal Strike (description only: the engine doesn't tell magical attacks
   apart), [tested] Elemental Wild Shape (`ELEMENTALS`, two uses, bonus action; the form's resist / immune / vulnerable
@@ -222,6 +233,19 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   all 16 maneuvers, each its own bar entry (`when`): on-hit ones + Precision ready the next attack (die
   spent on the hit / the miss), Parry and Riposte asked like Shield, [tested] Student of War (pick).
   Eldritch Knight: [tested] spellcasting (abj/evo `schools`), [tested] Weapon Bond (can't be disarmed, summon)
+- Levels 4-12 (`tests/classes/fighter-12.test.ts`, incl. 1 -> 12 level-ups per archetype): [tested] Extra Attack (5: 2,
+  11: 3, `attacks` hook) - [tested] Indomitable (9; a failed save with a known DC is rerolled by itself through the
+  `saved` hook, long rest; the class modules pass their DCs too: Stunning Strike, Turn Undead, Hypnotic Gaze...).
+  Champion: [tested] Improved Critical (19-20), [tested] Remarkable Athlete (7; +half proficiency rounded up on STR /
+  DEX / CON checks without proficiency and initiative; the longer running jump is text), [tested] Additional Fighting
+  Style (10, pick; the first style isn't offered again, both apply). Battle Master: [tested] Know Your Enemy (7; out of
+  a fight, bar menu of the 21 pairs, `item` 'str+ac'; a narrator log line says equal / superior / inferior, no
+  numbers; a creature without a class has 0 levels), [tested] two more maneuvers at 7 and 10 (`maneuvers-7` / `-10`,
+  `maneuversOf` merges), [tested] Improved Combat Superiority (d10). Eldritch Knight: [tested] War Magic (7; bonus
+  action after a cantrip with an action cast time this turn, `_cantripAt`; a weapon that reaches, else one with the
+  range; the bar range follows the longest weapon), [tested] Eldritch Strike (10; a weapon hit marks `eldritch-struck`
+  to the end of the knight's next turn: disadvantage on the next save against its spell, as cast or as a repeat save
+  of a spell it holds), [tested] slots 4 / 3 and 8 spells known at 12
 
 ### Monk
 - [tested] Unarmored Defense - [tested] Martial Arts (bonus unarmed strike after attacking, die, DEX for
@@ -238,7 +262,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   until the end of the monk's next turn via `resources._stun:<id>`; a fight ending doesn't clear it, a rest does)
   - Ki-Empowered Strikes (text: no magical-damage flag) - [tested] Evasion (`evasion-monk`, the rogue's
   `saveDamage`) - [tested] Stillness of Mind - Unarmored Movement on walls / water (text) - [tested] Purity of Body
-  (poison damage 0; poisoned dropped at turn start and before the monk's attacks, not the moment it lands)
+  (poison damage 0; `immune` to poisoned / diseased)
 - Open Hand: [tested] Wholeness of Body, [tested] Tranquility (condition after a long rest; a hostile attack roll
   asks a WIS save vs the ki DC, a failure misses; a natural 20 and non-attack spells ignore it; ends on attacking or
   casting). Shadow: [tested] Shadow Step (dark/dim to dark/dim within 60 ft by `lightLevels`, teleport,
@@ -254,17 +278,17 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   or 'cure' = 5 for a poison/disease; not undead/constructs) - [tested] Fighting Style (Defense, Dueling, Great
   Weapon Fighting as the average reroll gain, Protection taken by itself with a shield) - [tested] Spellcasting
   (half, CHA, prepared CHA + half level) - [tested] Divine Smite (free toggle, `item` = slot level; next melee
-  weapon hit; dice in the weapon's type) - [tested] Divine Health - [tested] Channel Divinity (one pool per
+  weapon hit; dice in the weapon's type) - [tested] Divine Health (`immune` to diseased) - [tested] Channel Divinity (one pool per
   short rest, every option shows it)
 - [tested] oath spells always prepared (`alwaysPrepared`). Devotion: [tested] Sacred Weapon, [tested] Turn the
   Unholy. Ancients: [tested] Nature's Wrath, [tested] Turn the Faithless. Vengeance: [tested] Abjure Enemy
   (speed not enforced), [tested] Vow of Enmity. Turned creatures' fleeing is up to the monster AI / DM
 - Levels 4-12 (`tests/classes/paladin-12.test.ts`): [tested] Extra Attack (5, `attacks` hook) - [tested] Aura of
   Protection (6: +best CHA, min +1, to saves of the same side within 10 ft of a conscious paladin) - [tested] Aura
-  of Courage (10) / Aura of Devotion (Devotion 7): frightened / charmed swept off creatures in the aura (each turn
-  start and end, before their saves and attacks; not prevented up front) - [tested] Improved Divine Smite (11, in
-  the weapon's damage type) - [tested] Aura of Warding (Ancients 7: damage taken while a spell resolves, between
-  `casting` and `cast`, is halved; lasting effects' ticks are not seen) - [tested] Relentless Avenger (Vengeance 7:
+  of Courage (10) / Aura of Devotion (Devotion 7): frightened / charmed can't land in the aura (`immune`; without
+  a ctx only the paladin's own); a creature that walks in with it loses it at the next turn start / end) - [tested]
+  Improved Divine Smite (11, in the weapon's damage type) - [tested] Aura of Warding (Ancients 7: spell damage halved,
+  `DamageInfo.spell`, incl. lasting effects at turn start (Spirit Guardians) and hits held for a reaction) - [tested] Relentless Avenger (Vengeance 7:
   logged after an opportunity hit, the DM moves the token) - [tested] oath spells at 5 and 9, slots up to 3rd level
   (4th-level paladin spells come at 13)
 
@@ -326,7 +350,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   (cost / range of the bar entry) and `casting` (checks, pays, a changed SpellDef for the cast) in classes.ts.
 - Levels 4-12 (`tests/classes/sorcerer-12.test.ts`): [tested] slots to 6th level, cantrips / spells known from the
   tables (4th-6th level spells come from the spells data by `classes`), Font of Magic up to 5th-level slots;
-  [tested] third Metamagic option at 10 (own feature `metamagic-10`, `metaKnown` merges and drops repeats).
+  [tested] third Metamagic option at 10 (own feature `metamagic-10`; known options aren't offered or accepted: `pickedBefore`).
   Draconic 6: [tested] Elemental Affinity (ancestor-type damage spells get `mod` = +CHA in `casting`; free bar
   entry right after such a spell, before your next turn: 1 point, resistance to the type for an hour / until a rest).
   Wild Magic 6: [tested] Bend Luck (reaction from the bar, 2 points: +1d4 for an ally / -1d4 for a foe on its next

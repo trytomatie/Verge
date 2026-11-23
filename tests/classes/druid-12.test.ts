@@ -10,7 +10,7 @@ import { hotbarOf } from '../../shared/hotbar.ts';
 import { acOf, speedOf } from '../../shared/spells.ts';
 import type { Character } from '../../shared/types.ts';
 import * as dru from '../../server/rules/classes/druid.ts';
-import { damage } from '../../server/rules/core.ts';
+import { addCond, damage } from '../../server/rules/core.ts';
 import { createTable } from '../../server/table.ts';
 import { makeState } from '../fixture.ts';
 import { DM, P1, fight, heroSheet } from './helper.ts';
@@ -152,15 +152,17 @@ test("druid Land 6: Land's Stride gives advantage on saves against plant spells,
   assert.ok(!feats(land(5, { noFight: true })).includes('feat:lands-stride-druid'));
 });
 
-test("druid Land 10: Nature's Ward: no poison damage, poisoned / diseased fall off, a fey's charm on the button", () => {
+test("druid Land 10: Nature's Ward: no poison damage, can't be poisoned / diseased, a fey's charm on the button", () => {
   const f = land(10);
   const ctx = ctxOf(f);
   const h = f.hero(), hp = h.sheet.hp.cur;
   damage(ctx, h, 12, { type: 'poison' });
   assert.equal(h.sheet.hp.cur, hp);
-  h.conditions.push('poisoned', 'diseased', 'charmed');
-  dru.turnStart(ctx, h);
+  assert.equal(addCond(h, 'poisoned', ctx), false);
+  assert.equal(addCond(h, 'diseased'), false);
+  assert.equal(addCond(h, 'charmed', ctx), true);
   assert.deepEqual(h.conditions, ['charmed']);
+  assert.equal(addCond(land(9).hero(), 'poisoned'), true);
   assert.equal(f.use('feat:natures-ward').error, undefined);
   assert.deepEqual(h.conditions, []);
   assert.match(logText(f), /shakes off being charmed/);

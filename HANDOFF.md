@@ -64,9 +64,20 @@ other PCs and runs the table).
   Benign Transposition, Focused Conjuration via hook `keepFocus`, Expert Divination, Third Eye, Instinctive Charm,
   Split Enchantment, Potent Cantrip, Empowered Evocation, Illusory Self, Inured to Undeath, Transmuter's Stone,
   Shapechanger on the druid's beast forms); Malleable Illusions and Undead Thralls' bonuses only tell the DM.
+  Fighter is done to level 12 (Extra Attack 2 / 3, Indomitable through hook `saved` = `saveRoll(..., dc)` (every class module passes its known DCs), Remarkable
+  Athlete, Additional Fighting Style, Know Your Enemy as a narrator readout, 7 maneuvers on d10s, War Magic, Eldritch
+  Strike, EK slots to 2nd level); Remarkable Athlete's longer jumps are text only.
+  Shared by the classes: condition immunity through hook `immune(c, cond, ctx?)`, asked by core `addCond` (which also
+  checks a stat block's `condImmune` when given a ctx); spell damage carries `Hit.spell` / `DamageInfo.spell` (Aura of
+  Warding); engine-played creatures with class levels make their Extra Attack (`multiattackOf`); `speedOf` keeps a 0
+  speed and stops grappled / restrained creatures; `pickedBefore` keeps a choice key's options from being picked twice;
+  conditions put on other creatures pass the ctx to `addCond`; a feat pick can bring a class feature to any class
+  (`ClassFeature.granted`, read by `featuresOf`; picks via common.ts `featPicks`).
 - **Character creation and level-up** (`shared/create.ts` rules + checks shared by client and server;
   `server/rules/create.ts` actions `rollAbilities`, `createCharacter {input, override?}`, `grantLevel {char, n?}`,
-  `levelUp {char, input, override?}`; screens `client/src/create/`; tooltips for every pick in `create/tips.tsx` on the shared `client/src/pixeltip.tsx` (`PixelTip`/`TipBox`/`usePixelTip`: the bar's `.tip` look, portal into body, kept on screen, `on(render, past)` keeps it clear of an element: the race/class/background lists' tips go past `.cc-detail` over the live sheet; also used by `ItemTip`); data `shared/races.ts`, `shared/backgrounds.ts`,
+  `levelUp {char, input, override?}`, DM `grantSpell {char, spell, per?}` / `ungrantSpell {char, spell}` (`Sheet.granted`;
+  the DM's picker `client/src/dm/GrantSpell.tsx`, opened by `openGrantSpell(char)` from the token menu and the card, which
+  lists granted spells with a remove button); screens `client/src/create/`; tooltips for every pick in `create/tips.tsx` on the shared `client/src/pixeltip.tsx` (`PixelTip`/`TipBox`/`usePixelTip`: the bar's `.tip` look, portal into body, kept on screen, `on(render, past)` keeps it clear of an element: the race/class/background lists' tips go past `.cc-detail` over the live sheet; also used by `ItemTip`); data `shared/races.ts`, `shared/backgrounds.ts`,
   texts `shared/i18n/create.{en,de}.ts`). Everything is read from the class data: features gained (with `when`,
   so a pick can unlock more), `choices` (`Choice.grants` for skills/expertise; key `sp` = spells, the wizard's
   own-list picks replace the spell step's), spell plans from `Spellcasting` (schools, fixed cantrips,
@@ -77,6 +88,27 @@ other PCs and runs the table).
   `create_pc`), `autoLevel(sheet, given)` = a valid `LevelInput` (MCP `grant_level`); both pick from the data
   generically, the tables only order preferences. Tests: `tests/create.test.ts`, `tests/builds.test.ts`
   (every class 1-20, every race x background), `tests/e2e/create.spec.ts`. Not yet: no swapping a known spell on level-up; generic "a martial weapon" equipment becomes a fixed weapon (`GENERIC_WEAPONS`: longsword, spear...), no picker yet.
+- **Feats** (optional rule, `Settings.feats` false = off): all 72 official feats (42 PHB, 15 XGtE racial,
+  15 TCE) as data in `shared/feats.ts` (`FeatDef`: half-feat `ab`, `pre` (ability / armor / martial /
+  caster / race / Small), `choices` by source (skills, tools, languages, weapons, maneuvers, spells from a
+  list or the picked class...), fixed `spells`, armor, speed, Tough's `hpPerLevel`, resistances, `auto` =
+  how much is automated; texts `feat.<id>`, `featc.<choice>` en/de in the same file). `Sheet.feats` =
+  `SheetFeat {id, ab, picks}`. Rules in `shared/feat-rules.ts` (`featOptions`, `preOk`/`preText`,
+  `validateFeat`, `applyFeat`, `autoFeat` for the AI); `LevelInput.feat` replaces the asi
+  (`validateLevel(sh, inp, {noFeats})`). Feat spells are innate (`featSpells` -> shared/spells.ts
+  `innateOf`). Engine: `server/rules/feats.ts` is one more hook module run after the classes'
+  (`classes.ts all()`), its bar entries are `FEAT_ACTIONS` (`feat:feat-*`, dispatched by combat.ts
+  `feature()`; reactions through `offerReaction` like the classes: Sentinel's and Mage Slayer's strikes, Defensive
+  Duelist / Second Chance decided in `rolled` for NPCs and AI, asked after the hit for players (damage back on a
+  miss); Bountiful Luck by itself in `rolled` and `saved` (`SavedInfo.nat`); GWM's bonus attack `feat-gwm-strike`;
+  Elemental Adept's 1s as 2s through a `casting` rng wrap); core.ts `damage()` asks `adeptIgnores`, opportunity.ts
+  `sentinelIgnoresDisengage` / `mobileSafe` / `polearmReach` (entering a Polearm Master's reach provokes),
+  condition `stopped` = speed 0 (Sentinel). Fighting Initiate / Martial / Metamagic / Eldritch Adept picks feed the
+  class readers (see Classes). UI: `client/src/create/FeatPick.tsx` in the level-up's ASI group, Feats section in
+  `CharCard`, Table rules toggle. MCP `grant_level` / `create_pc` `feat`, `feat_ability`, `feat_picks`. Not
+  automated (narrated, listed in feats.ts' header): Bountiful Luck on ability checks, Mage Slayer on repeat saves,
+  another class's slot invocation uses its own slot; Artificer Initiate picks from the wizard list. Tests:
+  `tests/feats.test.ts`, `tests/classes/shared-hooks.test.ts`.
 - **Spells**: data in `shared/spells/level0-6.ts` (every PHB spell 0-6, row helper and `SpellDef` in
   `def.ts`; `classSpells(cls)`, `spellDice`/`spellCount` for cantrip tiers and upcasting in `index.ts`),
   names/descriptions as `sp.<key>`/`sp.<key>.text` in `shared/i18n/spells.{en,de}.ts`. Engine:
@@ -146,6 +178,30 @@ other PCs and runs the table).
   `client/src/shop/` (Bag = Inventory, Equipment paper doll, Trade = trade/loot windows + prompt, DmTrade
   tab). Shortcuts: piles are initials markers (no chest sprite), equipping costs no action, unskilled
   armor/heavy STR only warn (speed -10 applies), Unarmored Defense isn't recomputed when armor goes on.
+- **Magic items** (every DMG 2014 item + Xanathar's common ones, 382 with the healing potions):
+  rows in `shared/magic/data.ts` (key, en/de name, rarity, DMG type, attunement `true | 'caster' | 'cls:a,b' |
+  'align:good' | 'race:dwarf'`, options: `base` item copied (weapons, armor, staffs = quarterstaffs), `plus`,
+  `wear` slot, `fx` passives, `rider`, `vs` creature types, `crit`, `charges`, `spells`, `potion`, `use`,
+  `book`, `scroll`), expanded into ItemDefs by `shared/items.ts` (price by rarity, consumables half; `ico` =
+  key with _ so the icon is `icon_item_<ico>`, `ico2` = the base's / type's icon until drawn); descriptions
+  `item.<key>.text` in `shared/magic/text-*.ts`. `findItem` matches a whole catalog name before stripping +N;
+  `matchItem` is the loose lookup for names the DM / AI type. Rules: `shared/magic.ts` (`activeItems` = worn or
+  held, carried if it fits no slot, and attuned if needed; `itemFx` = combined passives incl. potion conditions
+  `resist:<type>` / `setab:str:21`; `syncItems` after every action in `table.act` moves AC, speed, set/raised
+  scores (`shiftAbility`: saves, skills, init, weapon attacks, HP) and max HP by the difference to
+  `Sheet.itemFx`; `Sheet.attuned` max 3, dropped when the item leaves). `statsOf` adds spell DC / attack /
+  proficiency, `darkvisionOf` item darkvision. `server/rules/items.ts` = item use (potions as an effect
+  `item:<key>` on the drinker, item spells via `castSpell` `fromItem` {level, dc, atk, noConc}, scrolls, Pearl of
+  Power, manuals) + a hook module after the feats (riders / slayer dice / crits, resistances, save and check
+  bonuses, condition immunity, Ring of Evasion, dawn recharge on a long rest; combat.ts keeps `chg:`
+  resources). Hotbar `itemEntries`: `item:<key>` and `item:<key>|<spell>`. Actions grantItem / ungrantItem /
+  attune, shop `addMagic`; MCP `grant_item`, `ungrant_item`, `attune`, `list_items` (magic, rarity, details);
+  client `client/src/dm/GiveItem.tsx` (token menu, card), tooltip in `shop/itemui.tsx`. Description-only (the DM
+  adjudicates): items without mechanics fields (Bag of Holding, Deck of Many Things, Sphere of Annihilation,
+  sentient weapons, summoning items, most artifacts) and parts of others. Shortcuts: charges and daily uses
+  count per creature and item kind (`chg:<key>`, `iday:<key>|<spell>`); flying, gaseous form, growth etc. are
+  conditions the engine doesn't move by; items casting spells above 6th level only describe them;
+  Adamantine also stops a natural 20 from auto-hitting; a manual's raised maximum is 22.
 - **Collision** (`shared/collision.ts`): `Scene.walls` = blocked squares "x,y"; moves take the straight
   line if clear, else an A* path (8-way, no corner cutting); approach and monster turns path around
   walls; the human DM may drag anywhere; MCP `set_walls`. `Scene.low` (a subset of the walls: tables,
@@ -230,6 +286,63 @@ other PCs and runs the table).
   `state.requests[]` (`AiRequest`: id `r-N`, kind, text, status open/done/failed, result, reason; DM-only in
   `viewFor`) and a secret `sys` log line (`log.aiAsk`) that wakes `wait_for_events`; `look_at_table` lists
   open ones with the tool to answer. `aiRequestDone {id, ok, result, reason}` answers anything else.
+- **DM <-> AI DM chat** (`server/chat.ts`, `client/src/dm/AiChat.tsx`, texts `shared/i18n/chat.*.ts`):
+  `GameState.chat` (`ChatLine` {n, from dm/ai, text, t}; last 200, 2000 chars each; DM-only in `viewFor`,
+  cleared for a fresh campaign; no undo step). Actions `dmChat {text}` (human DM only) and `aiReply {text}`
+  (AI only, MCP `reply_dm`, allowed for every AI role). The DM's line reaches the AI as the hub action
+  main.ts pushes: `compact` turns it into `DM tells you (an instruction from the human DM: do it, then
+  answer with reply_dm): "..."`; `look_at_table` lists DM lines after the AI's last reply as `unanswered`.
+  AI link status: `createMcp({onLink})` reports the list of connected sessions (`AiSession` {key, role, name,
+  status listening / busy / gone, doing}; gone = no call for 90 s, dropped 10 min later); main.ts keeps it in
+  memory and adds it as `aiLink` to the DM's view only. UI: the "AI DM" tab next to Log, unread badge,
+  `AiLink` status (one dot per role in heavy mode). Tests: `tests/chat.test.ts`,
+  `tests/e2e/aichat.spec.ts`. Not built: players whispering to the DM.
+- **AI jobs and modes** (`server/jobs.ts`, `server/job-mcp.ts`, UI `client/src/dm/Jobs.tsx`, texts
+  `shared/i18n/job.*.ts`): `Settings.aiMode` budget / light / heavy, unset = light (`aiModeOf`); the AI page
+  (`ConnectAi.tsx`) has a `Segmented` switch, the light prompt (`connectPrompt({mode})`, `LIGHT_TEXT` in
+  `shared/connect.ts`) and the heavy agent's `HeavyAi` under Heavy. `GameState.jobs` (`Job`: id `j-N`, kind
+  npc/map/scene/shop/quest/item/other, brief, from, status waiting/working/ready/failed/cancelled, worker,
+  claimedAt, result {text, refs [{type library/scene/shop/quest/handout/item, id}]}, error, priority; DM-only
+  in `viewFor`, cleared for a fresh campaign, last 40 finished kept by `trimJobs`, no undo steps). Actions
+  `jobAdd` / `jobClaim` (given id or `nextWaiting`: priority, then age; refuses a taken one) / `jobDone`
+  (refs must exist) / `jobFail` (DM side), `jobCancel` / `jobRetry` (human DM). `requeueStale(state, now, ms)`
+  (heavy mode's timeout). Every change emits a secret `job` GameEvent (players never get it); `wait_for_events`
+  passes ready / failed / cancelled ones even when the same connection caused them (`jobFinished`: a light
+  mode helper shares the live DM's connection). `look_at_table`: `AI mode` and open jobs (those of open DM
+  requests are listed under DM requests). MCP `job_create` (answers with the mode's next step: hand to a
+  background subagent in light, do it yourself in budget), `job_list`, `job_take` (says what to build it
+  with, `JOB_HOW`), `job_done`, `job_fail`. Light mode's hand-off and helper brief: SKILL.md "Modes".
+  Creators' `aiRequest`s get a job (`AiRequest.job`, `jobForRequest`); `requestFinished` (library, scenes,
+  journal) and `jobDone` keep both in step. Client: `JobCards` at the bottom of the DM queue (Open via refs:
+  library/scene cards, else window event `OPEN_REF` to the side panel / journal), New job form, "Make it a
+  job" on DM chat lines. Tests: `tests/jobs.test.ts`, `tests/mcp-jobs.test.ts`, `tests/e2e/jobs.spec.ts`.
+- **Heavy AI mode** (`server/heavy.ts`, `Settings.aiMode 'heavy'`; UI `client/src/dm/HeavyAi.tsx`, texts
+  `shared/i18n/heavy.*.ts`, prompts `heavyPrompt`/`heavyConfig`/`heavyCommand` in `shared/connect.ts`): an MCP
+  request names its session with `?role=dispatch|live|worker&name=` (or `X-Verge-Role`/`X-Verge-Name`);
+  no role = `main`, all tools (budget/light, and old links). mcp.ts keeps the session per call in an
+  `AsyncLocalStorage`. Only in heavy mode: `ROLE_TOOLS` allowlists (`roleRefusal`: "Not your job ... belongs
+  to ..."; every role has `ask_dm`); routing in `wait_for_events` (`routes`): the dispatcher gets dmChat /
+  aiRequest / join (and `sys` log lines), the live DM the rest plus `pass` hub entries from MCP
+  `pass_to_live` (and the desk lines while no dispatcher is connected; `look_at_table` lists `unanswered`
+  only to whoever owns the desk), workers only waiting jobs (re-checked every 2 s; returns at once while
+  jobs wait). Another session's actions count as news (`ownBy`). Board lock (`lockRefusal`): `MAP_TOOLS`
+  by dispatch/worker are refused "Busy, try again" during a fight on the DM side's turn (NPC or a PC no
+  human plays) and while a live turn tool (`TURN_TOOLS`) runs; refused, never queued. Stale jobs: main.ts
+  every 30 s runs `staleJobIds` (the job core's `requeueStale` on a copy whose claim time is the later of
+  claim and the worker's last call, 5 min) and puts each back with `jobRetry`. Tests: `tests/heavy.test.ts`,
+  `tests/e2e/heavy.spec.ts`.
+- **AI DM asks the DM** (`server/ask.ts`, `server/ask-mcp.ts`, `client/src/dm/AskDm.tsx` + `ask.css`, texts
+  `ask.*` in `shared/i18n/chat.*.ts`): MCP `ask_dm {question, options 1-3 {label, description?}, context?,
+  wait?}` (strict; in `NPC_TOOLS`, so every AI role) runs action `askDm` (AI only) -> `GameState.asks[]`
+  (`DmAsk`: id `q-N`, status open/answered, answer, choice; DM-only in `viewFor`, cleared for a fresh
+  campaign, no undo step; max 10 open, 50 kept) plus a `ChatLine` with `ask` = the id. `answerAsk {id,
+  choice | text}` (human DM only) answers and adds the DM's chat line (`ask` lines don't count as
+  `unanswered`). The answer reaches the AI as the hub action main.ts pushes, worded by `answerLine`
+  ("DM answered your question q-N (...)"); `look_at_table` lists open ones (`openAskLine`). `wait: true`
+  polls up to 60 s (`ASK_WAIT_MS`) and marks that hub entry as the AI's own so wait_for_events skips it.
+  DM screen: `AskDmHost` shows the first open question not put aside, chime (`playSfx('chime')`, local) when
+  a new one arrives; keys 1-3 pick, Enter sends an own answer, "Later"/Esc puts it aside (per browser tab,
+  in memory); `AskQueueCards` in the DM queue reopen it. Tests: `tests/ask.test.ts`, `tests/e2e/askdm.spec.ts`.
 - **DM tools** (`client/src/dm/ToolsBar.tsx`, the dock tab next to Party): a hotbar of 5 pages x 12 x 3
   slots (44 px, 1x frames); page layout logic in `barLayout.ts` (`DM_TOOLS`, `toolPages`/`setTool`/
   `clearTool`/`addTool`, tested; localStorage `verge.dmtools.<dmId>`, `verge.dmtoolpage.<dmId>`). A slot is
@@ -256,6 +369,22 @@ other PCs and runs the table).
   Show/Remove; pictures uploaded through `/api/maps`, `/c/...` only), players get those shown to them without
   `to`; MCP `handout` (`server/handouts-mcp.ts`); UI `client/src/handouts/Handouts.tsx` (popup = newest shown
   since localStorage `verge.handoutsSeen`).
+- **Rewards** (`server/rewards.ts`, `server/reward-mcp.ts`, `client/src/rewards/`): `GameState.rewards` (last
+  50, `Reward`: title, text, `lines` of kind item/spell/gold/xp/level/text, `to` = PC ids, `party`, `choose`,
+  `taken` per PC). Action `reward` (DM side) grants every line to every PC in `to` at once through the existing
+  handlers run with DM authority (`giveItem`, `giveGold`, `grantLevel`, `grantSpell` with the line's `per`); with
+  `choose` each PC's `rewardTake {id, char, picks}` (its player or the DM/AI) grants its picks; `rewardRemove`.
+  XP is only logged (shortcut: no XP total, Verge levels by milestone). `playerRewards` (view.ts): party rewards
+  and those for the player's own PCs, `to`/`taken` cut to their PCs. Prepared rewards: `GameState.rewardDrafts`
+  (`RewardDraft`: lines may be empty, `to` = 'party' | PC ids | unset = asked when giving; DM-only, view.ts
+  drops them); `rewardDraft {id?}` creates or replaces, `rewardDraftRemove`, `rewardDraftGive {id, to?}` runs
+  `reward` and drops the draft. MCP `reward` (items "x2", spells, gold, xp, levels, lines, choose;
+  `take`+`pc`+`pick` for PCs the AI plays) and `reward_draft` (action create/list/give/delete). Client:
+  `RewardWindow` (bloom flash, rays, glint, icons popping in, sparks; item/spell tooltips from itemui/create
+  tips), newest unseen pops up (localStorage `verge.rewardsSeen`), `PendingReward` button for an untaken
+  choice; DM tab `RewardPanel.tsx` (drafts as icon rows, the editor popup, `GiveTo` popup; items and spells
+  through `openGiveItem({ pick })` / `openGrantSpell({ pick })`, the pickers' pick mode). Texts
+  `shared/i18n/reward.{en,de}.ts`. Tests: `tests/rewards.test.ts`, `tests/e2e/rewards.spec.ts`.
 - **Journal** (`server/journal.ts`, `server/journal-mcp.ts`, `client/src/journal/`): `GameState.journal`
   {quests, notes, entries, suggest, met}. Actions questAdd/questUpdate/questObjective/questReveal/questRemove
   (DM side; `Quest.changed` bumps on what players notice and drives the client's "Journal updated" toast),

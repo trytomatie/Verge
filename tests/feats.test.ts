@@ -11,17 +11,20 @@ import { FEATURES } from '../shared/classes/index.ts';
 import { applyLevel, buildSheet, levelOffer, validateLevel, type LevelInput } from '../shared/create.ts';
 import { featOptions, featsOpen, preOk } from '../shared/feat-rules.ts';
 import { FEAT_ACTIONS, FEATS, featOf } from '../shared/feats.ts';
-import { buildEntries } from '../shared/hotbar.ts';
+import { buildEntries, hasFeature, hotbarOf } from '../shared/hotbar.ts';
+import { maneuversOf, supDieOf, supLeft } from '../shared/classes/fighter.ts';
+import { metaKnown, metaOptions, pointsLeft } from '../shared/classes/sorcerer.ts';
+import { SPELLS, acOf, rangeOf } from '../shared/spells.ts';
 import { de } from '../shared/i18n/de.ts';
 import { en } from '../shared/i18n/en.ts';
 import { english } from '../shared/i18n/index.ts';
 import type { ClassId } from '../shared/classes/types.ts';
-import type { Character, Sheet } from '../shared/types.ts';
+import type { Character, GameState, Sheet } from '../shared/types.ts';
 import { createHub } from '../server/events.ts';
 import { createMcp } from '../server/mcp.ts';
 import { createTable } from '../server/table.ts';
 import { makeState } from './fixture.ts';
-import { DM, fight } from './classes/helper.ts';
+import { DM, P1, fight } from './classes/helper.ts';
 
 /** A real sheet from the class's starter build, levelled with the default picks up to `level`. */
 function pc(cls: ClassId, level: number, given: Record<string, unknown> = {}): Sheet {
@@ -183,6 +186,226 @@ test('feats engine: Lucky gives advantage once; Heavy Armor Master takes 3 off; 
   assert.ok(full >= 2);
   assert.equal(burn(false), Math.floor(full / 2));
   assert.equal(burn(true), full);
+});
+
+type Fight = ReturnType<typeof fight>;
+const logOf = (f: Fight) => f.table.state.log.map(e => e.text).join('\n');
+/** The kobold attacks `target` (default the hero) with its dagger (+4, 1d4+2). */
+const kobAttacks = (f: Fight, target = 'th') => f.table.act(DM, { type: 'use', char: f.foe.char, action: 'w:0', targets: [target] });
+const online = (s: GameState) => void (s.players.p1.online = true);
+
+test('feat reactions: Defensive Duelist turns a melee hit into a miss (NPC/AI at once, a player is asked after the hit)', () => {
+  const t = fight('rogue', 4);
+  t.hero().sheet.feats = [{ id: 'defensive-duelist' }];
+  const ac = acOf(t.hero()), hp = t.hero().sheet.hp.cur;
+  t.q.push(ac + 1 - 4); // the dagger hits by 1: +2 proficiency on AC makes it miss
+  kobAttacks(t);
+  assert.equal(t.hero().sheet.hp.cur, hp);
+  assert.match(logOf(t), new RegExp(`Defensive Duelist: .* raises their AC to ${ac + 2}`));
+  assert.equal(t.table.state.combat!.economy.hero.reaction, false);
+  // a hit by more than the proficiency bonus: nothing to do
+  const big = fight('rogue', 4);
+  big.hero().sheet.feats = [{ id: 'defensive-duelist' }];
+  big.q.push(19, 2);
+  kobAttacks(big);
+  assert.equal(big.table.state.combat!.economy.hero.reaction, true);
+  // an online player: asked after the hit, a yes gives the damage back
+  const p = fight('rogue', 4, { mut: online });
+  p.hero().sheet.feats = [{ id: 'defensive-duelist' }];
+  p.q.push(ac + 1 - 4, 2);
+  kobAttacks(p);
+  assert.equal(p.hero().sheet.hp.cur, hp - 4);
+  assert.equal(p.hero().ask?.feature, 'feat-duelist');
+  assert.ok(p.table.act(P1, { type: 'react', char: 'hero', use: true }).ok);
+  assert.equal(p.hero().sheet.hp.cur, hp);
+  assert.equal(p.table.state.combat!.economy.hero.reaction, false);
+});
+
+test('feat reactions: Second Chance makes the attacker roll again, once per fight; Bountiful Luck rerolls a friend\'s 1', () => {
+  const t = fight('fighter', 4);
+  t.hero().sheet.feats = [{ id: 'second-chance', ab: 'dex' }];
+  const hp = t.hero().sheet.hp.cur;
+  t.q.push(18, 2); // hits, Second Chance: 2 misses
+  kobAttacks(t);
+  assert.equal(t.hero().sheet.hp.cur, hp);
+  assert.match(logOf(t), /Second Chance: Kobold must roll again: 6 vs AC \d+, miss/);
+  t.table.act(DM, { type: 'restoreEconomy', char: 'hero', what: 'reaction' });
+  t.q.push(18, 2);
+  kobAttacks(t); // used up for this fight
+  assert.ok(t.hero().sheet.hp.cur < hp);
+  // an online player is asked; the reroll misses: the damage comes back
+  const p = fight('fighter', 4, { mut: online });
+  p.hero().sheet.feats = [{ id: 'second-chance', ab: 'dex' }];
+  p.q.push(18, 2);
+  kobAttacks(p);
+  assert.equal(p.hero().ask?.feature, 'feat-second-chance');
+  p.q.push(1);
+  assert.ok(p.table.act(P1, { type: 'react', char: 'hero', use: true }).ok);
+  assert.equal(p.hero().sheet.hp.cur, hp);
+  assert.equal(p.hero().resources!['feat-second-chance'], 1);
+
+  // Bountiful Luck: Zib (a halfling friend within 30 ft) lets the hero roll a 1 again, attack and save
+  const b = fight('fighter', 4);
+  b.ch('zib').sheet.feats = [{ id: 'bountiful-luck' }];
+  b.q.push(1, 15);
+  b.use('w:0', [b.foe.token]);
+  assert.match(logOf(b), /Bountiful Luck: Zib lets .* roll the 1 again/);
+  assert.match(logOf(b), /Longsword -> Kobold: \d+, hit/);
+  assert.equal(b.table.state.combat!.economy.zib.reaction, false);
+  const sv = fight('fighter', 4);
+  sv.ch('zib').sheet.feats = [{ id: 'bountiful-luck' }];
+  sv.ch(sv.foe.char).effects = [{ id: 'e1', spell: 'hold person', slot: 2, left: 10, targets: ['hero'], conds: ['paralyzed'], save: { ab: 'wis', dc: 15 } }];
+  sv.q.push(1, 18);
+  sv.table.act(P1, { type: 'nextTurn' }); // the hero's repeat save at the end of its turn
+  assert.match(logOf(sv), /WIS save 18 vs DC 15, saved/);
+});
+
+test('feat reactions: Mage Slayer strikes a caster next to it and has advantage on that spell\'s save', () => {
+  const t = fight('fighter', 4);
+  t.hero().sheet.feats = [{ id: 'mage-slayer' }];
+  t.ch(t.foe.char).sheet.spells = ['Sacred Flame'];
+  t.table.act(DM, { type: 'use', char: t.foe.char, action: 'spell:sacred flame', targets: ['th'] });
+  const save = t.events.find(e => e.type === 'roll' && (e as any).label === 'DEX save') as any;
+  assert.equal(save?.dice.length, 2, 'advantage on the DEX save');
+  assert.match(logOf(t), /Mage Slayer: .* strikes at Kobold/);
+  assert.equal(t.table.state.combat!.economy.hero.reaction, false);
+  // an online player is asked; yes attacks
+  const p = fight('fighter', 4, { mut: online });
+  p.hero().sheet.feats = [{ id: 'mage-slayer' }];
+  p.ch(p.foe.char).sheet.spells = ['Fire Bolt'];
+  p.table.act(DM, { type: 'use', char: p.foe.char, action: 'spell:fire bolt', targets: ['tz'] });
+  assert.equal(p.hero().ask?.feature, 'feat-mage-slayer');
+  assert.ok(p.table.act(P1, { type: 'react', char: 'hero', use: true }).ok);
+  assert.match(logOf(p), /Longsword -> Kobold/);
+  assert.equal(p.table.state.combat!.economy.hero.reaction, false);
+});
+
+test('feat reactions: Sentinel strikes a creature next to it that attacks someone else', () => {
+  const t = fight('fighter', 4);
+  t.hero().sheet.feats = [{ id: 'sentinel' }];
+  kobAttacks(t, 'tz');
+  assert.match(logOf(t), /Sentinel: .* strikes at Kobold for attacking someone else/);
+  assert.match(logOf(t), /Longsword -> Kobold/);
+  // not when it attacks the Sentinel itself
+  const me = fight('fighter', 4);
+  me.hero().sheet.feats = [{ id: 'sentinel' }];
+  kobAttacks(me);
+  assert.equal(me.table.state.combat!.economy.hero.reaction, true);
+  // a player is asked
+  const p = fight('fighter', 4, { mut: online });
+  p.hero().sheet.feats = [{ id: 'sentinel' }];
+  kobAttacks(p, 'tz');
+  assert.equal(p.hero().ask?.feature, 'feat-sentinel');
+  assert.ok(p.table.act(P1, { type: 'react', char: 'hero', use: true }).ok);
+  assert.match(logOf(p), /Longsword -> Kobold/);
+  assert.match(p.table.act(P1, { type: 'use', char: 'hero', action: 'feat:feat-sentinel', targets: [p.foe.token] }).error!, /reaction|Nothing to react/i);
+});
+
+test('feats: Great Weapon Master\'s bonus attack after a crit; Polearm Master\'s attack when a creature enters the reach', () => {
+  const t = fight('fighter', 4, { attacks: [{ name: 'Greatsword', bonus: 5, damage: '2d6+3 slashing' }] });
+  t.hero().sheet.feats = [{ id: 'great-weapon-master' }];
+  t.ch(t.foe.char).sheet.hp = { cur: 60, max: 60, temp: 0 };
+  assert.match(t.use('feat:feat-gwm-strike', [t.foe.token]).error!, /critical hit or a kill/);
+  t.q.push(20);
+  t.use('w:0', [t.foe.token]);
+  assert.match(logOf(t), /may make a bonus attack \(Great Weapon Master\)/);
+  assert.ok(t.use('feat:feat-gwm-strike', [t.foe.token]).ok);
+  assert.equal(t.table.state.combat!.economy.hero.bonus, false);
+  assert.match(t.use('feat:feat-gwm-strike', [t.foe.token]).error!, /Bonus action|critical hit/i);
+
+  const glaive = (feat: boolean) => {
+    const f = fight('fighter', 4, { attacks: [{ name: 'Glaive', bonus: 5, damage: '1d10+3 slashing' }] });
+    if (feat) f.hero().sheet.feats = [{ id: 'polearm-master' }];
+    f.table.state.scenes.s1.tokens[f.foe.token].x = 6;
+    f.table.act(P1, { type: 'nextTurn' }); // the kobold's turn
+    f.table.act(DM, { type: 'move', token: f.foe.token, x: 3, y: 1 });
+    return f;
+  };
+  const pam = glaive(true);
+  assert.equal(pam.table.state.combat!.economy.hero.reaction, false);
+  assert.ok(pam.table.state.log.some(e => e.key === 'log.oaAttack'));
+  assert.equal(pam.table.state.scenes.s1.tokens[pam.foe.token].x, 3);
+  assert.equal(glaive(false).table.state.combat!.economy.hero.reaction, true);
+});
+
+test('feats: Elemental Adept treats 1s on its element\'s damage dice as 2s', () => {
+  const burn = (feat: boolean) => {
+    const e = fight('wizard', 4, { spells: ['Fire Bolt'] });
+    if (feat) e.hero().sheet.feats = [{ id: 'elemental-adept', picks: { element: ['fire'] } }];
+    e.table.state.scenes.s1.tokens.th.x = 5; // no disadvantage for casting next to the kobold
+    e.q.push(18, 1);
+    e.use('spell:fire bolt', [e.foe.token]);
+    return (e.events.filter(x => x.type === 'roll' && /damage/.test((x as any).label)).at(-1) as any).total;
+  };
+  assert.equal(burn(false), 1);
+  assert.equal(burn(true), 2);
+});
+
+test('adept feats: Fighting Initiate\'s style works for any class; class options already known are not offered', () => {
+  // a paladin (no Archery of its own) with Archery from the feat: +2 on the longbow
+  const p = fight('paladin', 4, { attacks: [{ name: 'Longbow', bonus: 5, damage: '1d8+2 piercing', range: '150/600 ft' }] });
+  p.hero().sheet.feats = [{ id: 'fighting-initiate', picks: { style: ['archery'] } }];
+  p.table.state.scenes.s1.tokens.th.x = 6;
+  p.use('w:0', [p.foe.token]);
+  assert.match((p.events.filter(e => e.type === 'roll').at(-2) as any).expr, /\+5\+2/);
+  // Defense: +1 AC in armor for a wizard too
+  const w = asChar(pc('wizard', 4));
+  w.sheet.inventory = ['Chain mail'];
+  const ac = acOf(w);
+  w.sheet.feats = [{ id: 'fighting-initiate', picks: { style: ['defense'] } }];
+  assert.equal(acOf(w), ac + 1);
+  // a fighter's own style, a sorcerer's Metamagic aren't offered again
+  const f = pc('fighter', 4, { picks: { 'fighting-style': ['defense'] } });
+  const style = String(f.choices!['fighting-style']);
+  assert.ok(!featOptions(featOf('fighting-initiate')!.choices![0], f).includes(style));
+  const s = pc('sorcerer', 4);
+  const known = [s.choices!.metamagic].flat() as string[];
+  assert.ok(known.length && known.every(m => !featOptions(featOf('metamagic-adept')!.choices![0], s).includes(m)));
+});
+
+test('adept feats: Martial Adept\'s maneuvers and d6 for any class; one more die for a Battle Master', () => {
+  const r = fight('rogue', 4);
+  r.hero().sheet.feats = [{ id: 'martial-adept', picks: { maneuvers: ['trip-attack', 'parry'] } }];
+  const trip = () => hotbarOf(r.table.state, 'hero').entries.find(e => e.id === 'feat:trip-attack');
+  assert.deepEqual(trip()?.uses, { left: 1, max: 1 });
+  assert.ok(hotbarOf(r.table.state, 'hero').entries.some(e => e.id === 'feat:parry'));
+  assert.ok(r.use('feat:trip-attack').ok);
+  r.ch(r.foe.char).sheet.hp = { cur: 60, max: 60, temp: 0 }; // survives the hit, so the trip matters
+  r.use('w:0', [r.foe.token]); // the middle of each die: a hit, the kobold's STR save (10) fails
+  assert.ok(r.ch(r.foe.char).conditions.includes('prone'));
+  assert.equal(supLeft(r.hero()), 0);
+  assert.equal(trip()?.uses?.left, 0);
+  // a Battle Master: 4 dice + 1
+  const bm = asChar(pc('fighter', 4));
+  bm.sheet.subclass = 'battle-master';
+  bm.sheet.feats = [{ id: 'martial-adept', picks: { maneuvers: ['rally', 'riposte'] } }];
+  assert.equal(supLeft(bm), 5);
+  assert.equal(supDieOf(bm), 'd8');
+  assert.ok(maneuversOf(bm).includes('rally'));
+});
+
+test('adept feats: Metamagic Adept gives any caster two options and 2 sorcery points; Eldritch Adept an invocation', () => {
+  const w = fight('wizard', 4, { spells: ['Fire Bolt'] });
+  w.hero().sheet.feats = [{ id: 'metamagic-adept', picks: { metamagic: ['quickened', 'distant'] } }];
+  assert.deepEqual(metaKnown(w.hero()), ['quickened', 'distant']);
+  assert.equal(pointsLeft(w.hero()), 2);
+  assert.ok(metaOptions(w.hero(), SPELLS['fire bolt']).some(o => o.id === 'quickened' && o.ok));
+  assert.ok(w.use('spell:fire bolt', [w.foe.token], { meta: ['quickened'] }).ok);
+  const eco = w.table.state.combat!.economy.hero;
+  assert.deepEqual([eco.action, eco.bonus], [true, false]);
+  assert.equal(pointsLeft(w.hero()), 0);
+  // a sorcerer's own pool grows by 2
+  const s = asChar(pc('sorcerer', 4));
+  const before = pointsLeft(s);
+  s.sheet.feats = [{ id: 'metamagic-adept', picks: { metamagic: ['careful', 'extended'] } }];
+  assert.equal(pointsLeft(s), before + 2);
+  // Eldritch Adept: Eldritch Spear on a wizard's Eldritch Blast, Agonizing Blast as a feature
+  const e = asChar(pc('wizard', 4));
+  e.sheet.feats = [{ id: 'eldritch-adept', picks: { invocation: ['eldritch-spear'] } }];
+  assert.equal(rangeOf(e, 'eldritch blast'), 300);
+  e.sheet.feats = [{ id: 'eldritch-adept', picks: { invocation: ['agonizing-blast'] } }];
+  assert.ok(hasFeature(e, 'inv-agonizing-blast'));
+  assert.ok(!hasFeature(e, 'inv-eldritch-spear'));
 });
 
 test('feats MCP: grant_level and create_pc take a feat', async () => {

@@ -103,11 +103,10 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       ctx.log('act', msg('log.wl.fey', { _cond: `cond.${cond}` }), { who });
       const failed: string[] = [];
       for (const b of inside) {
-        const sv = saveRoll(ctx, b.c, 'wis', [cond]);
+        const sv = saveRoll(ctx, b.c, 'wis', [cond], st.spellDc);
         const ok = sv >= st.spellDc;
         ctx.log('roll', msg('log.wl.feySave', { target: name(b.c), sv, dc: st.spellDc, _res: ok ? 'frag.saved' : 'frag.failed' }), { who });
-        if (ok) continue;
-        addCond(b.c, cond);
+        if (ok || !addCond(b.c, cond, ctx)) continue;
         failed.push(b.c.id);
       }
       const old = activeOf(c, FEY);
@@ -331,11 +330,10 @@ export function spare(x: SpareInfo) {
     x.spare(w.id, false);
     if (!canReact(x.ctx, w) || isOut(x.c) || !hostile(w, x.c)) continue;
     spendReaction(x.ctx, w);
-    const dc = statsOf(w).spellDc, sv = saveRoll(x.ctx, x.c, 'wis', ['charmed']);
+    const dc = statsOf(w).spellDc, sv = saveRoll(x.ctx, x.c, 'wis', ['charmed'], dc);
     const ok = sv >= dc;
     x.ctx.log('roll', msg('log.wl.beguile', { target: name(x.c), sv, dc, _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(w) });
-    if (ok) continue;
-    addCond(x.c, 'charmed');
+    if (ok || !addCond(x.c, 'charmed', x.ctx)) continue;
     const old = activeOf(w, BEGUILED);
     if (old) endEffect(x.ctx, w, old, true);
     (w.effects ??= []).push({ id: newId('e'), spell: BEGUILED, slot: 0, left: 10, targets: [x.c.id], conds: ['charmed'] });

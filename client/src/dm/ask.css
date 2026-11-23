@@ -1,0 +1,16 @@
+/* The AI DM's question to the DM (AskDm.tsx): a pixel window, the suggestions as big inset rows. */
+.ask-back { z-index: 46; }
+.ask { width: min(560px, 94vw); max-height: 88vh; gap: 8px; animation: ce-in .16s ease-out, goldpulse 1.6s .2s ease-in-out 2; }
+.ask-q { font-size: 18px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ask-ctx { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ask-opts { gap: 6px; overflow-y: auto; }
+.ask-opt {
+  gap: 10px; align-items: center; text-align: left; cursor: pointer; color: var(--ink); font: inherit; font-size: 15px;
+  border-style: solid; border-width: calc(5 * var(--s));
+  border-image: url('/assets/ui/1x/panel_inset.png') 5 fill / calc(5 * var(--s)) stretch;
+  image-rendering: pixelated; background: none; padding: 6px 8px;
+}
+.ask-opt:hover, .ask-opt:focus-visible { filter: drop-shadow(0 0 4px rgba(242, 192, 88, .55)); color: #fff; outline: none; }
+.ask-opt .dim { font-size: 13px; }
+.ask-k { flex: none; width: 24px; height: 24px; display: grid; place-items: center; color: #0c0b0f; background: var(--gold); box-shadow: 0 0 0 var(--s) #0a080d; font-size: 14px; }
+.ask-card { border-image-source: url('/assets/ui/1x/panel_inset.png'); filter: drop-shadow(0 0 3px rgba(242, 192, 88, .45)); }

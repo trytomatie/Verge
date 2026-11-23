@@ -12,6 +12,8 @@ import uiElements from '../../assets/ui/elements.json';
 import { iconFor, throwIconFor } from './icons.ts';
 import { emoteIconUrl } from './audio/emotes.ts';
 import { emoteItems } from './audio/ui.tsx';
+import { openGrantSpell } from './dm/GrantSpell.tsx';
+import { openGiveItem } from './dm/GiveItem.tsx';
 import { ABBR, abbr, charOfToken, condName, mod, send, sign, tokenOfChar, tokensOf } from './ui.tsx';
 
 export interface MenuItem {
@@ -129,7 +131,19 @@ export function TokenMenu({ at, title, items, onClose }: { at: { x: number; y: n
 }
 
 function Row({ it, armed, onPick, onDone }: { it: MenuItem; armed: boolean; onPick: () => void; onDone: () => void }) {
-  const [n, setN] = useState('');
+  const [n, setN] = useState('1'); // damage / heal amount: starts at 1, the mouse wheel steps it (Shift: 5)
+  const amountRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const el = amountRef.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault(); // non-passive: the menu must not scroll meanwhile
+      const step = (e.shiftKey ? 5 : 1) * (e.deltaY < 0 ? 1 : -1);
+      setN(v => String(Math.max(1, (Number(v) || 0) + step)));
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, []);
   const icon = it.icon && <img className={`tmenu-ico ${it.small ? 'small' : ''}`} src={it.icon} alt="" />;
   if (it.amount) {
     const go = (f: (n: number) => void) => {
@@ -142,7 +156,8 @@ function Row({ it, armed, onPick, onDone }: { it: MenuItem; armed: boolean; onPi
       <div className={`tmenu-row row ${it.sep ? 'sep' : ''}`} role="group" aria-label={it.label}>
         <span className="tmenu-icon">{icon}</span>
         <span>{it.label}</span>
-        <input data-mi={it.id} className="field" inputMode="numeric" style={{ width: 52 }} value={n} placeholder="0" aria-label={t('tm.amount')}
+        <input ref={amountRef} data-mi={it.id} className="field" inputMode="numeric" style={{ width: 52 }} value={n} placeholder="1" aria-label={t('tm.amount')} title={t('tm.amountTip')}
+          onFocus={e => e.currentTarget.select()}
           onChange={e => setN(e.target.value.replace(/[^0-9]/g, ''))} onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), go(it.amount![0].on))} />
         {it.amount.map(b => <button key={b.label} className="chip" disabled={!Number(n)} onClick={() => go(b.on)}>{b.label}</button>)}
       </div>
@@ -207,6 +222,8 @@ export function dmTokenItems(state: GameState, tokenId: Id, h: { openCard: () =>
     out.push({ id: 'side', label: t('tm.side'), icon: uiIcon('icon_stat_ac'), hint: t(`side.${c.side}`), sub: SIDES.map(s => ({ id: `side:${s}`, label: t(`side.${s}`), checked: c.side === s, on: () => send({ type: 'setSide', char: c.id, side: s }) })) });
     out.push({ id: 'speak', label: t('tm.speak', { name: c.sheet.name }), icon: uiIcon('icon_talk'), on: h.speak });
     if (c.kind === 'pc' && c.sheet.classId && c.sheet.level < 20) out.push({ id: 'grantLevel', label: t('lv.grant'), icon: uiIcon('icon_stat_prof'), hint: c.levelUps ? `+${c.levelUps}` : undefined, on: () => send({ type: 'grantLevel', char: c.id }) });
+    out.push({ id: 'giveItem', label: t('tm.giveItem'), icon: uiIcon('icon_item_backpack'), hint: c.sheet.inventory.length ? String(c.sheet.inventory.length) : undefined, on: () => openGiveItem(c.id) });
+    if (c.kind === 'pc') out.push({ id: 'grantSpell', label: t('gs.menu'), icon: uiIcon('icon_item_spellbook'), hint: c.sheet.granted?.length ? String(c.sheet.granted.length) : undefined, on: () => openGrantSpell(c.id) });
     out.push({ id: 'emote', label: t('emote.title'), icon: emoteIconUrl('wave'), sub: emoteItems(tk.id, send) });
     out.push({ id: 'roll', label: t('tm.roll'), icon: uiIcon('icon_stat_dice'), sub: [
       { id: 'check', label: t('tm.checks'), icon: uiIcon('icon_stat_dice'), sub: ABILITIES.map(a => {

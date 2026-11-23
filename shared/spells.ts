@@ -8,6 +8,7 @@ import { CLASS_IDS, type ClassId } from './classes/types.ts';
 export { ALL_SPELLS as SPELLS, addDice, cantripScale, classSpells, scaleDice, spellCount, spellDice, upcasts } from './spells/index.ts';
 export type { CasterClass, CastTime, School, Shape, SpellDef, SpellKind } from './spells/index.ts';
 import { featSpells } from './feats.ts';
+import { itemFx } from './magic.ts';
 import { ALL_SPELLS as SPELLS, type SpellDef } from './spells/index.ts';
 
 export const spellKey = (name: string) => name.trim().toLowerCase();
@@ -112,16 +113,18 @@ export function statsOf(c: Character): Stats {
   const clsText = (sh.cls || '').toLowerCase();
   const cls = (sh.classId && CLASSES[sh.classId] ? sh.classId : CLASS_IDS.find(x => clsText.includes(x))) || '';
   const level = Math.max(1, Math.min(20, sh.level || Number(/\d+/.exec(clsText)?.[0]) || 1));
-  const prof = profBonus(level);
+  const fx = itemFx(c); // magic items: Rod of the Pact Keeper, Wand of the War Mage, Ioun Stone of Mastery
+  const prof = profBonus(level) + (fx.prof || 0);
   const def = cls ? CLASSES[cls] : undefined;
   const sub = def?.subclasses.find(x => x.id === sh.subclass);
   const sc = def?.spellcasting || sub?.spellcasting;
   const own = sh.spellcasting; // a creature's own (stat block) spellcasting wins
-  const castAb = own?.ability || sc?.ability || def?.dcAbility;
+  // granted spells (grant_spell) on a sheet without a casting ability use its best of INT/WIS/CHA
+  const castAb = own?.ability || sc?.ability || def?.dcAbility || (sh.granted?.length ? (['int', 'wis', 'cha'] as const).reduce((a, b) => (sh.abilities[b] > sh.abilities[a] ? b : a)) : undefined);
   const castMod = castAb ? mod(sh.abilities[castAb]) : 0;
   const slotsMax = sh.slots || (sc ? slotsFor(sc.kind, level) : []);
   return {
-    cls, sub: sub?.id || '', level, prof, castAb, castMod, spellDc: own?.dc ?? 8 + prof + castMod, spellAtk: own?.atk ?? prof + castMod,
+    cls, sub: sub?.id || '', level, prof, castAb, castMod, spellDc: (own?.dc ?? 8 + prof + castMod) + (fx.spellDc || 0), spellAtk: (own?.atk ?? prof + castMod) + (fx.spellAtk || 0),
     castLevel: Math.max(1, Math.min(20, own?.level || level)), slotsMax, life: sub?.id === 'life' || /\blife\b/.test(clsText),
   };
 }
@@ -132,13 +135,15 @@ export function innateOf(sh: Sheet, key: string): number | undefined {
   const own = classInnate(sh).find(g => g.spells.includes(key)); // the class's (ClassDef.innate) win: Mystic Arcanum is also in `spells`
   if (own) return own.per;
   if (sh.spells.some(x => spellKey(x) === key)) return;
+  const given = sh.granted?.find(g => g.key === key && g.per !== undefined); // the DM's grant_spell
+  if (given) return given.per;
   const feat = featSpells(sh).find(f => f.key === key); // Magic Initiate, Fey Touched...: at will or once per long rest
   if (feat) return feat.per;
   return sh.spellcasting?.innate?.find(g => g.spells.some(x => spellKey(x) === key))?.per;
 }
 const classInnate = (sh: Sheet) => (sh.classId && CLASSES[sh.classId]?.innate?.(sh)) || [];
 /** Every innate spell key of a creature. */
-export const innateSpells = (sh: Sheet) => [...(sh.spellcasting?.innate || []).flatMap(g => g.spells.map(spellKey)), ...classInnate(sh).flatMap(g => g.spells), ...featSpells(sh).map(f => f.key)];
+export const innateSpells = (sh: Sheet) => [...(sh.spellcasting?.innate || []).flatMap(g => g.spells.map(spellKey)), ...classInnate(sh).flatMap(g => g.spells), ...featSpells(sh).map(f => f.key), ...(sh.granted || []).filter(g => g.per !== undefined).map(g => g.key)];
 /** The resource that counts an innate spell's uses today. */
 export const dayKey = (key: string) => `day:${key}`;
 
@@ -154,6 +159,7 @@ export function acOf(c: Character) {
   const has = (x: string) => c.conditions.includes(x);
   const cls = statsOf(c).cls;
   let ac = (cls && CLASSES[cls].ac?.(c, c.sheet.ac)) || c.sheet.ac; // the class: Unarmored Defense
+  if (cls !== 'fighter' && c.sheet.feats?.length) ac = CLASSES.fighter.ac!(c, ac); // the fighter's Defense / Evasive Footwork through Fighting Initiate / Martial Adept
   if (has('mage armor')) ac = Math.max(ac, 13 + mod(c.sheet.abilities.dex));
   if (has('barkskin')) ac = Math.max(ac, 16);
   return ac + (has('shield') ? 5 : 0) + (has('shield of faith') ? 2 : 0) + (has('hasted') ? 2 : 0) + (has('warding bond') ? 1 : 0) - (has('slowed') ? 2 : 0);
@@ -162,14 +168,19 @@ export function acOf(c: Character) {
 /** A spell's range in feet for this caster: the spell's, through the class's `spellRange` (Eldritch Spear). */
 export function rangeOf(c: Character, key: string) {
   const ft = SPELLS[key]?.range || 0, cls = statsOf(c).cls;
-  const out = (cls && CLASSES[cls].spellRange?.(c, key, ft)) || ft;
+  let out = (cls && CLASSES[cls].spellRange?.(c, key, ft)) || ft;
+  if (cls !== 'warlock' && c.sheet.feats?.some(f => f.id === 'eldritch-adept')) out = CLASSES.warlock.spellRange!(c, key, out); // Eldritch Spear through Eldritch Adept
+  if (cls !== 'sorcerer' && c.conditions.includes('distant')) out = CLASSES.sorcerer.spellRange!(c, key, out); // Distant Spell through Metamagic Adept
   return SPELLS[key]?.kind === 'atk' && c.sheet.feats?.some(f => f.id === 'spell-sniper') ? out * 2 : out; // Spell Sniper
 }
 
-/** Walking speed in feet: the sheet's, through the class's `speed` (Fast Movement, Unarmored Movement). */
+/** Walking speed in feet: the sheet's, through the class's `speed` (Fast Movement, Unarmored Movement; 0 is a
+ *  real speed: exhaustion 5). Grappled and restrained make it 0 (not under Freedom of Movement). */
 export function speedOf(c: Character) {
-  const cls = statsOf(c).cls;
-  if (c.conditions.includes('stopped')) return 0; // Sentinel: speed 0 for the rest of the turn
-  return (cls && CLASSES[cls].speed?.(c, c.sheet.speed)) || c.sheet.speed;
+  const cls = statsOf(c).cls, has = (x: string) => c.conditions.includes(x);
+  if (has('stopped')) return 0; // Sentinel: speed 0 for the rest of the turn
+  if ((has('grappled') || has('restrained')) && !has('free moving')) return 0;
+  const ft = cls ? CLASSES[cls].speed?.(c, c.sheet.speed) : undefined;
+  return ft ?? c.sheet.speed;
 }
 

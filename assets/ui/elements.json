@@ -97,6 +97,98 @@
    "w": 38,
    "h": 34
   },
+  "icon_cond_camouflaged": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_cond_countercharm": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_cond_destructive_wrath": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_cond_disarmed": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_cond_distant": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_cond_evasive": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_cond_frenzied": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_cond_guided_strike": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_cond_lucky": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_cond_potted_plant": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_cond_power": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_cond_smiting": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_cond_stopped": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_cond_surge_action": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_cond_surge_dis": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_cond_surge_max": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_cond_tides": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_cond_tranquility": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_cond_trickster": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_cond_gaze": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_cond_portent": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_cond_stone": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_cond_third_eye": {
+   "w": 39,
+   "h": 40
+  },
   "icon_dmg_piercing": {
    "w": 33,
    "h": 33
@@ -432,6 +524,930 @@
   "icon_rock": {
    "w": 32,
    "h": 26
+  },
+  "icon_wall_of_ice": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_wall_of_thorns": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_wind_walk": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_word_of_recall": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_reckless_attack": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_brutal_critical": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_frenzy": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_frenzied_strike": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_intimidating_presence": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_bardic_inspiration": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_countercharm": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_cutting_words": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_infiltration_expertise": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_font_of_magic": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_flexible_casting": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_elemental_affinity": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_tides_of_chaos": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_bend_luck": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_armor_of_shadows": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_beast_speech": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_eldritch_sight": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_fiendish_vigor": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_gaze_of_two_minds": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_mask_of_many_faces": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_voice_of_the_chain_master": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_pact_of_the_chain": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_pact_of_the_blade": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_mire_the_mind": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_sign_of_ill_omen": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_bewitching_whispers": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_dreadful_word": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_sculptor_of_flesh": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_fey_presence": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_misty_escape": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_dark_one_s_own_luck": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_fiendish_resilience": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_awakened_mind": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_arcane_recovery": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_arcane_ward": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_projected_ward": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_minor_conjuration": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_portent": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_the_third_eye": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_hypnotic_gaze": {
+   "w": 39,
+   "h": 34
+  },
+  "icon_instinctive_charm": {
+   "w": 39,
+   "h": 34
+  },
+  "icon_improved_minor_illusion": {
+   "w": 38,
+   "h": 33
+  },
+  "icon_malleable_illusions": {
+   "w": 40,
+   "h": 35
+  },
+  "icon_illusory_self": {
+   "w": 40,
+   "h": 35
+  },
+  "icon_minor_alchemy": {
+   "w": 40,
+   "h": 33
+  },
+  "icon_transmuter_s_stone": {
+   "w": 39,
+   "h": 32
+  },
+  "icon_shapechanger": {
+   "w": 40,
+   "h": 34
+  },
+  "icon_end_shapechange": {
+   "w": 40,
+   "h": 34
+  },
+  "icon_turn_undead": {
+   "w": 40,
+   "h": 34
+  },
+  "icon_thief_of_five_fates": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_one_with_shadows": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_minions_of_chaos": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_entropic_ward": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_benign_transposition": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_warhammer": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_generic_item": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_plate_armor": {
+   "w": 39,
+   "h": 36
+  },
+  "icon_item_candle": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_item_magic_staff": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_oil_flask": {
+   "w": 35,
+   "h": 39
+  },
+  "icon_divine_intervention": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_knowledge_of_the_ages": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_read_thoughts": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_preserve_life": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_warding_flare": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_radiance_of_the_dawn": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_charm_animals_and_plants": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_dampen_elements": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_wrath_of_the_storm": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_destructive_wrath": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_invoke_duplicity": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_move_duplicate": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_cloak_of_shadows": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_war_priest": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_guided_strike": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_wild_shape": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_revert_form": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_beast_multiattack": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_natural_recovery": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_land_s_stride": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_nature_s_ward": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_combat_wild_shape": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_elemental_wild_shape": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_indomitable": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_know_your_enemy": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_commander_s_strike": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_disarming_attack": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_distracting_strike": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_evasive_footwork": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_feinting_attack": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_goading_attack": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lunging_attack": {
+   "w": 40,
+   "h": 33
+  },
+  "icon_maneuvering_attack": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_menacing_attack": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_parry": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_precision_attack": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_pushing_attack": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_rally": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_riposte": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_sweeping_attack": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_trip_attack": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_weapon_bond": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_war_magic": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_eldritch_strike": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_martial_arts": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_ki": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_flurry_of_blows": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_patient_defense": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_step_of_the_wind": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_deflect_missiles": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_slow_fall": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_stunning_strike": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_stillness_of_mind": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_topple": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_push": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_addle": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_wholeness_of_body": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_shadow_step": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_elemental_attunement": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_fangs_of_the_fire_snake": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_rush_of_the_gale_spirits": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_shape_the_flowing_river": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_sweeping_cinder_strike": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_water_whip": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_clench_of_the_north_wind": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_gong_of_the_summit": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_flames_of_the_phoenix": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_mist_stance": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_ride_the_wind": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_divine_sense": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lay_on_hands": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_divine_smite": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_extra_attack": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_aura_of_protection": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_improved_divine_smite": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_sacred_weapon": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_turn_the_unholy": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_aura_of_devotion": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_nature_s_wrath": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_turn_the_faithless": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_aura_of_warding": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_abjure_enemy": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_vow_of_enmity": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_relentless_avenger": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_primeval_awareness": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_horde_breaker": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_volley": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_whirlwind_attack": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_ranger_s_companion": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_attack": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_move": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_sleight_of_hand": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_thieves__tools": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_use_an_object": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_assassinate": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_dungeon_delver": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_durable": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_elemental_adept": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_grappler": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_great_weapon_master": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_healer": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_heavily_armored": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_heavy_armor_master": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_inspiring_leader": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_keen_mind": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_lightly_armored": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_linguist": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_lucky": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_feat_mage_slayer": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_magic_initiate": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_martial_adept": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_medium_armor_master": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_mobile": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_moderately_armored": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_mounted_combatant": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_observant": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_polearm_master": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_resilient": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_feat_ritual_caster": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_savage_attacker": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_sentinel": {
+   "w": 32,
+   "h": 40
+  },
+  "icon_feat_sharpshooter": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_shield_master": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_skilled": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_skulker": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_spell_sniper": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_feat_tavern_brawler": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_tough": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_war_caster": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_weapon_master": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_bountiful_luck": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_dragon_fear": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_dragon_hide": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_drow_high_magic": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_dwarven_fortitude": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_elven_accuracy": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_fade_away": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_feat_fey_teleportation": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_flames_of_phlegethos": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_infernal_constitution": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_orcish_fury": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_prodigy": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_second_chance": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_feat_squat_nimbleness": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_feat_wood_elf_magic": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_feat_artificer_initiate": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_feat_chef": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_crusher": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_eldritch_adept": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_fey_touched": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_fighting_initiate": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_gunner": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_metamagic_adept": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_piercer": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_poisoner": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_shadow_touched": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_skill_expert": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_slasher": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_feat_telekinetic": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_telepathic": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_fog_cloud": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_moonbeam": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_pass_without_trace": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_magic_mouth": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_spider_climb": {
+   "w": 32,
+   "h": 40
+  },
+  "icon_phantom_steed": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_sending": {
+   "w": 39,
+   "h": 40
   },
   "icon_longsword": {
    "w": 37,
@@ -769,6 +1785,1926 @@
    "w": 40,
    "h": 40
   },
+  "icon_misty_visions": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_ink_quill": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_shovel": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_coin_pouch": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_mana_potion": {
+   "w": 32,
+   "h": 40
+  },
+  "icon_item_clothes": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_healers_kit": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_poison_vial": {
+   "w": 30,
+   "h": 40
+  },
+  "icon_item_map": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_lute": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_bolts": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_helmet": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_cloak": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_gloves": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_boots": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_amulet": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_ring": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_feat_actor": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_alert": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_feat_athlete": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_charger": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_crossbow_expert": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_defensive_duelist": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_dual_wielder": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_lib_weapon_falchion": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_lib_weapon_claymore": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_weapon_katana": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_weapon_cutlass": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_weapon_sickle": {
+   "w": 32,
+   "h": 38
+  },
+  "icon_lib_weapon_flail": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_weapon_morningstar": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_weapon_halberd": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_weapon_glaive": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_lib_weapon_war_pick": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_lib_weapon_whip": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_weapon_blowgun": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_herb_herb_green": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_herb_mandrake": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_lib_herb_nightshade": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_herb_mushroom_red": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_herb_glowcap": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_lib_herb_moss": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_lib_herb_flower_sun": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_lib_herb_lotus": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_lib_herb_garlic": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_herb_seeds": {
+   "w": 38,
+   "h": 31
+  },
+  "icon_lib_herb_thorn_vine": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_herb_four_leaf_clover": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_lib_weapon_longbow": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_lib_weapon_hand_crossbow": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_lib_weapon_arrows": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_lib_weapon_bolts": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_weapon_quiver": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_lib_weapon_throwing_knives": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_weapon_shuriken": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_lib_weapon_net": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_lib_weapon_bone_club": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_lib_weapon_obsidian_dagger": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_lib_weapon_broken_sword": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_lib_weapon_sword_in_stone": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_armor_leather_armor": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_lib_armor_chainmail": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_armor_breastplate": {
+   "w": 34,
+   "h": 38
+  },
+  "icon_lib_armor_plate_armor": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_armor_scale_mail": {
+   "w": 34,
+   "h": 38
+  },
+  "icon_lib_armor_hide_armor": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_armor_round_shield": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_armor_kite_shield": {
+   "w": 32,
+   "h": 40
+  },
+  "icon_lib_armor_tower_shield": {
+   "w": 27,
+   "h": 39
+  },
+  "icon_lib_armor_buckler": {
+   "w": 34,
+   "h": 34
+  },
+  "icon_lib_armor_great_helm": {
+   "w": 30,
+   "h": 38
+  },
+  "icon_lib_armor_horned_helm": {
+   "w": 38,
+   "h": 36
+  },
+  "icon_lib_clothing_robe": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_clothing_wizard_hat": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_lib_clothing_hood": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_clothing_tunic": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_clothing_fine_clothes": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_lib_clothing_cape": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_clothing_belt": {
+   "w": 39,
+   "h": 32
+  },
+  "icon_lib_clothing_bracers": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_lib_clothing_gauntlets": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_clothing_sandals": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_lib_clothing_crown": {
+   "w": 40,
+   "h": 32
+  },
+  "icon_lib_clothing_mask": {
+   "w": 40,
+   "h": 30
+  },
+  "icon_lib_jewelry_amulet_silver": {
+   "w": 31,
+   "h": 40
+  },
+  "icon_lib_jewelry_pendant_moon": {
+   "w": 30,
+   "h": 40
+  },
+  "icon_lib_jewelry_necklace_pearl": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_lib_jewelry_ring_gold_ruby": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_jewelry_ring_silver": {
+   "w": 38,
+   "h": 30
+  },
+  "icon_lib_jewelry_ring_signet": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_lib_jewelry_earring": {
+   "w": 22,
+   "h": 40
+  },
+  "icon_lib_jewelry_brooch": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_jewelry_bracelet": {
+   "w": 40,
+   "h": 26
+  },
+  "icon_lib_jewelry_circlet": {
+   "w": 40,
+   "h": 23
+  },
+  "icon_lib_jewelry_locket": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_jewelry_talisman": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_treasure_gold_coins": {
+   "w": 34,
+   "h": 39
+  },
+  "icon_lib_treasure_silver_coins": {
+   "w": 37,
+   "h": 33
+  },
+  "icon_lib_treasure_copper_coins": {
+   "w": 38,
+   "h": 30
+  },
+  "icon_lib_treasure_coin_pouch": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_treasure_gold_bar": {
+   "w": 38,
+   "h": 34
+  },
+  "icon_lib_treasure_treasure_pile": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_treasure_ruby": {
+   "w": 37,
+   "h": 34
+  },
+  "icon_lib_treasure_sapphire": {
+   "w": 37,
+   "h": 33
+  },
+  "icon_lib_treasure_emerald": {
+   "w": 33,
+   "h": 35
+  },
+  "icon_lib_treasure_diamond": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_lib_treasure_topaz": {
+   "w": 37,
+   "h": 36
+  },
+  "icon_lib_treasure_raw_crystal": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_container_chest": {
+   "w": 40,
+   "h": 34
+  },
+  "icon_lib_container_chest_open": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_container_barrel": {
+   "w": 33,
+   "h": 40
+  },
+  "icon_lib_container_crate": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_container_sack": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_container_backpack": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_container_satchel": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_container_basket": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_lib_container_urn": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_container_jar": {
+   "w": 32,
+   "h": 40
+  },
+  "icon_lib_container_coffer": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_lib_container_lockbox": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_lib_food_bread": {
+   "w": 40,
+   "h": 32
+  },
+  "icon_lib_food_cheese": {
+   "w": 38,
+   "h": 36
+  },
+  "icon_lib_food_apple": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_lib_food_meat_leg": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_lib_food_fish": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_lib_food_egg": {
+   "w": 30,
+   "h": 36
+  },
+  "icon_lib_food_cake": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_lib_food_pie": {
+   "w": 40,
+   "h": 33
+  },
+  "icon_lib_food_mushroom_food": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_lib_food_carrot": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_food_grapes": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_lib_food_honey": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_lib_drink_ale": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_lib_drink_wine_bottle": {
+   "w": 35,
+   "h": 40
+  },
+  "icon_lib_drink_wine_goblet": {
+   "w": 27,
+   "h": 40
+  },
+  "icon_lib_drink_waterskin": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_drink_milk": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_lib_drink_tea": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_drink_rations": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_drink_stew": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_drink_cookie": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_lib_drink_sausage": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_drink_salt": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_drink_spice": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_item_flame_tongue": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_frost_brand": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_vorpal_sword": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_holy_avenger": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_sun_blade": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_dancing_sword": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_defender": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_luck_blade": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_nine_lives_stealer": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_sword_of_sharpness": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_sword_of_life_stealing": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_sword_of_wounding": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_rod_of_the_pact_keeper_3": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_tentacle_rod": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_ring_of_invisibility": {
+   "w": 35,
+   "h": 29
+  },
+  "icon_item_ring_protection": {
+   "w": 37,
+   "h": 34
+  },
+  "icon_item_ring_of_three_wishes": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_item_ring_of_djinni_summoning": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_item_ring_of_air_elemental_command": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_item_ring_of_earth_elemental_command": {
+   "w": 36,
+   "h": 36
+  },
+  "icon_item_ring_of_fire_elemental_command": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_ring_of_water_elemental_command": {
+   "w": 36,
+   "h": 37
+  },
+  "icon_item_ring_of_animal_influence": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_item_ring_of_evasion": {
+   "w": 38,
+   "h": 29
+  },
+  "icon_item_ring_of_feather_falling": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_ring_of_free_action": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_ring_of_jumping": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_ring_of_mind_shielding": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_ring_of_regeneration": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_item_ring_of_resistance": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_item_ring_of_shooting_stars": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_ring_of_spell_storing": {
+   "w": 37,
+   "h": 36
+  },
+  "icon_item_ring_of_spell_turning": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_ring_of_swimming": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_item_ring_of_telekinesis": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_item_ring_of_the_ram": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_ring_of_warmth": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_ring_of_water_walking": {
+   "w": 40,
+   "h": 31
+  },
+  "icon_item_ring_of_x_ray_vision": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_amulet_of_health": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_amulet_of_proof_against_detection": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_amulet_of_the_planes": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_belt_of_dwarvenkind": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_item_belt_of_hill_giant_strength": {
+   "w": 40,
+   "h": 32
+  },
+  "icon_item_belt_of_stone_giant_strength": {
+   "w": 40,
+   "h": 32
+  },
+  "icon_item_belt_of_frost_giant_strength": {
+   "w": 40,
+   "h": 34
+  },
+  "icon_item_belt_of_fire_giant_strength": {
+   "w": 40,
+   "h": 32
+  },
+  "icon_item_belt_of_cloud_giant_strength": {
+   "w": 39,
+   "h": 34
+  },
+  "icon_item_belt_of_storm_giant_strength": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_boots_of_elvenkind": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_boots_of_levitation": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_boots_of_speed": {
+   "w": 38,
+   "h": 36
+  },
+  "icon_item_boots_of_striding_and_springing": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_boots_of_the_winterlands": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_winged_boots": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_slippers_of_spider_climbing": {
+   "w": 40,
+   "h": 35
+  },
+  "icon_item_boots_of_false_tracks": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_bracers_of_archery": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_item_bracers_of_defense": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_item_brooch_of_shielding": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_cap_of_water_breathing": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_cape_of_the_mountebank": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_circlet_of_blasting": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_item_cloak_of_arachnida": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_cloak_of_displacement": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_cloak_of_elvenkind": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_cloak_protection": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_cloak_of_the_bat": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_cloak_of_the_manta_ray": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_cloak_of_billowing": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_cloak_of_many_fashions": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_dimensional_shackles": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_eyes_of_charming": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_item_eyes_of_minute_seeing": {
+   "w": 40,
+   "h": 33
+  },
+  "icon_item_eyes_of_the_eagle": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_item_gauntlets_of_ogre_power": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_item_gloves_of_missile_snaring": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_gloves_of_swimming_and_climbing": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_gloves_of_thievery": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_goggles_of_night": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_item_hat_of_disguise": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_item_headband_of_intellect": {
+   "w": 40,
+   "h": 35
+  },
+  "icon_item_helm_of_brilliance": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_helm_of_comprehending_languages": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_helm_of_telepathy": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_helm_of_teleportation": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_medallion_of_thoughts": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_necklace_of_adaptation": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_necklace_of_fireballs": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_necklace_of_prayer_beads": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_periapt_of_health": {
+   "w": 33,
+   "h": 40
+  },
+  "icon_item_periapt_of_proof_against_poison": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_periapt_of_wound_closure": {
+   "w": 31,
+   "h": 40
+  },
+  "icon_item_robe_of_eyes": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_robe_of_scintillating_colors": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_robe_of_stars": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_robe_of_the_archmagi": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_robe_of_useful_items": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_scarab_of_protection": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_wings_of_flying": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_talisman_of_pure_good": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_talisman_of_the_sphere": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_talisman_of_ultimate_evil": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_ioun_stone_absorption": {
+   "w": 38,
+   "h": 34
+  },
+  "icon_item_ioun_stone_agility": {
+   "w": 38,
+   "h": 33
+  },
+  "icon_item_ioun_stone_awareness": {
+   "w": 36,
+   "h": 36
+  },
+  "icon_item_ioun_stone_fortitude": {
+   "w": 38,
+   "h": 35
+  },
+  "icon_item_ioun_stone_greater_absorption": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_item_ioun_stone_insight": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_ioun_stone_intellect": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_ioun_stone_leadership": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_ioun_stone_mastery": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_ioun_stone_protection": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_ioun_stone_regeneration": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_ioun_stone_reserve": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_ioun_stone_strength": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_ioun_stone_sustenance": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_alchemy_jug": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_apparatus_of_kwalish": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_bag_of_beans": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_bag_of_devouring": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_bag_of_holding": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_bag_of_tricks": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_bead_of_force": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_bowl_of_commanding_water_elementals": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_brazier_of_commanding_fire_elementals": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_broom_of_flying": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_candle_of_invocation": {
+   "w": 31,
+   "h": 40
+  },
+  "icon_item_carpet_of_flying": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_item_censer_of_controlling_air_elementals": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_chime_of_opening": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_crystal_ball": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_dragon_slayer": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_giant_slayer": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_berserker_axe": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_dagger_of_venom": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_dwarven_thrower": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_hammer_of_thunderbolts": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_javelin_of_lightning": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_mace_of_disruption": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_mace_of_smiting": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_mace_of_terror": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_oathbow": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_scimitar_of_speed": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_crystal_ball_of_mind_reading": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_crystal_ball_of_telepathy": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_crystal_ball_of_true_seeing": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_cube_of_force": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_cubic_gate": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_daerns_instant_fortress": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_decanter_of_endless_water": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_deck_of_illusions": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_deck_of_many_things": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_dust_of_disappearance": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_dust_of_dryness": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_dust_of_sneezing_and_choking": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_efficient_quiver": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_efreeti_bottle": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_elemental_gem": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_eversmoking_bottle": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_feather_token": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_figurine_bronze_griffon": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_figurine_ebony_fly": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_figurine_golden_lions": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_figurine_ivory_goats": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_figurine_marble_elephant": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_figurine_obsidian_steed": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_figurine_onyx_dog": {
+   "w": 34,
+   "h": 40
+  },
+  "icon_item_figurine_serpentine_owl": {
+   "w": 26,
+   "h": 39
+  },
+  "icon_item_figurine_silver_raven": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_item_folding_boat": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_gem_of_brightness": {
+   "w": 38,
+   "h": 36
+  },
+  "icon_item_gem_of_seeing": {
+   "w": 38,
+   "h": 36
+  },
+  "icon_item_handy_haversack": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_horn_of_blasting": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_horn_of_valhalla_silver": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_horn_of_valhalla_brass": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_horn_of_valhalla_bronze": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_horn_of_valhalla_iron": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_horseshoes_of_a_zephyr": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_horseshoes_of_speed": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_instrument_fochlucan_bandore": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_instrument_mac_fuirmidh_cittern": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_instrument_doss_lute": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_instrument_canaith_mandolin": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_instrument_cli_lyre": {
+   "w": 35,
+   "h": 38
+  },
+  "icon_item_instrument_anstruth_harp": {
+   "w": 32,
+   "h": 40
+  },
+  "icon_item_instrument_ollamh_harp": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_iron_bands_of_bilarro": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_iron_flask": {
+   "w": 31,
+   "h": 39
+  },
+  "icon_item_lantern_of_revealing": {
+   "w": 29,
+   "h": 40
+  },
+  "icon_item_manual_of_bodily_health": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_manual_of_gainful_exercise": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_manual_of_golems": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_manual_of_quickness_of_action": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_marvelous_pigments": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_mirror_of_life_trapping": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_pearl_of_power": {
+   "w": 34,
+   "h": 37
+  },
+  "icon_item_pipes_of_haunting": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_pipes_of_the_sewers": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_portable_hole": {
+   "w": 40,
+   "h": 27
+  },
+  "icon_item_rope_of_climbing": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_rope_of_entanglement": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_saddle_of_the_cavalier": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_sending_stones": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_sovereign_glue": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_sphere_of_annihilation": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_stone_of_controlling_earth_elementals": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_stone_of_good_luck": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_tome_of_clear_thought": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_tome_of_leadership_and_influence": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_tome_of_understanding": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_universal_solvent": {
+   "w": 35,
+   "h": 40
+  },
+  "icon_item_well_of_many_worlds": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_wind_fan": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_driftglobe": {
+   "w": 34,
+   "h": 39
+  },
+  "icon_item_axe_of_the_dwarvish_lords": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_book_of_exalted_deeds": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_book_of_vile_darkness": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_eye_of_vecna": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_hand_of_vecna": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_orb_of_dragonkind": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_sword_of_kas": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_wand_of_orcus": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_bead_of_nourishment": {
+   "w": 32,
+   "h": 32
+  },
+  "icon_item_bead_of_refreshment": {
+   "w": 32,
+   "h": 32
+  },
+  "icon_item_candle_of_the_deep": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_charlatans_die": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_item_clockwork_amulet": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_clothes_of_mending": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_dark_shard_amulet": {
+   "w": 33,
+   "h": 40
+  },
+  "icon_item_dread_helm": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_ear_horn_of_hearing": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_item_enduring_spellbook": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_ersatz_eye": {
+   "w": 35,
+   "h": 35
+  },
+  "icon_item_hat_of_vermin": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_hat_of_wizardry": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_item_hewards_handy_spice_pouch": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_horn_of_silent_alarm": {
+   "w": 40,
+   "h": 35
+  },
+  "icon_item_instrument_of_illusions": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_instrument_of_scribing": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_lock_of_trickery": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_mystery_key": {
+   "w": 33,
+   "h": 40
+  },
+  "icon_item_orb_of_direction": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_orb_of_time": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_perfume_of_bewitching": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_pipe_of_smoke_monsters": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_pole_of_angling": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_pole_of_collapsing": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_pot_of_awakening": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_rope_of_mending": {
+   "w": 40,
+   "h": 34
+  },
+  "icon_item_ruby_of_the_war_mage": {
+   "w": 34,
+   "h": 40
+  },
+  "icon_item_trident_of_fish_command": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_vicious_weapon": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_weapon_of_warning": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_weapon_1": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_weapon_2": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_weapon_3": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_ammunition_1": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_ammunition_2": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_ammunition_3": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_arrow_of_slaying": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_moon_touched_sword": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_unbreakable_arrow": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_walloping_ammunition": {
+   "w": 37,
+   "h": 36
+  },
+  "icon_item_veterans_cane": {
+   "w": 35,
+   "h": 39
+  },
+  "icon_item_armor_1": {
+   "w": 37,
+   "h": 35
+  },
+  "icon_item_armor_2": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_item_armor_3": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_shield_1": {
+   "w": 29,
+   "h": 37
+  },
+  "icon_item_shield_2": {
+   "w": 33,
+   "h": 37
+  },
+  "icon_item_shield_3": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_adamantine_armor": {
+   "w": 37,
+   "h": 35
+  },
+  "icon_item_mithral_armor": {
+   "w": 38,
+   "h": 35
+  },
+  "icon_item_armor_of_invulnerability": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_armor_of_resistance": {
+   "w": 37,
+   "h": 35
+  },
+  "icon_item_armor_of_vulnerability": {
+   "w": 37,
+   "h": 36
+  },
+  "icon_item_demon_armor": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_dragon_scale_mail": {
+   "w": 39,
+   "h": 36
+  },
+  "icon_item_dwarven_plate": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_item_elven_chain": {
+   "w": 37,
+   "h": 36
+  },
+  "icon_item_glamoured_studded_leather": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_mariners_armor": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_item_plate_armor_of_etherealness": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_armor_of_gleaming": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_item_cast_off_armor": {
+   "w": 38,
+   "h": 35
+  },
+  "icon_item_smoldering_armor": {
+   "w": 36,
+   "h": 36
+  },
+  "icon_item_arrow_catching_shield": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_animated_shield": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_sentinel_shield": {
+   "w": 35,
+   "h": 40
+  },
+  "icon_item_shield_of_missile_attraction": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_spellguard_shield": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_shield_of_expression": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_item_rod_of_lordly_might": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_staff_of_charming": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_staff_of_fire": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_staff_of_frost": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_staff_of_healing": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_staff_of_power": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_staff_of_striking": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_staff_of_swarming_insects": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_staff_of_the_magi": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_staff_of_the_python": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_staff_of_the_woodlands": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_staff_of_thunder_and_lightning": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_staff_of_withering": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_staff_of_adornment": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_staff_of_birdcalls": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_staff_of_flowers": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_wand_of_fireballs": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_wand_of_lightning_bolts": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_wand_of_magic_missiles": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_wand_of_binding": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_wand_of_enemy_detection": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_wand_of_fear": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_magic_detection": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_paralysis": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_polymorph": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_secrets": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_the_war_mage_1": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_the_war_mage_2": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_the_war_mage_3": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_web": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_wand_of_wonder": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_wand_of_conducting": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_wand_of_pyrotechnics": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_wand_of_scowls": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_item_wand_of_smiles": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_immovable_rod": {
+   "w": 36,
+   "h": 36
+  },
+  "icon_item_rod_of_absorption": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_rod_of_alertness": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_rod_of_rulership": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_rod_of_resurrection": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_rod_of_security": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_item_rod_of_the_pact_keeper_1": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_rod_of_the_pact_keeper_2": {
+   "w": 37,
+   "h": 39
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
@@ -861,6 +3797,446 @@
    "w": 29,
    "h": 35
   },
+  "icon_enhance_ability": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_enlarge_reduce": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_enthrall": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_find_steed": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_find_traps": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_flame_blade": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_flaming_sphere": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_gentle_repose": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_gust_of_wind": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_heat_metal": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_hold_person": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_invisibility": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_knock": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lesser_restoration": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_levitate": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_locate_animals_or_plants": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_locate_object": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_magic_weapon": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_melf_s_acid_arrow": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_mirror_image": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_nystul_s_magic_aura": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_prayer_of_healing": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_protection_from_poison": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_ray_of_enfeeblement": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_rope_trick": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_scorching_ray": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_see_invisibility": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_shatter": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_silence": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_spike_growth": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_spiritual_weapon": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_suggestion": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_warding_bond": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_web": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_zone_of_truth": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_animate_dead": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_aura_of_vitality": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_beacon_of_hope": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_bestow_curse": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_blinding_smite": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_blink": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_call_lightning": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_clairvoyance": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_conjure_animals": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_conjure_barrage": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_counterspell": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_create_food_and_water": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_crusader_s_mantle": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_daylight": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_dispel_magic": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_elemental_weapon": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feign_death": {
+   "w": 40,
+   "h": 34
+  },
+  "icon_fireball": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_fly": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_gaseous_form": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_glyph_of_warding": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_haste": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_hunger_of_hadar": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_hypnotic_pattern": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_leomund_s_tiny_hut": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lightning_arrow": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lightning_bolt": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_magic_circle": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_mass_healing_word": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_meld_into_stone": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_nondetection": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_plant_growth": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_protection_from_energy": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_remove_curse": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_revivify": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_sleet_storm": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_slow": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_speak_with_dead": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_speak_with_plants": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_spirit_guardians": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_stinking_cloud": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_tongues": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_vampiric_touch": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_water_breathing": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_water_walk": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_wind_wall": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_phantasmal_force": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_fear": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_major_image": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_arcane_eye": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_aura_of_life": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_aura_of_purity": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_banishment": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_compulsion": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_confusion": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_conjure_minor_elementals": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_conjure_woodland_beings": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_control_water": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_death_ward": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_dimension_door": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_divination": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_dominate_beast": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_evard_s_black_tentacles": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_fabricate": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_fire_shield": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_freedom_of_movement": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_giant_insect": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_grasping_vine": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_greater_invisibility": {
+   "w": 33,
+   "h": 37
+  },
+  "icon_guardian_of_faith": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_hallucinatory_terrain": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_ice_storm": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_leomund_s_secret_chest": {
+   "w": 36,
+   "h": 35
+  },
+  "icon_locate_creature": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_mordenkainen_s_faithful_hound": {
+   "w": 39,
+   "h": 37
+  },
   "icon_eldritch_blast": {
    "w": 36,
    "h": 38
@@ -880,6 +4256,322 @@
   "icon_misty_step": {
    "w": 27,
    "h": 33
+  },
+  "icon_mordenkainen_s_private_sanctum": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_otiluke_s_resilient_sphere": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_polymorph": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_staggering_smite": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_stoneskin": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_wall_of_fire": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_animate_objects": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_banishing_smite": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_bigby_s_hand": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_circle_of_power": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_cloudkill": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_commune": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_commune_with_nature": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_cone_of_cold": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_conjure_elemental": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_conjure_volley": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_contact_other_plane": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_contagion": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_creation": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_phantasmal_killer": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_stone_shape": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_blight": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_antilife_shell": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_awaken": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_destructive_wave": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_dispel_evil_and_good": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_dominate_person": {
+   "w": 34,
+   "h": 40
+  },
+  "icon_dream": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_flame_strike": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_geas": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_greater_restoration": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_hallow": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_hold_monster": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_insect_plague": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_legend_lore": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_mass_cure_wounds": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_mislead": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_modify_memory": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_passwall": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_planar_binding": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_raise_dead": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_rary_s_telepathic_bond": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_reincarnate": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_scrying": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_seeming": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_swift_quiver": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_telekinesis": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_teleportation_circle": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_tree_stride": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_wall_of_force": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_wall_of_stone": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_arcane_gate": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_blade_barrier": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_chain_lightning": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_circle_of_death": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_conjure_fey": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_contingency": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_create_undead": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_disintegrate": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_drawmij_s_instant_summons": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_eyebite": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_find_the_path": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_flesh_to_stone": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_forbiddance": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_globe_of_invulnerability": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_guards_and_wards": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_harm": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_heal": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_heroes__feast": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_magic_jar": {
+   "w": 33,
+   "h": 39
+  },
+  "icon_mass_suggestion": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_move_earth": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_otiluke_s_freezing_sphere": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_otto_s_irresistible_dance": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_planar_ally": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_programmed_illusion": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_sunbeam": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_transport_via_plants": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_true_seeing": {
+   "w": 39,
+   "h": 40
   },
   "icon_blade_ward": {
    "w": 40,
@@ -1041,10 +4733,6 @@
    "w": 38,
    "h": 39
   },
-  "icon_fog_cloud": {
-   "w": 40,
-   "h": 40
-  },
   "icon_goodberry": {
    "w": 38,
    "h": 37
@@ -1168,6 +4856,54 @@
   "icon_barkskin": {
    "w": 40,
    "h": 40
+  },
+  "icon_beast_sense": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_blindness_deafness": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_blur": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_branding_smite": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_calm_emotions": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_cloud_of_daggers": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_continual_flame": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_cordon_of_arrows": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_crown_of_madness": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_darkness": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_darkvision": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_detect_thoughts": {
+   "w": 40,
+   "h": 39
   },
   "panel_main": {
    "w": 46,

@@ -119,12 +119,29 @@ const DRAW = ['draw_pen', 'draw_line', 'draw_rect', 'draw_circle', 'draw_text', 
 export const DM_TOOLS = [...ROW1, ...ROW2, ...DRAW, ...SOUNDS, ...MUSIC];
 export type ToolPages = Layout[];
 
+/** The drawer's groups. A whole group can go onto a slot as `group:<id>`: a dropdown slot that opens its tools.
+ *  `npc` lists the NPC library (filled in by the tools bar). */
+export const TOOL_GROUPS: { id: string; tools: string[] }[] = [
+  { id: 'fog', tools: ['reveal', 'hide', 'size', 'revealAll', 'fogAll', 'fogAuto'] },
+  { id: 'walls', tools: ['wall', 'low', 'erase'] },
+  { id: 'scene', tools: ['prep', 'hidden'] },
+  { id: 'fight', tools: ['startFight', 'nextTurn', 'endFight', 'restore'] },
+  { id: 'rest', tools: ['shortRest', 'longRest'] },
+  { id: 'light', tools: ['light', 'lightLevel', 'vision'] },
+  { id: 'draw', tools: DRAW },
+  { id: 'sfx', tools: SOUNDS },
+  { id: 'music', tools: MUSIC.filter(m => m.startsWith('music:')) },
+  { id: 'amb', tools: MUSIC.filter(m => m.startsWith('amb:')) },
+  { id: 'npc', tools: [] },
+];
+const GROUP_IDS = TOOL_GROUPS.map(g => `group:${g.id}`);
+
 /** A page holding only sounds is labelled "Sounds" instead of its number. */
 export const isSoundPage = (l: Layout) => l.some(Boolean) && l.every(x => !x || x.startsWith('sfx:'));
 /** A page holding only music tools is labelled "Music". */
 export const isMusicPage = (l: Layout) => l.some(Boolean) && l.every(x => !x || MUSIC.includes(x));
 
-const isTool = (id: unknown): id is string => typeof id === 'string' && (DM_TOOLS.includes(id) || /^npc:./.test(id));
+const isTool = (id: unknown): id is string => typeof id === 'string' && (DM_TOOLS.includes(id) || GROUP_IDS.includes(id) || /^npc:./.test(id));
 const fit = (l: unknown): Layout => empty(TOOL_SLOTS).map((_, i) => (Array.isArray(l) && isTool(l[i]) ? l[i] : null));
 
 /** Saved pages, fitted to the current size (unknown ids dropped); nothing saved = the default pages. */

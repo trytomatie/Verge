@@ -19,6 +19,7 @@ import { msg } from '../../shared/i18n/index.ts';
 import { reachable } from '../../shared/collision.ts';
 import { charOfToken, isDmSide, scene, tokenOf, type Ctx, type Handler } from '../table.ts';
 import { advance, weaponAttack } from './combat.ts';
+import { hooks } from './classes.ts';
 import { bark, bodies, freeAt, ftPer, gap, has, hostile, isOut, name, route } from './core.ts';
 import { boxesSee, sees } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
@@ -47,10 +48,14 @@ const countOf = (w: string) => COUNT[w.toLowerCase()] ?? (parseInt(w) || 0);
 
 /** A creature's Multiattack trait ("Multiattack. The ogre makes two attacks: one with its bite and one with its
  *  claws.", 2024 "makes three Rend attacks", the editor's "one bite, one claw") -> how many attacks a turn and
- *  the named ones it found among its attacks. Unreadable counts are 2. */
-export function multiattackOf(c: Character, attacks: Attack[]) {
+ *  the named ones it found among its attacks. Unreadable counts are 2. Without the trait, a creature with class
+ *  levels gets its Extra Attack (the class `attacks` hook: engine-played PCs, NPCs with a class). */
+export function multiattackOf(c: Character, attacks: Attack[]): { n: number; named: Attack[] } | undefined {
   const f = c.sheet.features.find(x => /^multiattack\b/i.test(x));
-  if (!f) return;
+  if (!f) {
+    const n = hooks.attacks(c);
+    return n >= 2 ? { n, named: [] } : undefined;
+  }
   const text = f.replace(/^multiattack\.?\s*/i, '').split(/\bor\b|alternatively/i)[0]; // the first routine only
   const find = (w: string) => {
     const k = w.toLowerCase().trim().replace(/s$/, '');

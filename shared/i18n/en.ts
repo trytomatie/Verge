@@ -4,14 +4,26 @@ import { spellsEn } from './spells.en.ts';
 import { shopEn } from './shop.en.ts';
 import { itemTexts } from '../items.ts';
 import { creatureEn } from './creature.en.ts';
+import { chatEn } from './chat.en.ts';
+import { jobEn } from './job.en.ts';
+import { heavyEn } from './heavy.en.ts';
 // Class texts (feature names, subclasses, picks) live in each class's file in shared/classes.
 import { classTexts } from '../classes/index.ts';
 import { createEn } from './create.en.ts';
+import { rewardEn } from './reward.en.ts';
+import { magicEn } from './magic.en.ts';
+import { magicTexts } from '../magic/texts.ts';
 
 export const en: Record<string, string> = {
   ...createEn, // character creation, level-up, races, backgrounds
+  ...rewardEn, // reward popups
+  ...magicEn, // magic items: attunement, charges, the DM's item list (texts: shared/magic/text-*.ts)
+  ...magicTexts.en,
   ...classTexts.en,
   ...creatureEn, // Creature Creator
+  ...heavyEn, // heavy AI mode
+  ...chatEn, // the DM's chat with the AI DM
+  ...jobEn, // background jobs, AI mode
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
   'app.connecting': 'Connecting...',
@@ -65,8 +77,8 @@ export const en: Record<string, string> = {
   'rules.flanking.tip': 'A melee attack has advantage when an ally stands on the opposite side of the target',
   'rules.playersRollInit': 'Players roll their own initiative',
   'rules.playersRollInit.tip': 'Online players press Roll initiative; until then they wait at the end of the order',
-  'rules.dmCalcs': 'DM rules on hits and saves (instead of the engine)',
-  'rules.dmCalcs.tip': 'The engine asks you instead of judging attacks and saves itself',
+  'rules.dmCalcs': 'DM rules on hits and saves (instead of the game)',
+  'rules.dmCalcs.tip': 'The game asks you instead of judging attacks and saves itself',
   'rules.enemyHp': 'Enemy HP for players',
   'rules.enemyHp.tip': 'What players see of NPC hit points',
   'rules.enemyHp.pct': 'percent',
@@ -76,7 +88,7 @@ export const en: Record<string, string> = {
   'rules.critRule.tip': 'How a critical hit rolls its damage',
   'rules.critRule.double': 'double dice',
   'rules.critRule.max': 'max dice + a roll',
-  'camp.failed': 'That did not work',
+  'camp.failed': 'The campaign could not be changed',
   'camp.badFile': 'Not a campaign file',
   'camp.imported': 'Campaign imported',
   'camp.builtin': 'built-in',
@@ -121,7 +133,7 @@ export const en: Record<string, string> = {
   'dice.nat20': 'Natural 20!',
   'dice.nat1': 'Natural 1',
   'card.playedBy': 'played by {name}',
-  'card.aiPlays': 'AI plays',
+  'card.aiPlays': 'DM plays',
   'card.unclaimed': 'unclaimed',
   'card.stats': 'HP {cur}/{max}{temp} · AC {ac} · {speed} ft · Init {init}',
   'card.hp': 'HP',
@@ -278,9 +290,9 @@ export const en: Record<string, string> = {
   'dm.endFight': 'End fight',
   'dm.noFight': 'No fight. "Start fight" rolls initiative for everyone on the map.',
   'dm.nextTurn': 'Next turn ▸',
-  'dm.enginePlays': 'Engine plays',
-  'dm.attention': 'Needs attention',
-  'dm.attentionN': 'Needs attention · {count}',
+  'dm.enginePlays': 'Auto turn',
+  'dm.attention': 'DM queue',
+  'dm.attentionN': 'DM queue · {count}',
   'dm.nothingWaiting': 'Nothing waiting.',
   'dm.checkPh': 'check: dex',
   'dm.check': 'Check (skill or ability)',
@@ -336,8 +348,24 @@ export const en: Record<string, string> = {
   'dm.tool.page': 'Page {n}',
   'dm.tool.pageTip': 'Drop a tool here to add it to this page',
   'dm.tool.emptyTip': 'Empty: drag a tool or a library NPC here',
+  'dm.group.fog': "Fog of war",
+  'dm.group.walls': "Walls and furniture",
+  'dm.group.scene': "Scene",
+  'dm.group.fight': "Fight",
+  'dm.group.rest': "Rests",
+  'dm.group.light': "Light and vision",
+  'dm.group.draw': "Drawing",
+  'dm.group.sfx': "Sound effects",
+  'dm.group.music': "Music",
+  'dm.group.amb': "Ambience",
+  'dm.group.npc': "Spawn creatures",
+  'dm.group.tip': "A group: click to open its tools. Drag the group or a single tool onto a slot.",
+  'dm.group.slotTip': "Click to open; pick a tool from the list.",
+  'dm.group.empty': "Empty",
+  'dm.tool.close': 'Close',
   'dm.tool.palette': 'All tools',
   'dm.tool.paletteTip': 'Every tool, to drag onto your pages',
+  'dm.tool.search': 'Search tools (fog, walls, rest, sound…)',
   'dm.tool.paletteHint': 'Drag onto a slot (NPCs also from the library list); click to use.',
   'dm.tool.sound': 'Sound: {name}',
   'dm.tool.startFightTip': 'Roll initiative for everyone on the map',
@@ -393,7 +421,7 @@ export const en: Record<string, string> = {
   'voice.wave.triangle': 'Soft',
   'voice.wave.sawtooth': 'Buzz',
   'voice.wave.noise': 'Hiss',
-  'voice.sample': 'Hello! I am {name}, and this is how I sound.',
+  'voice.sample': 'Well met. I am {name}.',
   'proc.tavern': 'Tavern',
   'proc.dungeon': 'Dungeon',
   'proc.forest': 'Forest',
@@ -516,7 +544,7 @@ export const en: Record<string, string> = {
   'logkind.act': 'action',
   'logkind.sys': 'system',
   'set.gambits': 'Gambits per fight',
-  'set.dmCalcs': 'DM rules on hits and saves (instead of the engine)',
+  'set.dmCalcs': 'DM rules on hits and saves (instead of the game)',
   'set.anim': 'Walk animation per square (ms)',
   'set.font': 'Font',
 
@@ -530,7 +558,7 @@ export const en: Record<string, string> = {
   'ai.short.full': 'full',
   'ai.short.codm': 'co-DM',
   'ai.short.npcs': 'NPCs',
-  'ai.intro': 'The AI runs on your own Claude or Codex subscription and connects to this table. Everything it does is labelled in the log, and you can undo it.',
+  'ai.intro': 'The AI runs on your own Claude or Codex subscription and connects to this table. Its moves are marked in the log and can be undone.',
   'ai.mcpLink': 'MCP link',
   'ai.token': 'Token',
   'ai.copyPrompt': 'Copy the DM prompt',
@@ -574,7 +602,7 @@ export const en: Record<string, string> = {
   'pl.pick': 'Pick your character',
   'pl.playedBy': 'played by {name}',
   'pl.takeOver': '{name} (offline): take over',
-  'pl.aiPlays': 'the AI plays it now',
+  'pl.aiPlays': 'the DM plays it now',
   'pl.free': 'free',
   'pl.tab.custom': 'Custom',
   'pl.tab.action': 'Actions',
@@ -755,6 +783,7 @@ export const en: Record<string, string> = {
   'tm.back': 'Back',
   'tm.nothing': 'Nothing to do here',
   'tm.amount': 'Amount',
+  'tm.amountTip': 'Scroll to change (Shift: 5 at a time)',
   'tm.open': 'Open card',
   'tm.control': 'Take control',
   'tm.hp': 'HP {cur}/{max}',
@@ -799,6 +828,7 @@ export const en: Record<string, string> = {
   'log.heals': '{name} heals {n} ({why})',
   'log.healsPc': '{name} heals {n} ({why}): {cur}/{max} HP',
   'log.isCond': '{name} is {_cond}',
+  'log.condImmune': "{name} can't be {_cond}",
   'log.attack': '{atk} -> {target}: {total}{_adv}{_ac}, {_res}{_dmg}{_extra}',
   'frag.adv': ' (advantage: {_why})',
   'frag.dis': ' (disadvantage: {_why})',

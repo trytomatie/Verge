@@ -13,6 +13,7 @@ const TOGGLES: [Bool, boolean, boolean?][] = [
   ['deathSavesPublic', true],
   ['flanking', false],
   ['playersRollInit', false],
+  ['feats', true],
   ['dmCalcs', false],
 ];
 

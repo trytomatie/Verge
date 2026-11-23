@@ -30,7 +30,7 @@ export function libraryTools({ run, st }: { run: Run; st: () => GameState }): To
         hpDice: z.string().optional().describe('"2d6+2"'),
         speed: z.number().int().optional(),
         abilities: z.object({ str: z.number(), dex: z.number(), con: z.number(), int: z.number(), wis: z.number(), cha: z.number() }).partial().optional(),
-        attacks: z.array(z.object({ name: z.string(), bonus: z.number(), damage: z.string(), range: z.string().optional() })).optional(),
+        attacks: z.array(z.object({ name: z.string(), bonus: z.number(), damage: z.string(), range: z.string().optional(), icon: z.string().optional().describe("pixel icon id from assets/ui/elements.json, e.g. icon_lib_weapon_katana") })).optional(),
         features: z.array(z.string()).optional(),
         senses: z.string().optional(),
         languages: z.string().optional(),

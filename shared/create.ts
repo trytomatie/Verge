@@ -566,13 +566,14 @@ export function levelOffer(sh: Sheet, subPick?: string, picks?: Picks, abilities
 
 const keysOf = (sh: Sheet) => sh.spells.map(s => s.trim().toLowerCase());
 
-/** Options of `f` the sheet already picked through another feature with the same choice key (more maneuvers,
- *  a second Fighting Style): not offered again. Spells and skills have their own checks. */
-export function pickedBefore(sh: Sheet, f: ClassFeature): Set<string> {
+/** Options of `f` already picked through another feature with the same choice key (Metamagic at 3 and 10,
+ *  invocations, maneuvers at 3 / 7 / 10, a second Fighting Style): on the sheet, or in `picks` (this level-up's
+ *  other features). Never offered again, and validateLevel refuses them. Spells and skills have their own checks. */
+export function pickedBefore(sh: Sheet, f: ClassFeature, picks?: Picks): Set<string> {
   const def = sh.classId ? CLASSES[sh.classId] : undefined, key = f.choices?.key;
   if (!def || !key || key === 'sp' || key === 'skill') return new Set();
   const all = [...def.features, ...def.subclasses.flatMap(s => s.features)];
-  return new Set(all.filter(o => o.id !== f.id && o.choices?.key === key).flatMap(o => asList(sh.choices?.[o.id])));
+  return new Set(all.filter(o => o.id !== f.id && o.choices?.key === key).flatMap(o => [...asList(sh.choices?.[o.id]), ...asList(picks?.[o.id])]));
 }
 
 /** Checks a level-up against the data. `noFeats`: the table switched the feat rule off. */
@@ -585,7 +586,7 @@ export function validateLevel(sh: Sheet, inp: LevelInput, opts: { noFeats?: bool
   if (inp.hp !== 'roll' && inp.hp !== 'avg') return msg('err.cc.hp');
   for (const f of o.features) {
     if (!f.choices) continue;
-    const have = f.choices.key === 'sp' ? keysOf(sh) : [...pickedBefore(sh, f)];
+    const have = f.choices.key === 'sp' ? keysOf(sh) : [...pickedBefore(sh, f, inp.choices)];
     const e = checkPicks(inp.choices?.[f.id], f.choices.count, f.choices.options.filter(x => !have.includes(x)), `hb.${f.id}`);
     if (e) return e;
   }
@@ -654,7 +655,7 @@ export function applyLevel(sh: Sheet, inp: LevelInput, hpGain: number) {
   let keys = [...oldKeys, ...asList(inp.cantrips), ...asList(inp.spells), ...featureSpells(o.features, picks), ...innate(race, rsub, o.level, o.level)];
   if (plan && !o.before) keys.push(...plan.fixedCantrips); // spellcasting new at this level (Eldritch Knight, Arcane Trickster)
   if (plan?.prepared && !plan.book && inp.prepared) {
-    const keep = new Set([...innate(race, rsub, 1, o.level), ...featureSpells([...o.def.features, ...(o.sub?.features || [])], picks)]);
+    const keep = new Set([...innate(race, rsub, 1, o.level), ...featureSpells([...o.def.features, ...(o.sub?.features || [])], picks), ...(sh.granted || []).map(g => g.key)]);
     keys = [...keys.filter(k => ALL_SPELLS[k]?.lvl === 0 || keep.has(k) || !ALL_SPELLS[k]), ...asList(inp.prepared)];
   }
   if (plan?.book && inp.prepared) sh.prepared = asList(inp.prepared).map(spellName);

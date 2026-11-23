@@ -6,7 +6,7 @@
 // earlier fight are swept when a new one starts. Damage ends Turn and Abjure Enemy.
 //
 // Levels 4-12: Extra Attack (`attacks`), auras around a paladin's token (10 ft, friendly = same side):
-// Protection (+CHA to saves), Courage / Devotion (frightened / charmed swept off, see `ward`), Warding
+// Protection (+CHA to saves), Courage / Devotion (frightened / charmed can't land, see `immune`), Warding
 // (spell damage halved), Improved Divine Smite (`hit`), Relentless Avenger (logged for the DM).
 import { CHANNEL, paladinStyle } from '../../../shared/classes/paladin.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
@@ -15,7 +15,7 @@ import { featuresOf, hasFeature, slotFor, used, usesLeft } from '../../../shared
 import { mod, saveBonus, speedOf, statsOf } from '../../../shared/spells.ts';
 import type { Ability, Character, GameState, Token } from '../../../shared/types.ts';
 import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { spendUse, type AttackedInfo, type AttackInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo, type UseOpts } from '../classes.ts';
+import { spendUse, type AttackedInfo, type AttackInfo, type DamageInfo, type HitInfo, type RollInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, target, tooFar } from '../combat.ts';
 import { addCond, bodies, dropConds, ftPer, gap, has, heal, hostile, isOut, name, saveRoll } from '../core.ts';
 
@@ -43,7 +43,7 @@ const KEY = '_pal:';
 const DC = `${KEY}dc:`; // Nature's Wrath: the DC of the repeated save
 
 function timed(ctx: Ctx, c: Character, cond: string) {
-  addCond(c, cond);
+  if (!addCond(c, cond, ctx)) return;
   const cb = ctx.state.combat;
   res(c)[KEY + cond] = cb ? cb.round + 10 : -10; // 1 minute = 10 rounds
 }
@@ -157,7 +157,7 @@ function channel(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[]
   spendChannel(c);
   ctx.emit({ type: 'anim', token: me.id, anim: 'cast', ...(r ? { target: r.t.id } : {}) });
   ctx.log('act', msg('log.palChannel', { name: who, _feat: `hb.${f.id}` }), { who });
-  const fails = (t: Character, ab: Ability) => saveRoll(ctx, t, ab) < dc;
+  const fails = (t: Character, ab: Ability) => saveRoll(ctx, t, ab, undefined, dc) < dc;
   const isCond = (t: Character, conds: string[]) => ctx.log('act', msg('log.isCond', { name: name(t), _cond: conds.map(x => `cond.${x}`).join(',') }));
   const better = (t: Character): Ability => (saveBonus(t, 'str') >= saveBonus(t, 'dex') ? 'str' : 'dex'); // Nature's Wrath: it picks
   switch (f.id) {
@@ -227,11 +227,21 @@ function aurasOn(s: GameState, c: Character, featureId: string, asleepToo = fals
   return bodies(s).filter(b => b.c.side === c.side && hasFeature(b.c, featureId) && (asleepToo ? !has(b.c, 'dead') : !isOut(b.c)) && gap(s, b.t, me) <= AURA_FT).map(b => b.c);
 }
 
-/** Aura of Courage / Devotion: frightened / charmed don't stick on a creature inside one. shortcut: the
- *  conditions are swept off (at every turn start and end, before its saves and attacks) rather than never
- *  put on, since many places add conditions; upgrade with a condition-immunity hook in core.addCond. */
+const AURA_CONDS = [['frightened', 'aura-of-courage'], ['charmed', 'aura-of-devotion']] as const;
+
+/** Aura of Courage / Devotion: frightened / charmed can't land on a creature inside one (core addCond asks).
+ *  Without a ctx (a caller that has none) only the paladin's own aura is seen; `ward` catches the rest. Divine
+ *  Health: can't be diseased. */
+export function immune(c: Character, cond: string, ctx?: Ctx) {
+  if (cond === 'diseased') return hasFeature(c, 'divine-health');
+  const fid = AURA_CONDS.find(([k]) => k === cond)?.[1];
+  if (!fid) return false;
+  return (hasFeature(c, fid) && !isOut(c)) || (!!ctx && aurasOn(ctx.state, c, fid).length > 0);
+}
+
+/** A creature that walked into an aura already frightened / charmed loses it (each turn start and end). */
 function ward(ctx: Ctx, c: Character) {
-  for (const [cond, fid] of [['frightened', 'aura-of-courage'], ['charmed', 'aura-of-devotion']] as const) {
+  for (const [cond, fid] of AURA_CONDS) {
     if (!has(c, cond) || !aurasOn(ctx.state, c, fid).length) continue;
     if (KEY + cond in res(c)) untime(ctx, c, cond, true);
     dropConds(c, x => x === cond);
@@ -239,22 +249,9 @@ function ward(ctx: Ctx, c: Character) {
   }
 }
 
-// Aura of Warding: damage taken while a spell resolves (between the `casting` and `cast` hooks of one
-// action) counts as spell damage. shortcut: damage of lasting spell effects at turn starts (Moonbeam, Spirit
-// Guardians) and hits held for a reaction aren't seen as spell damage; upgrade with a `spell` flag on Hit.
-let spellCtx: Ctx | undefined;
-
 /** Extra Attack: two weapon attacks per Attack action. */
 export function attacks(c: Character) {
   return hasFeature(c, 'extra-attack-paladin') ? 2 : 1;
-}
-
-export function casting(x: CastingInfo) {
-  spellCtx = x.ctx;
-}
-
-export function cast() {
-  spellCtx = undefined;
 }
 
 /** Relentless Avenger: an opportunity attack that hits lets the paladin move half its speed (the DM moves it). */
@@ -270,8 +267,6 @@ export function attacked(x: AttackedInfo) {
  *  disadvantage). */
 export function attack(x: AttackInfo) {
   const { att, tgt, a, ctx } = x, s = ctx.state;
-  if (!a.spell) spellCtx = undefined; // a weapon attack is no spell damage, even after a failed cast in the same action
-  ward(ctx, att);
   if (has(att, 'sacred-weapon') && !a.spell && !isOut(att)) x.bonus += `+${Math.max(1, mod(att.sheet.abilities.cha))}`;
   if (att.conditions.includes(`mark:vow-of-enmity:${x.ttok.id}`) && !isOut(tgt)) x.adv(1, 'vow-of-enmity');
   // Protection: a paladin next to the target, with a shield and a reaction left. shortcut: used whenever it
@@ -320,16 +315,16 @@ export function hit(x: HitInfo) {
  *  paladins around (at least +1) on every save. */
 export function roll(x: RollInfo) {
   if (x.kind !== 'save') return;
-  ward(x.ctx, x.c);
   const aura = aurasOn(x.ctx.state, x.c, 'aura-of-protection');
   if (aura.length) x.bonus += `+${Math.max(1, ...aura.map(p => mod(p.sheet.abilities.cha)))}`;
   if (x.kind === 'save' && x.ability === 'wis' && x.c.resources?._palAbjure) x.adv(-1, 'abjure-enemy');
 }
 
-/** Turn and Abjure Enemy end when the creature takes damage. Aura of Warding: spell damage is halved. */
+/** Turn and Abjure Enemy end when the creature takes damage. Aura of Warding: spell damage (Hit.spell: a cast,
+ *  a lasting effect's tick, a hit held for a reaction) is halved. */
 export function damaged(x: DamageInfo) {
   if (x.amount > 0) for (const cond of ['turned', 'frightened', 'abjured']) untime(x.ctx, x.c, cond);
-  if (x.amount > 0 && spellCtx === x.ctx && aurasOn(x.ctx.state, x.c, 'aura-of-warding', true).length) {
+  if (x.amount > 0 && x.spell && aurasOn(x.ctx.state, x.c, 'aura-of-warding', true).length) {
     x.ctx.log('act', msg('log.palWarding', { name: name(x.c), _feat: 'hb.aura-of-warding' }));
     return Math.floor(x.amount / 2);
   }
@@ -353,7 +348,6 @@ export function turnStart(ctx: Ctx, c: Character) {
     const tc = t?.charId ? s.characters[t.charId] : undefined;
     if (!tc || isOut(tc)) untime(ctx, c, m, true);
   }
-  if (hasFeature(c, 'divine-health')) dropConds(c, x => x === 'diseased');
   for (const b of bodies(s)) ward(ctx, b.c);
 }
 
@@ -362,12 +356,11 @@ export function turnEnd(ctx: Ctx, c: Character) {
   ward(ctx, c);
   const dc = c.resources?.[DC + 'restrained'];
   if (!dc || !has(c, 'restrained')) return;
-  if (saveRoll(ctx, c, saveBonus(c, 'str') >= saveBonus(c, 'dex') ? 'str' : 'dex') >= dc) untime(ctx, c, 'restrained');
+  if (saveRoll(ctx, c, saveBonus(c, 'str') >= saveBonus(c, 'dex') ? 'str' : 'dex', undefined, dc) >= dc) untime(ctx, c, 'restrained');
 }
 
-/** A rest outlasts every minute-long effect; Divine Health keeps disease away. */
+/** A rest outlasts every minute-long effect. */
 export function rest(ctx: Ctx, c: Character) {
   for (const cond of timedConds(c)) untime(ctx, c, cond, true);
   dropConds(c, x => x === 'sacred-weapon' || x === 'abjured');
-  if (hasFeature(c, 'divine-health')) dropConds(c, x => x === 'diseased');
 }

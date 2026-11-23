@@ -10,6 +10,7 @@ import type { Ability, Character, Id, Token } from '../../shared/types.ts';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
 import type { SpellDef } from '../../shared/spells.ts';
 import { FEATURES, type Feature } from '../../shared/classes/index.ts';
+import { FEAT_ACTIONS } from '../../shared/feats.ts';
 import { CLASS_IDS, type ClassId, type Recovery } from '../../shared/classes/types.ts';
 import { used } from '../../shared/hotbar.ts';
 import { newId, tokenOfChar, type Ctx, type Result } from '../table.ts';
@@ -27,6 +28,7 @@ import * as sorcerer from './classes/sorcerer.ts';
 import * as warlock from './classes/warlock.ts';
 import * as wizard from './classes/wizard.ts';
 import * as feats from './feats.ts';
+import * as items from './items.ts';
 
 /** What `use` passes on besides the targets (the rest of the `use` action). */
 export interface UseOpts {
@@ -90,6 +92,18 @@ export interface RollInfo {
   min?: number; // checks: a lower natural d20 counts as this (Reliable Talent: 10); core.ts checkRoll applies it
 }
 
+/** A saving throw failed against a DC the caller knew (core.ts saveRoll with `dc`): return the new total.
+ *  `again()` rolls the same save once more (same bonuses, logged): Indomitable. */
+export interface SavedInfo {
+  ctx: Ctx;
+  c: Character;
+  ab: Ability;
+  total: number;
+  dc: number;
+  again(): number;
+  nat(): number; // the natural d20 of the latest roll (Bountiful Luck: a 1)
+}
+
 /** Damage from an effect that allowed a saving throw (spells.ts saves), after the save: return the new
  *  amount. `rolled` = the full damage, `half` = a success takes half. Evasion (rogue; a monk can reuse it). */
 export interface SaveDamageInfo {
@@ -109,6 +123,7 @@ export interface DamageInfo {
   amount: number;
   type?: string;
   crit?: boolean;
+  spell?: boolean; // spell damage (Hit.spell): a cast, a lasting effect's tick, a hit held for a reaction
 }
 
 /** A spell that was just cast (server/rules/spells.ts castSpell): Arcane Ward, Grim Harvest. */
@@ -157,6 +172,7 @@ export interface ClassModule {
   roll?(x: RollInfo): void;
   damaged?(x: DamageInfo): number;
   saveDamage?(x: SaveDamageInfo): number;
+  saved?(x: SavedInfo): number; // a save failed against a known DC: return the new total (Indomitable)
   turnStart?(ctx: Ctx, c: Character): void;
   turnEnd?(ctx: Ctx, c: Character): void;
   rest?(ctx: Ctx, c: Character, kind: Recovery): void; // after the engine's own rest handling
@@ -166,10 +182,11 @@ export interface ClassModule {
   entry?(ctx: Ctx, c: Character, e: HotbarEntry, a: { meta?: unknown }): void; // a bar entry about to be used: change it for this use (Quickened: cost, Distant: range)
   attacks?(c: Character): number; // weapon attacks per Attack action (Extra Attack: 2; the engine takes the highest, default 1)
   keepFocus?(ctx: Ctx, c: Character, key: string): boolean; // damage would ask for a concentration save on spell `key`: true keeps it without one (Focused Conjuration)
+  immune?(c: Character, cond: string, ctx?: Ctx): boolean; // core addCond: true = `cond` doesn't land on `c` (Mindless Rage, Aura of Courage); no ctx when the caller has none
 }
 
 export const MODULES: Record<ClassId, ClassModule> = { barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock, wizard };
-const all = (): ClassModule[] => [...CLASS_IDS.map(id => MODULES[id]), feats]; // feats (server/rules/feats.ts) after the classes
+const all = (): ClassModule[] => [...CLASS_IDS.map(id => MODULES[id]), feats, items as ClassModule]; // feats (server/rules/feats.ts) after the classes, then magic items (server/rules/items.ts)
 
 /** Counts uses of a feature (Character.resources[f.id]). */
 export function spendUse(c: Character, f: Feature, n = 1) {
@@ -185,6 +202,8 @@ export const hooks = {
   roll: (x: RollInfo) => all().forEach(m => m.roll?.(x)),
   damaged: (x: DamageInfo) => all().reduce((n, m) => (m.damaged ? m.damaged({ ...x, amount: n }) : n), x.amount),
   saveDamage: (x: SaveDamageInfo) => all().reduce((n, m) => (m.saveDamage ? m.saveDamage({ ...x, amount: n }) : n), x.amount),
+  /** A failed save with a known DC: each module may change the total while it still fails. */
+  saved: (x: SavedInfo) => all().reduce((n, m) => (m.saved && n < x.dc ? m.saved({ ...x, total: n }) : n), x.total),
   turnStart: (ctx: Ctx, c: Character) => all().forEach(m => m.turnStart?.(ctx, c)),
   turnEnd: (ctx: Ctx, c: Character) => all().forEach(m => m.turnEnd?.(ctx, c)),
   rest: (ctx: Ctx, c: Character, kind: Recovery) => all().forEach(m => m.rest?.(ctx, c, kind)),
@@ -195,6 +214,8 @@ export const hooks = {
   attacks: (c: Character) => Math.max(1, ...all().map(m => m.attacks?.(c) ?? 1)),
   /** Concentration survives damage without a save (spells.ts, before the CON save). */
   keepFocus: (ctx: Ctx, c: Character, key: string) => all().some(m => m.keepFocus?.(ctx, c, key)),
+  /** A condition can't land on the creature (core.ts addCond). */
+  immune: (c: Character, cond: string, ctx?: Ctx) => all().some(m => m.immune?.(c, cond, ctx)),
   /** Creature id -> unharmed, for the creatures spared from this spell's saves. */
   spare: (x: Omit<SpareInfo, 'spare'>) => {
     const out = new Map<Id, boolean>();
@@ -206,24 +227,29 @@ export const hooks = {
 /* --------------------------------------------------------------- reactions */
 // One mechanism for spells and classes: Character.ask (the player's "Use it?" prompt, answered with the
 // `react` action, server/rules/spells.ts). A class offers a reaction from any hook with offerReaction; a
-// yes runs the feature's `use` with the triggering creature as the target and spends the reaction.
+// yes runs the feature's `use` with the triggering creature as the target and spends the reaction. Feats'
+// reaction entries (shared/feats.ts FEAT_ACTIONS: Sentinel, Mage Slayer...) go the same way to feats.ts `use`.
+
+/** A class feature or a feat's bar entry by id. */
+const featureOf = (id: string): Feature | undefined => FEATURES.find(x => x.id === id) || (FEAT_ACTIONS.find(x => x.id === id) as unknown as Feature | undefined);
 
 /** Offers `featureId` as a reaction to `c` (who was hit / attacked by `by`). Returns false when it can't
  *  (already asked, reaction spent). NPCs and the AI don't get asked: decide for them in the hook. */
 export function offerReaction(ctx: Ctx, c: Character, featureId: string, by: Character) {
   const eco = ctx.state.combat?.economy[c.id];
-  const free = FEATURES.find(x => x.id === featureId)?.cost === 'free'; // offered, but takes no reaction (Portent)
+  const free = featureOf(featureId)?.cost === 'free'; // offered, but takes no reaction (Portent)
   if (c.ask || (eco && !eco.reaction && !free)) return false;
   c.ask = { id: newId('r'), spell: '', feature: featureId, by: by.id, byName: by.sheet.name };
   return true;
 }
 
-/** The player said yes to a class reaction (called from the `react` answer). */
+/** The player said yes to a class (or feat) reaction (called from the `react` answer). */
 export function answerFeature(ctx: Ctx, c: Character, featureId: string, by: Id) {
-  const f = FEATURES.find(x => x.id === featureId);
+  const f = featureOf(featureId);
   const me = tokenOfChar(ctx.state, c.id), them = tokenOfChar(ctx.state, by);
-  if (!f || !me || !MODULES[f.cls].use) return;
-  const r = MODULES[f.cls].use!(ctx, c, me, f, them ? [them] : [], {});
+  const use = !f ? undefined : FEATURES.includes(f) ? MODULES[f.cls].use : feats.use;
+  if (!f || !me || !use) return;
+  const r = use(ctx, c, me, f, them ? [them] : [], {});
   const eco = ctx.state.combat?.economy[c.id];
   if (typeof r !== 'string' && eco && f.cost !== 'free') eco.reaction = false;
 }

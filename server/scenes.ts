@@ -7,6 +7,7 @@ import path from 'node:path';
 import { GRID_LIMITS, gridFit, type Grid } from '../shared/scenes.ts';
 import type { Scene } from '../shared/types.ts';
 import { isDmSide, switchScene, tidyLow, type Handler } from './table.ts';
+import { requestFinished } from './jobs.ts';
 
 export const MAP_MAX_BYTES = 25 * 1024 * 1024;
 const MAX_PX = 16384;
@@ -124,6 +125,7 @@ export const sceneHandlers: Record<string, Handler> = {
       if (!r || r.status !== 'open') return `No open request "${a.request}"`;
       r.status = 'done';
       r.result = id;
+      requestFinished(ctx, r);
     }
     return { data: { scene: id, cols: grid.cols, rows: grid.rows, ...(a.activate ? { party } : {}) } };
   },

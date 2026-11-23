@@ -5,6 +5,7 @@
 // Stateless transport: each POST gets a fresh McpServer + transport (no session map to leak or expire);
 // cross-call state (latency metrics) lives in createMcp's closure. Token: `Authorization: Bearer <t>`,
 // or in the path (`/mcp/<t>`) for clients that can't send headers (Claude app custom connectors).
+import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
 import type http from 'node:http';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -14,17 +15,23 @@ import type { GameEvent } from '../shared/protocol.ts';
 import type { Hotbar } from '../shared/rules-api.ts';
 import { SFX } from '../shared/sfx.ts';
 import { EMOTES, MAX_AMBIENCE, PROCS } from '../shared/audio.ts';
-import type { Character, GameState, LogEntry, Token } from '../shared/types.ts';
+import type { AiSession, Character, GameState, LogEntry, Token } from '../shared/types.ts';
 import type { Hub, HubEvent } from './events.ts';
 import { MAP_MAX_BYTES } from './scenes.ts';
 import type { Table } from './table.ts';
 import { libraryTools } from './library-mcp.ts';
 import { shopTools } from './shop-mcp.ts';
 import { handoutTools } from './handouts-mcp.ts';
+import { rewardTools } from './reward-mcp.ts';
 import { journalTools, questLines } from './journal-mcp.ts';
 import { lobbyTools, type CampaignApi } from './lobby-mcp.ts';
 import { partyTools } from './party-mcp.ts';
 import { sightWarning } from './sight.ts';
+import { unanswered } from './chat.ts';
+import { jobTools } from './job-mcp.ts';
+import { aiModeOf, jobLine, openJobs } from './jobs.ts';
+import { createSessions, isHeavy, lockRefusal, roleRefusal, routes, sessionOf, waitingJobs, type SessionRole } from './heavy.ts';
+import { answerLine, askTools, openAskLine } from './ask-mcp.ts';
 
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
@@ -37,7 +44,7 @@ interface ToolDef {
 }
 
 // Tools each AI role may use ('codm' and 'full' get everything).
-const NPC_TOOLS = new Set(['look_at_table', 'wait_for_events', 'say', 'talk', 'talk_end', 'roll_dice']);
+const NPC_TOOLS = new Set(['look_at_table', 'wait_for_events', 'say', 'talk', 'talk_end', 'roll_dice', 'reply_dm', 'ask_dm']);
 const QUIET = new Set(['look_at_table', 'wait_for_events']); // not counted as a reaction
 
 /* ------------------------------------------------------------------------- helpers */
@@ -107,13 +114,23 @@ function fmtEvent(s: GameState, e: GameEvent): string | null {
       return `${e.who} pings (${e.x},${e.y})`;
     case 'turn':
       return `Turn: ${e.name}`;
+    case 'job':
+      return `Job ${e.id} (${e.kind}) ${e.status === 'waiting' ? 'waiting' : e.status}: ${e.brief}${e.text ? ` -> ${e.text}` : ''}`;
     default:
       return null; // walk is summarised separately; anim/fx are visuals only
   }
 }
 
 // Player actions that already show up as events.
-const ACTION_SEEN = new Set(['move', 'say', 'roll', 'ping', 'narrate', 'aiRequest']); // aiRequest: its log line says it
+const ACTION_SEEN = new Set(['move', 'say', 'roll', 'ping', 'narrate', 'aiRequest', 'jobAdd', 'jobCancel', 'jobRetry']); // aiRequest: its log line says it
+const DM_SAYS = 'DM tells you (an instruction from the human DM: do it, then answer with reply_dm)';
+const PASSED = 'Dispatcher passes on (heavy mode; the human DM wants this: do it, reply_dm only if something is unclear or went wrong)';
+
+/** A job turned ready, failed or was cancelled: always news for the AI. */
+const jobFinished = (h: HubEvent) => {
+  const e = h.event as GameEvent | undefined;
+  return e?.type === 'job' && (e.status === 'ready' || e.status === 'failed' || e.status === 'cancelled');
+};
 
 /** Hub entries -> short lines; walks collapse to the final square per token. */
 function compact(s: GameState, evs: HubEvent[]): string[] {
@@ -135,10 +152,19 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
     } else if (h.kind === 'action') {
       const a = (h.action || {}) as Record<string, unknown>;
       if (ACTION_SEEN.has(String(a.type))) continue;
+      if (a.type === 'answerAsk') {
+        out.push(answerLine(s, a));
+        continue;
+      }
+      if (a.type === 'dmChat') {
+        out.push(`${DM_SAYS}: "${cut(String(a.text ?? ''), 2000)}"`);
+        continue;
+      }
       const { type, ...rest } = a;
       const args = Object.keys(rest).length ? ' ' + cut(JSON.stringify(rest), 160) : '';
       out.push(`${h.who || '?'}: ${type}${args}`);
-    } else out.push(cut(`${h.kind}: ${JSON.stringify({ ...h, n: undefined, t: undefined, kind: undefined })}`, 200));
+    } else if (h.kind === 'pass') out.push(`${PASSED}: "${cut(String(h.text ?? ''), 2000)}"`);
+    else out.push(cut(`${h.kind}: ${JSON.stringify({ ...h, n: undefined, t: undefined, kind: undefined })}`, 200));
   }
   return out.filter(l => l !== '');
 }
@@ -146,7 +172,16 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
 /* ------------------------------------------------------------------------ the tools */
 
 type StoreMap = (bytes: Buffer, name: string) => { url: string; w: number; h: number } | string;
-export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; campaigns?: CampaignApi }) {
+export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; campaigns?: CampaignApi; onLink?: (l: AiSession[]) => void }) {
+  // Which AI sessions are connected (role, name), listening (a wait_for_events open), busy or gone, and what
+  // each does (server/heavy.ts). Told to onLink when it changes.
+  const sessions = createSessions({ onChange: onLink, state: () => table.state });
+  // The session of the call running now (one MCP request = one session; see sessionOf).
+  type Sess = { role: SessionRole; name: string; key: string };
+  const MAIN: Sess = { role: 'main', name: 'main', key: 'main:main' };
+  const current = new AsyncLocalStorage<Sess>();
+  const me = () => current.getStore() || MAIN;
+  const ownBy = new Map<number, string>(); // hub number -> the session key that caused it (heavy routing)
   // Latency metrics: server time per tool, and "react" = time from wait_for_events handing over
   // events to the AI's next action (that's the model thinking).
   const metrics = new Map<string, { n: number; ms: number }>();
@@ -182,8 +217,8 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
       return `Refused: ${r.error}`;
     }
     const caused = hub.since(hubN);
-    for (const h of caused) own.add(h.n);
-    if (own.size > 2000) for (const n of [...own].slice(0, 1000)) own.delete(n);
+    for (const h of caused) own.add(h.n), ownBy.set(h.n, me().key);
+    if (own.size > 2000) for (const n of [...own].slice(0, 1000)) own.delete(n), ownBy.delete(n);
     const lines = st().log.filter(e => e.n > logN).map(fmtLog);
     lines.push(...compact(st(), caused.filter(h => SHOW.has((h.event as GameEvent | undefined)?.type || ''))));
     const data = r.data === undefined ? '' : cut(JSON.stringify(r.data), 600);
@@ -202,12 +237,27 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     return w;
   }
 
+  /** Does this session handle the DM chat and requests? Everyone outside heavy mode; in heavy mode the
+   *  dispatcher, or the live DM while no dispatcher is connected. */
+  const deskIsMine = () => {
+    const r = me().role;
+    return r === 'main' || !isHeavy(st()) || r === 'dispatch' || (r === 'live' && !sessions.has('dispatch'));
+  };
+  /** Heavy mode: who you are and who else is connected. */
+  function heavyLine(s: GameState): string {
+    const { role, name } = me();
+    const others = sessions.list().filter(x => x.status !== 'gone' && x.key !== me().key).map(x => (x.role === 'worker' ? `worker ${x.name}` : x.role));
+    const you = role === 'main' ? 'no role (add ?role=dispatch|live|worker to the MCP link): all tools' : `${role}${role === 'worker' ? ` "${name}"` : ''}`;
+    const waiting = waitingJobs(s).length;
+    return `Heavy mode: you are ${you}. Connected: ${others.join(', ') || 'nobody else'}.${waiting && !sessions.has('worker') ? ` ${waiting} job(s) waiting, no worker connected.` : ''}`;
+  }
+
   /** look_at_table: everything the AI needs at a glance, kept small. */
   function look(): string {
     const s = st();
     const sc = s.scenes[s.activeScene];
     const L: string[] = [];
-    L.push(`AI role: ${s.settings.aiRole}${s.settings.dmCalcs ? ' | DM-based calcs on' : ''} | gambits (creative actions)/fight: ${s.settings.creativeCharges}`);
+    L.push(`AI role: ${s.settings.aiRole} | AI mode: ${aiModeOf(s)}${s.settings.dmCalcs ? ' | DM-based calcs on' : ''} | gambits (creative actions)/fight: ${s.settings.creativeCharges}`);
     if (!sc) L.push('No scene open.');
     else {
       L.push(`Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} squares, ${sc.grid.feet} ft each; x right, y down, 0-based`);
@@ -245,8 +295,15 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     const idle = Object.values(s.players).filter(p => !p.charId);
     if (idle.length) L.push(`Players without a PC: ${idle.map(p => p.name).join(', ')}`);
     if (s.queue.length) L.push('Queue: ' + s.queue.map(q => `[${q.id}] ${q.kind}${q.from ? ` from ${s.players[q.from]?.name || q.from}` : ''}: ${cut(q.text, 120)}`).join(' | '));
+    const jobs = openJobs(s).filter(j => !s.requests?.some(r => r.job === j.id && r.status === 'open')); // DM requests list theirs below
+    if (jobs.length) L.push(`Open jobs (job_list, job_take):`, ...jobs.map(j => '  ' + jobLine(s, j)));
     const asks = (s.requests || []).filter(r => r.status === 'open');
     if (asks.length) L.push('DM requests (make each, then answer): ' + asks.map(r => `[${r.id}] make a ${r.kind}: ${cut(r.text, 300)} -> ${r.kind === 'creature' ? `create_npc request=${r.id}` : r.kind === 'scene' ? `create_scene request=${r.id} (make the map picture yourself)` : r.kind === 'recap' ? `read_log, then journal_entry kind=recap request=${r.id}` : `ai_request_done request=${r.id}`}`).join(' | '));
+    const asked = openAskLine(s); // ask_dm
+    if (asked) L.push(asked);
+    const told = deskIsMine() ? unanswered(s) : []; // heavy mode: the dispatcher answers the DM chat
+    if (told.length) L.push(`${DM_SAYS}, unanswered: ` + told.map(c => `"${cut(c.text, 500)}"`).join(' | '));
+    if (isHeavy(s)) L.push(heavyLine(s));
     if (s.talk) L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open`);
     L.push(...questLines(s));
     if (s.notes) L.push(`DM notes: ${cut(s.notes, 600)}`);
@@ -272,16 +329,24 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     const deadline = Date.now() + Math.max(1, Math.min(50, a.timeout_s ?? 25)) * 1000;
     const got: HubEvent[] = [];
     let logs: LogEntry[] = [];
+    // Heavy mode: each role hears its own part (heavy.ts routes); another session's actions are news.
+    const { role, key } = me();
+    const heavy = isHeavy(s0) && role !== 'main';
+    const mine = (e: HubEvent) => own.has(e.n) && (!heavy || (ownBy.get(e.n) ?? key) === key);
+    const jobsFirst = () => (heavy && role === 'worker' && waitingJobs(st()).length ? [`Waiting jobs (take one with job_take):`, ...waitingJobs(st()).map(j => '  ' + jobLine(st(), j))] : []);
     // Wait until something not caused by the AI itself arrives (or the time is up).
     for (;;) {
-      const evs = await hub.wait(h, Math.max(0, deadline - Date.now()));
+      if (jobsFirst().length) break; // a worker with jobs waiting goes straight to work
+      // shortcut: workers re-check every 2 s (a job filed over MCP wakes the hub only through its event)
+      const evs = await hub.wait(h, Math.max(0, Math.min(heavy && role === 'worker' ? 2000 : Infinity, deadline - Date.now())));
       if (evs.length) h = evs[evs.length - 1].n;
-      got.push(...evs.filter(e => a.include_own || !own.has(e.n)));
+      got.push(...evs.filter(e => (a.include_own || !mine(e) || jobFinished(e)) && routes(st(), role, e, sessions.has('dispatch')))); // a helper's finished job counts even on the same connection
       // Rules results that only went to the log (not the AI's own; say/narr/roll come as events).
-      logs = st().log.filter(e => e.n > l0 && !e.ai && (e.kind === 'act' || e.kind === 'sys'));
+      // Heavy: workers get none, the dispatcher only system lines (DM requests).
+      logs = heavy && role === 'worker' ? [] : st().log.filter(e => e.n > l0 && !e.ai && (heavy && role === 'dispatch' ? e.kind === 'sys' : e.kind === 'act' || e.kind === 'sys'));
       if (got.length || logs.length || Date.now() >= deadline) break;
     }
-    const lines = [...compact(st(), got), ...logs.map(fmtLog)];
+    const lines = [...jobsFirst(), ...compact(st(), got), ...logs.map(fmtLog)];
     if (lines.length) eventsAt = Date.now();
     const warn = sightNote(got.some(e => (e.action as { type?: string } | undefined)?.type === 'startCombat')); // a fight the DM started
     if (warn) lines.push(warn);
@@ -315,9 +380,12 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     ...libraryTools({ run, st }), // create_npc, ai_request_done
     ...shopTools({ run, st, findChar, pick }), // shop, list_shops, list_items, give_item, give_gold, loot_pile, equip
     ...handoutTools({ run, st, storeMap }), // handout
+    ...rewardTools({ run, st, findChar }), // reward, reward_draft
     ...journalTools({ run, st, pick }), // add_quest, update_quest, complete_objective, journal_entry, read_log
     ...lobbyTools({ run, st, campaigns }), // approve_player, deny_player, list/switch/create_campaign
     ...partyTools({ run, st, findChar, pick }), // create_pc, grant_level, encounter
+    ...jobTools({ run, st }), // job_create, job_list, job_take, job_done, job_fail
+    ...askTools({ run, st, hub, mine: n => own.add(n) }), // ask_dm (every AI role: NPC_TOOLS)
     {
       name: 'look_at_table',
       description: 'Compact table summary: scene + grid, tokens (square, side, HP, conditions), combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, DM notes, recent log, AI role. Start here.',
@@ -326,7 +394,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     },
     {
       name: 'wait_for_events',
-      description: 'Long-poll what players and the DM do (speech, moves, rolls, hotbar uses, gambits (creative actions), talk replies, turns, damage, rules results). Pass the `since` from the previous answer; returns as soon as something happens or after timeout_s. Your own actions are left out. Loop on it between your actions.',
+      description: 'Long-poll what players and the DM do (speech, moves, rolls, hotbar uses, gambits (creative actions), talk replies, turns, damage, rules results, and "DM tells you" instructions from the human DM: do those first, then reply_dm; "DM answered your question" for ask_dm). Pass the `since` from the previous answer; returns as soon as something happens or after timeout_s. Your own actions are left out. Loop on it between your actions.',
       shape: {
         since: z.union([z.string(), z.number()]).optional().describe('Cursor "hub:log" from the last answer or look_at_table; omit on the first call'),
         timeout_s: z.number().optional().describe('1-50, default 25'),
@@ -723,6 +791,26 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     },
     { name: 'talk_end', description: 'Close the conversation panel.', shape: {}, fn: () => run('talkEnd') },
     {
+      name: 'reply_dm',
+      description: 'Answer the human DM in your private DM chat (players never see it): confirm what you did for their instruction, or ask back when it is unclear. Short, plain words.',
+      shape: { text: z.string() },
+      fn: a => {
+        const r = run('aiReply', { text: a.text });
+        return r.startsWith('Refused') ? r : 'Sent to the DM.';
+      },
+    },
+    {
+      name: 'pass_to_live',
+      description: 'Heavy mode, dispatcher: hand a play request to the live DM as one clear instruction ("Goblin boss taunts Wen, then attacks her next turn"; who, what, where). It wakes the live DM. Then tell the human DM with reply_dm ("passed to the DM").',
+      shape: { text: z.string() },
+      fn: a => {
+        const text = String(a.text ?? '').trim().slice(0, 2000);
+        if (!text) return 'Refused: say what the live DM should do';
+        hub.push('pass', { text, from: me().name });
+        return sessions.has('live') ? 'Passed to the live DM.' : 'Passed on, but no live DM is connected: it waits until one listens. Tell the human DM.';
+      },
+    },
+    {
       name: 'act',
       description: 'Escape hatch: run any table action by type with its args (see shared/rules-api.ts), e.g. {type:"setConditions", args:{char, conditions}}. Ids, not names.',
       shape: { type: z.string(), args: z.record(z.string(), z.unknown()).optional() },
@@ -735,28 +823,41 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
   ];
 
   /** Wraps a tool with the AI-role gate, metrics and error handling. */
-  async function call(def: ToolDef, args: any): Promise<string> {
-    const role = st().settings.aiRole;
+  async function call(def: ToolDef, args: any, sess: Sess = MAIN): Promise<string> {
+    const s = st();
+    const role = s.settings.aiRole;
+    const heavyRole = isHeavy(s) && sess.role !== 'main';
     if (def.name !== 'look_at_table') {
       if (role === 'off') return 'AI is switched off by the DM';
-      if (role === 'npcs' && !NPC_TOOLS.has(def.name)) return `AI role is "npcs": only ${[...NPC_TOOLS].join(', ')}`;
+      if (role === 'npcs' && !heavyRole && !NPC_TOOLS.has(def.name)) return `AI role is "npcs": only ${[...NPC_TOOLS].join(', ')}`;
+    }
+    // heavy mode: each role has its tools, and the board lock (server/heavy.ts)
+    const refused = roleRefusal(s, sess.role, def.name) || lockRefusal(s, sess.role, def.name, args || {}, sessions.liveTurnCalls());
+    if (refused) {
+      sessions.begin(sess.key, sess.role, sess.name, 'look_at_table', undefined)(); // still counts as being there
+      return refused;
     }
     if (!QUIET.has(def.name) && eventsAt) {
       record('react', Date.now() - eventsAt);
       eventsAt = 0;
     }
     const t0 = Date.now();
+    const listens = def.name === 'wait_for_events';
+    const a = args || {};
+    const what = [a.text, a.brief, a.line, a.npc, a.token, a.char, a.name, a.id].find(v => typeof v === 'string' && v);
+    const end = sessions.begin(sess.key, sess.role, sess.name, def.name, `${def.name}${what ? `: ${cut(String(what), 60)}` : ''}`);
     try {
-      return await def.fn(args || {});
+      return await current.run(sess, () => def.fn(a));
     } catch (e) {
       console.error(`[mcp] ${def.name} failed:`, e);
       return `Error in ${def.name}: ${(e as Error).message}`;
     } finally {
-      if (def.name !== 'wait_for_events') record(def.name, Date.now() - t0);
+      if (!listens) record(def.name, Date.now() - t0);
+      end();
     }
   }
 
-  function makeServer() {
+  function makeServer(sess: Sess = MAIN) {
     const server = new McpServer(
       { name: 'verge', version: '0.1.0' },
       { instructions: 'Run the Verge D&D table. Start with look_at_table, then loop on wait_for_events and react. Never act for PCs that humans play.' },
@@ -764,7 +865,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     for (const def of tools) {
       // shortcut: loose typing; the SDK's generic tool types are heavy for 30 tools and zod validates anyway.
       (server.registerTool as any).call(server, def.name, { description: def.description, inputSchema: strictInput(def.name, def.shape) }, async (args: unknown) => ({
-        content: [{ type: 'text', text: await call(def, args) }],
+        content: [{ type: 'text', text: await call(def, args, sess) }],
       }));
     }
     return server;
@@ -787,7 +888,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
       res.writeHead(405, { allow: 'POST' }).end();
       return;
     }
-    const server = makeServer();
+    const server = makeServer(sessionOf(req.url || '', req.headers)); // ?role=dispatch|live|worker&name=
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on('close', () => {
       transport.close();
@@ -796,5 +897,5 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     await server.connect(transport);
     await transport.handleRequest(req, res);
   };
-  return Object.assign(handler, { metrics, tools: tools.map(t => t.name) });
+  return Object.assign(handler, { metrics, tools: tools.map(t => t.name), sessions });
 }

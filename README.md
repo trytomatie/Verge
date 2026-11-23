@@ -41,6 +41,20 @@ Open the link, type your name and the table password, pick your character. If th
 - **Level up:** when the DM grants a level, a gold "Level up ready" button appears (also on the sheet):
   roll the hit die or take the average, pick the subclass when it's due, the new features' picks, the
   Ability Score Improvement at 4, new spells and the prepared list; a summary, then Level up.
+- **Feats:** at an Ability Score Improvement level the switch "Ability scores | Feat" offers every official
+  feat instead (the 42 of the Player's Handbook, Xanathar's racial feats, Tasha's). Hover a feat for its
+  rule, its +1 (half-feats), its prerequisite (unmet ones are greyed out) and how much the engine does for
+  you; then pick its ability and options. Taken feats are listed on the sheet under Feats. Some bring bar
+  entries: Great Weapon Master / Sharpshooter (-5 to hit, +10 damage toggle), Lucky (ready a luck point:
+  advantage on the next roll), Polearm Strike, Shield Shove, Healer's Kit, Inspiring Speech, Great Weapon
+  Master's bonus attack (after a melee crit or kill on your turn); feat spells (Magic Initiate, Fey
+  Touched...) sit on the bar without a slot, at will or once per long rest. Reaction feats ask you with
+  the same "Use it?" prompt as Shield when their moment comes: Sentinel (a foe next to you attacks someone
+  else), Mage Slayer (a foe next to you casts), Defensive Duelist and Second Chance (after a hit: the damage
+  comes back if the attack misses after all); Bountiful Luck rerolls a friend's 1 by itself, a Polearm
+  Master's reach provokes opportunity attacks on the way in. Fighting Initiate, Martial Adept, Metamagic
+  Adept and Eldritch Adept add their style, maneuvers (with a d6 superiority die), Metamagic (with 2
+  sorcery points) or invocation to any class. The DM can switch feats off in the table rules.
 
 - **Move:** click the square to walk to (or drag your token, or WASD / arrow keys). In a fight you move on your
   turn, within your speed, by clicking or dragging (no WASD in a fight); the squares you can still reach are shown, with the cost in feet.
@@ -92,6 +106,18 @@ Open the link, type your name and the table password, pick your character. If th
   the slots around your portrait (head, cloak, armor, hands, feet, amulet, rings, main / off hand, ranged);
   fitting slots light up and your AC and attacks show before → after while you drag. A light weapon in the
   off hand gives a bonus-action attack. Drag it back or right-click to take it off.
+- **Magic items:** every magic item of the Dungeon Master's Guide and Xanathar's common ones. The tooltip
+  shows the rarity in its colour, whether it needs attunement (and who may attune), its charges and what
+  it does. Many items work only while worn or held and attuned: right-click it in the bag, **Attune**
+  (out of a fight, at most 3 items; ✦ marks attuned ones). Their bonuses then count by themselves: AC,
+  saves, ability scores (Gauntlets of Ogre Power make STR 19, and your attacks follow), resistances,
+  darkvision, extra weapon damage (Flame Tongue, Dragon Slayer, Holy Avenger, Vorpal Sword...). Wands,
+  staffs, rings and other items that cast spells show those spells on the bar with their charges (back
+  at dawn, after a long rest; some items crumble on a 1 after their last charge). Potions are drunk from
+  the bar or the bag (healing, giant strength, resistance, speed, invisibility, flying...). A spell scroll
+  ("Spell scroll: Fireball") works if the spell is on your class list; a spell above what you can cast
+  needs a check. Items too strange for the engine (Deck of Many Things, Bag of Holding's space, sentient
+  swords) carry their rules text, and the DM decides.
 - **Shops and loot:** when the DM opens a shop, its trade window pops up: click or drag items onto the
   counter (buy from the left, sell from the right), watch the total and your gold afterwards, then
   **Trade**. Change is automatic (gp / sp / cp). Closed, the shop waits as a "Trade: ..." button under your
@@ -110,6 +136,9 @@ Open the link, type your name and the table password, pick your character. If th
   sound, Test). **Menu:** your own Music / Ambience / Voices volumes and mutes, narrator voice on or off.
 - **Handouts:** a letter, a note or a picture the DM shows you pops up (pictures zoom with the wheel or
   +/-; Esc closes); **Menu > Handouts** opens them again.
+- **Rewards:** loot and quest rewards pop up in a reward window (items, spells, gold, XP, levels; hover an
+  icon for its tooltip); they are already in your bag / sheet. A choice reward ("Choose 1"): click the
+  icons you want, then **Take**; **Later** keeps it waiting behind the **A reward awaits** button.
 - **Journal** (**J**, or the **Journal** button by the menu): tabs Quests (objectives, rewards, the quest's
   story), Notes (your own, **Private** or **Shared with the party**; the DM reads shared ones), People,
   Places and Recap (session summaries). A new or updated quest pops a "Journal updated" banner.
@@ -130,8 +159,12 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Characters:** Party tab: "New character" opens the character builder ("DM: skip the checks" makes anything);
   "Lv +1" (or the token menu's "Grant a level") lets a PC level up, "Level up" opens the screen for a PC
   you run. Settings: "Players may create characters".
-- **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Engine plays" runs a
-  monster's turn) and **Needs attention** (gambits to rule on: allow, optionally with a check
+- **Grant spell…** (token menu or a PC's card): any spell of levels 0-6 as a grid of icons (search, filter
+  by level and class, tooltip on hover); pick "With spell slots" (learned for good: always prepared, kept
+  on level-ups) or "Innate" (1-3 per long rest or at will), then Grant (or double-click the spell). The card
+  lists the granted spells under "Granted spells"; ✕ takes one away.
+- **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Auto turn" runs a
+  monster's turn) and **DM queue** (gambits to rule on: allow, optionally with a check
   and DC, or no).
 - **Centre:** the map (drag any token), the log, dice (one click per die; the Dis | Normal | Adv switch and the Secret switch; or type `2d6+3`), narration
   (Banner shows it over the map, under the players' turn order and plaque; Say speaks as the selected token).
@@ -154,6 +187,11 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   table tools, page 2 ("Sounds") with the sounds. Make it yours: drag slots to swap them, drag one off or
   right-click it to remove it, **All tools** opens a drawer to drag tools (and NPCs) from; dropping on a
   page tab adds it to that page. Remembered in this browser.
+  - The drawer has a **search box** (names, tooltips and keywords in English and German: "fog", "nebel",
+    "table", "initiative", "door"…) and folds the tools into **groups** (Fog of war, Walls, Fight, Light,
+    Drawing, Sound effects, Music, Ambience, Spawn creatures…). Drag a single tool, or drag a group's header
+    onto a slot: a **group slot** (small arrow in its corner) opens its tools as a dropdown on click or its
+    number key; picking one uses it and closes the list.
   - **Fog of war:** Reveal / Hide are brushes (drag on the map, Esc or right-click stops), the brush size
     slot cycles 1x1 / 3x3 / 5x5; Reveal all lifts the fog, Fog all covers the map. Players see fogged
     squares as black and no NPCs under them (their own PCs always); you see the fog see-through. On maps
@@ -192,6 +230,16 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Handouts** (the **Handouts** tab): a title, a text (letter, note, wanted poster) and/or an uploaded
   picture; **Keep for later** or **Show everyone**, or tick players and **Show to** them. Showing again pops
   it up again; **Remove** takes it away. The AI uses `handout`.
+- **Rewards** (the **Rewards** tab): prepare rewards in advance; players never see them until given.
+  **New reward** opens the editor: title, flavour text, gold, levels, text lines; **Add item** / **Add spell**
+  open the Give item / Grant spell pickers and put what you pick in the reward (click or right-click an icon
+  to take it out again). **For**: the whole party, chosen PCs, or decide when giving; **Pick** n makes a choice
+  (each PC picks n in the popup). **Save as draft** or **Give now**. Each prepared reward shows its contents
+  as icons with **Give** (asks who it's for if you left that open), **Edit**, **Duplicate** and **Delete**;
+  a given reward leaves the list. Giving grants it at once (each PC gets every line; choices on Take) and
+  pops it up for their players; the list of given rewards below shows who picked what. XP is shown and
+  logged only (Verge levels by milestone; give **Levels** to level up). The AI uses `reward` and
+  `reward_draft`.
 - **Journal** (top bar): quests (new ones start hidden; **Reveal** shows them, objectives tick on click,
   "Add to the quest's story" appends an update, DM notes stay yours), the notes players shared, People and
   Places (when a library NPC speaks to the party for the first time, People offers **Add**), Recap: **End
@@ -201,8 +249,13 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   keeper, prices x, buys at %, the stock (item, quantity or empty = endless, price or empty = book price)
   and who it's open to (no PC picked = everyone); **Open it** / **Open** (click to close). **Loot:** pick a
   PC or a chest, give or take items and gold, **Split** gold evenly among the party, **Drop a chest next to
-  the party** (then fill it). Settings: **Drinking a potion is a bonus action**. The AI uses `shop`,
-  `give_item`, `give_gold`, `loot_pile`, `equip`, `list_items`, `list_shops`.
+  the party** (then fill it). A shop can **Add N random** magic items of a rarity. Settings: **Drinking a
+  potion is a bonus action**. The AI uses `shop` (also `add_magic`), `give_item`, `give_gold`, `loot_pile`,
+  `equip`, `list_items` (magic, rarity, details), `list_shops`, `grant_item`, `ungrant_item`, `attune`.
+- **Give item...** (token right-click menu and the character card): every item, magic ones included, as a
+  searchable grid with a rarity filter and **Magic only**; pick a quantity, tick **Equip** / **Attune**
+  and **Give** (a name that isn't in the list is given as written). The character's bag below it removes
+  items again (✕).
 - **Scenes (Map Creator):** in the **scenes** tab, **+ New scene** opens the scene editor over the map.
   Drop a map picture on it or click to pick one (PNG, JPG or WEBP, up to 25 MB; stored in
   `saves/<campaign>/maps/`), name it, then line the grid up on the picture: square size (type it, -/+, or
@@ -225,8 +278,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   rolled secretly, or **Average**), speed, the six abilities, saves and skills, damage resistances /
   immunities / vulnerabilities (click a type to cycle; the engine applies them), condition immunities,
   senses, languages, attacks (to hit from an ability + proficiency, or your own number; damage dice and
-  type, extra damage on a hit like "plus 1d6 necrotic" rolled with its own type; reach or range), multiattack
-  (**Engine plays** makes all its attacks), traits, tactics (chips for what **Engine plays** understands: casters
+  type, extra damage on a hit like "plus 1d6 necrotic" rolled with its own type; reach or range; the slot in
+  front picks its bar icon from every pixel icon we have, searchable by name: sword, food, fire...), multiattack
+  (**Auto turn** makes all its attacks), traits, tactics (chips for what **Auto turn** understands: casters
   first, weakest, keep distance, hold, finish the downed, flee, spells first, heal allies, aggressive (always
   closes in), caster (stays back and casts), skirmisher (keeps its distance, picks the weakest), boss (daily
   spells and control all fight)), optional
@@ -234,7 +288,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   level, slots per level or **Fill** them like a level N wizard/cleric/..., spells cast with slots, innate
   groups "at will" / "N/day each", a spell picker searching by name, level and class; the preview shows the
   spell block). Placed casters get their spells and slot gems on your action bar, slots and daily uses come
-  back on a long rest (pick the creatures in the rest), and **Engine plays** casts sensibly: area spells on
+  back on a long rest (pick the creatures in the rest), and **Auto turn** casts sensibly: area spells on
   groups, heals on badly hurt allies, control early on the most dangerous PC who isn't held already, cantrips
   on weak targets and when slots run out, a higher slot only when it pays (Hold Person on a second target);
   it walks into spell range and casts in the same turn, keeps casters out of melee, and closes in with melee
@@ -245,7 +299,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   "Spellcasting." and "Innate Spellcasting." traits too (spells Verge doesn't have yet stay as a note). **Ask the AI:**
   describe the creature; the AI DM builds it (`create_npc`) and it opens in the editor for you to check.
   Saving, editing and deleting are undoable; placed copies keep their own stats.
-- **Lobby** (settings): **Players need my approval to join**. A new name lands in Needs attention and a
+- **Lobby** (settings): **Players need my approval to join**. A new name lands in the DM queue and a
   popup with **Let in / Always allow / Deny**; known players walk in. The player list there has **Kick**
   (two clicks: disconnects, frees their PC, needs approval again). **The AI may let players in** allows
   the MCP tools `approve_player` / `deny_player`. The lobby is per campaign.
@@ -253,7 +307,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   aiming, everyone sees death saves, flanking (optional rule: melee advantage with an ally opposite),
   players roll their own initiative (a Roll initiative button; until then they wait at the end of the
   order), DM rulings instead of the engine, enemy HP for players (percent / bar only / hidden), critical
-  hits (double dice / max dice + a roll), gambits per fight. Defaults are the normal behaviour.
+  hits (double dice / max dice + a roll), feats (optional rule, on by default), gambits per fight.
+  Defaults are the normal behaviour.
 - **Campaigns** tab: open (switch: saves this one, players at the table follow), **Copy**, **Export** (one
   JSON with the maps and pictures), **Delete** (two clicks; never the open one; a built-in campaign only
   loses its save: **Reset**), **New campaign** (empty or a copy of another), **Import a campaign file**.
@@ -271,6 +326,57 @@ start Claude Code here and use `/dm` (see `.claude/skills/dm/SKILL.md`).
 
 PCs nobody has claimed are played by the AI.
 
+**Talk to the AI DM:** the **AI DM** tab next to the Log (bottom of the DM screen) is your private chat with
+it. Type what you want ("spawn three goblins by the door", "make this fight harder", "narrate the bridge
+collapsing", "give Wen a potion") and press Enter (Shift+Enter for a new line); the AI does it and answers
+in the thread. The players never see this chat. It is saved with the campaign (the last 200 lines). A
+number on the tab counts new answers while the Log is open; next to the tabs you see whether the AI is
+listening, at work, not connected or switched off.
+
+**Questions from the AI DM:** when your request is unclear, the AI can ask you back. A window "Question
+from the AI DM" pops up (with a chime) showing the question, why it asks, and 1-3 suggested answers: click
+one or press 1-3, or type your own answer and press Enter. "Later" (or Esc) puts it aside: it stays in the
+DM queue with an "Answer" button to open it again. Several questions come one after another. Questions
+and answers also show in the AI DM chat and are saved with the campaign; players never see them. For the
+AI: MCP `ask_dm {question, options: [{label, description?}], context?, wait?}` returns at once with an id;
+the answer arrives in `wait_for_events` ("DM answered your question q-N ...") and `look_at_table` lists
+open questions. `wait: true` waits up to 60 s for the answer and returns it. At most 10 open questions.
+
+**AI mode:** on the **AI** page pick how the AI splits its work: **Budget** (one AI does everything itself,
+one thing after another; cheapest), **Light** (the default: one AI plays and hands bigger tasks to a helper
+in the background, so the game keeps going) or **Heavy** (several AI sessions with fixed roles, below).
+Under Light the page shows its prompt. In Light mode a big request ("make a goblin chieftain", "a smithy
+for Millbrook") becomes a **job**: the AI answers at once ("On it: goblin chieftain"), a background helper
+(a Claude Code background subagent on the same connection) builds it, and the AI tells you when it is
+ready. If the AI's client can't run background helpers, the AI does the job itself and says so.
+
+**Jobs** show at the bottom of the DM queue: kind, what was asked, Waiting / Working (who) / Ready / Failed,
+how long ago and who asked. **Open** jumps to the result (the NPC's card, the scene, the shop or handouts
+panel, the journal's quests), **Cancel** drops an open job, **Retry** puts a failed, cancelled or stuck one
+back to waiting. **New job** adds one by hand (kind + description), and **Make it a job** under your line in
+the AI DM chat turns that line into one. The creature and map creators' "Ask the AI" requests show in the
+same list. For the AI: MCP `job_create {kind, brief, priority?}`, `job_list {status?}`, `job_take {id?,
+worker}`, `job_done {id, text, refs?}`, `job_fail {id, reason}`; a job turning ready or failed comes in
+`wait_for_events`, and `look_at_table` shows the mode and the open jobs. The last 40 finished jobs are kept.
+
+**Heavy mode** (AI mode "Heavy" on the **AI** page): instead of one AI, several Claude Code windows, each
+with one job:
+- **Dispatcher** (Haiku): reads your AI DM chat and requests. Small things it does at once (sounds,
+  handouts, shops, items, rewards, a token, starting a fight), play it passes to the live DM, big work
+  (an NPC, a map, a shop, a quest) it files as a job, and it answers you right away: "done", "passed to the
+  DM" or "queued: Goblin chieftain". When something is unclear it asks you back.
+- **Live DM** (Sonnet): only plays: narration, NPC talk, monster turns, rulings.
+- **Workers** (Opus, as many as you like): take the jobs from the DM queue and build them.
+
+On the AI page under Heavy each role has three steps: save its file (`verge-dispatch.json` ...), start
+Claude Code in that folder with the command shown (`claude --model haiku --strict-mcp-config --mcp-config
+verge-dispatch.json`), paste its prompt. For a second worker change the worker name first. The page lists
+every connected session (role, worker name, listening / at work / gone, what it does now); next to the
+AI DM tab one dot per role shows the same at a glance. Without a dispatcher the live DM reads your chat
+itself; without a worker jobs wait and the queue says so. During a creature's turn only the live DM moves
+things on the map; the others get "busy, try again". A job whose worker went quiet for 5 minutes goes
+back to waiting.
+
 - A tool call with a misspelled argument (`give_gold gold=60`) is refused with the valid argument names,
   so the AI can correct itself instead of silently losing the value.
 - `create_pc cls=<class>` makes a PC from the class's suggested build (optionally another race,
@@ -278,6 +384,9 @@ PCs nobody has claimed are played by the AI.
 - `grant_level char=<PC> n=` levels a PC up: one a player plays gets the levels to take on their screen
   (`auto=true` levels it now); others level right away with sensible picks (subclass, feature picks, the
   ASI on the main ability, new spells, average HP), or the subclass/choices/asi/spells you give.
+  `feat=` (id or name, e.g. "Great Weapon Master") takes a feat at the first ASI level on the way, with
+  `feat_ability` (the half-feat's +1) and `feat_picks` (e.g. `{"element":["fire"]}`); `create_pc` takes the
+  same with a `level` of 4 or more. Prerequisites are checked.
 - `encounter` gives the party's 5e XP budget (easy / medium / hard / deadly) and rates a planned group
   (`creatures=["Goblin x3", "CR 1/2 x2"]`) or the enemies on the map, with warnings (a creature above
   the party's level, far past deadly, a party of one or two). Creatures need a CR (creature editor) to count.

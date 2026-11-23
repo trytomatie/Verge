@@ -9,8 +9,9 @@ import { hotbarOf } from '../../shared/hotbar.ts';
 import { english } from '../../shared/i18n/index.ts';
 import { speedOf } from '../../shared/spells.ts';
 import type { Character } from '../../shared/types.ts';
-import { createTable } from '../../server/table.ts';
+import { createTable, type Ctx } from '../../server/table.ts';
 import * as barb from '../../server/rules/classes/barbarian.ts';
+import { addCond, applyHit } from '../../server/rules/core.ts';
 import type { RollInfo } from '../../server/rules/classes.ts';
 import { makeState } from '../fixture.ts';
 import { DM, P1, fight } from './helper.ts';
@@ -118,19 +119,24 @@ test('barbarian: Relentless Rage keeps a raging barbarian at 1 HP on a CON save,
   assert.equal(g.hero().resources?._relentless, undefined);
 });
 
-test('berserker: Mindless Rage sheds charmed and frightened while raging', () => {
+test("berserker: Mindless Rage sheds charmed and frightened when the rage starts, and they can't land while raging", () => {
   const f = fight('barbarian', 6, { subclass: 'berserker' });
-  f.hero().conditions.push('frightened', 'charmed');
+  const ctx = { state: f.table.state, actor: DM, rng: () => 10, emit() {}, log: (_k: string, text: string) => void f.table.state.log.push({ text } as never) } as unknown as Ctx;
+  assert.equal(addCond(f.hero(), 'frightened', ctx), true); // not raging yet
+  f.hero().conditions.push('charmed');
   f.use('feat:rage');
   assert.ok(!f.hero().conditions.includes('frightened') && !f.hero().conditions.includes('charmed'));
-  f.hero().conditions.push('frightened'); // frightened mid-rage: gone by its next attack, which isn't hindered
-  f.q.push(10, 4);
-  f.use('w:0', [f.foe.token]);
+  // mid-rage: a frightening hit doesn't stick (core addCond asks the class `immune` hook)
+  applyHit(ctx, { char: 'hero', damage: 0, cond: 'frightened' });
   assert.ok(!f.hero().conditions.includes('frightened'));
+  assert.match(logText(f), /condImmune.*frightened/);
+  assert.equal(addCond(f.hero(), 'charmed'), false);
+  assert.equal(addCond(f.hero(), 'prone'), true); // other conditions still land
   const g = fight('barbarian', 6, { subclass: 'totem-warrior', choices: { 'totem-spirit': 'wolf' } });
   g.hero().conditions.push('frightened');
   g.use('feat:rage');
   assert.ok(g.hero().conditions.includes('frightened')); // not a berserker
+  assert.equal(addCond(g.hero(), 'charmed'), true);
 });
 
 test('berserker: Intimidating Presence frightens on a failed WIS save, can be kept up, saves give immunity', () => {

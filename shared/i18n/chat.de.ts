@@ -1,0 +1,25 @@
+// Der Chat der SL mit der KI-SL (client/src/dm/AiChat.tsx); in de.ts eingefügt.
+export const chatDe: Record<string, string> = {
+  'chat.tab': 'KI-SL',
+  'chat.ph': 'Sag der KI-SL ...',
+  'chat.label': 'Nachricht an die KI-SL',
+  'chat.send': 'Senden',
+  'chat.empty': 'Sag der KI-SL, was sie tun soll: „drei Goblins an die Tür", „mach den Kampf härter", „die Brücke stürzt ein". Die Spieler sehen das nie.',
+  'chat.you': 'Du',
+  'chat.ai': 'KI-SL',
+  'chat.waiting': 'Die KI-SL hat noch nicht geantwortet.',
+  'chat.link.listening': 'KI hört zu',
+  'chat.link.busy': 'KI arbeitet',
+  'chat.link.none': 'Keine KI verbunden',
+  'chat.link.off': 'KI ausgeschaltet',
+  'chat.question': 'Frage',
+  'chat.answer': 'Deine Antwort',
+  // Fragen der KI-SL an die SL (client/src/dm/AskDm.tsx)
+  'ask.title': 'Frage der KI-SL',
+  'ask.of': '{n} von {count}',
+  'ask.own': 'Eigene Antwort',
+  'ask.send': 'Senden',
+  'ask.later': 'Später',
+  'ask.answer': 'Antworten',
+  'ask.keys': 'Tasten 1-{count} wählen einen Vorschlag',
+};

@@ -6,6 +6,7 @@ import { msg } from '../shared/i18n/index.ts';
 import type { GameState, Id, Journal, JournalEntry, PartyNote, Quest } from '../shared/types.ts';
 import type { Who } from './auth.ts';
 import { isDmSide, newId, refuse, type Ctx, type Handler } from './table.ts';
+import { requestFinished } from './jobs.ts';
 
 const MAX = { quests: 200, entries: 300, notes: 100, objectives: 20, updates: 60 };
 const str = (v: unknown, n: number) => (v === undefined || v === null ? undefined : String(v).trim().slice(0, n));
@@ -205,6 +206,7 @@ export const journalHandlers: Record<string, Handler> = {
       if (!r || r.status !== 'open') return `No open request "${a.request}"`;
       r.status = 'done';
       r.result = e.id;
+      requestFinished(ctx, r);
     }
     return { data: { id: e.id } };
   },
