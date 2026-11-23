@@ -765,6 +765,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_divine_smite": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_extra_attack": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_aura_of_protection": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_improved_divine_smite": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_sacred_weapon": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_turn_the_unholy": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_aura_of_devotion": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_nature_s_wrath": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_turn_the_faithless": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_aura_of_warding": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_abjure_enemy": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_vow_of_enmity": {
+   "w": 40,
+   "h": 40
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
