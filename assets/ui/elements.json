@@ -1313,6 +1313,54 @@
    "w": 39,
    "h": 40
   },
+  "icon_feat_shadow_touched": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_skill_expert": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_slasher": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_feat_telekinetic": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_telepathic": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_fog_cloud": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_moonbeam": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_pass_without_trace": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_magic_mouth": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_spider_climb": {
+   "w": 32,
+   "h": 40
+  },
+  "icon_phantom_steed": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_sending": {
+   "w": 39,
+   "h": 40
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
@@ -1905,10 +1953,6 @@
    "w": 40,
    "h": 40
   },
-  "icon_magic_mouth": {
-   "w": 40,
-   "h": 40
-  },
   "icon_magic_weapon": {
    "w": 39,
    "h": 39
@@ -1921,17 +1965,9 @@
    "w": 40,
    "h": 40
   },
-  "icon_moonbeam": {
-   "w": 40,
-   "h": 40
-  },
   "icon_nystul_s_magic_aura": {
    "w": 40,
    "h": 38
-  },
-  "icon_pass_without_trace": {
-   "w": 40,
-   "h": 40
   },
   "icon_prayer_of_healing": {
    "w": 40,
@@ -1964,10 +2000,6 @@
   "icon_silence": {
    "w": 40,
    "h": 39
-  },
-  "icon_spider_climb": {
-   "w": 40,
-   "h": 40
   },
   "icon_spike_growth": {
    "w": 40,
@@ -2117,10 +2149,6 @@
    "w": 40,
    "h": 39
   },
-  "icon_phantom_steed": {
-   "w": 40,
-   "h": 40
-  },
   "icon_plant_growth": {
    "w": 40,
    "h": 40
@@ -2136,10 +2164,6 @@
   "icon_revivify": {
    "w": 40,
    "h": 39
-  },
-  "icon_sending": {
-   "w": 40,
-   "h": 36
   },
   "icon_sleet_storm": {
    "w": 40,
@@ -2796,10 +2820,6 @@
   "icon_find_familiar": {
    "w": 38,
    "h": 39
-  },
-  "icon_fog_cloud": {
-   "w": 40,
-   "h": 40
   },
   "icon_goodberry": {
    "w": 38,
