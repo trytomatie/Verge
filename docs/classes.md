@@ -44,6 +44,10 @@ tables (`common.slotsFor`), the spell engine spends them; Pact Magic slots come 
 - `subclassLevel`, `subclasses: { id, name, features, spells?, expanded?, spellcasting? }`.
 - derived stats shared by the sheet, bar and engine: `ac(c, ac)`, `speed(c, ft)`, `dcAbility`
   (monk: Ki DC), `unarmedDie(level)` (Martial Arts). `acOf` / `speedOf` in `shared/spells.ts` apply them.
+- `innate(sh)`: spells the class casts without a slot, `{ per, spells }[]` (`per` uses a long rest, 0 = at will, cast
+  at the spell's level): `innateOf` / `innateSpells` (shared/spells.ts) ask it, so the bar, `castSpell` and the AI
+  treat them like a creature's innate spells, even when the spell is also in `Sheet.spells` (warlock: Mystic Arcanum,
+  at-will invocations). A `sp` pick above the class's slot levels isn't a known-spell pick (`spellPickKind`).
 - `en` / `de`: every text of the class. Keys: `cls.<id>`, `sub.<subId>`, `hb.<featureId>` (name),
   `hb.<featureId>.text` (bar tooltip), option labels, and the class's own log lines / refusals /
   `why.<reason>` / `extra.<label>`. They are spread into `shared/i18n/en.ts` / `de.ts`; never add class
@@ -81,7 +85,6 @@ A class module exports any of these as `function` declarations (not `const`: imp
 | `entry(ctx, c, e, a)` | a bar entry is about to be used | change its cost / range for this use (Quickened, Distant) |
 | `cast(x)` | a spell was cast (`x.slot`, `x.killed`) | Arcane Ward, Grim Harvest |
 | `spare(x)` | saves against the caster's own spell | `x.spare(id, unharmed)`: Sculpt Spells |
-| `keepFocus(ctx, c, key)` | damage would ask for a concentration save on spell `key` | return true to keep concentrating without the save: Focused Conjuration |
 
 **Reactions** use the same mechanism as the spells (Shield, Hellish Rebuke): `Character.ask`, shown to
 the player as a "Use it?" prompt and answered with the `react` action. From any hook (e.g. `damaged`,
@@ -338,6 +341,24 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   weapon of a picked form), Tome (pick 3 cantrips; the picks still have to reach `Sheet.spells`)
 - Archfey: [tested] Fey Presence (10-ft cube, `item` "charm" else frightened). Fiend: [tested] Dark One's Blessing (kills on
   your own turn). Great Old One: [tested] Awakened Mind (free, opens Talk). Expanded spells: data done
+- Levels 4-12 (`tests/classes/warlock-12.test.ts`, incl. 1 -> 12 level-ups per patron): [tested] pact slots to 3 x 5th
+  level (`slotsFor`) - [tested] one more invocation at 5 / 7 / 9 / 12 (`eldritch-invocations-<L>`, options by level via
+  `invocationsAt`, earlier picks not offered again: `pickedBefore`) - [tested] slot invocations once per long rest with a
+  pact slot (`SLOT_INVOCATIONS`: Mire the Mind / Slow, Sign of Ill Omen / Bestow Curse, Bewitching Whispers / Compulsion,
+  Dreadful Word / Confusion, Sculptor of Flesh / Polymorph, Minions of Chaos / Conjure Elemental) - [tested] at-will spell
+  invocations as `innate` (Ascendant Step, Otherworldly Leap, Whispers of the Grave; self-only not enforced) - [tested]
+  One with Shadows (invisible; light not checked; ends on attack, spell, or moving/acting on a later turn) - [tested]
+  Thirsting Blade (`attacks` = 2, any weapon) - [tested] Lifedrinker (+CHA, in the weapon's damage type) - Voice of the
+  Chain Master narrated - [tested] Mystic Arcanum 6th (pick `sp`, once per long rest, no slot, via `innate`)
+- Archfey: [tested] Misty Escape (after damage: an online player is asked, NPCs/AI below half HP vanish by themselves;
+  teleport to the chosen or farthest free square within 60 ft, invisible until the next turn starts), [tested] Beguiling
+  Defenses (`spare`: charm spells fail on the warlock; the reaction, taken by itself, charms the caster for a minute on a
+  failed WIS save; non-spell charms not covered). Fiend: [tested] Dark One's Own Luck (primed from the bar: +1d10 on the
+  next check or save, not after seeing the roll), [tested] Fiendish Resilience (bar pick outside a fight, kept in
+  `Sheet.choices`; halved before stat-block resistances; magic/silver weapons not told apart). Great Old One: [tested]
+  Entropic Ward (by itself like Warding Flare; a miss marks `mark:entropic-ward:<token>` for advantage until the end of
+  the warlock's next turn), [tested] Thought Shield (psychic halved and dealt back to the creature whose turn it is;
+  mind-reading immunity narrated). Expanded spells of levels 3-5 for every patron
 
 ### Wizard
 - [tested] Cantrips + Spellbook picks (6 at 1, 2 a level; `spellbookOf(sheet)` for the UI) - [tested] prepared
@@ -348,24 +369,3 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   reaction). Enchantment: [tested] Hypnotic Gaze. Evocation: [tested] Sculpt Spells (allies picked by
   themselves). Illusion: [tested] Improved Minor Illusion. Necromancy: [tested] Grim Harvest. Transmutation:
   [tested] Minor Alchemy (narrated)
-- Levels 4-12 (`tests/classes/wizard-12.test.ts`, incl. 1 -> 12 level-ups per school): [tested] two book spells a
-  level up to 6th-level spells (`spellbook-<L>`), slots / cantrips from the tables. Abjuration: [tested] Projected
-  Ward (6; ally within 30 ft, the ward soaks; online: asked after the hit, a yes heals it back), [tested] Improved
-  Abjuration (10; the Dispel Magic check now runs the class `roll` hooks; Counterspell itself is narrated).
-  Conjuration: [tested] Benign Transposition (6; `at` square, teleport or swap with a Medium ally; back after a
-  conjuration spell), [tested] Focused Conjuration (10; `keepFocus` hook). Divination: [tested] Expert Divination
-  (6; a ritual spends no slot, gives nothing), [tested] The Third Eye (10; pick: darkvision via a sheet line, see
-  invisibility within 10 ft cancels the hidden-target / unseen advantage; ethereal / languages narrated; until a
-  rest). Enchantment: [tested] Instinctive Charm (6; on a hit within 30 ft: WIS save, a failure makes it miss and
-  the attacker rolls again at the closest other creature; immune after a success), [tested] Split Enchantment (10;
-  single-target enchantment save/buff spells take two picks). Evocation: [tested] Potent Cantrip (6), [tested]
-  Empowered Evocation (10; `mod` on single-roll damage spells, not per dart/ray). Illusion: [tested] Malleable
-  Illusions (6; logged for the DM), [tested] Illusory Self (10; a hit misses, short rest). Necromancy: [tested]
-  Undead Thralls (6; Animate Dead always prepared, the bonuses logged for the DM), [tested] Inured to Undeath (10;
-  necrotic halved, the max-HP part is text). Transmutation: [tested] Transmuter's Stone (6; out of a fight, self or
-  an ally next to you; speed / darkvision change the holder's sheet, CON saves and resistances via hooks; changing
-  the benefit with a transmutation spell is text), [tested] Shapechanger (10; the druid's `BEASTS` up to CR 1 via
-  `shapeInto` / `revert`, End Shapechange entry; Polymorph always prepared).
-  Limits: Projected Ward / Illusory Self / Instinctive Charm are decided after the hit (like Parry); a ranged
-  attack's diversion reaches 60 ft; the Shapechanger form has no concentration link; Arcane Recovery stays capped
-  at 5th level (PHB)

@@ -57,10 +57,9 @@ other PCs and runs the table).
   6th-level feature, domain spells to 9); Divine Intervention rolls, the DM grants the miracle.
   Ranger is done to level 12 (Extra Attack, second Favored Enemy, Land's Stride saves, Hide in Plain Sight, Defensive
   Tactics, Volley / Whirlwind Attack, Exceptional Training, Bestial Fury); extra terrains and terrain movement are narrated.
-  Wizard is done to level 12 (book to 6th-level spells, every school's 6 and 10: Projected Ward, Improved Abjuration,
-  Benign Transposition, Focused Conjuration via hook `keepFocus`, Expert Divination, Third Eye, Instinctive Charm,
-  Split Enchantment, Potent Cantrip, Empowered Evocation, Illusory Self, Inured to Undeath, Transmuter's Stone,
-  Shapechanger on the druid's beast forms); Malleable Illusions and Undead Thralls' bonuses only tell the DM.
+  Warlock is done to level 12 (six invocations incl. every level-gated one, Mystic Arcanum and at-will invocations as
+  class innate spells via `ClassDef.innate`, Misty Escape, Beguiling Defenses, Dark One's Own Luck, Fiendish Resilience,
+  Entropic Ward, Thought Shield); Voice of the Chain Master narrated, One with Shadows doesn't check the light.
 - **Character creation and level-up** (`shared/create.ts` rules + checks shared by client and server;
   `server/rules/create.ts` actions `rollAbilities`, `createCharacter {input, override?}`, `grantLevel {char, n?}`,
   `levelUp {char, input, override?}`; screens `client/src/create/`; tooltips for every pick in `create/tips.tsx` on the shared `client/src/pixeltip.tsx` (`PixelTip`/`TipBox`/`usePixelTip`: the bar's `.tip` look, portal into body, kept on screen, `on(render, past)` keeps it clear of an element: the race/class/background lists' tips go past `.cc-detail` over the live sheet; also used by `ItemTip`); data `shared/races.ts`, `shared/backgrounds.ts`,
