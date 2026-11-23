@@ -33,7 +33,7 @@ test('warlock data: every feature has name and text in both languages, costs, us
     assert.ok(d[`hb.${f.id}.text`], `text of ${f.id}`);
   }
   const byId = Object.fromEntries(all.map(f => [f.id, f]));
-  assert.deepEqual(INVOCATIONS.map(i => byId[`inv-${i}`]?.level), INVOCATIONS.map(i => (i === 'book-of-ancient-secrets' ? 3 : 2)));
+  assert.deepEqual(INVOCATIONS.map(i => byId[`inv-${i}`]?.level), INVOCATIONS.map(i => (i === 'book-of-ancient-secrets' || i === 'voice-of-the-chain-master' ? 3 : 2)));
   assert.deepEqual(byId['eldritch-invocations'].choices, { count: 2, options: INVOCATIONS, key: 'inv' });
   assert.deepEqual(byId['pact-boon'].choices?.options, ['chain', 'blade', 'tome']);
   assert.equal(byId['pact-tome'].choices?.count, 3);
@@ -241,7 +241,7 @@ test('warlock (Great Old One): Awakened Mind opens a telepathic talk within 30 f
   const r = f.use('feat:awakened-mind', [f.foe.token]);
   assert.ok(r.ok, String(r.error));
   assert.deepEqual(r.data, { talkTo: f.foe.token, name: 'Kobold' });
-  assert.deepEqual(warlock.subclasses.find(s => s.id === 'great-old-one')!.expanded, ['dissonant whispers', "tasha's hideous laughter", 'detect thoughts', 'phantasmal force']);
+  assert.deepEqual(warlock.subclasses.find(s => s.id === 'great-old-one')!.expanded, ['dissonant whispers', "tasha's hideous laughter", 'detect thoughts', 'phantasmal force', 'clairvoyance', 'sending', 'dominate beast', "evard's black tentacles", 'dominate person', 'telekinesis']);
 });
 
 test('warlock: Pact of the Blade calls a proficient pact weapon of the chosen form', () => {

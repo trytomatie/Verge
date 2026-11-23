@@ -1,6 +1,6 @@
 // Warlock (PHB p. 105). Behaviour: server/rules/classes/warlock.ts. Checklist: docs/classes.md.
 import { msg } from '../i18n/msg.ts';
-import type { Character } from '../types.ts';
+import type { Character, Sheet } from '../types.ts';
 import { at, feat } from './common.ts';
 import type { ClassDef, ClassFeature } from './types.ts';
 
@@ -9,17 +9,40 @@ export const picks = (c: Character, featureId: string): string[] => {
   const v = c.sheet.choices?.[featureId];
   return v === undefined ? [] : Array.isArray(v) ? v : [v];
 };
-export const hasInvocation = (c: Character, inv: string) => picks(c, 'eldritch-invocations').includes(inv);
+/** The invocation picks: two at level 2, one more at 5, 7, 9 and 12 (PHB table: 2, 3, 4, 5, 6). Each later
+ *  pick is its own feature (`eldritch-invocations-<level>`), so the level-up screen offers it once. */
+export const INVOCATION_PICKS = ['eldritch-invocations', 'eldritch-invocations-5', 'eldritch-invocations-7', 'eldritch-invocations-9', 'eldritch-invocations-12'];
+export const hasInvocation = (c: Character, inv: string) => INVOCATION_PICKS.some(id => picks(c, id).includes(inv));
 export const pactOf = (c: Character) => picks(c, 'pact-boon')[0] || '';
 
 /** Every invocation without a prerequisite above level 3 (PHB p. 110). Label key `inv.<id>`, feature `inv-<id>`.
  *  Agonizing Blast, Repelling Blast and Eldritch Spear need the Eldritch Blast cantrip, Book of Ancient Secrets
- *  the Pact of the Tome (the texts say so). */
+ *  the Pact of the Tome, Voice of the Chain Master the Pact of the Chain (the texts say so). */
 export const INVOCATIONS = [
   'agonizing-blast', 'armor-of-shadows', 'beast-speech', 'beguiling-influence', 'book-of-ancient-secrets', 'devils-sight', 'eldritch-sight',
   'eldritch-spear', 'eyes-of-the-rune-keeper', 'fiendish-vigor', 'gaze-of-two-minds', 'mask-of-many-faces', 'misty-visions', 'repelling-blast',
-  'thief-of-five-fates',
+  'thief-of-five-fates', 'voice-of-the-chain-master',
 ];
+/** Invocations with a warlock level prerequisite (PHB), up to level 12 -> that level. */
+export const HIGH_INVOCATIONS: Record<string, number> = {
+  'mire-the-mind': 5, 'one-with-shadows': 5, 'sign-of-ill-omen': 5, 'thirsting-blade': 5,
+  'bewitching-whispers': 7, 'dreadful-word': 7, 'sculptor-of-flesh': 7,
+  'ascendant-step': 9, 'minions-of-chaos': 9, 'otherworldly-leap': 9, 'whispers-of-the-grave': 9,
+  lifedrinker: 12,
+};
+/** The invocations a warlock of `level` may pick. */
+export const invocationsAt = (level: number) => [...INVOCATIONS, ...Object.keys(HIGH_INVOCATIONS).filter(k => HIGH_INVOCATIONS[k] <= level)];
+/** Invocations that cast a spell once per long rest with a pact slot -> the spell (Thief of Five Fates and on). */
+export const SLOT_INVOCATIONS: Record<string, string> = {
+  'thief-of-five-fates': 'bane', 'mire-the-mind': 'slow', 'sign-of-ill-omen': 'bestow curse', 'bewitching-whispers': 'compulsion',
+  'dreadful-word': 'confusion', 'sculptor-of-flesh': 'polymorph', 'minions-of-chaos': 'conjure elemental',
+};
+/** Invocations that cast a spell at will without a slot (innate spells on the bar). */
+export const AT_WILL_INVOCATIONS: Record<string, string> = { 'ascendant-step': 'levitate', 'otherworldly-leap': 'jump', 'whispers-of-the-grave': 'speak with dead' };
+/** Mystic Arcanum (level 11): the warlock's 6th-level spells (PHB). */
+export const ARCANUM_6 = ['arcane gate', 'circle of death', 'conjure fey', 'create undead', 'eyebite', 'flesh to stone', 'mass suggestion', 'true seeing'];
+/** Fiendish Resilience: the damage types to pick from (label `dmg.<x>`). */
+export const DAMAGE_TYPES = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder'];
 
 /** Pact of the Blade: the forms of the pact weapon (melee weapons) -> damage dice and type. Label `pactweapon.<x>`. */
 export const PACT_WEAPONS: Record<string, [string, string]> = {
@@ -40,7 +63,13 @@ export const ANY_CANTRIPS = [
 export const FIRST_RITUALS = ['alarm', 'comprehend languages', 'detect magic', 'detect poison and disease', 'find familiar', 'identify', 'illusory script', 'purify food and drink', 'speak with animals', "tenser's floating disk", 'unseen servant'];
 
 const txt = (id: string) => () => msg(`hb.${id}.text`); // not named t: the i18n test would read its calls as translation keys
-const inv = (id: string, name: string, o: Partial<ClassFeature> = {}): ClassFeature => feat(`inv-${id}`, name, 2, { when: c => hasInvocation(c, id), text: txt(`inv-${id}`), ...o });
+const inv = (id: string, name: string, o: Partial<ClassFeature> = {}): ClassFeature => feat(`inv-${id}`, name, HIGH_INVOCATIONS[id] || 2, { when: c => hasInvocation(c, id), text: txt(`inv-${id}`), ...o });
+/** A once-per-long-rest spell invocation (cast with a pact slot): its bar entry aims like the spell. */
+const slotInv = (id: string, name: string, target: ClassFeature['target'], rangeFt?: number, o: Partial<ClassFeature> = {}) =>
+  inv(id, name, { cost: 'action', target, ...(rangeFt ? { rangeFt } : {}), max: () => 1, rest: 'long', ...o });
+const morePicks = (level: number): ClassFeature =>
+  feat(`eldritch-invocations-${level}`, `Eldritch Invocations (level ${level})`, level, { choices: { count: 1, options: invocationsAt(level), key: 'inv' }, text: txt(`eldritch-invocations-${level}`) });
+const sheetLevel = (sh: Sheet) => sh.level || 1;
 const pact = (id: string, name: string, o: Partial<ClassFeature> = {}): ClassFeature => feat(`pact-${id}`, name, 3, { when: c => pactOf(c) === id, text: txt(`pact-${id}`), ...o });
 
 export const warlock: ClassDef = {
@@ -63,6 +92,13 @@ export const warlock: ClassDef = {
   },
   // Eldritch Spear: Eldritch Blast reaches 300 ft
   spellRange: (c, key, ft) => (key === 'eldritch blast' && hasInvocation(c, 'eldritch-spear') ? 300 : ft),
+  // at-will invocation spells (no slot) and the Mystic Arcanum (once per long rest, at its own level)
+  innate: sh => {
+    const c = { sheet: sh } as Character, L = sheetLevel(sh);
+    const atWill = Object.keys(AT_WILL_INVOCATIONS).filter(i => L >= HIGH_INVOCATIONS[i] && hasInvocation(c, i)).map(i => AT_WILL_INVOCATIONS[i]);
+    const arcanum = L >= 11 ? picks(c, 'mystic-arcanum-6') : [];
+    return [...(atWill.length ? [{ per: 0, spells: atWill }] : []), ...(arcanum.length ? [{ per: 1, spells: arcanum }] : [])];
+  },
   subclassLevel: 1,
   features: [
     feat('pact-magic', 'Pact Magic', 1, { text: txt('pact-magic') }),
@@ -82,24 +118,58 @@ export const warlock: ClassDef = {
     inv('mask-of-many-faces', 'Mask of Many Faces', { cost: 'action', target: 'self' }),
     inv('misty-visions', 'Misty Visions', { cost: 'action', target: 'self' }),
     inv('repelling-blast', 'Repelling Blast'),
-    inv('thief-of-five-fates', 'Thief of Five Fates', { cost: 'action', target: 'token', rangeFt: 30, max: () => 1, rest: 'long' }),
+    slotInv('thief-of-five-fates', 'Thief of Five Fates', 'token', 30),
+    inv('voice-of-the-chain-master', 'Voice of the Chain Master', { level: 3, when: c => hasInvocation(c, 'voice-of-the-chain-master') && pactOf(c) === 'chain', cost: 'action', target: 'self' }),
     feat('pact-boon', 'Pact Boon', 3, { choices: { count: 1, options: ['chain', 'blade', 'tome'], key: 'pact' }, text: txt('pact-boon') }),
     pact('chain', 'Pact of the Chain', { cost: 'action', target: 'self', choices: { count: 1, options: FAMILIARS, key: 'familiar' } }),
     pact('blade', 'Pact of the Blade', { cost: 'action', target: 'self', choices: { count: 1, options: Object.keys(PACT_WEAPONS), key: 'pactweapon' } }),
     pact('tome', 'Pact of the Tome', { choices: { count: 3, options: ANY_CANTRIPS, key: 'sp' } }),
+    // levels 4-12: more invocations, the ones with a level prerequisite, Mystic Arcanum
+    morePicks(5), morePicks(7), morePicks(9), morePicks(12),
+    slotInv('mire-the-mind', 'Mire the Mind', 'area'),
+    inv('one-with-shadows', 'One with Shadows', { cost: 'action', target: 'self' }),
+    slotInv('sign-of-ill-omen', 'Sign of Ill Omen', 'token'),
+    inv('thirsting-blade', 'Thirsting Blade', { when: c => hasInvocation(c, 'thirsting-blade') && pactOf(c) === 'blade' }),
+    slotInv('bewitching-whispers', 'Bewitching Whispers', 'self'),
+    slotInv('dreadful-word', 'Dreadful Word', 'area'),
+    slotInv('sculptor-of-flesh', 'Sculptor of Flesh', 'token', 60),
+    inv('ascendant-step', 'Ascendant Step'),
+    slotInv('minions-of-chaos', 'Minions of Chaos', 'self'),
+    inv('otherworldly-leap', 'Otherworldly Leap'),
+    inv('whispers-of-the-grave', 'Whispers of the Grave'),
+    inv('lifedrinker', 'Lifedrinker', { when: c => hasInvocation(c, 'lifedrinker') && pactOf(c) === 'blade' }),
+    feat('mystic-arcanum-6', 'Mystic Arcanum (6th level)', 11, { choices: { count: 1, options: ARCANUM_6, key: 'sp' }, text: txt('mystic-arcanum-6') }),
   ],
   subclasses: [
     {
-      id: 'archfey', name: 'The Archfey', expanded: ['faerie fire', 'sleep', 'calm emotions', 'phantasmal force'],
-      features: [feat('fey-presence', 'Fey Presence', 1, { cost: 'action', target: 'area', max: () => 1, rest: 'short', text: txt('fey-presence') })],
+      id: 'archfey', name: 'The Archfey',
+      expanded: ['faerie fire', 'sleep', 'calm emotions', 'phantasmal force', 'blink', 'plant growth', 'dominate beast', 'greater invisibility', 'dominate person', 'seeming'],
+      features: [
+        feat('fey-presence', 'Fey Presence', 1, { cost: 'action', target: 'area', max: () => 1, rest: 'short', text: txt('fey-presence') }),
+        feat('misty-escape', 'Misty Escape', 6, { cost: 'reaction', target: 'self', max: () => 1, rest: 'short', text: txt('misty-escape') }),
+        feat('beguiling-defenses', 'Beguiling Defenses', 10, { text: txt('beguiling-defenses') }),
+      ],
     },
     {
-      id: 'fiend', name: 'The Fiend', expanded: ['burning hands', 'command', 'blindness/deafness', 'scorching ray'],
-      features: [feat('dark-ones-blessing', "Dark One's Blessing", 1, { text: txt('dark-ones-blessing') })],
+      id: 'fiend', name: 'The Fiend',
+      expanded: ['burning hands', 'command', 'blindness/deafness', 'scorching ray', 'fireball', 'stinking cloud', 'fire shield', 'wall of fire', 'flame strike', 'hallow'],
+      features: [
+        feat('dark-ones-blessing', "Dark One's Blessing", 1, { text: txt('dark-ones-blessing') }),
+        feat('dark-ones-own-luck', "Dark One's Own Luck", 6, { cost: 'free', target: 'self', max: () => 1, rest: 'short', text: txt('dark-ones-own-luck') }),
+        feat('fiendish-resilience', 'Fiendish Resilience', 10, {
+          cost: 'free', target: 'self', text: txt('fiendish-resilience'),
+          picks: () => DAMAGE_TYPES.map(id => ({ id, name: id, nameMsg: msg(`dmg.${id}`) })),
+        }),
+      ],
     },
     {
-      id: 'great-old-one', name: 'The Great Old One', expanded: ['dissonant whispers', "tasha's hideous laughter", 'detect thoughts', 'phantasmal force'],
-      features: [feat('awakened-mind', 'Awakened Mind', 1, { cost: 'free', target: 'token', rangeFt: 30, text: txt('awakened-mind') })],
+      id: 'great-old-one', name: 'The Great Old One',
+      expanded: ['dissonant whispers', "tasha's hideous laughter", 'detect thoughts', 'phantasmal force', 'clairvoyance', 'sending', 'dominate beast', "evard's black tentacles", 'dominate person', 'telekinesis'],
+      features: [
+        feat('awakened-mind', 'Awakened Mind', 1, { cost: 'free', target: 'token', rangeFt: 30, text: txt('awakened-mind') }),
+        feat('entropic-ward', 'Entropic Ward', 6, { cost: 'reaction', passive: true, max: () => 1, rest: 'short', text: txt('entropic-ward') }),
+        feat('thought-shield', 'Thought Shield', 10, { text: txt('thought-shield') }),
+      ],
     },
   ],
   en: {
@@ -155,6 +225,67 @@ export const warlock: ClassDef = {
     'hb.dark-ones-blessing.text': 'When you drop a hostile creature to 0 HP, gain CHA modifier + warlock level temporary HP',
     'hb.awakened-mind': 'Awakened Mind',
     'hb.awakened-mind.text': 'Speak telepathically to a creature within 30 ft that knows a language',
+    'hb.eldritch-invocations-5': 'Eldritch Invocation (5th level)',
+    'hb.eldritch-invocations-5.text': 'A third invocation; from now on Mire the Mind, One with Shadows, Sign of Ill Omen and Thirsting Blade are open to you',
+    'hb.eldritch-invocations-7': 'Eldritch Invocation (7th level)',
+    'hb.eldritch-invocations-7.text': 'A fourth invocation; Bewitching Whispers, Dreadful Word and Sculptor of Flesh are now open to you',
+    'hb.eldritch-invocations-9': 'Eldritch Invocation (9th level)',
+    'hb.eldritch-invocations-9.text': 'A fifth invocation; Ascendant Step, Minions of Chaos, Otherworldly Leap and Whispers of the Grave are now open to you',
+    'hb.eldritch-invocations-12': 'Eldritch Invocation (12th level)',
+    'hb.eldritch-invocations-12.text': 'A sixth invocation; Lifedrinker is now open to you',
+    'hb.inv-voice-of-the-chain-master': 'Voice of the Chain Master',
+    'hb.inv-voice-of-the-chain-master.text': 'Talk through your familiar and see and hear what it does, at any distance on the same plane (needs Pact of the Chain)',
+    'hb.inv-mire-the-mind': 'Mire the Mind',
+    'hb.inv-mire-the-mind.text': 'Cast Slow with a pact slot, once per long rest (a 40-ft cube within 120 ft, WIS save)',
+    'hb.inv-one-with-shadows': 'One with Shadows',
+    'hb.inv-one-with-shadows.text': 'In dim light or darkness: become invisible until you move, attack or cast a spell (the DM judges the light)',
+    'hb.inv-sign-of-ill-omen': 'Sign of Ill Omen',
+    'hb.inv-sign-of-ill-omen.text': 'Cast Bestow Curse with a pact slot, once per long rest (touch, WIS save)',
+    'hb.inv-thirsting-blade': 'Thirsting Blade',
+    'hb.inv-thirsting-blade.text': 'Attack twice with your pact weapon when you take the Attack action (needs Pact of the Blade)',
+    'hb.inv-bewitching-whispers': 'Bewitching Whispers',
+    'hb.inv-bewitching-whispers.text': 'Cast Compulsion with a pact slot, once per long rest (creatures within 30 ft, WIS save)',
+    'hb.inv-dreadful-word': 'Dreadful Word',
+    'hb.inv-dreadful-word.text': 'Cast Confusion with a pact slot, once per long rest (a 10-ft sphere within 90 ft, WIS save)',
+    'hb.inv-sculptor-of-flesh': 'Sculptor of Flesh',
+    'hb.inv-sculptor-of-flesh.text': 'Cast Polymorph with a pact slot, once per long rest (60 ft, WIS save)',
+    'hb.inv-ascendant-step': 'Ascendant Step',
+    'hb.inv-ascendant-step.text': 'Levitate on yourself at will, no slot',
+    'hb.inv-minions-of-chaos': 'Minions of Chaos',
+    'hb.inv-minions-of-chaos.text': 'Cast Conjure Elemental with a pact slot, once per long rest (a minute: not in a fight; the DM runs the elemental)',
+    'hb.inv-otherworldly-leap': 'Otherworldly Leap',
+    'hb.inv-otherworldly-leap.text': 'Jump on yourself at will, no slot: your jump distance triples for a minute',
+    'hb.inv-whispers-of-the-grave': 'Whispers of the Grave',
+    'hb.inv-whispers-of-the-grave.text': 'Speak with Dead at will, no slot',
+    'hb.inv-lifedrinker': 'Lifedrinker',
+    'hb.inv-lifedrinker.text': 'Your pact weapon hits deal extra necrotic damage equal to your Charisma modifier (needs Pact of the Blade)',
+    'hb.mystic-arcanum-6': 'Mystic Arcanum (6th level)',
+    'hb.mystic-arcanum-6.text': 'Your patron grants one 6th-level spell: cast it once per long rest without a slot',
+    'hb.misty-escape': 'Misty Escape',
+    'hb.misty-escape.text': 'Reaction when you take damage: turn invisible and teleport up to 60 ft away; the invisibility ends at the start of your next turn or when you attack or cast',
+    'hb.beguiling-defenses': 'Beguiling Defenses',
+    'hb.beguiling-defenses.text': "You can't be charmed by spells; with your reaction, the caster makes a WIS save or is charmed by you for a minute",
+    'hb.dark-ones-own-luck': "Dark One's Own Luck",
+    'hb.dark-ones-own-luck.text': 'Call on your patron: add 1d10 to your next ability check or saving throw',
+    'hb.fiendish-resilience': 'Fiendish Resilience',
+    'hb.fiendish-resilience.text': 'Pick a damage type outside a fight (after a rest): you resist it until you pick another',
+    'hb.entropic-ward': 'Entropic Ward',
+    'hb.entropic-ward.text': 'Reaction, used by itself: an attack against you gets disadvantage; if it misses, your next attack against that creature before your next turn ends has advantage',
+    'hb.thought-shield': 'Thought Shield',
+    'hb.thought-shield.text': "No one can read your thoughts unless you allow it; you resist psychic damage, and whoever deals it to you takes the same amount",
+    'inv.voice-of-the-chain-master': 'Voice of the Chain Master (Chain)',
+    'inv.mire-the-mind': 'Mire the Mind',
+    'inv.one-with-shadows': 'One with Shadows',
+    'inv.sign-of-ill-omen': 'Sign of Ill Omen',
+    'inv.thirsting-blade': 'Thirsting Blade (Blade)',
+    'inv.bewitching-whispers': 'Bewitching Whispers',
+    'inv.dreadful-word': 'Dreadful Word',
+    'inv.sculptor-of-flesh': 'Sculptor of Flesh',
+    'inv.ascendant-step': 'Ascendant Step',
+    'inv.minions-of-chaos': 'Minions of Chaos',
+    'inv.otherworldly-leap': 'Otherworldly Leap',
+    'inv.whispers-of-the-grave': 'Whispers of the Grave',
+    'inv.lifedrinker': 'Lifedrinker (Blade)',
     'inv.agonizing-blast': 'Agonizing Blast',
     'inv.armor-of-shadows': 'Armor of Shadows',
     'inv.beast-speech': 'Beast Speech',
@@ -218,10 +349,22 @@ export const warlock: ClassDef = {
     'log.wl.pactWeapon': 'calls the pact weapon: {weapon}',
     'log.wl.telepathy': 'reaches into the mind of {target}',
     'log.wl.repel': 'Repelling Blast pushes {target} back {ft} ft',
+    'log.wl.shadows': 'melts into the shadows (invisible until moving, attacking or casting)',
+    'log.wl.misty': 'vanishes in a silvery mist and reappears {ft} ft away, invisible',
+    'log.wl.beguile': 'turns the charm back on {target}: WIS save {sv} vs DC {dc}, {_res}',
+    'log.wl.luck': "calls on the Dark One's luck: +1d10 on the next check or save",
+    'log.wl.resilience': 'Fiendish Resilience: now resists {_dmg} damage',
+    'log.wl.ward': 'Entropic Ward: {target} attacks with disadvantage',
+    'log.wl.thought': 'Thought Shield: {target} takes {n} psychic damage back',
     'extra.agonizing': 'agonizing',
+    'extra.lifedrinker': 'lifedrinker',
+    'why.entropic-ward': 'entropic ward',
     'err.wl.ritualFight': 'Finding a familiar takes an hour: not during a fight',
     'err.wl.pickForm': 'Pick a form first (level-up screen)',
     'err.wl.ally': 'Pick a willing ally',
+    'err.wl.notHurt': 'Misty Escape answers damage you have just taken',
+    'err.wl.pickType': 'Pick a damage type',
+    'err.wl.restFight': 'Fiendish Resilience is chosen after a rest: not during a fight',
   },
   de: {
     'cls.warlock': 'Hexenmeister',
@@ -276,6 +419,67 @@ export const warlock: ClassDef = {
     'hb.dark-ones-blessing.text': 'Bringst du eine feindliche Kreatur auf 0 TP, erhältst du CHA-Modifikator + Hexenmeisterstufe temporäre TP',
     'hb.awakened-mind': 'Erwachter Geist',
     'hb.awakened-mind.text': 'Sprich telepathisch zu einer Kreatur im Umkreis von 9 m, die eine Sprache beherrscht',
+    'hb.eldritch-invocations-5': 'Schauerliche Anrufung (5. Stufe)',
+    'hb.eldritch-invocations-5.text': 'Eine dritte Anrufung; ab jetzt stehen dir Geist umnebeln, Eins mit den Schatten, Zeichen des bösen Omens und Durstige Klinge offen',
+    'hb.eldritch-invocations-7': 'Schauerliche Anrufung (7. Stufe)',
+    'hb.eldritch-invocations-7.text': 'Eine vierte Anrufung; jetzt stehen dir Betörendes Flüstern, Schreckliches Wort und Fleischformer offen',
+    'hb.eldritch-invocations-9': 'Schauerliche Anrufung (9. Stufe)',
+    'hb.eldritch-invocations-9.text': 'Eine fünfte Anrufung; jetzt stehen dir Aufsteigender Schritt, Diener des Chaos, Jenseitiger Sprung und Flüstern des Grabes offen',
+    'hb.eldritch-invocations-12': 'Schauerliche Anrufung (12. Stufe)',
+    'hb.eldritch-invocations-12.text': 'Eine sechste Anrufung; jetzt steht dir Lebenstrinker offen',
+    'hb.inv-voice-of-the-chain-master': 'Stimme des Kettenmeisters',
+    'hb.inv-voice-of-the-chain-master.text': 'Sprich durch deinen Vertrauten und sieh und höre, was er wahrnimmt, auf jede Entfernung auf derselben Ebene (braucht Pakt der Kette)',
+    'hb.inv-mire-the-mind': 'Geist umnebeln',
+    'hb.inv-mire-the-mind.text': 'Wirke Verlangsamen mit einem Paktplatz, einmal pro langer Rast (ein 12-m-Würfel im Umkreis von 36 m, WEI-Rettungswurf)',
+    'hb.inv-one-with-shadows': 'Eins mit den Schatten',
+    'hb.inv-one-with-shadows.text': 'In dämmrigem Licht oder Dunkelheit: unsichtbar, bis du dich bewegst, angreifst oder zauberst (das Licht beurteilt die SL)',
+    'hb.inv-sign-of-ill-omen': 'Zeichen des bösen Omens',
+    'hb.inv-sign-of-ill-omen.text': 'Wirke Fluch auferlegen mit einem Paktplatz, einmal pro langer Rast (Berührung, WEI-Rettungswurf)',
+    'hb.inv-thirsting-blade': 'Durstige Klinge',
+    'hb.inv-thirsting-blade.text': 'Greife mit der Angriffsaktion zweimal mit deiner Paktwaffe an (braucht Pakt der Klinge)',
+    'hb.inv-bewitching-whispers': 'Betörendes Flüstern',
+    'hb.inv-bewitching-whispers.text': 'Wirke Zwang mit einem Paktplatz, einmal pro langer Rast (Kreaturen im Umkreis von 9 m, WEI-Rettungswurf)',
+    'hb.inv-dreadful-word': 'Schreckliches Wort',
+    'hb.inv-dreadful-word.text': 'Wirke Verwirrung mit einem Paktplatz, einmal pro langer Rast (eine 3-m-Kugel im Umkreis von 27 m, WEI-Rettungswurf)',
+    'hb.inv-sculptor-of-flesh': 'Fleischformer',
+    'hb.inv-sculptor-of-flesh.text': 'Wirke Verwandlung mit einem Paktplatz, einmal pro langer Rast (18 m, WEI-Rettungswurf)',
+    'hb.inv-ascendant-step': 'Aufsteigender Schritt',
+    'hb.inv-ascendant-step.text': 'Schweben auf dich selbst nach Belieben, ohne Platz',
+    'hb.inv-minions-of-chaos': 'Diener des Chaos',
+    'hb.inv-minions-of-chaos.text': 'Wirke Elementar beschwören mit einem Paktplatz, einmal pro langer Rast (eine Minute: nicht im Kampf; den Elementar führt die SL)',
+    'hb.inv-otherworldly-leap': 'Jenseitiger Sprung',
+    'hb.inv-otherworldly-leap.text': 'Springen auf dich selbst nach Belieben, ohne Platz: eine Minute lang verdreifacht sich deine Sprungweite',
+    'hb.inv-whispers-of-the-grave': 'Flüstern des Grabes',
+    'hb.inv-whispers-of-the-grave.text': 'Mit Toten sprechen nach Belieben, ohne Platz',
+    'hb.inv-lifedrinker': 'Lebenstrinker',
+    'hb.inv-lifedrinker.text': 'Treffer mit deiner Paktwaffe verursachen zusätzlich nekrotischen Schaden in Höhe deines Charismamodifikators (braucht Pakt der Klinge)',
+    'hb.mystic-arcanum-6': 'Mystisches Arkanum (6. Grad)',
+    'hb.mystic-arcanum-6.text': 'Dein Schutzpatron gewährt dir einen Zauber des 6. Grades: einmal pro langer Rast ohne Zauberplatz wirken',
+    'hb.misty-escape': 'Nebelflucht',
+    'hb.misty-escape.text': 'Reaktion, wenn du Schaden nimmst: werde unsichtbar und teleportiere dich bis zu 18 m weit; die Unsichtbarkeit endet zu Beginn deines nächsten Zugs oder wenn du angreifst oder zauberst',
+    'hb.beguiling-defenses': 'Betörende Abwehr',
+    'hb.beguiling-defenses.text': 'Zauber können dich nicht bezaubern; mit deiner Reaktion macht der Zaubernde einen WEI-Rettungswurf oder ist eine Minute lang von dir bezaubert',
+    'hb.dark-ones-own-luck': 'Glück des Finsteren',
+    'hb.dark-ones-own-luck.text': 'Rufe deinen Schutzpatron an: addiere 1W10 zu deinem nächsten Attributswurf oder Rettungswurf',
+    'hb.fiendish-resilience': 'Unholde Widerstandskraft',
+    'hb.fiendish-resilience.text': 'Wähle außerhalb eines Kampfes (nach einer Rast) eine Schadensart: Du bist resistent dagegen, bis du eine andere wählst',
+    'hb.entropic-ward': 'Entropische Abwehr',
+    'hb.entropic-ward.text': 'Reaktion, wirkt von selbst: Ein Angriff gegen dich hat Nachteil; verfehlt er, hat dein nächster Angriff gegen diese Kreatur bis zum Ende deines nächsten Zugs Vorteil',
+    'hb.thought-shield': 'Gedankenschild',
+    'hb.thought-shield.text': 'Niemand kann deine Gedanken lesen, wenn du es nicht erlaubst; du bist resistent gegen psychischen Schaden, und wer ihn dir zufügt, erleidet denselben Schaden',
+    'inv.voice-of-the-chain-master': 'Stimme des Kettenmeisters (Kette)',
+    'inv.mire-the-mind': 'Geist umnebeln',
+    'inv.one-with-shadows': 'Eins mit den Schatten',
+    'inv.sign-of-ill-omen': 'Zeichen des bösen Omens',
+    'inv.thirsting-blade': 'Durstige Klinge (Klinge)',
+    'inv.bewitching-whispers': 'Betörendes Flüstern',
+    'inv.dreadful-word': 'Schreckliches Wort',
+    'inv.sculptor-of-flesh': 'Fleischformer',
+    'inv.ascendant-step': 'Aufsteigender Schritt',
+    'inv.minions-of-chaos': 'Diener des Chaos',
+    'inv.otherworldly-leap': 'Jenseitiger Sprung',
+    'inv.whispers-of-the-grave': 'Flüstern des Grabes',
+    'inv.lifedrinker': 'Lebenstrinker (Klinge)',
     'inv.agonizing-blast': 'Qualvoller Strahl',
     'inv.armor-of-shadows': 'Rüstung der Schatten',
     'inv.beast-speech': 'Tiersprache',
@@ -339,9 +543,21 @@ export const warlock: ClassDef = {
     'log.wl.pactWeapon': 'ruft die Paktwaffe: {weapon}',
     'log.wl.telepathy': 'dringt in den Geist von {target}',
     'log.wl.repel': 'Abstoßender Strahl stößt {target} {ft} ft zurück',
+    'log.wl.shadows': 'verschmilzt mit den Schatten (unsichtbar, bis Bewegung, Angriff oder Zauber)',
+    'log.wl.misty': 'verschwindet in silbrigem Nebel und taucht {ft} ft entfernt unsichtbar wieder auf',
+    'log.wl.beguile': 'lenkt die Bezauberung auf {target} zurück: WEI-Rettungswurf {sv} gegen SG {dc}, {_res}',
+    'log.wl.luck': 'ruft das Glück des Finsteren an: +1W10 auf den nächsten Attributs- oder Rettungswurf',
+    'log.wl.resilience': 'Unholde Widerstandskraft: jetzt resistent gegen {_dmg}schaden',
+    'log.wl.ward': 'Entropische Abwehr: {target} greift mit Nachteil an',
+    'log.wl.thought': 'Gedankenschild: {target} erleidet {n} psychischen Schaden zurück',
     'extra.agonizing': 'qualvoll',
+    'extra.lifedrinker': 'Lebenstrinker',
+    'why.entropic-ward': 'entropische Abwehr',
     'err.wl.ritualFight': 'Einen Vertrauten zu finden dauert eine Stunde: nicht im Kampf',
     'err.wl.pickForm': 'Wähle zuerst eine Form (Stufenaufstieg)',
     'err.wl.ally': 'Wähle einen willigen Verbündeten',
+    'err.wl.notHurt': 'Nebelflucht antwortet auf Schaden, den du gerade genommen hast',
+    'err.wl.pickType': 'Wähle eine Schadensart',
+    'err.wl.restFight': 'Unholde Widerstandskraft wählt man nach einer Rast: nicht im Kampf',
   },
 };
