@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import type { GameState, Sheet } from '../../shared/types.ts';
 import { createTable } from '../../server/table.ts';
 import { hotbarOf } from '../../shared/hotbar.ts';
-import { SPELLS, spellDice } from '../../shared/spells.ts';
+import { SPELLS, speedOf, spellDice } from '../../shared/spells.ts';
 import { en } from '../../shared/i18n/en.ts';
 import { makeState } from '../fixture.ts';
 
@@ -250,7 +250,21 @@ test('Guardian of Faith: foes entering or starting their turn within 10 ft save 
   assert.equal(ch('zib').effects?.some(e => e.spell === 'guardian of faith'), false);
 });
 test.todo('globe of invulnerability: narrated only; spells of 5th level or lower (+1 a slot) from outside do not stop at the globe');
-test.todo('grasping vine: the vine has no place of its own: it pulls toward the caster');
+test('grasping vine: the vine grows on its own square (a marker), reaches 30 ft from there and pulls toward itself; it goes when the spell ends', () => {
+  const { place, cast, q, table, ch } = setup();
+  const a = place(14, 1);
+  q.push(2);
+  cast('grasping vine', { targets: [a.token], at: [8, 1] }); // vine 30 ft from Zib, the kobold 30 ft from the vine
+  const e = ch('zib').effects!.find(x => x.spell === 'grasping vine')!;
+  const sc = () => table.state.scenes.s1;
+  const vine = sc().tokens[e.marker!];
+  assert.deepEqual([vine.x, vine.y], [8, 1]);
+  assert.deepEqual([sc().tokens[a.token].x, sc().tokens[a.token].y], [10, 1]); // 20 ft toward the vine, not toward Zib
+  const far = place(16, 8);
+  assert.equal(cast('grasping vine', { targets: [far.token] }).errorKey, 'err.tooFarFromIt');
+  cast('wall of fire', { at: [20, 20] }); // concentration on something else: the vine is gone
+  assert.equal(table.state.scenes.s1.tokens[e.marker!], undefined);
+});
 
 /* ---------------------------------------------------------------- level 4 */
 
@@ -269,12 +283,22 @@ test('Banishment: CHA save or banished (concentration); upcast to 5th takes two 
   assert.ok(!conds(a.char).includes('banished'));
 });
 
-test('banishment: a banished creature is still on the map: it takes damage and keeps its turns', () => {
-  const { place, cast, hp } = setup();
+test('banishment: the token leaves the map and comes back where it was; a native of another plane held for the whole minute stays gone', () => {
+  const { place, cast, table, fight, next, ch } = setup({}, s => (s.library.imp = { ...structuredClone(s.library.kob), id: 'imp', type: 'fiend' }));
   const a = place(4, 1);
+  const sc = () => table.state.scenes.s1;
   cast('banishment', { targets: [a.token] });
-  cast('blight', { targets: [a.token] });
-  assert.equal(hp(a.char), 200);
+  assert.equal(sc().tokens[a.token], undefined);
+  assert.equal(cast('blight', { targets: [a.token] }).ok, false); // nothing there to hit
+  table.act(DM, { type: 'move', token: 'tw', x: 9, y: 9 });
+  cast('wall of fire', { at: [20, 20] }); // concentration on something else: it returns
+  assert.deepEqual([sc().tokens[a.token].x, sc().tokens[a.token].y], [4, 1]);
+  const imp = table.act(DM, { type: 'placeToken', libraryId: 'imp', x: 6, y: 6 }).data as { token: string; char: string };
+  fight();
+  cast('banishment', { targets: [imp.token] });
+  for (let i = 0; i < 60 && ch('zib').effects?.some(e => e.spell === 'banishment'); i++) next(); // the full minute
+  assert.equal(sc().tokens[imp.token], undefined);
+  assert.ok(!ch(imp.char).conditions.includes('banished'));
 });
 
 test('Blight: CON save, 8d8 necrotic, half on a save, +1d8 a slot level, 30 ft range', () => {
@@ -368,7 +392,19 @@ test('Dimension Door: a teleport up to 500 ft to a free square, a 4th-level slot
   assert.equal(used(4), 1);
 });
 
-test.todo('dimension door: cannot bring a willing creature along (PHB: one willing creature within 5 ft)');
+test('dimension door: one willing creature within 5 ft comes along (the bar\'s pick); a foe or a far one does not', () => {
+  const { place, cast, table } = setup();
+  const sc = () => table.state.scenes.s1;
+  const picks = hotbarOf(table.state, 'zib').entries.find(e => e.id === 'spell:dimension door')!.picks!;
+  assert.deepEqual(picks.map(p => p.id), ['alone', 'wen']);
+  assert.equal(cast('dimension door', { at: [30, 20], item: 'wen' }).ok, true);
+  assert.deepEqual([sc().tokens.tz.x, sc().tokens.tz.y], [30, 20]);
+  assert.ok(Math.max(Math.abs(sc().tokens.tw.x - 30), Math.abs(sc().tokens.tw.y - 20)) === 1, `Wen at ${sc().tokens.tw.x},${sc().tokens.tw.y}`);
+  const k = place(31, 21);
+  assert.equal(cast('dimension door', { at: [5, 5], targets: [k.token] }).errorKey, 'err.passengerHostile');
+  table.act(DM, { type: 'move', token: 'tw', x: 25, y: 25 });
+  assert.equal(cast('dimension door', { at: [5, 5], item: 'wen' }).errorKey, 'err.passengerFar');
+});
 
 test('Dominate Beast: WIS save or charmed (concentration)', () => {
   const { place, cast, conds, q } = setup({}, s => (s.library.kob.type = 'beast'));
@@ -531,12 +567,19 @@ test("Otiluke's Resilient Sphere: DEX save or enclosed (concentration)", () => {
   assert.ok(conds(a.char).includes('sphered'));
 });
 
-test.todo("otiluke's resilient sphere: the enclosed creature still takes damage from outside (it should be untouchable, and unable to reach out)", () => {
-  const { place, cast, hp } = setup();
+test("otiluke's resilient sphere: nothing gets in or out (no damage, no attacks either way), it rolls at half speed, Disintegrate breaks it", () => {
+  const { place, cast, hp, table, ch, conds } = setup();
   const a = place(5, 1);
   cast("otiluke's resilient sphere", { targets: [a.token] });
   cast('blight', { targets: [a.token, a.token] }); // 15 ft
   assert.equal(hp(a.char), 200);
+  assert.equal(table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [a.token] }).errorKey, 'err.inSphere');
+  table.act(DM, { type: 'move', token: 'tw', x: 4, y: 1 });
+  assert.equal(table.act(DM, { type: 'use', char: a.char, action: 'w:0', targets: ['tw'] }).errorKey, 'err.inSphere');
+  assert.equal(speedOf(ch(a.char)), 15);
+  cast('disintegrate', { targets: [a.token] });
+  assert.ok(!conds(a.char).includes('sphered'));
+  assert.equal(hp(a.char), 200); // the sphere takes the blow
 });
 
 test('Phantasmal Killer: frightened on a failed WIS save, 4d10 psychic (+1d10 a level) on each failed save at its turn end', () => {
@@ -560,7 +603,28 @@ test('Polymorph: WIS save or polymorphed (concentration, an hour)', () => {
   assert.equal(ch('zib').effects?.find(e => e.spell === 'polymorph')?.left, 600);
 });
 
-test.todo('polymorph: only a label; the new form\'s stat block / hit points are not applied (and revert at 0 HP)');
+test('polymorph: the beast\'s stat block replaces the target\'s (CR up to its level or CR); its HP buffer drops at 0 and it reverts; an ally takes it willingly', () => {
+  const { place, cast, ch, q, table, log } = setup({ spells: [...LIST, 'magic missile'] });
+  const wis = () => (log().match(/WIS save/g) || []).length;
+  const a = place(5, 1);
+  cast('polymorph', { targets: [a.token], item: 'cat' });
+  assert.equal(ch(a.char).form?.id, 'cat');
+  assert.deepEqual([ch(a.char).sheet.hp.cur, ch(a.char).sheet.attacks[0].name, ch(a.char).sheet.abilities.int], [2, 'Claws', 3]);
+  q.push(4); // three darts of 5: 2 drop the cat, 13 carry over
+  cast('magic missile', { targets: [a.token] });
+  assert.equal(ch(a.char).form, undefined);
+  assert.equal(ch(a.char).sheet.hp.cur, 187);
+  assert.ok(!ch(a.char).conditions.includes('polymorphed'));
+  const n = wis();
+  cast('polymorph', { targets: ['tw'], item: 'dire wolf' }); // willing: no save; CR 1 for a level 1 PC
+  assert.equal(wis(), n);
+  assert.equal(ch('wen').form?.id, 'dire-wolf');
+  assert.equal(table.state.scenes.s1.tokens.tw.size, 2); // Large
+  assert.equal(cast('polymorph', { targets: ['tw'], item: 'elephant' }).ok, true); // too big for Wen: the strongest allowed instead
+  assert.equal(ch('wen').form?.id, 'dire-wolf');
+  cast('wall of fire', { at: [20, 20] }); // concentration ends: back to Wen
+  assert.deepEqual([ch('wen').form, table.state.scenes.s1.tokens.tw.size], [undefined, 1]);
+});
 
 test('Staggering Smite: a bonus action; the next melee weapon hit adds 4d6 psychic and the smite ends', () => {
   const { place, cast, hp, q, table, ch } = setup({ attacks: [{ name: 'Longsword', bonus: 20, damage: '1d8+3 slashing' }] });

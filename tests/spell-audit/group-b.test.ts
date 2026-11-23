@@ -291,7 +291,31 @@ test('enlarge/reduce: the enlarged creature\'s weapon damage gets +1d4; Reduce t
   table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
   assert.match(rolls(/Shortsword damage/)[1].expr, /-1d4/);
 });
-test.todo('enlarge/reduce: no size change on the map; an unwilling target gets no CON save');
+test('enlarge/reduce: the token grows a size (and shrinks back when it ends); an unwilling target saves (CON), a willing one doesn\'t', () => {
+  const { cast, place, q, table, rolls, conds } = setup(W5(['Enlarge/Reduce']));
+  cast('enlarge/reduce', { targets: ['tw'] });
+  assert.equal(rolls(/CON save/).length, 0);
+  assert.equal(table.state.scenes.s1.tokens.tw.size, 2); // Medium -> Large
+  table.state.characters.zib.effects = [];
+  table.act(DM, { type: 'setConditions', char: 'zib', conditions: [] });
+  const k = place(6, 3);
+  q.push(20);
+  cast('enlarge/reduce', { targets: [k.token], item: 'reduce' });
+  assert.equal(rolls(/CON save/).length, 1);
+  assert.ok(!conds(k.char).includes('reduced'));
+});
+test('enlarge/reduce: on a fine scene (1 ft cells) the footprint follows too: 5 cells -> 10, back to 5', () => {
+  const { cast, table, ch } = setup(W5(['Enlarge/Reduce', 'Hold Person']), s => {
+    Object.assign(s.scenes.s1.grid, { feet: 1, cols: 60, rows: 40 });
+    Object.assign(s.scenes.s1.tokens.tw, { x: 5, y: 5, size: 5 });
+    Object.assign(s.scenes.s1.tokens.tz, { x: 10, y: 5, size: 5 });
+  });
+  cast('enlarge/reduce', { targets: ['tw'] });
+  assert.equal(table.state.scenes.s1.tokens.tw.size, 10);
+  ch('zib').effects!.length = 0;
+  table.act(DM, { type: 'use', char: 'zib', action: 'spell:enlarge/reduce', targets: ['tw'] }); // recast: the old one ends first
+  assert.equal(table.state.scenes.s1.tokens.tw.size, 10);
+});
 
 test('invisibility: advantage on attacks, ends when the target attacks; one more target per slot level', () => {
   const { cast, conds, place, q, table, rolls } = setup(W5(['Invisibility']));
@@ -702,7 +726,29 @@ test('spiritual weapon: a melee spell attack (an enemy next to the caster gives 
   cast('spiritual weapon', { targets: [far.token] });
   assert.equal(rolls(/Spiritual Weapon -> /)[0].dice.length, 1);
 });
-test.todo('spiritual weapon: the attack is made from the caster\'s square (a paralyzed target next to the weapon is no auto-crit); the weapon has no position to move');
+test('spiritual weapon: a weapon token appears next to the target and strikes from there (a paralyzed target next to it is a crit); the bonus action moves it up to 20 ft first; it goes when the spell ends', () => {
+  const { cast, place, q, ch, table, log } = setup({ cls: 'Cleric 5', level: 5, spells: ['Spiritual Weapon'] });
+  const k = place(7, 1);
+  table.act(DM, { type: 'setConditions', char: k.char, conditions: ['paralyzed'] });
+  q.push(15, 4, 4);
+  cast('spiritual weapon', { targets: [k.token] });
+  const e = ch('zib').effects!.find(x => x.spell === 'spiritual weapon')!;
+  const w = () => table.state.scenes.s1.tokens[e.marker!];
+  assert.deepEqual([w().x, w().y], [6, 1]); // the free square next to the kobold nearest to Zib
+  assert.match(log(), /crit/i);
+  const k2 = place(6, 5);
+  q.push(15, 1);
+  assert.equal(cast('spiritual weapon', { targets: [k2.token] }).ok, true); // moves 20 ft (to 6,4) and strikes
+  assert.deepEqual([w().x, w().y], [6, 4]);
+  const far = place(6, 7);
+  table.act(DM, { type: 'move', token: k2.token, x: 0, y: 7 });
+  q.push(15, 1);
+  assert.equal(cast('spiritual weapon', { targets: [far.token], at: [9, 7] }).errorKey, 'err.tooFarFromIt'); // 15 ft from the kobold
+  q.push(15, 1);
+  assert.equal(cast('spiritual weapon', { targets: [far.token], at: [7, 6] }).ok, true);
+  table.act(DM, { type: 'rest', kind: 'short' }); // a minute is long gone
+  assert.equal(w(), undefined);
+});
 
 test('flame blade: the bonus-action cast only makes the blade; later an action makes the 3d6 fire melee attack, no slot', () => {
   const { cast, place, q, hp, ch, entry, rolls } = setup({ cls: 'Druid 5', level: 5, spells: ['Flame Blade'] });

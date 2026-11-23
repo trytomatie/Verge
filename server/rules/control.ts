@@ -11,11 +11,14 @@ import { perSquare } from '../../shared/grid.ts';
 import { boxesSee } from '../../shared/vision.ts';
 import { charOfToken, refuse, scene, tokenOf, tokenOfChar, type Ctx } from '../table.ts';
 import { hooks } from './classes.ts';
-import { addCond, bodies, freeAt, ftPer, gap, has, hostile, isOut, name, rollEv, saveRoll, settle, spellHooks, stamp } from './core.ts';
+import { addCond, adjFt, attackRoll, bodies, freeAt, ftPer, gap, has, hostile, isOut, name, pointFt, rollEv, saveRoll, settle, sizeSq, spellHooks, stamp } from './core.ts';
 import { condHeld, endEffect, freeTarget } from './spells.ts';
 import { heldBy, typeOf } from './spell-conds.ts';
 import { provokingWalk } from './opportunity.ts';
 import { weaponAttack } from './combat.ts';
+import { revert, shapeInto } from './classes/druid.ts';
+import { BEASTS, type Beast } from '../../shared/classes/druid.ts';
+import { sizeCells } from '../../shared/grid.ts';
 
 const spKey = (key: string) => `sp.${key}`;
 
@@ -29,7 +32,7 @@ export function humanoidOk(ctx: Ctx, x: Character) {
 
 /** Creatures this spell can't affect at all (Tasha's: INT 4 or less; Crown of Madness, Calm Emotions: humanoids only). */
 export function unaffected(ctx: Ctx, sp: SpellDef, x: Character) {
-  return (!!sp.minInt && x.sheet.abilities.int < sp.minInt) || (!!sp.humanoid && !humanoidOk(ctx, x));
+  return (!!sp.minInt && x.sheet.abilities.int < sp.minInt) || (!!sp.humanoid && !humanoidOk(ctx, x)) || (sp.control === 'polymorph' && x.sheet.features.some(f => /shapechanger/i.test(f)));
 }
 
 /** Sleep passes over undead, creatures immune to being charmed and the fey-blooded (elves: magic can't put them to sleep). */
@@ -48,6 +51,11 @@ export function roundsFor(sp: SpellDef, slot: number) {
 /** Why a melee attack can't reach between these two (Levitate: one floats 20 ft up), or undefined. */
 export function reachBlock(att: Character, tgt: Character): string | undefined {
   if (has(att, 'levitating') !== has(tgt, 'levitating')) return 'levitating';
+}
+
+/** Why one creature can't touch another at all (Otiluke's Resilient Sphere), as a refusal, or undefined. */
+export function touchBlock(att: Character, tgt: Character) {
+  return sealed(att, tgt) ? refuse('err.inSphere', { name: name(has(att, 'sphered') ? att : tgt) }) : undefined;
 }
 
 /* ------------------------------------------------------------------ riders */
@@ -126,6 +134,7 @@ export function heatAfter(ctx: Ctx, c: Character, tc: Character) {
 /** After a cast made its effect: what the picked option does (Calm Emotions: charms suppressed or hostility gone). */
 export function afterCast(ctx: Ctx, c: Character, e: SpellEffect) {
   const s = ctx.state;
+  bodiesAfterCast(ctx, c, e);
   if (SPELLS[e.spell]?.control === 'dominate') {
     // Dominate: it joins the caster's side and obeys it (its player, or the AI / the engine for an NPC caster)
     for (const id of e.targets) {
@@ -303,6 +312,159 @@ export function fleeWhispers(ctx: Ctx, c: Character, ids: Id[]) {
   }
 }
 
+/* ------------------------------------------------------------------ bodies */
+
+const SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const;
+const SQUARES = [0.5, 1, 1, 2, 3, 4];
+/** A creature's size category: its library entry's, else small for the small races, else from its token. */
+function sizeIndex(ctx: Ctx, c: Character, t: Token) {
+  const tpl = c.libraryId ? ctx.state.library[c.libraryId] : undefined;
+  if (tpl?.size) return SIZES.indexOf(tpl.size);
+  if (/halfling|gnome|goblin|kobold/i.test(c.sheet.race || '') || /kobold|goblin/i.test(c.sheet.name)) return 1;
+  const sq = sizeSq(ctx.state, t);
+  return sq >= 4 ? 5 : sq >= 3 ? 4 : sq >= 2 ? 3 : 2;
+}
+
+/** Resizes a token in place (or shifted up-left when the room is to that side); false when nothing fits. */
+function resize(ctx: Ctx, t: Token, size: number) {
+  const s = ctx.state;
+  if (size <= t.size) return void (t.size = size), true;
+  const d = size - t.size;
+  for (let dy = 0; dy <= d; dy++) for (let dx = 0; dx <= d; dx++) {
+    const x = t.x - dx, y = t.y - dy;
+    if (x >= 0 && y >= 0 && x + size <= scene(s).grid.cols && y + size <= scene(s).grid.rows && freeAt(s, x, y, size, t.id)) return void Object.assign(t, { x, y, size }), true;
+  }
+  return false;
+}
+
+/** The beast a Polymorph makes: the picked one (CR no higher than the target's CR or level), else the weakest for a
+ *  foe and the strongest allowed for a friend. */
+function beastFor(ctx: Ctx, c: Character, x: Character, pick?: string): Beast {
+  const tpl = x.libraryId ? ctx.state.library[x.libraryId] : undefined;
+  const cr = x.kind === 'pc' ? statsOf(x).level : crValue(tpl?.cr) ?? x.sheet.level ?? 1;
+  const ok = BEASTS.filter(b => b.cr <= cr);
+  const said = pick?.toLowerCase().trim();
+  const b = said ? ok.find(y => y.id === said.replace(/[\s_]+/g, '-') || y.name.toLowerCase() === said) : undefined;
+  if (b) return b;
+  const sorted = ok.slice().sort((p, q) => p.cr - q.cr || p.hp - q.hp);
+  return hostile(c, x) ? sorted[0] : sorted[sorted.length - 1];
+}
+const crValue = (cr?: string) => (cr === undefined ? undefined : cr.includes('/') ? Number(cr.split('/')[0]) / Number(cr.split('/')[1]) : Number(cr));
+
+/** Takes a creature off the map (Banishment, Banishing Smite): its token waits on the effect until it ends. */
+export function banishToken(ctx: Ctx, e: SpellEffect, id: Id) {
+  const s = ctx.state, t = tokenOfChar(s, id), c = s.characters[id];
+  if (!t || !c || e.away?.[id]) return;
+  (e.away ??= {})[id] = { scene: s.activeScene, token: { ...t } };
+  delete scene(s).tokens[t.id];
+  ctx.emit({ type: 'fx', fx: 'banishment', at: [t.x, t.y] });
+  ctx.log('act', msg('log.banishAway', { name: name(c) }));
+}
+
+/** The nearest free spot for a token of `size` around (x, y) (where it was, or next to a landing square). */
+function freeNear(ctx: Ctx, x: number, y: number, size: number, self?: Id, max = 6): [number, number] | undefined {
+  const s = ctx.state, g = scene(s).grid;
+  for (let r = 0; r <= max * perSquare(g); r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const px = x + dx, py = y + dy;
+      if (px >= 0 && py >= 0 && px + size <= g.cols && py + size <= g.rows && freeAt(s, px, py, size, self)) return [px, py];
+    }
+  }
+}
+
+/** After a cast made its effect: bodies it changes (Polymorph's beast, Banishment's trip, Enlarge/Reduce's size). */
+function bodiesAfterCast(ctx: Ctx, c: Character, e: SpellEffect) {
+  const s = ctx.state, sp = SPELLS[e.spell];
+  for (const id of e.targets) {
+    const x = s.characters[id], t = tokenOfChar(s, id);
+    if (!x || !t) continue;
+    if (sp.control === 'polymorph') {
+      const b = beastFor(ctx, c, x, e.picks?.[id] ?? e.pick);
+      shapeInto(x, t, b, perSquare(scene(s).grid), true);
+      ctx.log('act', msg('log.polymorph', { name: x.form?.saved ? name(x) : name(x), _beast: `beast.${b.id}` }));
+    } else if (sp.control === 'banish') banishToken(ctx, e, id);
+    else if (sp.control === 'size') {
+      const i = sizeIndex(ctx, x, t), up = (e.picks?.[id] ?? e.pick) !== 'reduce';
+      const want = sizeCells(SQUARES[Math.max(0, Math.min(5, i + (up ? 1 : -1)))], scene(s).grid);
+      (e.sizes ??= {})[id] = t.size;
+      if (want !== t.size && !resize(ctx, t, want)) ctx.log('act', msg('log.sizeNoRoom', { name: name(x) }));
+    }
+  }
+}
+
+/** The spell is over: its markers leave the map, the creatures it brought go (server/rules/spells.ts endEffect). */
+export function effectGone(ctx: Ctx, c: Character, e: SpellEffect) {
+  const s = ctx.state;
+  if (e.marker) for (const sc of Object.values(s.scenes)) delete sc.tokens[e.marker];
+  void c;
+}
+
+/** Spiritual Weapon: a weapon on the map that strikes from where it floats. The cast puts it next to the target (or
+ *  on the aimed square); the repeat moves it up to 20 ft first. */
+export function weaponStrike(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, slot: number, targets: Token[], a: { at?: [number, number] }, again: boolean, dmg: string) {
+  const s = ctx.state, st = statsOf(c), g = scene(s).grid, e = again ? c.effects?.find(y => y.spell === key) : undefined;
+  const t = targets[0], tc = t && charOfToken(s, t.id);
+  if (!t || !tc) return refuse('err.pickTarget');
+  if (has(tc, 'dead')) return refuse('err.pickLiving');
+  let w = e?.marker ? scene(s).tokens[e.marker] : undefined;
+  const reach = again ? 20 : sp.range || 60, from = w || me;
+  // where it goes: the aimed square, else the free square next to the target closest to it
+  let to = a.at ? ([Math.round(a.at[0]), Math.round(a.at[1])] as [number, number]) : undefined;
+  if (!to) {
+    const unit = perSquare(g), opts: [number, number][] = [];
+    for (let dy = -unit; dy <= t.size; dy += unit) for (let dx = -unit; dx <= t.size; dx += unit) {
+      const q: [number, number] = [t.x + dx, t.y + dy];
+      if (q[0] >= 0 && q[1] >= 0 && q[0] < g.cols && q[1] < g.rows && gap(s, { x: q[0], y: q[1], size: unit }, t) <= adjFt(s)) opts.push(q);
+    }
+    const eu = (p: [number, number]) => Math.hypot(p[0] - from.x, p[1] - from.y);
+    to = opts.sort((p, q) => pointFt(s, from, p) - pointFt(s, from, q) || eu(p) - eu(q))[0];
+  }
+  if (!to) return refuse('err.pickSquare');
+  const d = pointFt(s, from, to);
+  if (d > reach && !(w && w.x === to[0] && w.y === to[1])) return refuse('err.tooFarFor', { d, what: title(key), ft: reach });
+  const size = perSquare(g);
+  if (!w) {
+    const id = `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    w = scene(s).tokens[id] = { id, name: title(key), x: to[0], y: to[1], size };
+    ctx.log('act', msg('log.weaponAppears', { _sp: spKey(key) }), { who: name(c) });
+  } else if (w.x !== to[0] || w.y !== to[1]) {
+    ctx.emit({ type: 'walk', token: w.id, path: [[w.x, w.y], to] });
+    Object.assign(w, { x: to[0], y: to[1] });
+  }
+  const far = gap(s, w, t);
+  if (far > adjFt(s)) return refuse('err.tooFarFromIt', { name: name(tc), d: far, _sp: spKey(key), ft: adjFt(s) });
+  const h = attackRoll(ctx, c, w, tc, t, { name: title(key), bonus: st.spellAtk, dmg, type: sp.type || '', melee: true, spell: true });
+  settle(ctx, `${name(c)}: ${title(key)} -> ${name(tc)}`, [h]);
+  return { data: { target: name(tc), hit: !h.miss, crit: !!h.crit, damage: h.damage, at: [w.x, w.y] }, hold: { targets: [] as Id[], marker: w.id } };
+}
+
+/** Grasping Vine: where the vine is (its marker; the aimed square on the cast, else next to the caster toward the target). */
+export function vineAt(ctx: Ctx, c: Character, me: Token, key: string, target: Token | undefined, at?: [number, number]): Token | string {
+  const s = ctx.state, e = c.effects?.find(y => y.spell === key);
+  const old = e?.marker ? scene(s).tokens[e.marker] : undefined;
+  if (old) return old;
+  let to = at ? ([Math.round(at[0]), Math.round(at[1])] as [number, number]) : undefined;
+  if (to && pointFt(s, me, to) > (SPELLS[key].range || 30)) return refuse('err.tooFarFor', { d: pointFt(s, me, to), what: title(key), ft: SPELLS[key].range || 30 });
+  if (!to && target) {
+    const dx = Math.sign(target.x - me.x), dy = Math.sign(target.y - me.y), u = perSquare(scene(s).grid);
+    to = [me.x + dx * u * (dx > 0 ? me.size / u : 1), me.y + dy * u * (dy > 0 ? me.size / u : 1)];
+  }
+  to ??= [me.x, me.y];
+  const id = `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  return (scene(s).tokens[id] = { id, name: title(key), x: to[0], y: to[1], size: perSquare(scene(s).grid) });
+}
+
+/** Where a teleport's passenger lands: the free spot nearest to the caster's new square (Dimension Door). */
+export function landNear(ctx: Ctx, me: Token, rider: Token) {
+  return freeNear(ctx, me.x, me.y, rider.size, rider.id, 2);
+}
+
+/** Otiluke's Resilient Sphere: nothing gets through between the creature inside and anyone else. */
+export function sealed(a: Character, b: Character) {
+  return a.id !== b.id && (has(a, 'sphered') || has(b, 'sphered'));
+}
+
 /** A target leaves an effect (it saved, broke free, the spell ended): what the spell changed on it comes back. */
 export function targetFreed(ctx: Ctx, x: Character, e: SpellEffect, id: Id) {
   const s = ctx.state, c = s.characters[id];
@@ -314,4 +476,25 @@ export function targetFreed(ctx: Ctx, x: Character, e: SpellEffect, id: Id) {
     if (c.owner === x.id) delete c.owner;
   }
   if (e.spell === 'calm emotions') for (const k of ['charmed', 'frightened']) if (condHeld(ctx, id, k, e)) addCond(c, k); // suppressed charms come back
+  const sp = SPELLS[e.spell];
+  if (sp?.control === 'polymorph' && c.form?.full) {
+    revert(ctx, c);
+    ctx.log('act', msg('log.polymorphBack', { name: name(c) }));
+  }
+  const was = e.sizes?.[id], t = tokenOfChar(s, id);
+  if (was !== undefined && t) {
+    t.size = was;
+    delete e.sizes![id];
+  }
+  const away = e.away?.[id];
+  if (away) {
+    delete e.away![id];
+    // Banishment held for its whole duration: a creature from another plane stays there
+    if (e.full && sp?.control === 'banish' && /celestial|elemental|fey|fiend/.test(typeOf(s, c))) return void ctx.log('act', msg('log.banishGone', { name: name(c) }));
+    const sc = s.scenes[away.scene] || scene(s);
+    const spot = sc.id === s.activeScene ? freeNear(ctx, away.token.x, away.token.y, away.token.size, away.token.id) : [away.token.x, away.token.y];
+    if (!spot) return;
+    sc.tokens[away.token.id] = { ...away.token, x: spot[0], y: spot[1] };
+    ctx.log('act', msg('log.banishBack', { name: name(c) }));
+  }
 }

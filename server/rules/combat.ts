@@ -4,7 +4,7 @@ import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
 import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, pickThrowable, slotFor, turnBlock, turnInfo, used, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
 import { SPELLS, checkBonus, ridersOf, skillKey, skillLabel, speedOf, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
-import { reachBlock } from './control.ts';
+import { reachBlock, touchBlock } from './control.ts';
 import { castSpell, escapeSpell, reapply, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
 import { useItem } from './items.ts';
 import { msg } from '../../shared/i18n/index.ts';
@@ -283,6 +283,8 @@ function targetBlock(s: Ctx['state'], c: Character, entry: HotbarEntry, tl: Toke
     const key = entrySpell(entry.id);
     const melee = entry.kind === 'weapon' ? (entry.rangeFt || 5) <= 10 : key ? SPELLS[key]?.kind === 'atk' && !!SPELLS[key].melee : false;
     if (melee && reachBlock(c, tc)) return refuse('err.outOfReach', { name: name(tc) }); // Levitate: up out of reach
+    const shut = !entry.ally && !(key && SPELLS[key]?.dust) ? touchBlock(c, tc) : undefined; // Otiluke's Resilient Sphere (Disintegrate breaks it)
+    if (shut) return shut;
   }
 }
 

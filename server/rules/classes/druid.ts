@@ -43,19 +43,27 @@ function pickBeast(c: Character, item?: string): Beast | string {
 }
 
 /** Puts the creature into a beast's body (Wild Shape). */
-export function shapeInto(c: Character, me: Token | undefined, b: Beast, perSq = 1) { // perSq: cells per 5 ft square (shared/grid.ts)
+export function shapeInto(c: Character, me: Token | undefined, b: Beast, perSq = 1, full = false) { // perSq: cells per 5 ft square (shared/grid.ts); full: Polymorph (every score, its traits)
   const sh = c.sheet, old = sh.abilities;
   const saved: Partial<Sheet> = {
     abilities: { ...old }, ac: sh.ac, speed: sh.speed, initBonus: sh.initBonus, hp: { ...sh.hp },
     saves: { ...sh.saves }, skills: { ...sh.skills }, attacks: sh.attacks, spells: sh.spells, sprite: sh.sprite,
-    resist: sh.resist, immune: sh.immune, vulnerable: sh.vulnerable,
+    resist: sh.resist, immune: sh.immune, vulnerable: sh.vulnerable, ...(full ? { features: sh.features, spellcasting: sh.spellcasting } : {}),
   };
+  if (full) {
+    // Polymorph: the beast's statistics replace all of its own, traits and spellcasting included
+    sh.saves = {};
+    sh.skills = {};
+    sh.features = b.multi ? [`Multiattack. The ${b.name.toLowerCase()} makes ${b.attacks.length} attacks.`] : [];
+    delete sh.spellcasting;
+    for (const k of ['resist', 'immune', 'vulnerable'] as const) delete sh[k];
+  }
   // an elemental's damage resistances, immunities and vulnerabilities (core.ts damage reads the sheet)
   for (const k of ['resist', 'immune', 'vulnerable'] as const) {
     const own = [...new Set([...(sh[k] || []), ...(b[k] || [])])];
     if (own.length) sh[k] = own;
   }
-  sh.abilities = { ...old, str: b.str, dex: b.dex, con: b.con };
+  sh.abilities = full ? { str: b.str, dex: b.dex, con: b.con, int: 3, wis: 12, cha: 6 } : { ...old, str: b.str, dex: b.dex, con: b.con }; // shortcut: beasts' mental scores aren't in the data; typical ones
   sh.ac = b.ac;
   sh.speed = b.speed; // shortcut: climb/burrow speeds aren't tracked (no climbing on the map yet)
   sh.initBonus = sh.initBonus - mod(old.dex) + mod(b.dex);
@@ -74,7 +82,7 @@ export function shapeInto(c: Character, me: Token | undefined, b: Beast, perSq =
   sh.spells = []; // no spellcasting in beast shape (concentration goes on)
   if (b.sprite) sh.sprite = b.sprite;
   sh.hp = { cur: b.hp, max: b.hp, temp: sh.hp.temp };
-  c.form = { id: b.id, name: b.name, saved, size: me?.size };
+  c.form = { id: b.id, name: b.name, saved, size: me?.size, ...(full ? { full: true } : {}) };
   // shortcut: a Large form grows the token in place without checking the room around it
   if (me) me.size = Math.max(1, Math.round(b.size * perSq));
 }
@@ -84,8 +92,10 @@ export function revert(ctx: Ctx, c: Character) {
   const f = c.form;
   if (!f) return;
   const sh = c.sheet, s = f.saved;
-  for (const ab of PHYSICAL) sh.abilities[ab] = s.abilities![ab];
-  for (const k of ['ac', 'speed', 'initBonus', 'saves', 'skills', 'attacks', 'spells', 'sprite', 'resist', 'immune', 'vulnerable'] as const) {
+  if (f.full) sh.abilities = { ...s.abilities! };
+  else for (const ab of PHYSICAL) sh.abilities[ab] = s.abilities![ab];
+  const keys = ['ac', 'speed', 'initBonus', 'saves', 'skills', 'attacks', 'spells', 'sprite', 'resist', 'immune', 'vulnerable', ...(f.full ? ['features', 'spellcasting'] : [])] as const;
+  for (const k of keys as readonly (keyof Sheet)[]) {
     if (s[k] === undefined) delete sh[k];
     else (sh as unknown as Record<string, unknown>)[k] = s[k];
   }

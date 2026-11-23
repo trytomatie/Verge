@@ -14,7 +14,10 @@ import { answerOpportunity } from './opportunity.ts';
 import { giveAway } from '../sight.ts';
 import { zoneCast, zoneShift, zoneTurnEnd, zoneTurnStart } from './zones.ts';
 import { maxDice, typeOf } from './spell-conds.ts';
-import { afterCast, arrowAfter, controlTurnEnd, controlTurnStart, fleeWhispers, heatAfter, keepUp, metalOf, reachBlock, ridersTurnEnd, ridersTurnStart, roundsFor, sleepless, targetFreed, unaffected } from './control.ts';
+import {
+  afterCast, arrowAfter, banishToken, controlTurnEnd, controlTurnStart, effectGone, fleeWhispers, heatAfter, keepUp, landNear, metalOf, reachBlock, ridersTurnEnd, ridersTurnStart,
+  roundsFor, sealed, sleepless, targetFreed, unaffected, vineAt, weaponStrike,
+} from './control.ts';
 import { boxesSee } from '../../shared/vision.ts';
 import { doorGap } from '../../shared/doors.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
@@ -78,6 +81,7 @@ export function endEffect(ctx: Ctx, caster: Character, e: SpellEffect, quiet = f
     }
   }
   if (e.self?.length) dropConds(caster, x => e.self!.includes(x));
+  effectGone(ctx, caster, e); // its marker leaves the map, the creatures it brought go
   if (e.conc && !concOf(caster)) dropConds(caster, x => x === 'concentrating');
   if (!quiet) ctx.log('act', msg('log.spEnds', { _sp: spKey(e.spell), name: name(caster) }));
 }
@@ -116,7 +120,7 @@ export function reapply(ctx: Ctx) {
 /** The start of a creature's turn: its effects count down (Shield ends here), Heroism tops up, zones act. */
 export function spellTurnStart(ctx: Ctx, c: Character) {
   const s = ctx.state;
-  for (const e of [...(c.effects || [])]) if (!e.until && --e.left <= 0) endEffect(ctx, c, e);
+  for (const e of [...(c.effects || [])]) if (!e.until && --e.left <= 0) endEffect(ctx, c, Object.assign(e, { full: true })); // full: it lasted (Banishment)
   expireTimed(ctx, c.id, 'start');
   zoneTurnStart(ctx, c);
   smiteTurnStart(ctx, c);
@@ -492,7 +496,9 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
   const base = a.fromItem?.noConc && pre.sp.conc ? { ...pre.sp, conc: false } : pre.sp; // Ring of Invisibility, potions: no concentration
   // no pick sent: the first option (Lesser Restoration: the first condition a target has)
   const fits = (k: string) => base.pickAs !== 'cures' || targets.some(x => { const tc = charOfToken(s, x.id); return !!tc && (has(tc, k) || tc.conditions.some(y => y.startsWith(`${k}:`))); });
-  const pick = base.picks ? (a.pick && base.picks.includes(a.pick) ? a.pick : a.pick ? undefined : base.picks.find(fits) || base.picks[0]) : undefined;
+  // Polymorph's beast, a summon's creature, Dimension Door's passenger: picked from the state, checked when resolved
+  const free = base.control === 'polymorph' || base.control === 'summon' || base.passenger;
+  const pick = base.picks ? (a.pick && base.picks.includes(a.pick) ? a.pick : a.pick ? undefined : base.picks.find(fits) || base.picks[0]) : free && a.pick ? String(a.pick) : undefined;
   if (base.picks && !pick) return refuse('err.badPick', { pick: String(a.pick), picks: base.picks.join(', ') });
   const sp = pick ? picked(base, pick) : base;
   const active = activeOf(c, key);
@@ -564,6 +570,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
     if (hold.hp) e.hp = hold.hp;
     if (sp.aura || sp.zone || sp.escape) e.dc = statsOf(c).spellDc;
     if (hold.on) e.on = hold.on;
+    if (hold.marker) e.marker = hold.marker;
     if (sp.zone) e.zone = { at: hold.at || [me.x, me.y], from: { x: me.x, y: me.y, size: me.size } };
     if (pick) e.pick = pick;
     if (pick && hold.targets.length) e.picks = Object.fromEntries(hold.targets.map(id => [id, pick]));
@@ -583,6 +590,7 @@ interface Hold {
   hp?: number;
   on?: Id;
   at?: [number, number]; // where a zone was aimed
+  marker?: Id; // its token on the map (Spiritual Weapon, Grasping Vine)
 }
 type Resolved = { data: unknown; hold: Hold } | Refusal;
 
@@ -622,6 +630,12 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       if (targets.some(t => t.id === me.id)) return refuse('err.attackSelf');
       const ok = living(ctx, targets);
       if (isRefusal(ok)) return ok;
+      const walled = ok.find(x => sealed(c, x));
+      if (walled) return refuse('err.inSphere', { name: name(has(c, 'sphered') ? c : walled) }); // Otiluke's Resilient Sphere
+      if (sp.control === 'weapon') {
+        cast(targets[0]);
+        return weaponStrike(ctx, c, me, key, sp, slot, targets, a, again, dmg || '0'); // Spiritual Weapon strikes from where it floats
+      }
       const far = inRange(targets);
       if (far) return far;
       // rays and beams: one attack each, at the picked targets in order (the last one gets the rest)
@@ -666,15 +680,29 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const chars = beastly.filter(x => !off.includes(x));
       if (sp.beasts === true && !beastly.length) return refuse('err.notBeastTarget', { name: name(chars0[0]) }); // Dominate Beast
       if (!chars.length) return { data: { saves: {} }, hold: none };
+      const hold0: Hold = { targets: [] };
+      let pullFrom: Token | undefined;
+      if (sp.control === 'vine') {
+        // Grasping Vine: the vine has its own square; it reaches 30 ft and pulls toward itself
+        const v = vineAt(ctx, c, me, key, list[0], a.at);
+        if (isRefusal(v)) return v;
+        const d = gap(s, v, list[0]);
+        if (d > 30) {
+          if (!again) delete scene(s).tokens[v.id];
+          return refuse('err.tooFarFromIt', { name: nameOfTok(ctx, list[0]), d, _sp: spKey(key), ft: 30 });
+        }
+        pullFrom = v;
+        hold0.marker = v.id;
+      }
       let rolled = 0;
       if (dmg) {
         const wounded = sp.hurt && chars[0].sheet.hp.cur < chars[0].sheet.hp.max; // Toll the Dead
         rolled = Math.max(0, rollEv(ctx, who, `${nm} damage`, wounded ? spellDice(sp, slot, st.castLevel, sp.hurt) : mainOf(dmg)).total);
       }
       list.forEach(t => cast(t));
-      const r = saves(ctx, c, key, sp, chars, rolled, st.spellDc, slot, splitRoll());
+      const r = saves(ctx, c, key, sp, chars, rolled, st.spellDc, slot, splitRoll(), pullFrom);
       if (sp.flee) fleeWhispers(ctx, c, r.failedAll); // Dissonant Whispers: its reaction goes on running away
-      return { data: r.data, hold: { targets: r.failed } };
+      return { data: r.data, hold: { ...hold0, targets: r.failed } };
     }
     case 'area': {
       const at = sp.origin === 'self' && sp.shape === 'circle' ? ([me.x, me.y] as [number, number]) : aimPoint(me, a);
@@ -740,6 +768,8 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       if (far) return far;
       const ok = living(ctx, targets);
       if (isRefusal(ok)) return ok;
+      const walled = ok.find(x => sealed(c, x));
+      if (walled) return refuse('err.inSphere', { name: name(has(c, 'sphered') ? c : walled) }); // Otiluke's Resilient Sphere
       const cold = sp.metal ? ok.find(x => !metalOf(x)) : undefined; // Heat Metal: a metal weapon or armor
       if (cold) return refuse('err.noMetal', { name: name(cold) });
       const darts = Array.from({ length: n }, (_, i) => targets[Math.min(i, targets.length - 1)]);
@@ -882,10 +912,29 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const d = pointFt(s, me, at);
       if (d > (sp.range || 0)) return refuse('err.tooFarFor', { d, what: nm, ft: sp.range || 0 });
       if (!freeAt(s, at[0], at[1], me.size, me.id)) return refuse('err.squareTaken');
+      // Dimension Door: one willing creature within 5 ft comes along (the pick, or a target token)
+      let rider: Token | undefined;
+      if (sp.passenger) {
+        const said = a.pick && a.pick !== 'alone' ? bodies(s).find(b => b.c.id === a.pick || b.t.id === a.pick || name(b.c).toLowerCase() === String(a.pick).toLowerCase())?.t : targets.find(t => t.id !== me.id);
+        if (said) {
+          const rc = charOfToken(s, said.id)!;
+          if (gap(s, me, said) > adjFt(s)) return refuse('err.passengerFar', { name: name(rc) });
+          if (hostile(c, rc) || INCAP.some(k => has(rc, k))) return refuse('err.passengerHostile', { name: name(rc) });
+          rider = said;
+        }
+      }
       ctx.emit({ type: 'fx', fx: key, from: me.id, at });
       Object.assign(me, { x: at[0], y: at[1] }); // a teleport: no walk, no movement used
       ctx.log('act', msg('log.spCasts', { _sp: spKey(key), ...lineUp }), { who });
-      return { data: { at }, hold: none };
+      if (rider) {
+        const spot = landNear(ctx, me, rider);
+        if (spot) {
+          ctx.emit({ type: 'fx', fx: key, from: rider.id, at: spot });
+          Object.assign(rider, { x: spot[0], y: spot[1] });
+          ctx.log('act', msg('log.passenger', { name: nameOfTok(ctx, rider) }));
+        }
+      }
+      return { data: { at, ...(rider ? { passenger: nameOfTok(ctx, rider) } : {}) }, hold: none };
     }
     default: {
       if (sp.special === 'dispel') return dispel(ctx, c, me, key, sp, slot, targets);
@@ -912,7 +961,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
 }
 
 /** Saving throws against one damage roll: failed = full damage and the conditions, saved = half or none. */
-export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Character[], rolled: number, dc: number, slot = sp.lvl, split?: { n: number; type: string }) {
+export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Character[], rolled: number, dc: number, slot = sp.lvl, split?: { n: number; type: string }, pullFrom?: Token) {
   const hits: Hit[] = [];
   const out: Record<string, string> = {};
   const failed: Id[] = []; // failed and caught by its condition
@@ -920,6 +969,12 @@ export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: 
   const pushes: Id[] = []; // Thunderwave: pushed away on a failed save
   const spared = classHooks.spare({ ctx, c, key, slot, chars }); // Sculpt Spells: they succeed without a roll
   for (const x of chars) {
+    if (sealed(c, x)) {
+      // Otiluke's Resilient Sphere: nothing passes in or out; Disintegrate destroys the sphere instead
+      if (sp.dust) for (const y of Object.values(ctx.state.characters)) for (const e of [...(y.effects || [])]) if (e.spell === "otiluke's resilient sphere" && e.targets.includes(x.id)) freeTarget(ctx, y, e, x.id);
+      out[name(x)] = 'unaffected';
+      continue;
+    }
     if (!sp.save || (sp.willing && !hostile(c, x))) {
       // no save on the cast (Otto's Irresistible Dance), or a willing creature (Levitate on an ally): it simply happens
       hits.push({ char: x.id, damage: rolled, type: sp.type, cond: sp.cond, by: c.id });
@@ -961,7 +1016,7 @@ export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: 
       (x.resources ??= {}).harm = (x.resources.harm || 0) + lost;
     }
   }
-  const from = tokenOfChar(ctx.state, c.id);
+  const from = pullFrom || tokenOfChar(ctx.state, c.id); // Grasping Vine pulls toward the vine
   if (from && sp.push) for (const id of pushes) { const t = tokenOfChar(ctx.state, id); if (t && !has(ctx.state.characters[id], 'dead')) push(ctx, from, t, sp.push); }
   return { data: { saves: out, damage: rolled }, failed, failedAll };
 }
@@ -1051,7 +1106,7 @@ spellHooks.reveal = reveal;
  *  and Mirror Image (a d20 sends the attack at a duplicate: AC 10 + DEX, destroyed on a hit). */
 spellHooks.block = (ctx, att, atok, tgt, ttok, a) => {
   const s = ctx.state;
-  if (a.melee && reachBlock(att, tgt)) {
+  if ((a.melee && reachBlock(att, tgt)) || sealed(att, tgt)) {
     ctx.log('act', msg('log.outOfReach', { name: name(att), target: name(tgt) }));
     return true;
   }
@@ -1106,6 +1161,10 @@ function seesIt(ctx: Ctx, c: Character, caster: Character) {
 function brokenByDamage(ctx: Ctx, c: Character, n: number) {
   for (const x of Object.values(ctx.state.characters)) {
     for (const e of [...(x.effects || [])]) {
+      if (SPELLS[e.spell]?.control === 'polymorph' && e.targets.includes(c.id) && !c.form) {
+        freeTarget(ctx, x, e, c.id); // the beast dropped to 0 HP: back in its own body, the spell is over for it
+        continue;
+      }
       const sp = SPELLS[e.spell];
       const calm = e.spell === 'calm emotions' && e.pick === 'indifferent'; // being harmed ends the indifference
       if ((!sp?.broken && !calm) || !e.targets.includes(c.id)) continue;
@@ -1214,6 +1273,7 @@ spellHooks.rider = (ctx, h) => {
     e.targets = [...new Set([...e.targets, tc.id])];
     e.conds = ['banished'];
     ctx.log('act', msg('log.isCond', { name: name(tc), _cond: 'cond.banished' }));
+    banishToken(ctx, e, tc.id);
   }
   let failed = !o.save;
   if (o.save) {

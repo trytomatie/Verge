@@ -127,7 +127,7 @@ export function setDead(ctx: Ctx, c: Character) {
 
 /** Damage after resistances and temp HP; at 0 HP a PC fails death saves instead (two on a crit). */
 export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boolean; type?: string; by?: Id; spell?: boolean } = {}) {
-  if (has(c, 'dead') || has(c, 'banished')) return; // banished: off this plane
+  if (has(c, 'dead') || has(c, 'banished') || has(c, 'sphered')) return; // banished: off this plane; Otiluke's sphere: nothing gets in
   const hp = c.sheet.hp;
   const tok = tokenOfChar(ctx.state, c.id);
   let n = Math.max(0, Math.round(amount));

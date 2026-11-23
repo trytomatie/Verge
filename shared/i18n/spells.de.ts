@@ -565,6 +565,7 @@ const MESSAGES: Record<string, string> = {
   'log.summonFree': '{names} gehorchen niemandem mehr',
   'err.noSummon': 'Wähle eine Kreatur mit Herausforderungsgrad {cr} oder weniger: {list}',
   'pl.react.missile': '{name} wirkt Magisches Geschoss auf dich. Schild wirken, um die Geschosse aufzuhalten?',
+  'pick.alone': 'Allein',
   'pl.summonPick': 'Welche Kreatur?',
 };
 

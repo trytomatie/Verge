@@ -10,6 +10,8 @@ import { defOf, parseLine, type ItemDef } from './items.ts';
 import { activeItems, chargesLeft, scrollDc, scrollSpell } from './magic.ts';
 import { featActionsOf } from './feats.ts';
 import { doorsNear } from './doors.ts';
+import { BEASTS, crText } from './classes/druid.ts';
+import { boxFeet, nearFt } from './grid.ts';
 
 // Class features live in shared/classes (one file per class); names and texts are translated: the name key
 // is `hb.<id>`, the texts are keys in the class's dictionaries.
@@ -250,6 +252,13 @@ function spellEntry(c: Character, key: string, sp: SpellDef, s?: GameState): Hot
     if (levels.length > 1) e.upcast = levels;
   }
   if (sp.picks && !again && !move) e.picks = sp.picks.map(id => ({ id, name: english(msg(`pick.${id}`)), nameMsg: msg(`pick.${id}`) })); // which type / form / condition
+  if (sp.control === 'polymorph') e.picks = BEASTS.map(b => ({ id: b.id, name: b.name, nameMsg: msg(`beast.${b.id}`), hint: `CR ${crText(b.cr)}` })); // the beast (the target's CR or level caps it)
+  const tok = s && Object.values(s.scenes[s.activeScene]?.tokens || {}).find(t => t.charId === c.id);
+  if (sp.passenger && s && tok) {
+    // Dimension Door: alone, or with a willing creature within 5 ft
+    const near = Object.values(s.scenes[s.activeScene].tokens).filter(t => t.charId && t.charId !== c.id && s.characters[t.charId] && s.characters[t.charId].side === c.side && boxFeet(t, tok, s.scenes[s.activeScene].grid.feet || 5) <= nearFt(s.scenes[s.activeScene].grid));
+    if (near.length) e.picks = [{ id: 'alone', name: english(msg('pick.alone')), nameMsg: msg('pick.alone') }, ...near.map(t => ({ id: t.charId!, name: s.characters[t.charId!].sheet.name }))];
+  }
   const setup = sp.noFirst && !again; // Flame Blade, Aura of Vitality: the cast only sets it up
   switch (sp.kind) {
     case 'atk':
