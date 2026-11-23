@@ -1,7 +1,7 @@
 // The DM's wall line and box tools (a Brush with `shape`, ToolsBar's Line / Box switches over the Wall,
 // Furniture and Erase brushes). Line: press, drag, release = one straight segment; or click corner by corner
 // for a polyline, ended by clicking the last corner again (a double-click), Enter, or Esc / right-click to
-// drop it. Box: drag from corner to corner (or click both corners); the outline, filled with Alt. Shift snaps
+// drop it. Box: drag from corner to corner (or click both corners); filled (solid collision); Alt gives only the outline (a room's walls). Shift snaps
 // a line to 0 / 45 / 90 degrees and a box to a square. The cells come from shared/wallshapes.ts (the same
 // rasteriser as the AI's set_walls lines) and go to onBrush in one call: one action, one undo step.
 import type { Brush } from './api.ts';
@@ -123,7 +123,7 @@ export class WallShape {
     const g = this.o.grid(), n = this.thick(b);
     const sig = JSON.stringify([b.shape, n, this.alt, g.cols, g.rows, pts]);
     if (sig === this.memo.sig) return this.memo.cells;
-    const cells = b.shape === 'rect' ? wallRectCells(pts[0], pts[1] || pts[0], n, this.alt, g.cols, g.rows) : wallLineCells(pts, n, g.cols, g.rows);
+    const cells = b.shape === 'rect' ? wallRectCells(pts[0], pts[1] || pts[0], n, !this.alt, g.cols, g.rows) : wallLineCells(pts, n, g.cols, g.rows);
     this.memo = { sig, cells };
     return cells;
   }

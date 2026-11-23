@@ -349,7 +349,7 @@ export const en: Record<string, string> = {
   'dm.tool.wallLine': 'Line',
   'dm.tool.wallLineTip': 'Switch: Wall, Furniture and Erase draw straight lines instead of painting. Drag for one line, or click corner by corner and click the last corner again (or press Enter) to finish; Esc or right-click drops it. Shift keeps it straight or diagonal. On a fine scene the line is as thick as the brush size. Doors under a wall line stay',
   'dm.tool.wallRect': 'Box',
-  'dm.tool.wallRectTip': 'Switch: Wall, Furniture and Erase draw a box instead of painting: drag from corner to corner for the walls of a room. Hold Alt for a filled box, Shift for a square. On a fine scene the walls are as thick as the brush size',
+  'dm.tool.wallRectTip': 'Switch: Wall, Furniture and Erase draw a box instead of painting: drag from corner to corner for a filled box. Hold Alt for just the outline (the walls of a room), Shift for a square. On a fine scene the walls are as thick as the brush size',
   'door.title': 'Door',
   'door.titleLocked': 'Door (locked)',
   'door.open': 'Open door',

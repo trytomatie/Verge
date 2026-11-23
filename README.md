@@ -287,8 +287,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
     - **Line:** press, drag, release for one straight line. Or click corner by corner for a bent wall and
       click the last corner again (a double-click) or press Enter to finish; Esc or right-click drops it.
       Shift keeps it straight or at 45 degrees. Lines step without diagonal gaps, so they seal sight.
-    - **Box:** drag from corner to corner (or click both corners) for the walls of a room; hold Alt for a
-      filled box, Shift for a square.
+    - **Box:** drag from corner to corner (or click both corners) for a filled box; hold Alt for just the
+      outline (the walls of a room), Shift for a square.
     - On a fine scene the line is as thick as the brush size (1, 5 or 15 ft); otherwise one square.
     - Each line or box is one Undo. A wall line keeps the doors it crosses; an erase line clears them.
   - **Doors:** the **Door** brush puts a door on the cells you drag over (touching cells make one door, so on

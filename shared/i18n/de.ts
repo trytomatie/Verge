@@ -348,7 +348,7 @@ export const de: Record<string, string> = {
   'dm.tool.wallLine': 'Linie',
   'dm.tool.wallLineTip': 'Schalter: Wand, Möbel und Löschen ziehen gerade Linien statt zu malen. Ziehen für eine Linie, oder Ecke für Ecke klicken und die letzte Ecke noch einmal klicken (oder Enter) zum Abschließen; Esc oder Rechtsklick verwirft sie. Umschalt hält sie gerade oder diagonal. Auf einer feinen Szene ist die Linie so dick wie die Pinselgröße. Türen unter einer Wandlinie bleiben',
   'dm.tool.wallRect': 'Rechteck',
-  'dm.tool.wallRectTip': 'Schalter: Wand, Möbel und Löschen ziehen ein Rechteck statt zu malen: von Ecke zu Ecke ziehen für die Wände eines Raums. Alt gedrückt: gefülltes Rechteck, Umschalt: Quadrat. Auf einer feinen Szene sind die Wände so dick wie die Pinselgröße',
+  'dm.tool.wallRectTip': 'Schalter: Wand, Möbel und Löschen ziehen ein Rechteck statt zu malen: von Ecke zu Ecke ziehen für ein gefülltes Rechteck. Alt gedrückt: nur der Rand (die Wände eines Raums), Umschalt: Quadrat. Auf einer feinen Szene sind die Wände so dick wie die Pinselgröße',
   'door.title': 'Tür',
   'door.titleLocked': 'Tür (verschlossen)',
   'door.open': 'Tür öffnen',
