@@ -60,7 +60,7 @@ export const stamp = (s: GameState) => turnInfo(s).stamp;
 
 /** A roll everyone sees (the dice popup), without a log line: callers log one line with the outcome. */
 export function rollEv(ctx: Ctx, who: string, label: string, expr: string, opts: { adv?: number; crit?: boolean; token?: Id; reroll?: number } = {}): RollResult {
-  const r = roll(expr, ctx.rng, opts);
+  const r = roll(expr, ctx.rng, { ...opts, critMax: opts.crit && ctx.state.settings.critRule === 'max' });
   if (!r) throw new Error(`bad dice "${expr}"`);
   ctx.emit({ type: 'roll', who, label, expr: r.expr, dice: r.dice, total: r.total, ...(opts.token ? { token: opts.token } : {}) });
   return r;
@@ -213,8 +213,22 @@ function advantage(s: GameState, att: Character, atok: Token, tgt: Character, tt
   if (has(att, 'hidden')) add(1, 'unseen');
   if (['prone', 'restrained', 'poisoned'].some(x => has(att, x))) add(-1, 'hindered');
   if (a.longRange) add(-1, 'long range');
+  if (a.melee && s.settings.flanking && flanked(s, att, atok, tgt, ttok)) add(1, 'flanking');
   if (!a.melee && bodies(s).some(b => b.c.id !== att.id && hostile(att, b.c) && !isOut(b.c) && gap(s, atok, b.t) <= ftPer(s))) add(-1, 'enemy next to you');
   return Object.assign(r, { helpless, dist });
+}
+
+/** Optional flanking rule (settings.flanking): the attacker is next to the target and an ally that can act
+ *  stands next to it on the opposite side. shortcut: compares token centres, so big creatures flank loosely. */
+export function flanked(s: GameState, att: Character, atok: Token, tgt: Character, ttok: Token) {
+  if (gap(s, atok, ttok) > ftPer(s)) return false;
+  const mid = (t: Token) => [t.x + t.size / 2, t.y + t.size / 2];
+  const [tx, ty] = mid(ttok), [ax, ay] = mid(atok);
+  return bodies(s).some(b => {
+    if (b.c.id === att.id || b.c.id === tgt.id || hostile(att, b.c) || !hostile(b.c, tgt) || isOut(b.c) || gap(s, b.t, ttok) > ftPer(s)) return false;
+    const [bx, by] = mid(b.t);
+    return Math.sign(bx - tx) === -Math.sign(ax - tx) && Math.sign(by - ty) === -Math.sign(ay - ty);
+  });
 }
 
 /** Is a creature hostile to `tgt` (other than the attacker) standing next to it? (Sneak Attack) */

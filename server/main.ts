@@ -8,12 +8,14 @@ import path from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ClientMsg, ServerMsg } from '../shared/protocol.ts';
 import type { Actor } from '../shared/types.ts';
-import { clientIp, loadConfig, loginBlocked, makeAuth, originOk, recordFailure, type Who } from './auth.ts';
+import { clientIp, COOKIE, loadConfig, loginBlocked, makeAuth, originOk, recordFailure, type Who } from './auth.ts';
+import { campaignStore } from './campaigns.ts';
+import { admitted, joinPlayer } from './lobby.ts';
 import { createHub } from './events.ts';
 import { createMcp } from './mcp.ts';
 import { MAP_MAX_BYTES, storeMap } from './scenes.ts';
 import { campaignDir, load, makeSaver, ROOT } from './store.ts';
-import { createTable, newId } from './table.ts';
+import { createTable } from './table.ts';
 import { startTunnel } from './tunnel.ts';
 import { eventFor, tokenVisible, viewFor } from './view.ts';
 
@@ -28,9 +30,17 @@ const auth = makeAuth(cfg);
 const savesDir = path.resolve(arg('--saves') || path.join(ROOT, 'saves'));
 if (argv.includes('--fresh')) fs.rmSync(path.join(savesDir, cfg.campaign), { recursive: true, force: true });
 
-const saver = makeSaver(cfg.campaign, savesDir);
+let saver = makeSaver(cfg.campaign, savesDir);
+const campaigns = campaignStore(savesDir);
+const cfgFile = path.resolve(arg('--config') || path.join(ROOT, 'verge.config.json'));
 const hub = createHub();
 const clients = new Map<WebSocket, Who>();
+// player ids from before a campaign switch -> their id in the open campaign (cookies carry the old one)
+// shortcut: in memory only; after a restart a player of another campaign logs in again.
+const moved = new Map<string, string>();
+const resolve = (who: Who): Who => (who.role === 'player' && !table.state.players[who.id] && moved.has(who.id) ? { role: 'player', id: moved.get(who.id)! } : who);
+/** Does this client get the table? The DM always; players once the DM let them in (server/lobby.ts). */
+const seated = (who: Who) => who.role === 'dm' || admitted(table.state.players[who.id]);
 
 const send = (ws: WebSocket, m: ServerMsg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m));
 let broadcastQueued = false;
@@ -40,7 +50,19 @@ function broadcastState() {
   broadcastQueued = true;
   setImmediate(() => {
     broadcastQueued = false;
-    for (const [ws, who] of clients) send(ws, { t: 'state', s: viewFor(table.state, who) });
+    for (const [ws, who] of clients) {
+      if (seated(who)) {
+        send(ws, { t: 'state', s: viewFor(table.state, who) });
+        continue;
+      }
+      // the lobby view: nothing of the table until the DM lets them in; denied or kicked = disconnected
+      const p = who.role === 'player' ? table.state.players[who.id] : undefined;
+      if (!p?.lobby) ws.close(4001, 'unknown player');
+      else {
+        send(ws, { t: 'lobby', status: p.lobby });
+        if (p.lobby === 'denied') ws.close(4003, 'not let in');
+      }
+    }
   });
 }
 
@@ -53,7 +75,7 @@ const table = createTable(load(cfg.campaign, savesDir), {
       const tok = s.scenes[s.activeScene]?.tokens[String(action.token)];
       if (tok)
         for (const [ws, who] of clients)
-          if (who.role === 'dm' || tokenVisible(s, tok.id)) send(ws, { t: 'pos', token: tok.id, x: tok.x, y: tok.y, facing: tok.facing });
+          if (seated(who) && (who.role === 'dm' || tokenVisible(s, tok.id))) send(ws, { t: 'pos', token: tok.id, x: tok.x, y: tok.y, facing: tok.facing });
       return;
     }
     saver.save(s);
@@ -62,12 +84,62 @@ const table = createTable(load(cfg.campaign, savesDir), {
   onEvent(e) {
     const pe = eventFor(table.state, e);
     for (const [ws, who] of clients) {
+      if (!seated(who)) continue;
       const out = who.role === 'dm' ? e : pe;
       if (out) send(ws, { t: 'ev', e: out });
     }
     hub.push('event', { event: e });
   },
 });
+
+if (cfg.tunnel && table.state.settings.approval === undefined) table.state.settings.approval = true; // over the internet: ask first
+
+/* ---------------------------------------------------------------------- campaigns */
+
+/** Saves this campaign and opens another; connected players follow by name (the lobby is per campaign). */
+function switchCampaign(id: string): { id: string } | string {
+  if (!campaigns.exists(id)) return `No campaign "${id}"`;
+  if (id === cfg.campaign) return { id };
+  for (const p of Object.values(table.state.players)) p.online = false;
+  saver.save(table.state);
+  saver.flush();
+  const s = load(id, savesDir);
+  if (cfg.tunnel && s.settings.approval === undefined) s.settings.approval = true;
+  for (const [ws, w] of clients) {
+    if (w.role !== 'player') continue;
+    const p = joinPlayer(s, table.state.players[w.id]?.name || '');
+    p.online = true;
+    moved.set(w.id, p.id);
+    clients.set(ws, { role: 'player', id: p.id });
+    send(ws, { t: 'hello', you: { role: 'player', id: p.id, name: p.name } });
+  }
+  cfg.campaign = id;
+  saver = makeSaver(id, savesDir);
+  try {
+    const j = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+    fs.writeFileSync(cfgFile, JSON.stringify({ ...j, campaign: id }, null, 2) + '\n'); // the next start opens it too
+  } catch (e) {
+    console.error('[campaigns] could not save the active campaign:', e);
+  }
+  table.replace(s); // saves and broadcasts
+  hub.push('action', { who: 'DM', action: { type: 'switchCampaign', id } });
+  console.log(`Verge: switched to ${s.campaign.name}`);
+  return { id };
+}
+
+/** POST /api/campaigns { op, ... } (DM only). */
+function campaignOp(b: any): object | string {
+  const id = String(b.id || '');
+  if (b.op === 'create') return campaigns.create(b.name, b.template ? String(b.template) : undefined);
+  if (b.op === 'switch') return switchCampaign(id);
+  if (b.op === 'duplicate') {
+    if (id === cfg.campaign) saver.flush();
+    return campaigns.duplicate(id, b.name);
+  }
+  if (b.op === 'delete') return b.confirm === true ? campaigns.remove(id, cfg.campaign) : 'Confirm the delete';
+  if (b.op === 'import') return campaigns.importFrom(b.data, b.name);
+  return 'Unknown campaign operation';
+}
 
 const actorOf = (who: Who): Actor => (who.role === 'dm' ? { role: 'dm' } : { role: 'player', id: who.id });
 
@@ -114,7 +186,7 @@ async function rawBody(req: http.IncomingMessage, limit: number): Promise<Buffer
   return n > limit ? Buffer.alloc(limit + 1) : Buffer.concat(parts);
 }
 
-const mcp = createMcp({ table, hub, auth, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name) });
+const mcp = createMcp({ table, hub, auth, campaigns: { list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name) });
 let vite: import('vite').ViteDevServer | null = null;
 
 const server = http.createServer(async (req, res) => {
@@ -131,18 +203,17 @@ const server = http.createServer(async (req, res) => {
         recordFailure(ip);
         return json(res, 401, { error: 'Wrong password', errorKey: 'err.wrongPassword' });
       }
-      const name = String(b.name || '').trim().slice(0, 30) || 'Player';
       const s = table.state;
-      let player = Object.values(s.players).find(pl => pl.name.toLowerCase() === name.toLowerCase());
-      if (!player) {
-        player = { id: newId('p'), name };
-        s.players[player.id] = player; // shortcut: added outside act(); no undo step for joins
-        hub.push('action', { who: name, action: { type: 'join' } });
+      const before = JSON.stringify([s.players, s.queue]);
+      const player = joinPlayer(s, String(b.name || '')); // shortcut: outside act(); no undo step for joins
+      if (JSON.stringify([s.players, s.queue]) !== before) {
+        hub.push('action', { who: player.name, action: { type: 'join', waiting: !!player.lobby } });
         broadcastState();
         saver.save(s);
       }
-      return json(res, 200, { ok: true }, { 'set-cookie': auth.cookie(req, { role: 'player', id: player.id }) });
+      return json(res, 200, { ok: true, waiting: !!player.lobby }, { 'set-cookie': auth.cookie(req, { role: 'player', id: player.id }) });
     }
+    if (p === '/api/logout' && req.method === 'POST') return json(res, 200, { ok: true }, { 'set-cookie': `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` });
 
     if (p === '/dm') {
       if (!auth.checkDmKey(url.searchParams.get('key') || '')) {
@@ -154,7 +225,8 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    const who = auth.who(req);
+    const login = auth.who(req);
+    const who = login && resolve(login);
     if (p === '/api/session') {
       if (!who) return json(res, 401, { campaign: table.state.campaign.name });
       const s = table.state;
@@ -172,8 +244,20 @@ const server = http.createServer(async (req, res) => {
       const r = storeMap(path.join(savesDir, cfg.campaign, 'maps'), await rawBody(req, MAP_MAX_BYTES), url.searchParams.get('name') || 'map');
       return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, r);
     }
+    // campaigns (DM only): list, create/switch/duplicate/delete/import, export as one JSON with its files
+    if (p === '/api/campaigns' || p === '/api/campaigns/export') {
+      if (who?.role !== 'dm' || !originOk(req)) return json(res, 403, { error: 'DM only' });
+      if (p === '/api/campaigns/export') {
+        const id = url.searchParams.get('id') || cfg.campaign;
+        if (id === cfg.campaign) saver.flush();
+        const r = campaigns.exportOf(id);
+        return typeof r === 'string' ? json(res, 404, { error: r }) : json(res, 200, r, { 'content-disposition': `attachment; filename="${id}.verge.json"` });
+      }
+      const r = req.method === 'POST' ? campaignOp(await body(req, 100e6)) : {};
+      return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, { ...r, active: cfg.campaign, list: campaigns.list() });
+    }
     if (p.startsWith('/c/')) {
-      if (!who) return void res.writeHead(401).end();
+      if (!who || !seated(who)) return void res.writeHead(401).end();
       // seed files (campaigns/<id>/), then uploads (saves/<id>/)
       if (serveFile(res, campaignDir(cfg.campaign), p.slice(3), 'max-age=3600')) return;
       if (serveFile(res, path.join(savesDir, cfg.campaign), p.slice(3), 'max-age=3600')) return;
@@ -195,16 +279,17 @@ const server = http.createServer(async (req, res) => {
 const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
 server.on('upgrade', (req, socket, head) => {
   if (new URL(req.url || '/', 'http://x').pathname !== '/ws') return; // vite's HMR socket handles its own
-  const who = auth.who(req);
-  if (!who || !originOk(req)) return void socket.destroy();
+  const login = auth.who(req);
+  if (!login || !originOk(req)) return void socket.destroy();
+  const who = resolve(login);
   wss.handleUpgrade(req, socket, head, ws => {
     clients.set(ws, who);
     const pl = who.role === 'player' ? table.state.players[who.id] : undefined;
     if (who.role === 'player' && !pl) return void ws.close(4001, 'unknown player');
     if (pl) pl.online = true;
     send(ws, { t: 'hello', you: { role: who.role, id: pl?.id, name: pl?.name } });
-    send(ws, { t: 'state', s: viewFor(table.state, who) });
-    broadcastState();
+    if (seated(who)) send(ws, { t: 'state', s: viewFor(table.state, who) });
+    broadcastState(); // a waiting player gets the lobby view from here
     ws.on('message', raw => {
       let m: ClientMsg;
       try {
@@ -213,13 +298,17 @@ server.on('upgrade', (req, socket, head) => {
         return;
       }
       if (m.t !== 'act' || !m.a || typeof m.a.type !== 'string') return;
-      const r = table.act(actorOf(who), m.a);
-      if (r.ok) hub.push('action', { who: pl?.name || 'DM', role: who.role, action: m.a });
+      const w = clients.get(ws); // may change with a campaign switch
+      if (!w || !seated(w)) return void (m.id !== undefined && send(ws, { t: 'res', id: m.id, ok: false, error: 'Waiting for the DM', errorKey: 'lobby.waiting' })); // in the lobby: no actions
+      const r = table.act(actorOf(w), m.a);
+      if (r.ok) hub.push('action', { who: w.role === 'player' ? table.state.players[w.id]?.name : 'DM', role: w.role, action: m.a });
       if (m.id !== undefined) send(ws, { t: 'res', id: m.id, ...r });
     });
     ws.on('close', () => {
+      const w = clients.get(ws);
       clients.delete(ws);
-      if (pl && ![...clients.values()].some(w => w.role === 'player' && w.id === pl.id)) pl.online = false;
+      const p = w?.role === 'player' ? table.state.players[w.id] : undefined;
+      if (p && ![...clients.values()].some(x => x.role === 'player' && x.id === p.id)) p.online = false;
       broadcastState();
     });
   });

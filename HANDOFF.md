@@ -126,6 +126,20 @@ other PCs and runs the table).
   picks `?lang=`, then localStorage `verge.lang`, then the browser; pickers in DM Settings and the sheet
   drawer. Still English: DM-only refusals (fight/initiative/rest/rule/scene/token admin), DM queue texts,
   spell descriptions and damage types, roll labels, the AI prompt, the map dev harness.
+- **Lobby** (`server/lobby.ts`): `settings.approval` (set at start with `--tunnel`): `joinPlayer` gives a
+  new name `Player.lobby = 'waiting'` + a 'join' queue item; handlers `approve` (`always` ->
+  `settings.allowNames`), `deny`, `kick` (DM; the AI only with `settings.aiApproves`). main.ts sends a
+  player who isn't let in only `{t:'lobby'}` (no state, events, /c/ files or actions; 'denied' closes the
+  socket with 4003); `viewFor` hides waiting players. Client: `client/src/lobby/Lobby.tsx`.
+- **Table rules**: optional `Settings` fields, unset = default behaviour (`shared/types.ts`): showDamage
+  (view.ts eventFor: `noNum`), playerEndTurn (nextTurn), enemyHp (view.ts publicHp), hitChance (bar.tsx),
+  critRule (rollEv -> dice `critMax`), flanking (core.ts `flanked`), deathSavesPublic (viewFor),
+  playersRollInit (startCombat: `Combatant.waiting`, handler `rollInitiative`). UI `client/src/dm/TableRules.tsx`.
+- **Campaigns** (`server/campaigns.ts`): list/create (empty or template, files copied into the save)/
+  duplicate/remove (never the active one)/export+import (one JSON, files base64). main.ts: `/api/campaigns`
+  (DM, POST `{op}`), `/api/campaigns/export?id=`, `switchCampaign` (flush, `table.replace`, new saver,
+  players follow by name via `joinPlayer`, old cookie ids mapped in memory, config file updated). MCP
+  tools in `server/lobby-mcp.ts`. UI `client/src/dm/Campaigns.tsx`.
 - **Server** (`server/main.ts`): login (password + name -> player, cookie), `/dm?key=`, `/c/*` campaign
   files, `/assets/*` sprites, websocket `/ws`, MCP, Vite middleware in `--dev`, cloudflared with `--tunnel`.
   Saves: `saves/<campaign>/state.json` (atomic) + history; seed `campaigns/<id>/campaign.json`.

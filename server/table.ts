@@ -7,6 +7,7 @@ import { cryptoRng, roll, type Rng } from './dice.ts';
 import { rulesHandlers } from './rules/index.ts';
 import { sceneHandlers } from './scenes.ts';
 import { libraryHandlers } from './library.ts';
+import { lobbyHandlers } from './lobby.ts';
 import { sizeSquares } from '../shared/statblock.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
 import { findPath, pathFeet, segmentClear } from '../shared/collision.ts';
@@ -387,7 +388,7 @@ export interface TableOpts {
 export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
-  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...libraryHandlers, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...libraryHandlers, ...lobbyHandlers, ...lobbyHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
     return {
@@ -446,6 +447,12 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       return state;
     },
     act,
+    /** Swaps in another game (campaign switch): no undo across it. */
+    replace(s: GameState) {
+      state = s;
+      undoStack.length = 0;
+      opts.onChange?.(state);
+    },
     handlerNames: () => Object.keys(handlers),
   };
 }

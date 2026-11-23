@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { campaignStore, slug } from '../server/campaigns.ts';
+
+const SEED = 'guild-of-last-resort';
+const fresh = () => campaignStore(fs.mkdtempSync(path.join(os.tmpdir(), 'verge-camps-')));
+
+test('campaigns: list shows the built-in seed; create empty and from a template', () => {
+  const c = fresh();
+  assert.deepEqual(c.list().map(x => [x.id, x.seed, x.saved]), [[SEED, true, false]]);
+  assert.equal(c.create('  '), 'Give the campaign a name');
+  assert.match(String(c.create('X', 'nope')), /No campaign/);
+  const empty = c.create('Lost Mine!') as { id: string };
+  assert.equal(empty.id, 'lost-mine');
+  const e = c.read('lost-mine');
+  assert.equal(e.campaign.name, 'Lost Mine!');
+  assert.equal(Object.keys(e.scenes).length, 1);
+  assert.equal(Object.keys(e.characters).length, 0);
+  assert.equal((c.create('Lost Mine') as { id: string }).id, 'lost-mine-2', 'ids stay unique');
+  const t = c.create('Guild 2', SEED) as { id: string };
+  const g = c.read(t.id);
+  assert.equal(Object.keys(g.characters).filter(id => g.characters[id].kind === 'pc').length, 5);
+  assert.deepEqual(g.players, {});
+  assert.equal(g.campaign.id, t.id);
+  // the maps came along (they are served from the save folder now)
+  const url = Object.values(g.scenes).find(s => s.map)!.map!.url;
+  const exp = c.exportOf(t.id);
+  assert.ok(typeof exp !== 'string' && exp.files[url.slice(3)], url);
+});
+
+test('campaigns: duplicate keeps players; delete needs another active campaign and keeps seeds', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verge-camps-'));
+  const c = campaignStore(dir);
+  const a = c.create('Alpha') as { id: string };
+  const s = c.read(a.id);
+  s.players.p1 = { id: 'p1', name: 'Chris' };
+  fs.writeFileSync(path.join(dir, a.id, 'state.json'), JSON.stringify(s));
+  const d = c.duplicate(a.id, 'Alpha copy') as { id: string };
+  assert.equal(c.read(d.id).campaign.name, 'Alpha copy');
+  assert.equal(c.read(d.id).players.p1.name, 'Chris');
+  assert.equal(c.remove(a.id, a.id), 'Switch to another campaign before deleting this one');
+  assert.deepEqual(c.remove(a.id, SEED), { reset: false });
+  assert.ok(!c.exists(a.id));
+  assert.match(String(c.remove(SEED, d.id)), /nothing to delete/);
+  assert.ok(c.exists(SEED));
+});
+
+test('campaigns: export and import round trip; import refuses junk and paths outside', () => {
+  const c = fresh();
+  const a = c.create('Alpha') as { id: string };
+  const exp = c.exportOf(a.id);
+  assert.ok(typeof exp !== 'string');
+  exp.files['maps/m.png'] = Buffer.from('png!').toString('base64');
+  exp.files['../../evil.txt'] = Buffer.from('x').toString('base64');
+  exp.files['state.json'] = Buffer.from('{}').toString('base64');
+  const back = JSON.parse(JSON.stringify(exp)); // through JSON, like a file
+  const r = c.importFrom(back) as { id: string };
+  assert.equal(r.id, 'alpha-2');
+  const again = c.exportOf(r.id);
+  assert.ok(typeof again !== 'string');
+  assert.equal(Buffer.from(again.files['maps/m.png'], 'base64').toString(), 'png!');
+  assert.ok(!fs.existsSync(path.join(os.tmpdir(), 'evil.txt')), 'nothing lands outside the save folder');
+  assert.ok(again.files['evil.txt'], '"../" is cut off, the file stays inside');
+  assert.equal(c.read(r.id).campaign.name, 'Alpha');
+  assert.equal(c.importFrom({ hello: 1 }), 'Not a Verge campaign export');
+  assert.equal(slug('Über die Brücke!'), 'uber-die-brucke');
+});

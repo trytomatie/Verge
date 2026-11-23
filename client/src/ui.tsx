@@ -248,9 +248,9 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
           <span className="sh-name" title={s.name}>{s.name}</span>
           {!isNpcView && <span className="sh-sub">{[s.race, s.cls].filter(Boolean).join(' ') || s.role}</span>}
           {dm && <span className="sh-tag">{c.kind === 'pc' ? (player ? t('card.playedBy', { name: player }) : c.ai ? t('card.aiPlays') : t('card.unclaimed')) : t(`side.${c.side}`)}</span>}
-          <div className="sh-hp" aria-label={t('sh.hp.t')} {...statTip('hp', isNpcView ? `${s.hp.cur}%` : `${s.hp.cur}/${s.hp.max}`)}>
+          <div className="sh-hp" aria-label={t('sh.hp.t')} {...statTip('hp', isNpcView ? (s.hp.max ? `${s.hp.cur}%` : '?') : `${s.hp.cur}/${s.hp.max}`)}>
             <Ico id="icon_stat_hp" alt={t('card.hp')} fallback={<span className="ttl">{t('card.hp')}</span>} />
-            <span>{isNpcView ? `${s.hp.cur}%` : `${s.hp.cur}/${s.hp.max}${s.hp.temp ? ` +${s.hp.temp}` : ''}`}</span>
+            <span>{isNpcView ? (s.hp.max ? `${s.hp.cur}%` : '?') : `${s.hp.cur}/${s.hp.max}${s.hp.temp ? ` +${s.hp.temp}` : ''}`}</span>
             <HpBar c={c} width="100%" />
           </div>
         </div>

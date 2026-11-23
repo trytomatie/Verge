@@ -165,6 +165,7 @@ export interface Scene {
 export interface Combatant {
   tokenId: Id;
   init: number;
+  waiting?: boolean; // its player hasn't rolled initiative yet (settings.playersRollInit); sorted last
 }
 
 export interface Economy {
@@ -208,6 +209,7 @@ export interface Player {
   name: string;
   charId?: Id;
   online?: boolean;
+  lobby?: 'waiting' | 'denied'; // not at the table yet (server/lobby.ts); unset = let in
 }
 
 export interface Settings {
@@ -216,6 +218,19 @@ export interface Settings {
   dmCalcs: boolean; // true = the DM rules on verdicts instead of the engine
   animMs: number; // walk animation per square, 0 = off
   prep?: boolean; // "preparing the scene": players see a curtain, no map, tokens or map events
+  // lobby (server/lobby.ts)
+  approval?: boolean; // new names wait for the DM's OK (switched on at start when tunnelled)
+  aiApproves?: boolean; // the AI may approve/deny joins
+  allowNames?: string[]; // names let in without asking
+  // table rules; unset = the default behaviour named here
+  showDamage?: boolean; // false: players see no damage numbers (default: they do)
+  playerEndTurn?: boolean; // false: only the DM side ends turns (default: players end their own)
+  enemyHp?: 'pct' | 'bar' | 'hidden'; // what players see of NPC HP (default 'pct')
+  hitChance?: boolean; // false: no hit chance while aiming (default: shown)
+  critRule?: 'double' | 'max'; // crit damage: dice doubled (default) or max dice + a roll
+  flanking?: boolean; // optional rule: melee with an ally on the opposite side has advantage (default off)
+  deathSavesPublic?: boolean; // false: players see only their own death saves (default: everyone's)
+  playersRollInit?: boolean; // true: online players roll their PC's initiative themselves (default: engine rolls)
 }
 
 export interface Talk {

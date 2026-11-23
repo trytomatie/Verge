@@ -47,7 +47,7 @@ export function useAim(state: GameState, charId: Id | undefined, after?: (e: Hot
 function hitHint(state: GameState, e: HotbarEntry, tokenId: Id) {
   const c = charOfToken(state, tokenId);
   if (!c) return undefined;
-  if (e.hit !== undefined && c.sheet.ac) {
+  if (e.hit !== undefined && c.sheet.ac && state.settings.hitChance !== false) {
     const need = c.sheet.ac - e.hit; // d20 roll needed
     const pct = Math.max(5, Math.min(95, (21 - need) * 5));
     return t('pl.toHit', { name: c.sheet.name, pct });

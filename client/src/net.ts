@@ -11,6 +11,9 @@ let ws: WebSocket | null = null;
 let state: GameState | null = null;
 let me: Me | null = null;
 let connected = false;
+/** Not at the table: waiting for the DM, turned away/kicked, or unknown here (log in again). */
+export type Lobby = 'waiting' | 'denied' | 'gone' | null;
+let lobby: Lobby = null;
 let reqN = 0;
 const pending = new Map<number, (r: Res) => void>();
 const stateSubs = new Set<() => void>();
@@ -28,7 +31,8 @@ export function connect() {
   ws.onmessage = ev => {
     const m: ServerMsg = JSON.parse(ev.data);
     if (m.t === 'hello') me = m.you;
-    else if (m.t === 'state') state = m.s;
+    else if (m.t === 'state') (state = m.s), (lobby = null);
+    else if (m.t === 'lobby') lobby = m.status;
     else if (m.t === 'ev') return eventSubs.forEach(f => f(m.e));
     else if (m.t === 'pos') {
       const sc = state?.scenes[state.activeScene], tk = sc?.tokens[m.token];
@@ -43,11 +47,13 @@ export function connect() {
     }
     notify();
   };
-  ws.onclose = () => {
+  ws.onclose = ev => {
     connected = false;
-    notify();
     for (const f of pending.values()) f({ ok: false, error: 'Disconnected', errorKey: 'err.disconnected' });
     pending.clear();
+    // 4003: the DM turned us away or kicked us; 4001: this campaign doesn't know us. No reconnect.
+    if (ev.code === 4003 || ev.code === 4001) return (lobby = ev.code === 4003 ? 'denied' : 'gone'), (state = null), notify();
+    notify();
     setTimeout(connect, 1500); // the server restarts or the tunnel blips: reconnect
   };
 }
@@ -70,9 +76,9 @@ const subscribe = (f: () => void) => {
   stateSubs.add(f);
   return () => void stateSubs.delete(f);
 };
-let snap: { state: GameState | null; me: Me | null; connected: boolean } = { state, me, connected };
+let snap: { state: GameState | null; me: Me | null; connected: boolean; lobby: Lobby } = { state, me, connected, lobby };
 const getSnap = () => {
-  if (snap.state !== state || snap.me !== me || snap.connected !== connected) snap = { state, me, connected };
+  if (snap.state !== state || snap.me !== me || snap.connected !== connected || snap.lobby !== lobby) snap = { state, me, connected, lobby };
   return snap;
 };
 

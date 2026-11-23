@@ -39,9 +39,9 @@ export const ANY_CANTRIPS = [
 /** Book of Ancient Secrets: 1st-level ritual spells of any class (PHB). */
 export const FIRST_RITUALS = ['alarm', 'comprehend languages', 'detect magic', 'detect poison and disease', 'find familiar', 'identify', 'illusory script', 'purify food and drink', 'speak with animals', "tenser's floating disk", 'unseen servant'];
 
-const txt = (id: string) => () => msg(`hb.${id}.text`); // not named t: the i18n test would read its calls as translation keys
-const inv = (id: string, name: string, o: Partial<ClassFeature> = {}): ClassFeature => feat(`inv-${id}`, name, 2, { when: c => hasInvocation(c, id), text: txt(`inv-${id}`), ...o });
-const pact = (id: string, name: string, o: Partial<ClassFeature> = {}): ClassFeature => feat(`pact-${id}`, name, 3, { when: c => pactOf(c) === id, text: txt(`pact-${id}`), ...o });
+const t = (id: string) => () => msg(`hb.${id}.text`);
+const inv = (id: string, name: string, o: Partial<ClassFeature> = {}): ClassFeature => feat(`inv-${id}`, name, 2, { when: c => hasInvocation(c, id), text: t(`inv-${id}`), ...o });
+const pact = (id: string, name: string, o: Partial<ClassFeature> = {}): ClassFeature => feat(`pact-${id}`, name, 3, { when: c => pactOf(c) === id, text: t(`pact-${id}`), ...o });
 
 export const warlock: ClassDef = {
   id: 'warlock',
@@ -65,9 +65,9 @@ export const warlock: ClassDef = {
   spellRange: (c, key, ft) => (key === 'eldritch blast' && hasInvocation(c, 'eldritch-spear') ? 300 : ft),
   subclassLevel: 1,
   features: [
-    feat('pact-magic', 'Pact Magic', 1, { text: txt('pact-magic') }),
+    feat('pact-magic', 'Pact Magic', 1, { text: t('pact-magic') }),
     // shortcut: 2 invocations known (PHB levels 2-4); the count grows at 5, 7, 9... make Choice.count level-based then
-    feat('eldritch-invocations', 'Eldritch Invocations', 2, { choices: { count: 2, options: INVOCATIONS, key: 'inv' }, text: txt('eldritch-invocations') }),
+    feat('eldritch-invocations', 'Eldritch Invocations', 2, { choices: { count: 2, options: INVOCATIONS, key: 'inv' }, text: t('eldritch-invocations') }),
     inv('agonizing-blast', 'Agonizing Blast'),
     inv('armor-of-shadows', 'Armor of Shadows', { cost: 'action', target: 'self' }),
     inv('beast-speech', 'Beast Speech', { cost: 'action', target: 'self' }),
@@ -83,7 +83,7 @@ export const warlock: ClassDef = {
     inv('misty-visions', 'Misty Visions', { cost: 'action', target: 'self' }),
     inv('repelling-blast', 'Repelling Blast'),
     inv('thief-of-five-fates', 'Thief of Five Fates', { cost: 'action', target: 'token', rangeFt: 30, max: () => 1, rest: 'long' }),
-    feat('pact-boon', 'Pact Boon', 3, { choices: { count: 1, options: ['chain', 'blade', 'tome'], key: 'pact' }, text: txt('pact-boon') }),
+    feat('pact-boon', 'Pact Boon', 3, { choices: { count: 1, options: ['chain', 'blade', 'tome'], key: 'pact' }, text: t('pact-boon') }),
     pact('chain', 'Pact of the Chain', { cost: 'action', target: 'self', choices: { count: 1, options: FAMILIARS, key: 'familiar' } }),
     pact('blade', 'Pact of the Blade', { cost: 'action', target: 'self', choices: { count: 1, options: Object.keys(PACT_WEAPONS), key: 'pactweapon' } }),
     pact('tome', 'Pact of the Tome', { choices: { count: 3, options: ANY_CANTRIPS, key: 'sp' } }),
@@ -91,15 +91,15 @@ export const warlock: ClassDef = {
   subclasses: [
     {
       id: 'archfey', name: 'The Archfey', expanded: ['faerie fire', 'sleep', 'calm emotions', 'phantasmal force'],
-      features: [feat('fey-presence', 'Fey Presence', 1, { cost: 'action', target: 'area', max: () => 1, rest: 'short', text: txt('fey-presence') })],
+      features: [feat('fey-presence', 'Fey Presence', 1, { cost: 'action', target: 'area', max: () => 1, rest: 'short', text: t('fey-presence') })],
     },
     {
       id: 'fiend', name: 'The Fiend', expanded: ['burning hands', 'command', 'blindness/deafness', 'scorching ray'],
-      features: [feat('dark-ones-blessing', "Dark One's Blessing", 1, { text: txt('dark-ones-blessing') })],
+      features: [feat('dark-ones-blessing', "Dark One's Blessing", 1, { text: t('dark-ones-blessing') })],
     },
     {
       id: 'great-old-one', name: 'The Great Old One', expanded: ['dissonant whispers', "tasha's hideous laughter", 'detect thoughts', 'phantasmal force'],
-      features: [feat('awakened-mind', 'Awakened Mind', 1, { cost: 'free', target: 'token', rangeFt: 30, text: txt('awakened-mind') })],
+      features: [feat('awakened-mind', 'Awakened Mind', 1, { cost: 'free', target: 'token', rangeFt: 30, text: t('awakened-mind') })],
     },
   ],
   en: {

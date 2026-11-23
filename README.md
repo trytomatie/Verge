@@ -23,7 +23,8 @@ campaign as ported.
 
 ## Players
 
-Open the link, type your name and the table password, pick your character.
+Open the link, type your name and the table password, pick your character. If the DM asks for approval
+(on by default with `--tunnel`), a new name waits on a "Waiting for the DM to let you in..." screen first.
 
 - **Move:** click the square to walk to (or drag your token, or WASD / arrow keys). In a fight you move on your
   turn, within your speed; the squares you can still reach are shown, with the cost in feet.
@@ -130,6 +131,20 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   stat block from a book, PDF or website (or library JSON) and **Read it** fills the form. **Ask the AI:**
   describe the creature; the AI DM builds it (`create_npc`) and it opens in the editor for you to check.
   Saving, editing and deleting are undoable; placed copies keep their own stats.
+- **Lobby** (settings): **Players need my approval to join**. A new name lands in Needs attention and a
+  popup with **Let in / Always allow / Deny**; known players walk in. The player list there has **Kick**
+  (two clicks: disconnects, frees their PC, needs approval again). **The AI may let players in** allows
+  the MCP tools `approve_player` / `deny_player`. The lobby is per campaign.
+- **Table rules** (settings): damage numbers for players, players end their own turn, hit chance when
+  aiming, everyone sees death saves, flanking (optional rule: melee advantage with an ally opposite),
+  players roll their own initiative (a Roll initiative button; until then they wait at the end of the
+  order), DM rulings instead of the engine, enemy HP for players (percent / bar only / hidden), critical
+  hits (double dice / max dice + a roll), gambits per fight. Defaults are the normal behaviour.
+- **Campaigns** tab: open (switch: saves this one, players at the table follow), **Copy**, **Export** (one
+  JSON with the maps and pictures), **Delete** (two clicks; never the open one; a built-in campaign only
+  loses its save: **Reset**), **New campaign** (empty or a copy of another), **Import a campaign file**.
+  The open campaign is remembered in `verge.config.json`. The AI has `list_campaigns`,
+  `switch_campaign`, `create_campaign`.
 - **Undo** (top) takes back the last change.
 
 ## The AI DM

@@ -1,0 +1,91 @@
+// The DM's Campaigns panel: list, switch, create (empty or from a template), duplicate, export/import and
+// delete (two clicks; never the open campaign). Talks to /api/campaigns (server/main.ts, server/campaigns.ts).
+import { useEffect, useRef, useState } from 'react';
+import { errorText, t } from '../../../shared/i18n/index.ts';
+import { toast } from '../ui.tsx';
+
+type Info = { id: string; name: string; seed: boolean; saved: boolean };
+type List = { active: string; list: Info[] };
+
+async function call(body?: object): Promise<List | null> {
+  const r = await fetch('/api/campaigns', body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    toast(errorText(j) || t('camp.failed'));
+    return null;
+  }
+  return j;
+}
+
+export function Campaigns() {
+  const [data, setData] = useState<List | null>(null);
+  const [name, setName] = useState('');
+  const [template, setTemplate] = useState('');
+  const [armed, setArmed] = useState(''); // the campaign whose delete was clicked once
+  const [busy, setBusy] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => void call().then(setData), []);
+
+  const run = async (body: object, done?: string) => {
+    setBusy(true);
+    const r = await call(body);
+    setBusy(false);
+    setArmed('');
+    if (r) {
+      setData(r);
+      if (done) toast(done);
+    }
+    return r;
+  };
+  const importFile = async (f: File | undefined) => {
+    if (!f) return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await f.text());
+    } catch {
+      return toast(t('camp.badFile'));
+    }
+    await run({ op: 'import', data: parsed }, t('camp.imported'));
+    if (file.current) file.current.value = '';
+  };
+
+  if (!data) return <span className="dim">{t('app.loading')}</span>;
+  return (
+    <div className="col camps">
+      {data.list.map(c => {
+        const active = c.id === data.active;
+        return (
+          <div key={c.id} className={`row camp ${active ? 'on' : ''}`}>
+            <div className="col grow" style={{ gap: 0 }}>
+              <span className={active ? 'ttl' : ''}>{c.name}</span>
+              <span className="dim camp-id">{c.id}{c.seed ? ` · ${t('camp.builtin')}` : ''}</span>
+            </div>
+            {active ? <span className="dim">{t('camp.open')}</span> : (
+              <button className="chip" disabled={busy} onClick={() => run({ op: 'switch', id: c.id }, t('camp.switched', { name: c.name }))}>{t('camp.switch')}</button>
+            )}
+            <button className="chip" disabled={busy} onClick={() => run({ op: 'duplicate', id: c.id }, t('camp.duplicated'))} title={t('camp.duplicateTip')}>{t('camp.duplicate')}</button>
+            <a className="chip" href={`/api/campaigns/export?id=${encodeURIComponent(c.id)}`} download={`${c.id}.verge.json`}>{t('camp.export')}</a>
+            {!active && c.saved && (
+              <button className={`chip ${armed === c.id ? 'on' : ''}`} disabled={busy}
+                onClick={() => (armed === c.id ? run({ op: 'delete', id: c.id, confirm: true }, t('camp.deleted')) : setArmed(c.id))}
+                title={c.seed ? t('camp.resetTip') : t('camp.deleteTip')}>
+                {armed === c.id ? t('camp.deleteSure') : c.seed ? t('camp.reset') : t('camp.delete')}
+              </button>
+            )}
+          </div>
+        );
+      })}
+      <form className="col" style={{ gap: 4 }} onSubmit={e => (e.preventDefault(), name.trim() && run({ op: 'create', name, template }, t('camp.created')).then(r => r && setName('')))}>
+        <span className="ttl">{t('camp.new')}</span>
+        <input className="field" value={name} onChange={e => setName(e.target.value)} placeholder={t('camp.namePh')} maxLength={60} aria-label={t('camp.name')} />
+        <select className="field" value={template} onChange={e => setTemplate(e.target.value)} aria-label={t('camp.template')}>
+          <option value="">{t('camp.empty')}</option>
+          {data.list.map(c => <option key={c.id} value={c.id}>{t('camp.from', { name: c.name })}</option>)}
+        </select>
+        <button className="btn gold" disabled={busy || !name.trim()}>{t('camp.create')}</button>
+      </form>
+      <button className="btn" disabled={busy} onClick={() => file.current?.click()}>{t('camp.import')}</button>
+      <input ref={file} type="file" accept=".json,application/json" hidden onChange={e => importFile(e.target.files?.[0])} />
+    </div>
+  );
+}

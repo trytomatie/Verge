@@ -1,0 +1,171 @@
+// Campaigns on disk: list, create (empty or from a template), duplicate, export/import and delete.
+// A campaign is a seed (campaigns/<id>/campaign.json + its files, in git) and/or a save
+// (saves/<id>/state.json + uploads). New, duplicated and imported campaigns are saves only, with the
+// files they need copied in. Switching the running table is main.ts's job (it owns the saver and sockets).
+import fs from 'node:fs';
+import path from 'node:path';
+import type { GameState } from '../shared/types.ts';
+import { migrate, ROOT } from './store.ts';
+
+export interface CampaignInfo {
+  id: string;
+  name: string;
+  seed: boolean; // has a built-in seed (deleting only drops the save)
+  saved: boolean; // has a save
+}
+/** Export format: the state and every file the campaign serves under /c/ (base64), in one JSON. */
+export interface CampaignExport {
+  format: 'verge-campaign';
+  v: 1;
+  state: GameState;
+  files: Record<string, string>;
+}
+
+const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
+const SKIP = new Set(['campaign.json', 'state.json', 'state.json.tmp', 'history']);
+export const slug = (name: string) =>
+  name.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'campaign';
+
+/** A campaign with nothing in it but one blank scene. */
+export function emptyState(id: string, name: string): GameState {
+  return {
+    v: 1,
+    campaign: { id, name },
+    settings: { creativeCharges: 2, aiRole: 'off', dmCalcs: false, animMs: 280 },
+    activeScene: 's1',
+    scenes: { s1: { id: 's1', name: 'Start', grid: { size: 120, offsetX: 0, offsetY: 0, feet: 5, cols: 20, rows: 15 }, tokens: {} } },
+    characters: {},
+    library: {},
+    players: {},
+    combat: null,
+    log: [],
+    queue: [],
+    logN: 0,
+  };
+}
+
+/** A template's state as a new game: no players, log, queue or fight. */
+function fresh(s: GameState) {
+  s.players = {};
+  s.log = [];
+  s.logN = 0;
+  s.queue = [];
+  s.combat = null;
+  s.talk = null;
+  s.narration = undefined;
+  s.requests = undefined;
+  s.settings.allowNames = undefined;
+  for (const c of Object.values(s.characters)) delete c.player;
+}
+
+/** Every file under dir (relative, forward slashes), skipping the state files and history. */
+function filesIn(dir: string, rel = ''): string[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(d => {
+    if (!rel && SKIP.has(d.name)) return [];
+    const r = rel ? `${rel}/${d.name}` : d.name;
+    return d.isDirectory() ? filesIn(path.join(dir, d.name), r) : [r];
+  });
+}
+
+export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'campaigns')) {
+  const seedOf = (id: string) => path.join(seedsDir, id);
+  const saveOf = (id: string) => path.join(savesDir, id);
+  const hasSeed = (id: string) => fs.existsSync(path.join(seedOf(id), 'campaign.json'));
+  const hasSave = (id: string) => fs.existsSync(path.join(saveOf(id), 'state.json'));
+  const exists = (id: string) => ID.test(id) && (hasSeed(id) || hasSave(id));
+  const read = (id: string): GameState =>
+    migrate(JSON.parse(fs.readFileSync(hasSave(id) ? path.join(saveOf(id), 'state.json') : path.join(seedOf(id), 'campaign.json'), 'utf8')));
+  const dirs = (d: string) => (fs.existsSync(d) ? fs.readdirSync(d) : []);
+
+  function freeId(name: string) {
+    const base = slug(name);
+    let id = base;
+    for (let n = 2; exists(id) || fs.existsSync(saveOf(id)); n++) id = `${base}-${n}`;
+    return id;
+  }
+
+  /** Writes a new save: copies the files of `from` campaigns (seed, then save), then the state. */
+  function write(id: string, name: string, s: GameState, from: string[]) {
+    const dir = saveOf(id);
+    fs.mkdirSync(dir, { recursive: true });
+    for (const src of from)
+      for (const base of [seedOf(src), saveOf(src)])
+        for (const f of filesIn(base)) {
+          fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+          fs.copyFileSync(path.join(base, f), path.join(dir, f));
+        }
+    s.campaign = { id, name };
+    fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(s));
+    return { id };
+  }
+
+  const cleanName = (n: unknown) => String(n ?? '').trim().slice(0, 60);
+
+  return {
+    exists,
+    read,
+    list(): CampaignInfo[] {
+      const ids = [...new Set([...dirs(seedsDir), ...dirs(savesDir)])].filter(exists).sort();
+      return ids.map(id => {
+        let name = id;
+        try {
+          name = read(id).campaign.name || id;
+        } catch {}
+        return { id, name, seed: hasSeed(id), saved: hasSave(id) };
+      });
+    },
+
+    /** A new campaign: empty, or a fresh copy of a template campaign (its scenes, characters, library, files). */
+    create(rawName: unknown, template?: string): { id: string } | string {
+      const name = cleanName(rawName);
+      if (!name) return 'Give the campaign a name';
+      if (!template) return write(freeId(name), name, emptyState('', name), []);
+      if (!exists(template)) return `No campaign "${template}"`;
+      const s = read(template);
+      fresh(s);
+      return write(freeId(name), name, s, [template]);
+    },
+
+    /** A full copy (players, log and all) under a new name. */
+    duplicate(src: string, rawName?: unknown): { id: string } | string {
+      if (!exists(src)) return `No campaign "${src}"`;
+      const s = read(src);
+      const name = cleanName(rawName) || `${s.campaign.name} (copy)`;
+      return write(freeId(name), name, s, [src]);
+    },
+
+    /** Deletes a save. Never the running campaign; a built-in seed stays (it starts fresh next time). */
+    remove(id: string, active: string): { reset: boolean } | string {
+      if (id === active) return 'Switch to another campaign before deleting this one';
+      if (!exists(id)) return `No campaign "${id}"`;
+      if (!hasSave(id)) return 'A built-in campaign without a save: nothing to delete';
+      fs.rmSync(saveOf(id), { recursive: true, force: true });
+      return { reset: hasSeed(id) };
+    },
+
+    exportOf(id: string): CampaignExport | string {
+      if (!exists(id)) return `No campaign "${id}"`;
+      const files: Record<string, string> = {};
+      for (const base of [seedOf(id), saveOf(id)]) for (const f of filesIn(base)) files[f] = fs.readFileSync(path.join(base, f)).toString('base64');
+      return { format: 'verge-campaign', v: 1, state: read(id), files };
+    },
+
+    importFrom(data: unknown, rawName?: unknown): { id: string } | string {
+      const d = data as Partial<CampaignExport> | null;
+      const s = d?.state;
+      if (d?.format !== 'verge-campaign' || !s || typeof s.scenes !== 'object' || typeof s.characters !== 'object' || !s.settings) return 'Not a Verge campaign export';
+      const name = cleanName(rawName) || cleanName(s.campaign?.name) || 'Imported';
+      const id = freeId(name);
+      const dir = saveOf(id);
+      for (const [rel, b64] of Object.entries(d.files || {})) {
+        const file = path.resolve(dir, '.' + path.posix.normalize('/' + rel));
+        if (!file.startsWith(path.resolve(dir) + path.sep) || SKIP.has(rel.split('/')[0])) continue; // nothing outside, no state files
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, Buffer.from(String(b64), 'base64'));
+      }
+      return write(id, name, migrate(s), []);
+    },
+  };
+}
+export type CampaignStore = ReturnType<typeof campaignStore>;

@@ -18,6 +18,7 @@ import type { Hub, HubEvent } from './events.ts';
 import { MAP_MAX_BYTES } from './scenes.ts';
 import type { Table } from './table.ts';
 import { libraryTools } from './library-mcp.ts';
+import { lobbyTools, type CampaignApi } from './lobby-mcp.ts';
 
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
@@ -124,7 +125,7 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
 /* ------------------------------------------------------------------------ the tools */
 
 type StoreMap = (bytes: Buffer, name: string) => { url: string; w: number; h: number } | string;
-export function createMcp({ table, hub, auth, storeMap }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap }) {
+export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; campaigns?: CampaignApi }) {
   // Latency metrics: server time per tool, and "react" = time from wait_for_events handing over
   // events to the AI's next action (that's the model thinking).
   const metrics = new Map<string, { n: number; ms: number }>();
@@ -273,6 +274,7 @@ export function createMcp({ table, hub, auth, storeMap }: { table: Table; hub: H
 
   const tools: ToolDef[] = [
     ...libraryTools({ run, st }), // create_npc, ai_request_done
+    ...lobbyTools({ run, st, campaigns }), // approve_player, deny_player, list/switch/create_campaign
     {
       name: 'look_at_table',
       description: 'Compact table summary: scene + grid, tokens (square, side, HP, conditions), combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, DM notes, recent log, AI role. Start here.',

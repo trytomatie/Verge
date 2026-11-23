@@ -11,6 +11,7 @@ import { SoundPicker } from '../sfx.tsx';
 import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { playerTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
+import { RollInit } from './RollInit.tsx';
 import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, LangPicker, LogList, Portrait, send, skillLabel, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
 
 export function PlayerView({ state, me }: { state: GameState; me: Me }) {
@@ -111,6 +112,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
 
       {state.talk && <TalkPanel state={state} mine={mine} />}
       {talkTo && <TalkPopup state={state} to={talkTo} onClose={() => setTalkTo(null)} />}
+      <RollInit state={state} charId={mine.id} />
       <ActionBar key={mine.id} state={state} mine={mine} aim={aim?.entry.id} onPick={startAim} onCancel={() => setAim(null)} onSheet={() => setSheetOpen(o => !o)} onInventory={() => setInvOpen(o => !o)} />
 
       <div className={`logtab ${chatOpen ? 'open' : ''}`} onBlur={e => !e.currentTarget.contains(e.relatedTarget as Node) && setChatOpen(false)}>
@@ -133,8 +135,8 @@ function StatusBar({ state, c, onClick }: { state: GameState; c: Character; onCl
   return (
     <button className="win row statusbar" onClick={onClick} title={t('pl.sheetTip')}>
       <b>{c.sheet.name}</b>
-      <HpBar c={c} width={110} />
-      <span className="dim">{enemy ? `${hp.cur}%` : `${hp.cur}/${hp.max}`}</span>
+      {hp.max > 0 && <HpBar c={c} width={110} />}
+      {(!enemy || (hp.max > 0 && state.settings.enemyHp !== 'bar')) && <span className="dim">{enemy ? `${hp.cur}%` : `${hp.cur}/${hp.max}`}</span>}
       {c.conditions.map(x => {
         const id = `icon_cond_${x.split(':')[0]}`; // 'concentrating:Hex' -> concentrating
         return uiHave.has(id)

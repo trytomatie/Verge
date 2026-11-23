@@ -16,7 +16,7 @@ export type GameEvent =
   | { type: 'narrate'; text: string; banner: boolean }
   | { type: 'roll'; who: string; label: string; expr: string; dice: number[]; total: number; secret?: boolean; token?: Id }
   | { type: 'anim'; token: Id; anim: string; target?: Id; at?: [number, number] }
-  | { type: 'damage'; token: Id; amount: number; heal?: boolean; crit?: boolean; miss?: boolean }
+  | { type: 'damage'; token: Id; amount: number; heal?: boolean; crit?: boolean; miss?: boolean; noNum?: boolean } // noNum: table rule hides the number
   | { type: 'fx'; fx: string; from?: Id; to?: Id; at?: [number, number] }
   | { type: 'ping'; x: number; y: number; who: string }
   | { type: 'turn'; token: Id; name: string }
@@ -31,4 +31,5 @@ export type ServerMsg =
   | { t: 'state'; s: GameState }
   | { t: 'ev'; e: GameEvent }
   | { t: 'pos'; token: Id; x: number; y: number; facing?: string } // a token moved (out of combat: no full state)
+  | { t: 'lobby'; status: 'waiting' | 'denied' } // instead of the state while the DM hasn't let this player in (server/lobby.ts)
   | { t: 'res'; id: number; ok: boolean; error?: string; errorKey?: string; errorParams?: Record<string, string | number>; data?: unknown };

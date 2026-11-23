@@ -4,6 +4,7 @@ import { DiceOverlay } from './dice/DiceOverlay.tsx';
 import { DmView } from './dm/DmView.tsx';
 import { connect, useGame } from './net.ts';
 import { PlayerView } from './player/PlayerView.tsx';
+import { LobbyScreen } from './lobby/Lobby.tsx';
 import { useSfx } from './sfx.tsx';
 import { useLang } from './ui.tsx';
 
@@ -31,8 +32,9 @@ export function App() {
 }
 
 function Table() {
-  const { state, me, connected } = useGame();
+  const { state, me, connected, lobby } = useGame();
   useSfx();
+  if (lobby) return <LobbyScreen status={lobby} />;
   if (!state || !me)
     return (
       <div className="row" style={{ height: '100%', justifyContent: 'center' }}>

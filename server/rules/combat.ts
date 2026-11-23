@@ -264,14 +264,17 @@ export const combatHandlers: Record<string, Handler> = {
       return c ? [{ t, c }] : [];
     });
     if (!fighters.length) return 'Nobody to fight';
+    // table rule: PCs of online players wait at the end of the order until their player rolls (rollInitiative)
+    const self = (c: Character) => !!s.settings.playersRollInit && c.kind === 'pc' && !!c.player && !!s.players[c.player]?.online;
     const rolled = fighters.map(({ t, c }) => {
-      const init = initRoll(ctx, c, t.id); // shown over its head
+      const waiting = self(c);
+      const init = waiting ? 0 : initRoll(ctx, c, t.id); // shown over its head
       dropConds(c, isFightCond);
-      return { tokenId: t.id, init, dex: c.sheet.abilities.dex, c };
+      return { tokenId: t.id, init, dex: c.sheet.abilities.dex, c, waiting };
     });
-    rolled.sort((x, y) => y.init - x.init || y.dex - x.dex);
-    s.combat = { round: 1, turn: 0, order: rolled.map(r => ({ tokenId: r.tokenId, init: r.init })), economy: Object.fromEntries(rolled.map(r => [r.c.id, freshEconomy(s)])) };
-    ctx.log('sys', msg('log.initiative', { order: rolled.map(r => `${name(r.c)} ${r.init}`).join(', ') }));
+    rolled.sort((x, y) => Number(x.waiting) - Number(y.waiting) || y.init - x.init || y.dex - x.dex);
+    s.combat = { round: 1, turn: 0, order: rolled.map(r => ({ tokenId: r.tokenId, init: r.init, ...(r.waiting ? { waiting: true } : {}) })), economy: Object.fromEntries(rolled.map(r => [r.c.id, freshEconomy(s)])) };
+    ctx.log('sys', msg('log.initiative', { order: rolled.map(r => `${name(r.c)} ${r.waiting ? '?' : r.init}`).join(', ') }));
     startTurn(ctx);
     return { data: { order: rolled.map(r => ({ token: r.tokenId, name: name(r.c), init: r.init })) } };
   },
@@ -311,6 +314,26 @@ export const combatHandlers: Record<string, Handler> = {
     return { data: { init } };
   },
 
+  /** A player rolls their PC's initiative (settings.playersRollInit): it slots in by the roll, the turn stays. */
+  rollInitiative(ctx, a: { char?: Id }) {
+    const s = ctx.state, cb = s.combat;
+    if (!cb) return refuse('err.noFight');
+    const c = charOfActor(ctx, a.char);
+    if (!c || !controls(ctx, c.id)) return refuse('err.notYourChar');
+    const t = tokenOfChar(s, c.id);
+    const o = t && cb.order.find(x => x.tokenId === t.id);
+    if (!t || !o?.waiting) return refuse('err.initRolled');
+    const init = initRoll(ctx, c, t.id);
+    const cur = cb.order[cb.turn]?.tokenId;
+    cb.order = cb.order.filter(x => x !== o);
+    let at = cb.order.findIndex(x => x.waiting || x.init < init);
+    if (at < 0) at = cb.order.length;
+    cb.order.splice(at, 0, { tokenId: t.id, init });
+    cb.turn = Math.max(0, cb.order.findIndex(x => x.tokenId === cur));
+    ctx.log('sys', msg('log.rollsInit', { name: name(c), init }));
+    return { data: { init } };
+  },
+
   setInitiative(ctx, a: { order: { token: Id; init: number }[] }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM edits the order';
     const s = ctx.state, cb = s.combat;
@@ -331,6 +354,7 @@ export const combatHandlers: Record<string, Handler> = {
   nextTurn(ctx) {
     const s = ctx.state;
     if (!s.combat) return refuse('err.noFight');
+    if (ctx.actor.role === 'player' && s.settings.playerEndTurn === false) return refuse('err.dmEndsTurns');
     if (!isDmSide(ctx.actor) && !controls(ctx, current(ctx).c?.id)) return refuse('err.notYourTurn');
     return { data: advance(ctx) };
   },

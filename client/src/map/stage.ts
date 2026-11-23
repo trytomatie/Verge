@@ -857,6 +857,7 @@ export class MapStage {
         const arrive = (this.areaLand && now - this.areaLand.now < 100 ? this.areaLand.at : undefined) ?? this.incoming.get(e.token);
         const spell = !!arrive && arrive > now - 100, at = spell ? Math.max(now, arrive) : now;
         if (e.miss) this.effects.float(t('map.miss'), 0xe5e7eb, h.x, h.y, at, 18, 1200);
+        else if (e.noNum) this.effects.at(e.crit ? 'fx_crit' : 'fx_hit', c.x, c.y, at, g.size, 0, e.crit ? 1.3 : 1); // table rule: no numbers
         else if (e.heal) this.effects.float(`+${e.amount}`, 0x4ade80, h.x, h.y, at, 22);
         else {
           this.effects.float(e.crit ? `${e.amount}!` : `${e.amount}`, e.crit ? 0xff4d4d : 0xf87171, h.x, h.y, at, e.crit ? 32 : 22, e.crit ? 1700 : 1400);

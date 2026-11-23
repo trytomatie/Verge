@@ -21,13 +21,22 @@ export function tokenVisible(s: GameState, tokenId: Id) {
  *  are dropped; an unseen NPC's speech keeps its words but loses its token (no bubble gives it away). */
 export function eventFor(s: GameState, e: GameEvent): GameEvent | null {
   if ('secret' in e && e.secret) return null;
+  // table rule: no damage numbers for players (the hit still shows)
+  if (e.type === 'damage' && s.settings.showDamage === false && !e.heal) e = { ...e, amount: 0, noNum: true };
   if (e.type === 'say') return e.token && !tokenVisible(s, e.token) ? { ...e, token: undefined } : e;
   const ids = [(e as { token?: Id }).token, (e as { from?: Id }).from, (e as { to?: Id }).to, (e as { target?: Id }).target];
   return ids.every(id => !id || tokenVisible(s, id)) ? e : null;
 }
 
+/** NPC HP for players (table rule enemyHp): a percentage, a coarse bar (quarters) or nothing (max 0). */
+function publicHp(sh: Sheet, mode: GameState['settings']['enemyHp']): Sheet['hp'] {
+  if (mode === 'hidden' || !sh.hp.max) return { cur: 0, max: 0, temp: 0 };
+  const pct = Math.ceil((100 * sh.hp.cur) / sh.hp.max);
+  return { cur: mode === 'bar' ? Math.ceil(pct / 25) * 25 : pct, max: 100, temp: 0 };
+}
+
 /** NPC sheet as players see it: name, looks, HP as a percentage and AC (for the BG3-style hit chance). */
-function publicSheet(sh: Sheet): Sheet {
+function publicSheet(sh: Sheet, hpMode?: GameState['settings']['enemyHp']): Sheet {
   return {
     name: sh.name,
     portrait: sh.portrait,
@@ -37,7 +46,7 @@ function publicSheet(sh: Sheet): Sheet {
     ac: sh.ac,
     speed: 0,
     initBonus: 0,
-    hp: { cur: sh.hp.max ? Math.ceil((100 * sh.hp.cur) / sh.hp.max) : 0, max: 100, temp: 0 },
+    hp: publicHp(sh, hpMode),
     saves: {},
     saveProf: [],
     skills: {},
@@ -57,13 +66,14 @@ export function viewFor(s: GameState, who: Who): GameState {
   const characters = Object.fromEntries(
     Object.values(s.characters)
       .filter(c => c.kind === 'pc' || visibleChars.has(c.id))
-      .map(c => [c.id, c.kind === 'pc' ? c : { ...c, sheet: publicSheet(c.sheet), resources: undefined, effects: undefined, form: undefined }]), // an NPC's spells (DCs, targets) stay secret
+      .map(c => [c.id, c.kind === 'pc' ? (s.settings.deathSavesPublic === false && c.player !== who.id ? { ...c, deathSaves: undefined } : c) : { ...c, sheet: publicSheet(c.sheet, s.settings.enemyHp), resources: undefined, effects: undefined, form: undefined }]), // an NPC's spells (DCs, targets) stay secret
   );
   return {
     ...s,
     // while the DM prepares, players get no map at all (the client shows a curtain)
     scenes: sc && !s.settings.prep ? { [sc.id]: { ...sc, tokens, notes: undefined } } : {},
     characters,
+    players: Object.fromEntries(Object.entries(s.players).filter(([, p]) => !p.lobby)), // not the ones waiting in the lobby
     library: {},
     log: s.log.filter(e => !e.secret),
     queue: s.queue.filter(q => q.from === who.id),

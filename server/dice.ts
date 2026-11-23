@@ -13,8 +13,9 @@ export interface RollResult {
 const TERM = /([+-])?\s*(?:(\d*)d(\d+)|(\d+))/gi;
 
 /** Rolls "2d6+3", "d20 - 1", "1d8+1d6+2". `adv` > 0 = advantage, < 0 = disadvantage (first d20 only).
- *  `crit` doubles the number of dice (5e critical hit); `reroll` n rerolls each die showing n or less once (not the d20 of adv/dis). Returns null for text that isn't dice. */
-export function roll(expr: string, rng: Rng = cryptoRng, opts: { adv?: number; crit?: boolean; reroll?: number } = {}): RollResult | null {
+ *  `crit` doubles the number of dice (5e critical hit); with `critMax` the extra dice count as their maximum
+ *  (table rule "max dice + a roll"); `reroll` n rerolls each die showing n or less once (not the d20 of adv/dis). Returns null for text that isn't dice. */
+export function roll(expr: string, rng: Rng = cryptoRng, opts: { adv?: number; crit?: boolean; critMax?: boolean; reroll?: number } = {}): RollResult | null {
   const clean = expr.replace(/\s+/g, '');
   if (!clean || !/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/i.test(clean)) return null;
   const dice: number[] = [];
@@ -30,8 +31,14 @@ export function roll(expr: string, rng: Rng = cryptoRng, opts: { adv?: number; c
     const sides = Number(m[3]);
     let count = m[2] ? Number(m[2]) : 1;
     if (count > 100 || sides > 1000 || sides < 1) return null;
+    const base = count;
     if (opts.crit) count *= 2;
     for (let i = 0; i < count; i++) {
+      if (opts.critMax && i >= base) {
+        dice.push(sides);
+        total += sign * sides;
+        continue;
+      }
       if (sides === 20 && opts.adv && !advDone) {
         advDone = true;
         const a = rng(20), b = rng(20);

@@ -11,6 +11,9 @@ import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { charOfToken, CharCard, condName, currentTokenId, Dice, HpBar, LangPicker, LogList, logText, Portrait, Section, send, Toasts, tokensOf } from '../ui.tsx';
 import { ConnectAi } from './ConnectAi.tsx';
+import { Campaigns } from './Campaigns.tsx';
+import { TableRules } from './TableRules.tsx';
+import { JoinActions, JoinToast, LobbySettings } from '../lobby/Lobby.tsx';
 import { CreatureButtons, NewCreatureButton } from './CreatureEditor.tsx';
 import { openSceneEditor, SceneEditorHost } from './SceneEditor.tsx';
 import { DockTabs, npcDrag, ToolsBar } from './ToolsBar.tsx';
@@ -145,6 +148,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
         <Browse state={state} open={open} />
       </div>
       <Toasts />
+      <JoinToast state={state} />
     </div>
   );
 }
@@ -213,11 +217,10 @@ function Queue({ state, open }: { state: GameState; open: (c: CardRef) => void }
 function QueueCard({ state, q, onOpen }: { state: GameState; q: QueueItem; onOpen?: () => void }) {
   const [dc, setDc] = useState('12');
   const [skill, setSkill] = useState('');
-  const players = Object.values(state.players);
   return (
     <div className="card">
       <span onClick={onOpen} style={{ cursor: onOpen ? 'pointer' : 'default' }}>
-        {q.from && <b>{q.from}: </b>}{t(`queue.${q.kind}`)}
+        {q.from && <b>{state.players[q.from]?.name || q.from}: </b>}{t(`queue.${q.kind}`)}
       </span>
       <span className="dim">{q.text}</span>
       {q.kind === 'creative' || q.kind === 'ruling' ? (
@@ -228,10 +231,7 @@ function QueueCard({ state, q, onOpen }: { state: GameState; q: QueueItem; onOpe
           <button className="chip" onClick={() => send({ type: 'rule', queue: q.id, allow: false })}>{t('dm.no')}</button>
         </div>
       ) : q.kind === 'join' ? (
-        <div className="row wrap" style={{ gap: 4 }}>
-          {players.map(p => <span key={p.id} className="dim">{p.name}</span>)}
-          <button className="chip" onClick={() => send({ type: 'queueDone', id: q.id })}>{t('dm.ok')}</button>
-        </div>
+        <JoinActions state={state} q={q} />
       ) : (
         <button className="chip" onClick={() => send({ type: 'queueDone', id: q.id })}>{t('dm.done')}</button>
       )}
@@ -367,13 +367,13 @@ function placeNear(state: GameState, libraryId: Id) {
 }
 
 function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
-  const [tab, setTab] = useState<'npcs' | 'scenes' | 'party' | 'notes' | 'ai' | 'settings'>('npcs');
+  const [tab, setTab] = useState<'npcs' | 'scenes' | 'party' | 'notes' | 'ai' | 'settings' | 'campaigns'>('npcs');
   const [notes, setNotes] = useState(state.notes || '');
   const pcs = Object.values(state.characters).filter(c => c.kind === 'pc');
   return (
     <div className="win col" style={{ flex: 'none' }}>
       <div className="row wrap" style={{ gap: 0 }}>
-        {(['npcs', 'scenes', 'party', 'notes', 'ai', 'settings'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
+        {(['npcs', 'scenes', 'party', 'notes', 'ai', 'settings', 'campaigns'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
       </div>
       {tab === 'npcs' && (
         <div className="col">
@@ -420,6 +420,7 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
       )}
       {tab === 'ai' && <ConnectAi state={state} />}
       {tab === 'settings' && <SettingsPanel state={state} />}
+      {tab === 'campaigns' && <Campaigns />}
     </div>
   );
 }
@@ -430,8 +431,8 @@ function SettingsPanel({ state }: { state: GameState }) {
   return (
     <div className="col">
       <LangPicker />
-      <label className="row">{t('set.gambits')} <input className="field" type="number" min={0} max={9} style={{ width: 56 }} value={st.creativeCharges} onChange={e => set({ creativeCharges: Number(e.target.value) })} /></label>
-      <label className="row"><input type="checkbox" checked={st.dmCalcs} onChange={e => set({ dmCalcs: e.target.checked })} /> {t('set.dmCalcs')}</label>
+      <LobbySettings state={state} />
+      <TableRules state={state} />
       <label className="row">{t('set.anim')} <input className="field" type="number" min={0} max={300} step={10} style={{ width: 64 }} value={st.animMs} onChange={e => set({ animMs: Number(e.target.value) })} /></label>
       <FontPicker />
       <SoundPicker />

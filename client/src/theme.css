@@ -385,3 +385,29 @@ button.tmenu-row:hover, button.tmenu-row:focus-visible, button.tmenu-row:focus {
 .ce-status.done { color: #b8f0a8; }
 .ce-status.failed { color: #ff9a8a; }
 .btn.armed { color: #ffd0c8; }
+
+/* lobby (client/src/lobby): the waiting screen, the DM's join popup, the player list */
+.lobby { height: 100%; display: grid; place-items: center; padding: 16px;
+  background: radial-gradient(ellipse at 50% 40%, rgba(242, 192, 88, .08), transparent 60%); }
+.lobby-card { width: min(380px, 100%); gap: 12px; padding: 18px; align-items: center; text-align: center; }
+.lobby-torch { width: 80px; height: 80px; background: url('/assets/ui/1x/icon_item_torch.png') center / 80px 80px no-repeat; image-rendering: pixelated;
+  animation: torch-flicker 1.6s steps(4) infinite; }
+@keyframes torch-flicker { 0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 170, 60, .7)); } 50% { filter: drop-shadow(0 0 14px rgba(255, 140, 40, .9)) brightness(1.15); } }
+.lobby-wait { animation: curtain-pulse 2.4s ease-in-out infinite; }
+.join-toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 60; min-width: 300px; gap: 6px;
+  animation: toast-in .25s ease-out both; filter: drop-shadow(0 0 10px rgba(242, 192, 88, .45)); }
+.pip.on { background: var(--ok); }
+.pip:empty { display: inline-block; width: 8px; height: 8px; padding: 0; background: #3a3a3a; }
+.pip.on:empty { background: var(--ok); }
+
+/* campaigns panel (client/src/dm/Campaigns.tsx) and table rules (dm/TableRules.tsx) */
+.camps { gap: 6px; }
+.camp { gap: 4px; padding: 3px 4px; box-shadow: inset 0 0 0 var(--s) var(--edge-in, #3a3040); }
+.camp.on { box-shadow: inset 0 0 0 var(--s) var(--gold-dim); background: rgba(214, 178, 106, .08); }
+.camp-id { font-size: 13px; }
+.camp a.chip { text-decoration: none; }
+.rules { gap: 4px; }
+.rules select { max-width: 150px; }
+
+/* "Roll initiative" over the player's bar (player/RollInit.tsx) */
+.roll-init { position: fixed; left: 50%; bottom: calc(var(--bar-h, 188px) + 56px); transform: translateX(-50%); z-index: 45; animation: toast-in .25s ease-out both; }
