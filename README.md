@@ -114,14 +114,23 @@ Open the link, type your name and the table password, pick your character. If th
   "waiting for the DM" until the ruling comes, then the ruling: allowed (green) or refused (red), with
   the DM's words and the check; click it to close. A refused gambit gives the charge back. In a fight the
   button is greyed out while it isn't your turn or no gambits are left.
-- **Spells:** every PHB spell of levels 0-6 works or is narrated (summons, walls of stone and the like: the
-  DM narrates and places tokens). Areas that stay, like Moonbeam, Cloudkill, Spirit Guardians, Web, Spike
-  Growth and the damaging walls (a line across where you aim), hurt or hold a creature when it enters them,
-  starts or ends its turn there, as the spell says; Moonbeam and Flaming Sphere move with their action or bonus
-  action. Caught in a Web, Entangle or Black Tentacles? **Escape** on the bar spends your action on a Strength
-  check. After a bonus-action spell you can only cast a cantrip with your action that turn (and after a
+- **Spells:** every PHB spell of levels 0-6 works or is narrated (only pure story spells like Divination or
+  Wall of Stone are narrated). Areas that stay, like Moonbeam, Cloudkill, Spirit Guardians, Web, Spike
+  Growth and the damaging walls (a line across where you aim), show on the map as coloured areas and hurt or
+  hold a creature when it enters them, starts or ends its turn there, as the spell says; Moonbeam and Flaming
+  Sphere move with their action or bonus action. Webs, spikes, grease and the like are difficult terrain (every
+  square costs double); nobody sees into or through Darkness (Devil's Sight and True Seeing do) or Fog Cloud;
+  inside Silence no spell with a spoken part works. Caught in a Web, Entangle or Black Tentacles? **Escape**
+  on the bar spends your action on a Strength check; caught by Phantasmal Force, **Investigate** sees through
+  it; dancing under Otto's spell, **Stop dancing** spends your action on a save. Command, Confusion, Crown of
+  Madness and the like take over the start of the creature's turn (yours too). **Summons** (Conjure Animals,
+  Find Familiar, Animate Dead...) and creatures you **Dominate** are real tokens on your side: they act right
+  after you, and you play them from the PC row like your own PC. Polymorph swaps in a beast's body, Banishment
+  takes the token off the map until it returns, Spiritual Weapon floats on the map and strikes from there,
+  Enlarge/Reduce changes the token's size, Dimension Door can take a friend next to you along, Jump adds a
+  **Jump** action (a leap over creatures), Goodberry puts ten berries in your pack. After a bonus-action spell you can only cast a cantrip with your action that turn (and after a
   leveled spell, no bonus-action spell). Spells with a choice (Chromatic Orb's damage type, Enlarge or Reduce,
-  Lesser Restoration's condition...) open a "which one?" menu. When a foe within 60 ft casts a spell and you
+  Lesser Restoration's condition, Command's word, Polymorph's beast, the creature to summon...) open a "which one?" menu. When a foe within 60 ft casts a spell and you
   could **Counterspell**, a box asks you; the spell waits for your answer. A spell that does more with a higher slot
   asks "Cast at which level?" first; ritual spells can be cast without a slot outside a fight. A sorcerer's
   cast menu also shows their Metamagic (sorcery point cost; greyed when it doesn't fit or points are short),
@@ -129,7 +138,7 @@ Open the link, type your name and the table password, pick your character. If th
   Ray, Magic Missile and Eldritch Blast take one pick per ray/dart/beam (click a creature again to stack).
   One concentration spell at a time (a new one ends the old one, damage asks for a CON save). Spiritual
   Weapon, Flaming Sphere & co. attack again on later turns without a slot; Hex and Hunter's Mark move for
-  free once their target drops. When you're hit and could cast **Shield** (or are hurt and could answer
+  free once their target drops. When you're hit (or Magic Missile is coming) and could cast **Shield** (or are hurt and could answer
   with **Hellish Rebuke**), a box asks you; unanswered by the end of the turn means no. The same box offers
   an **opportunity attack** when an enemy walks out of your reach (it waits where it left your reach until
   you answer); walking out of an enemy's reach draws theirs, unless you Disengage first.

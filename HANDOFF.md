@@ -123,14 +123,22 @@ other PCs and runs the table).
   DM narrates). Levels 4-6 added: `tick` (damage on a failed repeat save: Phantasmal Killer), `noKill` (Harm),
   a save spell without `save` (Otto's Dance: no first save), constant upcast dice (Heal +10), `cures` on heals,
   Death Ward (`spellHooks.zero` in core.ts `damage`), a repeat (`again`: Eyebite, Sunbeam) adds its new targets to
-  the running effect; summons/conjurations are narrated.
+  the running effect; each target keeps its own pick (`SpellEffect.picks`).
   The bonus-action spell rule: `Economy.spells` tags each cast this turn (shared/hotbar.ts `castTag`/`spellBlock`; players,
   the AI and monsters; the human DM may overrule). Zones (`server/rules/zones.ts`, `SpellDef.zone`, `SpellEffect.zone`):
   areas that stay act on the cast, on entering (the first time on a turn; core.walk calls `spellHooks.moved`, pushes too),
   at turn start/end, per 5 ft moved (Spike Growth); `follow` = an aura on the caster (Spirit Guardians, Circle of Power,
   Aura of Life/Purity, Pass without Trace), `inside` = a condition only while inside, `drift` (Cloudkill), `shift`
   (Moonbeam, Flaming Sphere move with `again`), `pool` (Guardian of Faith); walls are shape 'wall' (a line across the
-  aim, also in the client's template). `escape` + the Escape action (act:escape) for Web/Entangle/Black Tentacles.
+  aim, also in the client's template). `escape` + the Escape action (act:escape) for Web/Entangle/Black Tentacles;
+  `escape: 'int'` = Investigate (Phantasmal Force), `'wis'` = a WIS save (Otto's Dance), labelled by the bar.
+  After every action `syncZones` (zones.ts, called in table.ts `act`) writes the active scene's `zones` (cells per
+  zone, drawn by client/src/map/zones.ts for everyone), `difficult` (SpellDef.difficult: collision.ts `moveFeet` and the
+  path search charge double; Gust of Wind's `winds`: double toward the caster), `obscured` (Darkness / Fog Cloud:
+  vision.ts `sees` and `visionFor` treat them as unseen and opaque; `seeRange`: Devil's Sight / True Seeing / truesight
+  see into darkness, blindsight into both). Barriers: Globe of Invulnerability (`globeBlocks`: spells of 5th level or
+  lower, +1 a slot above 6th, from outside), Antilife Shell (`spellHooks.fence` cuts walks at its edge, `shellBlocks`
+  stops reaching in), Silence (`inSilence`: no V spells, thunder immunity). `ZoneState.size`: a higher slot's radius.
   Timing: `until: 'end'` (1-round spells end at the end of the caster's next turn), `timed` conditions
   (`Character.timed`, ended at someone's turn start/end), `NO_REACTION` conditions. What conditions do to rolls lives in
   `server/rules/spell-conds.ts`, a hook module in classes.ts `all()` (attack/hit/attacked/roll/damaged/immune/turn hooks).
@@ -140,13 +148,27 @@ other PCs and runs the table).
   cures. Counterspell: `tryCounter` in cast (AI at once; a player gets `ask.counter`, the spell resumes with `prepaid`).
   Reveal (attacking or casting ends Invisibility for good), `broken` (damage ends Hypnotic Pattern, new saves for
   Dominate / Tasha's), `tally` (Flesh to Stone, Contagion), `unseen` (Fear), Sanctuary / Mirror Image (`spellHooks.block`).
-  Still narrated (combat-relevant): Darkness, Fog Cloud, Silence, See Invisibility, Globe of Invulnerability, Antilife
-  Shell, Command, Dissonant Whispers' move, Crown of Madness, Enthrall, Levitate, Heat Metal, Phantasmal Force's
-  investigation, Melf's Acid Arrow's later 2d4, Confusion's behaviour table, Polymorph, Banishment's leaving the map (a
-  banished creature only takes no damage, loses its turns and can't be targeted), Dominate's control, Otiluke's
-  Resilient Sphere, Dimension Door's passenger, Jump, Goodberry, every summon. The open todos in tests/spell-audit list them.
+  Control, bodies and riders (`server/rules/control.ts`, data flags in def.ts): `controlTurnStart` plays the forced part
+  of a turn for anyone (Command's word, Confusion's d10, Crown of Madness' attack, Eyebite's panic), `controlTurnEnd`
+  (Crown ends unless its caster used the `keep` action, Eyebite's sickened save); Dissonant Whispers `flee`; Dominate
+  and summons set `Character.owner` (shared/hotbar.ts `holderOf`/`humanHolder`: the owner's player plays it, else the
+  AI / the engine; the player's view gets its full sheet) and `SpellEffect.sides` (restored by `targetFreed`, which
+  every way of leaving an effect goes through: spells.ts `freeTarget`). Bodies: Polymorph (druid.ts `shapeInto(..., full)`,
+  the 0 HP revert ends it), Banishment (`away`: the token leaves the map, comes back on its square; `full` + a native of
+  another plane stays gone), Otiluke (`sealed`: no damage, attacks or spells either way, half speed, Disintegrate breaks
+  it), Enlarge/Reduce (`sizes`: token cells via grid.ts sizeCells), Dimension Door `passenger` (bar picks), Spiritual
+  Weapon / Grasping Vine `marker` tokens (attack or pull from there; `effectGone` removes them). Summons: `summon`
+  (data `SpellDef.summon`, creatures in shared/summons.ts plus the druid's beasts; the campaign library's entry of that
+  name wins, else a `summon-<id>` entry is added), placed around `at`, inserted after the caster in the order, removed
+  with the effect (`stay`: raised undead lose their owner and turn hostile; familiars and steeds last until dismissed).
+  Riders: Melf's `later` / `missHalf`, Phantasmal Force `turnDmg`, Heat Metal `metal`, `willing`, `minInt`,
+  `humanoid`, `longer` (Hex, Dominate by slot), `pickTemp` (Bear's Endurance), Levitate (speed 0, `reachBlock`),
+  Protection from Evil and Good (core `acting.by` = the spell's caster), Jump's `act:jump`, Goodberry's `item`, Shield
+  against Magic Missile (`ask.missile`, the darts resume with `prepaid` + `asked`).
+  Still narrated (by design): pure utility and story spells (`kind: 'util'` without `control`: Divination, Wall of
+  Stone, Animate Objects, Telekinesis...); Bull's Strength's carrying (no encumbrance yet); a familiar's telepathy.
   Tests: `tests/spells.test.ts`, `tests/spells-high.test.ts`, `tests/zones.test.ts`, `tests/spell-conds.test.ts`,
-  `tests/spell-audit/` (every spell 0-6 against the PHB; `todo` = still missing).
+  `tests/spell-audit/` (every spell 0-6 against the PHB; no `todo` left), `tests/summons.test.ts`, e2e `zones.spec.ts`.
 - **Who plays a PC.** Each player has one PC of their own (`Player.charId` <-> `Character.player`, kept in
   step by `bind()` in `server/table.ts`; claim / release / assign). During a fight the DM side can hand a
   player more PCs: **battle extras**, `Combat.extra: {charId: playerId}`, action `assignBattle {char,
@@ -621,12 +643,14 @@ other PCs and runs the table).
 | Built looks (parts, bake, creator and creature editor) | unit-tested (bake, colours, atlas); e2e: build in the creator and the editor, token drawn on the map; placeholder art |
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |
 
-Known gaps: monster AI casts only damage/heal/control spells (no buffs, summons, teleports), a Multiattack never
+Known gaps: monster AI casts only damage/heal/control spells (no buffs, summons, teleports; the AI DM can cast them with
+`use_action`), a Multiattack never
 swaps an attack for a spell and doesn't pause for a player's Shield prompt, a held hit's riders count as its main
 type; a carried torch is always lit (no light toggle) and the
 light/vision icons aren't drawn yet (text labels); spell shortcuts (ongoing damage at turn start of Moonbeam/Cloud of
 Daggers, Entangle/Web escape as an end-of-turn save, Chromatic Orb always fire, walls as 10 ft blocks, mixed damage
-(Ice Storm, Flame Strike) as one type, no summoned creatures, prepared/known limits) are
+(Ice Storm, Flame Strike) as one type, prepared/known limits; out of a fight a plain move ignores Antilife Shell and
+difficult terrain) are
 marked `shortcut:` or noted in the data;
 neutral NPCs on the map join initiative (DM can remove them, e.g. from the token right-click menu); the walk animation loop runs every frame;
 the DM can't place a token at a clicked square yet (Place puts it near the middle; drag it); monster

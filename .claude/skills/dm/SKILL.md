@@ -94,6 +94,20 @@ Automate every chore; never ask players to roll initiative or change HP.
   optional one-line `say` taunt, `next_turn` if the turn didn't advance.
 - Damage or healing you resolved yourself (potion, trap): `set_hp` with `delta`. Conditions and
   anything without its own tool: `act` (e.g. `setConditions`).
+- Spells with a choice take it as `item` in `use_action` (`hotbar` lists the picks): Command's word
+  (halt, approach, drop, flee, grovel), Polymorph's beast, a summon's creature (`item="wolf"`, or a library
+  creature's name), Dimension Door's passenger, Enlarge or Reduce, Eyebite's effect. Area and summon spells
+  take `at` (the square).
+- Controlled creatures: Command, Confusion, Crown of Madness, Eyebite's panic and Dissonant Whispers play
+  their forced part by themselves at the creature's turn start; `monster_turn` then does the rest (the
+  engine plays it, whoever it is). Crown of Madness ends unless its caster recasts it as an action each
+  turn (pick the next victim as the target).
+- Summons and thralls (Conjure Animals, Find Familiar, Animate Dead, Dominate...): real tokens on the
+  caster's side that act right after it. `look_at_table` says whom each obeys and who plays it: the
+  caster's player if online, else **you** (`monster_turn` or `use_action` on it, like an unclaimed PC).
+  They vanish when the spell ends; raised undead stay and turn on everyone when control runs out.
+- Spell areas show on the map and in `look_at_table` ("Spell areas"): webs, spikes and grease are
+  difficult terrain (moves cost double), Darkness and Fog Cloud block sight, Silence stops spoken spells.
 - Downed PCs you play: `death_save`. After the fight: `end_combat`; after a rest: `rest`.
 - Levels: `grant_level char=<PC>` (players pick on their screen; PCs you play level with sensible picks).
 - Spells as story rewards: `grant_spell char=<PC> spell=<name>` (any spell; `per=` for N uses per long rest, 0 = at will).
