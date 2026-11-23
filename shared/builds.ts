@@ -6,7 +6,7 @@ import { TOOL_GROUPS, backgroundOf } from './backgrounds.ts';
 import { CLASSES } from './classes/index.ts';
 import type { ClassFeature, ClassId } from './classes/types.ts';
 import {
-  featureSpells, gainedFeatures, givenLanguages, givenSkills, grantsOf, levelOffer, raceChoiceOptions, raceChoices, scoresOf, spellCounts, spellPickKind,
+  featureSpells, gainedFeatures, givenLanguages, givenSkills, grantsOf, levelOffer, pickedBefore, raceChoiceOptions, raceChoices, scoresOf, spellCounts, spellPickKind,
   spellPlan, STANDARD_ARRAY, subOf, toolPicks, type CreateInput, type LevelInput, type Picks, type Scores, type SpellPlan,
 } from './create.ts';
 import { LANGUAGES, raceOf, subraceOf } from './races.ts';
@@ -115,13 +115,15 @@ const bySpell = (options: string[], prefs: string[] = []) =>
 interface Known { skills: Set<string>; expertise: Set<string>; tools: Set<string>; spells: Set<string> }
 
 /** Fills the picks of every feature in `feats` that has none yet (in `picks`), updating `known`. */
-function pickFeatures(feats: ClassFeature[], picks: Picks, known: Known, b: StarterBuild) {
+function pickFeatures(feats: ClassFeature[], picks: Picks, known: Known, b: StarterBuild, sh?: Sheet) {
   for (const f of feats) {
     const c = f.choices;
     if (!c || picks[f.id] !== undefined) continue;
     const g = grantsOf(f);
     const prefs = b.picks?.[f.id] || b.picks?.[c.key] || (c.key === 'skill' ? b.skills : c.key === 'sp' ? b.spells : undefined);
+    const before = sh ? pickedBefore(sh, f) : new Set<string>(); // a second Favored Enemy / Fighting Style: not the first one again
     const ok = (o: string) => {
+      if (before.has(o)) return false;
       if (c.key === 'sp') return !known.spells.has(o);
       if (g === 'expertise') return (known.skills.has(o) || known.tools.has(o.replace(/_/g, '-'))) && !known.expertise.has(o);
       if (g === 'skill' || g === 'skill+expertise') return !known.skills.has(o);
@@ -270,7 +272,7 @@ export function autoLevel(sh: Sheet, given: Partial<LevelInput> = {}): LevelInpu
   let o = levelOffer(sh, subclass, picks)!;
   for (let i = 0; i < 4; i++) {
     const n = Object.keys(picks).length;
-    pickFeatures(o.features, picks, known, b);
+    pickFeatures(o.features, picks, known, b, sh);
     o = levelOffer(sh, subclass, picks)!;
     if (Object.keys(picks).length === n) break;
   }
