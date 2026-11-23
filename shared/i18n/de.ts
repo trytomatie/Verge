@@ -869,6 +869,7 @@ export const de: Record<string, string> = {
   'err.notYourToken': 'Nicht deine Spielfigur',
   'err.offMap': 'Außerhalb der Karte',
   'err.blocked': 'Da kommst du nicht hin: etwas ist im Weg',
+  'err.noWasdInCombat': 'Im Kampf kein freies Laufen: klicke ein Feld an',
   'err.isDown': '{name} ist am Boden',
   'err.notYourTurn': 'Nicht dein Zug',
   'err.tooFarLeft': 'Zu weit: noch {ft} ft',

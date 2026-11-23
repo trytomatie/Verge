@@ -43,7 +43,7 @@ Open the link, type your name and the table password, pick your character. If th
   Ability Score Improvement at 4, new spells and the prepared list; a summary, then Level up.
 
 - **Move:** click the square to walk to (or drag your token, or WASD / arrow keys). In a fight you move on your
-  turn, within your speed; the squares you can still reach are shown, with the cost in feet.
+  turn, within your speed, by clicking or dragging (no WASD in a fight); the squares you can still reach are shown, with the cost in feet.
 - **Action bar** (bottom): your portrait with HP on the left (click: sheet), then tabs over a 3 x 10 grid:
   **Custom** is your own page (drag icons to rearrange; drop icons from the other tabs on its tab to add
   them; drag one off the bar or right-click it to remove it; remembered in this browser), **Actions /

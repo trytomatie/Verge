@@ -132,6 +132,8 @@ const core: Record<string, Handler> = {
     const x = snap(Number(a.x)), y = snap(Number(a.y));
     if (!(x >= 0 && y >= 0 && x + t.size <= g.cols && y + t.size <= g.rows)) return refuse('err.offMap');
     if (x === t.x && y === t.y) return;
+    // no WASD in a fight: fighters move square by square (click to walk); the DM may still nudge
+    if (a.free && !isDmSide(ctx.actor) && s.combat?.order.some(o => o.tokenId === t.id)) return refuse('err.noWasdInCombat');
     if (ch && (ch.conditions.includes('down') || ch.conditions.includes('dead')) && !isDmSide(ctx.actor)) return refuse('err.isDown', { name: ch.sheet.name });
     // walls: WASD slides in a straight line and stops at one (the client tries another key); clicks walk
     // around them on the shortest path. The DM may still drag a token anywhere.

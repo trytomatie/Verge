@@ -121,7 +121,7 @@ other PCs and runs the table).
   line if clear, else an A* path (8-way, no corner cutting); approach and monster turns path around
   walls; the human DM may drag anywhere; MCP `set_walls`. `Scene.low` (a subset of the walls: tables,
   counters) blocks movement like any wall but not sight (vision.ts drops them from its wall set; they give
-  half cover in `coverOf`); action `walls {low}`, ToolsBar brush `low`, MCP `set_walls low`. Only WASD leaves tokens between squares;
+  half cover in `coverOf`); action `walls {low}`, ToolsBar brush `low`, MCP `set_walls low`. Only WASD leaves tokens between squares, and players have no WASD in a fight (`err.noWasdInCombat`);
   `approach` (walk into range) always ends on the nearest free whole square in range, and loading a save
   (`server/store.ts` migrate) rounds every token to its square.
 - **Opportunity attacks** (`server/rules/opportunity.ts`): `provokingWalk` walks a token and splits the

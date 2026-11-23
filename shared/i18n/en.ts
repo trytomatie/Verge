@@ -870,6 +870,7 @@ export const en: Record<string, string> = {
   'err.notYourToken': 'Not your token',
   'err.offMap': 'Off the map',
   'err.blocked': "Can't get there: something is in the way",
+  'err.noWasdInCombat': 'No free walking in a fight: click a square to move',
   'err.isDown': '{name} is down',
   'err.notYourTurn': 'Not your turn',
   'err.tooFarLeft': 'Too far: {ft} ft left',

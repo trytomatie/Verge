@@ -131,9 +131,9 @@ test('opportunity: an AI-run PC (no player online) takes it at once; "no opportu
 test('opportunity: WASD steps trigger when crossing out of reach; walking up to attack another (approach) too', () => {
   const t = setup();
   t.q.push(1); // the kobold misses
-  t.table.act(P1, { type: 'move', token: 'tw', x: 0.8, y: 1, free: true }); // still on square 1,1
+  t.table.act(DM, { type: 'move', token: 'tw', x: 0.8, y: 1, free: true }); // (players have no WASD in a fight; the DM nudges) still on square 1,1
   assert.equal(t.eco(t.kob.char).reaction, true);
-  t.table.act(P1, { type: 'move', token: 'tw', x: 0.4, y: 1, free: true }); // now on 0,1: out of reach
+  t.table.act(DM, { type: 'move', token: 'tw', x: 0.4, y: 1, free: true }); // now on 0,1: out of reach
   assert.equal(t.eco(t.kob.char).reaction, false);
   assert.deepEqual([t.tok('tw').x, t.tok('tw').y], [0.4, 1]);
 

@@ -153,9 +153,8 @@ test('free (WASD) moves: positions between squares, true distance in feet agains
   // in combat: 3 squares diagonal = 3 * 1.414 * 5 = 21.2 ft of Wen's 25
   const s = table.state;
   s.combat = { round: 1, turn: 0, order: [{ tokenId: 'tw', init: 15 }], economy: { wen: { action: true, bonus: true, reaction: true, moved: 0, creative: 2 } } };
-  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 5, y: 4, free: true }).ok, true); // from (2,1)
-  assert.ok(Math.abs(table.state.combat!.economy.wen.moved - 21.21) < 0.05);
-  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 6, y: 4, free: true }).ok, false); // 5 ft more: too far
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 5, y: 4, free: true }).errorKey, 'err.noWasdInCombat'); // no WASD in a fight
+  assert.equal(table.act(P1, { type: 'move', token: 'tw', x: 4, y: 1 }).ok, true); // clicking a square still walks
 });
 
 // a wall down column 3 from y=0 to y=5; the way round is through y=6..7

@@ -565,7 +565,8 @@ export class MapStage {
       return;
     }
     const dir = WASD[e.key.toLowerCase()];
-    if (dir && this.p.myToken && !this.p.aim && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const fighting = !!this.p.myToken && !!this.state.combat?.order.some(o => o.tokenId === this.p.myToken);
+    if (dir && this.p.myToken && !fighting && !this.p.aim &&!e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       if (down) this.held.add(e.key.toLowerCase());
       else {
