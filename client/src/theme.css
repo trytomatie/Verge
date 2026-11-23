@@ -255,3 +255,30 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 .talkpop-back { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(8, 6, 12, .45); }
 .talkpop { width: min(460px, calc(100vw - 32px)); gap: 10px; animation: toast-in .18s ease-out; }
 .talkpop textarea { resize: none; width: 100%; font: inherit; }
+
+/* ---- token right-click menu (client/src/tokenmenu.tsx): a tooltip-frame panel at the cursor ---- */
+.tmenu {
+  position: fixed; z-index: 30; gap: 0; min-width: 220px; max-width: min(340px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto;
+  border-style: solid; border-width: calc(8 * var(--s));
+  border-image: url('/assets/ui/1x/panel_tooltip.png') 8 fill / calc(8 * var(--s)) stretch;
+  image-rendering: pixelated; padding: 0 2px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .6));
+  animation: tmenu-in .1s steps(3) both;
+}
+@keyframes tmenu-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .tmenu { animation: none; } }
+.tmenu-head { gap: 4px; padding: 0 2px 4px; margin-bottom: 2px; border-bottom: var(--s) solid var(--gold-dim); }
+.tmenu-head .ttl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tmenu-row { gap: 6px; width: 100%; min-height: 28px; padding: 2px 4px; background: none; border: 0; color: var(--ink); text-align: left; cursor: pointer; font-size: 16px; }
+.tmenu-row.sep { margin-top: 3px; box-shadow: 0 calc(-1 * var(--s)) 0 rgba(155, 122, 60, .45); padding-top: 5px; }
+button.tmenu-row:hover, button.tmenu-row:focus-visible, button.tmenu-row:focus { outline: none; background: rgba(242, 192, 88, .14); color: #fff; }
+.tmenu-row.off { color: var(--ink-dim); cursor: default; }
+.tmenu-row.off .tmenu-ico { filter: grayscale(1) brightness(.6); }
+.tmenu-row.on { color: var(--gold); }
+.tmenu-row.armed { color: #ff9a8a; background: rgba(179, 67, 63, .25); }
+.tmenu-icon { width: 20px; height: 20px; flex: none; display: grid; place-items: center; }
+.tmenu-ico { width: 20px; height: 20px; image-rendering: pixelated; } /* our 40 px icons at exactly 1/2 */
+.tmenu-ico.small { width: auto; height: auto; max-width: 24px; max-height: 24px; } /* borrowed ~24 px icons at 1:1 */
+.tmenu-hint { font-size: 14px; white-space: nowrap; margin-left: 8px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.tmenu-check, .tmenu-more { color: var(--gold); }
+.tmenu .chip { min-height: 24px; font-size: 14px; }
+/* ---- end token menu ---- */

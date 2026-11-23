@@ -205,3 +205,15 @@ test('walls action: DM side only, set/add/remove, junk rolls back', () => {
   assert.equal(table.act({ role: 'ai' }, { type: 'walls', set: [] }).ok, true);
   assert.equal(table.state.scenes.s1.walls, undefined);
 });
+
+test('setSide: DM side only, three sides, junk refused', () => {
+  const { table } = setup();
+  const r = table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 4, y: 4 });
+  const kob = (r.data as { char: string }).char;
+  assert.equal(table.state.characters[kob].side, 'enemy');
+  assert.equal(table.act(P1, { type: 'setSide', char: kob, side: 'party' }).ok, false);
+  assert.equal(table.act(DM, { type: 'setSide', char: kob, side: 'villain' }).ok, false);
+  assert.equal(table.act(DM, { type: 'setSide', char: 'nope', side: 'party' }).ok, false);
+  assert.equal(table.act({ role: 'ai' }, { type: 'setSide', char: kob, side: 'neutral' }).ok, true);
+  assert.equal(table.state.characters[kob].side, 'neutral');
+});

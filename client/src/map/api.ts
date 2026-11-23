@@ -20,6 +20,8 @@ export interface MapViewProps {
   onSelect?: (tokenId: Id | null) => void; // click on a token / empty ground
   aim?: Aim | null;
   onAim?: (r: AimResult) => void;
+  /** Right-click on a token (not while aiming; right-click then finishes/cancels the aim). Viewport (client) px. */
+  onTokenMenu?: (tokenId: Id, screenX: number, screenY: number) => void;
   /** Hit chance etc. shown next to a hovered token while aiming (the shell computes it). */
   hint?: (tokenId: Id) => string | undefined;
 }

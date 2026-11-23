@@ -9,6 +9,7 @@ import type { Character, GameState, Id } from '../../../shared/types.ts';
 import { FontPicker } from '../fonts.tsx';
 import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
+import { playerTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
 import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, LangPicker, LogList, Portrait, send, skillLabel, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
 
 export function PlayerView({ state, me }: { state: GameState; me: Me }) {
@@ -20,13 +21,15 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const [optsOpen, setOptsOpen] = useState(false);
   const [diceOpen, setDiceOpen] = useState(false);
   const [talkTo, setTalkTo] = useState<{ id: Id; name: string } | null>(null);
-  const { aim, setAim, start: startAim, onAim, hint } = useAim(state, mine?.id, (e, res) => {
+  const [menu, setMenu] = useState<MenuAt | null>(null); // the token right-click menu
+  const afterUse: NonNullable<Parameters<typeof useAim>[2]> = (e, res) => {
     // Talk: the engine noted who we address; now let the player say it
     const d = res.data as { talkTo?: Id; name?: string } | undefined;
     if (res.ok && e.id === 'act:talk' && d?.talkTo) {
       setTalkTo({ id: d.talkTo, name: d.name || '' }); // opens the Talk popup
     }
-  });
+  };
+  const { aim, setAim, start: startAim, onAim, hint } = useAim(state, mine?.id, afterUse);
   const aimRef = useRef(aim);
   aimRef.current = aim;
   const panelsRef = useRef(false);
@@ -62,7 +65,11 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
         <div className="curtain"><span className="win ttl">{t('pl.preparing')}</span></div>
       ) : (
         <MapView state={state} me={me} myToken={myToken?.id} send={send} selected={selected} onSelect={setSelected}
-          aim={aim} onAim={onAim} hint={hint} />
+          aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} />
+      )}
+      {menu && (
+        <TokenMenu key={`${menu.token}:${menu.x}:${menu.y}`} at={menu} title={charOfToken(state, menu.token)?.sheet.name || ''} onClose={() => setMenu(null)}
+          items={playerTokenItems(state, menu.token, mine, { look: () => setSelected(menu.token), sheet: () => setSheetOpen(true), inventory: () => setInvOpen(true), after: afterUse })} />
       )}
 
       <div className="col" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', alignItems: 'center', gap: 6 }}>

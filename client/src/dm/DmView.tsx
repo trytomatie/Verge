@@ -11,6 +11,7 @@ import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { charOfToken, CharCard, condName, currentTokenId, Dice, HpBar, LangPicker, LogList, logText, Portrait, Section, send, Toasts, tokensOf } from '../ui.tsx';
 import { ConnectAi } from './ConnectAi.tsx';
+import { dmTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
 
 export type CardRef = { kind: 'token' | 'char' | 'npc' | 'scene' | 'queue'; id: Id } | { kind: 'log'; n: number };
 const keyOf = (c: CardRef) => `${c.kind}:${'id' in c ? c.id : c.n}`;
@@ -35,6 +36,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
   const [focus, setFocus] = useState<CardRef | null>(null);
   const [pins, setPins] = usePins();
   const [selected, setSelected] = useState<Id | null>(null);
+  const [menu, setMenu] = useState<MenuAt | null>(null); // the token right-click menu
   // the action bar of the character the DM acts for: picked by clicking its token; in a fight it follows
   // the turn (however it advanced) to every combatant the DM runs: NPCs and PCs no online player has
   // (unclaimed, offline, or the AI's); an online player's turn closes it
@@ -70,7 +72,15 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
         <TopBar state={state} />
         <div className="win grow" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>
           <MapView state={state} me={me} send={send} selected={selected} onSelect={id => (setSelected(id), id && open({ kind: 'token', id }))}
-            aim={aim} onAim={onAim} hint={hint} />
+            aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} />
+          {menu && (
+            <TokenMenu key={`${menu.token}:${menu.x}:${menu.y}`} at={menu} title={charOfToken(state, menu.token)?.sheet.name || state.scenes[state.activeScene]?.tokens[menu.token]?.name || ''}
+              onClose={() => setMenu(null)} items={dmTokenItems(state, menu.token, {
+                openCard: () => setFocus({ kind: 'token', id: menu.token }),
+                control: () => { const ch = charOfToken(state, menu.token); setSelected(menu.token); if (ch) pickBar(ch.id); },
+                speak: () => (setSelected(menu.token), setTimeout(() => document.getElementById('dm-say')?.focus())),
+              })} />
+          )}
           {barChar && (
             <ActionBar key={barChar.id} compact state={state} mine={barChar} aim={aim?.entry.id} onPick={start} onCancel={() => setAim(null)}
               onSheet={() => open({ kind: 'char', id: barChar.id })} onClose={() => pickBar(null)} />
@@ -221,7 +231,7 @@ function Narrate({ state, selected }: { state: GameState; selected: Id | null })
   };
   return (
     <form className="row" style={{ gap: 4 }} onSubmit={e => (e.preventDefault(), go(speaker ? 'say' : 'narrate'))}>
-      <input className="field grow" placeholder={speaker ? t('dm.says', { name: speaker.sheet.name }) : t('dm.narratePh')} value={text} onChange={e => setText(e.target.value)} aria-label={t('dm.narrateLabel')} />
+      <input id="dm-say" className="field grow" placeholder={speaker ? t('dm.says', { name: speaker.sheet.name }) : t('dm.narratePh')} value={text} onChange={e => setText(e.target.value)} aria-label={t('dm.narrateLabel')} />
       <button type="button" className="chip" onClick={() => go('narrate')}>{t('dm.banner')}</button>
       <button type="button" className="chip" disabled={!speaker} onClick={() => go('say')}>{t('ui.say')}</button>
     </form>

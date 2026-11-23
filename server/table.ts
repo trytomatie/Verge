@@ -269,6 +269,15 @@ const core: Record<string, Handler> = {
 
   notes(ctx, a: { scene?: Id; text: string }) {
     if (!isDmSide(ctx.actor)) return 'DM only';
+  /** Which side a creature fights on (an enemy that surrenders turns neutral, a charmed one an ally). */
+  setSide(ctx, a: { char: Id; side: string }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM sets sides';
+    const c = ctx.state.characters[a.char];
+    if (!c) return 'No such character';
+    if (a.side !== 'party' && a.side !== 'enemy' && a.side !== 'neutral') return 'Side is party, enemy or neutral';
+    c.side = a.side;
+  },
+
     if (a.scene) {
       if (!ctx.state.scenes[a.scene]) return 'No such scene';
       ctx.state.scenes[a.scene].notes = String(a.text);

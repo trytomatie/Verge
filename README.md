@@ -45,7 +45,10 @@ Open the link, type your name and the table password, pick your character.
   modifier and advantage. Every roll tumbles a 3D die. Spell slots: the gems next to your portrait.
 - **Say** (bottom right): talk in character; `/r 1d20+3` rolls dice. Conversations with NPCs pop up
   with answer options (some with a skill check) or your own words.
-- Click any token to look at it.
+- Click any token to look at it. **Right-click a token** for a menu: Look, Talk, and the bar's actions that
+  can target it (attacks, Help, Shove, spells; greyed out with the reason when you can't, "walks" when the
+  engine steps you into range first). On your own token: sheet, inventory, Dash / Dodge / Disengage / Hide.
+  Arrow keys, Enter and Esc work in the menu.
 - **Language:** English or Deutsch, in the menu (or on the character pick screen). Verge starts in your
   browser's language; `?lang=de` / `?lang=en` in the link picks one. Each player sees the table in their
   own language; names and what people type stay as they are.
@@ -67,6 +70,10 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   conditions, hide/reveal, rollable stat block). **Pin** keeps a card on the side. Below: NPC library (Place
   on map), scenes, party (who plays which PC), campaign notes, the AI, settings (language English /
   Deutsch, gambits per fight, DM rulings, walk speed, font).
+- **Right-click a token** on the map: open card, take control (its action bar), damage / heal by an amount,
+  conditions, hide / reveal, side (enemy / neutral / party), speak as it (fills the Say box), roll an
+  ability check or save for it, move to the front of the initiative or out of the fight, duplicate (another
+  copy of that library NPC next to it), remove (click twice).
 - **Walls:** blocked squares; tokens walk around them (the AI sets them with `set_walls`; drawing them
   in the DM screen is not built yet).
 - **Undo** (top) takes back the last change.

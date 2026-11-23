@@ -53,6 +53,10 @@ other PCs and runs the table).
   rendered small and scaled up pixelated, 4 canned tumbles, the server's number written over the die.
   Map: events of a walking token wait for its walk, and tokens keep their shown HP/pose until their
   queued events have played (walk, swing, number, then the fall); zoom rests on pixel-perfect steps.
+  Token right-click menu (`client/src/tokenmenu.tsx`, map prop `onTokenMenu`; right-click while aiming
+  still finishes/cancels the aim): `TokenMenu` renders `MenuItem[]` (submenus drill down, inline amount
+  field, two-click confirm, keyboard); `dmTokenItems` (existing actions + `setSide`) and
+  `playerTokenItems` (from `hotbarOf`, same `use` path and Talk handling as the bar).
 - **Collision** (`shared/collision.ts`): `Scene.walls` = blocked squares "x,y"; moves take the straight
   line if clear, else an A* path (8-way, no corner cutting); approach and monster turns path around
   walls; the human DM may drag anywhere; MCP `set_walls`. No line of sight yet; the client doesn't draw
@@ -87,7 +91,7 @@ other PCs and runs the table).
 
 Known gaps: no fog drawing or editing; no reactions/opportunity attacks; no concentration; spells use the
 lowest slot (no upcasting); monsters have no multiattack/spells; walls aren't drawn or editable in the client and block no sight; Scorching Ray is one roll;
-neutral NPCs on the map join initiative (DM can remove them); the walk animation loop runs every frame;
+neutral NPCs on the map join initiative (DM can remove them, e.g. from the token right-click menu); the walk animation loop runs every frame;
 the DM can't place a token at a clicked square yet (Place puts it near the middle; drag it); monster
 tokens without a sprite show initials (kobold concept art exists in ChatGPT; sprite sheets not made yet);
 a few spells/features still use borrowed icons (Spare the Dying, Hex, Misty Step...): draw them with the
