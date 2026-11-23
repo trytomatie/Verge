@@ -2029,6 +2029,54 @@
    "w": 38,
    "h": 36
   },
+  "icon_lib_clothing_robe": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_clothing_wizard_hat": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_lib_clothing_hood": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_clothing_tunic": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_clothing_fine_clothes": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_lib_clothing_cape": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_clothing_belt": {
+   "w": 39,
+   "h": 32
+  },
+  "icon_lib_clothing_bracers": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_lib_clothing_gauntlets": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_clothing_sandals": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_lib_clothing_crown": {
+   "w": 40,
+   "h": 32
+  },
+  "icon_lib_clothing_mask": {
+   "w": 40,
+   "h": 30
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
