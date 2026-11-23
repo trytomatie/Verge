@@ -254,6 +254,14 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   out slot levels where it stops fitting. Shortcut: a spell greyed out because the action is spent can't be
   opened for Quickened yet. Server: hooks `entry`
   (cost / range of the bar entry) and `casting` (checks, pays, a changed SpellDef for the cast) in classes.ts.
+- Levels 4-12 (`tests/classes/sorcerer-12.test.ts`): [tested] slots to 6th level, cantrips / spells known from the
+  tables (4th-6th level spells come from the spells data by `classes`), Font of Magic up to 5th-level slots;
+  [tested] third Metamagic option at 10 (own feature `metamagic-10`, `metaKnown` merges and drops repeats).
+  Draconic 6: [tested] Elemental Affinity (ancestor-type damage spells get `mod` = +CHA in `casting`; free bar
+  entry right after such a spell, before your next turn: 1 point, resistance to the type for an hour / until a rest).
+  Wild Magic 6: [tested] Bend Luck (reaction from the bar, 2 points: +1d4 for an ally / -1d4 for a foe on its next
+  attack, check or save this turn; NPC / AI wild sorcerers turn a foe's hit on a friend into a miss by themselves).
+  Limits: Bend Luck is readied before the roll, not after it; Elemental Affinity adds CHA to every ray.
 
 ### Warlock
 - [tested] Pact Magic (1 / 2 slots, 2nd level at 3, back on a short rest) - [tested] Eldritch Invocations (pick 2 of 15;

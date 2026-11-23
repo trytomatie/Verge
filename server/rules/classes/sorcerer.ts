@@ -35,7 +35,7 @@ export function use(ctx: Ctx, c: Character, _me: Token, f: Feature, targets: Tok
       // sorcery points -> a spell slot (it may go over the table; a long rest clears it with the counts)
       const slot = Number(opts.item ?? 1);
       if (!(slot >= 1 && slot <= 5) || !Number.isInteger(slot)) return refuse('err.sorcSlotLevel');
-      if (!max[slot - 1]) return refuse('err.sorcNoSlotKind', { slot }); // shortcut: no slots above the table's highest level, fine for levels 1-3
+      if (!max[slot - 1]) return refuse('err.sorcNoSlotKind', { slot }); // the PHB's minimum levels for 4th / 5th slots (7 / 9) are when the table brings them
       const n = SLOT_COST[slot], left = pointsLeft(c);
       if (n > left) return refuse('err.sorcPoints', { slot, n, left });
       spendUse(c, f, n);
