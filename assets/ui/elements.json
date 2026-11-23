@@ -2461,6 +2461,54 @@
    "w": 38,
    "h": 29
   },
+  "icon_item_ring_of_feather_falling": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_ring_of_free_action": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_ring_of_jumping": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_ring_of_mind_shielding": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_ring_of_regeneration": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_item_ring_of_resistance": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_item_ring_of_shooting_stars": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_ring_of_spell_storing": {
+   "w": 37,
+   "h": 36
+  },
+  "icon_item_ring_of_spell_turning": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_ring_of_swimming": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_item_ring_of_telekinesis": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_item_ring_of_the_ram": {
+   "w": 38,
+   "h": 38
+  },
   "icon_item_dragon_slayer": {
    "w": 39,
    "h": 40
