@@ -56,7 +56,7 @@ test('heavy mode: the status shows the dispatcher, the live DM and a worker', as
 
   // the AI page: one row per session with role, name and status
   await page.getByRole('button', { name: /^ai$/i }).click();
-  const rows = page.locator('.ai-session');
+  const rows = page.locator('.ai-session:not([data-role="main"])'); // earlier specs may leave a role-less AI connected
   await expect(rows).toHaveCount(3);
   await expect(page.locator('.ai-session[data-role="live"]')).toContainText('listening');
   await expect(page.locator('.ai-session[data-role="worker"]')).toContainText('Worker w1');
