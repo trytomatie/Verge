@@ -4,7 +4,8 @@
 // Scratch values in Character.resources: _cantripAt (turn stamp of the last cantrip cast with the action: War
 // Magic). On a creature hit by an Eldritch Knight: `_eldritch-struck:<fighter id>` (1, then 2 once the fighter's
 // next turn began; gone at its end or on the first save against that fighter's spell).
-import { ARMED, KNOW, hasShield, indomitableUses, maneuversOf, supDie, supLeft } from '../../../shared/classes/fighter.ts';
+import { ARMED, KNOW, hasShield, indomitableUses, supDieOf, supLeft } from '../../../shared/classes/fighter.ts';
+import { featPicks } from '../../../shared/classes/common.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
 import { hasFeature, used, weaponsOf } from '../../../shared/hotbar.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
@@ -23,15 +24,18 @@ const VERSATILE = /longsword|battleaxe|warhammer|quarterstaff|spear|trident/i;
 const NATURAL = /bite|claw|slam|tail|horn|tentacle|sting|gore|talon|fist|unarmed|hoof|tusk|beak|pseudopod|touch|spit|breath/i;
 const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'petrified'];
 
-/** Fighting styles in use: the first one, and the Champion's Additional Fighting Style from level 10. */
+/** Fighting styles in use: the first one, the Champion's Additional Fighting Style from level 10, and the feat
+ *  Fighting Initiate's for anyone (a paladin's or ranger's own style is their module's). */
 const styled = (c: Character, st: string) =>
-  (hasFeature(c, 'fighting-style') && c.sheet.choices?.['fighting-style'] === st) || (hasFeature(c, 'additional-fighting-style') && c.sheet.choices?.['additional-fighting-style'] === st);
+  (hasFeature(c, 'fighting-style') && c.sheet.choices?.['fighting-style'] === st) || (hasFeature(c, 'additional-fighting-style') && c.sheet.choices?.['additional-fighting-style'] === st) ||
+  featPicks(c.sheet, 'fighting-initiate', 'style').includes(st);
 const weaponOf = (c: Character, attackName: string) => weaponsOf(c).find(w => w.name === attackName);
 const level = (c: Character) => statsOf(c).level;
-const die = (c: Character) => `1${supDie(level(c))}`;
+const die = (c: Character) => `1${supDieOf(c)}`;
 /** Maneuver save DC: 8 + proficiency + STR or DEX. */
 const dcOf = (c: Character) => 8 + statsOf(c).prof + Math.max(mod(c.sheet.abilities.str), mod(c.sheet.abilities.dex));
-const knows = (c: Character, id: string) => hasFeature(c, 'combat-superiority') && maneuversOf(c).includes(id) && supLeft(c) > 0;
+/** Knows the maneuver (a Battle Master's pick or Martial Adept's) and has a die left. */
+const knows = (c: Character, id: string) => hasFeature(c, id) && supLeft(c) > 0;
 const spendDie = (c: Character) => void ((c.resources ??= {})['combat-superiority'] = (c.resources['combat-superiority'] || 0) + 1);
 /** A player at the table answers their own reactions; everyone else (AI, NPCs) decides at once. */
 const asks = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;

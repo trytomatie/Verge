@@ -1,7 +1,7 @@
 // Warlock (PHB p. 105). Behaviour: server/rules/classes/warlock.ts. Checklist: docs/classes.md.
 import { msg } from '../i18n/msg.ts';
 import type { Character, Sheet } from '../types.ts';
-import { at, feat } from './common.ts';
+import { at, feat, featPicks } from './common.ts';
 import type { ClassDef, ClassFeature } from './types.ts';
 
 /** The picks of a feature on a sheet, always as a list. */
@@ -12,7 +12,9 @@ export const picks = (c: Character, featureId: string): string[] => {
 /** The invocation picks: two at level 2, one more at 5, 7, 9 and 12 (PHB table: 2, 3, 4, 5, 6). Each later
  *  pick is its own feature (`eldritch-invocations-<level>`), so the level-up screen offers it once. */
 export const INVOCATION_PICKS = ['eldritch-invocations', 'eldritch-invocations-5', 'eldritch-invocations-7', 'eldritch-invocations-9', 'eldritch-invocations-12'];
-export const hasInvocation = (c: Character, inv: string) => INVOCATION_PICKS.some(id => picks(c, id).includes(inv));
+export const hasInvocation = (c: Character, inv: string) => INVOCATION_PICKS.some(id => picks(c, id).includes(inv)) || adeptInvocation(c, inv);
+/** The feat Eldritch Adept's invocation (any class with Spellcasting or Pact Magic). */
+const adeptInvocation = (c: Character, inv: string) => featPicks(c.sheet, 'eldritch-adept', 'invocation').includes(inv);
 export const pactOf = (c: Character) => picks(c, 'pact-boon')[0] || '';
 
 /** Every invocation without a prerequisite above level 3 (PHB p. 110). Label key `inv.<id>`, feature `inv-<id>`.
@@ -63,7 +65,12 @@ export const ANY_CANTRIPS = [
 export const FIRST_RITUALS = ['alarm', 'comprehend languages', 'detect magic', 'detect poison and disease', 'find familiar', 'identify', 'illusory script', 'purify food and drink', 'speak with animals', "tenser's floating disk", 'unseen servant'];
 
 const txt = (id: string) => () => msg(`hb.${id}.text`); // not named t: the i18n test would read its calls as translation keys
-const inv = (id: string, name: string, o: Partial<ClassFeature> = {}): ClassFeature => feat(`inv-${id}`, name, HIGH_INVOCATIONS[id] || 2, { when: c => hasInvocation(c, id), text: txt(`inv-${id}`), ...o });
+// Eldritch Adept's pick brings the invocation to any class (`granted`, still under its pact condition)
+// shortcut: another class's slot invocation (Thief of Five Fates) spends its own spell slot, not a warlock's
+const inv = (id: string, name: string, o: Partial<ClassFeature> = {}): ClassFeature => {
+  const f = feat(`inv-${id}`, name, HIGH_INVOCATIONS[id] || 2, { when: c => hasInvocation(c, id), text: txt(`inv-${id}`), ...o });
+  return { ...f, granted: c => adeptInvocation(c, id) && f.when!(c) };
+};
 /** A once-per-long-rest spell invocation (cast with a pact slot): its bar entry aims like the spell. */
 const slotInv = (id: string, name: string, target: ClassFeature['target'], rangeFt?: number, o: Partial<ClassFeature> = {}) =>
   inv(id, name, { cost: 'action', target, ...(rangeFt ? { rangeFt } : {}), max: () => 1, rest: 'long', ...o });

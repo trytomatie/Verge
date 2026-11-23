@@ -1,10 +1,14 @@
 // Small pieces several classes share: ability modifier, "value by level" tables, spell slot tables,
 // fighting styles, proficiency labels. No imports from the rest of shared/ (see types.ts).
-import type { Ability } from '../types.ts';
+import type { Ability, Sheet } from '../types.ts';
 import type { Choice, ClassFeature } from './types.ts';
 
 /** A feature in one line: feat('danger-sense', 'Danger Sense', 2, { passive: true }). */
 export const feat = (id: string, name: string, level: number, o: Partial<ClassFeature> = {}): ClassFeature => ({ id, name, level, ...o });
+
+/** The picks of a feat on a sheet (Sheet.feats, shared/feats.ts): Fighting Initiate's style, Martial Adept's
+ *  maneuvers, Metamagic Adept's options, Eldritch Adept's invocation. The class readers add them to their own. */
+export const featPicks = (sh: Pick<Sheet, 'feats'>, id: string, choice: string): string[] => sh.feats?.find(f => f.id === id)?.picks?.[choice] || [];
 
 /** Skill key -> its ability (re-exported by shared/spells.ts). */
 export const SKILLS: Record<string, Ability> = {

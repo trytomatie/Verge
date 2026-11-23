@@ -4,7 +4,7 @@
 import type { SpellDef } from '../spells/def.ts';
 import type { Character } from '../types.ts';
 import { msg } from '../i18n/msg.ts';
-import { at, feat, mod, slotsFor } from './common.ts';
+import { at, feat, featPicks, mod, slotsFor } from './common.ts';
 import type { ClassDef, PickOption } from './types.ts';
 
 const DRAGONS = ['black', 'blue', 'brass', 'bronze', 'copper', 'gold', 'green', 'red', 'silver', 'white'];
@@ -15,11 +15,16 @@ export const DRAGON_TYPE: Record<string, string> = { black: 'acid', blue: 'light
 /** The damage type of a Draconic sorcerer's ancestor ('' without a pick). */
 export const ancestryType = (c: Character) => DRAGON_TYPE[String([c.sheet.choices?.['dragon-ancestor']].flat()[0])] || '';
 
-/** The Metamagic options a sorcerer knows: two at 3, a third at 10 (feature metamagic-10), no repeats. */
+/** The Metamagic options a character knows: a sorcerer's two at 3 and a third at 10 (feature metamagic-10),
+ *  plus the feat Metamagic Adept's two (any class), no repeats. */
 export function metaKnown(c: Character): string[] {
-  const ch = c.sheet.choices || {};
-  return [...new Set([ch.metamagic, c.sheet.level >= 10 ? ch['metamagic-10'] : undefined].flat().filter((x): x is string => !!x))];
+  const ch = c.sheet.choices || {}, sorc = c.sheet.classId === 'sorcerer' && c.sheet.level >= 3;
+  const own = sorc ? [ch.metamagic, c.sheet.level >= 10 ? ch['metamagic-10'] : undefined].flat() : [];
+  return [...new Set([...own, ...featPicks(c.sheet, 'metamagic-adept', 'metamagic')].filter((x): x is string => !!x))];
 }
+/** Metamagic Adept's 2 sorcery points (on top of a sorcerer's own). shortcut: one shared pool, so a sorcerer
+ *  may also spend them on Font of Magic (TCE: Metamagic only) */
+const adeptPoints = (c: Character) => (featPicks(c.sheet, 'metamagic-adept', 'metamagic').length ? 2 : 0);
 
 /** The eight PHB Metamagic options; label `meta.<id>`, description `meta.<id>.text`. */
 export const METAMAGIC = ['careful', 'distant', 'empowered', 'extended', 'heightened', 'quickened', 'subtle', 'twinned'];
@@ -56,15 +61,17 @@ export function metaFits(id: string, sp: SpellDef, slot = sp.lvl, level = 1): bo
   return false;
 }
 
+/** The most sorcery points: a sorcerer's level from 2, plus Metamagic Adept's 2. */
+export const pointsMax = (c: Character) => (c.sheet.classId === 'sorcerer' && c.sheet.level >= 2 ? c.sheet.level : 0) + adeptPoints(c);
 /** Sorcery points left (Font of Magic uses). */
-export const pointsLeft = (c: Character) => (c.sheet.classId === 'sorcerer' && c.sheet.level >= 2 ? c.sheet.level : 0) - (c.resources?.['font-of-magic'] || 0);
+export const pointsLeft = (c: Character) => pointsMax(c) - (c.resources?.['font-of-magic'] || 0);
 
-/** The Metamagic options the bar offers for this spell: the sorcerer's picks that fit it, with the cost and
- *  whether the points are there. Empty for everyone else. One option per spell; Empowered may be added. */
+/** The Metamagic options the bar offers for this spell: the character's picks that fit it, with the cost and
+ *  whether the points are there. Empty without Metamagic. One option per spell; Empowered may be added. */
 export function metaOptions(c: Character, sp: SpellDef, slot = sp.lvl): { id: string; cost: number; ok: boolean }[] {
   const sh = c.sheet;
-  if (sh.classId !== 'sorcerer' || sh.level < 3) return [];
   const known = metaKnown(c);
+  if (!known.length) return [];
   const left = pointsLeft(c);
   return METAMAGIC.filter(id => known.includes(id) && metaFits(id, sp, slot, sh.level)).map(id => ({ id, cost: metaCost(id, sp.lvl), ok: metaCost(id, sp.lvl) <= left }));
 }
@@ -109,7 +116,7 @@ export const sorcerer: ClassDef = {
   spellRange: (c, _key, ft) => (c.conditions.includes('distant') && ft >= 5 ? (ft === 5 ? 30 : ft * 2) : ft),
   subclassLevel: 1,
   features: [
-    feat('font-of-magic', 'Font of Magic', 2, { cost: 'bonus', max: L => (L < 2 ? 0 : L), rest: 'long', picks: slotPicks, text: () => msg('hb.font-of-magic.text') }),
+    feat('font-of-magic', 'Font of Magic', 2, { cost: 'bonus', max: (L, c) => (L < 2 ? 0 : pointsMax(c)), rest: 'long', picks: slotPicks, text: () => msg('hb.font-of-magic.text') }),
     feat('flexible-casting', 'Flexible Casting', 2, { cost: 'free', picks: pointPicks, text: () => msg('hb.flexible-casting.text') }),
     feat('metamagic', 'Metamagic', 3, { choices: { count: 2, options: METAMAGIC, key: 'meta' }, text: () => msg('hb.metamagic.text') }),
     // Choice.count is fixed, so the third option (level 10; the fourth at 17) is its own pick with the same key:

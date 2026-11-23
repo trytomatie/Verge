@@ -128,7 +128,7 @@ export function casting(x: CastingInfo): string | void {
   const copy = { ...sp, ...(aff ? { mod: true } : {}) };
   const cast: Cast = { c, key: x.key, save: sp.save, careful: 0, allDis: dis, empower: 0, max };
   if (meta.length) {
-    const known = hasFeature(c, 'metamagic') ? metaKnown(c) : [];
+    const known = metaKnown(c); // a sorcerer's picks and Metamagic Adept's
     const bad = meta.find(m => !METAMAGIC.includes(m) || !known.includes(m));
     if (bad) return refuse('err.metaUnknown', { id: bad });
     if (meta.length > 2 || (meta.length === 2 && !meta.includes('empowered'))) return refuse('err.metaOne');

@@ -7,7 +7,7 @@
 // maneuver again puts it away. Lunging is its own attack, Feinting / Rally / Commander's Strike are bonus
 // actions, Evasive Footwork is free, Parry / Riposte are reactions (asked like Shield).
 import { msg } from '../i18n/msg.ts';
-import { at, feat, fightingStyle, thirdKnown } from './common.ts';
+import { at, feat, featPicks, fightingStyle, thirdKnown } from './common.ts';
 import type { ClassDef, ClassFeature, Cost, Target } from './types.ts';
 import type { Character } from '../types.ts';
 
@@ -41,16 +41,18 @@ export const ARMED = ['disarming-attack', 'distracting-strike', 'goading-attack'
 
 /** Features whose picks are maneuvers: 3 at level 3, 2 more at 7 and at 10 (15 is past our range). */
 export const MANEUVER_PICKS = ['combat-superiority', 'maneuvers-7', 'maneuvers-10'];
-/** The maneuvers a character picked (Sheet.choices of MANEUVER_PICKS). */
+/** The maneuvers a character picked (Sheet.choices of MANEUVER_PICKS, and the feat Martial Adept's two). */
 export function maneuversOf(c: Character): string[] {
-  return [...new Set(MANEUVER_PICKS.flatMap(id => {
+  return [...new Set([...MANEUVER_PICKS.flatMap(id => {
     const p = c.sheet.choices?.[id];
     return Array.isArray(p) ? p : p ? [p] : [];
-  }))];
+  }), ...adeptManeuvers(c)])];
 }
-/** The fighting styles a character picked (Fighting Style, Champion's Additional Fighting Style at 10). */
+const adeptManeuvers = (c: Character) => featPicks(c.sheet, 'martial-adept', 'maneuvers');
+/** The fighting styles a character picked (Fighting Style, Champion's Additional Fighting Style at 10, the
+ *  feat Fighting Initiate's). */
 export function stylesOf(c: Character): string[] {
-  return ['fighting-style', 'additional-fighting-style'].map(id => c.sheet.choices?.[id]).filter((x): x is string => typeof x === 'string');
+  return [...['fighting-style', 'additional-fighting-style'].map(id => c.sheet.choices?.[id]).filter((x): x is string => typeof x === 'string'), ...featPicks(c.sheet, 'fighting-initiate', 'style')];
 }
 /** Indomitable uses by fighter level. */
 export const indomitableUses = (level: number) => (level < 9 ? 0 : level < 13 ? 1 : level < 17 ? 2 : 3);
@@ -62,12 +64,16 @@ export const KNOW = ['str', 'dex', 'con', 'ac', 'hp', 'levels', 'fighter'];
 export const KNOW_PAIRS = KNOW.flatMap((a, i) => KNOW.slice(i + 1).map(b => `${a}+${b}`));
 const isBm = (c: Character) => c.sheet.subclass === 'battle-master' || /battle ?master/i.test(c.sheet.cls || '');
 const lvl = (c: Character) => Math.max(1, c.sheet.level || Number(/\d+/.exec(c.sheet.cls || '')?.[0]) || 1);
-/** Superiority dice left (uses of 'combat-superiority'). */
-export const supLeft = (c: Character) => (isBm(c) ? Math.max(0, supDice(lvl(c)) - (c.resources?.['combat-superiority'] || 0)) : 0);
+/** Superiority dice left (uses of 'combat-superiority'): a Battle Master's, plus one from Martial Adept. */
+export const supLeft = (c: Character) => Math.max(0, (isBm(c) ? supDice(lvl(c)) : 0) + (adeptManeuvers(c).length ? 1 : 0) - (c.resources?.['combat-superiority'] || 0));
+/** The superiority die: a Battle Master's by level; Martial Adept alone gives a d6. */
+export const supDieOf = (c: Character) => (isBm(c) ? supDie(lvl(c)) : 'd6');
 
-// "Maneuver: " keeps them apart from monster features of the same name ("Parry" on a bandit captain)
+// "Maneuver: " keeps them apart from monster features of the same name ("Parry" on a bandit captain).
+// Martial Adept's picks bring theirs to any class (`granted`).
+// shortcut: the bar text names the Battle Master's die for the character's level; a Martial Adept rolls a d6
 const maneuvers: ClassFeature[] = M.map(([id, name, cost, target, ally, rangeFt]) =>
-  feat(id, `Maneuver: ${name}`, 3, { cost, target, ally, rangeFt, max: (_L, c) => supLeft(c), when: c => maneuversOf(c).includes(id), text: L => msg(`hb.${id}.text`, { die: supDie(L) }) }));
+  feat(id, `Maneuver: ${name}`, 3, { cost, target, ally, rangeFt, max: (_L, c) => supLeft(c), when: c => maneuversOf(c).includes(id), granted: c => adeptManeuvers(c).includes(id), text: L => msg(`hb.${id}.text`, { die: supDie(L) }) }));
 
 export const ARTISAN_TOOLS = ['alchemists-supplies', 'brewers-supplies', 'calligraphers-supplies', 'carpenters-tools', 'cartographers-tools', 'cobblers-tools', 'cooks-utensils', 'glassblowers-tools', 'jewelers-tools', 'leatherworkers-tools', 'masons-tools', 'painters-supplies', 'potters-tools', 'smiths-tools', 'tinkers-tools', 'weavers-tools', 'woodcarvers-tools'];
 

@@ -11,7 +11,10 @@ import { FEATURES } from '../shared/classes/index.ts';
 import { applyLevel, buildSheet, levelOffer, validateLevel, type LevelInput } from '../shared/create.ts';
 import { featOptions, featsOpen, preOk } from '../shared/feat-rules.ts';
 import { FEAT_ACTIONS, FEATS, featOf } from '../shared/feats.ts';
-import { buildEntries } from '../shared/hotbar.ts';
+import { buildEntries, hasFeature, hotbarOf } from '../shared/hotbar.ts';
+import { maneuversOf, supDieOf, supLeft } from '../shared/classes/fighter.ts';
+import { metaKnown, metaOptions, pointsLeft } from '../shared/classes/sorcerer.ts';
+import { SPELLS, acOf, rangeOf } from '../shared/spells.ts';
 import { de } from '../shared/i18n/de.ts';
 import { en } from '../shared/i18n/en.ts';
 import { english } from '../shared/i18n/index.ts';
@@ -183,6 +186,73 @@ test('feats engine: Lucky gives advantage once; Heavy Armor Master takes 3 off; 
   assert.ok(full >= 2);
   assert.equal(burn(false), Math.floor(full / 2));
   assert.equal(burn(true), full);
+});
+
+test('adept feats: Fighting Initiate\'s style works for any class; class options already known are not offered', () => {
+  // a paladin (no Archery of its own) with Archery from the feat: +2 on the longbow
+  const p = fight('paladin', 4, { attacks: [{ name: 'Longbow', bonus: 5, damage: '1d8+2 piercing', range: '150/600 ft' }] });
+  p.hero().sheet.feats = [{ id: 'fighting-initiate', picks: { style: ['archery'] } }];
+  p.table.state.scenes.s1.tokens.th.x = 6;
+  p.use('w:0', [p.foe.token]);
+  assert.match((p.events.filter(e => e.type === 'roll').at(-2) as any).expr, /\+5\+2/);
+  // Defense: +1 AC in armor for a wizard too
+  const w = asChar(pc('wizard', 4));
+  w.sheet.inventory = ['Chain mail'];
+  const ac = acOf(w);
+  w.sheet.feats = [{ id: 'fighting-initiate', picks: { style: ['defense'] } }];
+  assert.equal(acOf(w), ac + 1);
+  // a fighter's own style, a sorcerer's Metamagic aren't offered again
+  const f = pc('fighter', 4, { picks: { 'fighting-style': ['defense'] } });
+  const style = String(f.choices!['fighting-style']);
+  assert.ok(!featOptions(featOf('fighting-initiate')!.choices![0], f).includes(style));
+  const s = pc('sorcerer', 4);
+  const known = [s.choices!.metamagic].flat() as string[];
+  assert.ok(known.length && known.every(m => !featOptions(featOf('metamagic-adept')!.choices![0], s).includes(m)));
+});
+
+test('adept feats: Martial Adept\'s maneuvers and d6 for any class; one more die for a Battle Master', () => {
+  const r = fight('rogue', 4);
+  r.hero().sheet.feats = [{ id: 'martial-adept', picks: { maneuvers: ['trip-attack', 'parry'] } }];
+  const trip = () => hotbarOf(r.table.state, 'hero').entries.find(e => e.id === 'feat:trip-attack');
+  assert.deepEqual(trip()?.uses, { left: 1, max: 1 });
+  assert.ok(hotbarOf(r.table.state, 'hero').entries.some(e => e.id === 'feat:parry'));
+  assert.ok(r.use('feat:trip-attack').ok);
+  r.ch(r.foe.char).sheet.hp = { cur: 60, max: 60, temp: 0 }; // survives the hit, so the trip matters
+  r.use('w:0', [r.foe.token]); // the middle of each die: a hit, the kobold's STR save (10) fails
+  assert.ok(r.ch(r.foe.char).conditions.includes('prone'));
+  assert.equal(supLeft(r.hero()), 0);
+  assert.equal(trip()?.uses?.left, 0);
+  // a Battle Master: 4 dice + 1
+  const bm = asChar(pc('fighter', 4));
+  bm.sheet.subclass = 'battle-master';
+  bm.sheet.feats = [{ id: 'martial-adept', picks: { maneuvers: ['rally', 'riposte'] } }];
+  assert.equal(supLeft(bm), 5);
+  assert.equal(supDieOf(bm), 'd8');
+  assert.ok(maneuversOf(bm).includes('rally'));
+});
+
+test('adept feats: Metamagic Adept gives any caster two options and 2 sorcery points; Eldritch Adept an invocation', () => {
+  const w = fight('wizard', 4, { spells: ['Fire Bolt'] });
+  w.hero().sheet.feats = [{ id: 'metamagic-adept', picks: { metamagic: ['quickened', 'distant'] } }];
+  assert.deepEqual(metaKnown(w.hero()), ['quickened', 'distant']);
+  assert.equal(pointsLeft(w.hero()), 2);
+  assert.ok(metaOptions(w.hero(), SPELLS['fire bolt']).some(o => o.id === 'quickened' && o.ok));
+  assert.ok(w.use('spell:fire bolt', [w.foe.token], { meta: ['quickened'] }).ok);
+  const eco = w.table.state.combat!.economy.hero;
+  assert.deepEqual([eco.action, eco.bonus], [true, false]);
+  assert.equal(pointsLeft(w.hero()), 0);
+  // a sorcerer's own pool grows by 2
+  const s = asChar(pc('sorcerer', 4));
+  const before = pointsLeft(s);
+  s.sheet.feats = [{ id: 'metamagic-adept', picks: { metamagic: ['careful', 'extended'] } }];
+  assert.equal(pointsLeft(s), before + 2);
+  // Eldritch Adept: Eldritch Spear on a wizard's Eldritch Blast, Agonizing Blast as a feature
+  const e = asChar(pc('wizard', 4));
+  e.sheet.feats = [{ id: 'eldritch-adept', picks: { invocation: ['eldritch-spear'] } }];
+  assert.equal(rangeOf(e, 'eldritch blast'), 300);
+  e.sheet.feats = [{ id: 'eldritch-adept', picks: { invocation: ['agonizing-blast'] } }];
+  assert.ok(hasFeature(e, 'inv-agonizing-blast'));
+  assert.ok(!hasFeature(e, 'inv-eldritch-spear'));
 });
 
 test('feats MCP: grant_level and create_pc take a feat', async () => {

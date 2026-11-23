@@ -1,6 +1,6 @@
 // Metamagic in the bar's cast popover (BG3-style toggles above the slot buttons): which of the sorcerer's
 // known options a spell takes, what each costs, why one can't be picked, and what a pick does to the aim.
-import { METAMAGIC, metaCost, metaFits, metaOptions, pointsLeft } from '../../../shared/classes/sorcerer.ts';
+import { METAMAGIC, metaCost, metaFits, metaKnown, metaOptions, pointsLeft } from '../../../shared/classes/sorcerer.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import { SPELLS } from '../../../shared/spells.ts';
 import type { Character } from '../../../shared/types.ts';
@@ -15,8 +15,7 @@ export function metaFor(c: Character, e: HotbarEntry): MetaOpt[] {
   const sp = spellOf(e);
   if (!sp) return [];
   const fit = metaOptions(c, sp);
-  const p = c.sheet.choices?.metamagic;
-  const known = c.sheet.classId === 'sorcerer' && c.sheet.level >= 3 ? (Array.isArray(p) ? p : p ? [p] : []) : [];
+  const known = metaKnown(c); // the sorcerer's picks (with the third at 10) and Metamagic Adept's
   return METAMAGIC.filter(id => known.includes(id)).map(id => {
     const o = fit.find(x => x.id === id);
     return o ? { id, cost: o.cost, ...(o.ok ? {} : { why: 'points' as const }) } : { id, cost: metaCost(id, sp.lvl), why: 'fit' as const };

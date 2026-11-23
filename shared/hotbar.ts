@@ -94,12 +94,13 @@ const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const BY_NAME = FEATURES.filter(f => FEATURES.filter(g => g.name === f.name).length === 1).map(f => ({ f, re: new RegExp(`^${f.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z])`) }));
 
 /** The class features a creature has: its class's (and subclass's) up to its level, plus any feature named
- *  on its sheet ("Sneak Attack 1d6" on a monster, "Rage" on anyone). */
+ *  on its sheet ("Sneak Attack 1d6" on a monster, "Rage" on anyone) or granted by a feat (`granted`: Martial Adept). */
 export const featuresOf = (c: Character): Feature[] => {
   const st = statsOf(c);
   const named = c.sheet.features.map(f => f.toLowerCase());
   const byName = new Set(BY_NAME.filter(x => named.some(n => x.re.test(n))).map(x => x.f));
-  return FEATURES.filter(f => (st.cls === f.cls && st.level >= f.level && (!f.sub || f.sub === st.sub) && (!f.when || f.when(c))) || byName.has(f));
+  const feats = !!c.sheet.feats?.length;
+  return FEATURES.filter(f => (st.cls === f.cls && st.level >= f.level && (!f.sub || f.sub === st.sub) && (!f.when || f.when(c))) || byName.has(f) || (feats && !!f.granted?.(c)));
 };
 
 /** Does the creature have this feature (class, level, subclass or named on the sheet)? */

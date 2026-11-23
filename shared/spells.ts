@@ -154,6 +154,7 @@ export function acOf(c: Character) {
   const has = (x: string) => c.conditions.includes(x);
   const cls = statsOf(c).cls;
   let ac = (cls && CLASSES[cls].ac?.(c, c.sheet.ac)) || c.sheet.ac; // the class: Unarmored Defense
+  if (cls !== 'fighter' && c.sheet.feats?.length) ac = CLASSES.fighter.ac!(c, ac); // the fighter's Defense / Evasive Footwork through Fighting Initiate / Martial Adept
   if (has('mage armor')) ac = Math.max(ac, 13 + mod(c.sheet.abilities.dex));
   if (has('barkskin')) ac = Math.max(ac, 16);
   return ac + (has('shield') ? 5 : 0) + (has('shield of faith') ? 2 : 0) + (has('hasted') ? 2 : 0) + (has('warding bond') ? 1 : 0) - (has('slowed') ? 2 : 0);
@@ -162,7 +163,9 @@ export function acOf(c: Character) {
 /** A spell's range in feet for this caster: the spell's, through the class's `spellRange` (Eldritch Spear). */
 export function rangeOf(c: Character, key: string) {
   const ft = SPELLS[key]?.range || 0, cls = statsOf(c).cls;
-  const out = (cls && CLASSES[cls].spellRange?.(c, key, ft)) || ft;
+  let out = (cls && CLASSES[cls].spellRange?.(c, key, ft)) || ft;
+  if (cls !== 'warlock' && c.sheet.feats?.some(f => f.id === 'eldritch-adept')) out = CLASSES.warlock.spellRange!(c, key, out); // Eldritch Spear through Eldritch Adept
+  if (cls !== 'sorcerer' && c.conditions.includes('distant')) out = CLASSES.sorcerer.spellRange!(c, key, out); // Distant Spell through Metamagic Adept
   return SPELLS[key]?.kind === 'atk' && c.sheet.feats?.some(f => f.id === 'spell-sniper') ? out * 2 : out; // Spell Sniper
 }
 
