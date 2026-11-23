@@ -2605,6 +2605,54 @@
    "w": 40,
    "h": 38
   },
+  "icon_item_cap_of_water_breathing": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_cape_of_the_mountebank": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_circlet_of_blasting": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_item_cloak_of_arachnida": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_cloak_of_displacement": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_cloak_of_elvenkind": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_cloak_protection": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_cloak_of_the_bat": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_cloak_of_the_manta_ray": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_cloak_of_billowing": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_cloak_of_many_fashions": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_dimensional_shackles": {
+   "w": 40,
+   "h": 38
+  },
   "icon_item_dragon_slayer": {
    "w": 39,
    "h": 40
