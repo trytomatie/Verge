@@ -2077,6 +2077,54 @@
    "w": 40,
    "h": 30
   },
+  "icon_lib_jewelry_amulet_silver": {
+   "w": 31,
+   "h": 40
+  },
+  "icon_lib_jewelry_pendant_moon": {
+   "w": 30,
+   "h": 40
+  },
+  "icon_lib_jewelry_necklace_pearl": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_lib_jewelry_ring_gold_ruby": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_jewelry_ring_silver": {
+   "w": 38,
+   "h": 30
+  },
+  "icon_lib_jewelry_ring_signet": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_lib_jewelry_earring": {
+   "w": 22,
+   "h": 40
+  },
+  "icon_lib_jewelry_brooch": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_jewelry_bracelet": {
+   "w": 40,
+   "h": 26
+  },
+  "icon_lib_jewelry_circlet": {
+   "w": 40,
+   "h": 23
+  },
+  "icon_lib_jewelry_locket": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_jewelry_talisman": {
+   "w": 40,
+   "h": 39
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
