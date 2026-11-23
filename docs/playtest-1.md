@@ -19,10 +19,10 @@ End session recap. No blockers: everything on the list could be played end to en
    casting its weakest cantrip; no multiattack; stat block "plus X damage" riders are dropped.
 3. **Scene switch leaves the party behind** and Map Creator "Suggest walls" walls in a whole tavern (walls
    block sight -> black blobs for players).
-4. **Fractional token positions** after walk-into-range (8.04, 8.68), "walks (19 ft)" in menus.
+4. **Fractional token positions** (fixed 9cab467) after walk-into-range (8.04, 8.68), "walks (19 ft)" in menus.
 5. **Narration banner** clips its last line and covers the turn plaque; the "Trade" reopen button overlaps
-   the turn plaque and follows the party into dungeons.
-6. **Class tooltip in character creation** covers the picks it describes.
+   the turn plaque (both fixed f134b51) and follows the party into dungeons (still open).
+6. **Class tooltip in character creation** covers the picks it describes (fixed b145fec).
 7. Creation polish for noobs: no sprite by default, 9 / -1 scores before the ability step, preset
    background/subclass, expertise before skills.
 
@@ -81,7 +81,7 @@ End session recap. No blockers: everything on the list could be played end to en
 - **bug** - German action bar: the five tabs don't fit ("Reaktionen" wraps to a second row) and the 10th
   slot column is cut off at the right edge (1440x900). English fits. Area: `player/bar.tsx` / theme.css
   bar tabs; give the tabs a smaller font / icon-only tabs, or let the grid size from the bar width.
-- **bug** - Class tooltip (the new hover card on the class list, `create/tips.tsx`) opens over the class
+- **bug (fixed b145fec: list tips open over the live sheet)** - Class tooltip (the new hover card on the class list, `create/tips.tsx`) opens over the class
   details and stays while the mouse rests on the list: it covers the skill/expertise chips, so clicks
   land on the tooltip. Expected: the card beside the list (or gone on click).
 - **rough** - Rogue: the Expertise chips come before the Skills chips on the same page, so a new player
@@ -111,7 +111,7 @@ End session recap. No blockers: everything on the list could be played end to en
   tavern). Walls block sight, so the players saw big black shadow blobs all over a bright tavern. A noob
   DM accepts the suggestion. Expected: suggestions only along the picture's border / long dark lines, or
   suggested walls off by default with a warning that walls block sight.
-- **bug** - Narration banner: three lines don't fit; the last word is cut off ("...already here." shows
+- **bug (fixed f134b51: the banner goes under the top HUD)** - Narration banner: three lines don't fit; the last word is cut off ("...already here." shows
   "here" half hidden) and the banner sits on top of the player's name/HP plaque.
 - **rough** - Player camera: the party stood at the tavern door (bottom rows) and was hidden behind the
   action bar the whole time; nothing frames your own token above the bar.
@@ -179,10 +179,10 @@ Brienna carries a torch, Elowen (elf) and Thorin (dwarf) have darkvision, Pip an
 - **bug** - The caster AI ("spells first, casters first") never cast: out of spell range on turn 1 it
   dashed 85 ft into melee next to the party (known gap: no walking into spell range), then died. Multiattack
   of the cultist is ignored (known gap).
-- **bug** - Fractional positions: after walk-into-range Brienna stood at (8.04, 8.68), then (16.03, 8.84);
+- **bug (fixed 9cab467: walks into range end on a square, saves are rounded on load)** - Fractional positions: after walk-into-range Brienna stood at (8.04, 8.68), then (16.03, 8.84);
   `look_at_table` prints those, the token menu says "walks (19 ft)" for an adjacent kobold. Expected: walks
   end on a square in a fight (5e) or the AI text rounds.
-- **rough** - Players see the initiative strip only with the creatures they see (good) but the "Trade:
+- **rough (overlap fixed f134b51: the button sits under the plaque; shops per scene still open)** - Players see the initiative strip only with the creatures they see (good) but the "Trade:
   Fennick's Curiosities" reopen button sits on top of the turn plaque in the dungeon; shops aren't tied to
   a scene, so it followed the party into the cellar until the AI closes it.
 - **rough** - Downed: the screen goes completely black (a downed PC sees nothing), "Roll death save" stays
