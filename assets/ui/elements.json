@@ -537,10 +537,6 @@
    "w": 36,
    "h": 37
   },
-  "icon_eldritch_blast": {
-   "w": 34,
-   "h": 37
-  },
   "icon_shocking_grasp": {
    "w": 30,
    "h": 38
@@ -576,6 +572,26 @@
   "icon_thunderclap": {
    "w": 29,
    "h": 35
+  },
+  "icon_eldritch_blast": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_guiding_bolt": {
+   "w": 36,
+   "h": 32
+  },
+  "icon_shield_of_faith": {
+   "w": 35,
+   "h": 34
+  },
+  "icon_mage_armor": {
+   "w": 32,
+   "h": 33
+  },
+  "icon_misty_step": {
+   "w": 27,
+   "h": 33
   },
   "panel_main": {
    "w": 46,
