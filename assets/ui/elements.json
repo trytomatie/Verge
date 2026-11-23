@@ -3225,6 +3225,54 @@
    "w": 34,
    "h": 39
   },
+  "icon_item_axe_of_the_dwarvish_lords": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_book_of_exalted_deeds": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_book_of_vile_darkness": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_eye_of_vecna": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_hand_of_vecna": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_orb_of_dragonkind": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_sword_of_kas": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_wand_of_orcus": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_bead_of_nourishment": {
+   "w": 32,
+   "h": 32
+  },
+  "icon_item_bead_of_refreshment": {
+   "w": 32,
+   "h": 32
+  },
+  "icon_item_candle_of_the_deep": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_charlatans_die": {
+   "w": 38,
+   "h": 37
+  },
   "icon_item_trident_of_fish_command": {
    "w": 37,
    "h": 40
