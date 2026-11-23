@@ -35,3 +35,9 @@ Working rules:
   UI VFX (glow, sparkles) and post-processing (bloom, vignette, colour grading) are a priority. The pixel
   sprites and maps on the table stay.
 - Porting reference: `C:\Users\Chris\RiderProjects\MithosPlayerBridge` (the Mithos patcher; stays as it is).
+
+## Committing while other agents work in parallel
+
+The shared git index is shared: `git add` + `git commit` can sweep in (or revert) other agents' staged files.
+Commit only your paths with `git commit -o <your paths> -m "..."` (or a private `GIT_INDEX_FILE`), then
+check `git show --stat HEAD` lists only your files.
