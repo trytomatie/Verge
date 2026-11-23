@@ -94,7 +94,8 @@ Open the link, type your name and the table password, pick your character. If th
   **Custom** is your own page (drag icons to rearrange; drop icons from the other tabs on its tab to add
   them; drag one off the bar or right-click it to remove it; remembered in this browser), **Actions /
   Bonus actions / Free actions / Reactions** list that kind. Keys 1-9, 0 use the first row of the open tab. H (or the
-  handle on top) slides the bar away; it comes back by itself when your turn starts.
+  handle on top) slides the bar away; it comes back by itself when your turn starts. While it is away, a
+  small Gambit button stays next to the handle.
   Pick one, then click the target (the hit chance shows on hover) or place the area template; Esc or right
   click cancels. The gems on the tabs light up while action, bonus action and reaction are free. The engine
   rolls and applies everything.
@@ -108,7 +109,8 @@ Open the link, type your name and the table password, pick your character. If th
   on it; you have 2 per fight (on your turn) unless the DM changes that. Out of a fight, or while your PC
   isn't in the running one, gambits are free and unlimited. A card above the bar (bottom left) shows
   "waiting for the DM" until the ruling comes, then the ruling: allowed (green) or refused (red), with
-  the DM's words and the check; click it to close. A refused gambit gives the charge back.
+  the DM's words and the check; click it to close. A refused gambit gives the charge back. In a fight the
+  button is greyed out while it isn't your turn or no gambits are left.
 - **Spells:** every PHB spell of levels 0-6 works or is narrated (summons, walls of stone and the like: the
   DM narrates and places tokens; damaging walls hit a 10 ft block where you aim them). A spell that does more with a higher slot
   asks "Cast at which level?" first; ritual spells can be cast without a slot outside a fight. A sorcerer's
@@ -169,6 +171,10 @@ Open the link, type your name and the table password, pick your character. If th
 - **Voices and music:** speech bubbles, the talk panel and the narration beep letter by letter in each
   character's voice (Undertale-style). Your PC's voice: the **Voice** row in your sheet (pitch, speed,
   sound, Test). **Menu:** your own Music / Ambience / Voices volumes and mutes, narrator voice on or off.
+- **Bloom** (Menu, and the DM's Settings): how strongly torches, fire and spells glow on the map, from 0
+  (no glow) to 200%; 100% is the normal look. It changes the map at once and is kept in this browser.
+  For slow computers, `localStorage.setItem('verge.fx', 'off')` in the browser console switches every map
+  effect off (then the slider is greyed out).
 - **Handouts:** a letter, a note or a picture the DM shows you pops up (pictures zoom with the wheel or
   +/-; Esc closes); **Menu > Handouts** opens them again.
 - **Rewards:** loot and quest rewards pop up in a reward window (items, spells, gold, XP, levels; hover an
@@ -179,6 +185,10 @@ Open the link, type your name and the table password, pick your character. If th
   Places and Recap (session summaries). A new or updated quest pops a "Journal updated" banner.
 - **Say** (bottom right): talk in character; `/r 1d20+3` rolls dice. Conversations with NPCs pop up
   with answer options (some with a skill check) or your own words.
+- **Log** (the tab on the right edge): opens while the mouse is on it (or with Enter, for the Say box). The
+  **Pin** switch in its header keeps it open. Drag the header to move it, the dotted bottom right corner
+  to resize it (moving or resizing the open tab pins it too); double-click the header to put it back on the
+  right edge at its first size. Pin, place and size are kept in this browser.
 - Click any token to look at it. **Right-click a token** for a menu: Look, Talk, and the bar's actions that
   can target it (attacks, Help, Shove, spells; greyed out with the reason when you can't, "walks" when the
   engine steps you into range first). On your own token: sheet, inventory, Dash / Dodge / Disengage / Hide.

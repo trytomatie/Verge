@@ -157,7 +157,9 @@ other PCs and runs the table).
   info card), `dm/DmView.tsx` (GM screen with pinnable cards; the compact action bar of the creature it acts for, following the turn), `player/bar.tsx` (the BG3 bar + `useAim`, shared by both screens), `player/PlayerView.tsx` (sheet
   drawer, talk panel, claim screen), `map/` (PixiJS renderer: `MapView` + stage/tokens/effects/sprites;
   contract in `map/api.ts`; `map/post.ts` = post-processing: bloom, colour grade, vignette, off with
-  localStorage `verge.fx=off`); spell looks: `map/spellfx.ts` = one table of ~140 hand-tuned looks
+  localStorage `verge.fx=off`; the bloom strength follows `map/bloom.ts` (localStorage `verge.bloom`, 0-2, 1 =
+  bloomScale 0.8, 0 drops the filter; read each frame, set by the Bloom slider `BloomRow` in `audio/ui.tsx`'s
+  `AudioSettings`, so player menu and DM settings both have it)); spell looks: `map/spellfx.ts` = one table of ~140 hand-tuned looks
   (recipe + colours: beam, rays, tether, cone, cloud, vines, sigil, ward, chains, glyphs like hearts/z's/notes...),
   every other SPELLS key gets `derivedFx` from its data (type, shape, school; tested); drawn with the pixel-particle
   primitives in `effects.ts` (spark, burst, beam, trail, glyph, cloud...); 'sheet' = the fire sprite sheet. Theme: `theme.css` = the pixel-art UI kit (`assets/ui/1x`, made in
@@ -173,7 +175,11 @@ other PCs and runs the table).
   the bar sets `--s: 2px`, so its frames, slots, tabs and buttons draw at 2x (56 px slots) and read clearly.
   Custom is drag & drop, saved in localStorage `verge.bar.<charId>` (`client/src/player/barLayout.ts`,
   tested); BG3-style tooltip (damage range from `player/dice.ts`, stat/damage symbols from elements.json);
-  sheet (C) and inventory (I) drawers, options menu (Esc, top right), hover log tab; the bar retracts (H)
+  sheet (C) and inventory (I) drawers, options menu (Esc, top right), log tab (`player/logpanel.tsx`: hover
+  tab, or pinned = fixed panel dragged by its header / resized by the corner grip, double-click resets; pin, place,
+  size in localStorage `verge.logPanel`, clamped to the window by `player/logGeo.ts`, tested; the DM's log is docked,
+  no panel); the bar retracts (H; a `.bargambit` tab stays by the handle, same disabled rule as the bar's Gambit:
+  in a fight only on your turn with charges left, the DM's compact bar ignores the turn)
   and publishes `--bar-h` (toasts and dice sit above it); spell-slot gems; Dice tray; Talk opens the say
   box addressed to the target (`say {to}` -> "Wen → Snikkle"). Sheet (`CharCard`, `sheet.css`): hover
   tips for everything, dice preview on rollables. Dice overlay (`client/src/dice/`): three.js dice
