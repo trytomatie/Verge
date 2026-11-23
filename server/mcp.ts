@@ -675,7 +675,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         if (err(c)) return c;
         const hb = await hotbarOf(c.id);
         if (!hb) return 'Hotbar not available (rules engine not built yet)';
-        const e = hb.entries.map(x => `${x.id}: ${x.name} [${x.cost}, ${x.target}${x.count ? ' x' + x.count : ''}${x.rangeFt ? ` ${x.rangeFt}ft` : ''}${x.hit !== undefined ? ` +${x.hit}` : ''}${x.save ? ` ${x.save.ability} DC${x.save.dc}` : ''}${x.damage ? ` ${x.damage}` : ''}${x.uses ? ` ${x.uses.left}/${x.uses.max}` : ''}]${x.disabled ? ` (no: ${x.disabled})` : ''}${x.options ? ` item: ${x.options.map(o => `${o.id}=${o.name} ${o.rangeFt}/${o.longFt}ft +${o.hit} ${o.dmg}`).join('; ')}` : ''}`);
+        const e = hb.entries.map(x => `${x.id}: ${x.name} [${x.cost}, ${x.target}${x.count ? ' x' + x.count : ''}${x.rangeFt ? ` ${x.rangeFt}ft` : ''}${x.hit !== undefined ? ` +${x.hit}` : ''}${x.save ? ` ${x.save.ability} DC${x.save.dc}` : ''}${x.damage ? ` ${x.damage}` : ''}${x.uses ? ` ${x.uses.left}/${x.uses.max}` : ''}]${x.disabled ? ` (no: ${x.disabled})` : ''}${x.options ? ` item: ${x.options.map(o => `${o.id}=${o.name} ${o.rangeFt}/${o.longFt}ft +${o.hit} ${o.dmg}`).join('; ')}` : ''}${x.picks ? ` pick: ${x.picks.map(p => p.id).join('/')}` : ''}`);
         const sl = hb.slots.map(x => `L${x.level} ${x.left}/${x.max}`).join(' ');
         const eco = hb.economy ? `action ${hb.economy.action ? 'yes' : 'no'}, bonus ${hb.economy.bonus ? 'yes' : 'no'}, moved ${hb.economy.moved}ft, creative ${hb.economy.creative}` : '';
         return [`${c.sheet.name}${hb.myTurn ? ' (their turn)' : ''}${hb.down ? ` DOWN saves ${hb.down.ok}/${hb.down.fail}` : ''}`, eco, sl && `Slots: ${sl}`, ...e].filter(Boolean).join('\n');
@@ -683,7 +683,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'use_action',
-      description: 'Play a PC you control (unclaimed) or an NPC through its hotbar, like a player: slots, uses and economy count, the engine rolls and applies the result. action = hotbar entry id or name; targets = tokens; at = [x,y] for areas; item = what to throw for Throw (an option id or name from hotbar: "spear", "oil", "nearby"); slot = spell slot level to upcast with (default the lowest); ritual = cast a ritual spell without a slot (out of a fight). Rays/darts: list a target once per ray. Move first with move_token. Returns what happened.',
+      description: 'Play a PC you control (unclaimed) or an NPC through its hotbar, like a player: slots, uses and economy count, the engine rolls and applies the result. action = hotbar entry id or name; targets = tokens; at = [x,y] for areas; item = what to throw for Throw (an option id or name from hotbar: "spear", "oil", "nearby"), or the pick of a spell or feature (hotbar "pick:": the Chromatic Orb type, Enlarge or Reduce, the condition Lesser Restoration ends); slot = spell slot level to upcast with (default the lowest); ritual = cast a ritual spell without a slot (out of a fight). Rays/darts: list a target once per ray. Move first with move_token. Returns what happened.',
       shape: { char: charArg, action: z.string(), targets: z.array(tokArg).optional(), at: z.tuple([z.number().int(), z.number().int()]).optional(), item: z.string().optional(), slot: z.number().int().min(1).max(9).optional(), ritual: z.boolean().optional() },
       fn: async a => {
         const c = findChar(a.char);
