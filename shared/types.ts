@@ -65,6 +65,17 @@ export interface Character {
   resources?: Record<string, number>; // used slots / feature uses: "slot1": 1, "rage": 1
   effects?: SpellEffect[]; // lasting spells this creature cast (server/rules/spells.ts)
   ask?: ReactionAsk; // a reaction the engine offers its player right now (Shield, Hellish Rebuke)
+  form?: TempForm; // a temporary body (Wild Shape, Polymorph)
+  levelUps?: number; // levels the DM granted that the player hasn't taken yet (server/rules/create.ts)
+}
+
+/** A temporary body: meanwhile the sheet holds the form's stats; `saved` = the sheet fields it replaced,
+ *  put back when it ends (server/rules/classes/druid.ts). */
+export interface TempForm {
+  id: string; // e.g. a beast id
+  name: string;
+  saved: Partial<Sheet>;
+  size?: number; // the token's own size, back when the form ends
 }
 
 /** A lasting spell, kept on its caster. Its conditions sit on the targets until it ends. */

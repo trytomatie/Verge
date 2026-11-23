@@ -139,9 +139,11 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   Divinity option at 2, domain spells. Life: [impl] Disciple of Life (heal bonus in the spell code)
 
 ### Druid
-- [-] Druidic - [-] Wild Shape
-- Land: [-] Bonus Cantrip, [-] Natural Recovery, [-] Circle Spells (pick terrain, `CIRCLE_SPELLS`).
-  Moon: [-] Combat Wild Shape, [-] Circle Forms
+- [tested] Druidic (narrated) - [tested] prepared spells, rituals - [tested] Wild Shape (`BEASTS`, 13 SRD forms; CR / swim / fly
+  limits; sheet swapped via `Character.form`, revert at 0 HP with overflow; Revert Form; Beast Multiattack; Pack
+  Tactics, prone and poison bites; no beast sprites yet, no duration in hours, form picked by `item` or the favourite pick)
+- Land: [tested] Bonus Cantrip (pick), [tested] Natural Recovery, [tested] Circle Spells (pick terrain, `pickSpells` -> `alwaysPrepared`).
+  Moon: [tested] Combat Wild Shape (bonus action, shared uses; mending with a slot), [tested] Circle Forms (CR 1)
 
 ### Fighter
 - [-] Fighting Style (pick) - [tested] Second Wind - [tested] Action Surge
