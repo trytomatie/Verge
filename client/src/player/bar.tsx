@@ -87,7 +87,9 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
   const [meta, setMeta] = useState<string[]>([]); // Metamagic toggled in the cast popover
   const metas = useMemo(() => (slotting ? metaFor(mine, slotting) : []), [slotting, mine]);
   const cast = (e: HotbarEntry, c: Cast) => (setSlotting(null), onPick(meta.length ? metaEntry(e, meta) : e, undefined, meta.length ? { ...c, meta } : c));
-  const pick = (e: HotbarEntry) => (e.picks ? setPicking(x => (x ? null : e)) : e.options ? setThrowing(x => (x ? null : e)) : asksSlot(e, !!state.combat) || metaFor(mine, e).length ? (setMeta([]), setSlotting(x => (x ? null : e))) : onPick(e));
+  // the reaction being offered (Shield while "Cast Shield?" is up): its bar slot answers the prompt, else it
+  // would cast a second, useless Shield and the held hit would still land
+  const pick = (e: HotbarEntry) => mine.ask?.spell && e.id === `spell:${mine.ask.spell}` ? void send({ type: 'react', char: mine.id, use: true }) : (e.picks ?setPicking(x => (x ? null : e)) : e.options ? setThrowing(x => (x ? null : e)) : asksSlot(e, !!state.combat) || metaFor(mine, e).length ? (setMeta([]), setSlotting(x => (x ? null : e))) : onPick(e));
   const [tab, setTabState] = useState<Tab>(() => loadTab(mine.id));
   const setTab = (x: Tab) => (setTabState(x), saveTab(mine.id, x));
   const [saved, setSaved] = useState<Bar | undefined>(() => loadBar(mine.id));
@@ -343,7 +345,7 @@ function ReactionAsk({ c }: { c: Character }) {
       <span className="ttl">{title}</span>
       <span>{t(ask, { name: a.byName, total: a.total ?? 0, ac: a.ac ?? 0, feat: title })}</span>
       <div className="row" style={{ gap: 6 }}>
-        <button className="btn gold grow" autoFocus onClick={() => answer(true)}>{t('pl.reactUse')}</button>
+        <button className="btn gold grow" autoFocus onClick={() => answer(true)}>{t(a.oa ? 'pl.reactAttack' : a.feature ? 'pl.reactFeature' : 'pl.reactUse')}</button>
         <button className="btn" onClick={() => answer(false)}>{t('pl.reactSkip')}</button>
       </div>
     </div>

@@ -997,6 +997,8 @@ export const en: Record<string, string> = {
   // opportunity attacks, line of sight, light (server/rules/opportunity.ts, shared/vision.ts)
   'hb.opportunity': 'Opportunity attack',
   'pl.react.opportunity': '{name} is leaving your reach. Make an opportunity attack?',
+  'pl.reactAttack': 'Attack',
+  'pl.reactFeature': 'Use it',
   'log.oaAttack': '{name} lashes out at {target} (opportunity attack)',
   'log.oaWait': "{target} leaves {name}'s reach: opportunity attack?",
   'err.noSight': "Can't see {name} from here: a wall is in the way",

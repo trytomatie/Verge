@@ -996,6 +996,8 @@ export const de: Record<string, string> = {
   // Gelegenheitsangriffe, Sichtlinie, Licht (server/rules/opportunity.ts, shared/vision.ts)
   'hb.opportunity': 'Gelegenheitsangriff',
   'pl.react.opportunity': '{name} verlässt deine Reichweite. Gelegenheitsangriff ausführen?',
+  'pl.reactAttack': 'Angreifen',
+  'pl.reactFeature': 'Einsetzen',
   'log.oaAttack': '{name} schlägt nach {target} (Gelegenheitsangriff)',
   'log.oaWait': '{target} verlässt die Reichweite von {name}: Gelegenheitsangriff?',
   'err.noSight': '{name} ist von hier nicht zu sehen: eine Wand ist im Weg',
