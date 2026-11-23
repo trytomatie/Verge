@@ -401,6 +401,14 @@ export interface GameState {
   narration?: { text: string; n: number };
   talk?: Talk | null;
   shops?: Record<Id, Shop>;
+/** One line of the DM <-> AI DM chat (server/chat.ts). DM-only. */
+export interface ChatLine {
+  n: number;
+  from: 'dm' | 'ai';
+  text: string;
+  t: number;
+}
+
   notes?: string; // campaign notes, DM-only
   requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
   handouts?: Handout[]; // players get the ones shown to them (view.ts)
@@ -411,3 +419,5 @@ export interface GameState {
 
 /** Who is acting: the DM, the AI (as DM-side), or a player. */
 export type Actor = { role: 'dm' } | { role: 'ai' } | { role: 'player'; id: Id };
+  chat?: ChatLine[]; // the DM <-> AI DM chat (server/chat.ts), DM-only
+  aiLink?: 'listening' | 'busy'; // runtime only: added to the DM's view by main.ts (unset = no AI connected)

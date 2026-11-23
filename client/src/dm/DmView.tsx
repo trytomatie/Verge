@@ -11,6 +11,7 @@ import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { charOfToken, CharCard, condName, currentTokenId, Dice, HpBar, LangPicker, LogList, logText, Portrait, Section, send, Toasts, tokensOf } from '../ui.tsx';
 import { ConnectAi } from './ConnectAi.tsx';
+import { AiChat, AiLink } from './AiChat.tsx';
 import { DmTrade } from '../shop/DmTrade.tsx';
 import { Campaigns } from './Campaigns.tsx';
 import { TableRules } from './TableRules.tsx';
@@ -145,10 +146,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           )}
         </div>
         <div className="win row" style={{ height: 230, flex: 'none', alignItems: 'stretch', gap: 12, overflow: 'hidden' }}>
-          <div className="col grow" style={{ contain: 'size', minHeight: 0, overflow: 'hidden' }}>
-            <span className="ttl">{t('dm.log')}</span>
-            <LogList entries={state.log.slice(-80)} onPick={e => open({ kind: 'log', n: e.n })} />
-          </div>
+          <LogOrChat state={state} open={open} />
           <div style={{ width: 2, background: 'var(--edge-in)' }} />
           <div className="col" style={{ width: 470, minWidth: 0, flexShrink: 1, gap: 6 }}>
             <span className="ttl">{t('dm.dice')}</span>
@@ -279,6 +277,30 @@ function TopBar({ state }: { state: GameState }) {
 }
 
 function Narrate({ state, selected }: { state: GameState; selected: Id | null }) {
+/** The bottom panel's left half: the Log, or the private chat with the AI DM (a badge counts unread replies). */
+function LogOrChat({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
+  const [tab, setTab] = useState<'log' | 'chat'>('log');
+  const lastAi = state.chat?.findLast(l => l.from === 'ai')?.n || 0;
+  const [seen, setSeen] = useState(lastAi);
+  useEffect(() => {
+    if (tab === 'chat') setSeen(lastAi);
+  }, [tab, lastAi]);
+  const unread = (state.chat || []).filter(l => l.from === 'ai' && l.n > seen).length;
+  return (
+    <div className="col grow" style={{ contain: 'size', minHeight: 0, overflow: 'hidden' }}>
+      <div className="row" role="tablist" style={{ gap: 6 }}>
+        <button role="tab" aria-selected={tab === 'log'} className={`tab ttl ${tab === 'log' ? 'on' : ''}`} style={{ padding: '0 4px' }} onClick={() => setTab('log')}>{t('dm.log')}</button>
+        <button role="tab" aria-selected={tab === 'chat'} className={`tab ttl ${tab === 'chat' ? 'on' : ''}`} style={{ padding: '0 4px' }} onClick={() => setTab('chat')}>
+          {t('chat.tab')}{unread > 0 && <span className="badge" style={{ marginLeft: 4, color: '#0c0b0f', background: 'var(--gold)', padding: '0 4px', fontSize: 12 }}>{unread}</span>}
+        </button>
+        <span className="grow" />
+        <AiLink state={state} />
+      </div>
+      {tab === 'log' ? <LogList entries={state.log.slice(-80)} onPick={e => open({ kind: 'log', n: e.n })} /> : <AiChat state={state} />}
+    </div>
+  );
+}
+
   const [text, setText] = useState('');
   const speaker = charOfToken(state, selected);
   const go = (type: 'narrate' | 'say') => {

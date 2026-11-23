@@ -122,4 +122,6 @@ export function viewFor(s: GameState, who: Who): GameState {
     requests: undefined, // DM -> AI requests
     shops: playerShops(s, who.id), // only open ones this player's PC may trade with
   };
+    chat: undefined, // the DM <-> AI DM chat
+    aiLink: undefined,
 }

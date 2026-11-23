@@ -11,6 +11,7 @@ import { handoutHandlers } from './handouts.ts';
 import { journalHandlers, metNpc } from './journal.ts';
 import { libraryHandlers } from './library.ts';
 import { shopHandlers } from './shop.ts';
+import { chatHandlers } from './chat.ts';
 import { lobbyHandlers } from './lobby.ts';
 import { audioHandlers } from './audio.ts';
 import { lightHandlers } from './light.ts';
@@ -41,7 +42,7 @@ export type ActResult = { ok: boolean; error?: string; errorKey?: string; errorP
 const LOG_KEEP = 300;
 const UNDO_KEEP = 40;
 // Frequent, harmless actions don't get an undo step each.
-const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'sfx', 'emote', 'measure']);
+const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'sfx', 'emote', 'measure', 'dmChat', 'aiReply']);
 
 /* ------------------------------------------------------------ helpers (used by rules too) */
 
@@ -443,7 +444,7 @@ export interface TableOpts {
 export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
-  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...journalHandlers, ...libraryHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
     return {

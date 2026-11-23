@@ -7,7 +7,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ClientMsg, ServerMsg } from '../shared/protocol.ts';
-import type { Actor } from '../shared/types.ts';
+import type { Actor, GameState } from '../shared/types.ts';
 import { clientIp, COOKIE, loadConfig, loginBlocked, makeAuth, originOk, recordFailure, type Who } from './auth.ts';
 import { campaignStore } from './campaigns.ts';
 import { admitted, joinPlayer } from './lobby.ts';
@@ -45,6 +45,8 @@ const resolve = (who: Who): Who => (who.role === 'player' && !table.state.player
 const seated = (who: Who) => who.role === 'dm' || admitted(table.state.players[who.id]);
 
 const send = (ws: WebSocket, m: ServerMsg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m));
+let aiLink: GameState['aiLink']; // is an AI connected over MCP (listening / busy)? Not saved; the DM's view gets it
+const stateFor = (who: Who): GameState => (who.role === 'dm' ? { ...viewFor(table.state, who), aiLink } : viewFor(table.state, who));
 let broadcastQueued = false;
 // shortcut: sends each client its whole filtered state per change; switch to diffs if states get big.
 function broadcastState() {
@@ -54,7 +56,7 @@ function broadcastState() {
     broadcastQueued = false;
     for (const [ws, who] of clients) {
       if (seated(who)) {
-        send(ws, { t: 'state', s: viewFor(table.state, who) });
+        send(ws, { t: 'state', s: stateFor(who) });
         continue;
       }
       // the lobby view: nothing of the table until the DM lets them in; denied or kicked = disconnected
@@ -187,7 +189,7 @@ async function rawBody(req: http.IncomingMessage, limit: number): Promise<Buffer
   return n > limit ? Buffer.alloc(limit + 1) : Buffer.concat(parts);
 }
 
-const mcp = createMcp({ table, hub, auth, campaigns: { list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name) });
+const mcp = createMcp({ table, hub, auth, campaigns: { list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name), onLink: l => ((aiLink = l), broadcastState()) });
 let vite: import('vite').ViteDevServer | null = null;
 
 const server = http.createServer(async (req, res) => {
@@ -297,7 +299,7 @@ server.on('upgrade', (req, socket, head) => {
     if (who.role === 'player' && !pl) return void ws.close(4001, 'unknown player');
     if (pl) pl.online = true;
     send(ws, { t: 'hello', you: { role: who.role, id: pl?.id, name: pl?.name } });
-    if (seated(who)) send(ws, { t: 'state', s: viewFor(table.state, who) });
+    if (seated(who)) send(ws, { t: 'state', s: stateFor(who) });
     broadcastState(); // a waiting player gets the lobby view from here
     ws.on('message', raw => {
       let m: ClientMsg;

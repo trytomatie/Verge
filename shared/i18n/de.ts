@@ -4,6 +4,7 @@ import { spellsDe } from './spells.de.ts';
 import { shopDe } from './shop.de.ts';
 import { itemTexts } from '../items.ts';
 import { creatureDe } from './creature.de.ts';
+import { chatDe } from './chat.de.ts';
 import { classTexts } from '../classes/index.ts';
 import { createDe } from './create.de.ts';
 
@@ -17,6 +18,7 @@ export const de: Record<string, string> = {
   'app.reconnecting': 'Verbinde neu...',
   'login.name': 'Dein Name',
   'login.password': 'Tisch-Passwort',
+  ...chatDe, // Chat der SL mit der KI-SL
   'login.join': 'An den Tisch',
   'login.failed': 'Anmeldung fehlgeschlagen',
   // lobby, table rules, campaigns (server/lobby.ts, client/src/lobby, dm/TableRules.tsx, dm/Campaigns.tsx)

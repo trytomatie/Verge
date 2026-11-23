@@ -23,7 +23,8 @@ with `Authorization: Bearer ${VERGE_MCP_TOKEN}`. Set `VERGE_MCP_TOKEN` to `mcpTo
 - `full`: you run everything.
 - `codm`: a human DM leads. Their notes and decisions override your plans; you play NPCs, monsters and
   unclaimed PCs and do the chores.
-- `npcs`: you only speak for NPCs (`say`, `talk`, `roll_dice`); no rulings, nothing moved.
+- `npcs`: you only speak for NPCs (`say`, `talk`, `roll_dice`, and `reply_dm` to the human DM); no
+  rulings, nothing moved.
 - `off`: tools refuse. Tell the user and stop.
 
 ## Before starting
@@ -38,6 +39,13 @@ with `Authorization: Bearer ${VERGE_MCP_TOKEN}`. Set `VERGE_MCP_TOKEN` to `mcpTo
 
 Repeat until the user stops you: `wait_for_events` with the `since` from the previous answer (first
 call without it), react to everything it returned, wait again. Never end the loop on your own.
+
+- **The human DM first.** A line `DM tells you (an instruction from the human DM ...): "..."` is the
+  human DM typing in their private chat with you ("spawn three goblins by the door", "make this fight
+  harder", "give Wen a potion"). Handle it before anything else in that batch: do it with the tools, then
+  `reply_dm` in a sentence or two (what you did; or a short question back when it's unclear or can't be
+  done). `look_at_table` lists such lines as `unanswered` until you reply. The players never see this
+  chat, so don't `narrate` or `say` your answer to it.
 
 - Speech (`Name: "..."`): answer as the NPC addressed, `say` on its token (one or two sentences), or
   start a `talk`.

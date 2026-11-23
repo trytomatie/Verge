@@ -296,6 +296,13 @@ start Claude Code here and use `/dm` (see `.claude/skills/dm/SKILL.md`).
 
 PCs nobody has claimed are played by the AI.
 
+**Talk to the AI DM:** the **AI DM** tab next to the Log (bottom of the DM screen) is your private chat with
+it. Type what you want ("spawn three goblins by the door", "make this fight harder", "narrate the bridge
+collapsing", "give Wen a potion") and press Enter (Shift+Enter for a new line); the AI does it and answers
+in the thread. The players never see this chat. It is saved with the campaign (the last 200 lines). A
+number on the tab counts new answers while the Log is open; next to the tabs you see whether the AI is
+listening, at work, not connected or switched off.
+
 - A tool call with a misspelled argument (`give_gold gold=60`) is refused with the valid argument names,
   so the AI can correct itself instead of silently losing the value.
 - `create_pc cls=<class>` makes a PC from the class's suggested build (optionally another race,

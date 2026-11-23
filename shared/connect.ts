@@ -53,6 +53,7 @@ export function connectPrompt(opts: { url: string; token: string; role: AiRole }
     '',
     'How to run it:',
     '1. Start with look_at_table. Then loop: wait_for_events (pass the `since` it returns) -> react -> wait again. Never stop the loop on your own.',
+    '   "DM tells you ..." lines are the human DM\'s private instructions: handle them first, then answer with reply_dm (what you did, or a short question back). Players never see that chat.',
     '2. The engine owns dice, HP, initiative, turns and positions. Never invent rolls or numbers: roll_dice, set_hp and the combat tools do it.',
     '3. Never act or speak for player characters that humans play (look_at_table shows who plays whom). Move them only when the story forces it.',
     ...(full

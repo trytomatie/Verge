@@ -26,6 +26,7 @@ import { lobbyTools, type CampaignApi } from './lobby-mcp.ts';
 import { partyTools } from './party-mcp.ts';
 import { sightWarning } from './sight.ts';
 
+import { unanswered } from './chat.ts';
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
 type ToolFn = (a: any) => string | Promise<string>;
@@ -37,7 +38,8 @@ interface ToolDef {
 }
 
 // Tools each AI role may use ('codm' and 'full' get everything).
-const NPC_TOOLS = new Set(['look_at_table', 'wait_for_events', 'say', 'talk', 'talk_end', 'roll_dice']);
+const NPC_TOOLS = new Set(['look_at_table', 'wait_for_events', 'say', 'talk', 'talk_end', 'roll_dice', 'reply_dm']);
+const LINK_IDLE_MS = 90_000; // no MCP call for this long = the AI counts as gone (aiLink unset)
 const QUIET = new Set(['look_at_table', 'wait_for_events']); // not counted as a reaction
 
 /* ------------------------------------------------------------------------- helpers */
@@ -115,6 +117,7 @@ function fmtEvent(s: GameState, e: GameEvent): string | null {
 // Player actions that already show up as events.
 const ACTION_SEEN = new Set(['move', 'say', 'roll', 'ping', 'narrate', 'aiRequest']); // aiRequest: its log line says it
 
+const DM_SAYS = 'DM tells you (an instruction from the human DM: do it, then answer with reply_dm)';
 /** Hub entries -> short lines; walks collapse to the final square per token. */
 function compact(s: GameState, evs: HubEvent[]): string[] {
   const out: string[] = [];
@@ -136,6 +139,10 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
       const a = (h.action || {}) as Record<string, unknown>;
       if (ACTION_SEEN.has(String(a.type))) continue;
       const { type, ...rest } = a;
+      if (a.type === 'dmChat') {
+        out.push(`${DM_SAYS}: "${cut(String(a.text ?? ''), 2000)}"`);
+        continue;
+      }
       const args = Object.keys(rest).length ? ' ' + cut(JSON.stringify(rest), 160) : '';
       out.push(`${h.who || '?'}: ${type}${args}`);
     } else out.push(cut(`${h.kind}: ${JSON.stringify({ ...h, n: undefined, t: undefined, kind: undefined })}`, 200));
@@ -146,7 +153,20 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
 /* ------------------------------------------------------------------------ the tools */
 
 type StoreMap = (bytes: Buffer, name: string) => { url: string; w: number; h: number } | string;
-export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; campaigns?: CampaignApi }) {
+export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; campaigns?: CampaignApi; onLink?: (l: GameState['aiLink']) => void }) {
+  // Is an AI connected, and is it listening (a wait_for_events open) or busy? Told to onLink when it changes.
+  let link: GameState['aiLink'];
+  let waiting = 0;
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  const setLink = (l: GameState['aiLink']) => {
+    if (l !== link) (link = l), onLink?.(l);
+  };
+  const touch = () => {
+    clearTimeout(idle);
+    idle = setTimeout(() => setLink(undefined), LINK_IDLE_MS);
+    idle.unref?.();
+    setLink(waiting ? 'listening' : 'busy');
+  };
   // Latency metrics: server time per tool, and "react" = time from wait_for_events handing over
   // events to the AI's next action (that's the model thinking).
   const metrics = new Map<string, { n: number; ms: number }>();
@@ -248,6 +268,8 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     const asks = (s.requests || []).filter(r => r.status === 'open');
     if (asks.length) L.push('DM requests (make each, then answer): ' + asks.map(r => `[${r.id}] make a ${r.kind}: ${cut(r.text, 300)} -> ${r.kind === 'creature' ? `create_npc request=${r.id}` : r.kind === 'scene' ? `create_scene request=${r.id} (make the map picture yourself)` : r.kind === 'recap' ? `read_log, then journal_entry kind=recap request=${r.id}` : `ai_request_done request=${r.id}`}`).join(' | '));
     if (s.talk) L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open`);
+    const told = unanswered(s);
+    if (told.length) L.push(`${DM_SAYS}, unanswered: ` + told.map(c => `"${cut(c.text, 500)}"`).join(' | '));
     L.push(...questLines(s));
     if (s.notes) L.push(`DM notes: ${cut(s.notes, 600)}`);
     const recent = s.log.slice(-8);
@@ -326,7 +348,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     },
     {
       name: 'wait_for_events',
-      description: 'Long-poll what players and the DM do (speech, moves, rolls, hotbar uses, gambits (creative actions), talk replies, turns, damage, rules results). Pass the `since` from the previous answer; returns as soon as something happens or after timeout_s. Your own actions are left out. Loop on it between your actions.',
+      description: 'Long-poll what players and the DM do (speech, moves, rolls, hotbar uses, gambits (creative actions), talk replies, turns, damage, rules results, and "DM tells you" instructions from the human DM: do those first, then reply_dm). Pass the `since` from the previous answer; returns as soon as something happens or after timeout_s. Your own actions are left out. Loop on it between your actions.',
       shape: {
         since: z.union([z.string(), z.number()]).optional().describe('Cursor "hub:log" from the last answer or look_at_table; omit on the first call'),
         timeout_s: z.number().optional().describe('1-50, default 25'),
@@ -724,6 +746,15 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     { name: 'talk_end', description: 'Close the conversation panel.', shape: {}, fn: () => run('talkEnd') },
     {
       name: 'act',
+    {
+      name: 'reply_dm',
+      description: 'Answer the human DM in your private DM chat (players never see it): confirm what you did for their instruction, or ask back when it is unclear. Short, plain words.',
+      shape: { text: z.string() },
+      fn: a => {
+        const r = run('aiReply', { text: a.text });
+        return r.startsWith('Refused') ? r : 'Sent to the DM.';
+      },
+    },
       description: 'Escape hatch: run any table action by type with its args (see shared/rules-api.ts), e.g. {type:"setConditions", args:{char, conditions}}. Ids, not names.',
       shape: { type: z.string(), args: z.record(z.string(), z.unknown()).optional() },
       fn: a => {
@@ -748,11 +779,16 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     const t0 = Date.now();
     try {
       return await def.fn(args || {});
+    const listens = def.name === 'wait_for_events';
+    if (listens) waiting++;
+    touch();
     } catch (e) {
       console.error(`[mcp] ${def.name} failed:`, e);
       return `Error in ${def.name}: ${(e as Error).message}`;
     } finally {
-      if (def.name !== 'wait_for_events') record(def.name, Date.now() - t0);
+      if (listens) waiting--;
+      else record(def.name, Date.now() - t0);
+      touch();
     }
   }
 

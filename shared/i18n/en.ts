@@ -4,6 +4,7 @@ import { spellsEn } from './spells.en.ts';
 import { shopEn } from './shop.en.ts';
 import { itemTexts } from '../items.ts';
 import { creatureEn } from './creature.en.ts';
+import { chatEn } from './chat.en.ts';
 // Class texts (feature names, subclasses, picks) live in each class's file in shared/classes.
 import { classTexts } from '../classes/index.ts';
 import { createEn } from './create.en.ts';
@@ -18,6 +19,7 @@ export const en: Record<string, string> = {
   'app.reconnecting': 'Reconnecting...',
   'login.name': 'Your name',
   'login.password': 'Table password',
+  ...chatEn, // the DM's chat with the AI DM
   'login.join': 'Join the table',
   'login.failed': 'Login failed',
   // lobby, table rules, campaigns (server/lobby.ts, client/src/lobby, dm/TableRules.tsx, dm/Campaigns.tsx)

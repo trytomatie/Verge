@@ -262,6 +262,16 @@ other PCs and runs the table).
   `state.requests[]` (`AiRequest`: id `r-N`, kind, text, status open/done/failed, result, reason; DM-only in
   `viewFor`) and a secret `sys` log line (`log.aiAsk`) that wakes `wait_for_events`; `look_at_table` lists
   open ones with the tool to answer. `aiRequestDone {id, ok, result, reason}` answers anything else.
+- **DM <-> AI DM chat** (`server/chat.ts`, `client/src/dm/AiChat.tsx`, texts `shared/i18n/chat.*.ts`):
+  `GameState.chat` (`ChatLine` {n, from dm/ai, text, t}; last 200, 2000 chars each; DM-only in `viewFor`,
+  cleared for a fresh campaign; no undo step). Actions `dmChat {text}` (human DM only) and `aiReply {text}`
+  (AI only, MCP `reply_dm`, allowed for every AI role). The DM's line reaches the AI as the hub action
+  main.ts pushes: `compact` turns it into `DM tells you (an instruction from the human DM: do it, then
+  answer with reply_dm): "..."`; `look_at_table` lists DM lines after the AI's last reply as `unanswered`.
+  AI link status: `createMcp({onLink})` reports `listening` (a wait_for_events open) / `busy` / unset (no
+  call for 90 s, or role off); main.ts keeps it in memory and adds it as `aiLink` to the DM's view only.
+  UI: the "AI DM" tab next to Log, unread badge, `AiLink` status. Tests: `tests/chat.test.ts`,
+  `tests/e2e/aichat.spec.ts`. Not built: players whispering to the DM.
 - **DM tools** (`client/src/dm/ToolsBar.tsx`, the dock tab next to Party): a hotbar of 5 pages x 12 x 3
   slots (44 px, 1x frames); page layout logic in `barLayout.ts` (`DM_TOOLS`, `toolPages`/`setTool`/
   `clearTool`/`addTool`, tested; localStorage `verge.dmtools.<dmId>`, `verge.dmtoolpage.<dmId>`). A slot is
