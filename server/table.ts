@@ -28,6 +28,7 @@ import { arrivalSquares } from '../shared/scenes.ts';
 import { speedOf } from '../shared/spells.ts';
 import { actingChar, holderOf } from '../shared/hotbar.ts';
 import { liftFog } from './sight.ts';
+import { editDoors } from '../shared/doors.ts';
 import { syncItems } from '../shared/magic.ts';
 
 export interface Ctx {
@@ -390,8 +391,9 @@ const core: Record<string, Handler> = {
   },
 
   /** Blocked squares of a scene (the active one by default): `set` replaces them, then `add`, then `remove`.
-   *  `low`: the set/added squares are low furniture (block movement, not sight); otherwise they're full walls. */
-  walls(ctx, a: { scene?: Id; add?: string[]; remove?: string[]; set?: string[]; low?: boolean }) {
+   *  `low`: the set/added squares are low furniture (block movement, not sight); otherwise they're full walls.
+   *  `doors`: the removed squares stop being doors too (the DM's erase brush and line: one undo step). */
+  walls(ctx, a: { scene?: Id; add?: string[]; remove?: string[]; set?: string[]; low?: boolean; doors?: boolean }) {
     if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
     const sc = a.scene ? ctx.state.scenes[a.scene] : scene(ctx.state);
     if (!sc) return 'No such scene';
@@ -405,6 +407,10 @@ const core: Record<string, Handler> = {
     sc.walls = walls.size ? [...walls] : undefined;
     sc.low = [...low];
     tidyLow(sc);
+    if (a.doors && remove.length && sc.doors?.length) {
+      const list = editDoors(sc.doors, [], remove, {}, () => newId('d'));
+      sc.doors = list.length ? list : undefined;
+    }
     return { data: { walls: walls.size, low: sc.low?.length || 0 } };
   },
 
