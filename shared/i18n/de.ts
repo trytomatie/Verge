@@ -319,7 +319,7 @@ export const de: Record<string, string> = {
   'dm.nobodyOnline': 'Keine Spieler online',
   'dm.ai': 'KI: {_role}',
   'dm.undo': 'Rückgängig',
-  'dm.undoTip': 'Die letzte Änderung rückgängig machen',
+  'dm.undoTip': 'Die letzte Änderung rückgängig machen (Strg+Z)',
   'dm.barCloseTip': 'Diese Aktionsleiste schließen (ein Klick auf eine Spielfigur öffnet ihre Leiste wieder)',
   'dm.dock': 'Kartenleiste',
   'dm.dock.party': 'Gruppe',

@@ -320,7 +320,7 @@ export const en: Record<string, string> = {
   'dm.nobodyOnline': 'No players online',
   'dm.ai': 'AI: {_role}',
   'dm.undo': 'Undo',
-  'dm.undoTip': 'Undo the last change',
+  'dm.undoTip': 'Undo the last change (Ctrl+Z)',
   'dm.barCloseTip': 'Close this action bar (click a token to open its bar again)',
   'dm.dock': 'Map dock',
   'dm.dock.party': 'Party',

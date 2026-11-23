@@ -283,6 +283,17 @@ function TopBar({ state }: { state: GameState }) {
   const scenes = Object.values(state.scenes);
   const online = Object.values(state.players).filter(p => p.online);
   const [party, setParty] = useState(() => bringParty());
+  // Ctrl+Z (Cmd+Z): the Undo button; typing in a field keeps the field's own undo
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'z' || e.repeat) return;
+      if ((e.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      send({ type: 'undo' });
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, []);
   return (
     <div className="win row" style={{ gap: 10 }}>
       <select className="field" value={state.activeScene} onChange={e => switchToScene(e.target.value)} aria-label={t('dm.scene')}>
