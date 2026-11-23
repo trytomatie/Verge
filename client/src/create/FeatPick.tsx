@@ -5,7 +5,9 @@ import { choiceKey, featOptions, preOk, preText } from '../../../shared/feat-rul
 import { FEATS, featOf, type FeatDef, type SheetFeat } from '../../../shared/feats.ts';
 import { t, tm } from '../../../shared/i18n/index.ts';
 import type { Sheet } from '../../../shared/types.ts';
-import { TipBox, usePixelTip } from '../pixeltip.tsx';
+import { featIconOf } from '../icons.ts';
+import { kitIcon, TipBox, usePixelTip } from '../pixeltip.tsx';
+import { UiIcon } from '../toggle.tsx';
 import { abbr, skillLabel } from '../ui.tsx';
 import { Choose, label, SpellGrid } from './parts.tsx';
 import { OptionTip } from './tips.tsx';
@@ -17,7 +19,7 @@ export function FeatTip({ d, sh }: { d: FeatDef; sh?: Sheet }) {
   const pre = preText(d);
   const taken = !!sh?.feats?.some(f => f.id === d.id);
   return (
-    <TipBox title={t(`feat.${d.id}`)} cat={t(`feat.src.${d.src}`)}>
+    <TipBox title={t(`feat.${d.id}`)} cat={t(`feat.src.${d.src}`)} src={kitIcon(featIconOf(d.id))} big>
       {d.ab && <span className="tip-big">{t('feat.half', { abs: d.ab.map(a => abbr(a)).join(' / ') })}</span>}
       <span>{t(`feat.${d.id}.text`)}</span>
       {pre && <span className={sh && !preOk(d, sh) ? 'cc-err' : 'dim'}>{t('feat.pre', { what: tm(pre) })}</span>}
@@ -55,7 +57,7 @@ export function FeatPick({ sh, value, onChange }: { sh: Sheet; value?: SheetFeat
                 <button key={f.id} type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} aria-disabled={off || undefined}
                   {...tip.on(() => <FeatTip d={f} sh={sh} />)} onClick={() => !off && onChange(on ? undefined : { id: f.id, ...(f.ab?.length === 1 ? { ab: f.ab[0] } : {}) })}
                   style={off ? { opacity: 0.45 } : undefined}>
-                  {t(`feat.${f.id}`)}{f.ab ? ' +1' : ''}
+                  <UiIcon id={featIconOf(f.id)} />{t(`feat.${f.id}`)}{f.ab ? ' +1' : ''}
                 </button>
               );
             })}

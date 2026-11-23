@@ -433,6 +433,54 @@
    "w": 32,
    "h": 26
   },
+  "icon_wall_of_ice": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_wall_of_thorns": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_wind_walk": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_word_of_recall": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_reckless_attack": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_brutal_critical": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_frenzy": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_frenzied_strike": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_intimidating_presence": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_bardic_inspiration": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_countercharm": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_cutting_words": {
+   "w": 39,
+   "h": 39
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37

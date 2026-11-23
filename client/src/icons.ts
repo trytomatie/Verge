@@ -6,6 +6,7 @@ import ui from '../../assets/ui/elements.json' with { type: 'json' };
 import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import { SPELLS } from '../../shared/spells.ts';
 import { ITEMS } from '../../shared/items.ts';
+import { FEAT_ACTIONS } from '../../shared/feats.ts';
 
 // name fragment -> icon id (ours); the first match whose icon exists wins; weapons are matched by name too
 const OURS: [string, string][] = [
@@ -24,6 +25,10 @@ const BORROWED: Record<string, string> = { dash: 'boots', dodge: 'shield', hide:
 
 /** "Hunter's Mark" -> "hunter_s_mark": a spell's own icon is icon_<snake>. */
 export const snake = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
+/** A feature's short icon id: the name after its last colon, without "(ritual)". */
+export const featIcon = (name: string) => `icon_${snake(name.replace(/\s*\(ritual\)/i, '').split(':').pop()!)}`;
+/** A feat's icon id (shared/feats.ts id): 'great-weapon-master' -> icon_feat_great_weapon_master. */
+export const featIconOf = (featId: string) => `icon_feat_${snake(featId)}`;
 
 export function iconFor(e: HotbarEntry): { src: string; big: boolean } {
   const n = e.name.toLowerCase(), own = `icon_${snake(n)}`;
@@ -33,6 +38,12 @@ export function iconFor(e: HotbarEntry): { src: string; big: boolean } {
     return mine ? { src: `/assets/ui/1x/${mine}.png`, big: true } : { src: `/assets/icons/${item.ico === 'potion_healing' ? 'healing_potion' : item.ico}.png`, big: false };
   }
   if ((e.kind === 'spell' || SPELLS[n.trim()]) && have.has(own)) return { src: `/assets/ui/1x/${own}.png`, big: true };
+  // a class feature: icon_<snake name>, else its part after the colon ("Maneuver: Parry" -> icon_parry, "Beast Sense (ritual)" -> icon_beast_sense)
+  if (e.kind === 'feature') {
+    const feat = FEAT_ACTIONS.find(a => e.id === `feat:${a.id}`)?.feat; // a feat's action ("Polearm Strike") shows the feat's icon
+    const f = [feat && featIconOf(feat), own, featIcon(n)].find(x => x && have.has(x));
+    if (f) return { src: `/assets/ui/1x/${f}.png`, big: true };
+  }
   const id = OURS.find(([k, id]) => n.includes(k) && have.has(`icon_${id}`))?.[1];
   if (id) return { src: `/assets/ui/1x/icon_${id}.png`, big: true };
   let old: string | undefined;
