@@ -12,14 +12,29 @@ const EPS = 0.1;
 
 export const sqKey = (x: number, y: number) => `${x},${y}`;
 
+const NO_WALLS: string[] = [];
+const blockMemo = new WeakMap<object, { walls: unknown; out: string[] }>();
+/** The cells that block right now: the walls, minus every door cell (a door overrides the wall under it),
+ *  plus the cells of closed doors (Scene.doors). The same list while walls and doors stay the same (both are
+ *  replaced on change, never changed in place), so the grids below cache on it. */
+export function blockingWalls(scene: Pick<Scene, 'walls' | 'doors'>): string[] {
+  const doors = scene.doors;
+  if (!doors?.length) return scene.walls || NO_WALLS;
+  const m = blockMemo.get(doors);
+  if (m && m.walls === scene.walls) return m.out;
+  const doorCells = new Set(doors.flatMap(d => d.cells));
+  const out = [...(scene.walls || NO_WALLS).filter(k => !doorCells.has(k)), ...doors.filter(d => !d.open).flatMap(d => d.cells)];
+  blockMemo.set(doors, { walls: scene.walls, out });
+  return out;
+}
+
 /** The walls as a cell grid with a summed-area table (a token's whole box is checked in O(1)). Cached per
- *  walls list: Scene.walls is always replaced, never changed in place. */
+ *  blocking list (blockingWalls: walls and closed doors). */
 type Cells = { cols: number; rows: number; wall: Uint8Array; sat: Int32Array };
 const cellCache = new WeakMap<object, Cells>();
-const NO_WALLS: string[] = [];
 function cellsOf(scene: Scene): Cells {
   const { cols, rows } = scene.grid;
-  const list = scene.walls || NO_WALLS;
+  const list = blockingWalls(scene);
   const old = cellCache.get(list);
   if (old && old.cols === cols && old.rows === rows) return old;
   const wall = new Uint8Array(cols * rows);
@@ -68,7 +83,7 @@ export function isBlocked(scene: Scene, x: number, y: number, size = 1) {
 /** Can a token slide in a straight line from `from` to `to`? Walls already under it at the start don't
  *  count, so a token standing in a freshly drawn wall can still step out. */
 export function segmentClear(scene: Scene, from: Pt, to: Pt, size = 1) {
-  if (!scene.walls?.length) return true;
+  if (!blockingWalls(scene).length) return true;
   const c = cellsOf(scene);
   const ignore = new Set<number>();
   for (const [i, j] of footprint(from.x, from.y, size)) if (i >= 0 && j >= 0 && i < c.cols && j < c.rows && c.wall[j * c.cols + i]) ignore.add(j * c.cols + i);

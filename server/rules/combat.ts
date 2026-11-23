@@ -11,6 +11,7 @@ import { MODULES, hooks, type UseOpts } from './classes.ts';
 import type { Feature } from '../../shared/classes/index.ts';
 import { FEAT_ACTIONS } from '../../shared/feats.ts';
 import { use as featUse } from './feats.ts';
+import { useDoor } from './doors.ts';
 import { backMsg, charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import { pathFeet, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
 import { boxesSee } from '../../shared/vision.ts';
@@ -171,6 +172,8 @@ function throwIt(ctx: Ctx, c: Character, me: Token, o: Throwable, targets: Token
 export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[]): Result {
   const s = ctx.state, who = name(c);
   switch (id) {
+    case 'door': // open or close the nearest door within 5 ft (server/rules/doors.ts)
+      return useDoor(ctx, c, me);
     case 'talk': {
       const t = targets[0];
       if (!t || t.id === me.id) return refuse('err.pickTarget');

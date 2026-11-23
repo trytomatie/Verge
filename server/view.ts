@@ -11,6 +11,7 @@ import { playerRewards } from './rewards.ts';
 import { journalFor } from './journal.ts';
 import { boxSeen, visionFor, visionMatters, visToString } from '../shared/vision.ts';
 import { isFine, keySet } from '../shared/grid.ts';
+import { playerDoors } from '../shared/doors.ts';
 
 /** Is the token under the fog? Its top-left square; on fine scenes (a medium token is 5 x 5 cells) its middle. */
 const fogged = (s: GameState, t: Token) => {
@@ -109,7 +110,7 @@ export function viewFor(s: GameState, who: Who): GameState {
   return {
     ...s,
     // while the DM prepares, players get no map at all (the client shows a curtain)
-    scenes: sc && !s.settings.prep ? { [sc.id]: { ...sc, tokens, notes: undefined, drawings: playerDrawings(sc), vis: vis ? visToString(vis) : undefined } } : {},
+    scenes: sc && !s.settings.prep ? { [sc.id]: { ...sc, tokens, notes: undefined, drawings: playerDrawings(sc), doors: playerDoors(sc.doors), vis: vis ? visToString(vis) : undefined } } : {},
     characters,
     players: Object.fromEntries(Object.entries(s.players).filter(([, p]) => !p.lobby)), // not the ones waiting in the lobby
     library: {},

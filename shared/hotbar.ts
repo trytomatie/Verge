@@ -9,6 +9,7 @@ import { CLASSES, FEATURES, alwaysPrepared, type Feature } from './classes/index
 import { defOf, parseLine, type ItemDef } from './items.ts';
 import { activeItems, chargesLeft, scrollDc, scrollSpell } from './magic.ts';
 import { featActionsOf } from './feats.ts';
+import { doorsNear } from './doors.ts';
 
 // Class features live in shared/classes (one file per class); names and texts are translated: the name key
 // is `hb.<id>`, the texts are keys in the class's dictionaries.
@@ -291,6 +292,10 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     out.push(e);
   }
   for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
+  // a door within 5 ft: open or close the nearest one (a free object interaction, server/rules/doors.ts)
+  const sc = s?.scenes[s.activeScene], tok = sc && Object.values(sc.tokens).find(t => t.charId === c.id);
+  const door = tok && sc.doors?.length ? doorsNear(sc, tok)[0] : undefined;
+  if (door) out.push({ id: 'act:door', name: door.open ? 'Close door' : 'Open door', nameMsg: msg(door.open ? 'hb.doorClose' : 'hb.doorOpen'), kind: 'action', cost: 'free', target: 'self', ...text(msg('hb.door.text')) });
   const throws = throwablesOf(c);
   out.push(...itemEntries(c, s));
   out.push({ id: 'act:throw', name: 'Throw', nameMsg: msg('hb.throw'), kind: 'action', cost: 'action', target: 'token', rangeFt: Math.max(...throws.map(o => o.longFt)), options: throws, ...text(msg('hb.throw.text')) });

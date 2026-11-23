@@ -248,6 +248,10 @@ export interface Scene {
   // The wall squares that are low (tables, counters, crates): they block movement like any wall and give
   // half cover, but never block sight or light. Always a subset of walls.
   low?: string[];
+  // Doors (shared/doors.ts): groups of cells. A closed door blocks movement, sight and light like a wall; an
+  // open one blocks nothing. A door cell overrides a wall on the same cell. Replaced on every change, never
+  // changed in place (collision and vision cache on the list).
+  doors?: Door[];
   entry?: string; // "x,y": where the party arrives when the DM switches to this scene ("bring the party")
   // Light and vision (shared/vision.ts): the scene's light level (default bright), the DM's placed lights,
   // and for players only the squares their PCs see now (one digit per square, see visionFor).
@@ -258,6 +262,16 @@ export interface Scene {
   packed?: { walls?: string; low?: string; fog?: string; vis?: string };
   drawings?: Drawing[]; // pen, shapes, spell templates, text labels (shared/drawings.ts); layer 'dm' is DM-only
   notes?: string; // DM-only
+}
+
+/** A door: the cells it fills ("x,y"; a 5 ft door on a fine scene is a row of 5 cells), open or closed, and
+ *  locked (players only learn that by trying it: `known`, see server/rules/doors.ts). */
+export interface Door {
+  id: Id;
+  cells: string[];
+  open?: boolean;
+  locked?: boolean;
+  known?: boolean;
 }
 
 /** A drawing on a scene. Points are in squares (fractions allowed, 0,0 = the grid's top left corner). */

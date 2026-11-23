@@ -13,7 +13,7 @@
 // sight to: bright within the bright radius, dim within bright + dim. Darkvision sees dim as bright and
 // dark as dim (in grey) within its range.
 import type { Character, GameState, Id, Scene, Token } from './types.ts';
-import { footprint, sqKey } from './collision.ts';
+import { blockingWalls, footprint, sqKey } from './collision.ts';
 import { boxFeet, keySet } from './grid.ts';
 import { itemFx } from './magic.ts';
 
@@ -28,7 +28,7 @@ const wallCache = new WeakMap<object, { low: unknown; cols: number; rows: number
 const NONE: string[] = [];
 let wallIds = 0;
 function wallsOf(sc: Scene): Walls {
-  const list = sc.walls || NONE, { cols, rows } = sc.grid;
+  const list = blockingWalls(sc), { cols, rows } = sc.grid; // walls and closed doors
   const c = wallCache.get(list);
   if (c && c.low === sc.low && c.cols === cols && c.rows === rows) return c.w;
   const m = new Uint8Array(cols * rows), low = new Set(sc.low || []);

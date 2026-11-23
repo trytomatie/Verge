@@ -29,8 +29,14 @@ export function load(id: string, savesDir = path.join(ROOT, 'saves'), seeds?: Se
  *  covers, so it can't land in a wall. */
 export function migrate(s: GameState): GameState {
   for (const c of Object.values(s.characters)) if (c.kind === 'pc') migrateSheet(c.sheet);
-  for (const sc of Object.values(s.scenes || {}))
+  for (const sc of Object.values(s.scenes || {})) {
     for (const t of Object.values(sc.tokens || {})) Object.assign(t, { x: Math.round(t.x), y: Math.round(t.y) });
+    // doors (shared/doors.ts): older saves have none; drop broken ones from a hand-edited save
+    if (sc.doors !== undefined) {
+      sc.doors = (Array.isArray(sc.doors) ? sc.doors : []).filter(d => d && typeof d.id === 'string' && Array.isArray(d.cells) && d.cells.length);
+      if (!sc.doors.length) delete sc.doors;
+    }
+  }
   // memories (server/memory.ts) edited by hand or from an import: the fields the code relies on
   for (const [k, m] of Object.entries(s.memory || {})) {
     if (!m || typeof m !== 'object') delete s.memory![k];

@@ -162,6 +162,8 @@ export const sceneHandlers: Record<string, Handler> = {
       if (sc.walls) sc.walls = sc.walls.filter(k => inGrid(g, k));
       if (sc.walls && !sc.walls.length) delete sc.walls;
       tidyLow(sc);
+      if (sc.doors) sc.doors = sc.doors.map(d => ({ ...d, cells: d.cells.filter(k => inGrid(g, k)) })).filter(d => d.cells.length);
+      if (sc.doors && !sc.doors.length) delete sc.doors;
       if (sc.entry && !inGrid(g, sc.entry)) delete sc.entry;
       if (sc.fog) sc.fog.revealed = sc.fog.revealed.filter(k => inGrid(g, k));
     }
