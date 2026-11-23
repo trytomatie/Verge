@@ -127,6 +127,7 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
 }
 
 export function heal(ctx: Ctx, c: Character, amount: number, why: string) {
+  if (c.conditions.includes('dead')) return; // healing does not raise the dead (Revivify does)
   const hp = c.sheet.hp;
   const n = Math.max(0, Math.min(hp.max - hp.cur, Math.round(amount)));
   hp.cur += n;

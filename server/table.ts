@@ -188,7 +188,7 @@ const core: Record<string, Handler> = {
     if (a.temp !== undefined) hp.temp = Math.max(0, a.temp);
     const tok = tokenOfChar(ctx.state, c.id);
     if (tok && hp.cur !== before) ctx.emit({ type: 'damage', token: tok.id, amount: Math.abs(hp.cur - before), heal: hp.cur > before });
-    markDown(ctx, c);
+    markDown(ctx, c, true); // the DM may bring the dead back
   },
 
   claim(ctx, a: { char: Id }) {
@@ -374,16 +374,21 @@ function bind(s: GameState, playerId: Id, charId: Id | undefined) {
   if (charId) s.characters[charId].player = playerId;
 }
 
-/** 0 HP: PCs go down (death saves), NPCs die. Healing clears it. */
-export function markDown(ctx: Ctx, c: Character) {
+/** 0 HP: PCs go down (death saves), NPCs die. Healing clears it, but the dead stay dead: only the DM setting
+ *  HP (`revive`) or Revivify brings one back (a dead PC must not stand up from a stray heal or turn "down"). */
+export function markDown(ctx: Ctx, c: Character, revive = false) {
+  if (!revive && c.conditions.includes('dead')) return;
   const was = c.conditions.includes('down') || c.conditions.includes('dead');
   c.conditions = c.conditions.filter(x => x !== 'down' && x !== 'dead');
   if (c.sheet.hp.cur <= 0) {
     c.conditions.push(c.kind === 'pc' ? 'down' : 'dead');
     if (!was) ctx.log('act', msg(c.kind === 'pc' ? 'log.goesDown' : 'log.dies', { name: c.sheet.name }));
-  } else if (was) {
-    c.deathSaves = undefined;
-    ctx.log('act', msg('log.backUp', { name: c.sheet.name }));
+  } else {
+    c.conditions = c.conditions.filter(x => x !== 'stable');
+    if (was) {
+      c.deathSaves = undefined;
+      ctx.log('act', msg('log.backUp', { name: c.sheet.name }));
+    }
   }
 }
 

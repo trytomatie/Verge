@@ -7,6 +7,7 @@ import { fixedRng } from '../server/dice.ts';
 import { hotbarOf } from '../shared/hotbar.ts';
 import { segmentClear } from '../shared/collision.ts';
 import { makeState, sheet } from './fixture.ts';
+import { heal } from '../server/rules/core.ts';
 
 const DM = { role: 'dm' } as const;
 const P1 = { role: 'player', id: 'p1' } as const;
@@ -317,6 +318,25 @@ test('death saves: down at 0 HP, success/failure, natural 1 and 20, once a turn,
   const r = table.act(DM, { type: 'monsterTurn', token: k.token }).data as { attack: { crit: boolean } };
   assert.equal(r.attack.crit, true);
   assert.deepEqual(ch('zib').deathSaves, { ok: 1, fail: 2 });
+});
+
+test('the dead stay dead when healed (only the DM setting HP revives); stable goes when HP comes back', () => {
+  const { table, q, ch } = setup();
+  table.act(DM, { type: 'setHp', char: 'wen', hp: 0 });
+  q.push(1, 1); // two natural 1s: four failures, dead
+  table.act(P1, { type: 'deathSave' });
+  table.act(P1, { type: 'deathSave' });
+  assert.ok(ch('wen').conditions.includes('dead'));
+  const ctx = { state: table.state, emit() {}, log() {} } as unknown as Parameters<typeof heal>[0];
+  heal(ctx, ch('wen'), 5, 'test');
+  assert.deepEqual([ch('wen').sheet.hp.cur, ch('wen').conditions.includes('dead')], [0, true]);
+  table.act(DM, { type: 'setHp', char: 'wen', hp: 1 }); // the DM's fiat
+  assert.deepEqual(ch('wen').conditions, []);
+  // stable at 0 HP, then healed: no longer "stable"
+  table.act(DM, { type: 'setHp', char: 'zib', hp: 0 });
+  ch('zib').conditions.push('stable');
+  table.act(DM, { type: 'setHp', char: 'zib', hp: 3 });
+  assert.deepEqual(ch('zib').conditions, []);
 });
 
 test('monster turn: approaches the nearest enemy within speed and attacks; events for the client', () => {
