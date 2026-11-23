@@ -31,7 +31,7 @@ export function useAim(state: GameState, charId: Id | undefined, after?: (e: Hot
     if (o) e = { ...e, rangeFt: o.longFt, hit: o.hit, damage: o.dmg };
     const c = cast ? { cast } : {};
     if (e.target === 'token') setAim({ kind: 'token', from: tok.id, count: e.count || 1, rangeFt: e.rangeFt, label: o ? throwName(o) : nameOf(e), entry: e, ...(o ? { item: o.id } : {}), ...c });
-    else if (e.target === 'area' && e.area) setAim({ kind: 'area', from: tok.id, shape: e.area.shape, sizeFt: e.area.sizeFt, rangeFt: e.rangeFt || 0, label: nameOf(e), entry: e, ...c });
+    else if (e.target === 'area' && e.area) setAim({ kind: 'area', from: tok.id, shape: e.area.shape, sizeFt: e.area.sizeFt, ...(e.area.widthFt ? { widthFt: e.area.widthFt } : {}), rangeFt: e.rangeFt || 0, label: nameOf(e), entry: e, ...c });
     else if (e.target === 'area') setAim({ kind: 'area', from: tok.id, shape: 'circle', sizeFt: 0, rangeFt: e.rangeFt || 0, label: nameOf(e), entry: e, ...c }); // Misty Step: a square
     else send({ type: 'use', char: charId, action: e.id, ...cast });
   };

@@ -2,7 +2,7 @@
 import { spell as S, type SpellDef } from './def.ts';
 
 export const LEVEL0: Record<string, SpellDef> = {
-  'acid splash': S(0, 'save', 'con', 'A', 60, 'VS', 'inst', 'SW', { save: 'dex', dmg: '1d6', type: 'acid', count: 2 }),
+  'acid splash': S(0, 'save', 'con', 'A', 60, 'VS', 'inst', 'SW', { save: 'dex', dmg: '1d6', type: 'acid', count: 2, near: 5 }),
   'blade ward': S(0, 'buff', 'abj', 'A', 'self', 'VS', '1r', 'BKSW', { cond: 'blade ward' }),
   'chill touch': S(0, 'atk', 'nec', 'A', 120, 'VS', '1r', 'KSW', { dmg: '1d8', type: 'necrotic' }),
   'dancing lights': S(0, 'util', 'evo', 'A', 120, 'VSM', 'C1m', 'BSW'),

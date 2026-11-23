@@ -6,7 +6,7 @@ export const LEVEL3: Record<string, SpellDef> = {
   'aura of vitality': S(3, 'heal', 'evo', 'A', 30, 'V', 'C1m', 'P', { dmg: '2d6', noMod: true, again: 'bonus', noFirst: true }),
   'beacon of hope': S(3, 'buff', 'abj', 'A', 30, 'VS', 'C1m', 'C', { cond: 'hopeful', count: 6 }),
   'bestow curse': S(3, 'save', 'nec', 'A', 'touch', 'VS', 'C1m', 'BCW', { save: 'wis', cond: 'cursed' }),
-  'blinding smite': S(3, 'mark', 'evo', 'B', 'self', 'V', 'C1m', 'P', { self: true, once: true, weaponOnly: true, dice: '3d8', type: 'radiant', up: { dmg: '1d8' } }),
+  'blinding smite': S(3, 'mark', 'evo', 'B', 'self', 'V', 'C1m', 'P', { self: true, once: true, weaponOnly: true, dice: '3d8', type: 'radiant' }), // no upcast in the 2014 PHB
   'blink': S(3, 'buff', 'tra', 'A', 'self', 'VS', '1m', 'SW', { cond: 'blinking' }),
   'call lightning': S(3, 'area', 'con', 'A', 120, 'VS', 'C10m', 'D', { shape: 'circle', size: 5, origin: 'point', save: 'dex', dmg: '3d10', type: 'lightning', half: true, again: 'action', up: { dmg: '1d10' } }),
   'clairvoyance': S(3, 'util', 'div', '10m', 5280, 'VSM', 'C10m', 'BCSW'),
@@ -41,8 +41,8 @@ export const LEVEL3: Record<string, SpellDef> = {
   'remove curse': S(3, 'buff', 'abj', 'A', 'touch', 'VS', 'inst', 'CKPW', { cures: ['cursed'] }),
   'revivify': S(3, 'heal', 'nec', 'A', 'touch', 'VSM', 'inst', 'CP', { special: 'revivify' }),
   'sending': S(3, 'util', 'evo', 'A', 'self', 'VSM', '1r', 'BCW'), // shortcut: range "unlimited" shown as self
-  'sleet storm': S(3, 'area', 'con', 'A', 150, 'VSM', 'C1m', 'DSW', { shape: 'circle', size: 40, origin: 'point', save: 'dex', cond: 'prone' }),
-  'slow': S(3, 'area', 'tra', 'A', 120, 'VSM', 'C1m', 'SW', { shape: 'cube', size: 40, origin: 'point', save: 'wis', cond: 'slowed', repeat: 'wis' }),
+  'sleet storm': S(3, 'area', 'con', 'A', 150, 'VSM', 'C1m', 'DSW', { shape: 'circle', size: 20, origin: 'point', save: 'dex', cond: 'prone' }),
+  'slow': S(3, 'area', 'tra', 'A', 120, 'VSM', 'C1m', 'SW', { shape: 'cube', size: 40, origin: 'point', save: 'wis', cond: 'slowed', repeat: 'wis', foes: true, count: 6 }),
   'speak with dead': S(3, 'util', 'nec', 'A', 10, 'VSM', '10m', 'BC'),
   'speak with plants': S(3, 'util', 'tra', 'A', 'self', 'VS', '10m', 'BDR'),
   'spirit guardians': S(3, 'buff', 'con', 'A', 'self', 'VSM', 'C10m', 'C', { aura: 15, save: 'wis', dmg: '3d8', type: 'radiant', half: true, up: { dmg: '1d8' } }),

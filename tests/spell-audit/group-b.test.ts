@@ -658,14 +658,14 @@ test('web: DEX save or restrained (advantage against it, speed 0), concentration
   assert.equal(speedOf(ch(k.char)), 0);
   assert.equal(ch('zib').effects?.[0].save?.ab, 'str');
 });
-test('web: a 20 ft cube (records the bug: covers only 3x3 squares)', () => {
+test('web: a 20 ft cube covers 4x4 squares (the aimed one and one more right and down)', () => {
   const { cast, place, q, conds } = setup(W5(['Web']));
   const w = place(3, 4), e = place(7, 4);
   q.push(2, 2);
   cast('web', { at: [5, 4] });
-  assert.ok(!conds(w.char).includes('restrained') && !conds(e.char).includes('restrained')); // a 4-square cube holding 5,4 reaches 3,4 or 7,4
+  assert.ok(!conds(w.char).includes('restrained') && conds(e.char).includes('restrained')); // 4..7 x 3..6, as the client's template
 });
-test.todo('web: a 20 ft cube aimed at a point covers only 3x3 squares (inArea: |dx| < size/2); escaping is an end-of-turn STR save, PHB: an action and a STR check; no difficult terrain');
+test.todo('web: escaping is an end-of-turn STR save, PHB: an action and a STR check; no difficult terrain');
 
 test('cloud of daggers: 5 ft cube, 4d4 slashing to the creature in it (6d4 at 3rd), concentration', () => {
   const { cast, place, q, hp, conds, rolls } = setup(W5(['Cloud of Daggers']));
@@ -744,7 +744,15 @@ test('gust of wind: a failed STR save (records the gap: no push)', () => {
   cast('gust of wind', { dir: 'right' });
   assert.deepEqual([tok(k.token).x, tok(k.token).y], [5, 1]); // PHB: pushed 15 ft away
 });
-test.todo('gust of wind: a failed STR save does nothing (PHB: pushed 15 ft away); the line is 5 ft wide (PHB: 10 ft); no repeat each turn as a bonus action, no difficult terrain toward the caster');
+test('gust of wind: a 10 ft wide line (a creature beside the axis saves too)', () => {
+  const { cast, place, q, rolls } = setup(W5(['Gust of Wind']));
+  place(5, 1);
+  place(5, 2);
+  q.push(20, 20);
+  cast('gust of wind', { dir: 'right' });
+  assert.equal(rolls(/STR save/).length, 2);
+});
+test.todo('gust of wind: a failed STR save does nothing (PHB: pushed 15 ft away); no repeat each turn as a bonus action, no difficult terrain toward the caster');
 
 /* ------------------------------------------------------------------------------------------- healing */
 

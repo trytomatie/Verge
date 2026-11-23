@@ -186,7 +186,7 @@ export const TongueTip = ({ k }: { k: string }) => (
 
 /* ------------------------------------------------------------------ spells */
 
-const TIME: Record<string, string> = { action: 'cct.time.action', bonus: 'cct.time.bonus', reaction: 'cct.time.reaction', '1m': 'cct.time.1m', '10m': 'cct.time.10m', '1h': 'cct.time.1h' };
+const TIME: Record<string, string> = { action: 'cct.time.action', bonus: 'cct.time.bonus', reaction: 'cct.time.reaction', '1m': 'cct.time.1m', '10m': 'cct.time.10m', '1h': 'cct.time.1h', '8h': 'cct.time.8h', '24h': 'cct.time.24h' };
 
 export function SpellTip({ k }: { k: string }) {
   const d = ALL_SPELLS[k];

@@ -1032,6 +1032,8 @@ export const de: Record<string, string> = {
   'err.pickLiving': 'Wähle lebende Kreaturen',
   'err.aim': 'Ziele mit dem Zauber (auf ein Feld)',
   'err.tooFarFor': 'Zu weit: {d} ft ({what}: {ft} ft)',
+  'err.tooFarFromFirst': '{name} ist mehr als {ft} ft vom ersten Ziel entfernt',
+  'err.notInSphere': '{name} ist nicht mit den anderen Zielen in einer Kugel von {ft} ft',
   'err.isDead': '{name} ist tot',
   'err.spareTheDying': 'Verschonung der Sterbenden ist für eine Kreatur mit 0 TP',
   'err.pickSquare': 'Wähle ein Feld zum Landen',

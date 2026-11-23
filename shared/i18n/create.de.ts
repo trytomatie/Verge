@@ -141,6 +141,8 @@ export const createDe: Record<string, string> = {
   'cct.time.1m': '1 Minute',
   'cct.time.10m': '10 Minuten',
   'cct.time.1h': '1 Stunde',
+  'cct.time.8h': '8 Stunden',
+  'cct.time.24h': '24 Stunden',
   'cct.comp': 'Komponenten {c}',
   'cct.duration': 'Dauer: {d}',
   'cct.dur.inst': 'unmittelbar',

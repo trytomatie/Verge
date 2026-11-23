@@ -109,7 +109,7 @@ export function pickSpell(ctx: Ctx, c: Character, me: Token, foes: Token[], tac:
             .map(t => [t.x, t.y]);
           const pool = sp.pool ? avgDice(spellDice(sp, lvl, st.castLevel)) : 0;
           for (const at of points) {
-            const inside = all.filter(b => b.c.id !== c.id && inArea(s, sp.shape!, sp.size!, sp.origin!, me, at, b.t) && (!sp.foes || hostile(c, b.c)));
+            const inside = all.filter(b => b.c.id !== c.id && inArea(s, sp.shape!, sp.size!, sp.origin!, me, at, b.t, sp.width) && (!sp.foes || hostile(c, b.c)));
             let value = 0;
             for (const b of inside) {
               const foe = foeChars.has(b.c.id) && !isOut(b.c);

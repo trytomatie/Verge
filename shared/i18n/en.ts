@@ -1033,6 +1033,8 @@ export const en: Record<string, string> = {
   'err.pickLiving': 'Pick living creatures',
   'err.aim': 'Aim the spell (at a square)',
   'err.tooFarFor': 'Too far: {d} ft ({what}: {ft} ft)',
+  'err.tooFarFromFirst': '{name} is more than {ft} ft from the first target',
+  'err.notInSphere': '{name} is not inside one {ft} ft sphere with the other targets',
   'err.isDead': '{name} is dead',
   'err.spareTheDying': 'Spare the Dying is for a creature at 0 HP',
   'err.pickSquare': 'Pick a square to land on',

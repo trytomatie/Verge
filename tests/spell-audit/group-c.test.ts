@@ -122,9 +122,6 @@ const MECH: Record<string, Partial<SpellDef>> = {
 
 // Known differences from the PHB: these fields are tested as todo (they fail until fixed).
 const WRONG: Record<string, Record<string, string>> = {
-  'blinding smite': { up: 'the 2014 PHB has no upcast; the data adds +1d8 a slot level (the 2024 rule)' },
-  'sleet storm': { size: '40 ft is the cylinder height; the radius is 20 ft' },
-  'slow': { count: 'up to six creatures of your choice; the data hits every creature in the cube' },
 };
 
 const LIST = Object.keys(PHB);
@@ -276,7 +273,7 @@ test('Sleet Storm: DEX save or prone in the area', () => {
   assert.ok(ch('zib').conditions.includes('concentrating'));
 });
 
-test('Sleet Storm: a 20-ft radius (a creature 30 ft from the point is outside)', { todo: 'size 40 is used as the radius: creatures up to 40 ft away save' }, () => {
+test('Sleet Storm: a 20-ft radius (a creature 30 ft from the point is outside)', () => {
   const { place, cast, ch, q } = setup({ spells: ['Sleet Storm'] });
   const far = place(16, 5);
   q.push(1);
@@ -359,7 +356,7 @@ test('Slow: WIS save or slowed (AC -2), a WIS save at the end of each of its tur
   assert.ok(!ch(a.char).conditions.includes('slowed'));
 });
 
-test('Slow: only creatures of the caster\'s choice (allies in the cube are spared)', { todo: 'Slow hits every creature in the cube, allies too (no `foes`, no 6-creature cap)' }, () => {
+test('Slow: only creatures of the caster\'s choice (allies in the cube are spared)', () => {
   const { cast, ch, q } = setup({ spells: ['Slow'] });
   q.push(1, 1);
   cast('slow', { at: [1, 3] });

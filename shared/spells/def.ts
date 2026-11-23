@@ -9,7 +9,7 @@ export type Shape = 'circle' | 'cone' | 'line' | 'cube';
 export type School = 'abj' | 'con' | 'div' | 'enc' | 'evo' | 'ill' | 'nec' | 'tra';
 /** The eight PHB spellcasting classes (Eldritch Knights and Arcane Tricksters use the wizard list). */
 export type CasterClass = 'bard' | 'cleric' | 'druid' | 'paladin' | 'ranger' | 'sorcerer' | 'warlock' | 'wizard';
-export type CastTime = 'action' | 'bonus' | 'reaction' | '1m' | '10m' | '1h';
+export type CastTime = 'action' | 'bonus' | 'reaction' | '1m' | '10m' | '1h' | '8h' | '24h';
 
 export interface SpellDef {
   lvl: number;
@@ -38,6 +38,9 @@ export interface SpellDef {
   repeat?: Ability; // the condition's creature saves again at the end of each of its turns
   shape?: Shape;
   size?: number;
+  width?: number; // a line's width in ft (default 5: Gust of Wind 10)
+  near?: number; // the other targets must be within this many ft of the first (Acid Splash 5, Chain Lightning 30)
+  sphere?: number; // all targets inside one sphere of this radius in ft (Mass Cure Wounds 30)
   origin?: 'self' | 'point';
   self?: boolean; // marks on the caster (Divine Favor, smites)
   once?: boolean; // the mark ends after the first hit it adds damage to (smites)
@@ -56,7 +59,7 @@ export interface SpellDef {
   noFirst?: boolean; // the cast itself only sets it up (Flame Blade); the effect comes with `again`
   aura?: number; // ft around the caster: foes starting their turn there save (Spirit Guardians)
   special?: 'shield' | 'rebuke' | 'dispel' | 'revivify' | 'counter';
-  foes?: boolean; // an area that only touches the caster's foes
+  foes?: boolean; // an area that only touches the caster's foes (with `count`: at most that many, Slow)
   up?: { dmg?: string; count?: number; every?: number; hp?: number; temp?: number }; // per slot level above
 }
 
@@ -64,7 +67,7 @@ export type Row = Partial<Omit<SpellDef, 'lvl' | 'kind' | 'school' | 'time' | 'c
 
 const ROUNDS: Record<string, number> = { inst: 0, '1r': 1, '1m': 10, '10m': 100, '1h': 600, '8h': 4800, '2h': 1200, '24h': 14400, '7d': 100800, '10d': 144000, '30d': 432000, perm: 1e9, special: 1e9 };
 const CLS: Record<string, CasterClass> = { B: 'bard', C: 'cleric', D: 'druid', P: 'paladin', R: 'ranger', S: 'sorcerer', K: 'warlock', W: 'wizard' };
-const TIME: Record<string, CastTime> = { A: 'action', B: 'bonus', R: 'reaction', '1m': '1m', '10m': '10m', '1h': '1h' };
+const TIME: Record<string, CastTime> = { A: 'action', B: 'bonus', R: 'reaction', '1m': '1m', '10m': '10m', '1h': '1h', '8h': '8h', '24h': '24h' };
 
 /**
  * One spell: `time` A/B/R/1m/10m/1h with "+r" for a ritual; `range` in ft or 'self'/'touch'; `dur` with a

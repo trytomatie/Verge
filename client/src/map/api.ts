@@ -6,7 +6,7 @@ import type { Me } from '../net.ts';
 /** Targeting mode, set by the action bar while the player picks targets for an action. */
 export type Aim =
   | { kind: 'token'; from: Id; count: number; rangeFt?: number; label: string } // pick `count` tokens (click; Enter/right-click finishes early)
-  | { kind: 'area'; from: Id; shape: 'circle' | 'cone' | 'line' | 'cube'; sizeFt: number; rangeFt: number; label: string }; // place a template
+  | { kind: 'area'; from: Id; shape: 'circle' | 'cone' | 'line' | 'cube'; sizeFt: number; widthFt?: number; rangeFt: number; label: string }; // place a template
 
 export type AimResult = { targets?: Id[]; at?: [number, number]; dir?: [number, number] } | null; // null = cancelled
 

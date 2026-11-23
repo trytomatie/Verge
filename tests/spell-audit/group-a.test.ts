@@ -256,7 +256,7 @@ test('Acid Splash: one damage roll, a DEX save each for two targets, no half; 2d
   assert.deepEqual([ch(a.char).sheet.hp.cur, ch(b.char).sheet.hp.cur], [14, 20]);
 });
 
-test('Acid Splash: the second target must be within 5 ft of the first', { todo: 'acid splash: two targets anywhere in range are accepted' }, () => {
+test('Acid Splash: the second target must be within 5 ft of the first', () => {
   const { place, cast } = setup({ spells: ['Acid Splash'] });
   const a = place(4, 1), b = place(4, 6);
   assert.notEqual(cast('acid splash', { targets: [a.token, b.token] }).ok, true);

@@ -107,9 +107,6 @@ const PHB: Record<string, [string, string, number, string, string, string, boole
 const LETTER: Record<string, string> = { bard: 'B', cleric: 'C', druid: 'D', paladin: 'P', ranger: 'R', sorcerer: 'S', warlock: 'K', wizard: 'W' };
 /** Known data bugs: spell -> what is wrong (these rows run as todo). */
 const DATA_BUGS: Record<string, string> = {
-  'awaken': 'casting time is 8 hours in the PHB, the data says 1 hour (a documented shortcut)',
-  'hallow': 'casting time is 24 hours in the PHB, the data says 1 hour (a documented shortcut)',
-  'mass cure wounds': 'school is conjuration in the PHB 2014, the data says evocation',
 };
 
 test('group e: the list is the 42 spells of 5th level', () => {
@@ -523,7 +520,7 @@ test('Mass Cure Wounds: a creature beyond 60 ft is refused', () => {
   assert.ok(cast('mass cure wounds', { targets: ['tw', k.token] }).error);
 });
 
-test('Mass Cure Wounds: the six must be within one 30-ft sphere', { todo: 'mass cure wounds: any six creatures within 60 ft, the 30-ft-radius sphere is not checked' }, () => {
+test('Mass Cure Wounds: the six must be within one 30-ft sphere', () => {
   const { place, cast } = setup();
   const k = place(13, 1); // 55 ft from Zib, 60 ft from Wen: no 30-ft sphere holds both
   assert.ok(cast('mass cure wounds', { targets: ['tw', k.token] }).error);

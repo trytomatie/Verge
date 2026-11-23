@@ -7,7 +7,7 @@ import { spell as S, type SpellDef } from './def.ts';
 export const LEVEL5: Record<string, SpellDef> = {
   'animate objects': S(5, 'util', 'tra', 'A', 120, 'VS', 'C1m', 'BSW'),
   'antilife shell': S(5, 'util', 'abj', 'A', 'self', 'VS', 'C1h', 'D'),
-  'awaken': S(5, 'util', 'tra', '1h', 'touch', 'VSM', 'inst', 'BD'), // shortcut: the 8-hour cast shown as an hour
+  'awaken': S(5, 'util', 'tra', '8h', 'touch', 'VSM', 'inst', 'BD'),
   'banishing smite': S(5, 'mark', 'abj', 'B', 'self', 'V', 'C1m', 'P', { self: true, once: true, weaponOnly: true, dice: '5d10', type: 'force' }),
   "bigby's hand": S(5, 'atk', 'evo', 'A', 120, 'VSM', 'C1m', 'W', { dmg: '4d8', type: 'force', again: 'bonus', up: { dmg: '2d8' } }),
   'circle of power': S(5, 'util', 'abj', 'A', 'self', 'V', 'C10m', 'P'),
@@ -27,11 +27,11 @@ export const LEVEL5: Record<string, SpellDef> = {
   'flame strike': S(5, 'area', 'evo', 'A', 60, 'VSM', 'inst', 'C', { shape: 'circle', size: 10, origin: 'point', save: 'dex', dmg: '8d6', type: 'fire', half: true, up: { dmg: '1d6' } }),
   'geas': S(5, 'util', 'enc', '1m', 60, 'V', '30d', 'BCDPW'),
   'greater restoration': S(5, 'buff', 'abj', 'A', 'touch', 'VSM', 'inst', 'BCD', { cures: ['charmed', 'petrified', 'cursed', 'enfeebled'] }),
-  'hallow': S(5, 'util', 'evo', '1h', 'touch', 'VSM', 'perm', 'C'), // shortcut: the 24-hour cast shown as an hour
+  'hallow': S(5, 'util', 'evo', '24h', 'touch', 'VSM', 'perm', 'C'),
   'hold monster': S(5, 'save', 'enc', 'A', 90, 'VSM', 'C1m', 'BKSW', { save: 'wis', cond: 'paralyzed', repeat: 'wis', count: 1, up: { count: 1 } }),
   'insect plague': S(5, 'area', 'con', 'A', 300, 'VSM', 'C10m', 'CDS', { shape: 'circle', size: 20, origin: 'point', save: 'con', dmg: '4d10', type: 'piercing', half: true, up: { dmg: '1d10' } }),
   'legend lore': S(5, 'util', 'div', '10m', 'self', 'VSM', 'inst', 'BCW'),
-  'mass cure wounds': S(5, 'heal', 'evo', 'A', 60, 'VS', 'inst', 'BCD', { dmg: '3d8', count: 6, up: { dmg: '1d8' } }),
+  'mass cure wounds': S(5, 'heal', 'con', 'A', 60, 'VS', 'inst', 'BCD', { dmg: '3d8', count: 6, sphere: 30, up: { dmg: '1d8' } }),
   'mislead': S(5, 'buff', 'ill', 'A', 'self', 'S', 'C1h', 'BW', { cond: 'invisible' }),
   'modify memory': S(5, 'save', 'enc', 'A', 30, 'VS', 'C1m', 'BW', { save: 'wis', cond: 'charmed' }),
   'passwall': S(5, 'util', 'tra', 'A', 30, 'VSM', '1h', 'W'),

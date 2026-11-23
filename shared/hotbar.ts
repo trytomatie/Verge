@@ -259,7 +259,7 @@ function spellEntry(c: Character, key: string, sp: SpellDef, s?: GameState): Hot
       Object.assign(e, sp.range === 0 || sp.aura ? { target: 'self' } : { target: 'token', ally: true });
       break;
     case 'area':
-      e.area = { shape: sp.shape!, sizeFt: sp.size! };
+      e.area = { shape: sp.shape!, sizeFt: sp.size!, ...(sp.width ? { widthFt: sp.width } : {}) };
       e.target = sp.origin === 'self' && sp.shape === 'circle' ? 'self' : 'area';
       break;
     case 'move':

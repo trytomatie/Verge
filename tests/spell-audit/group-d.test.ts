@@ -535,7 +535,7 @@ test('Chain Lightning: 10d8 lightning to four targets (DEX half), one more a slo
   assert.deepEqual([used(6), used(7)], [1, 1]);
 });
 
-test.todo('chain lightning: the extra bolts can hit creatures far from the first target (PHB: within 30 ft of it)', () => {
+test('chain lightning: the extra bolts can hit creatures far from the first target (PHB: within 30 ft of it)', () => {
   const { place, cast, hp } = setup();
   const a = place(5, 3), far = place(20, 3); // 75 ft apart
   cast('chain lightning', { targets: [a.token, far.token] });

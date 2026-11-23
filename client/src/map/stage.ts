@@ -735,7 +735,7 @@ export class MapStage {
     const len = Math.hypot(dx, dy) || 1;
     dx /= len;
     dy /= len;
-    const squares = areaSquares({ shape: aim.shape, sizeFt: aim.sizeFt, feet: g.feet, at, origin, dir: [dx, dy], cols: g.cols, rows: g.rows });
+    const squares = areaSquares({ shape: aim.shape, sizeFt: aim.sizeFt, widthFt: aim.widthFt, feet: g.feet, at, origin, dir: [dx, dy], cols: g.cols, rows: g.rows });
     const placed = aim.shape === 'circle' || aim.shape === 'cube';
     const ok = !placed || !aim.rangeFt || gapFeet(origin, { x: at[0], y: at[1], size: 1 }, g.feet) <= aim.rangeFt;
     return { squares, ok, at, dir: [dx, dy] as [number, number], origin, placed };

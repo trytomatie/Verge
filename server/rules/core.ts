@@ -375,13 +375,16 @@ export function checkRoll(ctx: Ctx, c: Character, key: string, label: string): R
 /* -------------------------------------------------------------------- areas */
 
 /** Is token p inside the template? Squares; `at` is the aimed square, the caster the origin for 'self'. */
-export function inArea(s: GameState, shape: string, sizeFt: number, origin: 'self' | 'point', caster: Token, at: [number, number], p: Token) {
+export function inArea(s: GameState, shape: string, sizeFt: number, origin: 'self' | 'point', caster: Token, at: [number, number], p: Token, widthFt = 5) {
   const cell = sizeFt / ftPer(s);
   const cx = caster.x + caster.size / 2, cy = caster.y + caster.size / 2;
   const x = p.x + p.size / 2, y = p.y + p.size / 2;
-  const px = at[0] + 0.5, py = at[1] + 0.5;
   // 5 ft squares: a token counts by its centre (half a square of slack); fine scenes: any part of it inside
   const fine = isFine(scene(s)?.grid), half = fine ? p.size / 2 : 0;
+  // an even-sided cube can't centre on a square: it covers the aimed square and reaches one more right and down
+  // (a 20 ft cube = 4x4 squares, the same squares the client's template shows)
+  const even = shape === 'cube' && origin === 'point' && !fine && Math.round(cell) % 2 === 0 ? 0.5 : 0;
+  const px = at[0] + 0.5 + even, py = at[1] + 0.5 + even;
   if (origin === 'point') {
     if (shape === 'circle') return Math.hypot(Math.max(0, Math.abs(x - px) - half), Math.max(0, Math.abs(y - py) - half)) <= cell + 0.01;
     return Math.abs(x - px) < cell / 2 + half && Math.abs(y - py) < cell / 2 + half; // cube centred on the point
@@ -393,7 +396,7 @@ export function inArea(s: GameState, shape: string, sizeFt: number, origin: 'sel
   const along = dx * Math.cos(ang) + dy * Math.sin(ang), across = -dx * Math.sin(ang) + dy * Math.cos(ang);
   const slack = fine ? half : 0.5, start = fine ? caster.size / 2 : 0; // fine: measured from the caster's edge
   if (shape === 'cone') return along > 0 && along <= cell + start + slack && Math.abs(across) <= Math.max(0, along - start) / 2 + slack;
-  if (shape === 'line') return along > 0 && along <= cell + start + slack && Math.abs(across) <= (fine ? 2.5 : 0) + slack;
+  if (shape === 'line') return along > 0 && along <= cell + start + slack && Math.abs(across) <= widthFt / ftPer(s) / 2 + (fine ? half : 0);
   if (shape === 'cube') return along > 0 && along <= cell + start + slack && Math.abs(across) < cell / 2 + (fine ? half : 0);
   return false;
 }

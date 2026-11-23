@@ -423,6 +423,11 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
   };
   const inRange = (list: Token[]) => list.map(t => tooFar(ctx, me, t, rangeOf(c, key) || 5, nm)).find(Boolean);
   const unique = () => [...new Set(targets)].slice(0, n);
+  // Acid Splash, Chain Lightning: the others near the first; Mass Cure Wounds: all inside one sphere
+  const spread = (list: Token[]) => {
+    const bad = sp.near ? list.slice(1).find(t => gap(s, list[0], t) > sp.near!) : sp.sphere ? list.find(a => list.some(b => gap(s, a, b) >= sp.sphere! * 2)) : undefined;
+    return bad ? refuse(sp.near ? 'err.tooFarFromFirst' : 'err.notInSphere', { name: nameOfTok(ctx, bad), ft: sp.near || sp.sphere || 0 }) : undefined;
+  };
   const lineUp = up(sp, slot);
   const conds = condsOf(sp);
   const none: Hold = { targets: [] };
@@ -462,7 +467,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
     case 'save': {
       const list = unique();
       if (!list.length) return refuse('err.pickTarget');
-      const far = inRange(list);
+      const far = inRange(list) || spread(list);
       if (far) return far;
       const chars = living(ctx, list);
       if (isRefusal(chars)) return chars;
@@ -482,7 +487,8 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         const d = pointFt(s, me, at);
         if (d > (sp.range || 0)) return refuse('err.tooFarFor', { d, what: nm, ft: sp.range || 0 });
       }
-      const inside = bodies(s).filter(b => !has(b.c, 'dead') && inArea(s, sp.shape!, sp.size!, sp.origin!, me, at, b.t) && (!sp.foes || hostile(c, b.c)));
+      let inside = bodies(s).filter(b => !has(b.c, 'dead') && inArea(s, sp.shape!, sp.size!, sp.origin!, me, at, b.t, sp.width) && (!sp.foes || hostile(c, b.c)));
+      if (sp.foes && sp.count) inside = inside.slice(0, n); // Slow: up to six of the caster's choice
       cast(undefined, at);
       if (!inside.length) {
         ctx.log('act', msg('log.spNobody', { _sp: spKey(key), ...lineUp }), { who });
@@ -551,7 +557,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         return { data: { revived: name(tc) }, hold: none };
       }
       const list = targets.length ? unique() : [me];
-      const far = inRange(list.filter(t => t !== me));
+      const far = inRange(list.filter(t => t !== me)) || spread(list);
       if (far) return far;
       const chars = list.map(t => charOfToken(s, t.id));
       if (chars.some(x => !x)) return refuse('err.notCreature');

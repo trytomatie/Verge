@@ -37,7 +37,7 @@ export interface HotbarEntry {
   count?: number; // tokens to pick (Magic Missile 3, Bless 3)
   ally?: boolean; // meant for allies (healing, Bless)
   rangeFt?: number;
-  area?: { shape: 'circle' | 'cone' | 'line' | 'cube'; sizeFt: number };
+  area?: { shape: 'circle' | 'cone' | 'line' | 'cube'; sizeFt: number; widthFt?: number }; // widthFt: a line's width (default 5)
   hit?: number; // attack bonus, for the hit chance shown while aiming
   save?: { ability: Ability; dc: number };
   damage?: string; // "1d6+3 piercing"

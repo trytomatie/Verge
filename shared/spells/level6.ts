@@ -7,7 +7,7 @@ import { spell as S, type SpellDef } from './def.ts';
 export const LEVEL6: Record<string, SpellDef> = {
   'arcane gate': S(6, 'util', 'con', 'A', 500, 'VS', 'C10m', 'KSW'),
   'blade barrier': S(6, 'area', 'evo', 'A', 90, 'VS', 'C10m', 'C', { shape: 'cube', size: 10, origin: 'point', save: 'dex', dmg: '6d10', type: 'slashing', half: true }),
-  'chain lightning': S(6, 'save', 'evo', 'A', 150, 'VSM', 'inst', 'SW', { save: 'dex', dmg: '10d8', type: 'lightning', half: true, count: 4, up: { count: 1 } }),
+  'chain lightning': S(6, 'save', 'evo', 'A', 150, 'VSM', 'inst', 'SW', { save: 'dex', dmg: '10d8', type: 'lightning', half: true, count: 4, near: 30, up: { count: 1 } }),
   'circle of death': S(6, 'area', 'nec', 'A', 150, 'VSM', 'inst', 'KSW', { shape: 'circle', size: 60, origin: 'point', save: 'con', dmg: '8d6', type: 'necrotic', half: true, up: { dmg: '2d6' } }),
   'conjure fey': S(6, 'util', 'con', '1m', 90, 'VS', 'C1h', 'DK'),
   'contingency': S(6, 'util', 'evo', '10m', 'self', 'VSM', '10d', 'W'),

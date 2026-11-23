@@ -52,6 +52,7 @@ export function reachable(from: Box, leftFt: number, feet: number, cols: number,
 export interface AreaOpts {
   shape: Shape;
   sizeFt: number; // radius (circle), side (cube), length (cone, line)
+  widthFt?: number; // a line's width (default 5 ft)
   feet: number; // per square
   at: Sq; // hovered square: centre of circle/cube
   origin: Box; // the caster: cones and lines start at its centre
@@ -93,7 +94,7 @@ export function areaSquares(o: AreaOpts): Sq[] {
       const edge = o.origin.size / 2; // measured from the caster's edge
       if (along <= 0 || along > L + edge + 1e-6) continue;
       if (o.shape === 'line') {
-        if (Math.abs(px * uy - py * ux) <= 0.5 + 1e-6) add(x, y);
+        if (Math.abs(px * uy - py * ux) <= (o.widthFt || o.feet) / o.feet / 2 + 1e-6) add(x, y);
       } else if (Math.hypot(px, py) <= L + edge + 1e-6 && Math.acos(Math.min(1, along / Math.hypot(px, py))) <= half) add(x, y);
     }
   return out;

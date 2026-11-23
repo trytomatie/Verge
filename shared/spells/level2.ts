@@ -28,7 +28,7 @@ export const LEVEL2: Record<string, SpellDef> = {
   'flame blade': S(2, 'atk', 'evo', 'B', 'touch', 'VSM', 'C10m', 'D', { dmg: '3d6', type: 'fire', again: 'action', noFirst: true, up: { dmg: '1d6', every: 2 } }),
   'flaming sphere': S(2, 'save', 'con', 'A', 60, 'VSM', 'C1m', 'DW', { save: 'dex', dmg: '2d6', type: 'fire', half: true, again: 'bonus', up: { dmg: '1d6' } }),
   'gentle repose': S(2, 'util', 'nec', 'A+r', 'touch', 'VSM', '10d', 'CW'),
-  'gust of wind': S(2, 'area', 'evo', 'A', 'self', 'VSM', 'C1m', 'DSW', { shape: 'line', size: 60, origin: 'self', save: 'str' }),
+  'gust of wind': S(2, 'area', 'evo', 'A', 'self', 'VSM', 'C1m', 'DSW', { shape: 'line', size: 60, width: 10, origin: 'self', save: 'str' }),
   'heat metal': S(2, 'auto', 'tra', 'A', 60, 'VSM', 'C1m', 'BD', { dmg: '2d8', type: 'fire', count: 1, again: 'bonus', up: { dmg: '1d8' } }),
   'hold person': S(2, 'save', 'enc', 'A', 60, 'VSM', 'C1m', 'BCDKSW', { save: 'wis', cond: 'paralyzed', repeat: 'wis', count: 1, up: { count: 1 } }),
   'invisibility': S(2, 'buff', 'ill', 'A', 'touch', 'VSM', 'C1h', 'BKSW', { cond: 'invisible', count: 1, up: { count: 1 } }),
