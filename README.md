@@ -86,7 +86,8 @@ Open the link, type your name and the table password, pick your character. If th
   off hand gives a bonus-action attack. Drag it back or right-click to take it off.
 - **Shops and loot:** when the DM opens a shop, its trade window pops up: click or drag items onto the
   counter (buy from the left, sell from the right), watch the total and your gold afterwards, then
-  **Trade**. Change is automatic (gp / sp / cp). Next to a chest or bag on the map an **Open** button
+  **Trade**. Change is automatic (gp / sp / cp). Closed, the shop waits as a "Trade: ..." button under your
+  name plaque at the top. Next to a chest or bag on the map an **Open** button
   appears: click items to take them, **Take all**, or click your own items to leave them there.
 - **Draw** (under Dice): pen, line, box, circle, text labels and 5e spell areas (sphere, cube, cone, line;
   a fixed size or sized by the drag) in a colour and width; everyone sees them. **Measure** (or hold **M**
@@ -125,7 +126,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   monster's turn) and **Needs attention** (gambits to rule on: allow, optionally with a check
   and DC, or no).
 - **Centre:** the map (drag any token), the log, dice (one click per die; the Dis | Normal | Adv switch and the Secret switch; or type `2d6+3`), narration
-  (Banner shows it over the map; Say speaks as the selected token).
+  (Banner shows it over the map, under the players' turn order and plaque; Say speaks as the selected token).
 - **Action bar:** clicking a creature's token (or its initiative row) opens a compact version of the
   player's bar for it on the map's bottom edge: pick an action, aim on the map, as a player would; spell
   slots, Gambit, End turn and death saves included (keys 1-8, H hides it, Close). In a fight it follows

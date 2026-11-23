@@ -4,6 +4,7 @@
 // checks gold, stock and that the shop is open). The same window is the loot window for a pile next to
 // the player: click to take, Take all, drag own items in to leave them. `TradeLayer` mounts both.
 import { type DragEvent, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { t } from '../../../shared/i18n/index.ts';
 import { cp, parseLine } from '../../../shared/items.ts';
 import type { Character, GameState, Id, Shop, Token } from '../../../shared/types.ts';
@@ -159,8 +160,9 @@ export function LootWindow({ state, pile, me, onClose }: { state: GameState; pil
 }
 
 /** For a player: the trade window of a shop open to them, and a loot window (with an "Open" prompt) for a
- *  pile next to their PC. Closed windows stay closed until the shop reopens or another pile comes near. */
-export function TradeLayer({ state, me }: { state: GameState; me: Character }) {
+ *  pile next to their PC. Closed windows stay closed until the shop reopens or another pile comes near.
+ *  `slot`: where the reopen / Open buttons go (the player's top HUD, under the turn plaque, not over it). */
+export function TradeLayer({ state, me, slot }: { state: GameState; me: Character; slot?: HTMLElement | null }) {
   const shops = Object.values(state.shops || {}).filter(s => s.open);
   const [shut, setShut] = useState<Id | null>(null);
   const [pick, setPick] = useState<Id | null>(null);
@@ -170,15 +172,18 @@ export function TradeLayer({ state, me }: { state: GameState; me: Character }) {
   const piles = useMemo(() => (myTok ? tokensOf(state).filter(t => t.loot && near(myTok, t)) : []), [state, myTok]);
   const [lootOpen, setLootOpen] = useState<Id | null>(null);
   const pile = piles.find(p => p.id === lootOpen);
+  const prompt = (
+    <div className={`row tradeprompt${slot ? ' inhud' : ''}`}>
+      {shop && shut === shop.id && <button className="btn" onClick={() => setShut(null)}>{t('shop.open', { shop: shop.name })}</button>}
+      {shops.length > 1 && shut !== shop?.id && shops.filter(s => s.id !== shop?.id).map(s => <button key={s.id} className="chip" onClick={() => setPick(s.id)}>{s.name}</button>)}
+      {!pile && piles.map(p => <button key={p.id} className="btn gold" onClick={() => setLootOpen(p.id)}>{t('loot.open', { pile: p.name || '?' })}</button>)}
+    </div>
+  );
   return (
     <>
       {shop && shut !== shop.id && !pile && <TradeWindow state={state} sh={shop} me={me} onClose={() => setShut(shop.id)} />}
       {pile && <LootWindow state={state} pile={pile} me={me} onClose={() => setLootOpen(null)} />}
-      <div className="row tradeprompt">
-        {shop && shut === shop.id && <button className="btn" onClick={() => setShut(null)}>{t('shop.open', { shop: shop.name })}</button>}
-        {shops.length > 1 && shut !== shop?.id && shops.filter(s => s.id !== shop?.id).map(s => <button key={s.id} className="chip" onClick={() => setPick(s.id)}>{s.name}</button>)}
-        {!pile && piles.map(p => <button key={p.id} className="btn gold" onClick={() => setLootOpen(p.id)}>{t('loot.open', { pile: p.name || '?' })}</button>)}
-      </div>
+      {slot ? createPortal(prompt, slot) : prompt}
     </>
   );
 }

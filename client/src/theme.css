@@ -512,6 +512,8 @@ button.tmenu-row:hover, button.tmenu-row:focus-visible, button.tmenu-row:focus {
 .trade-sum { gap: 2px; padding-top: 4px; border-top: 1px solid var(--gold-dim); }
 .trade-after { color: #fff3e0; }
 .tradeprompt { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); gap: 6px; z-index: 6; }
+.tradeprompt.inhud { position: static; transform: none; justify-content: center; } /* in the top HUD, under the plaque */
+.tradeprompt.inhud:empty { display: none; }
 .dmtrade { gap: 6px; }
 .shopedit { gap: 4px; padding: 4px 0 8px 8px; border-left: 1px solid var(--gold-dim); }
 @media (prefers-reduced-motion: reduce) { .doll .islot.fit { animation: none; } }

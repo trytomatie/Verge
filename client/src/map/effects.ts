@@ -40,6 +40,8 @@ export class Effects {
   private bubbles = new Map<string, Bubble>();
   private emotes = new Map<string, EmoteIcon>();
   private banner: { t0: number; ms: number; c: Container } | null = null;
+  /** Where the narration banner's top goes (screen px): under the HUD at the top of the screen. */
+  bannerTop: () => number = () => 14;
   private flashT: { t0: number; txt: Text } | null = null;
 
   private kit: SpriteKit;
@@ -463,7 +465,7 @@ export class Effects {
         this.banner = null;
       } else {
         this.banner.c.alpha = Math.max(0, Math.min(1, t / 300, (this.banner.ms - t) / 500));
-        this.banner.c.position.set(Math.round(W / 2), Math.round(14 - (1 - Math.min(1, t / 300)) * 10));
+        this.banner.c.position.set(Math.round(W / 2), Math.round(this.bannerTop() - (1 - Math.min(1, t / 300)) * 10));
       }
     }
     // turn flash

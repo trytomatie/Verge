@@ -121,6 +121,12 @@ export class MapStage {
     if (gl) this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
     app.canvas.style.display = 'block';
     app.canvas.style.touchAction = 'none';
+    // the narration banner goes under the screen's top HUD (`.hud-top`: turn order, plaque, shop prompt),
+    // which is HTML on top of the canvas and hid the banner's lines
+    this.effects.bannerTop = () => {
+      const hud = document.querySelector('.hud-top')?.getBoundingClientRect();
+      return hud && hud.height ? Math.max(14, hud.bottom - app.canvas.getBoundingClientRect().top + 8) : 14;
+    };
     this.host.appendChild(app.canvas);
     this.off.push(onPreview(() => this.update()));
     this.world.addChild(this.mapSprite, this.gridG, this.fogG, this.vision.root, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.effects.world);

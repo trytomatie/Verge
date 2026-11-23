@@ -76,7 +76,8 @@ other PCs and runs the table).
   font-size-adjust evens sizes). On/off controls are switches, never buttons (`client/src/toggle.tsx`: `Toggle` = recessed
   track + knob, role switch; `Segmented` for exclusive states like Dis | Normal | Adv; native checkboxes drawn the same
   in theme.css; DM tool slots with `toggle` get a lamp); `DieButton` shows `icon_dice_d<N>`. Player screen: status plaque under the turn order
-  (condition icons), the BG3-like bar: portrait + HP (opens the sheet), tabs Custom / Actions / Bonus /
+  (condition icons) in `.hud-top` (the shop/loot prompt is portalled in under the plaque; the canvas
+  narration banner is placed under its bottom each frame, effects.ts `bannerTop`), the BG3-like bar: portrait + HP (opens the sheet), tabs Custom / Actions / Bonus /
   Free / Reactions (economy gems on theirs) over a fixed 3 x 10 grid of square slots with our 40 px pixel
   icons at 1:1 (`client/src/icons.ts`: a spell uses `icon_<snake name>` when drawn, throwables `icon_throw/flask/rock/torch/oil`, else the OURS name list, falling back to borrowed item icons);
   the bar sets `--s: 2px`, so its frames, slots, tabs and buttons draw at 2x (56 px slots) and read clearly.

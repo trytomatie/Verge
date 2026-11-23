@@ -35,6 +35,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const [emoteOpen, setEmoteOpen] = useState(false); // the emote wheel (E)
   const [talkTo, setTalkTo] = useState<{ id: Id; name: string } | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null); // the token right-click menu
+  const [promptSlot, setPromptSlot] = useState<HTMLDivElement | null>(null); // shop / loot buttons under the plaque
   const ds = useDrawTool(); // drawing on the map: the Draw button opens the palette
   const [drawOpen, setDrawOpen] = useState(false);
   const drawRef = useRef(false);
@@ -95,9 +96,11 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
           items={playerTokenItems(state, menu.token, mine, { look: () => setSelected(menu.token), sheet: () => setSheetOpen(true), inventory: () => setInvOpen(true), after: afterUse })} />
       )}
 
-      <div className="col" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', alignItems: 'center', gap: 6 }}>
+      {/* .hud-top: the narration banner goes under it (map/stage.ts); the shop / loot prompt sits in it */}
+      <div className="col hud-top" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', alignItems: 'center', gap: 6 }}>
         {state.combat && <div className="win" style={{ padding: '5px 10px' }}><TurnStrip state={state} size={34} onPick={setSelected} /></div>}
         <StatusBar state={state} c={charOfToken(state, currentTokenId(state)) || mine} onClick={() => setSheetOpen(o => !o)} />
+        <div ref={setPromptSlot} />
       </div>
 
       {sheetOpen && (
@@ -144,7 +147,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       {state.talk && <TalkPanel state={state} mine={mine} />}
       {talkTo && <TalkPopup state={state} to={talkTo} onClose={() => setTalkTo(null)} />}
       <RollInit state={state} charId={mine.id} />
-      <TradeLayer state={state} me={mine} />
+      <TradeLayer state={state} me={mine} slot={promptSlot} />
       <ActionBar key={mine.id} state={state} mine={mine} aim={aim?.entry.id} onPick={startAim} onCancel={() => setAim(null)} onSheet={() => setSheetOpen(o => !o)} onInventory={() => setInvOpen(o => !o)} />
 
       <div className={`logtab ${chatOpen ? 'open' : ''}`} onBlur={e => !e.currentTarget.contains(e.relatedTarget as Node) && setChatOpen(false)}>
