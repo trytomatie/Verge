@@ -57,7 +57,7 @@ export function viewFor(s: GameState, who: Who): GameState {
   const characters = Object.fromEntries(
     Object.values(s.characters)
       .filter(c => c.kind === 'pc' || visibleChars.has(c.id))
-      .map(c => [c.id, c.kind === 'pc' ? c : { ...c, sheet: publicSheet(c.sheet), resources: undefined }]),
+      .map(c => [c.id, c.kind === 'pc' ? c : { ...c, sheet: publicSheet(c.sheet), resources: undefined, effects: undefined }]), // an NPC's spells (DCs, targets) stay secret
   );
   return {
     ...s,

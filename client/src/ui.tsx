@@ -6,7 +6,7 @@ import type { Action } from '../../shared/protocol.ts';
 import { ABILITIES, type Ability, type Character, type GameState, type Id, type LogEntry } from '../../shared/types.ts';
 import { createPortal } from 'react-dom';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
-import { SKILLS, spellOf } from '../../shared/spells.ts';
+import { SKILLS, spellKey, spellOf } from '../../shared/spells.ts';
 import { bonusParts, featKey } from './sheetTips.ts';
 import items from '../../assets/icons/index.json';
 import uiElements from '../../assets/ui/elements.json';
@@ -439,14 +439,14 @@ function spellLines(name: string): string[] {
   if (!d) return [];
   const dmgType = d.type && hasKey(`dmg.${d.type}`) ? ` ${t(`dmg.${d.type}`)}` : '';
   return [
-    `${d.lvl ? t('tip.cat.spell', { level: d.lvl }) : t('tip.cat.cantrip')} · ${t(d.bonus ? 'tip.cost.bonus' : 'tip.cost.action')}`,
+    `${d.lvl ? t('tip.cat.spell', { level: d.lvl }) : t('tip.cat.cantrip')} · ${t(d.bonus ? 'tip.cost.bonus' : d.reaction ? 'tip.cost.reaction' : 'tip.cost.action')}${d.conc ? ` · ${t('tip.conc')}` : ''}${d.ritual ? ` · ${t('tip.ritual')}` : ''}`,
     [d.shape && d.size ? `${d.size} ft ${t(`shape.${d.shape}`)}` : '', d.range ? t('sh.atk.range', { range: t('tip.rangeFt', { ft: d.range }) }) : ''].filter(Boolean).join(' · '),
     d.kind === 'atk' ? t('sh.sp.atk') : '',
     d.save ? t('sh.save.t', { name: abbr(d.save) }) + (d.half ? ` (${t('sh.sp.half')})` : '') : '',
     d.kind === 'heal' && d.dmg ? t('hb.heal.text', { dice: d.dmg }) : d.dmg && !d.cond ? t('sh.sp.dmg', { dmg: `${d.count ? `${d.count} x ` : ''}${d.dmg}${dmgType}` }) : '',
     d.dice ? t('sh.sp.dmg', { dmg: `+${d.dice}` }) : '',
-    d.cond ? t('sh.sp.cond', { cond: condName(d.cond) }) : '',
-    d.text || '', // shortcut: the effect texts in shared/spells.ts are English only; translate when spells get i18n keys
+    d.cond ? t('sh.sp.cond', { cond: d.cond.split(',').map(condName).join(', ') }) : '',
+    t(`sp.${spellKey(name)}.text`),
   ];
 }
 

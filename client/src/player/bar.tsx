@@ -21,21 +21,24 @@ const throwName = (o: Throwable) => (o.nameMsg ? tm(o.nameMsg) : o.name);
 /** Targeting for a character's bar: `start` aims (or sends right away when the entry needs no target),
  *  `onAim` sends the `use` with what was picked on the map; `after` sees the server's answer. */
 export function useAim(state: GameState, charId: Id | undefined, after?: (e: HotbarEntry, res: Awaited<ReturnType<typeof send>>) => void) {
-  const [aim, setAim] = useState<(Aim & { entry: HotbarEntry; item?: string }) | null>(null);
-  /** `o`: the picked thing to throw (Throw): its range, hit and damage go into the aim, its id into `item`. */
-  const start = (e: HotbarEntry, o?: Throwable) => {
+  const [aim, setAim] = useState<(Aim & { entry: HotbarEntry; item?: string; cast?: Cast }) | null>(null);
+  /** `o`: the picked thing to throw (Throw): its range, hit and damage go into the aim, its id into `item`;
+   *  `cast`: the spell slot picked in the "which level?" menu (or a ritual). */
+  const start = (e: HotbarEntry, o?: Throwable, cast?: Cast) => {
     const tok = charId && tokenOfChar(state, charId);
     if (!charId || !tok) return;
     if (o) e = { ...e, rangeFt: o.longFt, hit: o.hit, damage: o.dmg };
-    if (e.target === 'token') setAim({ kind: 'token', from: tok.id, count: e.count || 1, rangeFt: e.rangeFt, label: o ? throwName(o) : nameOf(e), entry: e, ...(o ? { item: o.id } : {}) });
-    else if (e.target === 'area' && e.area) setAim({ kind: 'area', from: tok.id, shape: e.area.shape, sizeFt: e.area.sizeFt, rangeFt: e.rangeFt || 0, label: nameOf(e), entry: e });
-    else send({ type: 'use', char: charId, action: e.id });
+    const c = cast ? { cast } : {};
+    if (e.target === 'token') setAim({ kind: 'token', from: tok.id, count: e.count || 1, rangeFt: e.rangeFt, label: o ? throwName(o) : nameOf(e), entry: e, ...(o ? { item: o.id } : {}), ...c });
+    else if (e.target === 'area' && e.area) setAim({ kind: 'area', from: tok.id, shape: e.area.shape, sizeFt: e.area.sizeFt, rangeFt: e.rangeFt || 0, label: nameOf(e), entry: e, ...c });
+    else if (e.target === 'area') setAim({ kind: 'area', from: tok.id, shape: 'circle', sizeFt: 0, rangeFt: e.rangeFt || 0, label: nameOf(e), entry: e, ...c }); // Misty Step: a square
+    else send({ type: 'use', char: charId, action: e.id, ...cast });
   };
   const onAim = (r: AimResult) => {
-    const e = aim?.entry, item = aim?.item;
+    const e = aim?.entry, item = aim?.item, cast = aim?.cast;
     setAim(null);
     if (!r || !e || !charId) return;
-    void send({ type: 'use', char: charId, action: e.id, ...r, ...(item ? { item } : {}) }).then(res => after?.(e, res));
+    void send({ type: 'use', char: charId, action: e.id, ...r, ...(item ? { item } : {}), ...cast }).then(res => after?.(e, res));
   };
   const hint = aim ? (id: Id) => hitHint(state, aim.entry, id) : undefined;
   return { aim, setAim, start, onAim, hint };
@@ -52,6 +55,12 @@ function hitHint(state: GameState, e: HotbarEntry, tokenId: Id) {
   return e.save ? t('pl.saveHint', { name: c.sheet.name, _ab: `ab.${e.save.ability}`, dc: e.save.dc }) : c.sheet.name;
 }
 
+/** A spell's slot choice: the level to spend, or a ritual (no slot). */
+export type Cast = { slot?: number; ritual?: boolean };
+
+/** Does picking this spell ask "which level?" first (upcasting, or a ritual out of a fight)? */
+export const asksSlot = (e: HotbarEntry, inFight: boolean) => e.kind === 'spell' && (!!e.upcast?.length || (!!e.ritual && !inFight));
+
 /** What a dragged bar icon carries: the entry, and its Custom slot when it comes from the Custom page. */
 type Drag = { id: string; from?: number };
 const dragOf = (ev: DragEvent): Drag | undefined => {
@@ -64,7 +73,7 @@ const dragOf = (ev: DragEvent): Drag | undefined => {
 };
 
 /** `onInventory` shows the Inventory button (the player's drawer); `onClose` a Close button (the DM's bar). */
-export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInventory, onClose, compact }: { state: GameState; mine: Character; compact?: boolean; aim?: string; onPick: (e: HotbarEntry, o?: Throwable) => void; onCancel: () => void; onSheet: () => void; onInventory?: () => void; onClose?: () => void }) {
+export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInventory, onClose, compact }: { state: GameState; mine: Character; compact?: boolean; aim?: string; onPick: (e: HotbarEntry, o?: Throwable, cast?: Cast) => void; onCancel: () => void; onSheet: () => void; onInventory?: () => void; onClose?: () => void }) {
   const hb = useMemo(() => hotbarOf(state, mine.id), [state, mine.id]);
   const eco = hb.economy;
   const s = mine.sheet;
@@ -72,7 +81,8 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
   const [askCreative, setAskCreative] = useState(false);
   const [tip, setTip] = useState<HotbarEntry | null>(null);
   const [throwing, setThrowing] = useState<HotbarEntry | null>(null); // Throw's "what?" menu
-  const pick = (e: HotbarEntry) => (e.options ? setThrowing(x => (x ? null : e)) : onPick(e));
+  const [slotting, setSlotting] = useState<HotbarEntry | null>(null); // a spell's "which level?" menu
+  const pick = (e: HotbarEntry) => (e.options ? setThrowing(x => (x ? null : e)) : asksSlot(e, !!state.combat) ? setSlotting(x => (x ? null : e)) : onPick(e));
   const [tab, setTabState] = useState<Tab>(() => loadTab(mine.id));
   const setTab = (x: Tab) => (setTabState(x), saveTab(mine.id, x));
   const [saved, setSaved] = useState<Bar | undefined>(() => loadBar(mine.id));
@@ -129,6 +139,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
       <button className="bartab barhandle" onClick={() => setHidden(!hidden)} aria-expanded={!hidden} aria-label={t(hidden ? 'pl.barShow' : 'pl.barHide')} title={t(hidden ? 'pl.barShow' : 'pl.barHide')}>{hidden ? '▲' : '▼'}</button>
       {tip && !hidden && <Tooltip e={tip} />}
       <button className="col barpor" onClick={onSheet} title={t('pl.sheetTip')} aria-label={`${s.name} · ${t('pl.sheetTip')}`}>
+        <span className="barname" title={s.name}>{s.name.split(' ')[0]}</span>
         <Portrait c={mine} size={compact ? 40 : 72} /* + the 2x frame inset (4 px a side) = 80 = the 20 px frame at 4x */ />
         <HpBar c={mine} width={compact ? 44 : 72} />
         <span className="hpn">{s.hp.cur}/{s.hp.max}</span>
@@ -227,6 +238,24 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
           <button className="btn" onClick={() => setThrowing(null)}>{t('pl.cancel')}</button>
         </div>
       )}
+      {slotting && (
+        <div className="win col throwmenu" role="menu" aria-label={t('pl.slotPick')}>
+          <span className="ttl">{nameOf(slotting)}: {t('pl.slotPick')}</span>
+          {(slotting.upcast || (slotting.disabled ? [] : [slotting.slot || 0])).map(l => (
+            <button key={l} role="menuitem" className="row throwopt" onClick={() => (setSlotting(null), onPick(slotting, undefined, { slot: l }))}>
+              <span className="grow">{t('pl.slotOpt', { lvl: l })}</span>
+              <span className="dim">{t('pl.slotLeft', { left: hb.slots.find(x => x.level === l)?.left ?? 0 })}</span>
+            </button>
+          ))}
+          {slotting.ritual && !state.combat && (
+            <button role="menuitem" className="row throwopt" onClick={() => (setSlotting(null), onPick(slotting, undefined, { ritual: true }))}>
+              <span className="grow">{t('pl.ritual')}</span>
+            </button>
+          )}
+          <button className="btn" onClick={() => setSlotting(null)}>{t('pl.cancel')}</button>
+        </div>
+      )}
+      {mine.ask && <ReactionAsk c={mine} />}
       <HotkeyBar row={slots.slice(0, cols)} onPick={pick} />
     </div>
   );
@@ -249,7 +278,7 @@ function Tooltip({ e }: { e: HotbarEntry }) {
   if (e.area) stats.push(['icon_stat_area', t('tip.area', { size: e.area.sizeFt, _shape: `shape.${e.area.shape}` })]);
   if (e.count && e.count > 1) stats.push(['', t('tip.targets', { count: e.count })]);
   if (e.uses) stats.push(['', t('tip.uses', { left: e.uses.left, max: e.uses.max })]);
-  const text = e.textMsg ? tm(e.textMsg) : e.text; // shortcut: spell descriptions (shared/spells.ts) stay English for now
+  const text = e.textMsg ? tm(e.textMsg) : e.text;
   const why = e.disabledMsg ? tm(e.disabledMsg) : e.disabled;
   const ic = iconFor(e);
   return (
@@ -266,8 +295,27 @@ function Tooltip({ e }: { e: HotbarEntry }) {
       <span className="col tip-foot">
         <span className="row" style={{ gap: 6 }}>{e.cost !== 'free' && <img className="sym" src={`/assets/ui/1x/pip_${e.cost}.png`} alt="" />}{t(`tip.cost.${e.cost}`)}</span>
         {!!e.slot && <span className="row" style={{ gap: 6 }}><Sym id="icon_stat_slot" />{t('tip.slotCost', { level: e.slot })}</span>}
+        {(e.conc || e.ritual) && <span className="dim">{[e.conc && t('tip.conc'), e.ritual && t('tip.ritual')].filter(Boolean).join(' · ')}</span>}
         {why && <span style={{ color: '#ff9a8a' }}>{why}</span>}
       </span>
+    </div>
+  );
+}
+
+/** "Use Shield?": the engine offers a reaction (Character.ask); the answer goes back as `react`. */
+function ReactionAsk({ c }: { c: Character }) {
+  const a = c.ask!;
+  const answer = (use: boolean) => void send({ type: 'react', char: c.id, use });
+  const title = t(a.feature ? `hb.${a.feature}` : `sp.${a.spell}`); // a class feature or a spell
+  const ask = a.feature ? 'pl.react.feature' : a.spell === 'shield' ? 'pl.react.shield' : 'pl.react.rebuke';
+  return (
+    <div className="win col throwmenu" role="alertdialog" aria-label={title}>
+      <span className="ttl">{title}</span>
+      <span>{t(ask, { name: a.byName, total: a.total ?? 0, ac: a.ac ?? 0, feat: title })}</span>
+      <div className="row" style={{ gap: 6 }}>
+        <button className="btn gold grow" autoFocus onClick={() => answer(true)}>{t('pl.reactUse')}</button>
+        <button className="btn" onClick={() => answer(false)}>{t('pl.reactSkip')}</button>
+      </div>
     </div>
   );
 }

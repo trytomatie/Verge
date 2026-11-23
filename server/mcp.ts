@@ -488,8 +488,8 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
     },
     {
       name: 'use_action',
-      description: 'Play a PC you control (unclaimed) or an NPC through its hotbar, like a player: slots, uses and economy count, the engine rolls and applies the result. action = hotbar entry id or name; targets = tokens; at = [x,y] for areas; item = what to throw for Throw (an option id or name from hotbar: "spear", "oil", "nearby"). Move first with move_token. Returns what happened.',
-      shape: { char: charArg, action: z.string(), targets: z.array(tokArg).optional(), at: z.tuple([z.number().int(), z.number().int()]).optional(), item: z.string().optional() },
+      description: 'Play a PC you control (unclaimed) or an NPC through its hotbar, like a player: slots, uses and economy count, the engine rolls and applies the result. action = hotbar entry id or name; targets = tokens; at = [x,y] for areas; item = what to throw for Throw (an option id or name from hotbar: "spear", "oil", "nearby"); slot = spell slot level to upcast with (default the lowest); ritual = cast a ritual spell without a slot (out of a fight). Rays/darts: list a target once per ray. Move first with move_token. Returns what happened.',
+      shape: { char: charArg, action: z.string(), targets: z.array(tokArg).optional(), at: z.tuple([z.number().int(), z.number().int()]).optional(), item: z.string().optional(), slot: z.number().int().min(1).max(9).optional(), ritual: z.boolean().optional() },
       fn: async a => {
         const c = findChar(a.char);
         if (err(c)) return c;
@@ -509,7 +509,7 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
         }
         const targets = tokenIds(a.targets);
         if (err(targets)) return targets;
-        return run('use', { char: c.id, action, targets, at: a.at, item });
+        return run('use', { char: c.id, action, targets, at: a.at, item, slot: a.slot, ritual: a.ritual });
       },
     },
     {

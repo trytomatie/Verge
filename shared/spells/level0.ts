@@ -1,0 +1,36 @@
+// Cantrips (PHB, plus Toll the Dead, Word of Radiance and Thunderclap from Xanathar's). Row format: def.ts.
+import { spell as S, type SpellDef } from './def.ts';
+
+export const LEVEL0: Record<string, SpellDef> = {
+  'acid splash': S(0, 'save', 'con', 'A', 60, 'VS', 'inst', 'SW', { save: 'dex', dmg: '1d6', type: 'acid', count: 2 }),
+  'blade ward': S(0, 'buff', 'abj', 'A', 'self', 'VS', '1r', 'BKSW', { cond: 'blade ward' }),
+  'chill touch': S(0, 'atk', 'nec', 'A', 120, 'VS', '1r', 'KSW', { dmg: '1d8', type: 'necrotic' }),
+  'dancing lights': S(0, 'util', 'evo', 'A', 120, 'VSM', 'C1m', 'BSW'),
+  'druidcraft': S(0, 'util', 'tra', 'A', 30, 'VS', 'inst', 'D'),
+  'eldritch blast': S(0, 'atk', 'evo', 'A', 120, 'VS', 'inst', 'K', { dmg: '1d10', type: 'force', beams: true }),
+  'fire bolt': S(0, 'atk', 'evo', 'A', 120, 'VS', 'inst', 'SW', { dmg: '1d10', type: 'fire' }),
+  'friends': S(0, 'util', 'enc', 'A', 'self', 'SM', 'C1m', 'BKSW'),
+  'guidance': S(0, 'buff', 'div', 'A', 'touch', 'VS', 'C1m', 'CD', { cond: 'guidance' }),
+  'light': S(0, 'util', 'evo', 'A', 'touch', 'VM', '1h', 'BCSW'),
+  'mage hand': S(0, 'util', 'con', 'A', 30, 'VS', '1m', 'BKSW'),
+  'mending': S(0, 'util', 'tra', '1m', 'touch', 'VSM', 'inst', 'BCDSW'),
+  'message': S(0, 'util', 'tra', 'A', 120, 'VSM', '1r', 'BSW'),
+  'minor illusion': S(0, 'util', 'ill', 'A', 30, 'SM', '1m', 'BKSW'),
+  'poison spray': S(0, 'save', 'con', 'A', 10, 'VS', 'inst', 'DKSW', { save: 'con', dmg: '1d12', type: 'poison' }),
+  'prestidigitation': S(0, 'util', 'tra', 'A', 10, 'VS', '1h', 'BKSW'),
+  'produce flame': S(0, 'atk', 'con', 'A', 30, 'VS', '10m', 'D', { dmg: '1d8', type: 'fire' }),
+  'ray of frost': S(0, 'atk', 'evo', 'A', 60, 'VS', 'inst', 'SW', { dmg: '1d8', type: 'cold' }),
+  'resistance': S(0, 'buff', 'abj', 'A', 'touch', 'VSM', 'C1m', 'CD', { cond: 'resistance' }),
+  'sacred flame': S(0, 'save', 'evo', 'A', 60, 'VS', 'inst', 'C', { save: 'dex', dmg: '1d8', type: 'radiant' }),
+  'shillelagh': S(0, 'util', 'tra', 'B', 'touch', 'VSM', '1m', 'D'),
+  'shocking grasp': S(0, 'atk', 'evo', 'A', 'touch', 'VS', 'inst', 'SW', { dmg: '1d8', type: 'lightning' }),
+  'spare the dying': S(0, 'buff', 'nec', 'A', 'touch', 'VS', 'inst', 'C', { cond: 'stable' }),
+  'thaumaturgy': S(0, 'util', 'tra', 'A', 30, 'V', '1m', 'C'),
+  'thorn whip': S(0, 'atk', 'tra', 'A', 30, 'VSM', 'inst', 'D', { dmg: '1d6', type: 'piercing' }),
+  'true strike': S(0, 'util', 'div', 'A', 30, 'S', 'C1r', 'BKSW'),
+  'vicious mockery': S(0, 'save', 'enc', 'A', 60, 'V', 'inst', 'B', { save: 'wis', dmg: '1d4', type: 'psychic' }),
+  // Xanathar's
+  'toll the dead': S(0, 'save', 'nec', 'A', 60, 'VS', 'inst', 'CKW', { save: 'wis', dmg: '1d8', type: 'necrotic', hurt: '1d12' }),
+  'word of radiance': S(0, 'area', 'evo', 'A', 'self', 'VM', 'inst', 'C', { shape: 'circle', size: 5, origin: 'self', save: 'con', dmg: '1d6', type: 'radiant', foes: true }),
+  'thunderclap': S(0, 'area', 'evo', 'A', 'self', 'S', 'inst', 'BDKSW', { shape: 'circle', size: 5, origin: 'self', save: 'con', dmg: '1d6', type: 'thunder' }),
+};

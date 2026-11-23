@@ -43,6 +43,13 @@ Open the link, type your name and the table password, pick your character.
   on your sheet (no picking it up yet). Holy water only hurts fiends and undead.
 - **Gambit** (gold button): anything not on the bar ("throw flour in the kobold's eyes"). The DM rules
   on it; you have 2 per fight unless the DM changes that.
+- **Spells:** every PHB spell of levels 0-3 works or is narrated. A spell that does more with a higher slot
+  asks "Cast at which level?" first; ritual spells can be cast without a slot outside a fight. Scorching
+  Ray, Magic Missile and Eldritch Blast take one pick per ray/dart/beam (click a creature again to stack).
+  One concentration spell at a time (a new one ends the old one, damage asks for a CON save). Spiritual
+  Weapon, Flaming Sphere & co. attack again on later turns without a slot; Hex and Hunter's Mark move for
+  free once their target drops. When you're hit and could cast **Shield** (or are hurt and could answer
+  with **Hellish Rebuke**), a box asks you; unanswered by the end of the turn means no.
 - **End turn** when you're done. At 0 HP the bar turns into death saves.
 - **Sheet:** click your portrait or press C. Hover anything for what it means (skills show the bonus
   maths); every number can be rolled with a click. **Inventory:** the button on the bar or I. **Menu**

@@ -6,8 +6,11 @@
 //   setInitiative{ order: {token, init}[] }    DM edits the order
 //   nextTurn     {}                             end the current turn (players: only their own); skips the dead
 //   endCombat    {}
-//   use          { char, action, targets?, at?, dir?, item? }  run a hotbar entry (HotbarEntry.id); targets = token ids;
-//                                               item = a Throwable id (or name) for 'act:throw'
+//   use          { char, action, targets?, at?, dir?, item?, slot?, ritual? }  run a hotbar entry (HotbarEntry.id);
+//                                               targets = token ids (rays/darts: one per pick, repeats allowed);
+//                                               item = a Throwable id (or name) for 'act:throw'; slot = the spell
+//                                               slot level (upcasting, default the lowest); ritual = no slot (out of a fight)
+//   react        { char, use }                  answer a reaction offer (Character.ask: Shield, Hellish Rebuke)
 //   creative     { char, text }                 a creative action: spends a charge, queues a ruling for the DM
 //   rule         { queue, allow, check?: {skill|ability, dc}, damage?, text? }  DM/AI rules on a queued creative action
 //   deathSave    { char }
@@ -37,7 +40,10 @@ export interface HotbarEntry {
   hit?: number; // attack bonus, for the hit chance shown while aiming
   save?: { ability: Ability; dc: number };
   damage?: string; // "1d6+3 piercing"
-  slot?: number; // spell level it uses (0 = cantrip)
+  slot?: number; // spell level it uses (0 = cantrip, or a spell that repeats for free)
+  upcast?: number[]; // slot levels it can be cast with now (only when a higher slot does more)
+  ritual?: boolean; // can be cast as a ritual: no slot, out of a fight
+  conc?: boolean; // concentration
   uses?: { left: number; max: number }; // feature uses (Rage 2/2)
   disabled?: string; // why it can't be used right now (no slot left, action spent, not your turn)
   text?: string; // one-line description for the tooltip
