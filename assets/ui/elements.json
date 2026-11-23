@@ -1565,6 +1565,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_conjure_fey": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_contingency": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_create_undead": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_disintegrate": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_drawmij_s_instant_summons": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_eyebite": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_find_the_path": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_flesh_to_stone": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_forbiddance": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_globe_of_invulnerability": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_guards_and_wards": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_harm": {
+   "w": 40,
+   "h": 38
+  },
   "icon_blade_ward": {
    "w": 40,
    "h": 39
