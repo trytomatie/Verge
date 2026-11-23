@@ -352,7 +352,7 @@ export const combatHandlers: Record<string, Handler> = {
     ctx.log('sys', msg('log.tactics', { text: ctx.state.combat.tactics }), { secret: true });
   },
 
-  use(ctx, a: { char: Id; action: string; targets?: Id[]; at?: [number, number]; dir?: string; item?: string; slot?: number; ritual?: boolean }) {
+  use(ctx, a: { char: Id; action: string; targets?: Id[]; at?: [number, number]; dir?: string; item?: string; slot?: number; ritual?: boolean; meta?: string[] }) {
     const s = ctx.state;
     const c = s.characters[a.char];
     if (!c) return refuse('err.noChar');
@@ -364,6 +364,7 @@ export const combatHandlers: Record<string, Handler> = {
     const entry = buildEntries(c, s).find(e => e.id === a.action);
     if (!entry) return refuse('err.noEntry', { name: name(c), action: String(a.action) });
     if (entry.disabled && !(a.ritual && entry.ritual)) return entry.disabledMsg || entry.disabled;
+    hooks.entry(ctx, c, entry, a); // class hooks may change it for this use (Metamagic: Quickened cost, Distant range)
     const player = ctx.actor.role === 'player';
     if (player) {
       const why = turnBlock(s, c, entry.cost);
@@ -387,7 +388,7 @@ export const combatHandlers: Record<string, Handler> = {
     if (kind === 'w') {
       if (!tl[0]) return refuse('err.pickTarget');
       r = weaponAttack(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]);
-    } else if (kind === 'spell') r = castSpell(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, ritual: a.ritual }); else if (thrown) r = throwIt(ctx, c, me, thrown, tl);
+    } else if (kind === 'spell') r = castSpell(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, ritual: a.ritual, meta: a.meta }); else if (thrown) r = throwIt(ctx, c, me, thrown, tl);
     else if (kind === 'act') r = common(ctx, c, me, id, tl);
     else r = feature(ctx, c, me, id, tl, { at: a.at, dir: a.dir, item: a.item });
     if (isRefusal(r)) return r;

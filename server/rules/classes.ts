@@ -7,6 +7,8 @@
 // yours first, with hasFeature(c, '<feature id>') (it also covers a feature named on an NPC sheet) or a
 // condition you set (has(c, 'raging')).
 import type { Ability, Character, Id, Token } from '../../shared/types.ts';
+import type { HotbarEntry } from '../../shared/rules-api.ts';
+import type { SpellDef } from '../../shared/spells.ts';
 import { FEATURES, type Feature } from '../../shared/classes/index.ts';
 import { CLASS_IDS, type ClassId, type Recovery } from '../../shared/classes/types.ts';
 import { used } from '../../shared/hotbar.ts';
@@ -102,6 +104,19 @@ export interface CastInfo {
   killed: Id[]; // creatures that died from it
 }
 
+/** A spell about to be cast, before its slot is spent (castSpell): refuse with a string, or put a changed
+ *  copy of the spell in `sp` for this cast only (Metamagic: range, duration, targets). */
+export interface CastingInfo {
+  ctx: Ctx;
+  c: Character;
+  me: Token;
+  key: string;
+  sp: SpellDef;
+  targets: Token[];
+  slot?: number; // the asked slot level (unset: the lowest free one)
+  meta: unknown; // cast options sent with `use` (Metamagic ids), unchecked
+}
+
 /** Saving throws against the caster's own spell are about to be rolled: `spare` a creature to have it
  *  succeed without rolling, `unharmed` = no damage even where a success takes half (Sculpt Spells). */
 export interface SpareInfo {
@@ -130,6 +145,8 @@ export interface ClassModule {
   rest?(ctx: Ctx, c: Character, kind: Recovery): void; // after the engine's own rest handling
   cast?(x: CastInfo): void;
   spare?(x: SpareInfo): void;
+  casting?(x: CastingInfo): string | void;
+  entry?(ctx: Ctx, c: Character, e: HotbarEntry, a: { meta?: unknown }): void; // a bar entry about to be used: change it for this use (Quickened: cost, Distant: range)
 }
 
 export const MODULES: Record<ClassId, ClassModule> = { barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock, wizard };
@@ -152,6 +169,8 @@ export const hooks = {
   turnEnd: (ctx: Ctx, c: Character) => all().forEach(m => m.turnEnd?.(ctx, c)),
   rest: (ctx: Ctx, c: Character, kind: Recovery) => all().forEach(m => m.rest?.(ctx, c, kind)),
   cast: (x: CastInfo) => all().forEach(m => m.cast?.(x)),
+  casting: (x: CastingInfo) => all().map(m => m.casting?.(x)).find(r => typeof r === 'string'),
+  entry: (ctx: Ctx, c: Character, e: HotbarEntry, a: { meta?: unknown }) => all().forEach(m => m.entry?.(ctx, c, e, a)),
   /** Creature id -> unharmed, for the creatures spared from this spell's saves. */
   spare: (x: Omit<SpareInfo, 'spare'>) => {
     const out = new Map<Id, boolean>();

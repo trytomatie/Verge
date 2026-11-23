@@ -43,10 +43,12 @@ export function alwaysPrepared(sh: Sheet): string[] {
   return by.filter(([l]) => (sh.level || 1) >= Number(l)).flatMap(([, list]) => list);
 }
 
-/** Max HP at a level: the full hit die at level 1, then the fixed average (die / 2 + 1), CON each level, at least 1 a level. */
-export function maxHpAt(cls: ClassId, level: number, conMod: number) {
+/** Max HP at a level: the full hit die at level 1, then the fixed average (die / 2 + 1), CON each level, at least 1 a level,
+ *  plus the subclass's hpPerLevel (Draconic Resilience). */
+export function maxHpAt(cls: ClassId, level: number, conMod: number, sub?: string) {
   const d = CLASSES[cls].hitDie;
-  return Math.max(1, d + conMod) + Math.max(0, level - 1) * Math.max(1, d / 2 + 1 + conMod);
+  const extra = (CLASSES[cls].subclasses.find(s => s.id === sub)?.hpPerLevel || 0) * Math.max(1, level);
+  return Math.max(1, d + conMod) + Math.max(0, level - 1) * Math.max(1, d / 2 + 1 + conMod) + extra;
 }
 
 /** Fills classId, subclass, choices and profs of a sheet that only has the cls text (ported PCs, old saves).

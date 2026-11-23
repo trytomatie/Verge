@@ -70,6 +70,8 @@ A class module exports any of these as `function` declarations (not `const`: imp
 | `damaged(x)` | damage about to be taken | return the new amount: Rage resistance, Relentless-style "drop to 1" |
 | `turnStart` / `turnEnd(ctx, c)` | each creature's turn | effects that end or tick |
 | `rest(ctx, c, kind)` | after a short / long rest | resources the engine doesn't restore (Pact slots) |
+| `casting(x)` | a spell is about to be cast (before the slot) | refuse, or set `x.sp` to a changed copy for this cast (Metamagic; `x.meta` = the `use` action's `meta`) |
+| `entry(ctx, c, e, a)` | a bar entry is about to be used | change its cost / range for this use (Quickened, Distant) |
 | `cast(x)` | a spell was cast (`x.slot`, `x.killed`) | Arcane Ward, Grim Harvest |
 | `spare(x)` | saves against the caster's own spell | `x.spare(id, unharmed)`: Sculpt Spells |
 
@@ -207,8 +209,18 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   level-up screen), [tested] Mage Hand Legerdemain (bonus action, needs the cantrip, Sleight of Hand roll)
 
 ### Sorcerer
-- [-] Font of Magic (sorcery points, slot conversion) - [-] Metamagic (option list still to add)
-- Draconic: [-] Dragon Ancestor (pick), [-] Draconic Resilience. Wild Magic: [-] Wild Magic Surge, [-] Tides of Chaos
+- [tested] Spellcasting (CHA, spells known) - [tested] Font of Magic (sorcery points = level; bar: make a slot,
+  bonus action, `picks` = slot levels) - [tested] Flexible Casting (slot -> points, free, capped at the max)
+- [tested] Metamagic (pick 2): Careful, Distant, Empowered, Extended, Heightened, Quickened, Subtle, Twinned
+- Draconic: [tested] Dragon Ancestor (pick; Draconic language and dragon CHA checks are text only),
+  [tested] Draconic Resilience (`SubclassDef.hpPerLevel` in `maxHpAt`, AC 13 + DEX unless the inventory names armour).
+  Wild Magic: [tested] Wild Magic Surge (d20 after 1st+ spells, d100 table `surge.1-50`; ~20 entries automated,
+  the rest narrated), [tested] Tides of Chaos (next 1st+ spell always surges and brings it back)
+- **UI for Metamagic** (client, not done): next to the upcast popover, show `metaOptions(c, spell, slot)` from
+  `shared/classes/sorcerer.ts` (`{ id, cost, ok }`, label `meta.<id>`, tooltip `meta.<id>.text`); allow one
+  option, plus `empowered` on top. Send `meta: ['quickened']` with `use`. Twinned needs two token targets
+  (aim two picks); Quickened makes the cast a bonus action; Distant doubles the range. Server: hooks `entry`
+  (cost / range of the bar entry) and `casting` (checks, pays, a changed SpellDef for the cast) in classes.ts.
 
 ### Warlock
 - [tested] Pact Magic (1 / 2 slots, 2nd level at 3, back on a short rest) - [tested] Eldritch Invocations (pick 2 of 15;

@@ -8,7 +8,7 @@
 import type { Character, Id, ReactionAsk, SpellEffect, Token } from '../../shared/types.ts';
 import { SPELLS, rangeOf, spellCount, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
 import { used } from '../../shared/hotbar.ts';
-import { answerFeature, hooks as classHooks } from './classes.ts';
+import { answerFeature, hooks as classHooks, type CastingInfo } from './classes.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import {
@@ -281,6 +281,7 @@ export interface CastOpts {
   dir?: string;
   slot?: number; // the slot level to spend (upcasting); default: the lowest free one
   ritual?: boolean; // out of a fight, a ritual spell takes no slot
+  meta?: string[]; // cast options (Metamagic), checked by the class hooks (`casting`)
 }
 
 /** Is the mark of this spell free to move (its creature is down, dead or gone)? */
@@ -295,7 +296,12 @@ export function markMovable(s: Ctx['state'], c: Character, key: string) {
 /** Casts a spell from the bar (or as a reaction): checks the cast time, spends the slot, swaps the
  *  concentration, resolves it and records what lasts. */
 export function castSpell(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], a: CastOpts): Result {
-  const s = ctx.state, sp = SPELLS[key];
+  const s = ctx.state;
+  // class hooks (Metamagic) may refuse, or change the spell for this cast only (range, duration, targets)
+  const pre: CastingInfo = { ctx, c, me, key, sp: SPELLS[key], targets, slot: a.slot, meta: a.meta };
+  const no = classHooks.casting(pre);
+  if (no) return no;
+  const sp = pre.sp;
   const active = activeOf(c, key);
   const again = !!(sp.again && active);
   const moveMark = sp.kind === 'mark' && !sp.self && markMovable(s, c, key);

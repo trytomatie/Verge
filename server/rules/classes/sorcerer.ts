@@ -1,4 +1,353 @@
-// Sorcerer behaviour (data: shared/classes/sorcerer.ts). Export the hooks you need (server/rules/classes.ts:
-// use, attack, hit, roll, damaged, turnStart, turnEnd, rest) as function declarations;
-// reactions: offerReaction from any hook.
-export {};
+// Sorcerer behaviour (data: shared/classes/sorcerer.ts). Hooks: server/rules/classes.ts.
+// Font of Magic / Flexible Casting (bar features, `item` = slot level), Metamagic (the `meta` cast option:
+// `entry` changes the bar entry, `casting` checks, pays and bends the spell, `spare` / `roll` / the dice do
+// the rest), Tides of Chaos and the Wild Magic Surge table (automated where the engine can, else narrated).
+import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
+import { METAMAGIC, SLOT_COST, metaCost, metaFits, pointsLeft } from '../../../shared/classes/sorcerer.ts';
+import { msg } from '../../../shared/i18n/index.ts';
+import { hasFeature, slotFor, used } from '../../../shared/hotbar.ts';
+import type { HotbarEntry } from '../../../shared/rules-api.ts';
+import { SPELLS, mod, statsOf } from '../../../shared/spells.ts';
+import type { Character, Token } from '../../../shared/types.ts';
+import { charOfToken, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
+import { spendUse, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type RollInfo, type SpareInfo, type UseOpts } from '../classes.ts';
+import { addCond, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, name, rollEv, saveRoll, settle, type Hit } from '../core.ts';
+
+const metaList = (m: unknown) => (Array.isArray(m) ? [...new Set(m.map(String))] : []);
+const chaMod = (c: Character) => Math.max(1, mod(c.sheet.abilities.cha));
+const picks = (c: Character) => {
+  const p = c.sheet.choices?.metamagic;
+  return Array.isArray(p) ? p : p ? [p] : [];
+};
+const font = () => FEATURES.find(f => f.id === 'font-of-magic')!;
+const spendSlot = (c: Character, l: number, n = 1) => void ((c.resources ??= {})[`slot${l}`] = used(c, `slot${l}`) + n);
+
+/* --------------------------------------------------------------- features */
+
+export function use(ctx: Ctx, c: Character, _me: Token, f: Feature, _targets: Token[], opts: UseOpts): Result {
+  const who = name(c), max = statsOf(c).slotsMax;
+  switch (f.id) {
+    case 'font-of-magic': {
+      // sorcery points -> a spell slot (it may go over the table; a long rest clears it with the counts)
+      const slot = Number(opts.item ?? 1);
+      if (!(slot >= 1 && slot <= 5) || !Number.isInteger(slot)) return refuse('err.sorcSlotLevel');
+      if (!max[slot - 1]) return refuse('err.sorcNoSlotKind', { slot }); // shortcut: no slots above the table's highest level, fine for levels 1-3
+      const n = SLOT_COST[slot], left = pointsLeft(c);
+      if (n > left) return refuse('err.sorcPoints', { slot, n, left });
+      spendUse(c, f, n);
+      spendSlot(c, slot, -1);
+      ctx.log('act', msg('log.toSlot', { n, slot }), { who });
+      return { data: { slot, points: pointsLeft(c) } };
+    }
+    case 'flexible-casting': {
+      // a spell slot -> sorcery points (never above the maximum)
+      const slot = opts.item !== undefined ? Number(opts.item) : max.findIndex((m, i) => m - used(c, `slot${i + 1}`) > 0) + 1;
+      if (!(slot >= 1 && slot <= 9) || !Number.isInteger(slot)) return refuse('err.sorcSlotLevel');
+      if ((max[slot - 1] || 0) - used(c, `slot${slot}`) <= 0) return refuse('err.sorcNoSlot', { slot });
+      const n = Math.min(slot, used(c, 'font-of-magic'));
+      if (!n) return refuse('err.sorcFull');
+      spendSlot(c, slot);
+      (c.resources ??= {})['font-of-magic'] = used(c, 'font-of-magic') - n;
+      ctx.log('act', msg('log.toPoints', { slot, n }), { who });
+      return { data: { slot, points: pointsLeft(c) } };
+    }
+    case 'tides-of-chaos':
+      addCond(c, 'tides');
+      spendUse(c, f);
+      ctx.log('act', msg('log.tides'), { who });
+      return { data: { done: f.id } };
+  }
+  return refuse('err.featPassive', { name: f.name });
+}
+
+/* --------------------------------------------------------------- metamagic */
+
+/** A cast in progress (keyed by the action's ctx: a refused cast leaves nothing behind). */
+interface Cast {
+  c: Character;
+  key: string;
+  save?: string;
+  careful: number; // friendly creatures still to spare (Careful Spell)
+  heighten?: string; // creature id with disadvantage on its first save; '' = the first foe that saves
+  allDis: boolean; // Wild Magic 21-22: every save has disadvantage
+  empower: number; // damage dice still to reroll
+  max: boolean; // Wild Magic 33-34: damage dice roll their maximum
+  restore?: () => void;
+}
+const CASTS = new WeakMap<Ctx, Cast>();
+
+/** Quickened Spell (and Wild Magic 27-28) make it a bonus action; Distant Spell doubles the reach to walk to. */
+export function entry(ctx: Ctx, c: Character, e: HotbarEntry, a: { meta?: unknown }) {
+  // Wild Magic 81-82: the extra action (the cast that surged spends its own action after the surge)
+  const eco = ctx.state.combat?.economy[c.id];
+  if (has(c, 'surge-action') && e.cost === 'action' && eco && !eco.action) {
+    eco.action = true;
+    dropConds(c, y => y === 'surge-action');
+  }
+  if (e.kind !== 'spell') return;
+  const meta = metaList(a.meta);
+  if (e.cost === 'action' && (meta.includes('quickened') || has(c, 'surge-quick'))) e.cost = 'bonus';
+  if (meta.includes('distant') && e.rangeFt) e.rangeFt = e.rangeFt <= 5 ? 30 : e.rangeFt * 2;
+}
+
+/** Checks and pays the Metamagic, bends the spell for this cast, arms the dice and save hooks. */
+export function casting(x: CastingInfo): string | void {
+  const { ctx, c, sp } = x;
+  const meta = metaList(x.meta);
+  const dis = has(c, 'surge-dis') && !!sp.save;
+  const max = has(c, 'surge-max') && !!sp.dmg && !!sp.type && sp.kind !== 'heal';
+  if (!meta.length && !dis && !max) return;
+  const copy = { ...sp };
+  const cast: Cast = { c, key: x.key, save: sp.save, careful: 0, allDis: dis, empower: 0, max };
+  if (meta.length) {
+    const known = hasFeature(c, 'metamagic') ? picks(c) : [];
+    const bad = meta.find(m => !METAMAGIC.includes(m) || !known.includes(m));
+    if (bad) return refuse('err.metaUnknown', { id: bad });
+    if (meta.length > 2 || (meta.length === 2 && !meta.includes('empowered'))) return refuse('err.metaOne');
+    const slot = x.slot ?? (slotFor(c, sp.lvl) || sp.lvl);
+    const unfit = meta.find(m => !metaFits(m, sp, slot, statsOf(c).level));
+    if (unfit) return refuse('err.metaFit', { _meta: `meta.${unfit}` });
+    const n = meta.reduce((t, m) => t + metaCost(m, sp.lvl), 0), left = pointsLeft(c);
+    const names = meta.map(m => `meta.${m}`).join(',');
+    if (n > left) return refuse('err.metaPoints', { _meta: names, n, left });
+    for (const m of meta) {
+      if (m === 'careful') cast.careful = chaMod(c);
+      if (m === 'empowered') cast.empower = chaMod(c);
+      if (m === 'extended') copy.rounds = sp.rounds * 2;
+      if (m === 'distant') {
+        copy.range = (sp.range || 0) <= 5 ? 30 : sp.range! * 2;
+        addCond(c, 'distant'); // rangeOf (ClassDef.spellRange) reads it during the cast
+      }
+      if (m === 'heightened') cast.heighten = (x.targets[0] && charOfToken(ctx.state, x.targets[0].id)?.id) || '';
+      if (m === 'twinned') {
+        if (x.targets.length !== 2 || x.targets[0].id === x.targets[1].id) return refuse('err.twinTwo');
+        Object.assign(copy, { count: 2, beams: false, up: sp.up && { ...sp.up, count: 0 } });
+      }
+      // quickened: the bar entry's cost (entry); subtle: no components to see (narrative)
+    }
+    spendUse(c, font(), n);
+    ctx.log('act', msg('log.metamagic', { _meta: names, n }), { who: name(c) });
+  }
+  if (dis) dropConds(c, y => y === 'surge-dis');
+  if (max) dropConds(c, y => y === 'surge-max');
+  if (cast.empower || cast.max) {
+    // shortcut: rerolls / maximises every die of the spell's damage size during the cast (a Bless d4 on a
+    // d4 spell too); Empowered rerolls dice at or below half, the player can't pick. Upgrade with tagged rolls.
+    const faces = Number(/d(\d+)/.exec(sp.dmg || '')?.[1]), base = ctx.rng;
+    ctx.rng = sides => {
+      if (sides !== faces) return base(sides);
+      if (cast.max) return sides;
+      const v = base(sides);
+      if (cast.empower <= 0 || v > sides / 2) return v;
+      cast.empower--;
+      return base(sides);
+    };
+    cast.restore = () => void (ctx.rng = base);
+  }
+  x.sp = copy;
+  CASTS.set(ctx, cast);
+}
+
+/** Careful Spell: friendly creatures (you too) succeed without rolling, up to CHA mod of them. */
+export function spare(x: SpareInfo) {
+  const cast = CASTS.get(x.ctx);
+  if (!cast || cast.c !== x.c || cast.key !== x.key) return;
+  for (const y of x.chars) {
+    if (cast.careful <= 0) break;
+    if (hostile(x.c, y)) continue;
+    x.spare(y.id, false);
+    cast.careful--;
+  }
+}
+
+/** After a cast: the dice and range go back to normal; a wild sorcerer's 1st+ level spell may surge. */
+export function cast(x: CastInfo) {
+  const { ctx, c } = x;
+  const st = CASTS.get(ctx);
+  if (st && st.c === c) {
+    st.restore?.();
+    CASTS.delete(ctx);
+    dropConds(c, y => y === 'distant');
+  }
+  if (!hasFeature(c, 'wild-magic-surge') || !SPELLS[x.key]?.lvl) return;
+  const who = name(c);
+  if (used(c, 'tides-of-chaos')) {
+    // Tides of Chaos comes back with a surge (the DM's call in the PHB; Verge always calls it)
+    c.resources!['tides-of-chaos'] = 0;
+    ctx.log('act', msg('log.tidesBack'), { who });
+    return surge(ctx, c);
+  }
+  const n = rollEv(ctx, who, 'Wild Magic', '1d20').total;
+  if (n === 1) surge(ctx, c);
+  else ctx.log('roll', msg('log.surgeCalm', { n }), { who });
+}
+
+/* ------------------------------------------------------------ passive hooks */
+
+/** Tides of Chaos: advantage on the next attack. */
+export function attack(x: AttackInfo) {
+  if (!has(x.att, 'tides')) return;
+  x.adv(1, 'tides');
+  dropConds(x.att, y => y === 'tides');
+}
+
+/** Tides of Chaos, the third eye (Perception), Heightened Spell and Wild Magic 21-22 (saves against the cast). */
+export function roll(x: RollInfo) {
+  if (has(x.c, 'tides')) {
+    x.adv(1, 'tides');
+    dropConds(x.c, y => y === 'tides');
+  }
+  if (x.kind === 'check' && x.key === 'perception' && has(x.c, 'third-eye')) x.adv(1, 'third eye');
+  const cast = CASTS.get(x.ctx);
+  if (!cast || x.kind !== 'save' || x.c === cast.c || x.ability !== cast.save) return;
+  if (cast.allDis) x.adv(-1, 'wild magic');
+  if (cast.heighten !== undefined && (cast.heighten === x.c.id || (cast.heighten === '' && hostile(cast.c, x.c)))) {
+    x.adv(-1, 'heightened');
+    cast.heighten = undefined;
+  }
+}
+
+/** Wild Magic: resistance to everything (71-72), the potted plant (41-42), piercing vulnerability (95-96). */
+export function damaged(x: DamageInfo) {
+  let n = x.amount;
+  if (has(x.c, 'surge-resist')) n = Math.floor(n / 2);
+  if (has(x.c, 'potted-plant')) n *= 2;
+  if (has(x.c, 'pierce-vulnerable') && /pierc/.test(x.type || '')) n *= 2;
+  return n;
+}
+
+export function turnStart(ctx: Ctx, c: Character) {
+  if (has(c, 'potted-plant')) dropConds(c, y => y === 'potted-plant' || y === 'incapacitated');
+  if (has(c, 'surge-regen')) heal(ctx, c, 5, 'Wild Magic');
+  if (has(c, 'surging')) surge(ctx, c, true);
+}
+
+/** Wild Magic effects counted in turns (`_t:<condition>` in resources, ticking at the creature's turn end). */
+export function turnEnd(_ctx: Ctx, c: Character) {
+  dropConds(c, y => y === 'surge-action');
+  for (const k of Object.keys(c.resources || {})) {
+    if (!k.startsWith('_t:') || --c.resources![k] > 0) continue;
+    delete c.resources![k];
+    dropConds(c, y => y === k.slice(3));
+  }
+}
+
+// shortcut: minute-long surge effects only tick in a fight (no fight-end hook for classes); a rest ends them
+const TEMP = ['tides', 'surging', 'surge-regen', 'third-eye', 'surge-quick', 'spectral-shield', 'surge-resist', 'pierce-vulnerable', 'potted-plant', 'surge-dis', 'surge-max', 'distant', 'surge-action'];
+export function rest(_ctx: Ctx, c: Character) {
+  dropConds(c, y => TEMP.includes(y));
+  for (const k of Object.keys(c.resources || {})) if (k.startsWith('_t:')) delete c.resources![k];
+}
+
+/* ------------------------------------------------------- wild magic surge */
+
+const timed = (c: Character, cond: string, turns: number) => {
+  addCond(c, cond);
+  (c.resources ??= {})[`_t:${cond}`] = turns;
+};
+
+/** Living creatures within `ft` of c, nearest first (c itself only with `self`). */
+function around(ctx: Ctx, c: Character, ft: number, self = false): Character[] {
+  const me = tokenOfChar(ctx.state, c.id);
+  if (!me) return self ? [c] : [];
+  return bodies(ctx.state)
+    .filter(b => !has(b.c, 'dead') && (b.c.id === c.id ? self : gap(ctx.state, me, b.t) <= ft))
+    .sort((a, b) => gap(ctx.state, me, a.t) - gap(ctx.state, me, b.t))
+    .map(b => b.c);
+}
+const foes = (ctx: Ctx, c: Character, ft: number) => around(ctx, c, ft).filter(x => hostile(c, x));
+
+/** A save-or-suffer burst around the sorcerer (fireball, grease) at the spell save DC. */
+function burst(ctx: Ctx, c: Character, list: Character[], ab: 'dex', dice: string, type: string | undefined, cond?: string) {
+  const dc = statsOf(c).spellDc;
+  const rolled = dice ? rollEv(ctx, name(c), 'Wild Magic', dice).total : 0;
+  const hits: Hit[] = list.map(x => {
+    const ok = saveRoll(ctx, x, ab) >= dc;
+    return { char: x.id, damage: ok ? Math.floor(rolled / 2) : rolled, type, cond: ok ? undefined : cond, by: c.id };
+  });
+  settle(ctx, `${name(c)}: Wild Magic`, hits);
+}
+
+/** The d100 table, two numbers per entry (1 = 01-02 ... 50 = 99-00); entries not listed are narrated. */
+const SURGE: Record<number, (ctx: Ctx, c: Character) => void> = {
+  1: (_ctx, c) => timed(c, 'surging', 10),
+  4: (ctx, c) => burst(ctx, c, around(ctx, c, 20, true), 'dex', '8d6', 'fire'),
+  5: (ctx, c) => {
+    const t = foes(ctx, c, 120)[0];
+    if (!t) return;
+    const each = rollEv(ctx, name(c), 'Wild Magic (each dart)', '1d4+1').total;
+    settle(ctx, `${name(c)}: Wild Magic`, [{ char: t.id, damage: each * 7, type: 'force', by: c.id }]);
+  },
+  6: (ctx, c) => void rollEv(ctx, name(c), 'Wild Magic (inches)', '1d10'),
+  8: (_ctx, c) => timed(c, 'surge-regen', 10),
+  10: (ctx, c) => burst(ctx, c, around(ctx, c, 5, true), 'dex', '', undefined, 'prone'),
+  11: (_ctx, c) => addCond(c, 'surge-dis'),
+  13: (_ctx, c) => timed(c, 'third-eye', 10),
+  14: (_ctx, c) => timed(c, 'surge-quick', 10),
+  15: (ctx, c) => {
+    const me = tokenOfChar(ctx.state, c.id);
+    if (!me) return;
+    const r = Math.floor(60 / ftPer(ctx.state)), spots: [number, number][] = [];
+    for (let y = me.y - r; y <= me.y + r; y++) for (let x = me.x - r; x <= me.x + r; x++) if (x >= 0 && y >= 0 && (x !== me.x || y !== me.y) && freeAt(ctx.state, x, y, me.size, me.id)) spots.push([x, y]);
+    if (!spots.length) return;
+    const [x, y] = spots[ctx.rng(spots.length) - 1];
+    ctx.emit({ type: 'fx', fx: 'misty step', from: me.id, at: [x, y] });
+    Object.assign(me, { x, y });
+    ctx.log('act', msg('log.surgeTeleport'), { who: name(c) });
+  },
+  17: (_ctx, c) => addCond(c, 'surge-max'),
+  18: (ctx, c) => void rollEv(ctx, name(c), 'Wild Magic (years)', '1d10'),
+  20: (ctx, c) => heal(ctx, c, rollEv(ctx, name(c), 'Wild Magic', '2d10').total, 'Wild Magic'),
+  21: (_ctx, c) => {
+    addCond(c, 'potted-plant');
+    addCond(c, 'incapacitated');
+  },
+  26: (_ctx, c) => timed(c, 'spectral-shield', 10),
+  30: (ctx, c) => {
+    const max = statsOf(c).slotsMax;
+    const slot = max.findIndex((_m, i) => used(c, `slot${i + 1}`) > 0) + 1;
+    if (!slot) return;
+    spendSlot(c, slot, -1);
+    ctx.log('act', msg('log.surgeSlot', { slot }), { who: name(c) });
+  },
+  33: (ctx, c) => {
+    const list = foes(ctx, c, 30).slice(0, 3);
+    if (!list.length) return;
+    const n = rollEv(ctx, name(c), 'Wild Magic', '4d10').total;
+    settle(ctx, `${name(c)}: Wild Magic`, list.map(x => ({ char: x.id, damage: n, type: 'lightning', by: c.id })));
+  },
+  34: (ctx, c) => {
+    if (around(ctx, c, 1e9).length) timed(c, 'frightened', 2); // until the end of your next turn
+  },
+  36: (_ctx, c) => timed(c, 'surge-resist', 10),
+  37: (ctx, c) => {
+    const list = around(ctx, c, 60);
+    if (list.length) settle(ctx, `${name(c)}: Wild Magic`, [{ char: list[ctx.rng(list.length) - 1].id, damage: 0, cond: 'poisoned' }]);
+  },
+  41: (ctx, c) => void (ctx.state.combat && addCond(c, 'surge-action')), // used by `entry`, gone at the turn end
+  42: (ctx, c) => {
+    const list = around(ctx, c, 30);
+    if (!list.length) return;
+    const hits = list.map(x => ({ char: x.id, damage: rollEv(ctx, name(c), `Wild Magic -> ${name(x)}`, '1d10').total, type: 'necrotic', by: c.id }));
+    settle(ctx, `${name(c)}: Wild Magic`, hits);
+    heal(ctx, c, hits.reduce((t, h) => t + h.damage, 0), 'Wild Magic');
+  },
+  45: (_ctx, c) => addCond(c, 'invisible'),
+  48: (ctx, c) => around(ctx, c, 30, true).forEach(x => timed(x, 'pierce-vulnerable', 10)),
+  50: (ctx, c) => {
+    (c.resources ??= {})['font-of-magic'] = 0;
+    ctx.log('act', msg('log.surgePoints'), { who: name(c) });
+  },
+};
+
+/** Rolls the Wild Magic Surge table and applies the entry. `again`: 01-02 is rerolled (it is already running). */
+export function surge(ctx: Ctx, c: Character, again = false) {
+  let n = 0, i = 1;
+  do {
+    n = rollEv(ctx, name(c), 'Wild Magic Surge', '1d100').total;
+    i = Math.ceil(n / 2);
+  } while (again && i === 1);
+  ctx.log('act', msg('log.surge', { n, _text: `surge.${i}` }), { who: name(c) });
+  SURGE[i]?.(ctx, c);
+  return i;
+}

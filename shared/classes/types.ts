@@ -70,6 +70,7 @@ export interface SubclassDef {
   pickSpells?: (sh: Sheet) => Record<number, string[]>; // the same, decided by a pick (Circle of the Land: terrain, bonus cantrip)
   expanded?: string[]; // spells added to the class's list, still to be learned (warlock patrons)
   spellcasting?: Spellcasting; // Eldritch Knight, Arcane Trickster
+  hpPerLevel?: number; // extra max HP per class level (Draconic Resilience: 1); maxHpAt adds it
   profs?: { armor?: string[]; weapons?: string[]; tools?: string[] }; // bonus proficiencies on top of the class's (War Domain: heavy, martial)
 }
 

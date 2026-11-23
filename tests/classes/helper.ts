@@ -26,7 +26,7 @@ export interface HeroOpts {
 export function heroSheet(cls: ClassId, level: number, o: HeroOpts = {}): Sheet {
   const def = CLASSES[cls];
   const abilities = { str: 10, dex: 10, con: 14, int: 10, wis: 10, cha: 10, [def.primary[0]]: 16, ...o.abilities } as Record<Ability, number>;
-  const hp = maxHpAt(cls, level, mod(abilities.con));
+  const hp = maxHpAt(cls, level, mod(abilities.con), o.subclass);
   const prof = 2 + Math.floor((level - 1) / 4);
   const finesse = def.primary[0] === 'dex';
   const atk = mod(finesse ? abilities.dex : abilities.str);
