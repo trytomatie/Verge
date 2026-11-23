@@ -134,17 +134,9 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 - Engine hooks the bard added: `rolled` (an attack's number before hit/miss), roll kind `'init'` (`initRoll`)
 
 ### Cleric
-- [tested] Channel Divinity (one pool, short rest; every option counts it) - [tested] Turn Undead (WIS save,
-  turned undead flee on their turn, damage ends it) - [tested] domain spells always prepared (`alwaysPrepared`),
-  prepared count + options (`preparation(c)` in the module) - [tested] bonus proficiencies (`SubclassDef.profs`)
-- Knowledge: [tested] Blessings of Knowledge (pick; checks topped up to expertise), [tested] Knowledge of the Ages (narrated)
-- Life: [tested] Disciple of Life (spell code), [tested] Preserve Life (5 x level, even split, half max cap)
-- Light: [tested] Light cantrip, [tested] Warding Flare (goes off by itself), [tested] Radiance of the Dawn
-- Nature: [tested] Acolyte of Nature (skill + druid cantrip picks), [tested] Charm Animals and Plants
-- Tempest: [tested] Wrath of the Storm (asks online players), [tested] Destructive Wrath (whole turn; the spell from the log)
-- Trickery: [tested] Blessing of the Trickster, [tested] Invoke Duplicity (marker token, move as a bonus action;
-  no concentration link, spells not cast from it)
-- War: [tested] War Priest (after a weapon attack), [tested] Guided Strike (primed: +10 to the next attack this turn)
+- [-] Channel Divinity (uses) - [-] Turn Undead
+- per domain (Knowledge, Life, Light, Nature, Tempest, Trickery, War): level 1 features, the Channel
+  Divinity option at 2, domain spells. Life: [impl] Disciple of Life (heal bonus in the spell code)
 
 ### Druid
 - [tested] Druidic (narrated) - [tested] prepared spells, rituals - [tested] Wild Shape (`BEASTS`, 13 SRD forms; CR / swim / fly
@@ -159,14 +151,9 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   still to add as a choice), [-] Student of War. Eldritch Knight: [-] spellcasting (data done), [-] Weapon Bond
 
 ### Monk
-- [tested] Unarmored Defense - [tested] Martial Arts (bonus unarmed strike after attacking, die, DEX for
-  monk weapons) - [tested] Ki (pool on the bar, short rest): Flurry of Blows, Patient Defense, Step of the
-  Wind (Dash / Disengage) - [tested] Unarmored Movement - [tested] Deflect Missiles (taken by itself;
-  catch at 0, throw back for 1 ki: the player is asked)
-- Open Hand: [tested] Open Hand Technique (Flurry: Topple / Push / Addle). Shadow: [tested] Shadow Arts
-  (2 ki spells, minor illusion). Four Elements: [tested] Disciple of the Elements (pick), Elemental
-  Attunement, all seven level-3 disciplines (Shape the Flowing River narrated; Fangs' reach only for
-  Martial Arts / Flurry; no push from thunderwave / gust of wind yet)
+- [-] Unarmored Defense - [impl] Martial Arts (bonus unarmed strike, die, DEX) - [-] Ki: Flurry of
+  Blows, Patient Defense, Step of the Wind - [-] Unarmored Movement - [-] Deflect Missiles (reaction)
+- Open Hand: [-] Open Hand Technique. Shadow: [-] Shadow Arts. Four Elements: [-] Disciple of the Elements
 
 ### Paladin
 - [-] Divine Sense - [tested] Lay on Hands (HP; no disease/poison) - [-] Fighting Style - [-] Divine Smite - [-] Divine Health - [-] Channel Divinity

@@ -75,5 +75,6 @@ export function viewFor(s: GameState, who: Who): GameState {
       turn: s.combat.order.filter(c => tokens[c.tokenId]).findIndex(c => c.tokenId === s.combat!.order[s.combat!.turn]?.tokenId),
     },
     notes: undefined,
+    requests: undefined, // DM -> AI requests
   };
 }

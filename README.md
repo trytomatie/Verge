@@ -118,6 +118,18 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   you like. **Ask the AI** instead: describe the map, the connected AI DM draws it and adds it with
   `create_scene`, and it opens here for review. A scene's card has **Edit scene / grid** (rename, regrid,
   walls, set active, delete: never the active scene; its tokens go with it). All undoable.
+- **Creatures (Creature Creator):** in the **npcs** tab, **+ New creature**; an NPC's card has **Edit** and
+  **Duplicate**. The editor shows the stat block live on the right while you fill in name, side, size
+  (Large and up make bigger tokens), type, CR (sets the proficiency bonus), AC, HP (hit dice with **Roll**,
+  rolled secretly, or **Average**), speed, the six abilities, saves and skills, damage resistances /
+  immunities / vulnerabilities (click a type to cycle; the engine applies them), condition immunities,
+  senses, languages, attacks (to hit from an ability + proficiency, or your own number; damage dice and
+  type; reach or range), multiattack, traits, tactics (chips for what **Engine plays** understands: casters
+  first, weakest, keep distance, hold, finish the downed, flee), barks (taunt, hurt, death lines), map
+  sprite and portrait, and DM-only story (description, voice, secrets, notes). **Import:** paste a 5e
+  stat block from a book, PDF or website (or library JSON) and **Read it** fills the form. **Ask the AI:**
+  describe the creature; the AI DM builds it (`create_npc`) and it opens in the editor for you to check.
+  Saving, editing and deleting are undoable; placed copies keep their own stats.
 - **Undo** (top) takes back the last change.
 
 ## The AI DM
