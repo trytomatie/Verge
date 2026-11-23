@@ -26,6 +26,16 @@ campaign as ported.
 Open the link, type your name and the table password, pick your character. If the DM asks for approval
 (on by default with `--tunnel`), a new name waits on a "Waiting for the DM to let you in..." screen first.
 
+- **Create a character** (when the DM allows it under Settings): "Create a new character" on the pick screen
+  opens a BG3-style builder: Race (subrace, traits, picks), Class (level-1 features and their picks, skills,
+  tools, equipment or rolled gold), Background, Abilities (point buy 27, standard array, or 4d6 drop lowest
+  rolled by the server, once, in the log), Spells (cantrips, known / spellbook / prepared, always-prepared
+  shown locked), Appearance (name, map sprite, portrait cut from the sprite) and Review; the sheet on the
+  right updates live. The new PC is yours and gets a token on the map.
+- **Level up:** when the DM grants a level, a gold "Level up ready" button appears (also on the sheet):
+  roll the hit die or take the average, pick the subclass when it's due, the new features' picks, the
+  Ability Score Improvement at 4, new spells and the prepared list; a summary, then Level up.
+
 - **Move:** click the square to walk to (or drag your token, or WASD / arrow keys). In a fight you move on your
   turn, within your speed; the squares you can still reach are shown, with the cost in feet.
 - **Action bar** (bottom): your portrait with HP on the left (click: sheet), then tabs over a 3 x 10 grid:
@@ -112,6 +122,9 @@ Open the link, type your name and the table password, pick your character. If th
 
 Open `/dm?key=<dmKey>` once; the browser remembers it.
 
+- **Characters:** Party tab: "New character" opens the character builder ("DM: skip the checks" makes anything);
+  "Lv +1" (or the token menu's "Grant a level") lets a PC level up, "Level up" opens the screen for a PC
+  you run. Settings: "Players may create characters".
 - **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Engine plays" runs a
   monster's turn) and **Needs attention** (gambits to rule on: allow, optionally with a check
   and DC, or no).

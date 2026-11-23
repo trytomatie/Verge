@@ -39,6 +39,15 @@ other PCs and runs the table).
   Shield); the engine knows no class. `statsOf` derives class, subclass,
   proficiency, casting and slots from it; `Sheet.classId/subclass/choices/profs/hitDiceUsed/prepared`;
   old sheets are migrated on load (`server/store.ts migrate`). Tests: `tests/classes/` with `helper.ts`.
+- **Character creation and level-up** (`shared/create.ts` rules + checks shared by client and server;
+  `server/rules/create.ts` actions `rollAbilities`, `createCharacter {input, override?}`, `grantLevel {char, n?}`,
+  `levelUp {char, input, override?}`; screens `client/src/create/`; data `shared/races.ts`, `shared/backgrounds.ts`,
+  texts `shared/i18n/create.{en,de}.ts`). Everything is read from the class data: features gained (with `when`,
+  so a pick can unlock more), `choices` (`Choice.grants` for skills/expertise; key `sp` = spells, the wizard's
+  own-list picks replace the spell step's), spell plans from `Spellcasting` (schools, fixed cantrips,
+  `alwaysPrepared`), subclass profs/HP. `Character.levelUps` = granted levels, `Player.rolls` = the 4d6 set,
+  `settings.allowCreate`. Tests: `tests/create.test.ts`, `tests/e2e/create.spec.ts`. Not yet: the AI has no
+  MCP tool for it, no swapping a known spell on level-up, generic "a martial weapon" equipment gives no attack.
 - **Spells**: data in `shared/spells/level0-3.ts` (every PHB spell 0-3, row helper and `SpellDef` in
   `def.ts`; `classSpells(cls)`, `spellDice`/`spellCount` for cantrip tiers and upcasting in `index.ts`),
   names/descriptions as `sp.<key>`/`sp.<key>.text` in `shared/i18n/spells.{en,de}.ts`. Engine:

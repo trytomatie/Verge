@@ -35,6 +35,11 @@ tables (`common.slotsFor`), the spell engine spends them; Pact Magic slots come 
     rest clears every `rest: 'short'` feature, a long rest clears all resources.
   - `choices: { count, options, key }`: what the level-up screen offers; the pick is saved in
     `Sheet.choices[<feature id>]` (string, or string[] when count > 1); option labels are `<key>.<option>`.
+  - `choices.grants` (`skill` / `expertise` / `skill+expertise`): what a pick does to `Sheet.profs` in character
+    creation and level-up (`shared/create.ts`). Unset: skill picks of an `expertise*` feature give expertise, other
+    skill picks proficiency. Set it where that guess is wrong (Blessings of Knowledge: `skill+expertise`).
+    Picks with key `sp` are spell keys and go into `Sheet.spells`; when all options are from the class's own
+    list (wizard Cantrips / Spellbook) they replace that many of the spell step's picks.
   - ids are unique across all classes (`fighting-style`, `fighting-style-paladin`); tests check.
 - `subclassLevel`, `subclasses: { id, name, features, spells?, expanded?, spellcasting? }`.
 - derived stats shared by the sheet, bar and engine: `ac(c, ac)`, `speed(c, ft)`, `dcAbility`

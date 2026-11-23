@@ -26,6 +26,8 @@ import { SoundPicker } from '../sfx.tsx';
 import { AudioSettings } from '../audio/ui.tsx';
 import { dmTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
 import { DmJournalButton } from '../journal/DmJournal.tsx';
+import { CreateWizard } from '../create/Create.tsx';
+import { LevelUp } from '../create/LevelUp.tsx';
 
 export type CardRef = { kind: 'token' | 'char' | 'npc' | 'scene' | 'queue'; id: Id } | { kind: 'log'; n: number };
 const keyOf = (c: CardRef) => `${c.kind}:${'id' in c ? c.id : c.n}`;
@@ -381,6 +383,8 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
   const [tab, setTab] = useState<'npcs' | 'scenes' | 'party' | 'notes' | 'handouts' | 'ai' | 'settings' | 'campaigns' | 'trade'>('npcs');
   const [notes, setNotes] = useState(state.notes || '');
   const pcs = Object.values(state.characters).filter(c => c.kind === 'pc');
+  const [creating, setCreating] = useState(false); // character creation (create/Create.tsx)
+  const [leveling, setLeveling] = useState<Id | null>(null); // the level-up screen for this PC
   return (
     <div className="win col" style={{ flex: 'none' }}>
       <div className="row wrap" style={{ gap: 0 }}>
@@ -406,6 +410,9 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
       )}
       {tab === 'party' && (
         <div className="col">
+          <button className="btn" onClick={() => setCreating(true)}>{t('cc.newDm')}</button>
+          {creating && <CreateWizard state={state} dm onClose={() => setCreating(false)} />}
+          {leveling && state.characters[leveling] && <LevelUp c={state.characters[leveling]} dm onClose={() => setLeveling(null)} />}
           {pcs.map(c => {
             const tk = tokensOf(state).find(x => x.charId === c.id);
             return (
@@ -421,6 +428,8 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
                   {Object.values(state.players).map(p => <option key={p.id} value={p.id}>{p.name}{p.online ? '' : t('dm.offline')}</option>)}
                 </select>
                 {!tk && <button className="chip" onClick={() => send({ type: 'placeToken', charId: c.id, x: 0, y: 0 })}>{t('dm.placeShort')}</button>}
+                {c.sheet.classId && c.sheet.level < 20 && <button className="chip" title={t('lv.grant')} aria-label={t('lv.grant')} onClick={() => send({ type: 'grantLevel', char: c.id })}>{t('lv.grantShort')}</button>}
+                {!!c.levelUps && <button className="chip on" onClick={() => setLeveling(c.id)}>{t('lv.btn')} ({c.levelUps})</button>}
               </div>
             );
           })}
@@ -446,6 +455,7 @@ function SettingsPanel({ state }: { state: GameState }) {
       <LangPicker />
       <LobbySettings state={state} />
       <TableRules state={state} />
+      <label className="row"><input type="checkbox" checked={!!st.allowCreate} onChange={e => set({ allowCreate: e.target.checked })} /> {t('set.allowCreate')}</label>
       <label className="row"><input type="checkbox" checked={!!st.potionBonus} onChange={e => set({ potionBonus: e.target.checked })} /> {t('set.potionBonus')}</label>
       <label className="row"><input type="checkbox" checked={!st.noPlayerDraw} onChange={e => set({ noPlayerDraw: !e.target.checked })} /> {t('set.playerDraw')}</label>
       <label className="row">{t('set.anim')} <input className="field" type="number" min={0} max={300} step={10} style={{ width: 64 }} value={st.animMs} onChange={e => set({ animMs: Number(e.target.value) })} /></label>

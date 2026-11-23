@@ -206,6 +206,7 @@ export function dmTokenItems(state: GameState, tokenId: Id, h: { openCard: () =>
   if (c) {
     out.push({ id: 'side', label: t('tm.side'), icon: uiIcon('icon_stat_ac'), hint: t(`side.${c.side}`), sub: SIDES.map(s => ({ id: `side:${s}`, label: t(`side.${s}`), checked: c.side === s, on: () => send({ type: 'setSide', char: c.id, side: s }) })) });
     out.push({ id: 'speak', label: t('tm.speak', { name: c.sheet.name }), icon: uiIcon('icon_talk'), on: h.speak });
+    if (c.kind === 'pc' && c.sheet.classId && c.sheet.level < 20) out.push({ id: 'grantLevel', label: t('lv.grant'), icon: uiIcon('icon_stat_prof'), hint: c.levelUps ? `+${c.levelUps}` : undefined, on: () => send({ type: 'grantLevel', char: c.id }) });
     out.push({ id: 'emote', label: t('emote.title'), icon: emoteIconUrl('wave'), sub: emoteItems(tk.id, send) });
     out.push({ id: 'roll', label: t('tm.roll'), icon: uiIcon('icon_stat_dice'), sub: [
       { id: 'check', label: t('tm.checks'), icon: uiIcon('icon_stat_dice'), sub: ABILITIES.map(a => {

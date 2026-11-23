@@ -21,6 +21,8 @@ export interface Attack {
 export interface Sheet {
   name: string;
   race?: string;
+  raceId?: string; // shared/races.ts id (sheets made by character creation); subrace id below
+  subrace?: string;
   cls?: string; // shown text: "Rogue 1" or "Cleric 1 (Life)"
   level: number;
   // class data (shared/classes); PCs have it, NPCs usually not (their rules come from the cls text and features)
@@ -309,6 +311,7 @@ export interface Player {
   charId?: Id;
   online?: boolean;
   lobby?: 'waiting' | 'denied'; // not at the table yet (server/lobby.ts); unset = let in
+  rolls?: number[]; // character creation: the server's 4d6-drop-lowest scores, until the character is made
 }
 
 export interface Settings {
@@ -318,6 +321,7 @@ export interface Settings {
   animMs: number; // walk animation per square, 0 = off
   potionBonus?: boolean; // house rule (BG3): drinking a potion is a bonus action
   prep?: boolean; // "preparing the scene": players see a curtain, no map, tokens or map events
+  allowCreate?: boolean; // players may create their own characters (claim screen)
   noPlayerDraw?: boolean; // true = players may not draw on the map
   // lobby (server/lobby.ts)
   approval?: boolean; // new names wait for the DM's OK (switched on at start when tunnelled)

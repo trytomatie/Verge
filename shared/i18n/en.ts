@@ -6,8 +6,10 @@ import { itemTexts } from '../items.ts';
 import { creatureEn } from './creature.en.ts';
 // Class texts (feature names, subclasses, picks) live in each class's file in shared/classes.
 import { classTexts } from '../classes/index.ts';
+import { createEn } from './create.en.ts';
 
 export const en: Record<string, string> = {
+  ...createEn, // character creation, level-up, races, backgrounds
   ...classTexts.en,
   ...creatureEn, // Creature Creator
   /* ------------------------------------------------------------ app, login */

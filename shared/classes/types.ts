@@ -21,6 +21,11 @@ export interface Choice {
   count: number;
   options: string[];
   key: string;
+  /** What a pick does to the sheet (character creation / level-up, shared/create.ts): 'skill' = proficiency,
+   *  'expertise' = expertise in a proficient skill, 'skill+expertise' = both (Blessings of Knowledge).
+   *  Unset: skill picks of a feature whose id starts with 'expertise' give expertise, other skill picks
+   *  proficiency; any other key changes nothing but Sheet.choices. */
+  grants?: 'skill' | 'expertise' | 'skill+expertise';
 }
 
 /** One entry of a feature's menu on the bar: name (and nameMsg), a short hint line (a msg). */

@@ -17,12 +17,15 @@ import { DrawPalette } from '../draw/DrawPalette.tsx';
 import { useDrawTool } from '../draw/tool.ts';
 import { HandoutList, HandoutWindow, useHandoutPopup } from '../handouts/Handouts.tsx';
 import { RollInit } from './RollInit.tsx';
+import { CreateWizard } from '../create/Create.tsx';
+import { LevelUp } from '../create/LevelUp.tsx';
 import { TradeLayer } from '../shop/Trade.tsx';
 import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, LangPicker, LogList, Portrait, send, skillLabel, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
 
 export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const mine = Object.values(state.characters).find(c => c.kind === 'pc' && c.player === me.id);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [levelOpen, setLevelOpen] = useState(false); // the level-up screen (a level granted by the DM)
   const [selected, setSelected] = useState<Id | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [invOpen, setInvOpen] = useState(false);
@@ -75,7 +78,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
     return () => removeEventListener('keydown', key);
   }, []);
 
-  if (!mine) return <Claim state={state} />;
+  if (!mine) return <Claim state={state} me={me.id} />;
 
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
@@ -99,6 +102,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       {sheetOpen && (
         <div className="win col scroll" style={{ position: 'absolute', left: 8, top: 8, bottom: 150, width: 'min(340px, calc(100vw - 16px))', zIndex: 5 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">{t('pl.character')}</span><button className="icon-btn" onClick={() => setSheetOpen(false)}>{t('pl.closeC')}</button></div>
+          {!!mine.levelUps && <button className="btn gold cc-levelbtn" onClick={() => setLevelOpen(true)}>{t('lv.btn')}</button>}
           <CharCard state={state} c={mine} />
         </div>
       )}
@@ -149,6 +153,8 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
           <SayBox />
         </div>
       </div>
+      {!!mine.levelUps && !sheetOpen && !levelOpen && <button className="btn gold cc-levelbtn" style={{ position: 'absolute', left: 8, top: 8, zIndex: 4 }} onClick={() => setLevelOpen(true)}>{t('lv.pending')}</button>}
+      {levelOpen && mine.levelUps ? <LevelUp c={mine} onClose={() => setLevelOpen(false)} /> : null}
       <Toasts />
     </div>
   );
@@ -284,8 +290,9 @@ function TalkPanel({ state, mine }: { state: GameState; mine: Character }) {
   );
 }
 
-function Claim({ state }: { state: GameState }) {
+function Claim({ state, me }: { state: GameState; me?: Id }) {
   const pcs = Object.values(state.characters).filter(c => c.kind === 'pc');
+  const [creating, setCreating] = useState(false);
   return (
     <div className="row" style={{ height: '100%', justifyContent: 'center', padding: 16 }}>
       <div className="win col" style={{ width: 'min(520px, 100%)', gap: 10 }}>
@@ -298,6 +305,8 @@ function Claim({ state }: { state: GameState }) {
             {!c.player && <span className="dim">{c.ai ? t('pl.aiPlays') : t('pl.free')}</span>}
           </button>
         ))}
+        {state.settings.allowCreate && <button className="btn gold" onClick={() => setCreating(true)}>{t('cc.new')}</button>}
+        {creating && <CreateWizard state={state} me={me} onClose={() => setCreating(false)} />}
         <LangPicker />
         <Toasts />
       </div>

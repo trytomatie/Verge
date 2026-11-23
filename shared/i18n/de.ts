@@ -5,8 +5,10 @@ import { shopDe } from './shop.de.ts';
 import { itemTexts } from '../items.ts';
 import { creatureDe } from './creature.de.ts';
 import { classTexts } from '../classes/index.ts';
+import { createDe } from './create.de.ts';
 
 export const de: Record<string, string> = {
+  ...createDe, // character creation, level-up, races, backgrounds
   ...classTexts.de,
   ...creatureDe, // Kreaturen-Editor
   /* ------------------------------------------------------------ app, login */
