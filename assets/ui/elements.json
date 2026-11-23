@@ -2557,6 +2557,54 @@
    "w": 39,
    "h": 34
   },
+  "icon_item_belt_of_storm_giant_strength": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_boots_of_elvenkind": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_boots_of_levitation": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_boots_of_speed": {
+   "w": 38,
+   "h": 36
+  },
+  "icon_item_boots_of_striding_and_springing": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_boots_of_the_winterlands": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_winged_boots": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_slippers_of_spider_climbing": {
+   "w": 40,
+   "h": 35
+  },
+  "icon_item_boots_of_false_tracks": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_bracers_of_archery": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_item_bracers_of_defense": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_item_brooch_of_shielding": {
+   "w": 40,
+   "h": 38
+  },
   "icon_item_dragon_slayer": {
    "w": 39,
    "h": 40
