@@ -1233,6 +1233,50 @@
    "w": 40,
    "h": 40
   },
+  "icon_banishment": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_compulsion": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_confusion": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_conjure_minor_elementals": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_conjure_woodland_beings": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_control_water": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_death_ward": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_dimension_door": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_divination": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_dominate_beast": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_evard_s_black_tentacles": {
+   "w": 40,
+   "h": 40
+  },
   "icon_eldritch_blast": {
    "w": 36,
    "h": 38
