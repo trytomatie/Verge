@@ -35,15 +35,18 @@ Open the link, type your name and the table password, pick your character.
   Pick one, then click the target (the hit chance shows on hover) or place the area template; Esc or right
   click cancels. The gems on the tabs light up while action, bonus action and reaction are free. The engine
   rolls and applies everything.
+- **Talk** (free action): pick someone and say something to them; the AI DM answers in their voice.
 - **Gambit** (gold button): anything not on the bar ("throw flour in the kobold's eyes"). The DM rules
   on it; you have 2 per fight unless the DM changes that.
 - **End turn** when you're done. At 0 HP the bar turns into death saves.
-- **Sheet:** click your portrait or press C. Every number can be rolled with a click. **Inventory:** the
-  button on the bar or I. **Menu** (top right, or Esc): language and switching characters.
+- **Sheet:** click your portrait or press C. Hover anything for what it means (skills show the bonus
+  maths); every number can be rolled with a click. **Inventory:** the button on the bar or I. **Menu**
+  (top right, or Esc): language, font and switching characters. **Dice** (top right): roll any dice with a
+  modifier and advantage. Every roll tumbles a 3D die. Spell slots: the gems next to your portrait.
 - **Say** (bottom right): talk in character; `/r 1d20+3` rolls dice. Conversations with NPCs pop up
   with answer options (some with a skill check) or your own words.
 - Click any token to look at it.
-- **Language:** English or Deutsch, in the sheet (or on the character pick screen). Verge starts in your
+- **Language:** English or Deutsch, in the menu (or on the character pick screen). Verge starts in your
   browser's language; `?lang=de` / `?lang=en` in the link picks one. Each player sees the table in their
   own language; names and what people type stay as they are.
 
@@ -59,7 +62,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Right:** cards. Clicking a token, an initiative row, a log line or an NPC opens its card (HP change,
   conditions, hide/reveal, rollable stat block). **Pin** keeps a card on the side. Below: NPC library (Place
   on map), scenes, party (who plays which PC), campaign notes, the AI, settings (language English /
-  Deutsch, gambits per fight, DM rulings, walk speed, plain font).
+  Deutsch, gambits per fight, DM rulings, walk speed, font).
+- **Walls:** blocked squares; tokens walk around them (the AI sets them with `set_walls`; drawing them
+  in the DM screen is not built yet).
 - **Undo** (top) takes back the last change.
 
 ## The AI DM

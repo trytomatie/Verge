@@ -38,14 +38,25 @@ other PCs and runs the table).
   contract in `map/api.ts`; `map/post.ts` = post-processing: bloom, colour grade, vignette, off with
   localStorage `verge.fx=off`). Theme: `theme.css` = the pixel-art UI kit (`assets/ui/1x`, made in
   `art/ui`, see its README) shown with CSS `border-image` 9-slicing at 2x (`--s`), pixelated; font
-  DotGothic16; "plain font" option in settings. Player screen: status plaque under the turn order
+  DotGothic16 by default, nine to pick from (`client/src/fonts.tsx`, localStorage `verge.font`,
+  font-size-adjust evens sizes). Player screen: status plaque under the turn order
   (condition icons), the BG3-like bar: portrait + HP (opens the sheet), tabs Custom / Actions / Bonus /
   Free / Reactions (economy gems on theirs) over a fixed 3 x 10 grid of square slots with our 40 px pixel
   icons at 1:1 (`client/src/icons.ts` maps hotbar names to icons, falling back to borrowed item icons);
   the bar sets `--s: 2px`, so its frames, slots, tabs and buttons draw at 2x (56 px slots) and read clearly.
   Custom is drag & drop, saved in localStorage `verge.bar.<charId>` (`client/src/player/barLayout.ts`,
   tested); BG3-style tooltip (damage range from `player/dice.ts`, stat/damage symbols from elements.json);
-  sheet (C) and inventory (I) drawers, options menu (Esc, top right), hover log tab.
+  sheet (C) and inventory (I) drawers, options menu (Esc, top right), hover log tab; the bar retracts (H)
+  and publishes `--bar-h` (toasts and dice sit above it); spell-slot gems; Dice tray; Talk opens the say
+  box addressed to the target (`say {to}` -> "Wen → Snikkle"). Sheet (`CharCard`, `sheet.css`): hover
+  tips for everything, dice preview on rollables. Dice overlay (`client/src/dice/`): three.js dice
+  rendered small and scaled up pixelated, 4 canned tumbles, the server's number written over the die.
+  Map: events of a walking token wait for its walk, and tokens keep their shown HP/pose until their
+  queued events have played (walk, swing, number, then the fall); zoom rests on pixel-perfect steps.
+- **Collision** (`shared/collision.ts`): `Scene.walls` = blocked squares "x,y"; moves take the straight
+  line if clear, else an A* path (8-way, no corner cutting); approach and monster turns path around
+  walls; the human DM may drag anywhere; MCP `set_walls`. No line of sight yet; the client doesn't draw
+  walls or offer a wall brush yet.
 - **Languages** (`shared/i18n/`): `t(key, params)` with flat dictionaries, `en.ts` the source of truth,
   `de.ts` German (5e terms of the German books); `tests/i18n.test.ts` checks both match and that every key
   used in the code exists. The server stays English for the AI but sends keys: log entries carry
@@ -75,7 +86,7 @@ other PCs and runs the table).
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |
 
 Known gaps: no fog drawing or editing; no reactions/opportunity attacks; no concentration; spells use the
-lowest slot (no upcasting); monsters have no multiattack/spells; walls ignored; Scorching Ray is one roll;
+lowest slot (no upcasting); monsters have no multiattack/spells; walls aren't drawn or editable in the client and block no sight; Scorching Ray is one roll;
 neutral NPCs on the map join initiative (DM can remove them); the walk animation loop runs every frame;
 the DM can't place a token at a clicked square yet (Place puts it near the middle; drag it); monster
 tokens without a sprite show initials (kobold concept art exists in ChatGPT; sprite sheets not made yet);
