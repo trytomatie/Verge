@@ -1613,6 +1613,54 @@
    "w": 40,
    "h": 38
   },
+  "icon_heal": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_heroes__feast": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_magic_jar": {
+   "w": 33,
+   "h": 39
+  },
+  "icon_mass_suggestion": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_move_earth": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_otiluke_s_freezing_sphere": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_otto_s_irresistible_dance": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_planar_ally": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_programmed_illusion": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_sunbeam": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_transport_via_plants": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_true_seeing": {
+   "w": 39,
+   "h": 40
+  },
   "icon_blade_ward": {
    "w": 40,
    "h": 39
