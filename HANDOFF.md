@@ -472,7 +472,15 @@ other PCs and runs the table).
   label until drawn), tooltip and action. Fog (`Scene.fog.revealed`, action
   `fog` {all, reveal, hide, auto}, MCP `set_fog`; follows sight unless `fogManual`, see Fights in the dark; players get opaque fog, the DM a see-through one, both drawn by
   `stage.ts` drawFog) and wall brushes (MapView `brush`/`onBrush`: left-drag paints squares; brush mode
-  `spawn` = a quick-spawn slot, first square placed, then disarmed), spawn by dropping a library NPC on
+  `spawn` = a quick-spawn slot, first square placed, then disarmed; `Brush.shape` line / rect = the wall line
+  and box tools: ToolsBar switches `wallLine` / `wallRect` (labels until `icon_dm_wall_line` / `icon_dm_wall_box`
+  are drawn) set it on the Wall / Furniture / Erase brushes, `client/src/map/wallshape.ts` (drag = one segment,
+  click chain = polyline ended by the last corner again / Enter, Esc or right-click drops it, Shift snaps, Alt
+  fills a box; preview as row runs in stage `drawPointer`) takes the cells from `shared/wallshapes.ts` (the same
+  `lineCells` / `shapeCells` as MCP `set_walls`; fine scenes stamp the brush size as thickness) and hands them to
+  `onBrush` once: one `walls` action, one undo step. DmView drops door cells from a wall line; Erase (brush and
+  line) sends `walls {remove, doors: true}`, which takes door cells out too in the same step; unit test
+  `tests/wall-shapes.test.ts`, e2e `wall-line.spec.ts`), spawn by dropping a library NPC on
   the map (`onDropNpc`, data type `NPC_DRAG`; spawn slots carry it too), soundboard (action `sfx` -> event,
   `shared/sfx.ts` names, `client/src/sfx.tsx` synthesizes them with WebAudio; volume in localStorage
   `verge.sfxVol`), fight/rest/`restoreEconomy` (on the selected creature) slots. MapView `onGroundMenu`:

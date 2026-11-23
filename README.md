@@ -272,6 +272,16 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   - **Walls:** blocked squares, tokens walk around them and they block sight. Wall / Erase brushes; you
     see them as red squares (the AI uses `set_walls`). **Furniture** brush: low walls (tables, counters,
     crates) block movement and give half cover but never block sight; you see them teal (`set_walls low=true`).
+  - **Line and Box** (walls group, switches with a lamp): while one is on, Wall, Furniture and Erase draw
+    that shape instead of painting; switching it on with no brush armed arms Wall. You see the cells it will
+    fill as you go, and the length (or the box's sides) next to the pointer.
+    - **Line:** press, drag, release for one straight line. Or click corner by corner for a bent wall and
+      click the last corner again (a double-click) or press Enter to finish; Esc or right-click drops it.
+      Shift keeps it straight or at 45 degrees. Lines step without diagonal gaps, so they seal sight.
+    - **Box:** drag from corner to corner (or click both corners) for the walls of a room; hold Alt for a
+      filled box, Shift for a square.
+    - On a fine scene the line is as thick as the brush size (1, 5 or 15 ft); otherwise one square.
+    - Each line or box is one Undo. A wall line keeps the doors it crosses; an erase line clears them.
   - **Doors:** the **Door** brush puts a door on the cells you drag over (touching cells make one door, so on
     a fine scene drag across the whole doorway); it replaces the wall under it. A closed door blocks movement,
     sight and light like a wall, an open one nothing. Click a door to open or close it; right-click it to
