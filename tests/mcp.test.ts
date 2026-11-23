@@ -187,33 +187,3 @@ test('set_fog and sfx: fog with rectangles, look_at_table counts it; a sound for
   await call('sfx', { name: 'thunder' });
   assert.deepEqual(hub.since(n).map(e => (e as { event?: unknown }).event), [{ type: 'sfx', name: 'thunder' }]);
 });
-
-test('DM requests: wait_for_events and look_at_table show them; create_npc answers from a stat block + fields', async () => {
-  table.act(DM, { type: 'settings', patch: { aiRole: 'full' } });
-  const since = sinceOf(await call('look_at_table'));
-  const waiting = call('wait_for_events', { since, timeout_s: 5 });
-  setTimeout(() => {
-    const r = table.act(DM, { type: 'aiRequest', kind: 'creature', text: 'a bog lurker that hates halflings' });
-    hub.push('action', { who: 'DM', role: 'dm', action: { type: 'aiRequest', kind: 'creature', text: 'x' } }); // as main.ts does
-    assert.ok(r.ok);
-  }, 50);
-  const evs = await waiting;
-  assert.match(evs, /DM asks the AI: make a creature: a bog lurker that hates halflings \(request r-\d+\)/);
-  assert.doesNotMatch(evs, /DM: aiRequest/); // the log line says it once
-  const id = table.state.requests!.at(-1)!.id;
-  assert.match(await call('look_at_table'), new RegExp(`DM requests .*\\[${id}\\] make a creature: a bog lurker.*create_npc request=${id}`));
-  const block = 'Bog Lurker\nMedium monstrosity, unaligned\nArmor Class 13\nHit Points 27 (5d8 + 5)\nSpeed 30 ft.\nSTR DEX CON INT WIS CHA\n14 (+2) 12 (+1) 13 (+1) 4 (-3) 11 (+0) 6 (-2)\nChallenge 1 (200 XP)\nActions\nBite. Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 6 (1d8 + 2) piercing damage.';
-  const out = await call('create_npc', { statblock: block, side: 'enemy', ac: 14, barks: { taunt: ['Little ones taste best!'] }, tactics: 'weakest', request: id });
-  assert.match(out, new RegExp(`Created Bog Lurker \\(bog-lurker\\): enemy AC14 HP27, 1 attacks; request ${id} done`));
-  const t = table.state.library['bog-lurker'];
-  assert.deepEqual([t.sheet.attacks[0].damage, t.barks?.taunt, t.tactics, t.cr], ['1d8+2 piercing', ['Little ones taste best!'], 'weakest', '1']);
-  assert.equal(table.state.requests!.at(-1)!.status, 'done');
-  assert.doesNotMatch(await call('look_at_table'), /DM requests/);
-  // from fields alone; hit dice give the HP
-  assert.match(await call('create_npc', { name: 'Mud Imp', hpDice: '3d6', attacks: [{ name: 'Claw', bonus: 3, damage: '1d4+1 slashing' }] }), /Created Mud Imp \(mud-imp\): enemy AC12 HP10/);
-  assert.match(await call('create_npc', {}), /Refused: The creature needs a name/);
-  table.act(DM, { type: 'aiRequest', kind: 'creature', text: 'a dragon' });
-  const id2 = table.state.requests!.at(-1)!.id;
-  assert.equal(await call('ai_request_done', { request: id2, ok: false, reason: 'too big for this table' }), 'ok');
-  assert.deepEqual([table.state.requests!.at(-1)!.status, table.state.requests!.at(-1)!.reason], ['failed', 'too big for this table']);
-});

@@ -1,13 +1,11 @@
 // English: the source of truth for every text people see. de.ts must have the same keys (tests check).
 // Server log lines and refusals are built from these templates too, so their English `text` stays as is.
 import { spellsEn } from './spells.en.ts';
-import { creatureEn } from './creature.en.ts';
 // Class texts (feature names, subclasses, picks) live in each class's file in shared/classes.
 import { classTexts } from '../classes/index.ts';
 
 export const en: Record<string, string> = {
   ...classTexts.en,
-  ...creatureEn, // Creature Creator
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
   'app.connecting': 'Connecting...',

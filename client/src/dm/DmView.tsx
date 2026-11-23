@@ -11,7 +11,6 @@ import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { charOfToken, CharCard, condName, currentTokenId, Dice, HpBar, LangPicker, LogList, logText, Portrait, Section, send, Toasts, tokensOf } from '../ui.tsx';
 import { ConnectAi } from './ConnectAi.tsx';
-import { CreatureButtons, NewCreatureButton } from './CreatureEditor.tsx';
 import { openSceneEditor, SceneEditorHost } from './SceneEditor.tsx';
 import { DockTabs, npcDrag, ToolsBar } from './ToolsBar.tsx';
 import type { Brush } from '../map/api.ts';
@@ -294,7 +293,6 @@ function CardWin({ state, card, pinned, onPin, onClose, open }: { state: GameSta
     body = n && (
       <div className="col">
         <button className="btn gold" onClick={() => placeNear(state, card.id)}>{t('dm.place')}</button>
-        <CreatureButtons state={state} id={card.id} />
         {n.description && <span className="dim" style={{ whiteSpace: 'pre-line' }}>{n.description}</span>}
         {n.secrets && <Section title={t('dm.secrets')}><span className="dim">{n.secrets}</span></Section>}
         <CharCard state={state} c={{ id: n.id, kind: 'npc', side: n.side, sheet: n.sheet, conditions: [] }} dm />
@@ -377,7 +375,6 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
       </div>
       {tab === 'npcs' && (
         <div className="col">
-          <NewCreatureButton state={state} />
           {Object.values(state.library).map(n => (
             <button key={n.id} className="row chip" onClick={() => open({ kind: 'npc', id: n.id })} style={{ textAlign: 'left' }} {...npcDrag(n.id)} title={t('dm.tool.spawnTip')}>
               <span className="grow">{n.sheet.name}</span><span className="dim">{t(`side.${n.side}`)}</span>

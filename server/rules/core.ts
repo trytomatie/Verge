@@ -9,7 +9,6 @@ import { findPath, isBlocked, pathFeet, segmentClear, type Sq } from '../../shar
 import { roll, type RollResult } from '../dice.ts';
 import { markDown, newId, sayMs, scene, tokenOfChar, type Ctx, type Handler } from '../table.ts';
 import { hooks, type AttackInfo, type RolledInfo, type RollInfo } from './classes.ts';
-import { resisted } from '../../shared/statblock.ts';
 
 /** Events are held back until the handler succeeds: a refusal halfway through must not animate anything. */
 export const buffered = (h: Handler): Handler => (ctx, a) => {
@@ -91,7 +90,6 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   const tok = tokenOfChar(ctx.state, c.id);
   let n = Math.max(0, Math.round(amount));
   n = Math.max(0, Math.round(hooks.damaged({ ctx, c, amount: n, type: o.type, crit: o.crit }))); // class resistances (Rage)
-  n = resisted(c.sheet, n, o.type); // a stat block's immunities, resistances, vulnerabilities
   // Blade Ward; resistances don't stack, so not on top of Rage's
   if (has(c, 'blade ward') && !has(c, 'raging') && (!o.type || /bludg|pierc|slash/.test(o.type))) n = Math.floor(n / 2);
   const type = o.type ? ` ${o.type}` : ''; // shortcut: damage types stay English in every language, translate when it bothers anyone

@@ -276,7 +276,7 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
           {c.kind === 'pc' && <Stat icon="icon_stat_prof" label={t('card.prof')} value={sign(prof)} on={statTip('prof', sign(prof))} />}
         </div>
       )}
-      {dm && !readOnly && (
+      {dm && (
         <form className="sh-dm" onSubmit={e => {
           e.preventDefault();
           const n = Number(hpDelta);

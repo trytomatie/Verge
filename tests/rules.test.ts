@@ -502,19 +502,3 @@ test('the DM restores action points; players cannot', () => {
   table.act(DM, { type: 'restoreEconomy', char: ch('zib').id, what: 'gambit' });
   assert.equal(eco().creative, g + 1);
 });
-
-test('monster turn: a library creature\'s own tactics count (hold: no moving); its resistances halve damage', () => {
-  const { table, q, place, ch, fight } = setup(s => {
-    s.library.kob.tactics = 'hold';
-    s.library.kob.sheet.resist = ['piercing'];
-  });
-  const k = place('kob', 8, 1);
-  fight(1, 1, 20);
-  const r = table.act(DM, { type: 'monsterTurn' }).data as { at?: number[] };
-  assert.equal(r.at, undefined); // stays put (and throws its dagger from there)
-  assert.deepEqual([table.state.scenes.s1.tokens[k.token].x, table.state.scenes.s1.tokens[k.token].y], [8, 1]);
-  table.act(DM, { type: 'move', token: 'tw', x: 7, y: 1, free: true });
-  q.push(15, 4); // 4+3 = 7 piercing -> 3
-  table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
-  assert.equal(ch(k.char).sheet.hp.cur, 17);
-});

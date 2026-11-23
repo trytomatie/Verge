@@ -93,18 +93,6 @@ other PCs and runs the table).
   scene; characters stay). MCP `create_scene` (image_path or base64, cols/rows or grid_size, request).
   The editor draws its own canvas preview (works for scenes that aren't active, players see nothing);
   `autoWalls` (dark/edge-heavy squares vs the map's median / calm-floor quartile) only suggests walls.
-- **Creatures as content** (`server/library.ts`, `server/library-mcp.ts`, `shared/statblock.ts`,
-  `client/src/dm/CreatureEditor.tsx`): actions `libraryAdd` (`request` marks an `aiRequest` done) /
-  `libraryUpdate` / `libraryRemove` (DM side), all through `cleanTemplate` (known fields only, clamped).
-  `NpcTemplate` gained size (token squares on place), type, cr, hpDice, senses, languages, condImmune,
-  tactics (added to the fight's tactics in `monsterTurn`); `Sheet.resist/immune/vulnerable` are applied in
-  `damage()` (`resisted`). Traits and multiattack are `"Name. text"` in `sheet.features`. `parseCreature`
-  reads 2014/2024 stat blocks (also run-together PDF copies) or library JSON (tests: `tests/statblock.test.ts`).
-  MCP `create_npc` (statblock and/or fields, request) and `ai_request_done`.
-- **DM -> AI requests** (shared, `server/library.ts`): action `aiRequest {kind, text}` (human DM only) adds
-  `state.requests[]` (`AiRequest`: id `r-N`, kind, text, status open/done/failed, result, reason; DM-only in
-  `viewFor`) and a secret `sys` log line (`log.aiAsk`) that wakes `wait_for_events`; `look_at_table` lists
-  open ones with the tool to answer. `aiRequestDone {id, ok, result, reason}` answers anything else.
 - **DM tools** (`client/src/dm/ToolsBar.tsx`, the dock tab next to Party): a hotbar of 5 pages x 12 x 3
   slots (44 px, 1x frames); page layout logic in `barLayout.ts` (`DM_TOOLS`, `toolPages`/`setTool`/
   `clearTool`/`addTool`, tested; localStorage `verge.dmtools.<dmId>`, `verge.dmtoolpage.<dmId>`). A slot is

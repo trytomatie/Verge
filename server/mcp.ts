@@ -17,7 +17,6 @@ import type { Character, GameState, LogEntry, Token } from '../shared/types.ts';
 import type { Hub, HubEvent } from './events.ts';
 import { MAP_MAX_BYTES } from './scenes.ts';
 import type { Table } from './table.ts';
-import { libraryTools } from './library-mcp.ts';
 
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
@@ -91,7 +90,7 @@ function fmtEvent(s: GameState, e: GameEvent): string | null {
 }
 
 // Player actions that already show up as events.
-const ACTION_SEEN = new Set(['move', 'say', 'roll', 'ping', 'narrate', 'aiRequest']); // aiRequest: its log line says it
+const ACTION_SEEN = new Set(['move', 'say', 'roll', 'ping', 'narrate']);
 
 /** Hub entries -> short lines; walks collapse to the final square per token. */
 function compact(s: GameState, evs: HubEvent[]): string[] {
@@ -208,8 +207,6 @@ export function createMcp({ table, hub, auth, storeMap }: { table: Table; hub: H
     const idle = Object.values(s.players).filter(p => !p.charId);
     if (idle.length) L.push(`Players without a PC: ${idle.map(p => p.name).join(', ')}`);
     if (s.queue.length) L.push('Queue: ' + s.queue.map(q => `[${q.id}] ${q.kind}${q.from ? ` from ${s.players[q.from]?.name || q.from}` : ''}: ${cut(q.text, 120)}`).join(' | '));
-    const asks = (s.requests || []).filter(r => r.status === 'open');
-    if (asks.length) L.push('DM requests (make each, then answer): ' + asks.map(r => `[${r.id}] make a ${r.kind}: ${cut(r.text, 300)} -> ${r.kind === 'creature' ? `create_npc request=${r.id}` : r.kind === 'scene' ? `create_scene request=${r.id} (make the map picture yourself)` : r.kind === 'recap' ? `read_log, then journal_entry kind=recap request=${r.id}` : `ai_request_done request=${r.id}`}`).join(' | '));
     if (s.talk) L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open`);
     if (s.notes) L.push(`DM notes: ${cut(s.notes, 600)}`);
     const recent = s.log.slice(-8);
@@ -272,7 +269,6 @@ export function createMcp({ table, hub, auth, storeMap }: { table: Table; hub: H
   };
 
   const tools: ToolDef[] = [
-    ...libraryTools({ run, st }), // create_npc, ai_request_done
     {
       name: 'look_at_table',
       description: 'Compact table summary: scene + grid, tokens (square, side, HP, conditions), combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, DM notes, recent log, AI role. Start here.',

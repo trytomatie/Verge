@@ -159,26 +159,17 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   still to add as a choice), [-] Student of War. Eldritch Knight: [-] spellcasting (data done), [-] Weapon Bond
 
 ### Monk
-- [tested] Unarmored Defense - [tested] Martial Arts (bonus unarmed strike after attacking, die, DEX for
-  monk weapons) - [tested] Ki (pool on the bar, short rest): Flurry of Blows, Patient Defense, Step of the
-  Wind (Dash / Disengage) - [tested] Unarmored Movement - [tested] Deflect Missiles (taken by itself;
-  catch at 0, throw back for 1 ki: the player is asked)
-- Open Hand: [tested] Open Hand Technique (Flurry: Topple / Push / Addle). Shadow: [tested] Shadow Arts
-  (2 ki spells, minor illusion). Four Elements: [tested] Disciple of the Elements (pick), Elemental
-  Attunement, all seven level-3 disciplines (Shape the Flowing River narrated; Fangs' reach only for
-  Martial Arts / Flurry; no push from thunderwave / gust of wind yet)
+- [-] Unarmored Defense - [impl] Martial Arts (bonus unarmed strike, die, DEX) - [-] Ki: Flurry of
+  Blows, Patient Defense, Step of the Wind - [-] Unarmored Movement - [-] Deflect Missiles (reaction)
+- Open Hand: [-] Open Hand Technique. Shadow: [-] Shadow Arts. Four Elements: [-] Disciple of the Elements
 
 ### Paladin
 - [-] Divine Sense - [tested] Lay on Hands (HP; no disease/poison) - [-] Fighting Style - [-] Divine Smite - [-] Divine Health - [-] Channel Divinity
 - Devotion, Ancients, Vengeance: oath spells (data done), two Channel Divinity options each
 
 ### Ranger
-- [tested] Favored Enemy (pick; advantage on Survival/INT checks while one is on the scene) - [tested] Natural Explorer
-  (pick; narrated) - [tested] Fighting Style (Archery, Defense, Dueling, Two-Weapon via `Attack.hand === 'off'`) -
-  [tested] spellcasting (half, WIS, known table) - [tested] Primeval Awareness (slot spent, types in a secret DM log)
-- Hunter: [tested] Hunter's Prey: Colossus Slayer, Giant Killer (reaction), Horde Breaker (bar entry, pick the creature).
-  Beast Master: [tested] Ranger's Companion (own token `<ranger id>-companion`, played by the ranger's player, out of
-  the initiative order; bar: call, Command: Attack/Dash/Disengage/Dodge/Help, Companion: Move; long rest heals it)
+- [-] Favored Enemy (pick) - [-] Natural Explorer (pick) - [-] Fighting Style - [-] Primeval Awareness
+- Hunter: [-] Hunter's Prey (pick). Beast Master: [-] Ranger's Companion
 
 ### Rogue
 - [tested] Expertise (pick of 2 incl. thieves' tools; totals live in the sheet, `toolsBonus` for tools) -
@@ -197,14 +188,8 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 - Draconic: [-] Dragon Ancestor (pick), [-] Draconic Resilience. Wild Magic: [-] Wild Magic Surge, [-] Tides of Chaos
 
 ### Warlock
-- [tested] Pact Magic (1 / 2 slots, 2nd level at 3, back on a short rest) - [tested] Eldritch Invocations (pick 2 of 15;
-  features gated by `when`): Agonizing Blast, Repelling Blast (push), Eldritch Spear (`spellRange`), Armor of Shadows,
-  Fiendish Vigor, Beguiling Influence (check bonus), Thief of Five Fates (Bane) automated; Beast Speech, Eldritch Sight,
-  Mask of Many Faces, Misty Visions, Gaze of Two Minds narrated; Devil's Sight, Eyes of the Rune Keeper, Book of Ancient
-  Secrets (pick 2 rituals) sheet only - [tested] Pact Boon: Chain (familiar form pick, narrated, no token), Blade (pact
-  weapon of a picked form), Tome (pick 3 cantrips; the picks still have to reach `Sheet.spells`)
-- Archfey: [tested] Fey Presence (10-ft cube, `item` "charm" else frightened). Fiend: [tested] Dark One's Blessing (kills on
-  your own turn). Great Old One: [tested] Awakened Mind (free, opens Talk). Expanded spells: data done
+- [tested] Pact Magic slots back on a short rest - [-] Eldritch Invocations (list still to add) - [-] Pact Boon (pick)
+- Archfey: [-] Fey Presence. Fiend: [-] Dark One's Blessing. Great Old One: [-] Awakened Mind (expanded spells: data done)
 
 ### Wizard
 - [-] Arcane Recovery - schools at 2 (Savant + one feature each): [-] all eight
