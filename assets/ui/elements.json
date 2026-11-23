@@ -2749,6 +2749,54 @@
    "w": 39,
    "h": 39
   },
+  "icon_item_wand_of_conducting": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_wand_of_pyrotechnics": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_wand_of_scowls": {
+   "w": 36,
+   "h": 38
+  },
+  "icon_item_wand_of_smiles": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_immovable_rod": {
+   "w": 36,
+   "h": 36
+  },
+  "icon_item_rod_of_absorption": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_rod_of_alertness": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_rod_of_rulership": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_rod_of_resurrection": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_rod_of_security": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_item_rod_of_the_pact_keeper_1": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_item_rod_of_the_pact_keeper_2": {
+   "w": 37,
+   "h": 39
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
