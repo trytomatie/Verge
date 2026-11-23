@@ -1,0 +1,74 @@
+// The AI's library tools (spread into server/mcp.ts): create_npc from a stat block and/or fields,
+// ai_request_done to answer a DM request it can't (or did otherwise) fulfil.
+import { z } from 'zod';
+import { avgHp, blankTemplate, parseCreature, SIZES } from '../shared/statblock.ts';
+import type { GameState } from '../shared/types.ts';
+
+type Run = (type: string, args?: Record<string, unknown>) => string;
+type Tool = { name: string; description: string; shape: z.ZodRawShape; fn: (a: any) => string };
+
+const SHEET_KEYS = ['name', 'ac', 'speed', 'abilities', 'attacks', 'features', 'skills', 'saves', 'spells', 'inventory', 'sprite', 'portrait', 'role', 'notes', 'resist', 'immune', 'vulnerable'];
+
+export function libraryTools({ run, st }: { run: Run; st: () => GameState }): Tool[] {
+  return [
+    {
+      name: 'create_npc',
+      description:
+        'Add a creature to the NPC library (then place_token it). Give a 5e stat block as text (or library JSON) in statblock, and/or fields; fields win over the stat block. ' +
+        'attacks: [{name, bonus, damage: "1d6+2 slashing", range?: "80/320 ft" | "reach 10 ft"}]; features: ["Name. text", ...] for traits and "Multiattack. ..."; ' +
+        'tactics: monster_turn keywords (casters first, weakest, keep distance, hold, finish the downed, flee at half / below 30%); barks: {taunt|hurt|death: [lines]}. ' +
+        'Pass request=<id> when answering a DM request (look_at_table lists them).',
+      shape: {
+        statblock: z.string().optional().describe('A 5e stat block as text, or JSON in the library format'),
+        name: z.string().optional(),
+        side: z.enum(['enemy', 'neutral', 'ally']).optional(),
+        size: z.enum(SIZES).optional(),
+        type: z.string().optional().describe('"humanoid (goblinoid)"'),
+        cr: z.string().optional().describe('"1/4", "3"'),
+        ac: z.number().int().optional(),
+        hp: z.number().int().optional().describe('Hit point maximum (default: the average of hpDice)'),
+        hpDice: z.string().optional().describe('"2d6+2"'),
+        speed: z.number().int().optional(),
+        abilities: z.object({ str: z.number(), dex: z.number(), con: z.number(), int: z.number(), wis: z.number(), cha: z.number() }).partial().optional(),
+        attacks: z.array(z.object({ name: z.string(), bonus: z.number(), damage: z.string(), range: z.string().optional() })).optional(),
+        features: z.array(z.string()).optional(),
+        senses: z.string().optional(),
+        languages: z.string().optional(),
+        resist: z.array(z.string()).optional(),
+        immune: z.array(z.string()).optional(),
+        tactics: z.string().optional(),
+        barks: z.record(z.string(), z.array(z.string())).optional(),
+        description: z.string().optional(),
+        voice: z.string().optional(),
+        secrets: z.string().optional(),
+        sprite: z.string().optional().describe('Sprite id from assets/sprites (e.g. "guard", "archer"); optional'),
+        request: z.string().optional().describe('The DM request id this answers ("r-3")'),
+      },
+      fn: a => {
+        const base = a.statblock ? parseCreature(a.statblock) : blankTemplate(a.name || '');
+        if (typeof base === 'string') return `Refused: ${base}`;
+        const top: Record<string, unknown> = { ...base };
+        const sheet: Record<string, unknown> = { ...base.sheet };
+        for (const [k, v] of Object.entries(a)) {
+          if (v === undefined || k === 'statblock' || k === 'request') continue;
+          if (k === 'abilities') sheet.abilities = { ...base.sheet.abilities, ...(v as object) };
+          else if (k === 'hp') sheet.hp = { max: v };
+          else if (SHEET_KEYS.includes(k)) sheet[k] = v;
+          else top[k] = v;
+        }
+        if (a.hpDice && a.hp === undefined) sheet.hp = { max: avgHp(a.hpDice) };
+        const r = run('libraryAdd', { npc: { ...top, sheet }, request: a.request });
+        if (r.startsWith('Refused')) return r;
+        const id = /"id":"([^"]+)"/.exec(r)?.[1];
+        const t = id ? st().library[id] : undefined;
+        return t ? `Created ${t.sheet.name} (${t.id}): ${t.side} AC${t.sheet.ac} HP${t.sheet.hp.max}, ${t.sheet.attacks.length} attacks${a.request ? `; request ${a.request} done` : ''}` : r;
+      },
+    },
+    {
+      name: 'ai_request_done',
+      description: 'Answer a DM request (look_at_table lists open ones): ok=false with a reason when you can\'t, or ok=true with result = the id of what you made (create_npc does this itself with request=).',
+      shape: { request: z.string(), ok: z.boolean().optional(), result: z.string().optional(), reason: z.string().optional() },
+      fn: a => run('aiRequestDone', { id: a.request, ok: a.ok, result: a.result, reason: a.reason }),
+    },
+  ];
+}

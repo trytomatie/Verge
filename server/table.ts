@@ -6,6 +6,8 @@ import { SFX, type SfxName } from '../shared/sfx.ts';
 import { cryptoRng, roll, type Rng } from './dice.ts';
 import { rulesHandlers } from './rules/index.ts';
 import { sceneHandlers } from './scenes.ts';
+import { libraryHandlers } from './library.ts';
+import { sizeSquares } from '../shared/statblock.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
 import { findPath, pathFeet, segmentClear } from '../shared/collision.ts';
 import { speedOf } from '../shared/spells.ts';
@@ -221,7 +223,7 @@ const core: Record<string, Handler> = {
       if (old) delete scene(s).tokens[old.id];
     }
     const id = newId('t');
-    scene(s).tokens[id] = { id, charId, name: a.name, x: Math.round(a.x), y: Math.round(a.y), size: a.size || 1, hidden: a.hidden };
+    scene(s).tokens[id] = { id, charId, name: a.name, x: Math.round(a.x), y: Math.round(a.y), size: a.size || sizeSquares(a.libraryId && s.library[a.libraryId]?.size), hidden: a.hidden };
     // placed during a fight (and visible): rolls initiative and joins it
     if (s.combat && !a.hidden && charId) rulesHandlers.joinFight(ctx, { token: id });
     return { data: { token: id, char: charId } };
@@ -385,7 +387,7 @@ export interface TableOpts {
 export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
-  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...libraryHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
     return {

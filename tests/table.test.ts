@@ -245,3 +245,57 @@ test('setSide: DM side only, three sides, junk refused', () => {
   assert.equal(table.act({ role: 'ai' }, { type: 'setSide', char: kob, side: 'neutral' }).ok, true);
   assert.equal(table.state.characters[kob].side, 'neutral');
 });
+
+test('library: add / update / remove, DM side only, validated, refusals change nothing, undoable', () => {
+  const { table } = setup();
+  const ogre = { side: 'enemy', size: 'large', cr: '2', sheet: { name: 'Ogre', ac: 11, hp: { max: 59 }, abilities: { str: 19 }, attacks: [{ name: 'Club', bonus: 6, damage: '2d8+4 bludgeoning' }] }, tactics: 'hold' };
+  assert.equal(table.act(P1, { type: 'libraryAdd', npc: ogre }).ok, false);
+  assert.equal(table.act(DM, { type: 'libraryAdd', npc: { sheet: { name: '' } } }).error, 'The creature needs a name');
+  const r = table.act(DM, { type: 'libraryAdd', npc: ogre });
+  const id = (r.data as { id: string }).id;
+  assert.equal(id, 'ogre');
+  const t = table.state.library.ogre;
+  assert.deepEqual([t.sheet.hp, t.sheet.abilities.str, t.sheet.abilities.dex, t.size, t.cr, t.tactics], [{ cur: 59, max: 59, temp: 0 }, 19, 10, 'large', '2', 'hold']);
+  assert.equal((table.act({ role: 'ai' }, { type: 'libraryAdd', npc: ogre }).data as { id: string }).id, 'ogre-2');
+  // placing a large creature makes a 2x2 token
+  const placed = table.act(DM, { type: 'placeToken', libraryId: 'ogre', x: 5, y: 5 }).data as { token: string };
+  assert.equal(table.state.scenes.s1.tokens[placed.token].size, 2);
+  assert.equal(table.act(DM, { type: 'libraryUpdate', id: 'nope', npc: ogre }).ok, false);
+  assert.equal(table.act(DM, { type: 'libraryUpdate', id: 'ogre', npc: { ...ogre, sheet: { ...ogre.sheet, name: 'Ogre Chief', ac: 13 } } }).ok, true);
+  assert.deepEqual([table.state.library.ogre.id, table.state.library.ogre.sheet.name, table.state.library.ogre.sheet.ac], ['ogre', 'Ogre Chief', 13]);
+  assert.equal(table.act(DM, { type: 'libraryUpdate', id: 'ogre', npc: { sheet: { name: ' ' } } }).ok, false);
+  assert.equal(table.state.library.ogre.sheet.name, 'Ogre Chief');
+  assert.equal(table.act(P1, { type: 'libraryRemove', id: 'ogre' }).ok, false);
+  assert.equal(table.act(DM, { type: 'libraryRemove', id: 'ogre' }).ok, true);
+  assert.equal(table.state.library.ogre, undefined);
+  table.act(DM, { type: 'undo' });
+  const lib = () => table.state.library; // (a fresh read: TS narrowed the entry to undefined above)
+  assert.equal(lib().ogre.sheet.name, 'Ogre Chief');
+  assert.equal(viewFor(table.state, { role: 'player', id: 'p1' }).library.ogre, undefined);
+});
+
+test('AI requests: the DM asks, the log tells the AI (secretly), create_npc / aiRequestDone answer once', () => {
+  const { table } = setup();
+  const AI = { role: 'ai' } as const;
+  assert.equal(table.act(P1, { type: 'aiRequest', kind: 'creature', text: 'a frog' }).ok, false);
+  assert.equal(table.act(AI, { type: 'aiRequest', kind: 'creature', text: 'a frog' }).ok, false); // the human DM asks
+  assert.equal(table.act(DM, { type: 'aiRequest', kind: 'creature', text: '  ' }).ok, false);
+  assert.equal(table.act(DM, { type: 'aiRequest', kind: 'two words', text: 'x' }).ok, false);
+  const r = table.act(DM, { type: 'aiRequest', kind: 'creature', text: 'a bloated frog, CR 2' });
+  assert.deepEqual(r.data, { id: 'r-1' });
+  const line = table.state.log.at(-1)!;
+  assert.deepEqual([line.kind, line.secret, line.key, line.text], ['sys', true, 'log.aiAsk', 'DM asks the AI: make a creature: a bloated frog, CR 2 (request r-1)']);
+  assert.deepEqual(table.state.requests?.map(x => [x.id, x.status]), [['r-1', 'open']]);
+  // a refused answer (bad request id) adds nothing
+  assert.equal(table.act(AI, { type: 'libraryAdd', npc: { sheet: { name: 'Frog' } }, request: 'r-9' }).error, 'No request "r-9"');
+  assert.equal(table.state.library.frog, undefined);
+  assert.equal(table.act(AI, { type: 'libraryAdd', npc: { sheet: { name: 'Frog' } }, request: 'r-1' }).ok, true);
+  assert.deepEqual([table.state.requests![0].status, table.state.requests![0].result], ['done', 'frog']);
+  assert.match(table.act(AI, { type: 'aiRequestDone', id: 'r-1', ok: false }).error!, /already done/);
+  table.act(DM, { type: 'aiRequest', kind: 'scene', text: 'a ruined chapel' });
+  assert.equal(table.act(AI, { type: 'aiRequestDone', id: 'r-2', ok: false, reason: 'no map tool' }).ok, true);
+  assert.deepEqual([table.state.requests![1].status, table.state.requests![1].reason], ['failed', 'no map tool']);
+  const pv = viewFor(table.state, { role: 'player', id: 'p1' });
+  assert.equal(pv.requests, undefined);
+  assert.equal(pv.log.some(e => e.key === 'log.aiAsk'), false);
+});

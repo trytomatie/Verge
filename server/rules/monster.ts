@@ -65,7 +65,7 @@ export const monsterHandlers: Record<string, Handler> = {
     if (c.player) return `${name(c)} is played by a player`;
     if (isOut(c)) return `${name(c)} can't act (down)`;
     const eco = cb?.economy[c.id];
-    const tac = parseTactics(cb?.tactics);
+    const tac = parseTactics([cb?.tactics, c.libraryId && s.library[c.libraryId]?.tactics].filter(Boolean).join('; ')); // the fight's + its own
     const out: Record<string, unknown> = { name: name(c) };
     const finish = (r: Record<string, unknown>) => ({ data: { ...r, ...(a.next && cb ? { next: advance(ctx) } : {}) } });
     const stuck = ['asleep', 'paralyzed', 'stunned', 'incapacitated'].find(x => has(c, x));
