@@ -4,7 +4,7 @@
 // Everything offered comes from the class data via shared/create.ts levelOffer; the server checks it again.
 import { useState } from 'react';
 import { slotsFor } from '../../../shared/classes/common.ts';
-import { featureSpells, levelOffer, spellCounts, spellPickKind, validateLevel, type LevelInput, type Picks } from '../../../shared/create.ts';
+import { featureSpells, levelOffer, pickedBefore, spellCounts, spellPickKind, validateLevel, type LevelInput, type Picks } from '../../../shared/create.ts';
 import { hasKey, t, tm } from '../../../shared/i18n/index.ts';
 import { ABILITIES, type Ability, type Character } from '../../../shared/types.ts';
 import { abbr, send, sign, skillLabel, toast } from '../ui.tsx';
@@ -77,7 +77,7 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
               <div className="col">
                 {o.features.filter(f => !spellPickKind(plan, f)).map(f => (
                   <FeatureBox key={f.id} f={f} level={o.level} value={asList(picks[f.id])} onChange={f.choices ? v => setPick(f.id, v, f.choices!.count) : undefined}
-                    disabled={x => (f.choices?.key === 'sp' ? have.has(x) : f.choices?.key !== 'skill' ? false : f.id.startsWith('expertise') ? !known.has(x) || (sh.profs?.expertise || []).includes(x) : known.has(x))} />
+                    disabled={x => (f.choices?.key === 'sp' ? have.has(x) : f.choices?.key !== 'skill' ? pickedBefore(sh, f).has(x) : f.id.startsWith('expertise') ? !known.has(x) || (sh.profs?.expertise || []).includes(x) : known.has(x))} />
                 ))}
                 {!o.features.some(f => !spellPickKind(plan, f)) && <span className="dim">{t('lv.nothing')}</span>}
               </div>

@@ -562,6 +562,15 @@ export function levelOffer(sh: Sheet, subPick?: string, picks?: Picks, abilities
 
 const keysOf = (sh: Sheet) => sh.spells.map(s => s.trim().toLowerCase());
 
+/** Options of `f` the sheet already picked through another feature with the same choice key (more maneuvers,
+ *  a second Fighting Style): not offered again. Spells and skills have their own checks. */
+export function pickedBefore(sh: Sheet, f: ClassFeature): Set<string> {
+  const def = sh.classId ? CLASSES[sh.classId] : undefined, key = f.choices?.key;
+  if (!def || !key || key === 'sp' || key === 'skill') return new Set();
+  const all = [...def.features, ...def.subclasses.flatMap(s => s.features)];
+  return new Set(all.filter(o => o.id !== f.id && o.choices?.key === key).flatMap(o => asList(sh.choices?.[o.id])));
+}
+
 /** Checks a level-up against the data. */
 export function validateLevel(sh: Sheet, inp: LevelInput): string | null {
   if (!inp || typeof inp !== 'object') return msg('err.cc.bad');
@@ -572,7 +581,7 @@ export function validateLevel(sh: Sheet, inp: LevelInput): string | null {
   if (inp.hp !== 'roll' && inp.hp !== 'avg') return msg('err.cc.hp');
   for (const f of o.features) {
     if (!f.choices) continue;
-    const have = f.choices.key === 'sp' ? keysOf(sh) : [];
+    const have = f.choices.key === 'sp' ? keysOf(sh) : [...pickedBefore(sh, f)];
     const e = checkPicks(inp.choices?.[f.id], f.choices.count, f.choices.options.filter(x => !have.includes(x)), `hb.${f.id}`);
     if (e) return e;
   }
