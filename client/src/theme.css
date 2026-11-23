@@ -318,3 +318,17 @@ button.tmenu-row:hover, button.tmenu-row:focus-visible, button.tmenu-row:focus {
 /* whose bar this is: the first name over the portrait (the DM switches between creatures) */
 .barname { max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gold, #e8c66a); font-size: 14px; line-height: 1; }
 .actionbar.compact .barname { max-width: 52px; font-size: 12px; }
+
+/* the DM's scene editor (dm/SceneEditor.tsx): the picture with its grid on the left, settings on the right, over the map */
+.scened { position: absolute; inset: 6px; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 8px; }
+.scened-view { position: relative; min-height: 0; background: #08070a; box-shadow: inset 0 0 0 var(--s) var(--gold-dim); }
+.scened-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.scened-canvas:active { cursor: grabbing; }
+.scened-canvas.boxing { cursor: crosshair; }
+.scened-drop { position: absolute; inset: 16px; display: grid; place-items: center; padding: 16px; text-align: center; background: rgba(242, 192, 88, .04); border: calc(2 * var(--s)) dashed var(--gold-dim); color: var(--ink-dim); font-size: 16px; cursor: pointer; }
+.scened-drop:hover { color: var(--gold); border-color: var(--gold); }
+.scened-side { overflow-y: auto; gap: 6px; padding-right: 2px; }
+.scened-side > :not(.grow) { flex-shrink: 0; }
+.numf input.field { width: 64px; text-align: right; }
+.numf .chip { min-width: 28px; }
+.scened-ask { gap: 4px; }

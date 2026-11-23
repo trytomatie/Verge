@@ -1,0 +1,157 @@
+// Scenes as campaign content: the DM (or the AI) adds, edits and removes them; map pictures are uploaded
+// into the save folder (saves/<campaign>/maps/, served under /c/maps/ next to the seed's maps).
+// Refusals here are DM-only and stay English (see HANDOFF, Languages).
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { GRID_LIMITS, gridFit, type Grid } from '../shared/scenes.ts';
+import type { Scene } from '../shared/types.ts';
+import { isDmSide, type Handler } from './table.ts';
+
+export const MAP_MAX_BYTES = 25 * 1024 * 1024;
+const MAX_PX = 16384;
+
+/* ------------------------------------------------------------------ map pictures */
+
+/** Type and size of a PNG, JPEG or WEBP from its first bytes (magic bytes, never the file name); null otherwise. */
+export function imageInfo(b: Buffer): { ext: 'png' | 'jpg' | 'webp'; w: number; h: number } | null {
+  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47 && b.readUInt32BE(4) === 0x0d0a1a0a && b.toString('latin1', 12, 16) === 'IHDR')
+    return ok('png', b.readUInt32BE(16), b.readUInt32BE(20));
+  if (b.length > 4 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) return null;
+      const m = b[i + 1];
+      if (m === 0xff) { i++; continue; } // fill byte
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return ok('jpg', b.readUInt16BE(i + 7), b.readUInt16BE(i + 5));
+      i += 2 + b.readUInt16BE(i + 2);
+    }
+    return null;
+  }
+  if (b.length > 30 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') {
+    const chunk = b.toString('latin1', 12, 16);
+    if (chunk === 'VP8 ') return ok('webp', b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff);
+    if (chunk === 'VP8L') return ok('webp', 1 + (((b[22] & 0x3f) << 8) | b[21]), 1 + (((b[24] & 0x0f) << 10) | (b[23] << 2) | ((b[22] & 0xc0) >> 6)));
+    if (chunk === 'VP8X') return ok('webp', 1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3));
+  }
+  return null;
+}
+function ok(ext: 'png' | 'jpg' | 'webp', w: number, h: number) {
+  return w > 0 && h > 0 && w <= MAX_PX && h <= MAX_PX ? { ext, w, h } : null;
+}
+
+/** File-name-safe slug ("Hobb's Cellar!" -> "hobb-s-cellar"), never empty. */
+export const slug = (s: string, n = 40) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, n) || 'map';
+
+/** Checks and stores a map picture in `dir` (saves/<campaign>/maps); returns its scene map or a refusal. */
+export function storeMap(dir: string, bytes: Buffer, name: string): { url: string; w: number; h: number } | string {
+  if (!bytes.length) return 'Empty file';
+  if (bytes.length > MAP_MAX_BYTES) return `Map pictures are limited to ${MAP_MAX_BYTES / 1024 / 1024} MB`;
+  const info = imageInfo(bytes);
+  if (!info) return `Not a PNG, JPEG or WEBP picture (or bigger than ${MAX_PX} px)`;
+  const file = `${slug(name)}-${crypto.randomBytes(4).toString('hex')}.${info.ext}`;
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, file), bytes);
+  return { url: `/c/maps/${file}`, w: info.w, h: info.h };
+}
+
+/* ---------------------------------------------------------------------- handlers */
+
+const num = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : Number(v));
+const inRange = (v: number, [lo, hi]: readonly [number, number]) => Number.isFinite(v) && v >= lo && v <= hi;
+
+/** A full grid from a partial one: missing fields come from `base`, then the map (squares that fit), then defaults. */
+export function normGrid(g: Partial<Grid> | undefined, map: Scene['map'], base?: Grid): Grid | string {
+  const size = num(g?.size) ?? base?.size ?? 100;
+  if (!inRange(size, GRID_LIMITS.size)) return `Grid size is ${GRID_LIMITS.size[0]}-${GRID_LIMITS.size[1]} px`;
+  const offsetX = num(g?.offsetX) ?? base?.offsetX ?? 0, offsetY = num(g?.offsetY) ?? base?.offsetY ?? 0;
+  if (!(offsetX >= 0 && offsetX < size && offsetY >= 0 && offsetY < size)) return 'Grid offset is 0 up to the square size';
+  const feet = num(g?.feet) ?? base?.feet ?? 5;
+  if (!inRange(feet, GRID_LIMITS.feet)) return `Feet per square is ${GRID_LIMITS.feet[0]}-${GRID_LIMITS.feet[1]}`;
+  // a new size or offset refits the squares to the picture unless cols/rows are given too
+  const refit = map && (g?.size !== undefined || g?.offsetX !== undefined || g?.offsetY !== undefined || !base);
+  const fit = map ? gridFit(map.w, map.h, size, offsetX, offsetY) : undefined;
+  const cols = num(g?.cols) ?? (refit ? fit!.cols : base?.cols ?? 20), rows = num(g?.rows) ?? (refit ? fit!.rows : base?.rows ?? 15);
+  if (!Number.isInteger(cols) || !Number.isInteger(rows) || !inRange(cols, GRID_LIMITS.squares) || !inRange(rows, GRID_LIMITS.squares))
+    return `A scene is ${GRID_LIMITS.squares[0]}-${GRID_LIMITS.squares[1]} squares each way`;
+  return { size, offsetX, offsetY, feet, cols, rows };
+}
+
+// Uploaded or seed maps only: no outside URLs (players' browsers would load them).
+const mapOk = (m: unknown): m is NonNullable<Scene['map']> => {
+  const x = m as Scene['map'];
+  return !!x && /^\/c\/maps\/[\w.-]+$/.test(String(x.url)) && !String(x.url).includes('..') && inRange(Number(x.w), [1, MAX_PX]) && inRange(Number(x.h), [1, MAX_PX]);
+};
+const cleanName = (s: unknown) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+const inGrid = (g: Grid, k: string) => {
+  const [x, y] = k.split(',').map(Number);
+  return x < g.cols && y < g.rows;
+};
+
+export const sceneHandlers: Record<string, Handler> = {
+  /** A new scene: name, uploaded map ({url,w,h} from /api/maps), grid (missing parts fitted to the map),
+   *  fog: start fully fogged, walls: blocked squares, activate: switch to it, request: the DM request it answers. */
+  sceneAdd(ctx, a: { name: string; map?: Scene['map']; grid?: Partial<Grid>; fog?: boolean; walls?: string[]; activate?: boolean; request?: string }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM adds scenes';
+    const s = ctx.state;
+    const name = cleanName(a.name);
+    if (!name) return 'Give the scene a name';
+    if (a.map !== undefined && !mapOk(a.map)) return 'The map must be an uploaded picture (/c/maps/...)';
+    const map = a.map && { url: String(a.map.url), w: Number(a.map.w), h: Number(a.map.h) };
+    const grid = normGrid(a.grid, map);
+    if (typeof grid === 'string') return grid;
+    if (a.activate && s.combat) return 'End the fight first';
+    let id = slug(name);
+    for (let n = 2; s.scenes[id]; n++) id = `${slug(name)}-${n}`;
+    const sc: Scene = { id, name, ...(map ? { map } : {}), grid, tokens: {} };
+    if (a.fog) sc.fog = { revealed: [] };
+    const walls = (Array.isArray(a.walls) ? a.walls.map(String) : []).filter(k => /^\d+,\d+$/.test(k) && inGrid(grid, k));
+    if (walls.length) sc.walls = [...new Set(walls)];
+    s.scenes[id] = sc;
+    if (a.activate) s.activeScene = id;
+    // made for a DM request ("Ask the AI" in the scene editor): mark it done with this scene
+    if (a.request) {
+      const r = s.requests?.find(x => x.id === a.request);
+      if (!r || r.status !== 'open') return `No open request "${a.request}"`;
+      r.status = 'done';
+      r.result = id;
+    }
+    return { data: { scene: id, cols: grid.cols, rows: grid.rows } };
+  },
+
+  /** Rename a scene or change its grid; squares that fall off a smaller grid lose their walls/fog and
+   *  tokens move back inside. */
+  sceneUpdate(ctx, a: { id: string; name?: string; grid?: Partial<Grid> }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM edits scenes';
+    const sc = ctx.state.scenes[a.id];
+    if (!sc) return 'No such scene';
+    if (a.name !== undefined) {
+      const name = cleanName(a.name);
+      if (!name) return 'Give the scene a name';
+      sc.name = name;
+    }
+    if (a.grid) {
+      const g = normGrid(a.grid, sc.map, sc.grid);
+      if (typeof g === 'string') return g;
+      sc.grid = g;
+      for (const t of Object.values(sc.tokens)) {
+        t.x = Math.max(0, Math.min(t.x, g.cols - t.size));
+        t.y = Math.max(0, Math.min(t.y, g.rows - t.size));
+      }
+      if (sc.walls) sc.walls = sc.walls.filter(k => inGrid(g, k));
+      if (sc.walls && !sc.walls.length) delete sc.walls;
+      if (sc.fog) sc.fog.revealed = sc.fog.revealed.filter(k => inGrid(g, k));
+    }
+    return { data: { scene: sc.id, cols: sc.grid.cols, rows: sc.grid.rows } };
+  },
+
+  /** Delete a scene with its tokens (the characters stay); never the active one. Undo brings it back. */
+  sceneRemove(ctx, a: { id: string }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM deletes scenes';
+    const s = ctx.state;
+    const sc = s.scenes[a.id];
+    if (!sc) return 'No such scene';
+    if (s.activeScene === a.id) return 'Switch to another scene before deleting this one';
+    delete s.scenes[a.id];
+  },
+};

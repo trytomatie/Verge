@@ -11,6 +11,7 @@ import type { Actor } from '../shared/types.ts';
 import { clientIp, loadConfig, loginBlocked, makeAuth, originOk, recordFailure, type Who } from './auth.ts';
 import { createHub } from './events.ts';
 import { createMcp } from './mcp.ts';
+import { MAP_MAX_BYTES, storeMap } from './scenes.ts';
 import { campaignDir, load, makeSaver, ROOT } from './store.ts';
 import { createTable, newId } from './table.ts';
 import { startTunnel } from './tunnel.ts';
@@ -101,7 +102,19 @@ async function body(req: http.IncomingMessage, limit = 1e6): Promise<any> {
   return s ? JSON.parse(s) : {};
 }
 
-const mcp = createMcp({ table, hub, auth });
+/** The raw request body; past `limit` bytes the rest is drained and a buffer one byte too long comes back
+ *  (storeMap refuses it). */
+async function rawBody(req: http.IncomingMessage, limit: number): Promise<Buffer> {
+  const parts: Buffer[] = [];
+  let n = 0;
+  for await (const chunk of req) {
+    n += chunk.length;
+    if (n <= limit) parts.push(chunk);
+  }
+  return n > limit ? Buffer.alloc(limit + 1) : Buffer.concat(parts);
+}
+
+const mcp = createMcp({ table, hub, auth, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name) });
 let vite: import('vite').ViteDevServer | null = null;
 
 const server = http.createServer(async (req, res) => {
@@ -153,9 +166,17 @@ const server = http.createServer(async (req, res) => {
         ...(who.role === 'dm' ? { mcpToken: cfg.mcpToken, password: cfg.password, publicUrl } : {}),
       });
     }
+    // the DM uploads a map picture (raw body, ?name=); it lands in the save folder and is served under /c/maps/
+    if (p === '/api/maps' && req.method === 'POST') {
+      if (who?.role !== 'dm' || !originOk(req)) return json(res, 403, { error: 'DM only' });
+      const r = storeMap(path.join(savesDir, cfg.campaign, 'maps'), await rawBody(req, MAP_MAX_BYTES), url.searchParams.get('name') || 'map');
+      return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, r);
+    }
     if (p.startsWith('/c/')) {
       if (!who) return void res.writeHead(401).end();
+      // seed files (campaigns/<id>/), then uploads (saves/<id>/)
       if (serveFile(res, campaignDir(cfg.campaign), p.slice(3), 'max-age=3600')) return;
+      if (serveFile(res, path.join(savesDir, cfg.campaign), p.slice(3), 'max-age=3600')) return;
       return void res.writeHead(404).end();
     }
     if (p.startsWith('/assets/') && serveFile(res, path.join(ROOT, 'assets'), p.slice(8), 'max-age=3600')) return;

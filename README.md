@@ -108,6 +108,16 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   - **Sounds** (a note in the corner): door, thunder, clash, coin, magic, growl, bell, played for everyone
     (made in the browser, no sound files; the AI uses `sfx`). Volume and mute: Settings (DM) or the menu
     (players).
+- **Scenes (Map Creator):** in the **scenes** tab, **+ New scene** opens the scene editor over the map.
+  Drop a map picture on it or click to pick one (PNG, JPG or WEBP, up to 25 MB; stored in
+  `saves/<campaign>/maps/`), name it, then line the grid up on the picture: square size (type it, -/+, or
+  **Drag one square** / **Drag a 3x3 box** from one grid corner to the opposite one), offset x/y and feet
+  per square; the squares that fit are counted for you. Wheel zooms, drag pans. **Suggest walls** marks
+  dark or busy squares orange: click a square to drop or add one; they become walls when you create or
+  save (fix the rest later with the wall brush). Tick **Start fully fogged** and **Set as active scene** if
+  you like. **Ask the AI** instead: describe the map, the connected AI DM draws it and adds it with
+  `create_scene`, and it opens here for review. A scene's card has **Edit scene / grid** (rename, regrid,
+  walls, set active, delete: never the active scene; its tokens go with it). All undoable.
 - **Undo** (top) takes back the last change.
 
 ## The AI DM

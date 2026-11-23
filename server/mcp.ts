@@ -5,6 +5,7 @@
 // Stateless transport: each POST gets a fresh McpServer + transport (no session map to leak or expire);
 // cross-call state (latency metrics) lives in createMcp's closure. Token: `Authorization: Bearer <t>`,
 // or in the path (`/mcp/<t>`) for clients that can't send headers (Claude app custom connectors).
+import fs from 'node:fs';
 import type http from 'node:http';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -14,6 +15,7 @@ import type { Hotbar } from '../shared/rules-api.ts';
 import { SFX } from '../shared/sfx.ts';
 import type { Character, GameState, LogEntry, Token } from '../shared/types.ts';
 import type { Hub, HubEvent } from './events.ts';
+import { MAP_MAX_BYTES } from './scenes.ts';
 import type { Table } from './table.ts';
 
 const AI = { role: 'ai' } as const;
@@ -120,7 +122,8 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
 
 /* ------------------------------------------------------------------------ the tools */
 
-export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: Auth }) {
+type StoreMap = (bytes: Buffer, name: string) => { url: string; w: number; h: number } | string;
+export function createMcp({ table, hub, auth, storeMap }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap }) {
   // Latency metrics: server time per tool, and "react" = time from wait_for_events handing over
   // events to the AI's next action (that's the model thinking).
   const metrics = new Map<string, { n: number; ms: number }>();
@@ -451,6 +454,34 @@ export function createMcp({ table, hub, auth }: { table: Table; hub: Hub; auth: 
           return out;
         });
         return run('fog', { all: a.all, reveal: expand(a.reveal), hide: expand(a.hide) });
+      },
+    },
+    {
+      name: 'create_scene',
+      description: 'Add a battle map scene from a picture you made or have: image_path (a PNG/JPEG/WEBP file on this machine) or image_base64, up to 25 MB. Grid: cols/rows = the squares the picture shows (the square size follows from the picture width), or grid_size in px with offset_x/offset_y; default 20 squares across. fog=true starts fully fogged, activate=true switches to it (not during a fight); request=<id> answers a DM scene request. Then wall it off with set_walls scene=<id>. The DM can fine-tune the grid in Scenes > Edit grid.',
+      shape: {
+        name: z.string(), image_path: z.string().optional(), image_base64: z.string().optional(),
+        cols: z.number().int().optional(), rows: z.number().int().optional(), grid_size: z.number().optional(),
+        offset_x: z.number().optional(), offset_y: z.number().optional(), feet: z.number().optional(),
+        fog: z.boolean().optional(), activate: z.boolean().optional(), request: z.string().optional(),
+      },
+      fn: a => {
+        if (!storeMap) return 'Refused: map uploads are not set up on this server';
+        if (a.request && !st().requests?.some(r => r.id === a.request && r.status === 'open')) return `Refused: no open request "${a.request}"`;
+        let bytes: Buffer;
+        if (a.image_path) {
+          const f = String(a.image_path);
+          if (!fs.existsSync(f) || !fs.statSync(f).isFile()) return `Refused: no file at ${f}`;
+          if (fs.statSync(f).size > MAP_MAX_BYTES) return 'Refused: map pictures are limited to 25 MB';
+          bytes = fs.readFileSync(f);
+        } else if (a.image_base64) bytes = Buffer.from(String(a.image_base64).replace(/^data:[^,]*,/, ''), 'base64');
+        else return 'Refused: give image_path or image_base64';
+        const map = storeMap(bytes, a.name);
+        if (err(map)) return `Refused: ${map}`;
+        const cols = a.cols ?? (a.grid_size ? undefined : 20);
+        const size = a.grid_size ?? Math.floor(Math.min(map.w / cols!, a.rows ? map.h / a.rows : Infinity));
+        const grid = { size, offsetX: a.offset_x, offsetY: a.offset_y, feet: a.feet, cols: a.cols, rows: a.rows };
+        return run('sceneAdd', { name: a.name, map, grid, fog: a.fog, activate: a.activate, request: a.request });
       },
     },
     {

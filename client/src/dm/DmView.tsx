@@ -11,6 +11,7 @@ import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { charOfToken, CharCard, condName, currentTokenId, Dice, HpBar, LangPicker, LogList, logText, Portrait, Section, send, Toasts, tokensOf } from '../ui.tsx';
 import { ConnectAi } from './ConnectAi.tsx';
+import { openSceneEditor, SceneEditorHost } from './SceneEditor.tsx';
 import { DockTabs, npcDrag, ToolsBar } from './ToolsBar.tsx';
 import type { Brush } from '../map/api.ts';
 import { SoundPicker } from '../sfx.tsx';
@@ -116,6 +117,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
               })} />
           )}
           <DockTabs mode={dock} setMode={setDockMode} />
+          <SceneEditorHost state={state} />
           {dock === 'tools' && <ToolsBar state={state} dm={me.id || 'dm'} target={charOfToken(state, selected)} brush={brush} setBrush={setBrush} hidden={spawnHidden} setHidden={setSpawnHidden} />}
           {dock === 'party' && barChar && (
             <ActionBar key={barChar.id} compact state={state} mine={barChar} aim={aim?.entry.id} onPick={start} onCancel={() => setAim(null)}
@@ -343,6 +345,7 @@ function SceneCard({ state, id }: { state: GameState; id: Id }) {
     <div className="col">
       <span className="dim">{t('dm.sceneInfo', { cols: s.grid.cols, rows: s.grid.rows, tokens: Object.keys(s.tokens).length })}</span>
       {state.activeScene !== id && <button className="btn" onClick={() => send({ type: 'scene', id })}>{t('dm.switchScene')}</button>}
+      <button className="btn" onClick={() => openSceneEditor(id)}>{t('scn.edit')}</button>
       <textarea className="field" rows={4} value={notes} onChange={e => setNotes(e.target.value)} onBlur={() => notes !== (s.notes || '') && send({ type: 'notes', scene: id, text: notes })} aria-label={t('dm.sceneNotes')} />
     </div>
   );
@@ -381,6 +384,7 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
       )}
       {tab === 'scenes' && (
         <div className="col">
+          <button className="btn" onClick={() => openSceneEditor('new')}>{t('scn.new')}</button>
           {Object.values(state.scenes).map(s => (
             <button key={s.id} className={`row chip ${s.id === state.activeScene ? 'on' : ''}`} onClick={() => open({ kind: 'scene', id: s.id })}>{s.name}</button>
           ))}

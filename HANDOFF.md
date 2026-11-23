@@ -85,6 +85,14 @@ other PCs and runs the table).
 - **Collision** (`shared/collision.ts`): `Scene.walls` = blocked squares "x,y"; moves take the straight
   line if clear, else an A* path (8-way, no corner cutting); approach and monster turns path around
   walls; the human DM may drag anywhere; MCP `set_walls`. No line of sight yet.
+- **Scenes as content** (`server/scenes.ts`, `shared/scenes.ts`, `client/src/dm/SceneEditor.tsx`): DM-only
+  `POST /api/maps?name=` (raw body, 25 MB, type by magic bytes, random sanitized name) stores pictures in
+  `saves/<campaign>/maps/`; `/c/*` serves the seed folder first, then the save folder. Actions `sceneAdd`
+  (grid fitted to the picture by `gridFit`, `fog`, `walls`, `activate`, `request` marks an `aiRequest` done),
+  `sceneUpdate` (name/grid; walls, fog and tokens clipped to a smaller grid), `sceneRemove` (not the active
+  scene; characters stay). MCP `create_scene` (image_path or base64, cols/rows or grid_size, request).
+  The editor draws its own canvas preview (works for scenes that aren't active, players see nothing);
+  `autoWalls` (dark/edge-heavy squares vs the map's median / calm-floor quartile) only suggests walls.
 - **DM tools** (`client/src/dm/ToolsBar.tsx`, the dock tab next to Party): a hotbar of 5 pages x 12 x 3
   slots (44 px, 1x frames); page layout logic in `barLayout.ts` (`DM_TOOLS`, `toolPages`/`setTool`/
   `clearTool`/`addTool`, tested; localStorage `verge.dmtools.<dmId>`, `verge.dmtoolpage.<dmId>`). A slot is
