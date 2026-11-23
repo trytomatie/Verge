@@ -1265,6 +1265,54 @@
    "w": 37,
    "h": 38
   },
+  "icon_feat_squat_nimbleness": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_feat_wood_elf_magic": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_feat_artificer_initiate": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_feat_chef": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_crusher": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_eldritch_adept": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_fey_touched": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_fighting_initiate": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_gunner": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_metamagic_adept": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_piercer": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_poisoner": {
+   "w": 39,
+   "h": 40
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
