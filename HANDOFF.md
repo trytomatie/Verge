@@ -26,7 +26,7 @@ other PCs and runs the table).
   rolls, combat tactics.
 - **Rules** (`server/rules/`, contract in `shared/rules-api.ts`): automatic judging (attack vs AC, saves,
   damage applied), spells and slots, action economy, initiative, death saves, rests, creative charges +
-  `rule`, `monsterTurn` from tactics keywords, dialogue. `shared/hotbar.ts` `hotbarOf()` builds the action
+  `rule`, `monsterTurn` from tactics keywords, dialogue. `markDown` (table.ts): the dead stay dead on heals/damage; only the DM's `setHp` or Revivify revives. `shared/hotbar.ts` `hotbarOf()` builds the action
   bar on both sides; `shared/spells.ts` holds spell/weapon/class data. Melee weapons on the bar are melee
   only; `act:throw` carries `options` (`throwablesOf`: thrown weapons, inventory flasks/torch/rock, "nearby")
   and `use` takes `item` (id or loose name; consumables are used up, thrown weapons aren't tracked); the
@@ -57,7 +57,7 @@ other PCs and runs the table).
   `Character.effects` on the caster (rounds left, counted at the caster's turn start; conditions on the
   targets come off when it ends; end-of-turn saves; auras); fights end minute-long ones, rests the rest.
   Reactions: the AI/NPCs cast at once, an online player gets `Character.ask` (toast in bar.tsx) answered
-  with `react`; unanswered = declined at the turn's end. `kind: 'util'` spells only log their text (the
+  with `react` (or a click on that spell's bar slot); unanswered = declined at the turn's end, so `monsterTurn` keeps the turn open (`waiting: 'reaction'`) while any `ask` is pending. `kind: 'util'` spells only log their text (the
   DM narrates). Tests: `tests/spells.test.ts`.
 - **AI** (`server/mcp.ts`): stateless streamable-HTTP MCP at `/mcp` (Bearer token, or `/mcp/<token>` for
   app connectors). Tools act as `{role:'ai'}`, gated by `settings.aiRole`; names are matched loosely

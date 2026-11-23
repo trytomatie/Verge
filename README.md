@@ -104,12 +104,6 @@ Open the link, type your name and the table password, pick your character. If th
 - **Journal** (**J**, or the **Journal** button by the menu): tabs Quests (objectives, rewards, the quest's
   story), Notes (your own, **Private** or **Shared with the party**; the DM reads shared ones), People,
   Places and Recap (session summaries). A new or updated quest pops a "Journal updated" banner.
-- **Emote** (under Draw, or **E**; also on your own token's right-click menu): a wheel of 12 (wave, cheer,
-  laugh, bow, shrug, angry, cry, think, heart, sleep, point, dance). Your sprite plays it where it has the
-  animation, else a pixel icon bobs over your head, with a little jingle in your voice.
-- **Voices and music:** speech bubbles, the talk panel and the narration beep letter by letter in each
-  character's voice (Undertale-style). Your PC's voice: the **Voice** row in your sheet (pitch, speed,
-  sound, Test). **Menu:** your own Music / Ambience / Voices volumes and mutes, narrator voice on or off.
 - **Say** (bottom right): talk in character; `/r 1d20+3` rolls dice. Conversations with NPCs pop up
   with answer options (some with a skill check) or your own words.
 - Click any token to look at it. **Right-click a token** for a menu: Look, Talk, and the bar's actions that
