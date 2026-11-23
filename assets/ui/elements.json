@@ -2461,6 +2461,54 @@
    "w": 38,
    "h": 39
   },
+  "icon_item_trident_of_fish_command": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_vicious_weapon": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_item_weapon_of_warning": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_weapon_1": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_weapon_2": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_weapon_3": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_ammunition_1": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_ammunition_2": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_ammunition_3": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_arrow_of_slaying": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_item_moon_touched_sword": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_unbreakable_arrow": {
+   "w": 39,
+   "h": 39
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
