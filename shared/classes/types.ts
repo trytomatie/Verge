@@ -50,7 +50,7 @@ export interface ClassFeature {
   passive?: boolean; // on the bar only as information ("added by itself")
   text?: (level: number) => string; // a shared/i18n message: msg(key hb.<id>.text, params)
   choices?: Choice;
-  picks?: (c: Character) => PickOption[]; // a "which one?" menu on the bar (Wild Shape forms); the pick is sent as `item`
+  picks?: (c: Character) => PickOption[] | undefined; // a "which one?" menu on the bar (Wild Shape forms); the pick is sent as `item`; undefined = no menu right now
   when?: (c: Character) => boolean; // only with this pick (an invocation, a pact boon); the feature exists only when true
 }
 

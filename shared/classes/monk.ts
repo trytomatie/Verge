@@ -2,9 +2,10 @@
 import type { Character } from '../types.ts';
 import { msg } from '../i18n/msg.ts';
 import { at, feat, mod } from './common.ts';
-import type { ClassDef, ClassFeature } from './types.ts';
+import type { ClassDef, ClassFeature, PickOption } from './types.ts';
 
 const txt = (id: string) => () => msg(`hb.${id}.text`);
+const lvlTxt = (id: string) => (L: number) => msg(`hb.${id}.text`, { n: L, x3: 3 * L, x5: 5 * L });
 
 /** Unarmored Movement bonus in feet by monk level. */
 export const unarmoredMove = at({ 2: 10, 6: 15, 10: 20, 14: 25, 18: 30 });
@@ -22,15 +23,36 @@ export const kiLeft = (c: Character, level: number) => Math.max(0, level - (c.re
 /** Uses of a feature that costs `n` ki: how often the pool still pays for it (the bar blocks it at 0). */
 const ki = (n: number) => (L: number, c: Character) => Math.floor(kiLeft(c, L) / n);
 
-/** The Way of the Four Elements disciplines open at level 3 (besides Elemental Attunement, always known). */
+/** The Way of the Four Elements disciplines open at level 3 (besides Elemental Attunement, always known),
+ *  and the ones that open at 6 and 11. A new one is picked at 3, 6 and 11 (the features below). */
 export const DISCIPLINES = ['fangs-of-the-fire-snake', 'fist-of-four-thunders', 'fist-of-unbroken-air', 'rush-of-the-gale-spirits', 'shape-the-flowing-river', 'sweeping-cinder-strike', 'water-whip'];
-export const disciplinesOf = (c: Character): string[] => {
-  const p = c.sheet.choices?.['disciple-of-the-elements'];
-  return Array.isArray(p) ? p : p ? [p] : [];
+export const DISCIPLINES_6 = ['clench-of-the-north-wind', 'gong-of-the-summit'];
+export const DISCIPLINES_11 = ['flames-of-the-phoenix', 'mist-stance', 'ride-the-wind'];
+const PICKED_AT = ['disciple-of-the-elements', 'elemental-discipline-6', 'elemental-discipline-11'];
+export const disciplinesOf = (c: Character): string[] =>
+  [...new Set(PICKED_AT.flatMap(id => {
+    const p = c.sheet.choices?.[id];
+    return Array.isArray(p) ? p : p ? [p] : [];
+  }))];
+
+/** The most ki one discipline may take, extra ki raising its spell level (PHB: 2 at 3rd, 3 at 5th, 4 at 9th...). */
+export const kiCap = at({ 1: 2, 5: 3, 9: 4, 13: 5, 17: 6 });
+
+/** The ki menu of a discipline that grows with more ki (base cost `n`; `dice`: +1d10 per extra ki instead of a
+ *  spell level): only when the level and the pool allow more than the base. */
+const kiPicks = (n: number, slot = 0) => (c: Character): PickOption[] | undefined => {
+  const L = c.sheet.level || 1, top = Math.min(kiCap(L), kiLeft(c, L));
+  if (top <= n) return;
+  return Array.from({ length: top - n + 1 }, (_, i) => n + i).map(k => ({
+    id: String(k), name: `${k} ki`, nameMsg: msg('pick.monkKi', { n: k }),
+    hint: slot ? msg('pick.monkKiSlot', { slot: slot + k - n }) : msg('pick.monkKiDice', { dice: `${3 + k - n}d10` }),
+  }));
 };
 
 const discipline = (id: string, name: string, n: number, o: Partial<ClassFeature> = {}) =>
   feat(id, name, 3, { cost: 'action', target: 'area', max: ki(n), text: txt(id), when: c => disciplinesOf(c).includes(id), ...o });
+const disciplinePick = (level: number, options: string[]) =>
+  feat(`elemental-discipline-${level}`, 'Elemental Discipline', level, { text: txt(`elemental-discipline-${level}`), choices: { count: 1, options, key: 'discipline' } });
 const shadowArt = (id: string, name: string, o: Partial<ClassFeature>) => feat(id, name, 3, { cost: 'action', max: ki(2), text: txt(id), ...o });
 const openHand = (id: string, name: string) => feat(id, name, 3, { cost: 'bonus', target: 'token', max: ki(1), text: txt(id) });
 
@@ -62,6 +84,14 @@ export const monk: ClassDef = {
     feat('step-of-the-wind-disengage', 'Step of the Wind: Disengage', 2, { cost: 'bonus', target: 'self', max: ki(1), text: txt('step-of-the-wind-disengage') }),
     feat('unarmored-movement', 'Unarmored Movement', 2, { text: L => msg('hb.unarmored-movement.text', { ft: unarmoredMove(L) }) }),
     feat('deflect-missiles', 'Deflect Missiles', 3, { cost: 'reaction', target: 'none', passive: true, text: L => msg('hb.deflect-missiles.text', { n: L }) }),
+    feat('slow-fall', 'Slow Fall', 4, { cost: 'reaction', target: 'self', text: lvlTxt('slow-fall') }),
+    feat('extra-attack-monk', 'Extra Attack', 5, { text: txt('extra-attack-monk') }),
+    feat('stunning-strike', 'Stunning Strike', 5, { cost: 'free', target: 'self', max: ki(1), text: txt('stunning-strike') }),
+    feat('ki-empowered-strikes', 'Ki-Empowered Strikes', 6, { text: txt('ki-empowered-strikes') }),
+    feat('evasion-monk', 'Evasion', 7, { text: txt('evasion-monk') }),
+    feat('stillness-of-mind', 'Stillness of Mind', 7, { cost: 'action', target: 'self', text: txt('stillness-of-mind') }),
+    feat('unarmored-movement-2', 'Unarmored Movement (walls and water)', 9, { text: txt('unarmored-movement-2') }),
+    feat('purity-of-body', 'Purity of Body', 10, { text: txt('purity-of-body') }),
   ],
   subclasses: [
     {
@@ -72,6 +102,8 @@ export const monk: ClassDef = {
         openHand('flurry-topple', 'Flurry: Topple'),
         openHand('flurry-push', 'Flurry: Push'),
         openHand('flurry-addle', 'Flurry: Addle'),
+        feat('wholeness-of-body', 'Wholeness of Body', 6, { cost: 'action', target: 'self', max: () => 1, rest: 'long', text: lvlTxt('wholeness-of-body') }),
+        feat('tranquility', 'Tranquility', 11, { text: txt('tranquility') }),
       ],
     },
     {
@@ -84,6 +116,8 @@ export const monk: ClassDef = {
         shadowArt('shadow-pass-without-trace', 'Shadow Arts: Pass without Trace', { target: 'self' }),
         shadowArt('shadow-silence', 'Shadow Arts: Silence', { target: 'area' }),
         feat('shadow-minor-illusion', 'Shadow Arts: Minor Illusion', 3, { cost: 'action', target: 'area', text: txt('shadow-minor-illusion') }),
+        feat('shadow-step', 'Shadow Step', 6, { cost: 'bonus', target: 'area', rangeFt: 60, text: txt('shadow-step') }),
+        feat('cloak-of-shadows', 'Cloak of Shadows', 11, { cost: 'action', target: 'self', text: txt('cloak-of-shadows') }),
       ],
     },
     {
@@ -93,12 +127,19 @@ export const monk: ClassDef = {
         feat('disciple-of-the-elements', 'Disciple of the Elements', 3, { text: txt('disciple-of-the-elements'), choices: { count: 1, options: DISCIPLINES, key: 'discipline' } }),
         feat('elemental-attunement', 'Elemental Attunement', 3, { cost: 'action', target: 'self', text: txt('elemental-attunement') }),
         discipline('fangs-of-the-fire-snake', 'Fangs of the Fire Snake', 1, { cost: 'free', target: 'self' }),
-        discipline('fist-of-four-thunders', 'Fist of Four Thunders', 2),
-        discipline('fist-of-unbroken-air', 'Fist of Unbroken Air', 2, { target: 'token', rangeFt: 30 }),
+        discipline('fist-of-four-thunders', 'Fist of Four Thunders', 2, { picks: kiPicks(2, 1) }),
+        discipline('fist-of-unbroken-air', 'Fist of Unbroken Air', 2, { target: 'token', rangeFt: 30, picks: kiPicks(2) }),
         discipline('rush-of-the-gale-spirits', 'Rush of the Gale Spirits', 2),
         discipline('shape-the-flowing-river', 'Shape the Flowing River', 1),
-        discipline('sweeping-cinder-strike', 'Sweeping Cinder Strike', 2),
-        discipline('water-whip', 'Water Whip', 2, { target: 'token', rangeFt: 30 }),
+        discipline('sweeping-cinder-strike', 'Sweeping Cinder Strike', 2, { picks: kiPicks(2, 1) }),
+        discipline('water-whip', 'Water Whip', 2, { target: 'token', rangeFt: 30, picks: kiPicks(2) }),
+        disciplinePick(6, [...DISCIPLINES, ...DISCIPLINES_6]),
+        discipline('clench-of-the-north-wind', 'Clench of the North Wind', 3, { level: 6, target: 'token', rangeFt: 60, picks: kiPicks(3, 2) }),
+        discipline('gong-of-the-summit', 'Gong of the Summit', 3, { level: 6, picks: kiPicks(3, 2) }),
+        disciplinePick(11, [...DISCIPLINES, ...DISCIPLINES_6, ...DISCIPLINES_11]),
+        discipline('flames-of-the-phoenix', 'Flames of the Phoenix', 4, { level: 11, picks: kiPicks(4, 3) }),
+        discipline('mist-stance', 'Mist Stance', 4, { level: 11, target: 'self' }),
+        discipline('ride-the-wind', 'Ride the Wind', 4, { level: 11, target: 'self' }),
       ],
     },
   ],
@@ -170,6 +211,76 @@ export const monk: ClassDef = {
     'discipline.shape-the-flowing-river': 'Shape the Flowing River',
     'discipline.sweeping-cinder-strike': 'Sweeping Cinder Strike',
     'discipline.water-whip': 'Water Whip',
+    // levels 4-12
+    'hb.slow-fall': 'Slow Fall',
+    'hb.slow-fall.text': 'Reaction when you fall: you take {x5} less falling damage (logged for the DM, who applies the fall).',
+    'hb.extra-attack-monk': 'Extra Attack',
+    'hb.extra-attack-monk.text': 'The Attack action makes two weapon attacks: after the first, a weapon attack this turn costs nothing.',
+    'hb.stunning-strike': 'Stunning Strike',
+    'hb.stunning-strike.text': 'Free, toggled on: your next melee weapon hit costs 1 ki and the target makes a CON save against your ki DC or is stunned until the end of your next turn. Use it again to switch it off.',
+    'hb.ki-empowered-strikes': 'Ki-Empowered Strikes',
+    'hb.ki-empowered-strikes.text': 'Your unarmed strikes count as magical against resistance and immunity to nonmagical attacks (the DM applies it: the engine does not track magical damage).',
+    'hb.evasion-monk': 'Evasion',
+    'hb.evasion-monk.text': 'When an effect lets you make a DEX save for half damage, you take none on a success and only half on a failure.',
+    'hb.stillness-of-mind': 'Stillness of Mind',
+    'hb.stillness-of-mind.text': 'Action: end one effect on yourself that makes you charmed or frightened.',
+    'hb.unarmored-movement-2': 'Unarmored Movement',
+    'hb.unarmored-movement-2.text': 'On your turn you can move along vertical surfaces and across liquids without falling (the DM adjudicates where you stand when your move ends).',
+    'hb.purity-of-body': 'Purity of Body',
+    'hb.purity-of-body.text': 'You are immune to disease and poison: no poison damage, and the poisoned condition falls off you.',
+    'hb.wholeness-of-body': 'Wholeness of Body',
+    'hb.wholeness-of-body.text': 'Action, once per long rest: you regain {x3} hit points.',
+    'hb.tranquility': 'Tranquility',
+    'hb.tranquility.text': 'After a long rest you are under a sanctuary effect: a creature attacking you makes a WIS save against your ki DC or misses. It ends when you attack or cast a spell.',
+    'hb.shadow-step': 'Shadow Step',
+    'hb.shadow-step.text': 'Bonus action: from dim light or darkness, teleport up to 60 ft to a free square in dim light or darkness. Your next melee attack this turn has advantage.',
+    'hb.cloak-of-shadows': 'Cloak of Shadows',
+    'hb.cloak-of-shadows.text': 'Action, in dim light or darkness: you become invisible until you attack, cast a spell or end a turn in bright light.',
+    'hb.elemental-discipline-6': 'Elemental Discipline',
+    'hb.elemental-discipline-6.text': 'Learn one more elemental discipline. You may spend extra ki on a discipline (3 ki at most from level 5, 4 from level 9) to raise its spell level or damage.',
+    'hb.elemental-discipline-11': 'Elemental Discipline',
+    'hb.elemental-discipline-11.text': 'Learn one more elemental discipline.',
+    'hb.clench-of-the-north-wind': 'Clench of the North Wind',
+    'hb.clench-of-the-north-wind.text': '3 ki: cast hold person (WIS save or paralyzed, concentration); more ki adds targets',
+    'hb.gong-of-the-summit': 'Gong of the Summit',
+    'hb.gong-of-the-summit.text': '3 ki: cast shatter (10 ft sphere, CON save, 3d8 thunder); more ki adds 1d8 each',
+    'hb.flames-of-the-phoenix': 'Flames of the Phoenix',
+    'hb.flames-of-the-phoenix.text': '4 ki: cast fireball (20 ft sphere, DEX save, 8d6 fire)',
+    'hb.mist-stance': 'Mist Stance',
+    'hb.mist-stance.text': '4 ki: cast gaseous form on yourself (concentration)',
+    'hb.ride-the-wind': 'Ride the Wind',
+    'hb.ride-the-wind.text': '4 ki: cast fly on yourself (60 ft flying speed, concentration)',
+    'discipline.clench-of-the-north-wind': 'Clench of the North Wind',
+    'discipline.gong-of-the-summit': 'Gong of the Summit',
+    'discipline.flames-of-the-phoenix': 'Flames of the Phoenix',
+    'discipline.mist-stance': 'Mist Stance',
+    'discipline.ride-the-wind': 'Ride the Wind',
+    'pick.monkKi': '{n} ki',
+    'pick.monkKiSlot': 'as a level {slot} spell',
+    'pick.monkKiDice': '{dice} damage',
+    'cond.stunning strike': 'stunning strike',
+    'sh.cond.stunning strike': 'The next melee weapon hit spends 1 ki to try to stun the target.',
+    'cond.tranquility': 'tranquility',
+    'sh.cond.tranquility': 'Attackers make a WIS save or miss; ends when the monk attacks or casts a spell.',
+    'cond.shadow step': 'shadow step',
+    'sh.cond.shadow step': 'The next melee attack this turn has advantage.',
+    'why.shadow-step': 'Shadow Step',
+    'why.purity-of-body': 'Purity of Body',
+    'err.monkNotDark': 'Only from dim light or darkness',
+    'err.monkLanding': 'Pick a free square in dim light or darkness within 60 ft',
+    'log.monkSlowFall': 'slows the fall: {n} less falling damage',
+    'log.monkStunPrimed': 'gathers ki for a stunning strike',
+    'log.monkStunOff': 'lets the stunning strike go',
+    'log.monkStunFail': '{name} is stunned (CON {sv} vs DC {dc})',
+    'log.monkStunOk': '{name} shakes off the stunning strike (CON {sv} vs DC {dc})',
+    'log.monkStill': 'calms the mind: {conds} end',
+    'log.monkStillNone': 'calms the mind',
+    'log.monkWhole': 'restores body and spirit',
+    'log.monkTranqOk': '{name} overcomes the tranquility (WIS {sv} vs DC {dc})',
+    'log.monkTranqFail': "{name} can't bring itself to strike {target} (WIS {sv} vs DC {dc})",
+    'log.monkShadowStep': 'steps from shadow to shadow',
+    'log.monkCloak': 'wraps themself in shadow',
+    'log.monkEvasion': 'Evasion: {target} takes {dmg} instead of {was}',
     'cond.no reactions': 'no reactions',
     'sh.cond.no reactions': "Can take no reactions until the end of the Open Hand monk's next turn.",
     'cond.fire snake': 'fire snake',
@@ -264,6 +375,76 @@ export const monk: ClassDef = {
     'discipline.shape-the-flowing-river': 'Den fließenden Fluss formen',
     'discipline.sweeping-cinder-strike': 'Fegender Aschenschlag',
     'discipline.water-whip': 'Wasserpeitsche',
+    // Stufen 4-12
+    'hb.slow-fall': 'Langsamer Fall',
+    'hb.slow-fall.text': 'Reaktion, wenn du fällst: du nimmst {x5} weniger Fallschaden (für den SL protokolliert, der den Sturz abhandelt).',
+    'hb.extra-attack-monk': 'Zusätzlicher Angriff',
+    'hb.extra-attack-monk.text': 'Die Angriffsaktion umfasst zwei Waffenangriffe: nach dem ersten kostet ein Waffenangriff in diesem Zug nichts.',
+    'hb.stunning-strike': 'Betäubender Schlag',
+    'hb.stunning-strike.text': 'Frei, eingeschaltet: dein nächster Nahkampfwaffentreffer kostet 1 Ki, und das Ziel macht einen KO-Rettungswurf gegen deinen Ki-SG oder ist bis zum Ende deines nächsten Zuges betäubt. Erneut benutzen schaltet ihn aus.',
+    'hb.ki-empowered-strikes': 'Ki-verstärkte Schläge',
+    'hb.ki-empowered-strikes.text': 'Deine waffenlosen Schläge gelten als magisch gegen Resistenz und Immunität gegen nichtmagische Angriffe (der SL wendet es an: die Engine verfolgt magischen Schaden nicht).',
+    'hb.evasion-monk': 'Entrinnen',
+    'hb.evasion-monk.text': 'Erlaubt dir ein Effekt einen GES-Rettungswurf für halben Schaden, nimmst du bei Erfolg keinen und bei Misserfolg nur halben Schaden.',
+    'hb.stillness-of-mind': 'Ruhe des Geistes',
+    'hb.stillness-of-mind.text': 'Aktion: beende einen Effekt auf dir, der dich bezaubert oder verängstigt.',
+    'hb.unarmored-movement-2': 'Ungerüstete Bewegung',
+    'hb.unarmored-movement-2.text': 'In deinem Zug kannst du dich an senkrechten Flächen und über Flüssigkeiten bewegen, ohne zu fallen (der SL entscheidet, wo du am Ende deiner Bewegung stehst).',
+    'hb.purity-of-body': 'Reinheit des Körpers',
+    'hb.purity-of-body.text': 'Du bist immun gegen Krankheit und Gift: kein Giftschaden, und der Zustand vergiftet fällt von dir ab.',
+    'hb.wholeness-of-body': 'Ganzheit des Körpers',
+    'hb.wholeness-of-body.text': 'Aktion, einmal pro langer Rast: du erhältst {x3} Trefferpunkte zurück.',
+    'hb.tranquility': 'Gelassenheit',
+    'hb.tranquility.text': 'Nach einer langen Rast schützt dich ein Heiligtum-Effekt: wer dich angreift, macht einen WEI-Rettungswurf gegen deinen Ki-SG oder verfehlt. Er endet, wenn du angreifst oder zauberst.',
+    'hb.shadow-step': 'Schattenschritt',
+    'hb.shadow-step.text': 'Bonusaktion: aus dämmrigem Licht oder Dunkelheit bis zu 60 ft auf ein freies Feld in dämmrigem Licht oder Dunkelheit teleportieren. Dein nächster Nahkampfangriff in diesem Zug hat Vorteil.',
+    'hb.cloak-of-shadows': 'Mantel der Schatten',
+    'hb.cloak-of-shadows.text': 'Aktion, in dämmrigem Licht oder Dunkelheit: du wirst unsichtbar, bis du angreifst, zauberst oder einen Zug in hellem Licht beendest.',
+    'hb.elemental-discipline-6': 'Elementardisziplin',
+    'hb.elemental-discipline-6.text': 'Lerne eine weitere Elementardisziplin. Du kannst zusätzliches Ki in eine Disziplin stecken (ab Stufe 5 höchstens 3 Ki, ab Stufe 9 4), um ihren Zaubergrad oder Schaden zu erhöhen.',
+    'hb.elemental-discipline-11': 'Elementardisziplin',
+    'hb.elemental-discipline-11.text': 'Lerne eine weitere Elementardisziplin.',
+    'hb.clench-of-the-north-wind': 'Griff des Nordwinds',
+    'hb.clench-of-the-north-wind.text': '3 Ki: Person festhalten wirken (WEI-Rettung oder gelähmt, Konzentration); mehr Ki für weitere Ziele',
+    'hb.gong-of-the-summit': 'Gong des Gipfels',
+    'hb.gong-of-the-summit.text': '3 Ki: Zersplittern wirken (10-ft-Kugel, KO-Rettung, 3W8 Schall); je weiteres Ki 1W8 mehr',
+    'hb.flames-of-the-phoenix': 'Flammen des Phönix',
+    'hb.flames-of-the-phoenix.text': '4 Ki: Feuerball wirken (20-ft-Kugel, GES-Rettung, 8W6 Feuer)',
+    'hb.mist-stance': 'Nebelhaltung',
+    'hb.mist-stance.text': '4 Ki: Gasförmige Gestalt auf dich selbst wirken (Konzentration)',
+    'hb.ride-the-wind': 'Auf dem Wind reiten',
+    'hb.ride-the-wind.text': '4 Ki: Fliegen auf dich selbst wirken (60 ft Fluggeschwindigkeit, Konzentration)',
+    'discipline.clench-of-the-north-wind': 'Griff des Nordwinds',
+    'discipline.gong-of-the-summit': 'Gong des Gipfels',
+    'discipline.flames-of-the-phoenix': 'Flammen des Phönix',
+    'discipline.mist-stance': 'Nebelhaltung',
+    'discipline.ride-the-wind': 'Auf dem Wind reiten',
+    'pick.monkKi': '{n} Ki',
+    'pick.monkKiSlot': 'als Zauber des {slot}. Grades',
+    'pick.monkKiDice': '{dice} Schaden',
+    'cond.stunning strike': 'betäubender Schlag',
+    'sh.cond.stunning strike': 'Der nächste Nahkampfwaffentreffer kostet 1 Ki und versucht, das Ziel zu betäuben.',
+    'cond.tranquility': 'Gelassenheit',
+    'sh.cond.tranquility': 'Angreifer machen einen WEI-Rettungswurf oder verfehlen; endet, wenn der Mönch angreift oder zaubert.',
+    'cond.shadow step': 'Schattenschritt',
+    'sh.cond.shadow step': 'Der nächste Nahkampfangriff in diesem Zug hat Vorteil.',
+    'why.shadow-step': 'Schattenschritt',
+    'why.purity-of-body': 'Reinheit des Körpers',
+    'err.monkNotDark': 'Nur aus dämmrigem Licht oder Dunkelheit',
+    'err.monkLanding': 'Wähle ein freies Feld in dämmrigem Licht oder Dunkelheit in 60 ft',
+    'log.monkSlowFall': 'bremst den Fall: {n} weniger Fallschaden',
+    'log.monkStunPrimed': 'sammelt Ki für einen betäubenden Schlag',
+    'log.monkStunOff': 'lässt den betäubenden Schlag fallen',
+    'log.monkStunFail': '{name} ist betäubt (KO {sv} gegen SG {dc})',
+    'log.monkStunOk': '{name} schüttelt den betäubenden Schlag ab (KO {sv} gegen SG {dc})',
+    'log.monkStill': 'beruhigt den Geist: {conds} endet',
+    'log.monkStillNone': 'beruhigt den Geist',
+    'log.monkWhole': 'stellt Körper und Geist wieder her',
+    'log.monkTranqOk': '{name} überwindet die Gelassenheit (WEI {sv} gegen SG {dc})',
+    'log.monkTranqFail': '{name} bringt es nicht über sich, {target} anzugreifen (WEI {sv} gegen SG {dc})',
+    'log.monkShadowStep': 'tritt von Schatten zu Schatten',
+    'log.monkCloak': 'hüllt sich in Schatten',
+    'log.monkEvasion': 'Entrinnen: {target} nimmt {dmg} statt {was}',
     'cond.no reactions': 'keine Reaktionen',
     'sh.cond.no reactions': 'Keine Reaktionen bis zum Ende des nächsten Zuges des Mönchs der offenen Hand.',
     'cond.fire snake': 'Feuerschlange',

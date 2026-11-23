@@ -3,15 +3,16 @@
 // often the pool still pays for them. "Attacked this turn" (Martial Arts, Flurry of Blows) is a turn stamp
 // in resources._monkAtk, set by the attack hook.
 import type { Feature } from '../../../shared/classes/index.ts';
-import { kiLeft } from '../../../shared/classes/monk.ts';
+import { kiCap, kiLeft } from '../../../shared/classes/monk.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { hasFeature, turnInfo, weaponsOf } from '../../../shared/hotbar.ts';
 import { mod, statsOf, weaponInfo } from '../../../shared/spells.ts';
-import type { Attack, Character, Token } from '../../../shared/types.ts';
-import { charOfToken, refuse, type Ctx, type Result } from '../../table.ts';
-import { offerReaction, type AttackInfo, type DamageInfo, type HitInfo, type UseOpts } from '../classes.ts';
+import type { Attack, Character, GameState, Token } from '../../../shared/types.ts';
+import { lightLevels } from '../../../shared/vision.ts';
+import { charOfToken, refuse, scene, type Ctx, type Result } from '../../table.ts';
+import { offerReaction, spendUse, type AttackedInfo, type AttackInfo, type CastInfo, type DamageInfo, type HitInfo, type RolledInfo, type SaveDamageInfo, type UseOpts } from '../classes.ts';
 import { common, isRefusal, liveTarget, tooFar, weaponAttack } from '../combat.ts';
-import { addCond, attackRoll, bodies, dropConds, freeAt, ftPer, gap, has, hostile, isOut, name, rollEv, saveRoll, settle, signed, stamp, walk } from '../core.ts';
+import { addCond, attackRoll, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, signed, stamp, walk } from '../core.ts';
 import { castSpell } from '../spells.ts';
 
 // PHB monk weapons: unarmed strikes, shortswords and simple melee weapons that are neither two-handed nor heavy
@@ -32,7 +33,7 @@ function payKi(c: Character, n: number) {
 
 /** Martial Arts and Flurry of Blows come after attacking with an unarmed strike or monk weapon this turn
  *  (out of a fight there are no turns to count). */
-const attacked = (ctx: Ctx, c: Character) => !ctx.state.combat || c.resources?._monkAtk === stamp(ctx.state);
+const attackedThisTurn = (ctx: Ctx, c: Character) => !ctx.state.combat || c.resources?._monkAtk === stamp(ctx.state);
 
 /** The unarmed strike (Martial Arts die), longer and burning with Fangs of the Fire Snake. */
 function unarmed(c: Character): Attack {
@@ -76,13 +77,23 @@ function canReact(ctx: Ctx, c: Character) {
 /** Is a player at the table to answer a "Use it?" prompt for this creature? */
 const asks = (ctx: Ctx, c: Character) => c.kind === 'pc' && !!c.player && !!ctx.state.players[c.player]?.online;
 
+/** Light on a square of the active scene: 0 dark, 1 dim, 2 bright (shared/vision.ts). */
+function lightAt(s: GameState, x: number, y: number) {
+  const sc = scene(s);
+  if (!sc || x < 0 || y < 0 || x >= sc.grid.cols || y >= sc.grid.rows) return 2;
+  return lightLevels(s, sc)[y * sc.grid.cols + x] ?? 2;
+}
+
+/** The ki a discipline is used with: `opts.item` from its ki menu, between the base cost and the level's cap. */
+const kiFor = (c: Character, base: number, opts: UseOpts) => Math.max(base, Math.min(kiCap(lvl(c)), Math.floor(Number(opts.item)) || base));
+
 /* ------------------------------------------------------------ the bar */
 
 export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[], opts: UseOpts = {}): Result {
   const who = name(c);
   switch (f.id) {
     case 'martial-arts': {
-      if (!attacked(ctx, c)) return refuse('err.monkAttackFirst');
+      if (!attackedThisTurn(ctx, c)) return refuse('err.monkAttackFirst');
       const r = liveTarget(ctx, targets);
       if (isRefusal(r)) return r;
       return weaponAttack(ctx, c, me, unarmed(c), r.t);
@@ -132,12 +143,58 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       ctx.log('act', msg('log.monkFireSnake', { ki: kiOf(c) }), { who });
       return done(f.id);
     }
+    // disciplines that cast a spell: extra ki (the ki menu) raises the spell level
     case 'fist-of-four-thunders':
-      return kiCast(ctx, c, me, 2, 'thunderwave', 1, targets, opts);
+    case 'sweeping-cinder-strike':
+    case 'clench-of-the-north-wind':
+    case 'gong-of-the-summit':
+    case 'flames-of-the-phoenix': {
+      const [key, base, slot] = DISCIPLINE_SPELLS[f.id];
+      const k = kiFor(c, base, opts);
+      return kiCast(ctx, c, me, k, key, slot + k - base, targets, opts);
+    }
+    case 'mist-stance':
+      return kiCast(ctx, c, me, 4, 'gaseous form', 3, [me], opts);
+    case 'ride-the-wind':
+      return kiCast(ctx, c, me, 4, 'fly', 3, [me], opts);
     case 'rush-of-the-gale-spirits':
       return kiCast(ctx, c, me, 2, 'gust of wind', 2, targets, opts);
-    case 'sweeping-cinder-strike':
-      return kiCast(ctx, c, me, 2, 'burning hands', 1, targets, opts);
+    // levels 4-12
+    case 'slow-fall': {
+      const n = 5 * lvl(c);
+      ctx.log('act', msg('log.monkSlowFall', { n }), { who });
+      return done(f.id, { less: n, narrate: true }); // shortcut: no falling in the engine, the DM applies the fall
+    }
+    case 'stunning-strike':
+      if (has(c, 'stunning strike')) {
+        dropConds(c, x => x === 'stunning strike');
+        ctx.log('act', msg('log.monkStunOff'), { who });
+        return done(f.id, { on: false });
+      }
+      addCond(c, 'stunning strike');
+      ctx.log('act', msg('log.monkStunPrimed'), { who });
+      return done(f.id, { on: true });
+    case 'stillness-of-mind': {
+      const gone: string[] = c.conditions.filter(x => x === 'charmed' || x === 'frightened');
+      dropConds(c, x => gone.includes(x));
+      ctx.emit({ type: 'anim', token: me.id, anim: 'cast' });
+      ctx.log('act', gone.length ? msg('log.monkStill', { conds: gone.join(', ') }) : msg('log.monkStillNone'), { who });
+      return done(f.id, { ended: gone });
+    }
+    case 'wholeness-of-body':
+      spendUse(c, f);
+      ctx.emit({ type: 'anim', token: me.id, anim: 'cast' });
+      ctx.log('act', msg('log.monkWhole'), { who });
+      heal(ctx, c, 3 * lvl(c), f.name);
+      return done(f.id, { healed: 3 * lvl(c) });
+    case 'shadow-step':
+      return shadowStep(ctx, c, me, opts);
+    case 'cloak-of-shadows':
+      if (lightAt(ctx.state, me.x, me.y) >= 2) return refuse('err.monkNotDark');
+      addCond(c, 'invisible');
+      (c.resources ??= {})._cloak = 1;
+      ctx.log('act', msg('log.monkCloak'), { who });
+      return done(f.id);
     case 'shape-the-flowing-river': {
       const no = payKi(c, 1);
       if (no) return no;
@@ -152,10 +209,34 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
   return refuse('err.featPassive', { name: f.name });
 }
 
+/** Disciplines that cast a spell with a ki menu: [spell, base ki, spell level at the base ki]. */
+const DISCIPLINE_SPELLS: Record<string, [string, number, number]> = {
+  'fist-of-four-thunders': ['thunderwave', 2, 1],
+  'sweeping-cinder-strike': ['burning hands', 2, 1],
+  'clench-of-the-north-wind': ['hold person', 3, 2],
+  'gong-of-the-summit': ['shatter', 3, 2],
+  'flames-of-the-phoenix': ['fireball', 4, 3],
+};
+
+/** Shadow Step: from dim light or darkness to a free square in dim light or darkness within 60 ft (a
+ *  teleport: no walk, no opportunity attacks); the next melee attack this turn has advantage. */
+function shadowStep(ctx: Ctx, c: Character, me: Token, opts: UseOpts): Result {
+  const s = ctx.state, at = opts.at;
+  if (lightAt(s, me.x, me.y) >= 2) return refuse('err.monkNotDark');
+  if (!at) return refuse('err.monkLanding');
+  const [x, y] = at.map(Math.round);
+  if (gap(s, me, { x, y, size: me.size }) > 60 || !freeAt(s, x, y, me.size, me.id) || lightAt(s, x, y) >= 2) return refuse('err.monkLanding');
+  ctx.emit({ type: 'fx', fx: 'misty step', from: me.id, at: [x, y] });
+  Object.assign(me, { x, y });
+  addCond(c, 'shadow step');
+  ctx.log('act', msg('log.monkShadowStep'), { who: name(c) });
+  return done('shadow-step', { at: [x, y] });
+}
+
 /** Flurry of Blows: 1 ki, two unarmed strikes (at two targets, or one twice; if the second target is down
  *  or out of reach by then, pushed away for instance, the next foe in reach). Open Hand Technique on each hit. */
 function flurry(ctx: Ctx, c: Character, me: Token, targets: Token[], tech: string): Result {
-  if (!attacked(ctx, c)) return refuse('err.monkAttackFirst');
+  if (!attackedThisTurn(ctx, c)) return refuse('err.monkAttackFirst');
   const first = liveTarget(ctx, targets);
   if (isRefusal(first)) return first;
   const no = payKi(c, 1);
@@ -228,11 +309,12 @@ function elementalBlow(ctx: Ctx, c: Character, me: Token, f: Feature, targets: T
   if (r.t.id === me.id) return refuse('err.attackSelf');
   const far = tooFar(ctx, me, r.t, 30, f.name);
   if (far) return far;
-  const no = payKi(c, 2);
+  const k = kiFor(c, 2, opts); // extra ki: +1d10 each
+  const no = payKi(c, k);
   if (no) return no;
   const air = f.id === 'fist-of-unbroken-air', dc = statsOf(c).spellDc;
   ctx.emit({ type: 'anim', token: me.id, anim: 'cast', target: r.t.id });
-  const rolled = rollEv(ctx, name(c), `${f.name} damage`, '3d10').total;
+  const rolled = rollEv(ctx, name(c), `${f.name} damage`, `${1 + k}d10`).total;
   const sv = saveRoll(ctx, r.c, air ? 'str' : 'dex');
   const failed = sv < dc, dmg = failed ? rolled : Math.floor(rolled / 2);
   ctx.log('roll', msg(air ? 'log.monkUnbrokenAir' : 'log.monkWaterWhip', { target: name(r.c), sv, dc, dmg }), { who: name(c) });
@@ -273,12 +355,75 @@ function throwBack(ctx: Ctx, c: Character, me: Token, targets: Token[]): Result 
 // Keyed by the character object, so nothing outlives the state it belongs to.
 const pending = new WeakMap<Character, { by: Character; die: number; type: string }>();
 
-/** Marks "attacked with a monk weapon this turn"; Martial Arts DEX for monk weapons. */
+/** Extra Attack: two weapon attacks per Attack action from level 5 (combat.ts counts them). */
+export function attacks(c: Character) {
+  return hasFeature(c, 'extra-attack-monk') ? 2 : 1;
+}
+
+/** Marks "attacked with a monk weapon this turn"; Martial Arts DEX for monk weapons; Shadow Step's
+ *  advantage; attacking ends Tranquility; Purity of Body takes away a poisoned disadvantage. */
 export function attack(x: AttackInfo) {
   const { ctx, att, a } = x;
   if (!a.spell && MONK_WEAPON.test(a.name) && ctx.state.combat && turnInfo(ctx.state).charId === att.id && hasFeature(att, 'martial-arts')) (att.resources ??= {})._monkAtk = stamp(ctx.state);
   const d = dexEdge(att, a);
   if (d) x.bonus += `+${d}`;
+  if (has(att, 'shadow step') && a.melee) {
+    x.adv(1, 'shadow-step');
+    dropConds(att, y => y === 'shadow step');
+  }
+  dropConds(att, y => y === 'tranquility');
+  if (has(att, 'poisoned') && hasFeature(att, 'purity-of-body')) {
+    dropConds(att, y => y === 'poisoned');
+    if (!has(att, 'prone') && !has(att, 'restrained')) x.adv(1, 'purity-of-body'); // cancels the 'hindered' already counted
+  }
+}
+
+/** Tranquility (sanctuary): a hostile attacker makes a WIS save against the monk's ki DC or misses.
+ *  shortcut: a natural 20 still hits, and spells that don't roll to hit ignore it. */
+export function rolled(x: RolledInfo) {
+  const { ctx, att, tgt } = x;
+  if (!has(tgt, 'tranquility') || !hostile(att, tgt) || x.nat === 20) return;
+  const dc = statsOf(tgt).spellDc, sv = saveRoll(ctx, att, 'wis');
+  const p = { name: name(att), target: name(tgt), sv, dc };
+  if (sv >= dc) ctx.log('roll', msg('log.monkTranqOk', p), { who: name(tgt) });
+  else {
+    x.total = -99;
+    ctx.log('roll', msg('log.monkTranqFail', p), { who: name(tgt) });
+  }
+}
+
+/** Stunning Strike (toggled on): a melee weapon hit spends 1 ki; CON save or stunned until the end of the
+ *  monk's next turn (resources[`_stun:<id>`] = the turn stamp, see turnEnd). */
+export function attacked(x: AttackedInfo) {
+  const { ctx, att, tgt, a } = x;
+  if (!x.hit || x.out.held || a.spell || !a.melee || !has(att, 'stunning strike') || isOut(tgt)) return;
+  if (kiOf(att) < 1) return;
+  att.resources!.ki = (att.resources!.ki || 0) + 1;
+  dropConds(att, y => y === 'stunning strike');
+  const dc = statsOf(att).spellDc, sv = saveRoll(ctx, tgt, 'con', ['stunned']);
+  if (sv < dc) {
+    addCond(tgt, 'stunned');
+    att.resources![`_stun:${tgt.id}`] = stamp(ctx.state);
+  }
+  ctx.log('roll', msg(sv < dc ? 'log.monkStunFail' : 'log.monkStunOk', { name: name(tgt), sv, dc }), { who: name(att) });
+}
+
+/** Casting a spell ends Tranquility and Cloak of Shadows. */
+export function cast(x: CastInfo) {
+  const c = x.c;
+  dropConds(c, y => y === 'tranquility');
+  if (c.resources?._cloak) {
+    delete c.resources._cloak;
+    dropConds(c, y => y === 'invisible');
+  }
+}
+
+/** Evasion: a DEX save for half takes none on a success, half on a failure (the rogue's hook, reused). */
+export function saveDamage(x: SaveDamageInfo) {
+  if (x.ab !== 'dex' || !x.half || !hasFeature(x.c, 'evasion-monk')) return x.amount;
+  const n = Math.min(x.amount, x.saved ? 0 : Math.floor(x.rolled / 2));
+  if (n !== x.amount) x.ctx.log('act', msg('log.monkEvasion', { target: name(x.c), dmg: n, was: x.amount }), { who: name(x.c) });
+  return n;
 }
 
 /** Martial Arts DEX damage, Fangs of the Fire Snake's extra fire, and Deflect Missiles (the reaction is
@@ -302,6 +447,7 @@ export function hit(x: HitInfo) {
 /** Deflect Missiles: 1d10 + DEX + monk level less; at 0 the missile is caught and may go back for 1 ki
  *  (the player is asked; NPCs and AI-played monks throw it at once). */
 export function damaged(x: DamageInfo) {
+  if (x.type === 'poison' && hasFeature(x.c, 'purity-of-body')) return 0; // Purity of Body
   const p = pending.get(x.c);
   if (!p) return x.amount;
   pending.delete(x.c);
@@ -335,12 +481,28 @@ export function turnStart(ctx: Ctx, c: Character) {
     delete c.resources._caught; // a caught missile not thrown back by now is just held
     delete c.resources._caughtType;
   }
+  // shortcut: Purity of Body drops poisoned at the monk's turn start (and before its attacks), not the moment it lands
+  if (hasFeature(c, 'purity-of-body')) dropConds(c, x => x === 'poisoned');
 }
 
-/** Fangs of the Fire Snake ends with the turn; an addled foe gets its reactions back at the end of the
- *  monk's next turn. */
+/** Fangs of the Fire Snake and Shadow Step's advantage end with the turn; an addled foe gets its reactions
+ *  back, and a stunned one comes to, at the end of the monk's next turn; Cloak of Shadows ends in bright light. */
 export function turnEnd(ctx: Ctx, c: Character) {
-  dropConds(c, x => x === 'fire snake');
+  dropConds(c, x => x === 'fire snake' || x === 'shadow step');
+  const now = stamp(ctx.state), res = c.resources;
+  for (const k of Object.keys(res || {})) {
+    if (!k.startsWith('_stun:') || res![k] === now) continue;
+    const tc = ctx.state.characters[k.slice(6)];
+    if (tc) dropConds(tc, x => x === 'stunned');
+    delete res![k];
+  }
+  if (res?._cloak) {
+    const me = bodies(ctx.state).find(b => b.c.id === c.id)?.t;
+    if (!has(c, 'invisible') || !me || lightAt(ctx.state, me.x, me.y) >= 2) {
+      delete res._cloak;
+      dropConds(c, x => x === 'invisible');
+    }
+  }
   const at = c.resources?._addled;
   if (at !== undefined && at !== stamp(ctx.state)) {
     delete c.resources!._addled;
@@ -349,8 +511,18 @@ export function turnEnd(ctx: Ctx, c: Character) {
   }
 }
 
-/** Fight-only marks don't outlast a rest. */
-export function rest(_ctx: Ctx, c: Character) {
-  dropConds(c, x => x === 'no reactions' || x === 'fire snake');
-  if (c.resources) for (const k of ['_addled', '_caught', '_caughtType', '_monkAtk', '_fangs']) delete c.resources[k];
+/** Fight-only marks don't outlast a rest; a stunned foe comes to; Tranquility starts after a long rest. */
+export function rest(ctx: Ctx, c: Character, kind?: string) {
+  dropConds(c, x => x === 'no reactions' || x === 'fire snake' || x === 'shadow step' || x === 'stunning strike');
+  if (c.resources) {
+    for (const k of Object.keys(c.resources)) {
+      if (!k.startsWith('_stun:')) continue;
+      const tc = ctx.state.characters[k.slice(6)];
+      if (tc) dropConds(tc, x => x === 'stunned');
+      delete c.resources[k];
+    }
+    if (c.resources._cloak) dropConds(c, x => x === 'invisible');
+    for (const k of ['_addled', '_caught', '_caughtType', '_monkAtk', '_fangs', '_cloak']) delete c.resources[k];
+  }
+  if (kind === 'long' && hasFeature(c, 'tranquility')) addCond(c, 'tranquility');
 }
