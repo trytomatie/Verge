@@ -1345,6 +1345,34 @@
    "w": 27,
    "h": 33
   },
+  "icon_mordenkainen_s_private_sanctum": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_otiluke_s_resilient_sphere": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_polymorph": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_staggering_smite": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_stoneskin": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_wall_of_fire": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_animate_objects": {
+   "w": 40,
+   "h": 40
+  },
   "icon_blade_ward": {
    "w": 40,
    "h": 39
