@@ -2937,6 +2937,54 @@
    "w": 38,
    "h": 39
   },
+  "icon_item_crystal_ball_of_mind_reading": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_crystal_ball_of_telepathy": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_crystal_ball_of_true_seeing": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_cube_of_force": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_cubic_gate": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_daerns_instant_fortress": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_decanter_of_endless_water": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_deck_of_illusions": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_deck_of_many_things": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_dust_of_disappearance": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_dust_of_dryness": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_dust_of_sneezing_and_choking": {
+   "w": 39,
+   "h": 39
+  },
   "icon_item_trident_of_fish_command": {
    "w": 37,
    "h": 40
