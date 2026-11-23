@@ -123,6 +123,9 @@ Open the link, type your name and the table password, pick your character. If th
   with **Hellish Rebuke**), a box asks you; unanswered by the end of the turn means no. The same box offers
   an **opportunity attack** when an enemy walks out of your reach (it waits where it left your reach until
   you answer); walking out of an enemy's reach draws theirs, unless you Disengage first.
+- **Doors:** click a door next to you (within 5 ft) to open or close it, or use **Open door** in the bar's
+  Free tab or your token's right-click menu. It's a free action; in a fight only on your turn. A locked door
+  doesn't open: the log says so, a padlock shows on it from then on, and the DM decides how you get through.
 - **Sight and darkness:** walls block sight: no attacking or casting at what you can't see, and creatures
   behind cover (part of a wall, another creature) get +2 or +5 AC. In dim or dark scenes you see what your
   torch or lantern (carried in the inventory) or the DM's lights light up; darkvision sees the dark in grey.
@@ -259,6 +262,10 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   - **Walls:** blocked squares, tokens walk around them and they block sight. Wall / Erase brushes; you
     see them as red squares (the AI uses `set_walls`). **Furniture** brush: low walls (tables, counters,
     crates) block movement and give half cover but never block sight; you see them teal (`set_walls low=true`).
+  - **Doors:** the **Door** brush puts a door on the cells you drag over (touching cells make one door, so on
+    a fine scene drag across the whole doorway); it replaces the wall under it. A closed door blocks movement,
+    sight and light like a wall, an open one nothing. Click a door to open or close it; right-click it to
+    lock, unlock or remove it. Erase clears doors too.
   - **Light:** the Light slot cycles the scene bright / dim / dark; the Lights brush places a light (20 ft
     bright + 20 ft dim, a gold diamond only you see) or removes one; Vision previews what a PC sees (click
     through the PCs, then off). You always see everything. The AI uses `set_light`.
@@ -412,6 +419,13 @@ start Claude Code here and use `/dm` (see `.claude/skills/dm/SKILL.md`).
 The AI works in grid cells and feet: on a fine-grid scene `look_at_table` says so ("cells of 1 ft, a medium
 creature covers 5x5, x,y is the top-left cell") and lists each token's size; `move_token`, `set_walls`, `set_fog`
 and loot take those cells. The AI always talks in feet, whatever units the players chose.
+
+**The AI sees the map.** `view_map` gives it the scene's picture as an image with cell numbers in the margins
+and the walls, furniture, doors and tokens tinted on top (`region=` zooms in on part of a big map, at most
+1500 px). To wall a new map it runs `suggest_walls` (the scene editor's guess), looks again, fixes the walls
+with lines and rectangles (`set_walls add=["2,1-20,1"]`, `{x,y,w,h,outline:true}`, `remove=` to erase), puts
+doors on the gaps (`set_doors add=["10,4"] locked=true`) and checks the result with `view_map`. During play
+it opens, closes, locks and unlocks doors with `set_doors door=<id or "x,y">`.
 
 **Is the AI DM there?** While the AI has a role, a small badge shows everyone how fast it will react: top
 left on the player screen, in the DM screen's top bar (hover it for more). It reads only the AI's MCP traffic:

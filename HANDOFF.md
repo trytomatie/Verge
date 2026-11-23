@@ -258,11 +258,28 @@ other PCs and runs the table).
   spell area line, throw hint); number inputs convert both ways (creature speed, scene editor scale).
 - **Collision** (`shared/collision.ts`): `Scene.walls` = blocked squares "x,y"; moves take the straight
   line if clear, else an A* path (8-way, no corner cutting); approach and monster turns path around
-  walls; the human DM may drag anywhere; MCP `set_walls`. `Scene.low` (a subset of the walls: tables,
+  walls (and closed doors, see Doors); the human DM may drag anywhere; MCP `set_walls`. `Scene.low` (a subset of the walls: tables,
   counters) blocks movement like any wall but not sight (vision.ts drops them from its wall set; they give
   half cover in `coverOf`); action `walls {low}`, ToolsBar brush `low`, MCP `set_walls low`. Only WASD leaves tokens between squares, and players have no WASD in a fight (`err.noWasdInCombat`);
   `approach` (walk into range) always ends on the nearest free whole square in range, and loading a save
   (`server/store.ts` migrate) rounds every token to its square.
+- **Doors** (`shared/doors.ts`, `server/rules/doors.ts`, client `map/doors.ts`, tests `tests/doors.test.ts`, e2e
+  `doors.spec.ts`): `Scene.doors` = `Door {id, cells, open?, locked?, known?}`, cells like walls (a fine-scene
+  door is a row of cells), the list replaced on every change. `blockingWalls(sc)` (collision.ts, memoised per
+  walls + doors list) = walls minus every door cell plus closed doors' cells; the typed wall grid (collision) and
+  vision's wall grid cache on it, so paths, sight, light and fog follow doors at fine-grid speed. Actions `door
+  {door | x,y, char?, open?, locked?, scene?}` (players: their acting PC, a door within `nearFt` by `doorGap` =
+  boxFeet, so touching on fine scenes; in a fight only on their turn, free: no economy spent (shortcut: the one
+  free interaction per turn isn't counted); `err.doorFar`/`noDoorNear`/`doorBlocked`; a locked door is a logged
+  try that sets `known`, not a refusal, so the lesson survives rollback; DM side without `char`: any door,
+  `locked`) and `doors {scene?, add: groups of cells, remove, open?, locked?, clear?}` (DM; `editDoors` regroups
+  touching cells 8-way, a group keeps the id/state of the old door with most cells). Hotbar `act:door` (Free tab,
+  nearest door, combat.ts `common`). Players get `locked` only when `known` (view.ts `playerDoors`). Doors are not
+  run-length packed (few); `convertScene` scales them (a square -> 5 x 5 cells), `sceneUpdate` clips them,
+  `migrate` drops broken ones. Client: drawn for everyone as pixel art over the darkness (1 art px = 1/16 of
+  5 ft; closed leaf, open posts + swung leaf, padlock), a click opens/closes (stage `toggleDoor`), right-click
+  `onDoorMenu` -> `doorItems` (DM: lock/unlock/remove), DM brush `door` (ToolsBar, walls group), Erase also
+  removes doors. Not built: thieves' tools / checks on locks, secret doors, doors that block only one way.
 - **Opportunity attacks** (`server/rules/opportunity.ts`): `provokingWalk` walks a token and splits the
   path where the creature whose turn it is leaves a hostile's reach (not Disengaged; pushes/teleports don't
   go through it). Used by `move` (click and WASD; free positions count by the square they're on), `approach`
@@ -305,6 +322,15 @@ other PCs and runs the table).
   `splitFurniture` sorts them: 8-way groups touching the picture's edge, 16+ squares or spanning half the
   longer side are walls, smaller islands are low furniture (the playtest tavern's tables became sight-
   blocking blobs). The editor's click cycles wall / furniture / none; **Set entry** picks `Scene.entry`.
+  **The AI's map tools** (`server/map-mcp.ts`, `server/mapview.ts`, tests `tests/mcp-map.test.ts`): `view_map
+  {scene?, region?, every?, max?}` returns MCP image content (PNG, long side <= 1500 px; a region zooms up to 48
+  px per cell): the picture cut to the grid by sharp, a dark margin with cell numbers (3 x 5 pixel digits drawn
+  into the raw pixels, no fonts), grid lines (5 ft blocks on fine scenes), walls / low / doors / locked / tokens
+  tinted. `suggest_walls {scene?, apply?}` runs `autoWalls` + `splitFurniture` on the picture server-side
+  (sampled 8 px per square or 5 ft block) and replaces walls + low. `set_walls` and `set_doors` take shapes
+  (`CellShape` in shared/doors.ts: "x,y", "x1,y1-x2,y2[-...]" 4-connected lines/polylines, `{x,y,w,h,outline?}`;
+  a shape fully off the grid is refused). Tools return `ToolOut` (text or text + image). app.ts passes `mapFile`
+  (a /c/ URL -> seed or save file). sharp is required lazily (`loadSharp`): if it fails only these tools refuse.
 - **Bring the party** (`switchScene` in `server/table.ts`, `arrivalSquares` in `shared/scenes.ts`): action
   `scene {id, party}` (party defaults on; also `sceneAdd activate`) moves the PC tokens of the old scene to
   the new one (a stale token of the same PC there is dropped): from the entry (or the middle; a blocked
@@ -520,13 +546,15 @@ other PCs and runs the table).
   Saves: `saves/<campaign>/state.json` (atomic) + history; seed `<seeds>/<id>/campaign.json`.
 - **Windows app** (`desktop/`): Electron 45 (bundled Node 24 would even strip types, but the main process is
   bundled with esbuild anyway: `desktop/build.ts` -> `desktop/dist/main.mjs`, ESM with a createRequire banner;
-  externals electron, vite, ws's optional natives). `desktop/main.ts` runs `startServer` in the main process,
+  externals electron, vite, ws's optional natives, sharp). `desktop/main.ts` runs `startServer` in the main process,
   sets the DM cookie (`auth.token`) in the window's session (no key in a URL), tray menu, single instance,
   window bounds (`%LOCALAPPDATA%\Verge\window.json`). Electron's userData is `%LOCALAPPDATA%\Verge`
   (cache, `location.json` = the chosen data folder); the data folder (default `%APPDATA%\Verge`) holds only
   `verge.config.json`, `campaigns\` (custom) and `saves\` (`desktop/data.ts`, no Electron, unit-tested; a
   Verge checkout as data folder uses its `campaigns-custom/`). Packaged: `resources/app-files/{dist,assets,
-  campaigns/<built-in id>,icon.ico}`; asar holds only main.mjs + package.json. `desktop/electron-builder.json`
+  campaigns/<built-in id>,icon.ico}`; asar holds main.mjs + package.json and the native image library
+  (`node_modules/{sharp,@img,detect-libc,semver}`, check-package `NATIVE`; sharp and @img are `asarUnpack`ed,
+  checked loading in the packaged Electron with ELECTRON_RUN_AS_NODE). `desktop/electron-builder.json`
   (NSIS, per user, Start menu + desktop shortcut). `npm run dist` ends with `desktop/check-package.ts`, which
   fails on any campaign outside `SEEDS`, a custom campaign or its sprites, saves or a config. Strings:
   `shared/i18n/desktop.*.ts` (`desk.*`). Icon: `node tools/make-icon.ts` (gold d20, nearest-neighbour, 16/32/48/256).
