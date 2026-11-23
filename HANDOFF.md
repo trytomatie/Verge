@@ -46,8 +46,12 @@ other PCs and runs the table).
   so a pick can unlock more), `choices` (`Choice.grants` for skills/expertise; key `sp` = spells, the wizard's
   own-list picks replace the spell step's), spell plans from `Spellcasting` (schools, fixed cantrips,
   `alwaysPrepared`), subclass profs/HP. `Character.levelUps` = granted levels, `Player.rolls` = the 4d6 set,
-  `settings.allowCreate`. Tests: `tests/create.test.ts`, `tests/e2e/create.spec.ts`. Not yet: the AI has no
-  MCP tool for it, no swapping a known spell on level-up; generic "a martial weapon" equipment becomes a fixed weapon (`GENERIC_WEAPONS`: longsword, spear...), no picker yet.
+  `settings.allowCreate`. Suggested builds (`shared/builds.ts`): `STARTERS` per class (race, background,
+  ability priority, preferred skills/subclass/picks/spells), `starterBuild(cls, given)` = a valid level-1
+  `CreateInput` keeping what's given (the builder's start and class switch, "Suggested build", MCP
+  `create_pc`), `autoLevel(sheet, given)` = a valid `LevelInput` (MCP `grant_level`); both pick from the data
+  generically, the tables only order preferences. Tests: `tests/create.test.ts`, `tests/builds.test.ts`
+  (every class 1-20, every race x background), `tests/e2e/create.spec.ts`. Not yet: no swapping a known spell on level-up; generic "a martial weapon" equipment becomes a fixed weapon (`GENERIC_WEAPONS`: longsword, spear...), no picker yet.
 - **Spells**: data in `shared/spells/level0-3.ts` (every PHB spell 0-3, row helper and `SpellDef` in
   `def.ts`; `classSpells(cls)`, `spellDice`/`spellCount` for cantrip tiers and upcasting in `index.ts`),
   names/descriptions as `sp.<key>`/`sp.<key>.text` in `shared/i18n/spells.{en,de}.ts`. Engine:
@@ -61,7 +65,11 @@ other PCs and runs the table).
   DM narrates). Tests: `tests/spells.test.ts`.
 - **AI** (`server/mcp.ts`): stateless streamable-HTTP MCP at `/mcp` (Bearer token, or `/mcp/<token>` for
   app connectors). Tools act as `{role:'ai'}`, gated by `settings.aiRole`; names are matched loosely
-  (`pick`: id, name, prefix or a word inside; case/punctuation ignored). `wait_for_events` long-polls the
+  (`pick`: id, name, prefix or a word inside; case/punctuation ignored). Every tool's schema is strict
+  (`strictInput`): unknown argument names are refused with the valid ones listed. Party tools in
+  `server/party-mcp.ts`: `create_pc`, `grant_level`, `encounter` (DMG XP thresholds, CR XP and group
+  multipliers in `shared/encounter.ts`; CR from the library entry, creatures without one aren't counted).
+  Tests: `tests/mcp.test.ts`, `tests/mcp-party.test.ts`. `wait_for_events` long-polls the
   hub (`server/events.ts`). Connect texts: `shared/connect.ts`; DM skill: `.claude/skills/dm/SKILL.md`.
 - **Client** (`client/`): React + Vite; `net.ts` (websocket store, `act`), `ui.tsx` (shared pieces, the
   info card), `dm/DmView.tsx` (GM screen with pinnable cards; the compact action bar of the creature it acts for, following the turn), `player/bar.tsx` (the BG3 bar + `useAim`, shared by both screens), `player/PlayerView.tsx` (sheet

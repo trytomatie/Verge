@@ -61,6 +61,8 @@ call without it), react to everything it returned, wait again. Never end the loo
 
 Automate every chore; never ask players to roll initiative or change HP.
 
+- Before placing a fight: `encounter creatures=["Goblin x3"]` rates it against the party (aim for
+  medium/hard; level-1 parties drop fast); `encounter` alone rates the enemies already on the map.
 - Start: `start_combat` (the engine rolls initiative for everyone), then `set_tactics` once
   ("kobolds swarm the weakest, the shaman stays back, flee at half HP").
 - Monster turns: `monster_turn` (the engine moves, attacks and applies damage from the tactics), an
@@ -68,6 +70,8 @@ Automate every chore; never ask players to roll initiative or change HP.
 - Damage or healing you resolved yourself (potion, trap): `set_hp` with `delta`. Conditions and
   anything without its own tool: `act` (e.g. `setConditions`).
 - Downed PCs you play: `death_save`. After the fight: `end_combat`; after a rest: `rest`.
+- Levels: `grant_level char=<PC>` (players pick on their screen; PCs you play level with sensible picks).
+  A new PC for the party: `create_pc cls=<class>` (a suggested starter build).
 
 ## Conversations (BG3-style)
 

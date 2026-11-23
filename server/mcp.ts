@@ -23,6 +23,7 @@ import { shopTools } from './shop-mcp.ts';
 import { handoutTools } from './handouts-mcp.ts';
 import { journalTools, questLines } from './journal-mcp.ts';
 import { lobbyTools, type CampaignApi } from './lobby-mcp.ts';
+import { partyTools } from './party-mcp.ts';
 import { sightWarning } from './sight.ts';
 
 const AI = { role: 'ai' } as const;
@@ -42,6 +43,21 @@ const QUIET = new Set(['look_at_table', 'wait_for_events']); // not counted as a
 /* ------------------------------------------------------------------------- helpers */
 
 const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 3) + '...' : s);
+
+/** A tool's input schema that refuses unknown argument names (instead of zod silently dropping them),
+ *  naming the valid ones: `give_gold gold=60` -> "Unknown argument gold for give_gold. Valid: to, amount, ...". */
+const strictCache = new WeakMap<z.ZodRawShape, z.ZodObject>(); // one schema per tool, not per request
+export function strictInput(tool: string, shape: z.ZodRawShape) {
+  const hit = strictCache.get(shape);
+  if (hit) return hit;
+  const keys = Object.keys(shape);
+  const valid = keys.length ? `Valid arguments: ${keys.map(k => (z.safeParse(shape[k], undefined).success ? k : `${k} (required)`)).join(', ')}` : 'It takes no arguments';
+  const schema = z.strictObject(shape, {
+    error: iss => (iss.code === 'unrecognized_keys' ? `Unknown argument${iss.keys.length > 1 ? 's' : ''} ${iss.keys.join(', ')} for ${tool}. ${valid}.` : undefined),
+  });
+  strictCache.set(shape, schema);
+  return schema;
+}
 const tokensOf = (s: GameState): Token[] => Object.values(s.scenes[s.activeScene]?.tokens || {});
 const charOf = (s: GameState, t?: Token): Character | undefined => (t?.charId ? s.characters[t.charId] : undefined);
 const tokName = (s: GameState, t: Token) => charOf(s, t)?.sheet.name || t.name || t.id;
@@ -301,6 +317,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     ...handoutTools({ run, st, storeMap }), // handout
     ...journalTools({ run, st, pick }), // add_quest, update_quest, complete_objective, journal_entry, read_log
     ...lobbyTools({ run, st, campaigns }), // approve_player, deny_player, list/switch/create_campaign
+    ...partyTools({ run, st, findChar, pick }), // create_pc, grant_level, encounter
     {
       name: 'look_at_table',
       description: 'Compact table summary: scene + grid, tokens (square, side, HP, conditions), combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, DM notes, recent log, AI role. Start here.',
@@ -746,7 +763,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     );
     for (const def of tools) {
       // shortcut: loose typing; the SDK's generic tool types are heavy for 30 tools and zod validates anyway.
-      (server.registerTool as any).call(server, def.name, { description: def.description, inputSchema: def.shape }, async (args: unknown) => ({
+      (server.registerTool as any).call(server, def.name, { description: def.description, inputSchema: strictInput(def.name, def.shape) }, async (args: unknown) => ({
         content: [{ type: 'text', text: await call(def, args) }],
       }));
     }

@@ -34,7 +34,10 @@ Open the link, type your name and the table password, pick your character. If th
   right updates live. Hover (or focus) anything you can pick for a tooltip: a race's bonuses and traits, a
   class's proficiencies, casting and level 1-3 features, a spell's school, range, components and dice, an
   item's stats, what an ability, skill or fighting style does (a race, class or background in the list
-  shows its tooltip over the sheet on the right, so the picks stay visible). The new PC is yours and gets a token on the map.
+  shows its tooltip over the sheet on the right, so the picks stay visible). The builder starts from a
+  suggested fighter and picking a class fills in that class's suggested picks (name, race and background
+  stay); **Suggested build** on the Class step fills in a whole starter character for the class (race,
+  background, abilities, skills, equipment, spells), so a new player only has to type a name. The new PC is yours and gets a token on the map.
 - **Level up:** when the DM grants a level, a gold "Level up ready" button appears (also on the sheet):
   roll the hit die or take the average, pick the subclass when it's due, the new features' picks, the
   Ability Score Improvement at 4, new spells and the prepared list; a summary, then Level up.
@@ -266,6 +269,17 @@ be undone. With Claude Code in this folder: set `VERGE_MCP_TOKEN` to `mcpToken` 
 start Claude Code here and use `/dm` (see `.claude/skills/dm/SKILL.md`).
 
 PCs nobody has claimed are played by the AI.
+
+- A tool call with a misspelled argument (`give_gold gold=60`) is refused with the valid argument names,
+  so the AI can correct itself instead of silently losing the value.
+- `create_pc cls=<class>` makes a PC from the class's suggested build (optionally another race,
+  background, name, or a start level); `preview=true` only describes it.
+- `grant_level char=<PC> n=` levels a PC up: one a player plays gets the levels to take on their screen
+  (`auto=true` levels it now); others level right away with sensible picks (subclass, feature picks, the
+  ASI on the main ability, new spells, average HP), or the subclass/choices/asi/spells you give.
+- `encounter` gives the party's 5e XP budget (easy / medium / hard / deadly) and rates a planned group
+  (`creatures=["Goblin x3", "CR 1/2 x2"]`) or the enemies on the map, with warnings (a creature above
+  the party's level, far past deadly, a party of one or two). Creatures need a CR (creature editor) to count.
 
 ## For developers
 
