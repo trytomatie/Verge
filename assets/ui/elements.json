@@ -97,6 +97,54 @@
    "w": 38,
    "h": 34
   },
+  "icon_cond_camouflaged": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_cond_countercharm": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_cond_destructive_wrath": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_cond_disarmed": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_cond_distant": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_cond_evasive": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_cond_frenzied": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_cond_guided_strike": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_cond_lucky": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_cond_potted_plant": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_cond_power": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_cond_smiting": {
+   "w": 40,
+   "h": 40
+  },
   "icon_dmg_piercing": {
    "w": 33,
    "h": 33

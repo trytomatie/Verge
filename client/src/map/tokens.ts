@@ -5,6 +5,7 @@ import type { Character, Side, Token } from '../../../shared/types.ts';
 import { actLen, along, animOf, cellFor, walkDur, type Cell, type SpriteInfo } from './anim.ts';
 import { facingTo, type Dir, type Sq } from './geometry.ts';
 import type { SpriteKit } from './sprites.ts';
+import { condIcon } from '../icons.ts';
 
 export interface Grid { size: number; offsetX: number; offsetY: number; feet: number; cols: number; rows: number }
 export interface TokenData { t: Token; c?: Character; selected: boolean; showHp: boolean; animMs: number; turn?: boolean }
@@ -215,15 +216,15 @@ export class TokenView {
       }
       this.body.filters = [this.grey];
     } else this.body.filters = [];
-    // condition icons (assets/ui/1x/icon_cond_<key>.png, 40 px art) in a row over the head
+    // condition icons (assets/ui/1x/icon_cond_<key>.png via condIcon, 40 px art) in a row over the head
     for (const ch of this.conds.removeChildren()) ch.destroy();
-    const keys = down ? [] : [...new Set((c?.conditions || []).map(k => k.split(':')[0]))].slice(0, 6);
+    const keys = down ? [] : [...new Set((c?.conditions || []).map(condIcon))].slice(0, 6);
     keys.forEach((k, i) => {
       const s = new Sprite();
       s.anchor.set(0.5, 1);
       s.x = (i - (keys.length - 1) / 2) * 42; // in icon px (the row is scaled to the screen in tick)
       this.conds.addChild(s);
-      Assets.load<Texture>(`/assets/ui/1x/icon_cond_${k}.png`).then(tex => !s.destroyed && (s.texture = tex), () => !s.destroyed && (s.visible = false));
+      Assets.load<Texture>(`/assets/ui/1x/${k}.png`).then(tex => !s.destroyed && (s.texture = tex), () => !s.destroyed && (s.visible = false));
     });
     // HP bar under the feet
     this.hp.clear();

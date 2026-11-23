@@ -22,6 +22,7 @@ import { LevelUp } from '../create/LevelUp.tsx';
 import { TradeLayer } from '../shop/Trade.tsx';
 import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, LangPicker, LogList, Portrait, send, skillLabel, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
 import { AdvSwitch, DieButton, UiIcon } from '../toggle.tsx';
+import { condIcon } from '../icons.ts';
 
 export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const mine = Object.values(state.characters).find(c => c.kind === 'pc' && c.player === me.id);
@@ -175,7 +176,7 @@ function StatusBar({ state, c, onClick }: { state: GameState; c: Character; onCl
       {hp.max > 0 && <HpBar c={c} width={110} />}
       {(!enemy || (hp.max > 0 && state.settings.enemyHp !== 'bar')) && <span className="dim">{enemy ? `${hp.cur}%` : `${hp.cur}/${hp.max}`}</span>}
       {c.conditions.map(x => {
-        const id = `icon_cond_${x.split(':')[0]}`; // 'concentrating:Hex' -> concentrating
+        const id = condIcon(x); // 'concentrating:Hex' -> icon_cond_concentrating
         return uiHave.has(id)
           ? <img key={x} className="cond" src={`/assets/ui/1x/${id}.png`} alt={condName(x)} title={condName(x)} />
           : <span key={x} className="pip" style={{ background: '#5a3a8a' }}>{condName(x)}</span>;

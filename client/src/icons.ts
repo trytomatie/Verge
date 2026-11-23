@@ -27,6 +27,8 @@ const BORROWED: Record<string, string> = { dash: 'boots', dodge: 'shield', hide:
 export const snake = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
 /** A feature's short icon id: the name after its last colon, without "(ritual)". */
 export const featIcon = (name: string) => `icon_${snake(name.replace(/\s*\(ritual\)/i, '').split(':').pop()!)}`;
+/** A condition's icon id: 'concentrating:Hex' -> icon_cond_concentrating, 'guided-strike' -> icon_cond_guided_strike. */
+export const condIcon = (cond: string) => (k => `icon_cond_${({ dash: 'dashing', dodge: 'dodging' } as Record<string, string>)[k] ?? k}`)(snake(cond.split(':')[0]));
 /** A feat's icon id (shared/feats.ts id): 'great-weapon-master' -> icon_feat_great_weapon_master. */
 export const featIconOf = (featId: string) => `icon_feat_${snake(featId)}`;
 
