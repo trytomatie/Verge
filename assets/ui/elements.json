@@ -481,6 +481,50 @@
    "w": 39,
    "h": 39
   },
+  "icon_divine_intervention": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_knowledge_of_the_ages": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_read_thoughts": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_preserve_life": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_warding_flare": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_radiance_of_the_dawn": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_charm_animals_and_plants": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_dampen_elements": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_wrath_of_the_storm": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_destructive_wrath": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_invoke_duplicity": {
+   "w": 40,
+   "h": 40
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
