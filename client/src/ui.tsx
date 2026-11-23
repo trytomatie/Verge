@@ -4,8 +4,10 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { errorText, getLang, hasKey, isLang, LANGS, onLang, setLang, t, type Lang } from '../../shared/i18n/index.ts';
 import type { Action } from '../../shared/protocol.ts';
 import { ABILITIES, type Ability, type Character, type GameState, type Id, type LogEntry } from '../../shared/types.ts';
+import { createPortal } from 'react-dom';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
-import { SKILLS } from '../../shared/spells.ts';
+import { SKILLS, spellOf } from '../../shared/spells.ts';
+import { bonusParts, featKey } from './sheetTips.ts';
 import items from '../../assets/icons/index.json';
 import uiElements from '../../assets/ui/elements.json';
 import { iconFor } from './icons.ts';
@@ -223,16 +225,30 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
 
   const prof = 2 + Math.floor((Math.max(1, s.level || 1) - 1) / 4);
   const skillKeys = c.kind === 'pc' ? Object.keys(SKILLS) : Object.keys(s.skills); // stat blocks list only theirs
+  const tip = useTip();
+  const click = (expr: string) => (readOnly ? undefined : t('sh.click', { expr }));
+  /** "DEX +3 + proficiency +2 + expertise +2 = +7", and whether it's proficient / expertise */
+  const math = (ab: Ability | undefined, total: number) => {
+    const base = ab ? mod(s.abilities[ab]) : 0;
+    const p = bonusParts(base, total, prof);
+    const parts = [ab ? `${abbr(ab)} ${sign(base)}` : '', p.prof && t('sh.part.prof', { n: sign(p.prof) }), p.exp && t('sh.part.exp', { n: sign(p.exp) }), p.other && t('sh.part.other', { n: sign(p.other) })].filter(Boolean);
+    const lines = [t('sh.math', { parts: parts.join(' + '), total: sign(total) })];
+    if (p.exp) lines.unshift(t('sh.isExp'));
+    else if (p.prof) lines.unshift(t('sh.isProf'));
+    return { lines, prof: p.prof > 0 };
+  };
+  const statTip = (k: string, value?: string) => tip.on({ title: t(`sh.${k}.t`) + (value ? ` ${value}` : ''), icon: `icon_stat_${k}`, lines: [t(`sh.${k}`)] });
 
   return (
     <div className={`sheet ${readOnly ? 'ro' : ''}`}>
+      {tip.node}
       <div className="sh-head">
         <Portrait c={c} size={48} />
         <div className="col grow" style={{ gap: 2 }}>
           <span className="sh-name" title={s.name}>{s.name}</span>
           {!isNpcView && <span className="sh-sub">{[s.race, s.cls].filter(Boolean).join(' ') || s.role}</span>}
           {dm && <span className="sh-tag">{c.kind === 'pc' ? (player ? t('card.playedBy', { name: player }) : c.ai ? t('card.aiPlays') : t('card.unclaimed')) : t(`side.${c.side}`)}</span>}
-          <div className="sh-hp" title={t('card.hp')} aria-label={t('card.hp')}>
+          <div className="sh-hp" aria-label={t('sh.hp.t')} {...statTip('hp', isNpcView ? `${s.hp.cur}%` : `${s.hp.cur}/${s.hp.max}`)}>
             <Ico id="icon_stat_hp" alt={t('card.hp')} fallback={<span className="ttl">{t('card.hp')}</span>} />
             <span>{isNpcView ? `${s.hp.cur}%` : `${s.hp.cur}/${s.hp.max}${s.hp.temp ? ` +${s.hp.temp}` : ''}`}</span>
             <HpBar c={c} width="100%" />
@@ -244,16 +260,20 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
           {c.conditions.map(x => {
             const [k, what] = x.split(':'); // "concentrating:Hex"
             const name = condName(k) + (what ? `: ${what}` : '');
-            return <Ico key={x} id={`icon_cond_${k}`} alt={name} title={name} fallback={<span className="pip" style={{ background: '#5a3a8a' }}>{name}</span>} />;
+            return (
+              <span key={x} className="sh-cond" {...tip.on({ title: name, icon: `icon_cond_${k}`, lines: hasKey(`sh.cond.${k}`) ? [t(`sh.cond.${k}`)] : [] })}>
+                <Ico id={`icon_cond_${k}`} alt={name} fallback={<span className="pip" style={{ background: '#5a3a8a' }}>{name}</span>} />
+              </span>
+            );
           })}
         </div>
       )}
       {!isNpcView && (
         <div className="sh-stats">
-          <Stat icon="icon_stat_ac" label={t('card.ac')} value={s.ac} />
-          <Stat icon="icon_stat_speed" label={t('card.speed')} value={s.speed} tip={t('card.ft', { n: s.speed })} />
-          <Stat icon="icon_stat_init" label={t('card.init')} value={sign(s.initBonus)} />
-          {c.kind === 'pc' && <Stat icon="icon_stat_prof" label={t('card.prof')} value={sign(prof)} />}
+          <Stat icon="icon_stat_ac" label={t('card.ac')} value={s.ac} on={statTip('ac', String(s.ac))} />
+          <Stat icon="icon_stat_speed" label={t('card.speed')} value={s.speed} on={statTip('speed', t('card.ft', { n: s.speed }))} />
+          <Stat icon="icon_stat_init" label={t('card.init')} value={sign(s.initBonus)} on={statTip('init', sign(s.initBonus))} />
+          {c.kind === 'pc' && <Stat icon="icon_stat_prof" label={t('card.prof')} value={sign(prof)} on={statTip('prof', sign(prof))} />}
         </div>
       )}
       {dm && (
@@ -273,7 +293,8 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
         <>
           <div className="sh-abils">
             {ABILITIES.map(a => (
-              <button key={a} className="sh-box sh-abil" onClick={() => rollD20(`${ABBR[a]} check`, mod(s.abilities[a]))} title={t('card.check', { name: abbr(a) })}>
+              <button key={a} className="sh-box sh-abil" onClick={() => rollD20(`${ABBR[a]} check`, mod(s.abilities[a]))} aria-label={t('card.check', { name: abbr(a) })}
+                {...tip.on({ title: t('card.check', { name: abbr(a) }), icon: `icon_ability_${a}`, lines: [t(`sh.ab.${a}`), t('sh.score', { score: s.abilities[a], mod: sign(mod(s.abilities[a])) }), t('sh.check')], foot: click(`1d20${sign(mod(s.abilities[a]))}`) })}>
                 <span className="k"><Ico id={`icon_ability_${a}`} />{abbr(a)}</span>
                 <span className="m">{sign(mod(s.abilities[a]))}</span>
                 <span className="s">{s.abilities[a]}</span>
@@ -286,8 +307,10 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
               {ABILITIES.map(a => {
                 const b = s.saves[a] ?? mod(s.abilities[a]);
                 const p = s.saveProf.includes(a);
+                const m = math(a, b);
                 return (
-                  <button key={a} className={`sh-box ${p ? 'prof' : ''}`} onClick={() => rollD20(`${ABBR[a]} save`, b)} title={t('card.save', { name: abbr(a) }) + (p ? ` (${t('card.proficient')})` : '')}>
+                  <button key={a} className={`sh-box ${p ? 'prof' : ''}`} onClick={() => rollD20(`${ABBR[a]} save`, b)} aria-label={t('card.save', { name: abbr(a) })}
+                    {...tip.on({ title: t('sh.save.t', { name: abbr(a) }), icon: `icon_ability_${a}`, lines: [t('sh.save'), ...m.lines], foot: click(`1d20${sign(b)}`) })}>
                     <Ico id={`icon_ability_${a}`} /><span className="sh-pm" /><span>{abbr(a)}</span><span className="b">{sign(b)}</span><Roll expr={`1d20${sign(b)}`} />
                   </button>
                 );
@@ -301,9 +324,11 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
                   const ab = SKILLS[k];
                   const base = ab ? mod(s.abilities[ab]) : 0;
                   const b = s.skills[k] ?? base;
-                  const p = s.skills[k] !== undefined && s.skills[k] > base;
+                  const m = math(ab, b);
+                  const p = m.prof;
                   return (
-                    <button key={k} className={`sh-row ${p ? 'prof' : ''}`} onClick={() => rollD20(skillName(k), b)} title={p ? `${skillLabel(k)} (${t('card.proficient')})` : skillLabel(k)}>
+                    <button key={k} className={`sh-row ${p ? 'prof' : ''}`} onClick={() => rollD20(skillName(k), b)} aria-label={skillLabel(k)}
+                      {...tip.on({ title: skillLabel(k), icon: `icon_skill_${k}`, lines: [hasKey(`sh.skill.${k}`) ? t(`sh.skill.${k}`) : '', ...m.lines], foot: click(`1d20${sign(b)}`) })}>
                       <Ico id={`icon_skill_${k}`} /><span className="sh-pm" /><span className="n">{skillLabel(k)}</span>{ab && <span className="a">{abbr(ab)}</span>}<span className="b">{sign(b)}</span><Roll expr={`1d20${sign(b)}`} />
                     </button>
                   );
@@ -317,11 +342,13 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
                 {s.attacks.map(at => {
                   const dmg = at.damage.match(/^[\dd+\- ]+/)?.[0].trim(); // "1d6+2 piercing" -> "1d6+2"
                   return (
-                    <button key={at.name} className="sh-row" title={`${at.name} · ${at.range || t('card.melee')}`} onClick={() => {
+                    <button key={at.name} className="sh-row" aria-label={at.name} onClick={() => {
                       if (readOnly) return;
                       rollD20(`${at.name} to hit`, at.bonus);
                       if (dmg) send({ type: 'roll', expr: dmg, label: `${at.name} damage`, as, secret: dm && secret });
-                    }}>
+                    }} {...tip.on({ title: at.name, src: iconFor({ name: at.name, kind: 'weapon' } as HotbarEntry).src, lines: [
+                      t('sh.atk.hit', { bonus: sign(at.bonus) }), t('sh.atk.dmg', { dmg: at.damage }), t('sh.atk.range', { range: at.range || t('card.melee') }),
+                    ], foot: click(`1d20${sign(at.bonus)}${dmg ? ` · ${dmg}` : ''}`) })}>
                       <EntryIcon name={at.name} kind="weapon" /><span className="n">{at.name}</span><span className="b">{sign(at.bonus)}</span><span className="d">{at.damage}</span>
                       <Roll expr={`1d20${sign(at.bonus)}${dmg ? ` · ${dmg}` : ''}`} />
                     </button>
@@ -333,11 +360,20 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
           {s.spells.length > 0 && (
             <SheetSection title={t('card.spells')}>
               <div className="sh-grid2">
-                {s.spells.map(sp => <div key={sp} className="sh-row" title={sp}><EntryIcon name={sp} kind="spell" /><span className="n">{sp}</span></div>)}
+                {s.spells.map(sp => (
+                  <div key={sp} className="sh-row" {...tip.on({ title: sp, src: iconFor({ name: sp, kind: 'spell' } as HotbarEntry).src, lines: spellLines(sp) })}>
+                    <EntryIcon name={sp} kind="spell" /><span className="n">{sp}</span>
+                  </div>
+                ))}
               </div>
             </SheetSection>
           )}
-          {s.features.length > 0 && <SheetSection title={t('card.features')}><ul className="sh-feats">{s.features.map((f, i) => <li key={i}>{f}</li>)}</ul></SheetSection>}
+          {s.features.length > 0 && <SheetSection title={t('card.features')}><ul className="sh-feats">{s.features.map((f, i) => {
+            const fk = featKey(f);
+            const known = hasKey(`sh.feat.${fk.key}`);
+            // the sheet's own text is campaign content (English); a known feature also gets our summary
+            return <li key={i} {...tip.on({ title: fk.name || f, lines: [known ? t(`sh.feat.${fk.key}`) : '', f !== fk.name ? f : ''] })}>{f}</li>;
+          })}</ul></SheetSection>}
           {s.notes && <SheetSection title={t('card.notes')}><span className="sh-text" style={{ whiteSpace: 'pre-line' }}>{s.notes}</span></SheetSection>}
         </>
       )}
@@ -362,11 +398,62 @@ function EntryIcon({ name, kind }: { name: string; kind: 'weapon' | 'spell' }) {
   return <img className="sh-ico" src={ic.src} alt="" style={ic.big ? undefined : { width: 24, height: 24, margin: -2 }} />;
 }
 
-/** A small framed stat box: the icon (word until it is drawn) and the value; the word stays as tooltip. */
-function Stat({ icon, label, value, tip }: { icon: string; label: string; value: ReactNode; tip?: string }) {
-  const full = `${label} ${tip ?? value}`;
+/* Hover/focus tooltips of the sheet: one per card, drawn into <body> (fixed) so the drawer's scroll box
+   can't clip it; beside the hovered thing, flipped left when there's no room on the right. */
+type TipData = { title: string; icon?: string; src?: string; lines: string[]; foot?: string };
+function useTip() {
+  const [tip, setTip] = useState<{ d: TipData; r: DOMRect } | null>(null);
+  useEffect(() => {
+    if (!tip) return;
+    const close = () => setTip(null);
+    addEventListener('scroll', close, true);
+    return () => removeEventListener('scroll', close, true);
+  }, [tip]);
+  const on = (d: TipData) => {
+    const show = (e: { currentTarget: Element }) => setTip({ d, r: e.currentTarget.getBoundingClientRect() });
+    const hide = () => setTip(null);
+    return { onMouseEnter: show, onMouseLeave: hide, onFocus: show, onBlur: hide };
+  };
+  return { on, node: tip && createPortal(<TipBox d={tip.d} r={tip.r} />, document.body) };
+}
+
+function TipBox({ d, r }: { d: TipData; r: DOMRect }) {
+  const W = 280;
+  const left = r.right + 10 + W <= innerWidth - 8 ? r.right + 10 : Math.max(8, r.left - 10 - W);
+  const fit = (el: HTMLDivElement | null) => {
+    if (el) el.style.top = `${Math.max(8, Math.min(r.top - 8, innerHeight - 8 - el.offsetHeight))}px`;
+  };
+  const src = d.src || (d.icon && UI_HAVE.has(d.icon) ? `/assets/ui/1x/${d.icon}.png` : undefined);
   return (
-    <div className="sh-box sh-stat" title={full} aria-label={full}>
+    <div className="sh-tip" role="tooltip" ref={fit} style={{ left, top: r.top, width: W }}>
+      <div className="sh-tip-h"><b>{d.title}</b>{src && <img src={src} alt="" />}</div>
+      {d.lines.filter(Boolean).map((l, i) => <span key={i}>{l}</span>)}
+      {d.foot && <span className="sh-tip-f"><Ico id="icon_stat_dice" />{d.foot}</span>}
+    </div>
+  );
+}
+
+/** A spell's tooltip lines from the rules data: level, cost, range/area, attack or save, damage, effect. */
+function spellLines(name: string): string[] {
+  const d = spellOf(name);
+  if (!d) return [];
+  const dmgType = d.type && hasKey(`dmg.${d.type}`) ? ` ${t(`dmg.${d.type}`)}` : '';
+  return [
+    `${d.lvl ? t('tip.cat.spell', { level: d.lvl }) : t('tip.cat.cantrip')} · ${t(d.bonus ? 'tip.cost.bonus' : 'tip.cost.action')}`,
+    [d.shape && d.size ? `${d.size} ft ${t(`shape.${d.shape}`)}` : '', d.range ? t('sh.atk.range', { range: t('tip.rangeFt', { ft: d.range }) }) : ''].filter(Boolean).join(' · '),
+    d.kind === 'atk' ? t('sh.sp.atk') : '',
+    d.save ? t('sh.save.t', { name: abbr(d.save) }) + (d.half ? ` (${t('sh.sp.half')})` : '') : '',
+    d.kind === 'heal' && d.dmg ? t('hb.heal.text', { dice: d.dmg }) : d.dmg && !d.cond ? t('sh.sp.dmg', { dmg: `${d.count ? `${d.count} x ` : ''}${d.dmg}${dmgType}` }) : '',
+    d.dice ? t('sh.sp.dmg', { dmg: `+${d.dice}` }) : '',
+    d.cond ? t('sh.sp.cond', { cond: condName(d.cond) }) : '',
+    d.text || '', // shortcut: the effect texts in shared/spells.ts are English only; translate when spells get i18n keys
+  ];
+}
+
+/** A small framed stat box: the icon (word until it is drawn) and the value; the full word is in the tooltip. */
+function Stat({ icon, label, value, on }: { icon: string; label: string; value: ReactNode; on: ReturnType<ReturnType<typeof useTip>['on']> }) {
+  return (
+    <div className="sh-box sh-stat" aria-label={`${label} ${value}`} {...on}>
       <Ico id={icon} alt={label} fallback={<span className="k">{label}</span>} />
       <span>{value}</span>
     </div>

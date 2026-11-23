@@ -84,6 +84,23 @@ button.sh-box:hover, button.sh-row:hover { color: #fff; filter: brightness(1.25)
 .sh-grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0 6px; }
 .sh-dm { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 
+/* hover tooltips (fixed, in <body>): the bar's tooltip frame, gold title, icon top right, rules text, the roll */
+.sh-cond { display: inline-flex; cursor: help; }
+.sh-feats li, .sh-grid2 .sh-row, .sh-stat, .sh-hp { cursor: help; }
+.sh-tip {
+  position: fixed; z-index: 100; display: flex; flex-direction: column; gap: 4px; pointer-events: none;
+  border-style: solid; border-width: 8px; border-image: url('/assets/ui/1x/panel_tooltip.png') 8 fill / 8px stretch;
+  image-rendering: pixelated; padding: 2px 4px; color: var(--ink-dim); font-family: var(--font); font-size: 16px; line-height: 1.25;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .6)); animation: sh-tip-in .12s ease-out;
+}
+.sh-tip-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.sh-tip-h b { display: block; font-weight: normal; color: var(--gold); text-shadow: 0 0 6px rgba(242, 192, 88, .35); }
+.sh-tip-h b::first-letter { text-transform: uppercase; }
+.sh-tip-h img { flex: none; image-rendering: pixelated; }
+.sh-tip-f { display: flex; align-items: center; gap: 6px; color: var(--gold); }
+@keyframes sh-tip-in { from { opacity: 0; transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .sh-tip { animation: none; } }
+
 /* inventory: framed item slots in a grid, gold at the bottom */
 .inv { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; }
