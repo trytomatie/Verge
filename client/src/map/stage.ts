@@ -18,6 +18,7 @@ import { spriteKit } from './sprites.ts';
 import { isDown, TokenView, VEC, type Grid } from './tokens.ts';
 import { addPostFx } from './post.ts';
 import { DrawLayer } from './drawings.ts';
+import { WallShape } from './wallshape.ts';
 import { onPreview, previewAs, VisionLayer, visionToDraw } from './vision.ts';
 import { emoteGrid, isEmote, PALETTE as EMOTE_PALETTE } from '../audio/emotes.ts';
 import { blipLetter, tokenVoice } from '../audio/voice.ts';
@@ -55,6 +56,7 @@ export class MapStage {
   private tokenLayer = new Container({ sortableChildren: true });
   private effects = new Effects(this.kit);
   private drawL = new DrawLayer({ grid: () => this.grid, zoom: () => this.zoom, toWorld: (x, y) => this.toWorld(x, y), toScreen: (x, y) => this.toScreen(x, y), props: () => this.p, canvas: () => this.app.canvas });
+  private wallT = new WallShape({ brush: () => this.p.brush, grid: () => this.grid, commit: cells => this.p.onBrush?.(cells) }); // the wall line / box tool
   private overlay = new Container();
   private label: Text; // pointer label: feet, aim hint
   private tokens = new Map<Id, TokenView>();
@@ -170,6 +172,9 @@ export class MapStage {
       const { sx, sy } = this.local(e), [x, y] = this.sqAt(sx, sy), g = this.grid;
       if (x >= 0 && y >= 0 && x < g.cols && y < g.rows) this.p.onDropNpc(id, x, y, e.altKey || e.shiftKey);
     });
+    // the wall line tool's Enter / Esc go first (capture), so Esc drops the line, not the brush
+    on(window, 'keydown', e => !typing() && this.wallT.key(e, true) && (e.preventDefault(), e.stopImmediatePropagation(), this.drawPointer()), { capture: true });
+    on(window, 'keyup', e => (this.wallT.key(e, false), this.drawPointer()));
     on(window, 'keydown', e => this.key(e, true));
     on(window, 'keyup', e => this.key(e, false));
     this.kit.ready.then(() => this.update(true));
@@ -486,6 +491,7 @@ export class MapStage {
     if (e.button === 2) return this.rightClick(e, sx, sy);
     if (e.button !== 0) return;
     if (!this.p.aim && this.drawL.down(sx, sy, e)) return;
+    if (!this.p.aim && this.wallT.down(this.sqAt(sx, sy), e)) return this.drawPointer();
     if (this.p.brush && !this.p.aim) {
       this.drag = { kind: 'brush', painted: new Set() };
       return this.move(e);
@@ -502,6 +508,7 @@ export class MapStage {
     const { sx, sy } = this.local(e);
     this.ptr = { sx, sy, inside: true };
     if (this.drawL.move(sx, sy, e)) return;
+    this.wallT.move(this.sqAt(sx, sy), e);
     const d = this.drag;
     if (d?.kind === 'maybe' && Math.hypot(sx - d.sx, sy - d.sy) > DRAG_PX) {
       if (d.target && !this.p.aim && this.canControl(d.target) && !this.pending) this.startTokenDrag(d.target);
@@ -529,6 +536,7 @@ export class MapStage {
 
   private up(e: PointerEvent) {
     if (this.drawL.up(0, 0, e)) return;
+    if (this.wallT.up((l => this.sqAt(l.sx, l.sy))(this.local(e)), e)) return this.drawPointer();
     const d = this.drag;
     this.drag = null;
     if (!d) return;
@@ -762,6 +770,7 @@ export class MapStage {
 
   private rightClick(e: PointerEvent, sx: number, sy: number) {
     const aim = this.p.aim;
+    if (!aim && this.wallT.cancel()) return this.drawPointer(); // right-click drops a wall line under way
     if (!aim) {
       const v = this.tokenAt(sx, sy);
       const door = !v && this.p.onDoorMenu && !this.p.brush ? this.doorUnder(sx, sy) : undefined;
@@ -839,6 +848,12 @@ export class MapStage {
       if (d?.kind === 'brush') {
         for (const k of d.painted) square(...(k.split(',').map(Number) as [number, number]));
         this.aimG.fill({ color: col, alpha: 0.35 });
+      }
+      const runs = this.wallT.preview(); // the wall line / box: the cells it will fill
+      if (runs.length) {
+        for (const [x, y, w] of runs) this.aimG.rect(g.offsetX + x * g.size, g.offsetY + y * g.size, w * g.size, g.size);
+        this.aimG.fill({ color: col, alpha: 0.35 });
+        text = this.wallT.label();
       }
       if (this.ptr.inside) {
         const [x, y] = this.sqAt(this.ptr.sx, this.ptr.sy), r = Math.floor(b.size / 2);

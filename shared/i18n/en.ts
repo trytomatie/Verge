@@ -346,6 +346,10 @@ export const en: Record<string, string> = {
   'dm.tool.eraseTip': 'Brush: drag to clear blocked squares and doors (Esc stops)',
   'dm.tool.door': 'Door',
   'dm.tool.doorTip': 'Brush: drag over a doorway to put a door there (touching cells make one door). Without a tool, click a door to open or close it; right-click it to lock or remove it (Esc stops)',
+  'dm.tool.wallLine': 'Line',
+  'dm.tool.wallLineTip': 'Switch: Wall, Furniture and Erase draw straight lines instead of painting. Drag for one line, or click corner by corner and click the last corner again (or press Enter) to finish; Esc or right-click drops it. Shift keeps it straight or diagonal. On a fine scene the line is as thick as the brush size. Doors under a wall line stay',
+  'dm.tool.wallRect': 'Box',
+  'dm.tool.wallRectTip': 'Switch: Wall, Furniture and Erase draw a box instead of painting: drag from corner to corner for the walls of a room. Hold Alt for a filled box, Shift for a square. On a fine scene the walls are as thick as the brush size',
   'door.title': 'Door',
   'door.titleLocked': 'Door (locked)',
   'door.open': 'Open door',
@@ -754,6 +758,7 @@ export const en: Record<string, string> = {
   /* ------------------------------------------------------------ map */
   'map.outOfRange': '{label} - out of range',
   'map.ft': '{ft} ft',
+  'map.boxFt': '{w} ft × {h} ft',
   'map.tooFar': '{ft} ft - too far',
   'map.miss': 'Miss',
   'map.turn': "{name}'s turn",

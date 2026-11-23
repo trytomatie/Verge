@@ -8,6 +8,8 @@ const K: Record<string, string> = {
   fogAll: 'fog cover everything all black nebel alles verdecken',
   wall: 'walls block line of sight vision collision mauer wand sicht',
   erase: 'walls remove delete eraser mauer löschen radieren',
+  wallLine: 'wall line straight polyline room draw mauer wand linie gerade zeichnen',
+  wallRect: 'wall box rectangle room outline square mauer wand rechteck raum kasten',
   low: 'furniture table half cover obstacle low wall möbel tisch deckung hindernis',
   prep: 'prepare scene curtain hide map setup vorbereiten szene vorhang',
   hidden: 'place hidden invisible secret spawn versteckt unsichtbar geheim',

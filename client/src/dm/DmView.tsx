@@ -98,11 +98,13 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
     if (brush.mode === 'light') send({ type: 'light', toggle: squares }); // place / remove lights (server/light.ts)
     else if (brush.mode === 'reveal' || brush.mode === 'hide') send({ type: 'fog', [brush.mode]: squares });
     else if (brush.mode === 'door') send({ type: 'doors', add: squares }); // touching cells make one door
-    else if (brush.mode === 'erase') {
-      send({ type: 'walls', remove: squares });
-      if (state.scenes[state.activeScene]?.doors?.length) send({ type: 'doors', remove: squares });
+    else if (brush.mode === 'erase') send({ type: 'walls', remove: squares, doors: true }); // walls and doors, one undo step
+    else {
+      // wall or low furniture; a wall line or box leaves the doors it crosses alone
+      const doors = brush.shape && new Set(state.scenes[state.activeScene]?.doors?.flatMap(d => d.cells));
+      const add = doors && doors.size ? squares.filter(k => !doors.has(k)) : squares;
+      if (add.length) send({ type: 'walls', add, low: brush.mode === 'low' || undefined });
     }
-    else send({ type: 'walls', add: squares, low: brush.mode === 'low' || undefined }); // wall or low furniture
   };
   const open = (c: CardRef) => {
     setFocus(c);

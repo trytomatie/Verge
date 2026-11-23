@@ -75,11 +75,23 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
   const preview = usePreview(); // the PC whose vision the DM previews (map/vision.ts)
   const fine = sc?.grid.feet === 1;
   const cells = (n: number) => (fine ? FINE_SIZES[Math.max(0, SIZES.indexOf(n))] : n); // brush cells for a size step
+  // the Line / Box switches: the Wall, Furniture and Erase brushes draw that shape instead of painting (map/wallshape.ts)
+  const [shape, setShape] = useState<Brush['shape']>(brush?.shape);
+  const walled = (m: Brush['mode']) => m === 'wall' || m === 'low' || m === 'erase';
+  const shapeTool = (s: 'line' | 'rect', icon: string): Def => ({
+    icon, label: t(s === 'line' ? 'dm.tool.wallLine' : 'dm.tool.wallRect'), tip: t(s === 'line' ? 'dm.tool.wallLineTip' : 'dm.tool.wallRectTip'), on: shape === s, toggle: true,
+    run: () => {
+      const next = shape === s ? undefined : s;
+      setShape(next);
+      if (brush && walled(brush.mode)) setBrush({ ...brush, shape: next });
+      else if (next) setBrush({ mode: 'wall', size: cells(size), shape: next }); // nothing armed: walls
+    },
+  });
 
   const brushTool = (mode: Exclude<Brush['mode'], 'spawn'>, icon: string): Def => ({
     icon, label: t(`dm.tool.${mode}`), on: brush?.mode === mode,
     tip: t(`dm.tool.${mode}Tip`) + (mode === 'reveal' || mode === 'hide' ? (sc?.fog ? '' : ` (${t('dm.tool.fog')}: ${t('dm.tool.fogOff')})`) : ''),
-    run: () => setBrush(brush?.mode === mode ? null : { mode, size: cells(size) }),
+    run: () => setBrush(brush?.mode === mode ? null : { mode, size: cells(size), shape: walled(mode) ? shape : undefined }),
   });
   const def = (id: string | null): Def | undefined => {
     if (!id) return undefined;
@@ -108,6 +120,8 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       case 'low': return brushTool('low', 'icon_dm_low');
       case 'door': return brushTool('door', 'icon_dm_door'); // label until its icon is drawn
       case 'erase': return brushTool('erase', 'icon_dm_wall_erase');
+      case 'wallLine': return shapeTool('line', 'icon_dm_wall_line'); // labels until their icons are drawn
+      case 'wallRect': return shapeTool('rect', 'icon_dm_wall_box');
       case 'light':
       case 'lightLevel':
       case 'vision': return lightTool(id, state, preview, brushTool('light', 'icon_dm_light'), send);
