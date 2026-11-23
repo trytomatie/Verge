@@ -232,3 +232,23 @@ test('druid: an NPC druid in beast shape keeps its own body secret from players'
   assert.equal(v.characters.nd.form, undefined);
   assert.ok(v.characters.hero.form);
 });
+
+test('druid: the Wild Shape entries offer the forms allowed now (CR, swim, fly), the pick goes as item', () => {
+  const ids = (f: ReturnType<typeof fight>, id: string) => entry(f, id)!.picks!.map(o => o.id);
+  const l2 = ids(land(2, { noFight: true }), 'feat:wild-shape');
+  assert.deepEqual(l2, ['cat', 'wolf', 'panther', 'boar', 'giant-badger', 'riding-horse']); // CR 1/4 at most
+  const m2 = moon(2, { noFight: true });
+  const mIds = ids(m2, 'feat:wild-shape');
+  assert.deepEqual(ids(m2, 'feat:combat-wild-shape'), mIds);
+  assert.ok(mIds.includes('brown-bear') && mIds.includes('black-bear') && mIds.includes('giant-spider'));
+  assert.ok(!mIds.includes('crocodile') && !mIds.includes('giant-eagle')); // no swimmers before 4, no fliers before 8
+  const sh4 = heroSheet('druid', 4, { subclass: 'land' });
+  assert.deepEqual(druid.features.find(f => f.id === 'wild-shape')!.picks!({ sheet: sh4 } as Character).map(o => o.id).filter(id => ['crocodile', 'black-bear', 'giant-eagle'].includes(id)), ['black-bear', 'crocodile']);
+  const wolf = entry(m2, 'feat:wild-shape')!.picks!.find(o => o.id === 'wolf')!;
+  assert.equal(wolf.name, 'Wolf');
+  assert.ok(wolf.nameMsg && wolf.hint);
+  // the picked id as item, the way the bar sends it
+  assert.equal(m2.use('feat:wild-shape', [], { item: 'giant-spider' }).error, undefined);
+  assert.equal(m2.hero().form?.id, 'giant-spider');
+  assert.equal(entry(m2, 'feat:wild-shape'), undefined);
+});

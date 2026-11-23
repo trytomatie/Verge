@@ -240,6 +240,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
       if (!e.uses.left) Object.assign(e, block(msg('err.noneLeft')));
     }
     if (f.passive) Object.assign(e, block(msg('err.passive')));
+    if (f.picks) e.picks = f.picks(c);
     out.push(e);
   }
   return out;

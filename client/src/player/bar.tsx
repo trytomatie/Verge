@@ -56,7 +56,7 @@ function hitHint(state: GameState, e: HotbarEntry, tokenId: Id) {
 }
 
 /** A spell's slot choice: the level to spend, or a ritual (no slot). */
-export type Cast = { slot?: number; ritual?: boolean };
+export type Cast = { slot?: number; ritual?: boolean; item?: string }; // item: a feature menu's pick (Wild Shape form)
 
 /** Does picking this spell ask "which level?" first (upcasting, or a ritual out of a fight)? */
 export const asksSlot = (e: HotbarEntry, inFight: boolean) => e.kind === 'spell' && (!!e.upcast?.length || (!!e.ritual && !inFight));
@@ -82,7 +82,8 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
   const [tip, setTip] = useState<HotbarEntry | null>(null);
   const [throwing, setThrowing] = useState<HotbarEntry | null>(null); // Throw's "what?" menu
   const [slotting, setSlotting] = useState<HotbarEntry | null>(null); // a spell's "which level?" menu
-  const pick = (e: HotbarEntry) => (e.options ? setThrowing(x => (x ? null : e)) : asksSlot(e, !!state.combat) ? setSlotting(x => (x ? null : e)) : onPick(e));
+  const [picking, setPicking] = useState<HotbarEntry | null>(null); // a feature's "which one?" menu (Wild Shape)
+  const pick = (e: HotbarEntry) => (e.picks ? setPicking(x => (x ? null : e)) : e.options ? setThrowing(x => (x ? null : e)) : asksSlot(e, !!state.combat) ? setSlotting(x => (x ? null : e)) : onPick(e));
   const [tab, setTabState] = useState<Tab>(() => loadTab(mine.id));
   const setTab = (x: Tab) => (setTabState(x), saveTab(mine.id, x));
   const [saved, setSaved] = useState<Bar | undefined>(() => loadBar(mine.id));
@@ -236,6 +237,18 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
             </button>
           ))}
           <button className="btn" onClick={() => setThrowing(null)}>{t('pl.cancel')}</button>
+        </div>
+      )}
+      {picking && (
+        <div className="win col throwmenu" role="menu" aria-label={nameOf(picking)}>
+          <span className="ttl">{nameOf(picking)}</span>
+          {(hb.entries.find(x => x.id === picking.id)?.picks || []).map(o => (
+            <button key={o.id} role="menuitem" className="row throwopt" onClick={() => (setPicking(null), onPick(picking, undefined, { item: o.id }))}>
+              <span className="grow">{o.nameMsg ? tm(o.nameMsg) : o.name}</span>
+              {o.hint && <span className="dim">{tm(o.hint)}</span>}
+            </button>
+          ))}
+          <button className="btn" onClick={() => setPicking(null)}>{t('pl.cancel')}</button>
         </div>
       )}
       {slotting && (

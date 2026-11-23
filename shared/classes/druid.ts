@@ -1,8 +1,8 @@
 // Druid (PHB p. 64). Behaviour: server/rules/classes/druid.ts. Checklist: docs/classes.md.
 import { msg } from '../i18n/msg.ts';
-import type { Attack } from '../types.ts';
+import type { Attack, Character } from '../types.ts';
 import { TERRAINS, at, feat, preparedFull } from './common.ts';
-import type { ClassDef } from './types.ts';
+import type { ClassDef, PickOption } from './types.ts';
 
 /** Circle of the Land: circle spells by the chosen terrain (Sheet.choices['circle-spells']) and druid level. */
 export const CIRCLE_SPELLS: Record<string, Record<number, string[]>> = {
@@ -70,6 +70,12 @@ export const formRefusal = (b: Beast, level: number, moon: boolean) => (b.cr > w
 /** Natural Recovery: slot levels a druid of this level gets back (half the level, rounded up). */
 export const naturalRecovery = (level: number) => Math.ceil(level / 2);
 
+/** The bar's form menu: the beasts allowed now (name, CR / AC / HP / speed as the hint). */
+export const formPicks = (c: Character): PickOption[] => {
+  const level = c.sheet.level || 1, moon = c.sheet.subclass === 'moon';
+  return BEASTS.filter(b => !formRefusal(b, level, moon)).map(b => ({ id: b.id, name: b.name, nameMsg: msg(`beast.${b.id}`), hint: msg('hb.wild-shape.hint', { cr: crText(b.cr), ac: b.ac, hp: b.hp, speed: b.speed }) }));
+};
+
 export const crText = (cr: number) => (cr === 0.25 ? '1/4' : cr === 0.5 ? '1/2' : String(cr));
 
 export const druid: ClassDef = {
@@ -89,7 +95,7 @@ export const druid: ClassDef = {
     feat('druidic', 'Druidic', 1, { text: () => msg('hb.druidic.text') }),
     // the pick is the favourite form, used when `use` names none (`item` names one: id or name)
     feat('wild-shape', 'Wild Shape', 2, {
-      cost: 'action', target: 'self', max: () => 2, rest: 'short', when: c => !c.form, text: L => msg('hb.wild-shape.text', { cr: crText(wildShapeCr(L, false)) }),
+      cost: 'action', target: 'self', max: () => 2, rest: 'short', when: c => !c.form, picks: formPicks, text: L => msg('hb.wild-shape.text', { cr: crText(wildShapeCr(L, false)) }),
       choices: { count: 1, options: BEASTS.map(b => b.id), key: 'beast' },
     }),
     feat('revert-form', 'Revert Form', 2, { cost: 'bonus', target: 'self', when: c => !!c.form, text: () => msg('hb.revert-form.text') }),
@@ -115,7 +121,7 @@ export const druid: ClassDef = {
       id: 'moon', name: 'Circle of the Moon',
       features: [
         // shares the Wild Shape uses (counted under 'wild-shape'), so its own count stays 0
-        feat('combat-wild-shape', 'Combat Wild Shape', 2, { cost: 'bonus', target: 'self', when: c => !c.form, max: (_L, c) => Math.max(0, 2 - (c.resources?.['wild-shape'] || 0)), text: () => msg('hb.combat-wild-shape.text') }),
+        feat('combat-wild-shape', 'Combat Wild Shape', 2, { cost: 'bonus', target: 'self', when: c => !c.form, picks: formPicks, max: (_L, c) => Math.max(0, 2 - (c.resources?.['wild-shape'] || 0)), text: () => msg('hb.combat-wild-shape.text') }),
         feat('moon-mending', 'Combat Wild Shape: Mending', 2, { cost: 'bonus', target: 'self', when: c => !!c.form, text: () => msg('hb.moon-mending.text') }),
         feat('circle-forms', 'Circle Forms', 2, { text: L => msg('hb.circle-forms.text', { cr: crText(wildShapeCr(L, true)) }) }),
       ],
@@ -129,6 +135,7 @@ export const druid: ClassDef = {
     'hb.druidic.text': 'You speak the secret druid tongue and can leave hidden messages only druids notice',
     'hb.wild-shape': 'Wild Shape',
     'hb.wild-shape.text': 'Become a beast you have seen (CR {cr} or lower, no swimmers before level 4, no fliers before 8): its body and HP on top of yours, your mind; no spells',
+    'hb.wild-shape.hint': 'CR {cr} · AC {ac} · {hp} HP · {speed} ft',
     'hb.revert-form': 'Revert Form',
     'hb.revert-form.text': 'Drop your beast shape and return to your own body',
     'hb.beast-multiattack': 'Beast Multiattack',
@@ -183,6 +190,7 @@ export const druid: ClassDef = {
     'hb.druidic.text': 'Du sprichst die geheime Sprache der Druiden und hinterlässt Botschaften, die nur Druiden bemerken',
     'hb.wild-shape': 'Tiergestalt',
     'hb.wild-shape.text': 'Werde zu einem Tier, das du gesehen hast (bis HG {cr}, Schwimmer erst ab Stufe 4, Flieger ab 8): sein Körper und seine TP über deinen, dein Geist; keine Zauber',
+    'hb.wild-shape.hint': 'HG {cr} · RK {ac} · {hp} TP · {speed} ft',
     'hb.revert-form': 'Gestalt ablegen',
     'hb.revert-form.text': 'Lege die Tiergestalt ab und kehre in deinen Körper zurück',
     'hb.beast-multiattack': 'Mehrfachangriff (Tier)',

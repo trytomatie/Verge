@@ -1,5 +1,6 @@
 // The contract between the rules engine (server/rules, shared/hotbar.ts), the action bar (client) and
 // the AI tools (server/mcp.ts).
+import type { PickOption } from './classes/types.ts';
 //
 // Rules actions (send with table.act / the websocket, `type` = the name):
 //   startCombat  { tokens?: Id[] }             roll initiative (sheet bonus) for the listed tokens or every visible one; round 1
@@ -48,6 +49,7 @@ export interface HotbarEntry {
   disabled?: string; // why it can't be used right now (no slot left, action spent, not your turn)
   text?: string; // one-line description for the tooltip
   options?: Throwable[]; // Throw: what can be thrown (send the id as `item`)
+  picks?: PickOption[]; // a feature's "which one?" menu (Wild Shape forms): send the id as `item`
 }
 
 /** One thing to throw: a thrown-capable weapon (id "w:<i>"), an inventory item ("inv:<i>") or "nearby". */

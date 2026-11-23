@@ -23,6 +23,14 @@ export interface Choice {
   key: string;
 }
 
+/** One entry of a feature's menu on the bar: name (and nameMsg), a short hint line (a msg). */
+export interface PickOption {
+  id: string;
+  name: string;
+  nameMsg?: string;
+  hint?: string;
+}
+
 /** A class or subclass feature. Name key `hb.<id>`, text key `hb.<id>.text` (in the class's dictionaries). */
 export interface ClassFeature {
   id: string; // unique across all classes (the hotbar entry is `feat:<id>`, uses are counted in Character.resources[id])
@@ -37,6 +45,7 @@ export interface ClassFeature {
   passive?: boolean; // on the bar only as information ("added by itself")
   text?: (level: number) => string; // a shared/i18n message: msg(key hb.<id>.text, params)
   choices?: Choice;
+  picks?: (c: Character) => PickOption[]; // a "which one?" menu on the bar (Wild Shape forms); the pick is sent as `item`
   when?: (c: Character) => boolean; // only with this pick (an invocation, a pact boon); the feature exists only when true
 }
 
