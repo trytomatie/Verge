@@ -397,6 +397,9 @@ back to waiting.
   `feat=` (id or name, e.g. "Great Weapon Master") takes a feat at the first ASI level on the way, with
   `feat_ability` (the half-feat's +1) and `feat_picks` (e.g. `{"element":["fire"]}`); `create_pc` takes the
   same with a `level` of 4 or more. Prerequisites are checked.
+- `grant_spell char=<PC> spell=` gives a PC any spell, from any class list. A cantrip or a spell it has
+  slots for is learned for good (always prepared, cast with its slots, kept on level-ups); `per=` makes it
+  innate instead (uses per long rest, `0` = at will), and a PC without slots for it gets it once per long rest.
 - `encounter` gives the party's 5e XP budget (easy / medium / hard / deadly) and rates a planned group
   (`creatures=["Goblin x3", "CR 1/2 x2"]`) or the enemies on the map, with warnings (a creature above
   the party's level, far past deadly, a party of one or two). Creatures need a CR (creature editor) to count.

@@ -96,6 +96,7 @@ Automate every chore; never ask players to roll initiative or change HP.
   anything without its own tool: `act` (e.g. `setConditions`).
 - Downed PCs you play: `death_save`. After the fight: `end_combat`; after a rest: `rest`.
 - Levels: `grant_level char=<PC>` (players pick on their screen; PCs you play level with sensible picks).
+- Spells as story rewards: `grant_spell char=<PC> spell=<name>` (any spell; `per=` for N uses per long rest, 0 = at will).
   A new PC for the party: `create_pc cls=<class>` (a suggested starter build).
 
 ## Loot and rewards

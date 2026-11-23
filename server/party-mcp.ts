@@ -10,6 +10,7 @@ import { levelOffer, type LevelInput } from '../shared/create.ts';
 import { autoFeat, preOk, preText } from '../shared/feat-rules.ts';
 import { FEATS } from '../shared/feats.ts';
 import { english } from '../shared/i18n/index.ts';
+import { SPELLS, statsOf, title } from '../shared/spells.ts';
 import { assess, DIFFICULTIES, multiplier, partyBudget, xpOfCr } from '../shared/encounter.ts';
 import type { Character, GameState } from '../shared/types.ts';
 
@@ -129,6 +130,28 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
         }
         const given: Partial<LevelInput> = { hp: a.hp, subclass: sub, choices: a.choices, asi: a.asi, cantrips: a.cantrips, spells: a.spells, prepared: a.prepared };
         return levelUp(c.id, n, given, feat).join('\n');
+      },
+    },
+    {
+      name: 'grant_spell',
+      description: 'Give a PC any spell (a scroll learned, a god\'s gift, a guild secret), outside its class list too. A cantrip, or a spell the PC has slots for, is learned for good: always prepared, cast with its own slots, kept on level-ups. per = uses per long rest without a slot instead (0 = at will); a leveled spell the PC has no slots for gets per=1 unless you give per. The spell uses the class\'s casting ability (non-casters: their best of INT/WIS/CHA). Granting it again replaces the old grant.',
+      shape: {
+        char: z.string().describe('PC id or name, or its token'),
+        spell: z.string().describe('Spell name, e.g. "Fireball"'),
+        per: z.number().int().min(0).max(9).optional().describe('Innate: uses per long rest, 0 = at will'),
+      },
+      fn: a => {
+        const c = findChar(a.char);
+        if (err(c)) return c;
+        if (c.kind !== 'pc') return `${c.sheet.name} is not a PC (give creatures spells in their stat block)`;
+        const sp = pick(Object.entries(SPELLS), a.spell, ([k]) => k, ([k]) => title(k), 'spell');
+        if (err(sp)) return sp;
+        const [key, def] = sp;
+        const per = a.per ?? (def.lvl > 0 && statsOf(c).slotsMax.length < def.lvl ? 1 : undefined);
+        const r = run('grantSpell', { char: c.id, spell: key, per });
+        if (refused(r)) return r;
+        const how = per === undefined ? (def.lvl ? `cast with level ${def.lvl}+ slots, always prepared` : 'a cantrip') : per ? `${per}x per long rest, no slot` : 'at will';
+        return `${r}\n${c.sheet.name} has ${title(key)} (${how}).`;
       },
     },
     {
