@@ -40,6 +40,9 @@ export const spellHooks: {
   zero?: (ctx: Ctx, c: Character) => boolean; // damage would drop it to 0 HP: true = it stays at 1 (Death Ward)
   moved?: (ctx: Ctx, t: Token, path: Sq[]) => void; // a token walked or was pushed along this path (zones: server/rules/zones.ts)
 } = {};
+/** The creature whose spell is resolving right now (Protection from Evil and Good asks what kind of creature a charm
+ *  or fear comes from); set by server/rules/spells.ts around a cast. */
+export const acting: { by?: Character } = {};
 /** Feet per grid cell (5, or 1 on fine scenes): turns feet into cells for pushes and walks. */
 export const ftPer = (s: GameState) => scene(s)?.grid.feet || 5;
 /** "Next to you" / "within 5 ft" (shared/grid.ts nearFt): one square, or 5 ft on fine scenes. */

@@ -8,6 +8,7 @@ import { createTable } from '../../server/table.ts';
 import { hotbarOf } from '../../shared/hotbar.ts';
 import { acOf, SPELLS, speedOf } from '../../shared/spells.ts';
 import { makeState } from '../fixture.ts';
+import { roll as rollHook } from '../../server/rules/spell-conds.ts';
 
 const DM = { role: 'dm' } as const;
 const P1 = { role: 'player', id: 'p1' } as const;
@@ -266,7 +267,12 @@ test('enhance ability: the condition goes on one creature (two with a 3rd-level 
   assert.ok(conds('wen').includes('enhanced') && conds('zib').includes('enhanced'));
   assert.equal(ch('zib').resources?.slot3, 1);
 });
-test.todo("enhance ability: no Bear's Endurance 2d6 temp HP, no Bull's Strength carrying");
+test("enhance ability: Bear's Endurance gives 2d6 temporary HP (Bull's Strength's carrying is narrated)", () => {
+  const { cast, ch, q } = setup(W5(['Enhance Ability']));
+  q.push(4, 5);
+  cast('enhance ability', { targets: ['tw'], item: 'con' });
+  assert.equal(ch('wen').sheet.hp.temp, 9);
+});
 
 test('enlarge/reduce: the condition goes on (concentration)', () => {
   const { cast, conds } = setup(W5(['Enlarge/Reduce']));
@@ -355,7 +361,14 @@ test('protection from poison: resistance to poison damage', () => {
   table.act(DM, { type: 'use', char: k.char, action: 'w:0', targets: ['tw'] });
   assert.equal(hp('wen'), 8);
 });
-test.todo('protection from poison: no advantage on saves against being poisoned');
+test('protection from poison: advantage on saves against being poisoned', () => {
+  const { cast, place, q, table, rolls } = setup({ cls: 'Cleric 5', level: 5, spells: ['Protection from Poison'] }, s => Object.assign(s.library.kob.sheet, { spells: ['Ray of Sickness'], slots: [4] }));
+  cast('protection from poison', { targets: ['tw'] });
+  const k = place(4, 1);
+  q.push(19, 1, 1, 20, 2); // hits, 2d8, CON save with advantage: 20 and 2
+  table.act(DM, { type: 'use', char: k.char, action: 'spell:ray of sickness', targets: ['tw'] });
+  assert.equal(rolls(/CON save/).at(-1)!.dice.length, 2);
+});
 
 test('warding bond: +1 AC on the target, an hour, no concentration', () => {
   const { cast, ch, conds } = setup({ cls: 'Cleric 5', level: 5, spells: ['Warding Bond'] });
@@ -471,7 +484,16 @@ test('enthrall: WIS save or enthralled, 1 minute without concentration', () => {
   cast('enthrall', { targets: [k.token] });
   assert.ok(conds(k.char).includes('enthralled') && !conds('zib').includes('concentrating'));
 });
-test.todo('enthrall: only one target (PHB: any creatures of the caster\'s choice in range); the disadvantage on Perception is not applied');
+test('enthrall: any creatures of the caster\'s choice in range; disadvantage on Perception checks', () => {
+  const { cast, place, q, conds, table } = setup(W5(['Enthrall']));
+  const a = place(5, 1), b = place(5, 3), c = place(6, 4);
+  q.push(2, 2, 2);
+  cast('enthrall', { targets: [a.token, b.token, c.token] });
+  assert.ok([a, b, c].every(k => conds(k.char).includes('enthralled')));
+  let n = 0;
+  rollHook({ ctx: { state: table.state } as never, c: table.state.characters[a.char], kind: 'check', key: 'perception', ability: 'wis', adv: d => void (n += d), bonus: '' });
+  assert.equal(n, -1);
+});
 
 test('suggestion: WIS save or charmed, concentration up to 8 hours', () => {
   const { cast, place, q, conds, ch } = setup(W5(['Suggestion']));
@@ -489,22 +511,49 @@ test('levitate: an unwilling creature makes a CON save; concentration', () => {
   cast('levitate', { targets: [k.token] });
   assert.ok(conds(k.char).includes('levitating') && conds('zib').includes('concentrating'));
 });
-test('levitate: a willing ally (records the gap: it has to save)', () => {
-  const { cast, rolls } = setup(W5(['Levitate']));
+test('levitate: a willing ally and the caster itself take it without a save', () => {
+  const { cast, rolls, conds, table } = setup(W5(['Levitate']));
   cast('levitate', { targets: ['tw'] });
-  assert.equal(rolls(/CON save/).length, 1); // PHB: willing creatures don't save
+  assert.equal(rolls(/CON save/).length, 0);
+  assert.ok(conds('wen').includes('levitating'));
+  table.state.characters.zib.effects = [];
+  cast('levitate', { targets: ['tz'] });
+  assert.equal(rolls(/CON save/).length, 0);
+  assert.ok(conds('zib').includes('levitating'));
 });
-test.todo("levitate: 'levitating' is only a label (no change to movement or melee reach); a willing creature is forced to save and the caster cannot levitate itself without a save");
+test('levitate: the floating creature can\'t walk, and melee attacks between it and the ground don\'t reach', () => {
+  const { cast, place, q, ch, table } = setup(W5(['Levitate']));
+  const k = place(1, 2); // next to Wen
+  q.push(2);
+  cast('levitate', { targets: [k.token] });
+  assert.equal(speedOf(ch(k.char)), 0);
+  assert.equal(table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] }).errorKey, 'err.outOfReach');
+  assert.equal(table.act(DM, { type: 'use', char: k.char, action: 'w:0', targets: ['tw'] }).errorKey, 'err.outOfReach');
+});
 
-test('phantasmal force: INT save; on a failure the target is under the phantasm (concentration)', () => {
+test('phantasmal force: INT save; on a failure the target is under the phantasm (concentration), no damage on the cast', () => {
   const { cast, place, q, conds, hp } = setup(W5(['Phantasmal Force']));
   const k = place(5, 1);
-  q.push(3, 2); // 1d6 = 3, INT save 2 fails
+  q.push(2); // INT save 2 fails
   cast('phantasmal force', { targets: [k.token] });
   assert.ok(conds(k.char).includes('phantasm') && conds('zib').includes('concentrating'));
-  assert.equal(hp(k.char), 17); // engine: 1d6 when cast; PHB: 1d6 on each of the target's turns
+  assert.equal(hp(k.char), 20);
 });
-test.todo('phantasmal force: deals 1d6 once on the cast and never again (PHB: 1d6 psychic on each of the target\'s turns, none on the cast); ends on an INT save at each turn end instead of an Investigation check as an action');
+test('phantasmal force: 1d6 psychic at the start of each of the target\'s turns; an Investigation check as an action ends it', () => {
+  const { cast, place, q, conds, hp, fight, next, table, ch } = setup(W5(['Phantasmal Force']));
+  const k = place(5, 1);
+  fight(5, 15, 1); // Zib, Wen, the kobold
+  q.push(2);
+  cast('phantasmal force', { targets: [k.token] });
+  next(); // Wen
+  q.push(4);
+  next(); // the kobold's turn: 4 psychic
+  assert.equal(hp(k.char), 16);
+  assert.equal(ch('zib').effects?.[0].save, undefined); // no free save at its turn end
+  q.push(20); // Investigation 20 vs DC 13
+  table.act(DM, { type: 'use', char: k.char, action: 'act:escape' });
+  assert.ok(!conds(k.char).includes('phantasm'));
+});
 
 test('calm emotions: 20 ft radius, CHA save, concentration', () => {
   const { cast, place, q, conds } = setup({ cls: 'Cleric 5', level: 5, spells: ['Calm Emotions'] });
@@ -514,15 +563,25 @@ test('calm emotions: 20 ft radius, CHA save, concentration', () => {
   assert.ok(conds(k.char).includes('calmed') && !conds(far.char).includes('calmed'));
   assert.ok(conds('zib').includes('concentrating'));
 });
-test('calm emotions: a charmed creature (records the gap: still charmed)', () => {
+test('calm emotions: a charmed creature is charmed no more while it lasts', () => {
   const { cast, place, q, conds, table } = setup({ cls: 'Cleric 5', level: 5, spells: ['Calm Emotions'] });
   const k = place(6, 5);
   table.act(DM, { type: 'setConditions', char: k.char, conditions: ['charmed'] });
   q.push(2);
   cast('calm emotions', { at: [6, 5] });
-  assert.ok(conds(k.char).includes('charmed')); // PHB: suppressed
+  assert.ok(!conds(k.char).includes('charmed'));
 });
-test.todo('calmed: hostility is not turned to indifference; allies in the area are forced to save');
+test('calm emotions: "stop fighting" makes a hostile creature neutral until it is harmed; allies in the area don\'t save', () => {
+  const { cast, place, q, ch, table, rolls } = setup({ cls: 'Cleric 5', level: 5, spells: ['Calm Emotions'] });
+  const k = place(2, 2);
+  q.push(2);
+  cast('calm emotions', { at: [2, 2], item: 'indifferent' });
+  assert.equal(rolls(/CHA save/).length, 1); // only the kobold; Wen and Zib are willing
+  assert.equal(ch(k.char).side, 'neutral');
+  q.push(15, 3);
+  table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [k.token] });
+  assert.equal(ch(k.char).side, 'enemy');
+});
 
 test('ray of enfeeblement: spell attack; on a hit enfeebled, concentration, CON save at its turn end', () => {
   const { cast, place, q, conds, ch, hp } = setup(W5(['Ray of Enfeeblement']));
@@ -556,21 +615,39 @@ test('scorching ray: three 2d6 fire rays (four at 3rd level), range 120 ft', () 
 test("melf's acid arrow: ranged spell attack, 4d4 acid on a hit (5d4 at 3rd)", () => {
   const { cast, place, q, rolls, hp } = setup(W5(["Melf's Acid Arrow"]));
   const k = place(8, 1);
-  q.push(15, 1, 1, 1, 1);
+  q.push(15, 1, 1, 1, 1, 1, 1);
   cast("melf's acid arrow", { targets: [k.token] });
-  assert.equal(hp(k.char), 16);
+  assert.equal(hp(k.char), 14); // 4 on the hit; out of a fight the later 2d4 (2) comes at once
   q.push(15, 1, 1, 1, 1, 1);
   cast("melf's acid arrow", { targets: [k.token], slot: 3 });
-  assert.equal(rolls(/Acid Arrow damage/)[1].expr, '5d4');
+  assert.equal(rolls(/Acid Arrow damage/)[2].expr, '5d4');
 });
-test("melf's acid arrow: a miss (records the gap: no half damage)", () => {
+test("melf's acid arrow: a miss still deals half the 4d4", () => {
   const { cast, place, q, hp } = setup(W5(["Melf's Acid Arrow"]));
   const k = place(8, 1);
-  q.push(2);
+  q.push(2, 2, 2, 2, 2); // a miss; 4d4 = 8, half 4
   cast("melf's acid arrow", { targets: [k.token] });
-  assert.equal(hp(k.char), 20); // PHB: half of 4d4
+  assert.equal(hp(k.char), 16);
 });
-test.todo("melf's acid arrow: no 2d4 acid at the end of the target's next turn on a hit, no half damage on a miss");
+test("melf's acid arrow: a hit burns for 2d4 more at the end of the target's next turn (3d4 at 3rd)", () => {
+  const { cast, place, q, hp, fight, next, rolls } = setup(W5(["Melf's Acid Arrow"]));
+  const k = place(8, 1);
+  fight(5, 15, 1); // Zib, Wen, the kobold
+  q.push(15, 1, 1, 1, 1, 1);
+  cast("melf's acid arrow", { targets: [k.token], slot: 3 }); // 5d4 = 5
+  assert.equal(hp(k.char), 15);
+  next(); // Wen
+  next(); // the kobold's turn starts
+  assert.equal(hp(k.char), 15);
+  q.push(2, 2, 2);
+  next(); // ... and ends: 3d4 = 6
+  assert.equal(hp(k.char), 9);
+  assert.equal(rolls(/Acid Arrow damage/).at(-1)!.expr, '3d4');
+  next();
+  next();
+  next();
+  assert.equal(hp(k.char), 9); // only once
+});
 
 test('spiritual weapon: bonus action, 1d8 + mod force, not concentration (survives a concentration spell); 2d8 at 4th', () => {
   const { cast, place, q, ch, hp, rolls } = setup({ cls: 'Cleric 7', level: 7, spells: ['Spiritual Weapon', 'Hold Person'] });
@@ -635,7 +712,30 @@ test('heat metal: 2d8 fire, no attack or save; a bonus action repeats it without
   cast('heat metal', { targets: [k.token], slot: 3 });
   assert.equal(rolls(/Heat Metal/).at(-1)!.expr, '3d8');
 });
-test.todo('heat metal: no CON save to drop the object, no disadvantage on attacks and checks while holding it; any creature can be targeted (no metal object check)');
+test('heat metal: only a creature with metal; a failed CON save drops the weapon, a kept one gives disadvantage until the caster\'s next turn', () => {
+  const { cast, place, q, conds, table, rolls, fight, next } = setup(W5(['Heat Metal']), s => {
+    s.library.wolf = { id: 'wolf', side: 'enemy', sheet: { ...structuredClone(s.library.kob.sheet), name: 'Wolf', attacks: [{ name: 'Bite', bonus: 4, damage: '2d4+2 piercing' }] } };
+  });
+  const wolf = table.act(DM, { type: 'placeToken', libraryId: 'wolf', x: 6, y: 3 }).data as { token: string };
+  assert.equal(cast('heat metal', { targets: [wolf.token] }).errorKey, 'err.noMetal');
+  const k = place(6, 1);
+  fight(5, 15, 1, 1);
+  q.push(3, 4, 2); // 7 fire, CON save 2 fails: drops the dagger
+  cast('heat metal', { targets: [k.token] });
+  assert.ok(conds(k.char).includes('disarmed'));
+  table.act(DM, { type: 'setConditions', char: k.char, conditions: [] });
+  q.push(3, 4, 20); // saves: keeps the dagger, burns
+  cast('heat metal', { targets: [k.token] });
+  assert.ok(conds(k.char).includes('heated'));
+  q.push(15, 3, 1);
+  table.act(DM, { type: 'use', char: k.char, action: 'w:0', targets: ['tz'] });
+  assert.equal(rolls(/Dagger -> Zib/).at(-1)!.dice.length, 2);
+  next();
+  next();
+  next();
+  next(); // Zib's next turn: it ends
+  assert.ok(!conds(k.char).includes('heated'));
+});
 
 /* ------------------------------------------------------------------------------------- area / zones */
 

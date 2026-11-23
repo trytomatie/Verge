@@ -97,6 +97,7 @@ export interface Character {
   form?: TempForm; // a temporary body (Wild Shape, Polymorph)
   timed?: TimedCond[]; // conditions that end at the start or end of someone's next turn (server/rules/spells.ts)
   levelUps?: number; // levels the DM granted that the player hasn't taken yet (server/rules/create.ts)
+  owner?: Id; // the creature that commands it (a summon, a dominated creature): its player or the AI plays it (shared/hotbar.ts holderOf)
 }
 
 /** A condition for a short while: it ends at the start or end of `of`'s next turn (`set`: the turn stamp it came on). */
@@ -114,6 +115,7 @@ export interface TempForm {
   name: string;
   saved: Partial<Sheet>;
   size?: number; // the token's own size, back when the form ends
+  full?: boolean; // every ability score was replaced (Polymorph), not only STR/DEX/CON (Wild Shape)
 }
 
 /** A lasting spell, kept on its caster. Its conditions sit on the targets until it ends. */
@@ -135,6 +137,16 @@ export interface SpellEffect {
   until?: 'end'; // a 1-round spell: ends at the end of the caster's next turn (not at its start)
   set?: number; // the turn stamp it was cast on (shared/hotbar.ts turnInfo)
   tally?: Record<Id, [number, number]>; // repeat saves counted: successes, failures (Flesh to Stone, Contagion)
+  // server/rules/control.ts
+  later?: boolean; // only carries damage for the end of the target's next turn (Melf's Acid Arrow)
+  picks?: Record<Id, string>; // the option picked for each target (Eyebite: asleep / panicked / sickened)
+  kept?: number; // the turn stamp the caster last kept it going (Crown of Madness)
+  sides?: Record<Id, Side>; // sides the targets had before it took them over (Dominate, Calm Emotions)
+  away?: Record<Id, { scene: Id; token: Token }>; // tokens it took off the map, put back when it ends (Banishment)
+  sizes?: Record<Id, number>; // token sizes before it changed them (Enlarge/Reduce)
+  marker?: Id; // its token on the map (Spiritual Weapon, Grasping Vine)
+  summoned?: Id[]; // characters it brought (removed when it ends unless the spell says they stay)
+  full?: boolean; // it lasted its whole duration (Banishment: a native of another plane stays there)
 }
 
 /** Where a lasting spell area is: the aimed square and the caster's square when it was cast (a wall stands

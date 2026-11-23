@@ -132,7 +132,8 @@ export function turnInfo(s: GameState): { charId?: Id; stamp: number } {
    may hand them more (Combat.extra, "battle extras"), which go back when the fight ends. */
 
 /** The player who plays this character right now: a battle extra's player first, else its own player. */
-export const holderOf = (s: GameState, c: Character | undefined): Id | undefined => (c ? s.combat?.extra?.[c.id] ?? c.player : undefined);
+export const holderOf = (s: GameState, c: Character | undefined): Id | undefined =>
+  c ? s.combat?.extra?.[c.id] ?? c.player ?? (c.owner && c.owner !== c.id ? holderOf(s, s.characters[c.owner]) : undefined) : undefined; // a summon or dominated creature: its master's player
 
 /** Is this a PC an online player plays right now (so they get its prompts; else the AI DM plays it)? */
 export function humanPlays(s: GameState, c: Character | undefined): boolean {
@@ -145,6 +146,10 @@ export function humanPlays(s: GameState, c: Character | undefined): boolean {
 export function humanHolder(s: GameState, c: Character): Player | undefined {
   const x = s.combat?.extra?.[c.id];
   if (x) return s.players[x]?.online ? s.players[x] : undefined;
+  if (!c.player && c.owner) {
+    const p = holderOf(s, c); // a summon or dominated creature: its master's player while online, else the AI
+    return p && s.players[p]?.online ? s.players[p] : undefined;
+  }
   return c.player ? s.players[c.player] : undefined;
 }
 
@@ -324,7 +329,12 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
   }
   for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
   if (c.effects?.some(e => e.spell === 'expeditious retreat')) out.push({ id: 'act:dash-bonus', name: 'Dash', nameMsg: msg('hb.dashBonus'), kind: 'action', cost: 'bonus', target: 'self', ...text(msg('hb.dashBonus.text')) });
-  if (s && holdingSpell(s, c)) out.push({ id: 'act:escape', name: 'Escape', nameMsg: msg('hb.escape'), kind: 'action', cost: 'action', target: 'self', ...text(msg('hb.escape.text')) });
+  const held = s && holdingSpell(s, c);
+  if (held) {
+    // Web: Escape; Phantasmal Force: Investigate (see through it); Otto's Irresistible Dance: a WIS save
+    const how = SPELLS[held.e.spell].escape, k = how === 'int' ? 'hb.seeThrough' : how === 'wis' ? 'hb.danceSave' : 'hb.escape';
+    out.push({ id: 'act:escape', name: english(msg(k)), nameMsg: msg(k), kind: 'action', cost: 'action', target: 'self', ...text(msg(`${k}.text`)) });
+  }
   // a door within 5 ft: open or close the nearest one (a free object interaction, server/rules/doors.ts)
   const sc = s?.scenes[s.activeScene], tok = sc && Object.values(sc.tokens).find(t => t.charId === c.id);
   const door = tok && sc.doors?.length ? doorsNear(sc, tok)[0] : undefined;

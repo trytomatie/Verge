@@ -3,7 +3,8 @@
 import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
 import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, pickThrowable, slotFor, turnBlock, turnInfo, used, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
-import { checkBonus, ridersOf, skillKey, skillLabel, speedOf, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
+import { SPELLS, checkBonus, ridersOf, skillKey, skillLabel, speedOf, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
+import { reachBlock } from './control.ts';
 import { castSpell, escapeSpell, reapply, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
 import { useItem } from './items.ts';
 import { msg } from '../../shared/i18n/index.ts';
@@ -279,6 +280,9 @@ function targetBlock(s: Ctx['state'], c: Character, entry: HotbarEntry, tl: Toke
     if (!tc || tc.id === c.id) continue;
     if (has(tc, 'banished') || has(tc, 'ethereal')) return refuse('err.gone', { name: name(tc) });
     if (!entry.ally && has(c, 'charmed') && tc.effects?.some(e => e.conds?.includes('charmed') && e.targets.includes(c.id))) return refuse('err.charmedBy', { name: name(tc) });
+    const key = entrySpell(entry.id);
+    const melee = entry.kind === 'weapon' ? (entry.rangeFt || 5) <= 10 : key ? SPELLS[key]?.kind === 'atk' && !!SPELLS[key].melee : false;
+    if (melee && reachBlock(c, tc)) return refuse('err.outOfReach', { name: name(tc) }); // Levitate: up out of reach
   }
 }
 

@@ -907,7 +907,18 @@ test('Hex: its necrotic dice are not halved by the attack type\'s resistance', (
   assert.equal(ch(k.char).sheet.hp.cur, 15);
 });
 
-test.todo('hex: disadvantage on the chosen ability\'s checks is not applied; 3rd/5th-level slots should extend it to 8/24 hours');
+test('hex: disadvantage on checks of the picked ability; 8 hours from a 3rd-level slot, 24 from a 5th', () => {
+  const { place, cast, ch, use, rolls } = setup({ cls: 'Wizard 9', level: 9, spells: ['Hex'] });
+  const k = place(5, 1);
+  cast('hex', { targets: [k.token], item: 'dex' });
+  assert.equal(ch('zib').effects?.[0].left, 600);
+  use(k.char, 'act:hide');
+  assert.equal(rolls(/Stealth \(Hide\)/).at(-1)!.dice.length, 2);
+  cast('hex', { targets: [k.token], slot: 3 });
+  assert.equal(ch('zib').effects?.[0].left, 4800);
+  cast('hex', { targets: [k.token], slot: 5 });
+  assert.equal(ch('zib').effects?.[0].left, 14400);
+});
 
 test("Hunter's Mark: +1d6 on weapon hits only, never on spell attacks", () => {
   const { place, cast, q, use, rolls } = setup({ cls: 'Ranger 2', level: 2, spells: ["Hunter's Mark", 'Fire Bolt'], attacks: [{ name: 'Shortsword', bonus: 5, damage: '1d6+3 piercing' }] });
@@ -966,7 +977,21 @@ test('Protection from Evil and Good: the target holds the spell', () => {
   assert.ok(ch('wen').conditions.includes('protected'));
 });
 
-test.todo('protection from evil and good: no immunity to being charmed, frightened or possessed by those creature types');
+test('protection from evil and good: a fiend can\'t charm the protected creature; a humanoid still can', () => {
+  const { cast, ch, q, table } = setup({ cls: 'Cleric 1', spells: ['Protection from Evil and Good'] }, s => {
+    Object.assign(s.library.kob.sheet, { spells: ['Charm Person'], slots: [4] });
+    s.library.imp = { ...structuredClone(s.library.kob), id: 'imp', type: 'fiend' };
+  });
+  cast('protection from evil and good', { targets: ['tw'] });
+  const imp = table.act(DM, { type: 'placeToken', libraryId: 'imp', x: 4, y: 1 }).data as { char: string };
+  const kob = table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 4, y: 2 }).data as { char: string };
+  q.push(1);
+  table.act(DM, { type: 'use', char: imp.char, action: 'spell:charm person', targets: ['tw'] });
+  assert.ok(!ch('wen').conditions.includes('charmed'));
+  q.push(1);
+  table.act(DM, { type: 'use', char: kob.char, action: 'spell:charm person', targets: ['tw'] });
+  assert.ok(ch('wen').conditions.includes('charmed'));
+});
 
 test('Ray of Sickness: 2d8 poison on a hit', () => {
   const { place, cast, ch, q } = setup({ spells: ['Ray of Sickness'] });
@@ -1076,7 +1101,19 @@ test('Sleep: 5d8 HP of creatures, weakest first; 7d8 with a 2nd-level slot', () 
   assert.equal(rolls(/Sleep \(HP\)/).at(-1)!.expr, '7d8');
 });
 
-test.todo('sleep: undead and creatures immune to being charmed should be skipped');
+test('sleep: undead and creatures immune to being charmed are skipped and use up none of the pool', () => {
+  const { cast, ch, q, table } = setup({ cls: 'Wizard 3', level: 3, spells: ['Sleep'] }, s => {
+    s.library.zom = { ...structuredClone(s.library.kob), id: 'zom', type: 'undead' };
+    s.library.fey = { ...structuredClone(s.library.kob), id: 'fey', condImmune: ['charmed'] };
+  });
+  const put = (id: string, x: number) => table.act(DM, { type: 'placeToken', libraryId: id, x, y: 4 }).data as { char: string };
+  const z = put('zom', 5), f = put('fey', 6), k = put('kob', 7);
+  for (const c of [z, f]) table.act(DM, { type: 'setHp', char: c.char, hp: 1 });
+  table.act(DM, { type: 'setHp', char: k.char, hp: 9 });
+  q.push(2, 2, 2, 2, 2); // 10 HP of creatures
+  cast('sleep', { at: [6, 4] });
+  assert.deepEqual([z, f, k].map(c => ch(c.char).conditions.includes('asleep')), [false, false, true]);
+});
 
 test("Tasha's Hideous Laughter: WIS save or prone and incapacitated; saves again at the end of each of its turns", () => {
   const { place, cast, ch, q, fight, nextUntil, table } = setup({ spells: ["Tasha's Hideous Laughter"] });
@@ -1092,7 +1129,14 @@ test("Tasha's Hideous Laughter: WIS save or prone and incapacitated; saves again
   assert.ok(!ch('zib').conditions.includes('concentrating'));
 });
 
-test.todo("tasha's hideous laughter: creatures with INT 4 or less are still affected");
+test("tasha's hideous laughter: a creature with INT 4 or less is unaffected", () => {
+  const { place, cast, ch, q, rolls } = setup({ spells: ["Tasha's Hideous Laughter"] }, s => (s.library.kob.sheet.abilities.int = 4));
+  const k = place(5, 1);
+  q.push(2);
+  cast("tasha's hideous laughter", { targets: [k.token] });
+  assert.ok(!ch(k.char).conditions.includes('incapacitated'));
+  assert.equal(rolls(/WIS save/).length, 0);
+});
 
 test('Thunderous Smite: the next weapon hit adds 2d6 thunder', () => {
   const { place, cast, ch, q, use } = setup({ cls: 'Paladin 2', level: 2, spells: ['Thunderous Smite'], attacks: [{ name: 'Longsword', bonus: 5, damage: '1d8+3 slashing' }] });

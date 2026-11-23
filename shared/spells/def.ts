@@ -62,7 +62,7 @@ export interface SpellDef {
   foes?: boolean; // an area that only touches the caster's foes (with `count`: at most that many, Slow)
   up?: { dmg?: string; count?: number; every?: number; hp?: number; temp?: number; size?: number }; // per slot level above (size: ft more radius, Confusion)
   zone?: Zone; // the area stays on the map while the spell lasts (server/rules/zones.ts)
-  escape?: 'str' | 'strdex'; // a creature it restrains escapes with its action: a STR (or STR/DEX) check against the DC
+  escape?: 'str' | 'strdex' | 'int' | 'wis'; // the held creature's action ends it for that creature: a STR (or STR/DEX) check, an Investigation check (Phantasmal Force), a WIS save (Otto's Irresistible Dance)
   // --- timing and riders (server/rules/spells.ts)
   until?: 'end'; // a 1-round spell lasts until the end of the caster's next turn (Color Spray, Guiding Bolt, Blade Ward)
   timed?: 'start' | 'end' | 'tstart' | 'tend'; // its condition ends at the start/end of the caster's next turn (t: the target's)
@@ -87,6 +87,38 @@ export interface SpellDef {
   picks?: string[]; // options to choose when casting (the bar's "which one?" menu, sent as `item`); the first is the default
   pickAs?: 'type' | 'cond' | 'cures'; // what the pick sets: the damage type, the condition (through pickCond), what it cures
   pickCond?: Record<string, string>; // pick -> condition (Enlarge/Reduce: reduce -> reduced)
+  // --- control, bodies and riders (server/rules/control.ts)
+  willing?: boolean; // creatures not hostile to the caster don't save: they take it (Levitate, Polymorph, Enlarge/Reduce)
+  pickTemp?: Record<string, string>; // pick -> temporary HP dice (Enhance Ability, Bear's Endurance: con -> 2d6)
+  minInt?: number; // creatures with a lower INT score are unaffected (Tasha's Hideous Laughter: 5)
+  humanoid?: boolean; // only humanoids (Crown of Madness, Dominate Person): a known other type is unaffected
+  longer?: Record<number, number>; // slot level -> duration in rounds from that slot up (Hex 3: 8 hours, Dominate Beast 5: 10 minutes)
+  later?: string; // more damage at the end of the target's next turn after a hit (Melf's Acid Arrow 2d4; upcast by up.dmg)
+  missHalf?: boolean; // a missed attack still deals half the damage (Melf's Acid Arrow)
+  turnDmg?: string; // damage at the start of each of the held creature's turns (Phantasmal Force)
+  metal?: boolean; // the target must hold or wear metal; it saves (CON) or drops it, else disadvantage (Heat Metal)
+  keep?: boolean; // the caster's action each turn keeps it going, else it ends at the end of the caster's turn (Crown of Madness)
+  flee?: boolean; // a failed save makes the creature spend its reaction moving away from the caster (Dissonant Whispers)
+  control?: 'dominate' | 'polymorph' | 'banish' | 'sphere' | 'size' | 'weapon' | 'vine' | 'summon'; // server/rules/control.ts
+  summon?: Summon; // creatures it brings (control 'summon')
+  passenger?: boolean; // a teleport that takes one willing creature within 5 ft along (Dimension Door)
+  obscure?: 'dark' | 'fog' | 'silence'; // a zone that hides what is inside or behind it (Darkness, Fog Cloud) or silences it (Silence)
+  globe?: boolean; // a zone that stops spells of a lower level cast from outside (Globe of Invulnerability: below 6th, +1 a slot)
+  shell?: boolean; // a zone around the caster that creatures other than undead and constructs can't enter (Antilife Shell)
+  difficult?: boolean; // its zone is difficult terrain (Spike Growth, Web, Grease, Entangle, Sleet Storm)
+  item?: { name: string; n: number }; // creates items in the caster's inventory (Goodberry: 10 berries)
+}
+
+/** Creatures a summoning spell brings: `from` = where to pick them (shared/summons.ts groups, or library ids),
+ *  `cr` = the highest CR, `n` = how many, `up` = slot -> highest CR from that slot up, `more` = slot -> count
+ *  multiplier from that slot up, `stay` = they stay when the spell ends (Animate Dead: they turn on everyone). */
+export interface Summon {
+  from: string;
+  cr: number;
+  n?: number;
+  up?: Record<number, number>;
+  more?: Record<number, number>;
+  stay?: boolean;
 }
 
 /** What a smite does once its weapon hit lands. */

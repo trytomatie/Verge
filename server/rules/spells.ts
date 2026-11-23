@@ -14,12 +14,13 @@ import { answerOpportunity } from './opportunity.ts';
 import { giveAway } from '../sight.ts';
 import { zoneCast, zoneShift, zoneTurnEnd, zoneTurnStart } from './zones.ts';
 import { maxDice, typeOf } from './spell-conds.ts';
+import { afterCast, arrowAfter, heatAfter, metalOf, reachBlock, ridersTurnEnd, ridersTurnStart, roundsFor, sleepless, targetFreed, unaffected } from './control.ts';
 import { boxesSee } from '../../shared/vision.ts';
 import { doorGap } from '../../shared/doors.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import {
   addCond, applyHit, attackRoll, bodies, checkRoll, dropConds, freeAt, ftPer, gap, pointFt, has, heal, hostile, inArea, isOut, name, rollEv,
-  rollMods, saveRoll, settle, setDead, signed, spellHooks, stamp, walk, damage, adjFt, type Hit,
+  rollMods, saveRoll, settle, setDead, signed, spellHooks, stamp, walk, damage, adjFt, acting, type Hit,
 } from './core.ts';
 import { scene } from '../table.ts';
 
@@ -68,6 +69,7 @@ export function endEffect(ctx: Ctx, caster: Character, e: SpellEffect, quiet = f
     const t = s.characters[id];
     if (!t) continue;
     for (const cond of e.conds || []) if (!condHeld(ctx, id, cond, e)) dropConds(t, x => x === cond);
+    targetFreed(ctx, caster, e, id);
     if (e.spell === 'heroism') t.sheet.hp.temp = 0; // its temporary HP go with it
     if (e.spell === 'haste' && !isOut(t) && s.combat && !t.conditions.includes('lethargic')) t.conditions.push('lethargic'); // a wave of lethargy
     if (e.hp) {
@@ -78,6 +80,16 @@ export function endEffect(ctx: Ctx, caster: Character, e: SpellEffect, quiet = f
   if (e.self?.length) dropConds(caster, x => e.self!.includes(x));
   if (e.conc && !concOf(caster)) dropConds(caster, x => x === 'concentrating');
   if (!quiet) ctx.log('act', msg('log.spEnds', { _sp: spKey(e.spell), name: name(caster) }));
+}
+
+/** One target leaves an effect (saved, broke free, cured): its conditions come off, what the spell changed on it
+ *  comes back, and an effect with nobody left ends. */
+export function freeTarget(ctx: Ctx, x: Character, e: SpellEffect, id: Id) {
+  const c = ctx.state.characters[id];
+  e.targets = e.targets.filter(t => t !== id);
+  if (c) for (const cond of e.conds || []) if (!condHeld(ctx, id, cond, e)) dropConds(c, y => y === cond);
+  targetFreed(ctx, x, e, id);
+  if (!e.targets.length && !e.zone) endEffect(ctx, x, e); // a zone stays for the next one to walk in
 }
 
 /** Drops the caster's concentration spell (a new one, damage, being knocked out). */
@@ -108,6 +120,7 @@ export function spellTurnStart(ctx: Ctx, c: Character) {
   expireTimed(ctx, c.id, 'start');
   zoneTurnStart(ctx, c);
   smiteTurnStart(ctx, c);
+  ridersTurnStart(ctx, c);
   if (isOut(c)) return;
   for (const x of Object.values(s.characters)) {
     for (const e of x.effects || []) if (e.spell === 'heroism' && e.targets.includes(c.id)) c.sheet.hp.temp = Math.max(c.sheet.hp.temp, statsOf(x).castMod);
@@ -118,6 +131,7 @@ export function spellTurnStart(ctx: Ctx, c: Character) {
 export function spellTurnEnd(ctx: Ctx, c: Character) {
   const s = ctx.state;
   zoneTurnEnd(ctx, c);
+  ridersTurnEnd(ctx, c);
   expireTimed(ctx, c.id, 'end');
   // 1-round spells (Color Spray, Guiding Bolt, Blade Ward, True Strike) last until the end of the caster's next turn
   for (const e of [...(c.effects || [])]) if (e.until === 'end' && e.set !== stamp(s)) endEffect(ctx, c, e);
@@ -142,9 +156,7 @@ export function spellTurnEnd(ctx: Ctx, c: Character) {
           continue;
         }
         if (n[0] < 3) continue;
-        e.targets = e.targets.filter(id => id !== c.id);
-        for (const cond of e.conds || []) if (!condHeld(ctx, c.id, cond, e)) dropConds(c, y => y === cond);
-        if (!e.targets.length) endEffect(ctx, x, e);
+        freeTarget(ctx, x, e, c.id);
         continue;
       }
       ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey(e.spell), sv, dc: e.save.dc, _ab: `ab.${e.save.ab}`, _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
@@ -156,9 +168,7 @@ export function spellTurnEnd(ctx: Ctx, c: Character) {
         }
         continue;
       }
-      e.targets = e.targets.filter(id => id !== c.id);
-      for (const cond of e.conds || []) if (!condHeld(ctx, c.id, cond, e)) dropConds(c, y => y === cond);
-      if (!e.targets.length) endEffect(ctx, x, e);
+      freeTarget(ctx, x, e, c.id);
     }
   }
   // a reaction nobody answered in time is declined
@@ -385,15 +395,21 @@ function answer(ctx: Ctx, c: Character, yes: boolean, expired = false) {
 export function escapeSpell(ctx: Ctx, c: Character): Result {
   const h = holdingSpell(ctx.state, c);
   if (!h) return refuse('err.nothingToEscape');
-  const dc = h.e.dc ?? statsOf(h.x).spellDc;
-  const key = SPELLS[h.e.spell].escape === 'strdex' && checkBonus(c.sheet, 'acrobatics') > checkBonus(c.sheet, 'athletics') ? 'acrobatics' : 'athletics';
-  const total = checkRoll(ctx, c, key, `Escape ${title(h.e.spell)} (DC ${dc})`).total;
-  const ok = total >= dc;
-  ctx.log('roll', msg(ok ? 'log.escapeOk' : 'log.escapeFail', { _sp: spKey(h.e.spell), total, dc }), { who: name(c) });
-  if (ok) {
-    h.e.targets = h.e.targets.filter(id => id !== c.id);
-    for (const k of h.e.conds || []) if (!condHeld(ctx, c.id, k, h.e)) dropConds(c, y => y === k);
+  const dc = h.e.dc ?? statsOf(h.x).spellDc, how = SPELLS[h.e.spell].escape;
+  let total: number;
+  if (how === 'wis') {
+    // Otto's Irresistible Dance: the action goes on a WIS save
+    total = saveRoll(ctx, c, 'wis', h.e.conds, dc);
+    ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey(h.e.spell), sv: total, dc, _ab: 'ab.wis', _res: total >= dc ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
+  } else {
+    // Web, Entangle: Athletics (Black Tentacles: or Acrobatics); Phantasmal Force: Investigation sees through it
+    const key = how === 'int' ? 'investigation' : how === 'strdex' && checkBonus(c.sheet, 'acrobatics') > checkBonus(c.sheet, 'athletics') ? 'acrobatics' : 'athletics';
+    total = checkRoll(ctx, c, key, `${how === 'int' ? 'Investigate' : 'Escape'} ${title(h.e.spell)} (DC ${dc})`).total;
+    const ok = total >= dc;
+    ctx.log('roll', msg(how === 'int' ? (ok ? 'log.seeThroughOk' : 'log.seeThroughFail') : ok ? 'log.escapeOk' : 'log.escapeFail', { _sp: spKey(h.e.spell), total, dc }), { who: name(c) });
   }
+  const ok = total >= dc;
+  if (ok) freeTarget(ctx, h.x, h.e, c.id);
   return { data: { escaped: ok, total } };
 }
 
@@ -517,7 +533,14 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
   const alive = Object.values(s.characters).filter(x => !has(x, 'dead')).map(x => x.id);
   if (a.at || targets.some(t => t.id !== me.id)) giveAway(c, me); // casting at someone gives the caster's square away
   reveal(ctx, c); // casting a spell ends Invisibility (not Greater Invisibility)
-  const r = resolve(ctx, c, me, key, sp, slot, targets, a, again, moveMark);
+  const was = acting.by;
+  acting.by = c;
+  let r: Resolved;
+  try {
+    r = resolve(ctx, c, me, key, sp, slot, targets, pick ? { ...a, pick } : a, again, moveMark);
+  } finally {
+    acting.by = was;
+  }
   if (isRefusal(r)) return r;
   classHooks.cast({ ctx, c, key, slot, killed: alive.filter(id => s.characters[id] && has(s.characters[id], 'dead')) }); // Arcane Ward, Grim Harvest
   if (a.ritual) ctx.log('act', msg('log.spRitual', { _sp: spKey(key) }), { who: name(c) });
@@ -529,7 +552,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
     if (sp.repeat && active.conds) active.save ??= { ab: sp.repeat, dc: statsOf(c).spellDc };
   }
   if (!again && !moveMark && sp.rounds > 0 && (sp.conc || hold.targets.length || hold.self?.length || hold.hp || sp.aura || sp.again || sp.zone)) {
-    const e: SpellEffect = { id: newId('e'), spell: key, slot, left: sp.rounds, targets: hold.targets };
+    const e: SpellEffect = { id: newId('e'), spell: key, slot, left: roundsFor(sp, slot), targets: hold.targets };
     if (sp.conc) e.conc = true;
     const conds = condsOf(sp);
     if (conds.length && hold.targets.length) e.conds = conds;
@@ -545,6 +568,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
     effectsOf(c).push(e);
     if (e.conc) addCond(c, 'concentrating');
     if (e.zone) zoneCast(ctx, c, e);
+    afterCast(ctx, c, e);
   }
   return { data: r.data };
 }
@@ -610,6 +634,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       });
       settle(ctx, `${who}: ${nm} -> ${[...new Set(rays.map(t => nameOfTok(ctx, t)))].join(', ')}`, hits);
       const landed = hits.filter(h => !h.miss && !h.held);
+      if (sp.later || sp.missHalf) arrowAfter(ctx, c, key, sp, slot, hits); // Melf's Acid Arrow
       if (sp.push) for (const h of landed) { const t = tokenOfChar(s, h.char); if (t) push(ctx, me, t, sp.push); } // Thorn Whip pulls
       if (sp.drain) {
         const back = Math.floor(landed.reduce((t, h) => t + h.damage, 0) / 2);
@@ -628,8 +653,12 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const chars0 = living(ctx, list);
       if (isRefusal(chars0)) return chars0;
       // Animal Friendship, Dominate Beast: beasts only (Animal Friendship: INT 3 or less); others are unaffected
-      const chars = sp.beasts ? chars0.filter(x => /beast/.test(typeOf(s, x)) && (sp.beasts !== 'dull' || x.sheet.abilities.int < 4)) : chars0;
-      if (chars.length < chars0.length) ctx.log('act', msg('log.notBeast', { _sp: spKey(key), names: chars0.filter(x => !chars.includes(x)).map(name).join(', ') }), { who });
+      const beastly = sp.beasts ? chars0.filter(x => /beast/.test(typeOf(s, x)) && (sp.beasts !== 'dull' || x.sheet.abilities.int < 4)) : chars0;
+      if (beastly.length < chars0.length) ctx.log('act', msg('log.notBeast', { _sp: spKey(key), names: chars0.filter(x => !beastly.includes(x)).map(name).join(', ') }), { who });
+      // Tasha's: INT 4 or less; Crown of Madness, Dominate Person: humanoids only
+      const off = beastly.filter(x => unaffected(ctx, sp, x));
+      if (off.length) ctx.log('act', msg('log.unaffected', { _sp: spKey(key), names: off.map(name).join(', ') }), { who });
+      const chars = beastly.filter(x => !off.includes(x));
       if (!chars.length) return { data: { saves: {} }, hold: none };
       let rolled = 0;
       if (dmg) {
@@ -663,6 +692,11 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       }
       const size = sp.size! + Math.max(0, slot - sp.lvl) * (sp.up?.size || 0); // Confusion: +5 ft a level
       let inside = bodies(s).filter(b => !has(b.c, 'dead') && inArea(s, sp.shape!, size, sp.origin!, me, at, b.t, sp.width) && (!sp.foes || hostile(c, b.c)));
+      const off = inside.filter(b => unaffected(ctx, sp, b.c) || (sp.pool && sp.cond === 'asleep' && sleepless(ctx, b.c))); // Calm Emotions: humanoids; Sleep: not undead or the charm-immune
+      if (off.length) {
+        ctx.log('act', msg('log.unaffected', { _sp: spKey(key), names: off.map(b => name(b.c)).join(', ') }), { who });
+        inside = inside.filter(b => !off.includes(b));
+      }
       if (sp.foes && sp.count) inside = inside.slice(0, n); // Slow: up to six of the caster's choice
       cast(undefined, at);
       if (!inside.length) {
@@ -699,6 +733,8 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       if (far) return far;
       const ok = living(ctx, targets);
       if (isRefusal(ok)) return ok;
+      const cold = sp.metal ? ok.find(x => !metalOf(x)) : undefined; // Heat Metal: a metal weapon or armor
+      if (cold) return refuse('err.noMetal', { name: name(cold) });
       const darts = Array.from({ length: n }, (_, i) => targets[Math.min(i, targets.length - 1)]);
       const each = rollEv(ctx, who, n > 1 ? `${nm} (each dart)` : nm, dmg).total;
       const per = new Map<Id, number>();
@@ -712,6 +748,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       }
       ctx.log('act', msg('log.spDarts', { _sp: spKey(key), ...lineUp, hits: [...per].map(([id, d]) => `${name(s.characters[id])} ${d}`).join(', '), type: String(sp.type) }), { who });
       settle(ctx, `${who}: ${nm}`, [...per].map(([char, d]) => ({ char, damage: d, type: sp.type, by: c.id, spell: true })));
+      if (sp.metal) for (const id of per.keys()) heatAfter(ctx, c, s.characters[id]);
       return { data: { damage: Object.fromEntries([...per].map(([id, d]) => [name(s.characters[id]), d])) }, hold: { targets: [], on: darts[0].id } };
     }
     case 'heal': {
@@ -796,6 +833,12 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
           x.sheet.hp.cur += hp;
           ctx.log('act', msg('log.spMaxHp', { name: name(x), n: hp }));
         }
+        const pt = a.pick ? sp.pickTemp?.[a.pick] : undefined; // Enhance Ability, Bear's Endurance: 2d6 temporary HP
+        if (pt) {
+          const t = rollEv(ctx, who, `${nm} (temp HP)`, pt).total;
+          x.sheet.hp.temp = Math.max(x.sheet.hp.temp, t);
+          ctx.log('act', msg('log.spTemp', { name: name(x), n: t }));
+        }
         if (sp.temp) {
           const t = rollEv(ctx, who, `${nm} (temp HP)`, sp.temp).total + extra * (sp.up?.temp || 0);
           x.sheet.hp.temp = Math.max(x.sheet.hp.temp, t);
@@ -870,8 +913,8 @@ export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: 
   const pushes: Id[] = []; // Thunderwave: pushed away on a failed save
   const spared = classHooks.spare({ ctx, c, key, slot, chars }); // Sculpt Spells: they succeed without a roll
   for (const x of chars) {
-    if (!sp.save) {
-      // no save on the cast (Otto's Irresistible Dance): it simply happens; the repeat saves come later
+    if (!sp.save || (sp.willing && !hostile(c, x))) {
+      // no save on the cast (Otto's Irresistible Dance), or a willing creature (Levitate on an ally): it simply happens
       hits.push({ char: x.id, damage: rolled, type: sp.type, cond: sp.cond, by: c.id });
       out[name(x)] = 'failed';
       failedAll.push(x.id);
@@ -1001,6 +1044,10 @@ spellHooks.reveal = reveal;
  *  and Mirror Image (a d20 sends the attack at a duplicate: AC 10 + DEX, destroyed on a hit). */
 spellHooks.block = (ctx, att, atok, tgt, ttok, a) => {
   const s = ctx.state;
+  if (a.melee && reachBlock(att, tgt)) {
+    ctx.log('act', msg('log.outOfReach', { name: name(att), target: name(tgt) }));
+    return true;
+  }
   if (has(att, 'sanctuary') && hostile(att, tgt)) {
     for (const x of Object.values(s.characters)) for (const e of [...(x.effects || [])]) if (e.spell === 'sanctuary' && e.targets.includes(att.id)) endEffect(ctx, x, e);
   }
@@ -1036,9 +1083,7 @@ function release(ctx: Ctx, c: Character, cond: string) {
   for (const x of Object.values(ctx.state.characters)) {
     for (const e of [...(x.effects || [])]) {
       if (!e.targets.includes(c.id) || !e.conds?.includes(cond)) continue;
-      e.targets = e.targets.filter(id => id !== c.id);
-      for (const k of e.conds) if (!condHeld(ctx, c.id, k, e)) dropConds(c, y => y === k);
-      if (!e.targets.length) endEffect(ctx, x, e);
+      freeTarget(ctx, x, e, c.id);
     }
   }
 }
@@ -1055,8 +1100,9 @@ function brokenByDamage(ctx: Ctx, c: Character, n: number) {
   for (const x of Object.values(ctx.state.characters)) {
     for (const e of [...(x.effects || [])]) {
       const sp = SPELLS[e.spell];
-      if (!sp?.broken || !e.targets.includes(c.id)) continue;
-      let free = sp.broken === 'damage';
+      const calm = e.spell === 'calm emotions' && e.pick === 'indifferent'; // being harmed ends the indifference
+      if ((!sp?.broken && !calm) || !e.targets.includes(c.id)) continue;
+      let free = sp.broken === 'damage' || calm;
       if (!free) {
         const dc = e.save?.dc ?? statsOf(x).spellDc, ab = sp.save || 'wis';
         const sv = sp.broken === 'adv' ? Math.max(saveRoll(ctx, c, ab, e.conds, dc), saveRoll(ctx, c, ab, e.conds, dc)) : saveRoll(ctx, c, ab, e.conds, dc);
@@ -1064,9 +1110,7 @@ function brokenByDamage(ctx: Ctx, c: Character, n: number) {
         ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey(e.spell), sv, dc, _ab: `ab.${ab}`, _res: free ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
       }
       if (!free) continue;
-      e.targets = e.targets.filter(id => id !== c.id);
-      for (const cond of e.conds || []) if (!condHeld(ctx, c.id, cond, e)) dropConds(c, y => y === cond);
-      if (!e.targets.length) endEffect(ctx, x, e);
+      freeTarget(ctx, x, e, c.id);
     }
   }
   // Warding Bond: the caster takes the same damage (not when it is the caster itself, nor beyond 60 ft)

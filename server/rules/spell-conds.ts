@@ -13,7 +13,7 @@ import type { Ability } from '../../shared/types.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { tokenOfChar, type Ctx } from '../table.ts';
 import type { AttackedInfo, AttackInfo, DamageInfo, HitInfo, RollInfo } from './classes.ts';
-import { damage, dropConds, gap, has, heal, hostile, isOut, name, rollEv } from './core.ts';
+import { acting, damage, dropConds, gap, has, heal, hostile, isOut, name, rollEv } from './core.ts';
 
 /** The running effect of this spell that holds `c` (as a target, or on the caster itself), and its caster. */
 export function heldBy(s: GameState, c: Character, spell: string): { x: Character; e: SpellEffect } | undefined {
@@ -44,7 +44,7 @@ export function attack(x: AttackInfo) {
     dropConds(att, k => k === 'mocked');
     if (att.timed) att.timed = att.timed.filter(t => t.cond !== 'mocked');
   }
-  if (has(att, 'dancing') || has(att, 'staggered') || has(att, 'sickened')) x.adv(-1, 'hindered');
+  if (has(att, 'dancing') || has(att, 'staggered') || has(att, 'sickened') || has(att, 'heated')) x.adv(-1, 'hindered'); // heated: Heat Metal's hot metal kept
   if (has(tgt, 'dancing')) x.adv(1, 'helpless target');
   if (has(att, 'true seeing') && has(tgt, 'invisible')) x.adv(1, 'sees invisible'); // cancels the hidden target
   const ts = att.effects?.find(e => e.spell === 'true strike' && e.targets.includes(tgt.id));
@@ -131,9 +131,14 @@ export function roll(x: RollInfo) {
     if (ab === 'wis' && has(c, 'hopeful')) x.adv(1, 'hopeful');
     if (has(c, 'warding bond')) x.bonus += '+1';
     if (has(c, 'gaseous') && ['str', 'dex', 'con'].includes(ab)) x.adv(1, 'gaseous');
+    if (has(c, 'poison ward') && x.against?.includes('poisoned')) x.adv(1, 'poison ward'); // Protection from Poison
+    // Protection from Evil and Good: already charmed or frightened by one of those creatures, it saves with advantage
+    if (has(c, 'protected') && x.against?.some(k => k === 'charmed' || k === 'frightened') && acting.by && PROTECTED_FROM.test(typeOf(s, acting.by))) x.adv(1, 'protected');
   } else {
     if (has(c, 'enhanced') && pickOf(s, c, 'enhance ability') === ab) x.adv(1, 'enhanced');
-    if (has(c, 'staggered') || has(c, 'sickened')) x.adv(-1, 'hindered');
+    if (has(c, 'staggered') || has(c, 'sickened') || has(c, 'heated')) x.adv(-1, 'hindered');
+    if (has(c, 'enthralled') && x.key === 'perception') x.adv(-1, 'enthralled'); // Enthrall: noticing anyone but the caster
+    if (hexedOn(s, c, ab)) x.adv(-1, 'hexed');
   }
   if (ab === 'str' && has(c, 'enlarged')) x.adv(1, 'enlarged');
   if (ab === 'str' && has(c, 'reduced')) x.adv(-1, 'reduced');
@@ -159,7 +164,16 @@ export function damaged(x: DamageInfo): number {
   return resist && !(has(c, 'raging') && PHYSICAL.test(type)) ? Math.floor(amount / 2) : amount;
 }
 
-export function immune(c: Character, cond: string): boolean {
+/** Hex: disadvantage on checks of the ability the warlock picked (the mark sits on the warlock: "mark:hex:<token>"). */
+function hexedOn(s: GameState, c: Character, ab: Ability) {
+  const t = tokenOfChar(s, c.id);
+  if (!t) return false;
+  return Object.values(s.characters).some(x => x.conditions.includes(`mark:hex:${t.id}`) && x.effects?.find(e => e.spell === 'hex')?.pick === ab);
+}
+
+export function immune(c: Character, cond: string, ctx?: Ctx): boolean {
+  // Protection from Evil and Good: aberrations, celestials, elementals, fey, fiends and undead can't charm or frighten it
+  if ((cond === 'charmed' || cond === 'frightened') && has(c, 'protected') && ctx && acting.by && PROTECTED_FROM.test(typeOf(ctx.state, acting.by))) return true;
   if (cond === 'frightened' && has(c, 'heroic')) return true; // Heroism
   if ((cond === 'paralyzed' || cond === 'restrained') && has(c, 'free moving')) return true; // Freedom of Movement
   if ((cond === 'charmed' || cond === 'frightened') && has(c, 'calmed')) return true; // Calm Emotions suppresses them
