@@ -97,6 +97,9 @@ export interface ClassDef {
   ac?: (c: Character, ac: number) => number; // AC from the sheet's (Unarmored Defense); see acOf in shared/spells.ts
   speed?: (c: Character, ft: number) => number; // speed from the sheet's (Fast Movement, Unarmored Movement); speedOf
   spellRange?: (c: Character, key: string, ft: number) => number; // a spell's range in ft (Eldritch Spear); rangeOf
+  // spells the class casts without a slot, like a creature's innate ones (shared/spells.ts innateOf): `per` uses
+  // a long rest (0 = at will), cast at the spell's own level. Warlock: at-will invocations, Mystic Arcanum
+  innate?: (sh: Sheet) => { per: number; spells: string[] }[];
   subclassLevel: number;
   subclasses: SubclassDef[];
   features: ClassFeature[];

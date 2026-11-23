@@ -128,11 +128,14 @@ export function statsOf(c: Character): Stats {
 /** A creature's innate spell (no slot): its uses per day (0 = at will), when the spell isn't also one it casts
  *  with slots (those come first). */
 export function innateOf(sh: Sheet, key: string): number | undefined {
+  const own = classInnate(sh).find(g => g.spells.includes(key)); // the class's (ClassDef.innate) win: Mystic Arcanum is also in `spells`
+  if (own) return own.per;
   if (sh.spells.some(x => spellKey(x) === key)) return;
   return sh.spellcasting?.innate?.find(g => g.spells.some(x => spellKey(x) === key))?.per;
 }
+const classInnate = (sh: Sheet) => (sh.classId && CLASSES[sh.classId]?.innate?.(sh)) || [];
 /** Every innate spell key of a creature. */
-export const innateSpells = (sh: Sheet) => (sh.spellcasting?.innate || []).flatMap(g => g.spells.map(spellKey));
+export const innateSpells = (sh: Sheet) => [...(sh.spellcasting?.innate || []).flatMap(g => g.spells.map(spellKey)), ...classInnate(sh).flatMap(g => g.spells)];
 /** The resource that counts an innate spell's uses today. */
 export const dayKey = (key: string) => `day:${key}`;
 

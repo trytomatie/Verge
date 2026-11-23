@@ -341,7 +341,8 @@ export function spellPickKind(plan: SpellPlan | null, f: ClassFeature): 'cantrip
   const c = f.choices;
   if (!plan || c?.key !== 'sp' || !c.options.length) return;
   if (c.options.every(o => plan.cantripList.includes(o))) return 'cantrip';
-  if (c.options.every(o => ALL_SPELLS[o]?.lvl > 0 && classSpells(plan.sc.list as CasterClass).includes(o))) return 'known';
+  // spells above the slot levels (Mystic Arcanum) are no known-spell pick: they come on top
+  if (c.options.every(o => ALL_SPELLS[o]?.lvl > 0 && ALL_SPELLS[o].lvl <= plan.maxLvl && classSpells(plan.sc.list as CasterClass).includes(o))) return 'known';
 }
 
 /** How many cantrips / known spells to pick now in the spell step: the plan's numbers minus the plan before
