@@ -3,6 +3,7 @@
 // spell slots (always prepared, kept on level-ups) or innate, N per long rest / at will. Sends the engine's
 // grantSpell {char, spell, per?}; ungrantSpell takes one away (the card's "Granted spells").
 // Opened through openGrantSpell(charId); GrantSpellHost is mounted once on the DM screen.
+// Pick mode (openGrantSpell({ pick })): no PC; "Add" hands {name, per} to the callback instead of granting.
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../../../shared/i18n/index.ts';
@@ -26,22 +27,26 @@ export const spellIcon = (k: string) => iconFor({ id: `spell:${k}`, name: title(
 /** How a grant is cast, for the card: "With spell slots", "2 per long rest", "At will". */
 export const grantHow = (per?: number) => (per === undefined ? t('gs.slots') : per ? t('gs.perRest', { n: per }) : t('gs.atWill'));
 
-let opener: ((char: Id | null) => void) | null = null;
-/** Opens the picker for a PC. */
-export const openGrantSpell = (char: Id) => opener?.(char);
+/** A spell chosen in pick mode: its English name and per (unset = with spell slots, else innate per long rest). */
+export type PickedSpell = { name: string; per?: number };
+type Open = Id | { pick: (spell: PickedSpell) => void };
+let opener: ((o: Open | null) => void) | null = null;
+/** Opens the picker for a PC, or in pick mode ({ pick }) to choose a spell for something else (the reward editor). */
+export const openGrantSpell = (o: Open) => opener?.(o);
 
 export function GrantSpellHost({ state }: { state: GameState }) {
-  const [char, setChar] = useState<Id | null>(null);
+  const [open, setOpen] = useState<Open | null>(null);
   useEffect(() => {
-    opener = setChar;
+    opener = setOpen;
     return () => void (opener = null);
   }, []);
-  const c = char ? state.characters[char] : undefined;
+  if (open && typeof open === 'object') return <GrantSpell onPick={open.pick} onClose={() => setOpen(null)} />;
+  const c = open ? state.characters[open] : undefined;
   if (!c || c.kind !== 'pc') return null;
-  return <GrantSpell key={c.id} c={c} onClose={() => setChar(null)} />;
+  return <GrantSpell key={c.id} c={c} onClose={() => setOpen(null)} />;
 }
 
-function GrantSpell({ c, onClose }: { c: Character; onClose: () => void }) {
+function GrantSpell({ c, onPick, onClose }: { c?: Character; onPick?: (spell: PickedSpell) => void; onClose: () => void }) {
   const [q, setQ] = useState('');
   const [lvl, setLvl] = useState('');
   const [cls, setCls] = useState('');
@@ -49,8 +54,8 @@ function GrantSpell({ c, onClose }: { c: Character; onClose: () => void }) {
   const [mode, setMode] = useState<'slots' | 'innate'>('slots');
   const [per, setPer] = useState(1);
   const tip = usePixelTip();
-  const slotsMax = statsOf(c).slotsMax.length; // highest slot level the PC has
-  const granted = new Map((c.sheet.granted || []).map(g => [g.key, g.per]));
+  const slotsMax = c ? statsOf(c).slotsMax.length : MAX_LVL; // highest slot level the PC has (pick mode: no PC, any)
+  const granted = new Map((c?.sheet.granted || []).map(g => [g.key, g.per]));
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
     return ALL.filter(k => (!lvl || SPELLS[k].lvl === +lvl) && (!cls || SPELLS[k].classes.includes(cls as CasterClass)) && (!s || k.includes(s) || spName(k).toLowerCase().includes(s)));
@@ -72,18 +77,20 @@ function GrantSpell({ c, onClose }: { c: Character; onClose: () => void }) {
   };
   const grant = async () => {
     if (!pick) return;
+    if (onPick || !c) return (onPick?.({ name: title(pick), per: mode === 'innate' ? per : undefined }), onClose());
     const r = await send({ type: 'grantSpell', char: c.id, spell: pick, per: mode === 'innate' ? per : undefined });
     if (r.ok) onClose();
   };
   const d = pick ? SPELLS[pick] : undefined;
   const noSlots = d && mode === 'slots' && d.lvl > slotsMax;
 
+  const heading = c ? t('gs.title', { name: c.sheet.name }) : t('rwd.pickSpell');
   return createPortal(
     <div className="ce-back gsp-back" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <div className="win col gsp" role="dialog" aria-label={t('gs.title', { name: c.sheet.name })}>
+      <div className="win col gsp" role="dialog" aria-label={heading}>
         {tip.node}
         <div className="row">
-          <span className="ttl grow">{t('gs.title', { name: c.sheet.name })}</span>
+          <span className="ttl grow">{heading}</span>
           <span className="dim">{list.length}</span>
           <button className="icon-btn" onClick={onClose} aria-label={t('ui.close')}>✕</button>
         </div>
@@ -122,7 +129,7 @@ function GrantSpell({ c, onClose }: { c: Character; onClose: () => void }) {
               <Segmented label={t('gs.uses')} value={per} onChange={setPer} options={PER.map(n => ({ v: n, label: n ? t('gs.perRest', { n }) : t('gs.atWill') }))} />
             )}
             <span className="grow" />
-            <button id="gsp-go" className="btn" disabled={!pick} onClick={grant}>{t('gs.grant')}</button>
+            <button id="gsp-go" className="btn" disabled={!pick} onClick={grant}>{t(c ? 'gs.grant' : 'rwd.add')}</button>
           </div>
           <span className="dim gsp-note">{noSlots ? t('gs.noSlots', { n: d!.lvl }) : mode === 'slots' ? t('gs.slotsNote') : t('gs.innateNote')}</span>
         </div>

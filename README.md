@@ -230,11 +230,16 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Handouts** (the **Handouts** tab): a title, a text (letter, note, wanted poster) and/or an uploaded
   picture; **Keep for later** or **Show everyone**, or tick players and **Show to** them. Showing again pops
   it up again; **Remove** takes it away. The AI uses `handout`.
-- **Rewards** (the **Rewards** tab): a title, flavour text and lines (item and spell names autocomplete;
-  gold, XP, levels, free text lines), for the whole party or ticked PCs; **Pick** n makes a choice (each PC
-  picks n in the popup). **Grant reward** grants it at once (each PC gets every line; choices on Take) and
-  pops it up for their players; the list shows who picked what. XP is shown and logged only (Verge levels
-  by milestone; give **Levels** to level up). The AI uses `reward`.
+- **Rewards** (the **Rewards** tab): prepare rewards in advance; players never see them until given.
+  **New reward** opens the editor: title, flavour text, gold, levels, text lines; **Add item** / **Add spell**
+  open the Give item / Grant spell pickers and put what you pick in the reward (click or right-click an icon
+  to take it out again). **For**: the whole party, chosen PCs, or decide when giving; **Pick** n makes a choice
+  (each PC picks n in the popup). **Save as draft** or **Give now**. Each prepared reward shows its contents
+  as icons with **Give** (asks who it's for if you left that open), **Edit**, **Duplicate** and **Delete**;
+  a given reward leaves the list. Giving grants it at once (each PC gets every line; choices on Take) and
+  pops it up for their players; the list of given rewards below shows who picked what. XP is shown and
+  logged only (Verge levels by milestone; give **Levels** to level up). The AI uses `reward` and
+  `reward_draft`.
 - **Journal** (top bar): quests (new ones start hidden; **Reveal** shows them, objectives tick on click,
   "Add to the quest's story" appends an update, DM notes stay yours), the notes players shared, People and
   Places (when a library NPC speaks to the party for the first time, People offers **Add**), Recap: **End

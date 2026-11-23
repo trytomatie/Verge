@@ -64,9 +64,22 @@ span.rw-slot { cursor: help; }
 .rw-pending { --s: 1px; position: fixed; right: 12px; top: 120px; z-index: 25; display: flex; align-items: center; gap: 8px; padding: 2px 10px; color: var(--gold); cursor: pointer; animation: goldpulse 2s ease-in-out infinite; }
 .rw-pending img { width: 24px; height: 24px; object-fit: contain; }
 
-/* the DM's composer */
-.rw-draft .chip { font-size: 14px; }
+/* the DM's Rewards tab (RewardPanel.tsx): prepared rewards, the editor popup (under the item/spell pickers,
+   z 45) and the "who is it for" popup above them */
 .rw-row { gap: 2px; }
+.rwd-row { gap: 4px; }
+.rwd-back { z-index: 42; }
+.rwd-back.top { z-index: 46; }
+.rwd-ed { width: min(560px, 94vw); max-height: 90vh; overflow-y: auto; gap: 6px; animation: ce-in .16s ease-out; }
+.rwd-who { width: min(380px, 94vw); gap: 8px; animation: ce-in .16s ease-out; }
+.rwd-slots { gap: 4px; }
+.rwd-slots .islot { width: 48px; height: 48px; }
+.rwd-slots .islot .n { bottom: -4px; right: -2px; }
+.rwd-slots.small .islot { width: 36px; height: 36px; }
+.rwd-slots.small .islot img { max-width: 28px; max-height: 28px; }
+.rwd-hint { font-size: 13px; }
+.rwd-line { gap: 6px; padding-left: 4px; border-left: 2px solid var(--gold); }
+.rwd-err { color: #fca5a5; }
 
 @media (prefers-reduced-motion: reduce) {
   .rw-back, .rw-rays, .rw-win, .rw-win::before, .rw-win::after, .rw-title, .rw-text, .rw-choose, .rw-slot, .rw-slot.on, .rw-lines, .rw-buttons, .rw-pending { animation: none; }

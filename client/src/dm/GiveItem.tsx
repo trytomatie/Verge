@@ -3,6 +3,8 @@
 // a quantity, and whether to put it on and attune it at once. Sends grantItem {char, item, qty, equip, attune}
 // (a name not in the list is given as written); the character's bag below takes items away (ungrantItem).
 // Opened through openGiveItem(charId); GiveItemHost is mounted once on the DM screen. Looks: grant-spell.css.
+// Pick mode (openGiveItem({ pick })): no character; "Add" hands {name, n} to the callback (the reward editor)
+// instead of granting, and the picker stays open for more.
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../../../shared/i18n/index.ts';
@@ -18,22 +20,26 @@ const RANK = Object.fromEntries(RARITIES.map((r, i) => [r, i + 1]));
 const ALL = [...ITEM_LIST].sort((a, b) => (RANK[a.rarity || ''] || 0) - (RANK[b.rarity || ''] || 0) || a.name.localeCompare(b.name));
 const shown = (d: ItemDef) => t(`item.${d.key}`);
 
-let opener: ((char: Id | null) => void) | null = null;
-/** Opens the picker for a character. */
-export const openGiveItem = (char: Id) => opener?.(char);
+export type PickedItem = { name: string; n: number };
+type Open = Id | { pick: (item: PickedItem) => void };
+let opener: ((o: Open | null) => void) | null = null;
+/** Opens the picker for a character, or in pick mode ({ pick }) to choose items for something else. */
+export const openGiveItem = (o: Open) => opener?.(o);
 
 export function GiveItemHost({ state }: { state: GameState }) {
-  const [char, setChar] = useState<Id | null>(null);
+  const [open, setOpen] = useState<Open | null>(null);
   useEffect(() => {
-    opener = setChar;
+    opener = setOpen;
     return () => void (opener = null);
   }, []);
-  const c = char ? state.characters[char] : undefined;
+  if (open && typeof open === 'object') return <GiveItem onPick={open.pick} onClose={() => setOpen(null)} />;
+  const c = open ? state.characters[open] : undefined;
   if (!c) return null;
-  return <GiveItem key={c.id} c={c} onClose={() => setChar(null)} />;
+  return <GiveItem key={c.id} c={c} onClose={() => setOpen(null)} />;
 }
 
-function GiveItem({ c, onClose }: { c: Character; onClose: () => void }) {
+function GiveItem({ c, onPick, onClose }: { c?: Character; onPick?: (item: PickedItem) => void; onClose: () => void }) {
+  const [added, setAdded] = useState('');
   const [q, setQ] = useState('');
   const [rarity, setRarity] = useState('');
   const [magic, setMagic] = useState(false);
@@ -61,15 +67,21 @@ function GiveItem({ c, onClose }: { c: Character; onClose: () => void }) {
   const give = async () => {
     const item = pick ? pick.name : custom;
     if (!item) return;
+    if (onPick || !c) {
+      onPick?.({ name: item, n: Math.max(1, Math.round(Number(qty)) || 1) });
+      setAdded(pick ? shown(pick) : item);
+      return setPick(null);
+    }
     const r = await send({ type: 'grantItem', char: c.id, item, qty: Math.max(1, Number(qty) || 1), equip: equip || undefined, attune: (pick?.attune && attune) || undefined });
     if (r.ok) setPick(null);
   };
+  const heading = c ? t('give.to', { name: c.sheet.name }) : t('rwd.pickItem');
   return createPortal(
     <div className="ce-back gsp-back" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <div className="win col gsp" role="dialog" aria-label={t('give.to', { name: c.sheet.name })}>
+      <div className="win col gsp" role="dialog" aria-label={heading}>
         {tip.node}
         <div className="row">
-          <span className="ttl grow">{t('give.to', { name: c.sheet.name })}</span>
+          <span className="ttl grow">{heading}</span>
           <span className="dim">{list.length}</span>
           <button className="icon-btn" onClick={onClose} aria-label={t('ui.close')}>✕</button>
         </div>
@@ -97,13 +109,14 @@ function GiveItem({ c, onClose }: { c: Character; onClose: () => void }) {
         <div className="gsp-foot col">
           <div className="row" style={{ gap: 8 }}>
             {pick ? <><img className="gsp-ico" src={itemSrc(pick.name).src} alt="" /><b className="grow" style={pick.rarity ? { color: RARITY_COLOR[pick.rarity] } : undefined}>{shown(pick)}</b></>
-              : custom ? <span className="grow">{t('give.custom', { name: custom })}</span> : <span className="dim grow">{t('give.search')}</span>}
+              : custom ? <span className="grow">{t(c ? 'give.custom' : 'rwd.customItem', { name: custom })}</span>
+              : <span className="dim grow">{added ? t('rwd.added', { name: added }) : t('give.search')}</span>}
             <label className="row" style={{ gap: 4 }}>{t('give.qty')} <input className="field" style={{ width: 52 }} value={qty} onChange={e => setQty(e.target.value)} aria-label={t('give.qty')} /></label>
-            <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={equip} onChange={e => setEquip(e.target.checked)} />{t('give.equip')}</label>
-            {pick?.attune && <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={attune} onChange={e => setAttune(e.target.checked)} />{t('give.attune')}</label>}
-            <button id="giv-go" className="btn" disabled={!pick && !custom} onClick={give}>{t('give.give')}</button>
+            {c && <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={equip} onChange={e => setEquip(e.target.checked)} />{t('give.equip')}</label>}
+            {c && pick?.attune && <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={attune} onChange={e => setAttune(e.target.checked)} />{t('give.attune')}</label>}
+            <button id="giv-go" className="btn" disabled={!pick && !custom} onClick={give}>{t(c ? 'give.give' : 'rwd.add')}</button>
           </div>
-          <div className="row wrap" style={{ gap: 4 }}>
+          {c && <div className="row wrap" style={{ gap: 4 }}>
             {c.sheet.inventory.map(line => (
               <span key={line} className="chip row" style={{ gap: 4 }} {...tip.on(() => <ItemTipBox line={line} c={c} />)}>
                 <img src={itemSrc(line).src} alt="" style={{ width: 20, height: 20, imageRendering: 'pixelated' }} />
@@ -111,7 +124,7 @@ function GiveItem({ c, onClose }: { c: Character; onClose: () => void }) {
                 <button className="icon-btn" aria-label={t('give.remove')} title={t('give.remove')} onClick={() => send({ type: 'ungrantItem', char: c.id, item: line, qty: 1 })}>✕</button>
               </span>
             ))}
-          </div>
+          </div>}
         </div>
       </div>
     </div>,

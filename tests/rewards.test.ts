@@ -106,6 +106,49 @@ test('reward view: players see only rewards for the party or their own PCs, with
   assert.equal(viewFor(t.state, P1).rewards!.length, 1);
 });
 
+test('reward drafts: create, edit, give (asks who when open), delete; DM only, nothing granted until given', () => {
+  const t = setup();
+  assert.equal(t.act(P1, { type: 'rewardDraft', title: 'x' }).ok, false);
+  const id = (t.act(DM, { type: 'rewardDraft', title: 'Chest', text: 'Dusty.' }).data as { id: string }).id; // no lines yet is fine
+  assert.deepEqual(t.state.rewardDrafts, [{ id, title: 'Chest', text: 'Dusty.', lines: [] }]);
+  assert.match(t.act(DM, { type: 'rewardDraft', title: 'x', to: ['kob'] }).error!, /No such PC/);
+  assert.match(t.act(DM, { type: 'rewardDraft', id: 'nope', title: 'x' }).error!, /No such draft/);
+  assert.match(t.act(DM, { type: 'rewardDraft', title: 'x', lines: [{ kind: 'gold', n: 1 }], choose: 1 }).error!, /fewer than the 1/);
+  // edit: replaces the draft in place
+  assert.ok(t.act(DM, { type: 'rewardDraft', id, title: 'The chest', lines: [{ kind: 'item', name: 'Shield', n: 1 }, { kind: 'gold', n: 20 }, { kind: 'spell', name: 'misty step', per: 1 }] }).ok);
+  const d = t.state.rewardDrafts![0];
+  assert.deepEqual([d.title, d.text, d.lines.length, d.lines[2]], ['The chest', undefined, 3, { kind: 'spell', name: 'Misty Step', per: 1 }]);
+  assert.equal(t.state.characters.wen.sheet.gold, 0);
+  assert.equal(t.state.rewards, undefined);
+  // give: the draft leaves "for" open, so it needs `to`
+  assert.match(t.act(DM, { type: 'rewardDraftGive', id }).error!, /who the reward is for/);
+  assert.equal(t.act(P1, { type: 'rewardDraftGive', id, to: ['wen'] }).ok, false);
+  assert.ok(t.act(DM, { type: 'rewardDraftGive', id, to: ['wen'] }).ok);
+  const wen = t.state.characters.wen.sheet;
+  assert.deepEqual([wen.gold, wen.inventory.some(l => /^Shield/.test(l)), wen.granted?.find(g => g.key === 'mistystep' || /misty/i.test(g.key))?.per], [20, true, 1]);
+  assert.equal(t.state.rewards![0].title, 'The chest');
+  assert.deepEqual(t.state.rewardDrafts, []); // given: gone
+  // a draft for the party is given as is; delete
+  const p = (t.act(DM, { type: 'rewardDraft', title: 'Loot', to: 'party', lines: [{ kind: 'gold', n: 5 }] }).data as { id: string }).id;
+  const q = (t.act(DM, { type: 'rewardDraft', title: 'Spare', lines: [{ kind: 'gold', n: 5 }] }).data as { id: string }).id;
+  assert.ok(t.act(DM, { type: 'rewardDraftGive', id: p }).ok);
+  assert.deepEqual([wen.gold, t.state.characters.zib.sheet.gold, t.state.rewards![1].party], [25, 5, true]);
+  assert.equal(t.act(P1, { type: 'rewardDraftRemove', id: q }).ok, false);
+  assert.ok(t.act(DM, { type: 'rewardDraftRemove', id: q }).ok);
+  assert.deepEqual(t.state.rewardDrafts, []);
+});
+
+test('reward drafts: players never see them', () => {
+  const t = setup();
+  t.act(DM, { type: 'rewardDraft', title: 'Secret hoard', to: ['wen'], lines: [{ kind: 'item', name: 'Flame Tongue Longsword', n: 1 }] });
+  for (const who of [P1, P2]) {
+    const v = viewFor(t.state, who);
+    assert.equal(v.rewardDrafts, undefined);
+    assert.ok(!JSON.stringify(v).includes('Secret hoard'));
+  }
+  assert.equal(viewFor(t.state, DM).rewardDrafts!.length, 1);
+});
+
 /* ------------------------------------------------------------------ MCP over real HTTP */
 
 const hub = createHub();
@@ -153,4 +196,24 @@ test('MCP reward: a choice for the party, the AI takes the pick for a PC it play
   assert.match(await call('reward', { take: m[1], pc: 'Zib', pick: ['2'] }), /already been made/);
   assert.match(await call('reward', { remove: m[1] }), /ok/);
   assert.equal(mt.state.rewards!.some(r => r.id === m[1]), false);
+});
+
+test('MCP reward_draft: create, list, give (to needed when open), delete; strict arguments', async () => {
+  assert.match(await call('reward_draft', { action: 'create', loot: ['a'] }), /Unknown argument loot for reward_draft/);
+  assert.match(await call('reward_draft', { action: 'list' }), /No prepared rewards/);
+  const out = await call('reward_draft', { action: 'create', title: 'Dragon hoard', items: ['Shield'], gold: 100, choose: 1 });
+  const id = /Prepared reward (rd\w+)/.exec(out)?.[1];
+  assert.ok(id, out);
+  assert.equal(viewFor(mt.state, P1).rewardDrafts, undefined);
+  const id2 = /Prepared reward (rd\w+)/.exec(await call('reward_draft', { action: 'create', title: 'For Wen', to: ['Wen'], gold: 3 }))![1];
+  const list = await call('reward_draft', { action: 'list' });
+  assert.match(list, new RegExp(`${id} "Dragon hoard" for decide when giving, choose 1: Shield, 100 gp`));
+  assert.match(list, new RegExp(`${id2} "For Wen" for Wen: 3 gp`));
+  assert.match(await call('reward_draft', { action: 'give' }), /needs id/);
+  assert.match(await call('reward_draft', { action: 'give', id }), /^Refused: .*who the reward is for/);
+  const given = await call('reward_draft', { action: 'give', id, to: ['party'] });
+  assert.match(given, /Choice reward rw\w+: 1\. Shield, 2\. 100 gp/);
+  assert.equal(mt.state.rewards!.at(-1)!.party, true);
+  assert.match(await call('reward_draft', { action: 'delete', id: id2 }), /ok/);
+  assert.deepEqual(mt.state.rewardDrafts, []);
 });

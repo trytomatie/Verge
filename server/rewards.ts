@@ -2,10 +2,11 @@
 // and the Elder's Amulet"). The rewards are granted through the existing actions (giveItem, giveGold,
 // grantSpell, grantLevel) when the popup is shown; with `choose` each PC picks n of the lines and gets them
 // on rewardTake. Each PC in `to` gets every line (one shared item: send it to the PC who takes it).
+// The DM can prepare rewards as drafts (`rewardDrafts`, DM-only) and give them later (rewardDraftGive).
 // Refusals people see are keyed; DM-only ones stay English (see HANDOFF, Languages).
 import { msg } from '../shared/i18n/index.ts';
 import { SPELLS, spellKey, title } from '../shared/spells.ts';
-import type { GameState, Id, Reward, RewardLine } from '../shared/types.ts';
+import type { GameState, Id, Reward, RewardDraft, RewardLine } from '../shared/types.ts';
 import type { Who } from './auth.ts';
 import { createHandlers } from './rules/create.ts';
 import { shopHandlers } from './shop.ts';
@@ -13,11 +14,14 @@ import { controls, isDmSide, newId, refuse, type Ctx, type Handler } from './tab
 
 const KEEP = 50; // older rewards drop off
 const MAX_LINES = 12;
+const MAX_DRAFTS = 100;
 const KINDS = new Set<RewardLine['kind']>(['item', 'spell', 'gold', 'xp', 'level', 'text']);
 
-/** The lines cleaned: known kinds, names trimmed, counts clamped; a string names the first bad one. */
-function cleanLines(list: unknown): RewardLine[] | string {
-  if (!Array.isArray(list) || !list.length) return 'A reward needs at least one line';
+/** The lines cleaned: known kinds, names trimmed, counts clamped; a string names the first bad one.
+ *  `draft`: no lines yet is fine (a prepared reward still being filled). */
+function cleanLines(list: unknown, draft = false): RewardLine[] | string {
+  if (draft && (list === undefined || list === null)) return [];
+  if (!Array.isArray(list) || (!list.length && !draft)) return 'A reward needs at least one line';
   if (list.length > MAX_LINES) return `At most ${MAX_LINES} reward lines`;
   const out: RewardLine[] = [];
   for (const raw of list as Partial<RewardLine>[]) {
@@ -29,7 +33,14 @@ function cleanLines(list: unknown): RewardLine[] | string {
       if (!name) return `A ${kind} line needs a name`;
       if (kind === 'spell' && !SPELLS[spellKey(name)]) return `No such spell: ${name}`;
       if (kind === 'item' && !(Number.isInteger(n) && n >= 1 && n <= 999)) return `Bad count for ${name}`;
-      out.push(kind === 'item' ? { kind, name, n } : { kind, name: kind === 'spell' ? title(spellKey(name)) : name });
+      if (kind === 'spell') {
+        const sp: RewardLine = { kind, name: title(spellKey(name)) };
+        if (raw.per !== undefined && raw.per !== null) {
+          if (!(Number.isInteger(raw.per) && raw.per >= 0 && raw.per <= 9)) return `Bad uses per rest for ${name}`;
+          sp.per = raw.per;
+        }
+        out.push(sp);
+      } else out.push(kind === 'item' ? { kind, name, n } : { kind, name });
     } else {
       const max = kind === 'level' ? 19 : 1e6;
       if (!(n > 0 && n <= max)) return `Bad amount for ${kind}`;
@@ -48,7 +59,7 @@ function grant(playerCtx: Ctx, char: Id, l: RewardLine): string | undefined {
   if (l.kind === 'item') r = shopHandlers.giveItem(ctx, { to: char, item: l.name, qty: l.n });
   else if (l.kind === 'gold') r = shopHandlers.giveGold(ctx, { to: char, amount: l.n });
   else if (l.kind === 'level') r = c.sheet.classId ? createHandlers.grantLevel(ctx, { char, n: l.n }) : undefined; // classless sheets: shown only
-  else if (l.kind === 'spell') r = createHandlers.grantSpell(ctx, { char, spell: l.name });
+  else if (l.kind === 'spell') r = createHandlers.grantSpell(ctx, { char, spell: l.name!, per: l.per });
   else if (l.kind === 'xp') ctx.log('act', msg('log.rewardXp', { name: c.sheet.name, n: l.n! })); // shortcut: Verge levels by milestone and keeps no XP total; XP is shown and logged only
   return typeof r === 'string' ? r : undefined;
 }
@@ -112,6 +123,58 @@ export const rewardHandlers: Record<string, Handler> = {
     const s = ctx.state;
     if (!s.rewards?.some(x => x.id === a.id)) return 'No such reward';
     s.rewards = s.rewards.filter(x => x.id !== a.id);
+  },
+
+  /** Prepares a reward without giving it (DM-only, players never see drafts): {id? (edits that draft), title,
+   *  text?, lines (may be empty for now), to?: 'party' | PC ids (unset = asked when giving), choose?}. */
+  rewardDraft(ctx, a: { id?: Id; title?: string; text?: string; lines?: unknown; to?: unknown; choose?: number }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM prepares rewards';
+    const s = ctx.state, list = (s.rewardDrafts ??= []);
+    const at = a.id ? list.findIndex(x => x.id === a.id) : -1;
+    if (a.id && at < 0) return 'No such draft';
+    if (!a.id && list.length >= MAX_DRAFTS) return `At most ${MAX_DRAFTS} prepared rewards`;
+    const lines = cleanLines(a.lines, true);
+    if (typeof lines === 'string') return lines;
+    let to: RewardDraft['to'];
+    if (a.to === 'party') to = 'party';
+    else if (Array.isArray(a.to) && a.to.length) {
+      to = [...new Set(a.to.map(String))];
+      const bad = to.find(id => s.characters[id]?.kind !== 'pc');
+      if (bad !== undefined) return `No such PC: ${bad}`;
+    } else if (a.to !== undefined && a.to !== null && !Array.isArray(a.to)) return 'to is "party" or a list of PC ids';
+    const d: RewardDraft = { id: a.id || newId('rd'), title: String(a.title || '').trim().slice(0, 80) || 'Reward', lines };
+    const text = String(a.text ?? '').trim().slice(0, 1000);
+    if (text) d.text = text;
+    if (to) d.to = to;
+    if (a.choose !== undefined && a.choose !== null && Number(a.choose)) {
+      const choose = Math.round(Number(a.choose)), pickable = lines.filter(l => l.kind !== 'text').length;
+      if (!(choose >= 1) || (pickable && choose >= pickable)) return `choose picks fewer than the ${pickable} pickable lines (items, spells, gold, xp, levels)`;
+      d.choose = choose;
+    }
+    if (at >= 0) list[at] = d;
+    else list.push(d);
+    return { data: { id: d.id } };
+  },
+
+  rewardDraftRemove(ctx, a: { id: Id }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM removes rewards';
+    const s = ctx.state;
+    if (!s.rewardDrafts?.some(x => x.id === a.id)) return 'No such draft';
+    s.rewardDrafts = s.rewardDrafts.filter(x => x.id !== a.id);
+  },
+
+  /** Gives a prepared reward through `reward` and drops the draft: {id, to?: 'party' | PC ids} (needed when the
+   *  draft leaves it open, else it overrides the draft's). */
+  rewardDraftGive(ctx, a: { id: Id; to?: unknown }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM gives rewards';
+    const s = ctx.state, d = s.rewardDrafts?.find(x => x.id === a.id);
+    if (!d) return 'No such draft';
+    const to = a.to === undefined || a.to === null || (Array.isArray(a.to) && !a.to.length) ? d.to : a.to;
+    if (to === undefined) return 'Say who the reward is for: the party or PC ids';
+    const r = rewardHandlers.reward(ctx, { title: d.title, text: d.text, lines: d.lines, to: to === 'party' ? undefined : to, choose: d.choose });
+    if (typeof r === 'string') return r;
+    s.rewardDrafts = s.rewardDrafts!.filter(x => x.id !== d.id);
+    return r;
   },
 };
 

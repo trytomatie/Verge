@@ -24,7 +24,7 @@ import { DockTabs, npcDrag, ToolsBar } from './ToolsBar.tsx';
 import { DrawPalette } from '../draw/DrawPalette.tsx';
 import { useDrawTool } from '../draw/tool.ts';
 import { HandoutsPanel } from '../handouts/Handouts.tsx';
-import { RewardPanel } from '../rewards/Rewards.tsx';
+import { RewardPanel } from '../rewards/RewardPanel.tsx';
 import type { Brush } from '../map/api.ts';
 import { SoundPicker } from '../sfx.tsx';
 import { AudioSettings } from '../audio/ui.tsx';

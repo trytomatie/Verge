@@ -283,6 +283,17 @@ export interface Quest {
   dm?: string; // DM-only notes (stripped for players)
   updates: { t: number; text: string }[]; // appended over time, newest last
   t: number;
+  per?: number; // spell: cast innate, this many per long rest (0 = at will); unset = with spell slots
+}
+
+/** A reward the DM prepared and hasn't given yet (server/rewards.ts); DM-only, players never see drafts. */
+export interface RewardDraft {
+  id: Id;
+  title: string;
+  text?: string;
+  lines: RewardLine[]; // may be empty while it is being prepared
+  to?: 'party' | Id[]; // unset: asked when it is given
+  choose?: number;
   changed: number; // ms of the last change players should hear about ("Journal updated")
 }
 export interface PartyNote {
@@ -446,3 +457,4 @@ export interface GameState {
 
 /** Who is acting: the DM, the AI (as DM-side), or a player. */
 export type Actor = { role: 'dm' } | { role: 'ai' } | { role: 'player'; id: Id };
+  rewardDrafts?: RewardDraft[]; // prepared rewards (server/rewards.ts), DM-only

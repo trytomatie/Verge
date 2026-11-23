@@ -93,6 +93,9 @@ it at once (items into the bag, spells learned, gold, level-ups); don't use `giv
 - New magic: `spells=["Misty Step"]`; a level: `levels=1` (players then level up on their screen).
 - A choice: `choose=1` with 2-4 items; players pick in the window. For an unclaimed PC you play, pick at
   once with `reward take=<id> pc=<name> pick=["Shield"]` (the id is in the result).
+- Prepare loot ahead (players don't see drafts): `reward_draft action=create title=... items=[...]` (same
+  arguments as `reward`; leave out `to` to decide later), `action=list`, then `action=give id=<id>` (with
+  `to=` if the draft leaves it open) when the party earns it. The DM's prepared rewards are in the list too.
 
 ## Conversations (BG3-style)
 

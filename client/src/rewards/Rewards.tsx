@@ -2,10 +2,9 @@
 // loot or a quest reward: title, flavour text, square icons in a grid (items, spells, gold, XP, levels, with
 // their tooltips) and free text lines, revealed with a bloom flash, light rays and gold sparks. A choice
 // reward lets the player pick n and Take them; a pending choice waits behind a small button.
-// The DM's composer (RewardPanel) sits in the DM screen's Rewards tab.
+// The DM's side (prepared rewards, the editor) is RewardPanel.tsx in the DM screen's Rewards tab.
 import { useEffect, useState, type ReactElement } from 'react';
 import { errorText, t } from '../../../shared/i18n/index.ts';
-import { ITEM_LIST } from '../../../shared/items.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import { SPELLS, spellKey, title as spellTitle } from '../../../shared/spells.ts';
 import type { GameState, Id, Reward, RewardLine } from '../../../shared/types.ts';
@@ -51,12 +50,13 @@ export function useRewardPopup(state: GameState) {
   return { reward: open ? list.find(r => r.id === open) : undefined, open: setOpen, pending: list.filter(r => pendingPc(r)) };
 }
 
-const lineKey = (l: RewardLine, i: number) => `${i}:${l.kind}:${l.name || l.n}`;
-const SYM = { gold: ['icon_lib_treasure_gold_coins', 'icon_item_coin'], xp: ['icon_item_book', 'icon_item_scroll'], level: ['icon_lib_clothing_crown', 'icon_item_gem'] } as const;
+export const lineKey = (l: RewardLine, i: number) => `${i}:${l.kind}:${l.name || l.n}`;
+const SYM = { gold: ['icon_lib_treasure_gold_coins', 'icon_item_coin'], xp: ['icon_item_book', 'icon_item_scroll'], level: ['icon_lib_clothing_crown', 'icon_item_gem'], text: ['icon_item_scroll', 'icon_item_book'] } as const;
 const symSrc = (k: keyof typeof SYM) => SYM[k].map(kitIcon).find(Boolean) || '/assets/icons/generic_item.png';
 
 /** A line's icon, label (for screen readers and the DM list) and tooltip. */
-function lineParts(l: RewardLine): { src: string; big: boolean; label: string; tip: () => ReactElement } {
+export function lineParts(l: RewardLine): { src: string; big: boolean; label: string; tip: () => ReactElement } {
+  if (l.kind === 'text') return { src: symSrc('text'), big: true, label: l.name!, tip: () => <TipBox title={l.name!} src={symSrc('text')} big /> };
   if (l.kind === 'item') {
     const line = (l.n || 1) > 1 ? `${l.name} (${l.n})` : l.name!;
     const ic = itemSrc(line);
@@ -146,107 +146,5 @@ export function PendingReward({ pending, onOpen }: { pending: Reward[]; onOpen: 
       <img src={symSrc('gold')} alt="" />
       <span>{t('rw.waiting')}</span>
     </button>
-  );
-}
-
-/* ------------------------------------------------------------------ the DM's composer */
-
-type Kind = RewardLine['kind'];
-const KINDS: Kind[] = ['item', 'spell', 'gold', 'xp', 'level', 'text'];
-const SPELL_KEYS = Object.keys(SPELLS).sort();
-
-/** Compose a reward: title, flavour text, lines (item and spell pickers with the names in this language),
- *  for the party or chosen PCs, optionally a choice of n; the list below shows who picked what. */
-export function RewardPanel({ state }: { state: GameState }) {
-  const [title, setTitle] = useState('');
-  const [text, setText] = useState('');
-  const [lines, setLines] = useState<RewardLine[]>([]);
-  const [kind, setKind] = useState<Kind>('item');
-  const [name, setName] = useState('');
-  const [n, setN] = useState('1');
-  const [to, setTo] = useState<Id[]>([]); // none = the party
-  const [choose, setChoose] = useState(0);
-  const [error, setError] = useState('');
-  const [view, setView] = useState<Id | null>(null);
-  const pcs = Object.values(state.characters).filter(c => c.kind === 'pc');
-  const named = kind === 'item' || kind === 'spell' || kind === 'text';
-  const pickable = lines.filter(l => l.kind !== 'text').length;
-
-  const add = () => {
-    const num = Number(n);
-    if (named && !name.trim()) return;
-    if (kind === 'spell' && !SPELLS[spellKey(name)]) return setError(t('rw.noSpell', { name }));
-    if (!named && !(num > 0)) return;
-    setLines([...lines, kind === 'item' ? { kind, name: name.trim(), n: Math.max(1, Math.round(num) || 1) } : named ? { kind, name: name.trim() } : { kind, n: num }]);
-    setName('');
-    setN('1');
-    setError('');
-  };
-  const give = async () => {
-    const r = await send({ type: 'reward', title, text, lines, to: to.length ? to : undefined, choose: choose || undefined });
-    if (!r.ok) return setError(errorText(r) || t('err.refused'));
-    setTitle('');
-    setText('');
-    setLines([]);
-    setChoose(0);
-    setError('');
-  };
-  const viewing = view ? state.rewards?.find(r => r.id === view) : undefined;
-  return (
-    <div className="col rw-panel">
-      <span className="ttl">{t('rw.new')}</span>
-      <input className="field" maxLength={80} placeholder={t('rw.namePh')} aria-label={t('rw.name')} value={title} onChange={e => setTitle(e.target.value)} />
-      <textarea className="field" rows={2} maxLength={1000} placeholder={t('rw.textPh')} aria-label={t('rw.textPh')} value={text} onChange={e => setText(e.target.value)} />
-      <div className="row">
-        <select className="field" style={{ minWidth: 110 }} aria-label={t('rw.kind')} value={kind} onChange={e => (setKind(e.target.value as Kind), setName(''))}>
-          {KINDS.map(k => <option key={k} value={k}>{t(`rw.k.${k}`)}</option>)}
-        </select>
-        {named && <input className="field grow" list={kind === 'item' ? 'rw-items' : kind === 'spell' ? 'rw-spells' : undefined} value={name} aria-label={t(`rw.k.${kind}`)} placeholder={t(`rw.k.${kind}`)} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} />}
-        {(kind === 'item' || !named) && <input className="field" style={{ width: named ? 44 : 80 }} inputMode="decimal" value={n} aria-label={t('shop.qty')} onChange={e => setN(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} />}
-        <button className="btn" onClick={add}>{t('rw.add')}</button>
-      </div>
-      <datalist id="rw-items">{ITEM_LIST.map(d => <option key={d.key} value={d.name}>{t(`item.${d.key}`)}</option>)}</datalist>
-      <datalist id="rw-spells">{SPELL_KEYS.map(k => <option key={k} value={spellTitle(k)}>{t(`sp.${k}`)}</option>)}</datalist>
-      {lines.length > 0 && (
-        <div className="row wrap rw-draft">
-          {lines.map((l, i) => {
-            const label = l.kind === 'text' ? `"${l.name}"` : lineParts(l).label;
-            return <button key={lineKey(l, i)} className="chip" title={t('rw.remove')} onClick={() => setLines(lines.filter((_, j) => j !== i))}>{label} ✕</button>;
-          })}
-        </div>
-      )}
-      <div className="row wrap">
-        <span>{t('rw.to')}</span>
-        <label className="row" style={{ gap: 3 }}><input type="checkbox" checked={!to.length} onChange={() => setTo([])} />{t('rw.party')}</label>
-        {pcs.map(c => (
-          <label key={c.id} className="row" style={{ gap: 3 }}><input type="checkbox" checked={to.includes(c.id)} onChange={() => setTo(to.includes(c.id) ? to.filter(x => x !== c.id) : [...to, c.id])} />{c.sheet.name}</label>
-        ))}
-      </div>
-      <label className="row">
-        {t('rw.choose')}
-        <select className="field" value={choose} aria-label={t('rw.choose')} onChange={e => setChoose(Number(e.target.value))}>
-          <option value={0}>{t('rw.all')}</option>
-          {Array.from({ length: Math.max(0, pickable - 1) }, (_, i) => <option key={i} value={i + 1}>{i + 1} {t('rw.ofN', { n: pickable })}</option>)}
-        </select>
-      </label>
-      {error && <span className="dim" style={{ color: '#fca5a5' }}>{error}</span>}
-      <button className="btn gold" disabled={!lines.length} onClick={give}>{t('rw.give')}</button>
-      <span className="ttl">{t('rw.list')}</span>
-      {!state.rewards?.length && <span className="dim">{t('rw.none')}</span>}
-      {[...(state.rewards || [])].reverse().map(r => (
-        <div key={r.id} className="col chip rw-row">
-          <div className="row">
-            <button className="icon-btn grow" style={{ textAlign: 'left' }} onClick={() => setView(r.id)}><b>{r.title}</b></button>
-            <span className="dim">{r.party ? t('rw.party') : r.to.map(id => state.characters[id]?.sheet.name || '?').join(', ')}</span>
-            <button className="icon-btn" onClick={() => send({ type: 'rewardRemove', id: r.id })} aria-label={t('rw.remove')}>✕</button>
-          </div>
-          {r.choose && r.to.map(id => {
-            const nm = state.characters[id]?.sheet.name || '?', p = r.taken?.[id];
-            return <span key={id} className="dim">{p ? t('rw.chose', { name: nm, picks: p.map(i => lineParts(r.lines[i]).label).join(', ') }) : t('rw.notChosen', { name: nm })}</span>;
-          })}
-        </div>
-      ))}
-      {viewing && <RewardWindow r={viewing} state={state} preview onClose={() => setView(null)} />}
-    </div>
   );
 }

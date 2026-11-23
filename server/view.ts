@@ -121,6 +121,7 @@ export function viewFor(s: GameState, who: Who): GameState {
     handouts: playerHandouts(s, who), // only the ones shown to this player
     rewards: playerRewards(s, who), // only the ones for the party or this player's PCs
     journal: journalFor(s, who), // no hidden quests/entries, DM notes or others' private notes
+    rewardDrafts: undefined, // prepared rewards are DM-only
     requests: undefined, // DM -> AI requests
     chat: undefined, // the DM <-> AI DM chat
     aiLink: undefined,
