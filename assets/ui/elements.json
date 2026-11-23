@@ -481,6 +481,54 @@
    "w": 39,
    "h": 39
   },
+  "icon_infiltration_expertise": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_font_of_magic": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_flexible_casting": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_elemental_affinity": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_tides_of_chaos": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_bend_luck": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_armor_of_shadows": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_beast_speech": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_eldritch_sight": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_fiendish_vigor": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_gaze_of_two_minds": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_mask_of_many_faces": {
+   "w": 40,
+   "h": 40
+  },
   "icon_divine_intervention": {
    "w": 40,
    "h": 40
