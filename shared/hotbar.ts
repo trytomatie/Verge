@@ -177,6 +177,28 @@ export function turnBlock(s: GameState, c: Character, cost: HotbarEntry['cost'],
   if (cost === 'reaction' && !e.reaction) return msg('err.reactionUsed');
 }
 
+/** How a spell cast counts for the PHB bonus-action spell rule: 'B' a bonus-action spell, 'A' a leveled spell with
+ *  the action, 'A0' an action cantrip; undefined = not a new cast (reactions, Spiritual Weapon's repeat, moving Hex). */
+export function castTag(c: Character, key: string, cost: HotbarEntry['cost'], s?: GameState): 'A' | 'A0' | 'B' | undefined {
+  const sp = SPELLS[key];
+  if (!sp || (cost !== 'action' && cost !== 'bonus')) return;
+  const active = c.effects?.some(e => e.spell === key);
+  if (sp.again && active) return;
+  if (sp.kind === 'mark' && !sp.self && active && markFree(s, c, key)) return;
+  return cost === 'bonus' ? 'B' : sp.lvl ? 'A' : 'A0';
+}
+
+/** The bonus-action spell rule (PHB): a turn with a bonus-action spell allows no other spell but a cantrip with the
+ *  action, so a leveled action spell and a bonus-action spell exclude each other. */
+export function spellBlock(s: GameState, c: Character, key: string, cost: HotbarEntry['cost']): string | undefined {
+  const done = s.combat?.economy[c.id]?.spells;
+  if (!done?.length) return;
+  const tag = castTag(c, key, cost, s);
+  if ((tag === 'B' && done.includes('A')) || (tag === 'A' && done.includes('B'))) return msg('err.bonusSpellRule');
+}
+/** The spell key of a bar entry ('spell:<key>' or an item's 'item:<item>|<key>'). */
+export const entrySpell = (id: string) => (id.startsWith('spell:') ? id.slice(6) : id.startsWith('item:') && id.includes('|') ? id.slice(id.indexOf('|') + 1) : '');
+
 // An entry's text / why-disabled: English for the AI and tests, the message for the client.
 const text = (m: string) => ({ text: english(m), textMsg: m });
 const block = (m: string) => ({ disabled: english(m), disabledMsg: m });
@@ -386,7 +408,8 @@ export function hotbarOf(s: GameState, charId: Id): Hotbar {
   if (c.conditions.includes('dead')) return { ...base, entries: [] };
   if (c.conditions.includes('down')) return { ...base, entries: [], down: c.deathSaves || { ok: 0, fail: 0 } };
   const entries = buildEntries(c, s).map(e => {
-    const why = turnBlock(s, c, e.cost, e.kind === 'weapon');
+    const key = e.kind === 'spell' ? entrySpell(e.id) : '';
+    const why = turnBlock(s, c, e.cost, e.kind === 'weapon') || (key ? spellBlock(s, c, key, e.cost) : undefined);
     return why && !e.disabled ? { ...e, ...block(why) } : e;
   });
   return { ...base, entries };

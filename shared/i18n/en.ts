@@ -1015,6 +1015,7 @@ export const en: Record<string, string> = {
   'err.notAllowed': 'Not allowed',
   'err.actionUsed': 'Action already used',
   'err.bonusUsed': 'Bonus action already used',
+  'err.bonusSpellRule': 'After a bonus-action spell, only a cantrip can be cast this turn (and after a leveled spell, no bonus-action spell)',
   'err.reactionUsed': 'Reaction already used',
   'err.noSlot': 'No spell slot left',
   'err.noneLeft': 'None left (rest to get it back)',

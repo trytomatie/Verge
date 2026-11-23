@@ -2,7 +2,7 @@
 // and the DM's rulings. Automatic judging: the engine rolls, applies and logs at once (see core.settle).
 import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
-import { actingChar, buildEntries, FEATURES, holderOf, humanPlays, isUndead, pickThrowable, slotFor, turnBlock, turnInfo, used, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
+import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, pickThrowable, slotFor, turnBlock, turnInfo, used, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
 import { checkBonus, ridersOf, skillKey, skillLabel, speedOf, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
 import { castSpell, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
 import { useItem } from './items.ts';
@@ -399,6 +399,12 @@ export const combatHandlers: Record<string, Handler> = {
     if (!entry) return refuse('err.noEntry', { name: name(c), action: String(a.action) });
     if (entry.disabled && !(a.ritual && entry.ritual)) return entry.disabledMsg || entry.disabled;
     hooks.entry(ctx, c, entry, a); // class hooks may change it for this use (Metamagic: Quickened cost, Distant range)
+    const spellKey = entry.kind === 'spell' ? entrySpell(a.action) : '';
+    const tag = spellKey ? castTag(c, spellKey, entry.cost, s) : undefined;
+    if (spellKey && ctx.actor.role !== 'dm') {
+      const why = spellBlock(s, c, spellKey, entry.cost); // the bonus-action spell rule (the DM may overrule)
+      if (why) return why;
+    }
     const player = ctx.actor.role === 'player';
     if (player) {
       const why = turnBlock(s, c, entry.cost, entry.kind === 'weapon');
@@ -442,6 +448,7 @@ export const combatHandlers: Record<string, Handler> = {
       eco.attacks = hooks.attacks(c) - 1;
     }
     spend(ctx, c, entry.cost);
+    if (eco && tag) (eco.spells ??= []).push(tag);
     return r;
   },
 

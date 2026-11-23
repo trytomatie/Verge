@@ -8,7 +8,7 @@
 // concentration spell is kept unless the new one is of a higher level.
 // shortcut: buffs, marks, summons, teleports and utility spells are never picked; add them when monsters need them.
 import type { Character, Economy, Token } from '../../shared/types.ts';
-import { buildEntries, slotFor } from '../../shared/hotbar.ts';
+import { buildEntries, slotFor, spellBlock } from '../../shared/hotbar.ts';
 import { SPELLS, avgDice, avgHit, innateOf, rangeOf, spellCount, spellDice, statsOf } from '../../shared/spells.ts';
 import { boxesSee } from '../../shared/vision.ts';
 import { scene, type Ctx } from '../table.ts';
@@ -64,6 +64,7 @@ export function pickSpell(ctx: Ctx, c: Character, me: Token, foes: Token[], tac:
     if (e.kind !== 'spell' || e.disabled || (e.cost !== 'action' && e.cost !== 'bonus')) continue;
     if ((eco && !eco[e.cost]) || (only && e.cost !== only)) continue;
     const key = e.id.slice(6), sp = SPELLS[key];
+    if (spellBlock(s, c, key, e.cost)) continue; // after a bonus-action spell only a cantrip
     if (!sp || sp.noFirst || sp.again || sp.special) continue;
     if (sp.conc && run && SPELLS[run.spell] && SPELLS[run.spell].lvl >= sp.lvl) continue; // keep the running one
     if (sp.rounds && activeOf(c, key)) continue;

@@ -14,7 +14,7 @@ import type { Attack, Character, Id, Token } from '../../shared/types.ts';
 import { perSquare } from '../../shared/grid.ts';
 import { HIT, pickSpell, type SpellPlan } from './monster-spells.ts';
 import { castSpell } from './spells.ts';
-import { buildEntries, humanHolder, weaponsOf } from '../../shared/hotbar.ts';
+import { buildEntries, castTag, humanHolder, weaponsOf } from '../../shared/hotbar.ts';
 import { avgHit, speedOf, statsOf, weaponInfo } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { reachable } from '../../shared/collision.ts';
@@ -176,6 +176,8 @@ export const monsterHandlers: Record<string, Handler> = {
         return undefined;
       }
       if (eco) eco[p.cost] = false;
+      const tag = castTag(c, p.key, p.cost, s);
+      if (eco && tag) (eco.spells ??= []).push(tag); // the bonus-action spell rule (shared/hotbar.ts spellBlock)
       return { name: p.key, ...(p.slot ? { slot: p.slot } : {}), ...((r as { data?: object }).data || {}) };
     };
     // a bonus-action spell comes on top of the turn (from where it stands)

@@ -1014,6 +1014,7 @@ export const de: Record<string, string> = {
   'err.notAllowed': 'Nicht erlaubt',
   'err.actionUsed': 'Aktion schon verbraucht',
   'err.bonusUsed': 'Bonusaktion schon verbraucht',
+  'err.bonusSpellRule': 'Nach einem Zauber als Bonusaktion ist in diesem Zug nur noch ein Zaubertrick möglich (und nach einem Zauber ab Grad 1 kein Bonusaktions-Zauber)',
   'err.reactionUsed': 'Reaktion schon verbraucht',
   'err.noSlot': 'Kein Zauberplatz mehr frei',
   'err.noneLeft': 'Keine mehr übrig (eine Rast bringt sie zurück)',

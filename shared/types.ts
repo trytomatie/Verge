@@ -386,6 +386,7 @@ export interface Economy {
   moved: number; // feet moved this turn
   creative: number; // creative action charges left this fight
   attacks?: number; // weapon attacks left from this turn's Attack action (Extra Attack; server/rules/classes.ts hooks.attacks)
+  spells?: ('A' | 'A0' | 'B')[]; // spells cast this turn: A = leveled with the action, A0 = action cantrip, B = bonus action (shared/hotbar.ts spellBlock)
 }
 
 export interface Combat {

@@ -1201,7 +1201,7 @@ test('action economy: a player\'s spell spends its action / bonus action; a seco
   assert.equal(ch('zib').resources?.slot1, 1);
 });
 
-test('action economy: after a bonus-action spell only a cantrip may be cast with the action', { todo: 'the bonus-action spell rule is not enforced (Healing Word then Cure Wounds is allowed)' }, () => {
+test('action economy: after a bonus-action spell only a cantrip may be cast with the action', () => {
   const P1 = { role: 'player', id: 'p1' } as const;
   const { table, place } = setup({ cls: 'Cleric 3', level: 3, spells: ['Healing Word', 'Cure Wounds'] }, s => {
     s.players.p1 = { id: 'p1', name: 'Chris', charId: 'zib' };

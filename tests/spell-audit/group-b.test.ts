@@ -156,14 +156,22 @@ test('action economy: the bar charges the PHB cast time for every group b spell'
   const { entry } = setup(W5(keys));
   for (const k of keys) assert.equal(entry(k).cost, PHB[k][1].startsWith('B') ? 'bonus' : 'action', k);
 });
-test.todo('bonus-action spells (Misty Step, Spiritual Weapon, Branding Smite, Flame Blade, Magic Weapon): after one, the same turn still allows a levelled action spell (PHB: only a cantrip)');
-
-test('bonus-action spell rule: after Misty Step a player can still cast Shatter with the action (records the gap)', () => {
-  const { place, cast, fight } = setup(W5(['Misty Step', 'Shatter']), undefined, true);
-  place(8, 6);
+test('bonus-action spell rule: after Misty Step only a cantrip with the action (Shatter refused, Fire Bolt fine)', () => {
+  const { place, cast, fight, entry } = setup(W5(['Misty Step', 'Shatter', 'Fire Bolt']), undefined, true);
+  const k = place(8, 6);
   fight(5, 15, 1); // Zib first
   assert.equal(cast('misty step', { at: [2, 3] }, P1).ok, true);
-  assert.equal(cast('shatter', { at: [8, 6] }, P1).ok, true); // PHB: refused (only a cantrip)
+  assert.match(String(entry('shatter').disabled), /cantrip/);
+  assert.notEqual(cast('shatter', { at: [8, 6] }, P1).ok, true);
+  assert.equal(cast('fire bolt', { targets: [k.token] }, P1).ok, true);
+});
+
+test('bonus-action spell rule: after a leveled action spell no bonus-action spell (Shatter, then Misty Step refused)', () => {
+  const { place, cast, fight } = setup(W5(['Misty Step', 'Shatter']), undefined, true);
+  place(8, 6);
+  fight(5, 15, 1);
+  assert.equal(cast('shatter', { at: [8, 6] }, P1).ok, true);
+  assert.notEqual(cast('misty step', { at: [2, 3] }, P1).ok, true);
 });
 
 /* ------------------------------------------------------------------------------------- narrated spells */
