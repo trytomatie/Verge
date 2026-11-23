@@ -525,6 +525,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_move_duplicate": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_cloak_of_shadows": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_war_priest": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_guided_strike": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_wild_shape": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_revert_form": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_beast_multiattack": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_natural_recovery": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_land_s_stride": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_nature_s_ward": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_combat_wild_shape": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_elemental_wild_shape": {
+   "w": 39,
+   "h": 39
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
