@@ -774,8 +774,8 @@
    "h": 39
   },
   "icon_item_crystal_ball": {
-   "w": 38,
-   "h": 36
+   "w": 37,
+   "h": 40
   },
   "icon_item_magic_staff": {
    "w": 38,
@@ -2844,6 +2844,50 @@
   "icon_item_bag_of_beans": {
    "w": 40,
    "h": 39
+  },
+  "icon_item_bag_of_devouring": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_bag_of_holding": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_bag_of_tricks": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_bead_of_force": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_item_bowl_of_commanding_water_elementals": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_brazier_of_commanding_fire_elementals": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_broom_of_flying": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_item_candle_of_invocation": {
+   "w": 31,
+   "h": 40
+  },
+  "icon_item_carpet_of_flying": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_item_censer_of_controlling_air_elementals": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_chime_of_opening": {
+   "w": 39,
+   "h": 40
   },
   "icon_item_dragon_slayer": {
    "w": 39,
