@@ -161,8 +161,15 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   Martial Arts / Flurry; no push from thunderwave / gust of wind yet)
 
 ### Paladin
-- [-] Divine Sense - [tested] Lay on Hands (HP; no disease/poison) - [-] Fighting Style - [-] Divine Smite - [-] Divine Health - [-] Channel Divinity
-- Devotion, Ancients, Vengeance: oath spells (data done), two Channel Divinity options each
+- [tested] Divine Sense (counts in the log, names for the DM only) - [tested] Lay on Hands (`item`: HP to spend
+  or 'cure' = 5 for a poison/disease; not undead/constructs) - [tested] Fighting Style (Defense, Dueling, Great
+  Weapon Fighting as the average reroll gain, Protection taken by itself with a shield) - [tested] Spellcasting
+  (half, CHA, prepared CHA + half level) - [tested] Divine Smite (free toggle, `item` = slot level; next melee
+  weapon hit; dice in the weapon's type) - [tested] Divine Health - [tested] Channel Divinity (one pool per
+  short rest, every option shows it)
+- [tested] oath spells always prepared (`alwaysPrepared`). Devotion: [tested] Sacred Weapon, [tested] Turn the
+  Unholy. Ancients: [tested] Nature's Wrath, [tested] Turn the Faithless. Vengeance: [tested] Abjure Enemy
+  (speed not enforced), [tested] Vow of Enmity. Turned creatures' fleeing is up to the monster AI / DM
 
 ### Ranger
 - [tested] Favored Enemy (pick; advantage on Survival/INT checks while one is on the scene) - [tested] Natural Explorer
