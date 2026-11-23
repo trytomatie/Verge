@@ -27,6 +27,8 @@ import { lobbyTools, type CampaignApi } from './lobby-mcp.ts';
 import { partyTools } from './party-mcp.ts';
 import { sightWarning } from './sight.ts';
 import { unanswered } from './chat.ts';
+import { jobTools } from './job-mcp.ts';
+import { aiModeOf, jobLine, openJobs } from './jobs.ts';
 
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
@@ -110,14 +112,22 @@ function fmtEvent(s: GameState, e: GameEvent): string | null {
       return `${e.who} pings (${e.x},${e.y})`;
     case 'turn':
       return `Turn: ${e.name}`;
+    case 'job':
+      return `Job ${e.id} (${e.kind}) ${e.status === 'waiting' ? 'waiting' : e.status}: ${e.brief}${e.text ? ` -> ${e.text}` : ''}`;
     default:
       return null; // walk is summarised separately; anim/fx are visuals only
   }
 }
 
 // Player actions that already show up as events.
-const ACTION_SEEN = new Set(['move', 'say', 'roll', 'ping', 'narrate', 'aiRequest']); // aiRequest: its log line says it
+const ACTION_SEEN = new Set(['move', 'say', 'roll', 'ping', 'narrate', 'aiRequest', 'jobAdd', 'jobCancel', 'jobRetry']); // aiRequest: its log line says it
 const DM_SAYS = 'DM tells you (an instruction from the human DM: do it, then answer with reply_dm)';
+
+/** A job turned ready, failed or was cancelled: always news for the AI. */
+const jobFinished = (h: HubEvent) => {
+  const e = h.event as GameEvent | undefined;
+  return e?.type === 'job' && (e.status === 'ready' || e.status === 'failed' || e.status === 'cancelled');
+};
 
 /** Hub entries -> short lines; walks collapse to the final square per token. */
 function compact(s: GameState, evs: HubEvent[]): string[] {
@@ -228,7 +238,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     const s = st();
     const sc = s.scenes[s.activeScene];
     const L: string[] = [];
-    L.push(`AI role: ${s.settings.aiRole}${s.settings.dmCalcs ? ' | DM-based calcs on' : ''} | gambits (creative actions)/fight: ${s.settings.creativeCharges}`);
+    L.push(`AI role: ${s.settings.aiRole} | AI mode: ${aiModeOf(s)}${s.settings.dmCalcs ? ' | DM-based calcs on' : ''} | gambits (creative actions)/fight: ${s.settings.creativeCharges}`);
     if (!sc) L.push('No scene open.');
     else {
       L.push(`Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} squares, ${sc.grid.feet} ft each; x right, y down, 0-based`);
@@ -266,6 +276,8 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     const idle = Object.values(s.players).filter(p => !p.charId);
     if (idle.length) L.push(`Players without a PC: ${idle.map(p => p.name).join(', ')}`);
     if (s.queue.length) L.push('Queue: ' + s.queue.map(q => `[${q.id}] ${q.kind}${q.from ? ` from ${s.players[q.from]?.name || q.from}` : ''}: ${cut(q.text, 120)}`).join(' | '));
+    const jobs = openJobs(s).filter(j => !s.requests?.some(r => r.job === j.id && r.status === 'open')); // DM requests list theirs below
+    if (jobs.length) L.push(`Open jobs (job_list, job_take):`, ...jobs.map(j => '  ' + jobLine(s, j)));
     const asks = (s.requests || []).filter(r => r.status === 'open');
     if (asks.length) L.push('DM requests (make each, then answer): ' + asks.map(r => `[${r.id}] make a ${r.kind}: ${cut(r.text, 300)} -> ${r.kind === 'creature' ? `create_npc request=${r.id}` : r.kind === 'scene' ? `create_scene request=${r.id} (make the map picture yourself)` : r.kind === 'recap' ? `read_log, then journal_entry kind=recap request=${r.id}` : `ai_request_done request=${r.id}`}`).join(' | '));
     const told = unanswered(s);
@@ -299,7 +311,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     for (;;) {
       const evs = await hub.wait(h, Math.max(0, deadline - Date.now()));
       if (evs.length) h = evs[evs.length - 1].n;
-      got.push(...evs.filter(e => a.include_own || !own.has(e.n)));
+      got.push(...evs.filter(e => a.include_own || !own.has(e.n) || jobFinished(e))); // a helper's finished job counts even on the same connection
       // Rules results that only went to the log (not the AI's own; say/narr/roll come as events).
       logs = st().log.filter(e => e.n > l0 && !e.ai && (e.kind === 'act' || e.kind === 'sys'));
       if (got.length || logs.length || Date.now() >= deadline) break;
@@ -342,6 +354,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink }: { t
     ...journalTools({ run, st, pick }), // add_quest, update_quest, complete_objective, journal_entry, read_log
     ...lobbyTools({ run, st, campaigns }), // approve_player, deny_player, list/switch/create_campaign
     ...partyTools({ run, st, findChar, pick }), // create_pc, grant_level, encounter
+    ...jobTools({ run, st }), // job_create, job_list, job_take, job_done, job_fail
     {
       name: 'look_at_table',
       description: 'Compact table summary: scene + grid, tokens (square, side, HP, conditions), combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, DM notes, recent log, AI role. Start here.',

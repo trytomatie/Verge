@@ -23,7 +23,8 @@ export type GameEvent =
   | { type: 'measure'; a: [number, number]; b: [number, number]; ft: number; who: string } // a shared measure (squares; not from/to: those name tokens)
   | { type: 'turn'; token: Id; name: string }
   | { type: 'sfx'; name: SfxName }
-  | { type: 'emote'; token: Id; emote: Emote };
+  | { type: 'emote'; token: Id; emote: Emote }
+  | { type: 'job'; id: Id; kind: string; status: string; brief: string; text?: string; secret: true }; // a job changed (server/jobs.ts); DM side only
 
 export type ClientMsg =
   | { t: 'act'; id?: number; a: Action }

@@ -183,6 +183,24 @@ export interface AiRequest {
   result?: Id; // what was made (library id for a creature, scene id for a scene)
   reason?: string; // why it failed
   t: number;
+  job?: Id; // the job it shows as in the DM queue (server/jobs.ts); finishing either finishes both
+}
+
+/** A background job for the AI: a big piece of content (NPC, map, scene, shop, quest...) built while the live
+ *  DM keeps playing (server/jobs.ts). DM-only. */
+export interface Job {
+  id: Id;
+  kind: 'npc' | 'map' | 'scene' | 'shop' | 'quest' | 'item' | 'other';
+  brief: string;
+  from: 'dm' | 'ai' | 'player';
+  status: 'waiting' | 'working' | 'ready' | 'failed' | 'cancelled';
+  worker?: string;
+  claimedAt?: number;
+  result?: { text: string; refs?: { type: 'library' | 'scene' | 'shop' | 'quest' | 'handout' | 'item'; id: string }[] };
+  error?: string;
+  created: number;
+  updated: number;
+  priority?: number;
 }
 
 export interface Token {
@@ -378,6 +396,7 @@ export interface Player {
 export interface Settings {
   creativeCharges: number; // per fight, default 2
   aiRole: 'off' | 'full' | 'codm' | 'npcs';
+  aiMode?: 'budget' | 'light' | 'heavy'; // how the AI splits work (server/jobs.ts aiModeOf); unset = 'light'
   dmCalcs: boolean; // true = the DM rules on verdicts instead of the engine
   animMs: number; // walk animation per square, 0 = off
   potionBonus?: boolean; // house rule (BG3): drinking a potion is a bonus action
@@ -447,6 +466,7 @@ export interface GameState {
   notes?: string; // campaign notes, DM-only
   requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
   chat?: ChatLine[]; // the DM <-> AI DM chat (server/chat.ts), DM-only
+  jobs?: Job[]; // background jobs for the AI (server/jobs.ts), DM-only
   aiLink?: 'listening' | 'busy'; // runtime only: added to the DM's view by main.ts (unset = no AI connected)
   handouts?: Handout[]; // players get the ones shown to them (view.ts)
   rewards?: Reward[]; // reward popups (server/rewards.ts); players get the ones meant for them (view.ts)
