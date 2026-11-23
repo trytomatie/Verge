@@ -1,6 +1,7 @@
 // Shared item pieces: icons (ours first: icon_item_<ico> / icon_<ico>, else the borrowed assets/icons),
 // names (catalog items translated, campaign text as written), coins, and the BG3-style item tooltip.
 import type { CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import ui from '../../../assets/ui/elements.json';
 import borrowed from '../../../assets/icons/index.json';
 import { t } from '../../../shared/i18n/index.ts';
@@ -60,7 +61,9 @@ export function ItemTip({ line, at, price, lines = [], foot = [] }: { line: stri
   // keep it on screen: right of the slot, or left when there's no room
   const right = at.right + 290 < innerWidth;
   const style: CSSProperties = { position: 'fixed', top: Math.max(8, Math.min(at.top, innerHeight - 260)), left: right ? at.right + 10 : undefined, right: right ? undefined : innerWidth - at.left + 10, bottom: 'auto', transform: 'none' };
-  return (
+  // in document.body: inside a transformed/filtered window (the trade window) `fixed` would be relative to
+  // that window and stretch its scroll area (scroll bars on hover)
+  return createPortal(
     <div className="win col tip itip" style={style}>
       <img className={`tip-icon ${ic.big ? 'big' : ''}`} src={ic.src} alt="" />
       <b>{itemName(line)}{f?.magic ? ` +${f.magic}` : ''}</b>
@@ -80,6 +83,7 @@ export function ItemTip({ line, at, price, lines = [], foot = [] }: { line: stri
         </span>
         {foot.map(l => <span key={l} className="dim">{l}</span>)}
       </span>
-    </div>
+    </div>,
+    document.body,
   );
 }
