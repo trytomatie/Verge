@@ -193,6 +193,54 @@
    "w": 27,
    "h": 27
   },
+  "icon_dm_sfx_chime": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_dm_sfx_growl": {
+   "w": 37,
+   "h": 36
+  },
+  "icon_dm_sfx_bell": {
+   "w": 33,
+   "h": 38
+  },
+  "icon_dm_hidden": {
+   "w": 31,
+   "h": 36
+  },
+  "icon_dm_brush": {
+   "w": 37,
+   "h": 28
+  },
+  "icon_dm_restore": {
+   "w": 35,
+   "h": 33
+  },
+  "icon_dm_next_turn": {
+   "w": 34,
+   "h": 33
+  },
+  "icon_dm_start_fight": {
+   "w": 29,
+   "h": 34
+  },
+  "icon_dm_end_fight": {
+   "w": 35,
+   "h": 33
+  },
+  "icon_dm_narrate": {
+   "w": 37,
+   "h": 31
+  },
+  "icon_dm_short_rest": {
+   "w": 32,
+   "h": 32
+  },
+  "icon_dm_long_rest": {
+   "w": 30,
+   "h": 31
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
