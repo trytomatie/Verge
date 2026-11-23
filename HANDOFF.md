@@ -123,8 +123,30 @@ other PCs and runs the table).
   DM narrates). Levels 4-6 added: `tick` (damage on a failed repeat save: Phantasmal Killer), `noKill` (Harm),
   a save spell without `save` (Otto's Dance: no first save), constant upcast dice (Heal +10), `cures` on heals,
   Death Ward (`spellHooks.zero` in core.ts `damage`), a repeat (`again`: Eyebite, Sunbeam) adds its new targets to
-  the running effect; walls are 10 ft blocks at the aimed point, summons/conjurations are narrated.
-  Tests: `tests/spells.test.ts`, `tests/spells-high.test.ts`.
+  the running effect; summons/conjurations are narrated.
+  The bonus-action spell rule: `Economy.spells` tags each cast this turn (shared/hotbar.ts `castTag`/`spellBlock`; players,
+  the AI and monsters; the human DM may overrule). Zones (`server/rules/zones.ts`, `SpellDef.zone`, `SpellEffect.zone`):
+  areas that stay act on the cast, on entering (the first time on a turn; core.walk calls `spellHooks.moved`, pushes too),
+  at turn start/end, per 5 ft moved (Spike Growth); `follow` = an aura on the caster (Spirit Guardians, Circle of Power,
+  Aura of Life/Purity, Pass without Trace), `inside` = a condition only while inside, `drift` (Cloudkill), `shift`
+  (Moonbeam, Flaming Sphere move with `again`), `pool` (Guardian of Faith); walls are shape 'wall' (a line across the
+  aim, also in the client's template). `escape` + the Escape action (act:escape) for Web/Entangle/Black Tentacles.
+  Timing: `until: 'end'` (1-round spells end at the end of the caster's next turn), `timed` conditions
+  (`Character.timed`, ended at someone's turn start/end), `NO_REACTION` conditions. What conditions do to rolls lives in
+  `server/rules/spell-conds.ts`, a hook module in classes.ts `all()` (attack/hit/attacked/roll/damaged/immune/turn hooks).
+  Marks: extra dice keep their own type (`Hit.parts`, `HitInfo.typed`), smite riders (`SpellDef.onHit`, `Hit.rider`:
+  saves, push, burning, banish, bursts; `melee`/`ranged` marks); `split` damage (Ice Storm, Flame Strike, Destructive
+  Wave). Picks: `SpellDef.picks` -> the bar's `picks` menu, sent as `item` (AI: `use_action` item), `pickAs` type / cond /
+  cures. Counterspell: `tryCounter` in cast (AI at once; a player gets `ask.counter`, the spell resumes with `prepaid`).
+  Reveal (attacking or casting ends Invisibility for good), `broken` (damage ends Hypnotic Pattern, new saves for
+  Dominate / Tasha's), `tally` (Flesh to Stone, Contagion), `unseen` (Fear), Sanctuary / Mirror Image (`spellHooks.block`).
+  Still narrated (combat-relevant): Darkness, Fog Cloud, Silence, See Invisibility, Globe of Invulnerability, Antilife
+  Shell, Command, Dissonant Whispers' move, Crown of Madness, Enthrall, Levitate, Heat Metal, Phantasmal Force's
+  investigation, Melf's Acid Arrow's later 2d4, Confusion's behaviour table, Polymorph, Banishment's leaving the map (a
+  banished creature only takes no damage, loses its turns and can't be targeted), Dominate's control, Otiluke's
+  Resilient Sphere, Dimension Door's passenger, Jump, Goodberry, every summon. The open todos in tests/spell-audit list them.
+  Tests: `tests/spells.test.ts`, `tests/spells-high.test.ts`, `tests/zones.test.ts`, `tests/spell-conds.test.ts`,
+  `tests/spell-audit/` (every spell 0-6 against the PHB; `todo` = still missing).
 - **Who plays a PC.** Each player has one PC of their own (`Player.charId` <-> `Character.player`, kept in
   step by `bind()` in `server/table.ts`; claim / release / assign). During a fight the DM side can hand a
   player more PCs: **battle extras**, `Combat.extra: {charId: playerId}`, action `assignBattle {char,

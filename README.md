@@ -115,7 +115,14 @@ Open the link, type your name and the table password, pick your character. If th
   the DM's words and the check; click it to close. A refused gambit gives the charge back. In a fight the
   button is greyed out while it isn't your turn or no gambits are left.
 - **Spells:** every PHB spell of levels 0-6 works or is narrated (summons, walls of stone and the like: the
-  DM narrates and places tokens; damaging walls hit a 10 ft block where you aim them). A spell that does more with a higher slot
+  DM narrates and places tokens). Areas that stay, like Moonbeam, Cloudkill, Spirit Guardians, Web, Spike
+  Growth and the damaging walls (a line across where you aim), hurt or hold a creature when it enters them,
+  starts or ends its turn there, as the spell says; Moonbeam and Flaming Sphere move with their action or bonus
+  action. Caught in a Web, Entangle or Black Tentacles? **Escape** on the bar spends your action on a Strength
+  check. After a bonus-action spell you can only cast a cantrip with your action that turn (and after a
+  leveled spell, no bonus-action spell). Spells with a choice (Chromatic Orb's damage type, Enlarge or Reduce,
+  Lesser Restoration's condition...) open a "which one?" menu. When a foe within 60 ft casts a spell and you
+  could **Counterspell**, a box asks you; the spell waits for your answer. A spell that does more with a higher slot
   asks "Cast at which level?" first; ritual spells can be cast without a slot outside a fight. A sorcerer's
   cast menu also shows their Metamagic (sorcery point cost; greyed when it doesn't fit or points are short),
   cantrips included. Scorching
