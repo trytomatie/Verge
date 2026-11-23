@@ -131,6 +131,12 @@ export function acOf(c: Character) {
   return ac + (has('shield') ? 5 : 0) + (has('shield of faith') ? 2 : 0) + (has('hasted') ? 2 : 0) + (has('warding bond') ? 1 : 0) - (has('slowed') ? 2 : 0);
 }
 
+/** A spell's range in feet for this caster: the spell's, through the class's `spellRange` (Eldritch Spear). */
+export function rangeOf(c: Character, key: string) {
+  const ft = SPELLS[key]?.range || 0, cls = statsOf(c).cls;
+  return (cls && CLASSES[cls].spellRange?.(c, key, ft)) || ft;
+}
+
 /** Walking speed in feet: the sheet's, through the class's `speed` (Fast Movement, Unarmored Movement). */
 export function speedOf(c: Character) {
   const cls = statsOf(c).cls;

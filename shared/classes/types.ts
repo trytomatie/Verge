@@ -31,11 +31,13 @@ export interface ClassFeature {
   cost?: Cost; // set = it gets an entry on the action bar; unset = sheet only
   target?: Target; // default 'self'
   ally?: boolean; // meant for allies
+  rangeFt?: number; // reach of a 'token' feature (default 5: the user walks next to the target first)
   max?: (level: number, c: Character) => number; // uses (Lay on Hands: the pool)
   rest?: Recovery; // when the uses come back (a long rest restores everything)
   passive?: boolean; // on the bar only as information ("added by itself")
   text?: (level: number) => string; // a shared/i18n message: msg(key hb.<id>.text, params)
   choices?: Choice;
+  when?: (c: Character) => boolean; // only with this pick (an invocation, a pact boon); the feature exists only when true
 }
 
 export interface Spellcasting {
@@ -46,6 +48,9 @@ export interface Spellcasting {
   known?: (level: number) => number; // spells known (bard, ranger, sorcerer, warlock, EK, AT); wizard: spells in the book
   prepared?: (level: number, abilityMod: number) => number; // spells prepared each day (cleric, druid, paladin, wizard)
   ritual?: boolean; // can cast ritual spells as rituals
+  schools?: string[]; // spells known (not cantrips) must be of these schools (shared/spells School: AT 'enc','ill')
+  anySchool?: (level: number) => number; // ...except this many, which may be of any school
+  always?: string[]; // cantrips always known, counted in `cantrips` (AT: mage hand)
 }
 
 export interface SubclassDef {
@@ -74,6 +79,7 @@ export interface ClassDef {
   // derived stats for creatures of this class (shared, so the sheet, the bar and the engine agree):
   ac?: (c: Character, ac: number) => number; // AC from the sheet's (Unarmored Defense); see acOf in shared/spells.ts
   speed?: (c: Character, ft: number) => number; // speed from the sheet's (Fast Movement, Unarmored Movement); speedOf
+  spellRange?: (c: Character, key: string, ft: number) => number; // a spell's range in ft (Eldritch Spear); rangeOf
   subclassLevel: number;
   subclasses: SubclassDef[];
   features: ClassFeature[];

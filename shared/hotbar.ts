@@ -3,7 +3,7 @@
 import { english, msg } from './i18n/index.ts';
 import type { Hotbar, HotbarEntry, Throwable } from './rules-api.ts';
 import type { Attack, Character, Economy, GameState, Id } from './types.ts';
-import { SPELLS, mod, spellCount, spellDice, spellKey, splitDmg, statsOf, title, upcasts, weaponInfo, type SpellDef } from './spells.ts';
+import { SPELLS, mod, rangeOf, spellCount, spellDice, spellKey, splitDmg, statsOf, title, upcasts, weaponInfo, type SpellDef } from './spells.ts';
 
 import { CLASSES, FEATURES, alwaysPrepared, type Feature } from './classes/index.ts';
 
@@ -97,7 +97,7 @@ export const featuresOf = (c: Character): Feature[] => {
   const st = statsOf(c);
   const named = c.sheet.features.map(f => f.toLowerCase());
   const byName = new Set(BY_NAME.filter(x => named.some(n => x.re.test(n))).map(x => x.f));
-  return FEATURES.filter(f => (st.cls === f.cls && st.level >= f.level && (!f.sub || f.sub === st.sub)) || byName.has(f));
+  return FEATURES.filter(f => (st.cls === f.cls && st.level >= f.level && (!f.sub || f.sub === st.sub) && (!f.when || f.when(c))) || byName.has(f));
 };
 
 /** Does the creature have this feature (class, level, subclass or named on the sheet)? */
@@ -160,7 +160,7 @@ function spellEntry(c: Character, key: string, sp: SpellDef, s?: GameState): Hot
     id: `spell:${key}`, name: title(key), nameMsg: msg(`sp.${key}`), kind: 'spell', cost, target: 'none', slot: again || move ? 0 : sp.lvl,
     ...text(again ? msg('hb.again', named) : move ? msg('hb.moveMark', named) : msg(`sp.${key}.text`)),
   };
-  if (sp.range) e.rangeFt = sp.range;
+  if (sp.range) e.rangeFt = rangeOf(c, key);
   const n = spellCount(sp, sp.lvl, st.level);
   if (n > 1) e.count = n;
   if (sp.save) e.save = { ability: sp.save, dc: st.spellDc };
@@ -234,7 +234,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
   for (const f of featuresOf(c)) {
     if (!f.cost) continue; // sheet-only feature
     const e: HotbarEntry = { id: `feat:${f.id}`, name: f.name, nameMsg: msg(`hb.${f.id}`), kind: 'feature', cost: f.cost, target: f.target || 'self', ally: f.ally, ...(f.text ? text(f.text(st.level)) : {}) };
-    if (f.target === 'token') e.rangeFt = 5;
+    if (f.target === 'token') e.rangeFt = f.rangeFt ?? 5;
     if (f.max) {
       e.uses = { left: usesLeft(c, f), max: f.max(st.level, c) };
       if (!e.uses.left) Object.assign(e, block(msg('err.noneLeft')));

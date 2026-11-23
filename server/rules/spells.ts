@@ -6,7 +6,7 @@
 // Daggers, Spike Growth), Entangle/Web escape is an end-of-turn save, Chromatic Orb is always fire, sheets'
 // known/prepared limits aren't checked; upgrade with zones on the map and the class framework's spell lists.
 import type { Character, Id, ReactionAsk, SpellEffect, Token } from '../../shared/types.ts';
-import { SPELLS, spellCount, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
+import { SPELLS, rangeOf, spellCount, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
 import { used } from '../../shared/hotbar.ts';
 import { answerFeature } from './classes.ts';
 import { msg } from '../../shared/i18n/index.ts';
@@ -356,7 +356,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
     ctx.emit({ type: 'anim', token: me.id, anim: 'cast', target: target?.id, at });
     ctx.emit({ type: 'fx', fx: key, from: me.id, to: target?.id, at });
   };
-  const inRange = (list: Token[]) => list.map(t => tooFar(ctx, me, t, sp.range || 5, nm)).find(Boolean);
+  const inRange = (list: Token[]) => list.map(t => tooFar(ctx, me, t, rangeOf(c, key) || 5, nm)).find(Boolean);
   const unique = () => [...new Set(targets)].slice(0, n);
   const lineUp = up(sp, slot);
   const conds = condsOf(sp);
