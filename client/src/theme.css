@@ -314,3 +314,7 @@ button.tmenu-row:hover, button.tmenu-row:focus-visible, button.tmenu-row:focus {
 .tmenu-check, .tmenu-more { color: var(--gold); }
 .tmenu .chip { min-height: 24px; font-size: 14px; }
 /* ---- end token menu ---- */
+
+/* whose bar this is: the first name over the portrait (the DM switches between creatures) */
+.barname { max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gold, #e8c66a); font-size: 14px; line-height: 1; }
+.actionbar.compact .barname { max-width: 52px; font-size: 12px; }
