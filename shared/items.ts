@@ -124,6 +124,7 @@ g('blanket', 'Blanket', 'Decke', 'gear', 0.5, 3, 'bedroll');
 g('book', 'Book', 'Buch', 'gear', 25, 5, 'book', { also: ['prayer book'] });
 g('caltrops', 'Caltrops (bag of 20)', 'Krähenfüße (20)', 'gear', 1, 2, 'generic_item', { also: ['caltrops'] });
 g('candle', 'Candle', 'Kerze', 'gear', 0.01, 0, 'candle');
+g('goodberry', 'Goodberry', 'Gutbeere', 'gear', 0, 0, 'generic_item', { heal: '1', also: ['goodberries'] }); // Goodberry: eating one (an action) heals 1
 g('chain', 'Chain (10 feet)', 'Kette (3 m)', 'gear', 5, 10, 'rope', { also: ['chain'] });
 g('chalk', 'Chalk', 'Kreide', 'gear', 0.01, 0, 'generic_item');
 g('component-pouch', 'Component pouch', 'Materialkomponentenbeutel', 'gear', 25, 2, 'component_pouch');

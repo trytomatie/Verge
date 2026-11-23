@@ -20,7 +20,7 @@ import { boxesSee } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 import {
   addCond, adjFt, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, heal, hostile, inArea, initRoll, isFightCond, isOut,
-  name, natOf, rollEv, saveRoll, setDead, settle, signed, skillMsg, stamp, walk, applyHit, type Hit,
+  name, natOf, pointFt, rollEv, saveRoll, setDead, settle, signed, skillMsg, spellHooks, stamp, walk, applyHit, type Hit,
 } from './core.ts';
 
 type Refusal = string;
@@ -177,11 +177,28 @@ function throwIt(ctx: Ctx, c: Character, me: Token, o: Throwable, targets: Token
 /* ------------------------------------------------- common actions, features */
 
 /** The common actions (Dash, Dodge, Hide, Help, Shove, Talk); class modules reuse them (Cunning Action). */
-export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[]): Result {
+export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[], o: { at?: [number, number] } = {}): Result {
   const s = ctx.state, who = name(c);
   switch (id) {
     case 'escape': // out of a Web, Entangle or Black Tentacles (server/rules/spells.ts)
       return escapeSpell(ctx, c);
+    case 'jump': {
+      // Jump: a long jump of three times the Strength score in feet, in a straight line over creatures and rough ground
+      if (!has(c, 'jumping') || !o.at) return refuse(o.at ? 'err.noEntry' : 'err.pickSquare', { name: who, action: 'act:jump' });
+      const [x, y] = [Math.round(o.at[0]), Math.round(o.at[1])];
+      const d = pointFt(s, me, [x, y]), eco = s.combat?.economy[c.id];
+      const max = Math.min(c.sheet.abilities.str * 3, eco ? speedOf(c) * (has(c, 'dashing') ? 2 : 1) - eco.moved : Infinity);
+      if (d > max) return refuse('err.jumpFar', { d, ft: Math.max(0, Math.floor(max)) });
+      if (!freeAt(s, x, y, me.size, me.id) || !segmentClear(scene(s), me, { x, y }, me.size)) return refuse('err.squareTaken');
+      if (eco) eco.moved += d;
+      const sx = Math.sign(x - me.x), sy = Math.sign(y - me.y);
+      const before: Sq = d > ftPer(s) ? [x - sx, y - sy] : [me.x, me.y]; // only the landing counts for zones (it flies over the rest)
+      ctx.emit({ type: 'walk', token: me.id, path: [[me.x, me.y], [x, y]] });
+      Object.assign(me, { x, y });
+      spellHooks.moved?.(ctx, me, [before, [x, y]]);
+      ctx.log('act', msg('log.jumps', { d }), { who });
+      return { data: { at: [x, y], ft: d } };
+    }
     case 'door': // open or close the nearest door within 5 ft (server/rules/doors.ts)
       return useDoor(ctx, c, me);
     case 'talk': {
@@ -470,7 +487,7 @@ export const combatHandlers: Record<string, Handler> = {
       if (!tl[0]) return refuse('err.pickTarget');
       r = weaponAttack(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]);
     } else if (kind === 'spell') r = castSpell(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, ritual: a.ritual, meta: a.meta, pick: a.item }); else if (thrown) r = throwIt(ctx, c, me, thrown, tl);
-    else if (kind === 'act') r = common(ctx, c, me, id, tl);
+    else if (kind === 'act') r = common(ctx, c, me, id, tl, { at: a.at });
     else if (kind === 'item') r = useItem(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot });
     else r = feature(ctx, c, me, id, tl, { at: a.at, dir: a.dir, item: a.item });
     if (isRefusal(r)) return r;

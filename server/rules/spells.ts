@@ -20,6 +20,7 @@ import {
 } from './control.ts';
 import { boxesSee } from '../../shared/vision.ts';
 import { doorGap } from '../../shared/doors.ts';
+import { lineOf, parseLine } from '../../shared/items.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import {
   addCond, applyHit, attackRoll, bodies, checkRoll, dropConds, freeAt, ftPer, gap, pointFt, has, heal, hostile, inArea, isOut, name, rollEv,
@@ -952,6 +953,16 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         cast();
         ctx.log('act', msg('log.knock', { _sp: spKey(key) }), { who });
         return { data: { opened: d.id }, hold: none };
+      }
+      if (sp.item) {
+        // Goodberry: the berries go into the caster's pack (one line, counted)
+        const inv = c.sheet.inventory, i = inv.findIndex(l => parseLine(l).name.toLowerCase() === sp.item!.name.toLowerCase());
+        const n = sp.item.n + (i >= 0 ? parseLine(inv[i]).n : 0);
+        if (i >= 0) inv[i] = lineOf(sp.item.name, n);
+        else inv.push(lineOf(sp.item.name, n));
+        cast();
+        ctx.log('act', msg('log.items', { n: sp.item.n, item: sp.item.name }), { who });
+        return { data: { made: sp.item.n, item: sp.item.name }, hold: none };
       }
       if (sp.quiver) {
         cast();

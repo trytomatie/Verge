@@ -216,7 +216,7 @@ test('group a: every spell casts cleanly out of a fight, logs a line, spends one
     assert.ok(table.state.log.length > before, `${k}: logs`);
     const spent = Object.entries(ch('zib').resources || {}).filter(([x]) => /^slot\d$/.test(x)).reduce((n, [, v]) => n + Number(v), 0);
     assert.equal(spent, sp.lvl ? 1 : 0, `${k}: slots`);
-    if (sp.kind === 'util') assert.deepEqual((r.data as { narrate?: boolean }).narrate, true, `${k}: narrated`);
+    if (sp.kind === 'util' && !sp.item && !sp.control) assert.deepEqual((r.data as { narrate?: boolean }).narrate, true, `${k}: narrated`);
     if (sp.conc) assert.ok(ch('zib').conditions.includes('concentrating'), `${k}: concentration`);
   }
 });
@@ -828,7 +828,15 @@ test('fog cloud: a 20 ft sphere of fog (40 ft with a 2nd-level slot): nobody see
   cast('fog cloud', { at: [6, 4], slot: 2 });
   assert.ok(s().scenes.s1.obscured?.fog?.includes('0,0'));
 });
-test.todo('goodberry: narrated; no berries are created in the inventory (10 berries, 1 HP each)');
+test('goodberry: ten berries go into the pack of the caster; eating one (an action) heals 1', () => {
+  const { cast, ch, table } = setup({ cls: 'Druid 1', spells: ['Goodberry'] }, s => (s.characters.zib.sheet.hp.cur = 5));
+  cast('goodberry');
+  assert.ok(ch('zib').sheet.inventory.includes('Goodberry (10)'));
+  const r = table.act(DM, { type: 'use', char: 'zib', action: 'item:goodberry' });
+  assert.equal(r.ok, true, String(r.error));
+  assert.equal(ch('zib').sheet.hp.cur, 6);
+  assert.ok(ch('zib').sheet.inventory.includes('Goodberry (9)'));
+});
 
 test('Grease: a 10 ft square, DEX save or prone', () => {
   const { place, cast, ch, q } = setup({ spells: ['Grease'] });
@@ -993,7 +1001,20 @@ test('Longstrider: +10 ft speed for an hour', () => {
   assert.equal(speedOf(ch('wen')), 35);
 });
 
-test.todo('jump: narrated; the jump distance is not tripled for movement');
+test('jump: a Jump action leaps three times the Strength score in feet, in a straight line over creatures and webs, for that much movement', () => {
+  const { cast, ch, table, place, fight } = setup({ spells: ['Jump'] }, s => (s.characters.wen.sheet.abilities.str = 10));
+  cast('jump', { targets: ['tw'] });
+  assert.ok(ch('wen').conditions.includes('jumping'));
+  const j = hotbarOf(table.state, 'wen').entries.find(e => e.id === 'act:jump');
+  assert.equal(j?.rangeFt, 30);
+  place(2, 2);
+  fight(15, 1, 1); // Wen first
+  const use = (at: [number, number]) => table.act(DM, { type: 'use', char: 'wen', action: 'act:jump', at });
+  assert.equal(use([1, 7]).errorKey, 'err.jumpFar'); // 30 ft, but Wen's speed is 25
+  assert.equal(use([4, 4]).ok, true); // over the kobold at 2,2
+  assert.deepEqual([table.state.scenes.s1.tokens.tw.x, table.state.scenes.s1.tokens.tw.y], [4, 4]);
+  assert.equal(table.state.combat!.economy.wen.moved, 15);
+});
 
 test('Mage Armor: AC 13 + DEX on an ally for 8 hours', () => {
   const { cast, ch } = setup({ spells: ['Mage Armor'] });
