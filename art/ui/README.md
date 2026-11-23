@@ -16,4 +16,10 @@ python grid-extract.py raw/U2-aligned.png templates/tbtn.json modules/U2.js <nam
 python art/ui/export.py                                                   # -> assets/ui/1x/*.png + elements.json
 ```
 
+Icons (40x40, `templates/ticon40.json`, 12 per sheet): SP* spells, F* class features, FT* feats, C* conditions,
+D*/DI*/DR* DM, dice and draw tools, I*/IT* items. Ids: spells `icon_<snake name>`, features `icon_<snake name>` or the
+part after the colon (client/src/icons.ts), feats `icon_feat_<id>`, conditions `icon_cond_<id>` (hyphens as `_`),
+items `icon_item_<ico>`. A frame named `-` is skipped; when an icon is redrawn on a later sheet, skip it on the old
+one, because export.py runs the modules alphabetically and the last one wins.
+
 `slices.json` holds the 9-slice borders (left, top, right, bottom in art px). No text is baked into any element.
