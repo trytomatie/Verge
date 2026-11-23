@@ -465,3 +465,25 @@ test('initiative rolls name their token, so the map spins each die over that hea
   assert.ok(inits.length >= 2);
   assert.ok(inits.every(e => e.token && table.state.scenes[table.state.activeScene].tokens[e.token]));
 });
+
+test('a token placed or revealed mid-fight rolls initiative and joins; the turn stays put; leaving works', () => {
+  const { table, q, place, fight } = setup();
+  fight(15, 5); // Zib / Wen
+  const turnOf = () => table.state.combat!.order[table.state.combat!.turn].tokenId;
+  const before = turnOf();
+  q.push(18); // the kobold rolls high: first in the order
+  const k = place('kob', 3, 3);
+  const cb = table.state.combat!;
+  assert.equal(cb.order[0].tokenId, k.token);
+  assert.equal(turnOf(), before); // still the same creature's turn
+  const hid = table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 4, y: 4, hidden: true }).data as { token: string };
+  assert.equal(cb.order.some(o => o.tokenId === hid.token), false); // hidden: stays out
+  q.push(1);
+  table.act(DM, { type: 'updateToken', token: hid.token, hidden: false });
+  assert.equal(table.state.combat!.order.at(-1)!.tokenId, hid.token);
+  assert.ok(table.act(DM, { type: 'joinFight', token: hid.token }).error); // already in
+  // kicked out by the DM (the token menu sends the order without it)
+  const order = table.state.combat!.order.filter(o => o.tokenId !== k.token).map(o => ({ token: o.tokenId, init: o.init }));
+  table.act(DM, { type: 'setInitiative', order });
+  assert.equal(table.state.combat!.order.some(o => o.tokenId === k.token), false);
+});

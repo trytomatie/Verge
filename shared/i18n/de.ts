@@ -430,6 +430,8 @@ export const de: Record<string, string> = {
   'pl.talkTitle': "Zu {name} sagen",
   'pl.talkHint': "Enter sendet · Umschalt+Enter neue Zeile",
   'pl.talkSend': "Sagen",
+  'log.joins': "{name} steigt in den Kampf ein (Initiative {init})",
+  'tm.join': "In den Kampf (Initiative würfeln)",
   'hb.help': 'Helfen',
   'hb.help.text': 'Ein Verbündeter hat Vorteil auf seinen nächsten Angriff (ein Feind höchstens 5 ft von dir entfernt)',
   'hb.shove': 'Stoßen',

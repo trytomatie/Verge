@@ -220,6 +220,8 @@ const core: Record<string, Handler> = {
     }
     const id = newId('t');
     scene(s).tokens[id] = { id, charId, name: a.name, x: Math.round(a.x), y: Math.round(a.y), size: a.size || 1, hidden: a.hidden };
+    // placed during a fight (and visible): rolls initiative and joins it
+    if (s.combat && !a.hidden && charId) rulesHandlers.joinFight(ctx, { token: id });
     return { data: { token: id, char: charId } };
   },
 
@@ -241,6 +243,9 @@ const core: Record<string, Handler> = {
     const t = tokenOf(ctx.state, a.token);
     if (!t) return 'No such token';
     if (a.hidden !== undefined) t.hidden = !!a.hidden;
+    // revealed during a fight: joins it (if it isn't in the order yet)
+    const cb = ctx.state.combat;
+    if (a.hidden === false && cb && t.charId && !cb.order.some(o => o.tokenId === t.id)) rulesHandlers.joinFight(ctx, { token: t.id });
     if (a.size) t.size = Math.max(1, Math.min(6, Math.round(a.size)));
     if (a.name !== undefined) t.name = String(a.name);
   },

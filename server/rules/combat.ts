@@ -489,6 +489,25 @@ export const combatHandlers: Record<string, Handler> = {
     return { data: { order: rolled.map(r => ({ token: r.tokenId, name: name(r.c), init: r.init })) } };
   },
 
+  /** A newcomer joins the running fight: rolls initiative and slots in; whose turn it is stays the same. */
+  joinFight(ctx, a: { token: Id }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM adds to the fight';
+    const s = ctx.state, cb = s.combat;
+    if (!cb) return 'No fight';
+    const t = tokenOf(s, a.token), c = t && charOfToken(s, t.id);
+    if (!t || !c) return 'No such token';
+    if (cb.order.some(o => o.tokenId === t.id)) return 'Already in the fight';
+    const init = rollEv(ctx, name(c), 'Initiative', `1d20${signed(c.sheet.initBonus)}`, { token: t.id }).total;
+    const cur = cb.order[cb.turn]?.tokenId;
+    let at = cb.order.findIndex(o => o.init < init); // after everyone with the same or a higher roll
+    if (at < 0) at = cb.order.length;
+    cb.order.splice(at, 0, { tokenId: t.id, init });
+    cb.turn = Math.max(0, cb.order.findIndex(o => o.tokenId === cur));
+    cb.economy[c.id] = freshEconomy(s);
+    ctx.log('sys', msg('log.joins', { name: name(c), init }));
+    return { data: { init } };
+  },
+
   setInitiative(ctx, a: { order: { token: Id; init: number }[] }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM edits the order';
     const s = ctx.state, cb = s.combat;

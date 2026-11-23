@@ -430,6 +430,8 @@ export const en: Record<string, string> = {
   'pl.talkTitle': "Say to {name}",
   'pl.talkHint': "Enter sends · Shift+Enter new line",
   'pl.talkSend': "Say",
+  'log.joins': "{name} joins the fight (initiative {init})",
+  'tm.join': "Join fight (roll initiative)",
   'hb.help': 'Help',
   'hb.help.text': 'An ally gets advantage on their next attack (an enemy within 5 ft of you)',
   'hb.shove': 'Shove',

@@ -224,6 +224,9 @@ export function dmTokenItems(state: GameState, tokenId: Id, h: { openCard: () =>
     out.push({ id: 'leave', label: t('tm.leave'), icon: uiIcon('icon_disengage'), disabled: order.length < 2 ? t('tm.lastOne') : undefined,
       on: () => send({ type: 'setInitiative', order: order.filter(o => o.token !== tk.id) }) });
   }
+  if (cb && !cb.order.some(o => o.tokenId === tk.id) && c) {
+    out.push({ id: 'join', label: t('tm.join'), icon: uiIcon('icon_stat_init'), sep: true, on: () => send({ type: 'joinFight', token: tk.id }) });
+  }
   const sq = freeNear(state, tk);
   out.push({ id: 'dup', label: t('tm.duplicate'), icon: uiIcon('icon_stat_slot'), sep: !(cb && cb.order.some(o => o.tokenId === tk.id)),
     disabled: !c?.libraryId || !state.library[c.libraryId] ? t('tm.notLibrary') : !sq ? t('tm.noRoom') : undefined,
