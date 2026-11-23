@@ -186,6 +186,17 @@ export interface AiRequest {
   job?: Id; // the job it shows as in the DM queue (server/jobs.ts); finishing either finishes both
 }
 
+/** One AI session connected over MCP (server/heavy.ts): its role ('main' = the single AI of budget/light
+ *  mode), name, whether it waits for news (listening), works (busy) or went quiet (gone), and what it does. */
+export interface AiSession {
+  key: string;
+  role: 'main' | 'dispatch' | 'live' | 'worker';
+  name: string;
+  status: 'listening' | 'busy' | 'gone';
+  doing?: string;
+  last: number;
+}
+
 /** A background job for the AI: a big piece of content (NPC, map, scene, shop, quest...) built while the live
  *  DM keeps playing (server/jobs.ts). DM-only. */
 export interface Job {
@@ -482,7 +493,7 @@ export interface GameState {
   chat?: ChatLine[]; // the DM <-> AI DM chat (server/chat.ts), DM-only
   asks?: DmAsk[]; // the AI DM's questions to the DM (server/ask.ts), DM-only
   jobs?: Job[]; // background jobs for the AI (server/jobs.ts), DM-only
-  aiLink?: 'listening' | 'busy'; // runtime only: added to the DM's view by main.ts (unset = no AI connected)
+  aiLink?: AiSession[]; // runtime only: the connected AI sessions, added to the DM's view by main.ts (server/heavy.ts)
   handouts?: Handout[]; // players get the ones shown to them (view.ts)
   rewards?: Reward[]; // reward popups (server/rewards.ts); players get the ones meant for them (view.ts)
   rewardDrafts?: RewardDraft[]; // prepared rewards (server/rewards.ts), DM-only

@@ -5,9 +5,33 @@ import { t } from '../../../shared/i18n/index.ts';
 import type { GameState } from '../../../shared/types.ts';
 import { send } from '../ui.tsx';
 
-/** "AI listening" / "AI at work" / "No AI connected" / "AI switched off", coloured. */
+const LINK_COLOR: Record<string, string> = { listening: 'var(--ok)', busy: 'var(--gold)', gone: 'var(--ink-dim)', missing: 'var(--ink-dim)' };
+
+/** "AI listening" / "AI at work" / "No AI connected" / "AI switched off", coloured. In heavy mode one dot per
+ *  role instead: Dispatcher, Live DM and the workers (hover: what each does). */
 export function AiLink({ state }: { state: GameState }) {
-  const k = state.settings.aiRole === 'off' ? 'off' : state.aiLink || 'none';
+  const live = (state.aiLink || []).filter(x => x.status !== 'gone');
+  const off = state.settings.aiRole === 'off';
+  if (!off && state.settings.aiMode === 'heavy') {
+    const best = (l: typeof live) => (l.some(x => x.status === 'listening') ? 'listening' : l.length ? 'busy' : 'missing');
+    const workers = live.filter(x => x.role === 'worker');
+    const parts = [
+      { key: 'dispatch', label: t('heavy.role.dispatch'), st: best(live.filter(x => x.role === 'dispatch')), tip: live.filter(x => x.role === 'dispatch') },
+      { key: 'live', label: t('heavy.role.live'), st: best(live.filter(x => x.role === 'live')), tip: live.filter(x => x.role === 'live') },
+      { key: 'worker', label: workers.length > 1 ? t('heavy.workers', { n: workers.length }) : t('heavy.role.worker'), st: best(workers), tip: workers },
+    ];
+    return (
+      <span className="ailink row" data-link="heavy" style={{ gap: 8, fontSize: 13, whiteSpace: 'nowrap' }}>
+        {parts.map(p => (
+          <span key={p.key} data-role={p.key} data-status={p.st} style={{ color: LINK_COLOR[p.st] }}
+            title={p.tip.map(x => `${x.role === 'worker' ? x.name : p.label}: ${t(`heavy.status.${x.status}`)}${x.doing ? `, ${x.doing}` : ''}`).join('\n') || t('heavy.status.missing')}>
+            {p.st === 'missing' ? '○ ' : '● '}{p.label}
+          </span>
+        ))}
+      </span>
+    );
+  }
+  const k = off ? 'off' : live.some(x => x.status === 'listening') ? 'listening' : live.length ? 'busy' : 'none';
   const color = k === 'listening' ? 'var(--ok)' : k === 'busy' ? 'var(--gold)' : 'var(--ink-dim)';
   return <span className="ailink" data-link={k} style={{ color, fontSize: 13, whiteSpace: 'nowrap' }}>{k === 'listening' || k === 'busy' ? '● ' : '○ '}{t(`chat.link.${k}`)}</span>;
 }

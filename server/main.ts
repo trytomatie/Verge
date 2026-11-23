@@ -13,6 +13,7 @@ import { campaignStore } from './campaigns.ts';
 import { admitted, joinPlayer } from './lobby.ts';
 import { createHub } from './events.ts';
 import { createMcp } from './mcp.ts';
+import { staleJobIds } from './heavy.ts';
 import { AUDIO_MAX_BYTES, listAudio, storeAudio } from './audio.ts';
 import { MAP_MAX_BYTES, storeMap } from './scenes.ts';
 import { campaignDir, load, makeSaver, ROOT } from './store.ts';
@@ -190,6 +191,10 @@ async function rawBody(req: http.IncomingMessage, limit: number): Promise<Buffer
 }
 
 const mcp = createMcp({ table, hub, auth, campaigns: { list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name), onLink: l => ((aiLink = l), broadcastState()) });
+// Heavy AI mode: a job whose worker disconnected or went quiet goes back to waiting (server/heavy.ts).
+setInterval(() => {
+  for (const id of staleJobIds(table.state, n => mcp.sessions.lastOfWorker(n), Date.now())) table.act({ role: 'dm' }, { type: 'jobRetry', id });
+}, 30_000).unref();
 let vite: import('vite').ViteDevServer | null = null;
 
 const server = http.createServer(async (req, res) => {

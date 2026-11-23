@@ -44,7 +44,7 @@ test('chat: capped, long lines cut, DM-only in the view', () => {
   assert.equal(table.state.chat![0].text, 'line 5');
   table.act(DM, { type: 'dmChat', text: 'x'.repeat(5000) });
   assert.equal(table.state.chat!.at(-1)!.text.length, 2000);
-  const s: GameState = { ...table.state, aiLink: 'listening' };
+  const s: GameState = { ...table.state, aiLink: [{ key: 'main:main', role: 'main', name: 'main', status: 'listening', last: 0 }] };
   const pv = viewFor(s, P1);
   assert.equal(pv.chat, undefined);
   assert.equal(pv.aiLink, undefined);
@@ -55,8 +55,8 @@ test('chat: capped, long lines cut, DM-only in the view', () => {
 
 const hub = createHub();
 const table = createTable(makeState(), { onEvent: e => hub.push('event', { event: e }) });
-const links: GameState['aiLink'][] = [];
-const mcp = createMcp({ table, hub, auth: { checkMcp: t => t === 'tok' }, onLink: l => links.push(l) });
+const links: string[] = []; // the main session's status per change
+const mcp = createMcp({ table, hub, auth: { checkMcp: t => t === 'tok' }, onLink: l => links.push(l.map(x => x.status).join()) });
 const server = http.createServer((req, res) => void mcp(req, res));
 let client: Client;
 async function call(name: string, args: Record<string, unknown> = {}) {

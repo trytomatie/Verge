@@ -5,6 +5,7 @@ import { shopDe } from './shop.de.ts';
 import { itemTexts } from '../items.ts';
 import { creatureDe } from './creature.de.ts';
 import { chatDe } from './chat.de.ts';
+import { heavyDe } from './heavy.de.ts';
 import { classTexts } from '../classes/index.ts';
 import { createDe } from './create.de.ts';
 import { magicDe } from './magic.de.ts';
@@ -18,6 +19,7 @@ export const de: Record<string, string> = {
   ...magicTexts.de,
   ...classTexts.de,
   ...creatureDe, // Kreaturen-Editor
+  ...heavyDe, // heavy AI mode
   ...chatDe, // Chat der SL mit der KI-SL
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
