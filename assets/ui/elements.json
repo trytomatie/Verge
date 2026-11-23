@@ -145,6 +145,54 @@
    "w": 36,
    "h": 35
   },
+  "icon_dm_fog_reveal": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_dm_fog_hide": {
+   "w": 34,
+   "h": 38
+  },
+  "icon_dm_reveal_all": {
+   "w": 31,
+   "h": 39
+  },
+  "icon_dm_fog_all": {
+   "w": 28,
+   "h": 38
+  },
+  "icon_dm_wall": {
+   "w": 36,
+   "h": 34
+  },
+  "icon_dm_wall_erase": {
+   "w": 34,
+   "h": 35
+  },
+  "icon_dm_spawn": {
+   "w": 31,
+   "h": 32
+  },
+  "icon_dm_prepare": {
+   "w": 28,
+   "h": 36
+  },
+  "icon_dm_sfx_door": {
+   "w": 37,
+   "h": 33
+  },
+  "icon_dm_sfx_thunder": {
+   "w": 34,
+   "h": 33
+  },
+  "icon_dm_sfx_clash": {
+   "w": 30,
+   "h": 32
+  },
+  "icon_dm_sfx_coin": {
+   "w": 27,
+   "h": 27
+  },
   "icon_longsword": {
    "w": 37,
    "h": 37
