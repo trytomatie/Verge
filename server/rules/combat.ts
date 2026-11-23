@@ -489,6 +489,22 @@ export const combatHandlers: Record<string, Handler> = {
     return { data: { order: rolled.map(r => ({ token: r.tokenId, name: name(r.c), init: r.init })) } };
   },
 
+  /** DM: give a creature back its action / bonus action / reaction / movement / a gambit, or everything. */
+  restoreEconomy(ctx, a: { char: Id; what?: 'all' | 'action' | 'bonus' | 'reaction' | 'move' | 'gambit' }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM restores actions';
+    const s = ctx.state, cb = s.combat, c = s.characters[a.char];
+    if (!cb) return 'No fight';
+    if (!c) return 'No such character';
+    const eco = (cb.economy[c.id] ||= freshEconomy(s));
+    const what = a.what || 'all';
+    if (what === 'all' || what === 'action') eco.action = true;
+    if (what === 'all' || what === 'bonus') eco.bonus = true;
+    if (what === 'all' || what === 'reaction') eco.reaction = true;
+    if (what === 'all' || what === 'move') eco.moved = 0;
+    if (what === 'gambit') eco.creative++;
+    ctx.log('sys', msg('log.restored', { name: name(c), _what: `restore.${what}` }));
+  },
+
   /** A newcomer joins the running fight: rolls initiative and slots in; whose turn it is stays the same. */
   joinFight(ctx, a: { token: Id }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM adds to the fight';

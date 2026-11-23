@@ -224,6 +224,11 @@ export function dmTokenItems(state: GameState, tokenId: Id, h: { openCard: () =>
     out.push({ id: 'leave', label: t('tm.leave'), icon: uiIcon('icon_disengage'), disabled: order.length < 2 ? t('tm.lastOne') : undefined,
       on: () => send({ type: 'setInitiative', order: order.filter(o => o.token !== tk.id) }) });
   }
+  if (cb && c && cb.order.some(o => o.tokenId === tk.id)) {
+    out.push({ id: 'restore', label: t('tm.restore'), icon: uiIcon('icon_dm_restore'), sub: (['all', 'action', 'bonus', 'reaction', 'move', 'gambit'] as const).map(w => ({
+      id: `restore:${w}`, label: t(`restore.${w}`), on: () => send({ type: 'restoreEconomy', char: c.id, what: w }),
+    })) });
+  }
   if (cb && !cb.order.some(o => o.tokenId === tk.id) && c) {
     out.push({ id: 'join', label: t('tm.join'), icon: uiIcon('icon_stat_init'), sep: true, on: () => send({ type: 'joinFight', token: tk.id }) });
   }

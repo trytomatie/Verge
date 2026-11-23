@@ -487,3 +487,18 @@ test('a token placed or revealed mid-fight rolls initiative and joins; the turn 
   table.act(DM, { type: 'setInitiative', order });
   assert.equal(table.state.combat!.order.some(o => o.tokenId === k.token), false);
 });
+
+test('the DM restores action points; players cannot', () => {
+  const { table, ch, fight } = setup();
+  fight(15, 5);
+  const eco = () => table.state.combat!.economy.zib; // the state object can be replaced on each action
+  Object.assign(eco(), { action: false, bonus: false, reaction: false, moved: 30 });
+  assert.ok(table.act({ role: 'player', id: 'p1' }, { type: 'restoreEconomy', char: 'zib' }).error);
+  table.act(DM, { type: 'restoreEconomy', char: 'zib', what: 'action' });
+  assert.deepEqual([eco().action, eco().bonus], [true, false]);
+  table.act(DM, { type: 'restoreEconomy', char: 'zib' });
+  assert.deepEqual([eco().bonus, eco().reaction, eco().moved], [true, true, 0]);
+  const g = eco().creative;
+  table.act(DM, { type: 'restoreEconomy', char: ch('zib').id, what: 'gambit' });
+  assert.equal(eco().creative, g + 1);
+});
