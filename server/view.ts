@@ -6,6 +6,7 @@ import type { GameState, Id, Sheet } from '../shared/types.ts';
 import type { Who } from './auth.ts';
 import { playerDrawings } from './drawings.ts';
 import { playerHandouts } from './handouts.ts';
+import { journalFor } from './journal.ts';
 
 const fogged = (s: GameState, x: number, y: number) => {
   const fog = s.scenes[s.activeScene]?.fog;
@@ -69,7 +70,10 @@ function playerShops(s: GameState, playerId: Id | undefined) {
 }
 
 export function viewFor(s: GameState, who: Who): GameState {
-  if (who.role === 'dm') return s;
+  if (who.role === 'dm') {
+    const j = journalFor(s, who); // players' private notes stay theirs
+    return j === s.journal ? s : { ...s, journal: j };
+  }
   const sc = s.scenes[s.activeScene];
   const tokens = Object.fromEntries(Object.entries(sc?.tokens || {}).filter(([id]) => tokenVisible(s, id)));
   const visibleChars = new Set(Object.values(tokens).map(t => t.charId).filter(Boolean) as Id[]);
@@ -96,6 +100,7 @@ export function viewFor(s: GameState, who: Who): GameState {
     },
     notes: undefined,
     handouts: playerHandouts(s, who), // only the ones shown to this player
+    journal: journalFor(s, who), // no hidden quests/entries, DM notes or others' private notes
     requests: undefined, // DM -> AI requests
     shops: playerShops(s, who.id), // only open ones this player's PC may trade with
   };

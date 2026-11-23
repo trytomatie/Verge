@@ -25,6 +25,7 @@ import type { Brush } from '../map/api.ts';
 import { SoundPicker } from '../sfx.tsx';
 import { AudioSettings } from '../audio/ui.tsx';
 import { dmTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
+import { DmJournalButton } from '../journal/DmJournal.tsx';
 
 export type CardRef = { kind: 'token' | 'char' | 'npc' | 'scene' | 'queue'; id: Id } | { kind: 'log'; n: number };
 const keyOf = (c: CardRef) => `${c.kind}:${'id' in c ? c.id : c.n}`;
@@ -263,6 +264,7 @@ function TopBar({ state }: { state: GameState }) {
       <button className={`chip ${state.settings.prep ? 'on' : ''}`} aria-pressed={!!state.settings.prep} onClick={() => send({ type: 'settings', patch: { prep: !state.settings.prep } })} title={t('dm.prepTip')}>
         {state.settings.prep ? t('dm.prepOn') : t('dm.prep')}
       </button>
+      <DmJournalButton state={state} />
       <button className="chip" onClick={() => send({ type: 'undo' })} title={t('dm.undoTip')}>{t('dm.undo')}</button>
     </div>
   );

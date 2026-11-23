@@ -506,3 +506,73 @@ button.tmenu-row:hover, button.tmenu-row:focus-visible, button.tmenu-row:focus {
 .shopedit { gap: 4px; padding: 4px 0 8px 8px; border-left: 1px solid var(--gold-dim); }
 @media (prefers-reduced-motion: reduce) { .doll .islot.fit { animation: none; } }
 /* ---- end shops ---- */
+
+/* ---- journal (client/src/journal): the player's Journal window, the DM's Journal panel, the "Journal updated" toast ---- */
+.journalbtn { position: absolute; top: 8px; right: 84px; z-index: 6; }
+.jr-dmbtn { white-space: nowrap; }
+.journalbtn.unread { color: var(--gold); animation: goldpulse 1.6s ease-in-out infinite; }
+.journalbtn.unread::after { content: ''; position: absolute; top: -3px; right: -3px; width: 6px; height: 6px; background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+.jr-back { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(6, 5, 9, .7); }
+.jr { width: min(980px, calc(100vw - 24px)); height: min(720px, calc(100vh - 24px)); gap: 6px; animation: ce-in .16s ease-out; }
+.jr-head .jr-book { --p: 3px; }
+.jr-head { gap: 10px; border-bottom: var(--s) solid rgba(155, 122, 60, .5); padding: 2px 2px 4px; }
+.jr-title { font-size: 20px; letter-spacing: 1px; }
+.jr-tabs { gap: 2px; flex-wrap: wrap; }
+.jr-badge { margin-left: 4px; padding: 0 5px; font-weight: normal; font-size: 13px; color: #1a0f08; background: var(--gold); box-shadow: 0 0 5px rgba(242, 192, 88, .7); }
+.jr-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.jr-split { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 12px; }
+.jr-list { min-height: 0; gap: 4px; padding-right: 6px; border-right: var(--s) solid rgba(155, 122, 60, .35); }
+.jr-group { font-size: 13px; color: var(--gold-dim); text-transform: uppercase; letter-spacing: 2px; margin-top: 4px; }
+.jr-item { display: flex; flex-direction: column; align-items: flex-start; gap: 0; width: 100%; padding: 4px 6px; background: none; border: 0; color: var(--ink); text-align: left; cursor: pointer; font-size: 16px; }
+.jr-item:hover, .jr-item.on { background: rgba(242, 192, 88, .12); color: #fff; }
+.jr-item.completed { color: var(--ink-dim); }
+.jr-item.failed { color: #b07a72; text-decoration: line-through; }
+.jr-small { font-size: 13px; }
+.jr-hidden { font-size: 12px; color: #c9a0ff; text-transform: uppercase; letter-spacing: 1px; }
+.jr-page { min-height: 0; gap: 8px; padding: 2px 8px 8px 2px; }
+.jr-qtitle { font-size: 22px; }
+.jr-stamp { margin-left: auto; padding: 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 2px; box-shadow: inset 0 0 0 var(--s) currentColor; color: var(--gold); }
+.jr-stamp.completed { color: var(--ok); transform: rotate(-4deg); }
+.jr-stamp.failed { color: var(--enemy); transform: rotate(3deg); }
+.jr-text { margin: 0; white-space: pre-line; line-height: 1.4; }
+.jr-obj { display: flex; align-items: flex-start; gap: 8px; padding: 2px 0; background: none; border: 0; color: var(--ink); text-align: left; font-size: 16px; }
+button.jr-obj { cursor: pointer; }
+button.jr-obj:hover { color: #fff; }
+.jr-obj.done > span:last-child { color: var(--ink-dim); text-decoration: line-through; }
+.jr-obj.failed > span:last-child { color: #b07a72; text-decoration: line-through; }
+.jr-box { flex: none; width: 16px; height: 16px; margin-top: 2px; display: grid; place-items: center; font-size: 12px; line-height: 1; background: #15111b; box-shadow: inset 0 0 0 calc(2 * var(--s)) var(--gold-dim); color: var(--ok); }
+.jr-box.done { box-shadow: inset 0 0 0 calc(2 * var(--s)) var(--ok); filter: drop-shadow(0 0 3px rgba(79, 191, 58, .6)); }
+.jr-box.failed { color: var(--enemy); box-shadow: inset 0 0 0 calc(2 * var(--s)) var(--enemy); }
+.jr-reward { color: var(--gold); }
+.jr-update { padding-left: 8px; box-shadow: inset calc(2 * var(--s)) 0 0 var(--gold-dim); }
+.jr-cards { flex: 1 1 auto; min-height: 0; gap: 8px; padding-right: 4px; }
+.jr-entry.hidden { opacity: .6; }
+.jr-cards > .btn { align-self: flex-start; padding: 0 12px; }
+.jr-suggest { flex-direction: row; align-items: center; gap: 8px; box-shadow: 0 0 8px rgba(242, 192, 88, .35); }
+.jr-area { min-height: 160px; resize: none; }
+.jr-edit { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-content: start; padding-right: 4px; }
+.jr-preview { padding-left: 10px; border-left: var(--s) solid rgba(155, 122, 60, .35); }
+
+/* a pixel book (box-shadow pixels, 12 x 9; --p = pixel size) */
+.jr-book { --p: 2px; display: inline-block; flex: none; width: calc(12 * var(--p)); height: calc(9 * var(--p)); position: relative; }
+.jr-book::before { content: ''; position: absolute; left: 0; top: 0; width: var(--p); height: var(--p); box-shadow: calc(2 * var(--p)) calc(0 * var(--p)) 0 #1a0f08, calc(3 * var(--p)) calc(0 * var(--p)) 0 #1a0f08, calc(4 * var(--p)) calc(0 * var(--p)) 0 #1a0f08, calc(5 * var(--p)) calc(0 * var(--p)) 0 #1a0f08, calc(6 * var(--p)) calc(0 * var(--p)) 0 #1a0f08, calc(7 * var(--p)) calc(0 * var(--p)) 0 #1a0f08, calc(8 * var(--p)) calc(0 * var(--p)) 0 #1a0f08, calc(9 * var(--p)) calc(0 * var(--p)) 0 #1a0f08, calc(10 * var(--p)) calc(0 * var(--p)) 0 #1a0f08, calc(1 * var(--p)) calc(1 * var(--p)) 0 #1a0f08, calc(2 * var(--p)) calc(1 * var(--p)) 0 #8a4f24, calc(3 * var(--p)) calc(1 * var(--p)) 0 #8a4f24, calc(4 * var(--p)) calc(1 * var(--p)) 0 #8a4f24, calc(5 * var(--p)) calc(1 * var(--p)) 0 #8a4f24, calc(6 * var(--p)) calc(1 * var(--p)) 0 #8a4f24, calc(7 * var(--p)) calc(1 * var(--p)) 0 #8a4f24, calc(8 * var(--p)) calc(1 * var(--p)) 0 #8a4f24, calc(9 * var(--p)) calc(1 * var(--p)) 0 #8a4f24, calc(10 * var(--p)) calc(1 * var(--p)) 0 #f2c058, calc(11 * var(--p)) calc(1 * var(--p)) 0 #1a0f08, calc(1 * var(--p)) calc(2 * var(--p)) 0 #1a0f08, calc(2 * var(--p)) calc(2 * var(--p)) 0 #8a4f24, calc(3 * var(--p)) calc(2 * var(--p)) 0 #f2c058, calc(4 * var(--p)) calc(2 * var(--p)) 0 #f2c058, calc(5 * var(--p)) calc(2 * var(--p)) 0 #f2c058, calc(6 * var(--p)) calc(2 * var(--p)) 0 #f2c058, calc(7 * var(--p)) calc(2 * var(--p)) 0 #f2c058, calc(8 * var(--p)) calc(2 * var(--p)) 0 #f2c058, calc(9 * var(--p)) calc(2 * var(--p)) 0 #8a4f24, calc(10 * var(--p)) calc(2 * var(--p)) 0 #f2c058, calc(11 * var(--p)) calc(2 * var(--p)) 0 #1a0f08, calc(1 * var(--p)) calc(3 * var(--p)) 0 #1a0f08, calc(2 * var(--p)) calc(3 * var(--p)) 0 #8a4f24, calc(3 * var(--p)) calc(3 * var(--p)) 0 #f2c058, calc(4 * var(--p)) calc(3 * var(--p)) 0 #8a4f24, calc(5 * var(--p)) calc(3 * var(--p)) 0 #8a4f24, calc(6 * var(--p)) calc(3 * var(--p)) 0 #8a4f24, calc(7 * var(--p)) calc(3 * var(--p)) 0 #8a4f24, calc(8 * var(--p)) calc(3 * var(--p)) 0 #f2c058, calc(9 * var(--p)) calc(3 * var(--p)) 0 #8a4f24, calc(10 * var(--p)) calc(3 * var(--p)) 0 #f2c058, calc(11 * var(--p)) calc(3 * var(--p)) 0 #1a0f08, calc(1 * var(--p)) calc(4 * var(--p)) 0 #1a0f08, calc(2 * var(--p)) calc(4 * var(--p)) 0 #8a4f24, calc(3 * var(--p)) calc(4 * var(--p)) 0 #f2c058, calc(4 * var(--p)) calc(4 * var(--p)) 0 #f2c058, calc(5 * var(--p)) calc(4 * var(--p)) 0 #f2c058, calc(6 * var(--p)) calc(4 * var(--p)) 0 #f2c058, calc(7 * var(--p)) calc(4 * var(--p)) 0 #f2c058, calc(8 * var(--p)) calc(4 * var(--p)) 0 #f2c058, calc(9 * var(--p)) calc(4 * var(--p)) 0 #8a4f24, calc(10 * var(--p)) calc(4 * var(--p)) 0 #f2c058, calc(11 * var(--p)) calc(4 * var(--p)) 0 #1a0f08, calc(1 * var(--p)) calc(5 * var(--p)) 0 #1a0f08, calc(2 * var(--p)) calc(5 * var(--p)) 0 #8a4f24, calc(3 * var(--p)) calc(5 * var(--p)) 0 #8a4f24, calc(4 * var(--p)) calc(5 * var(--p)) 0 #8a4f24, calc(5 * var(--p)) calc(5 * var(--p)) 0 #8a4f24, calc(6 * var(--p)) calc(5 * var(--p)) 0 #8a4f24, calc(7 * var(--p)) calc(5 * var(--p)) 0 #8a4f24, calc(8 * var(--p)) calc(5 * var(--p)) 0 #8a4f24, calc(9 * var(--p)) calc(5 * var(--p)) 0 #8a4f24, calc(10 * var(--p)) calc(5 * var(--p)) 0 #f2c058, calc(11 * var(--p)) calc(5 * var(--p)) 0 #1a0f08, calc(1 * var(--p)) calc(6 * var(--p)) 0 #1a0f08, calc(2 * var(--p)) calc(6 * var(--p)) 0 #8a4f24, calc(3 * var(--p)) calc(6 * var(--p)) 0 #8a4f24, calc(4 * var(--p)) calc(6 * var(--p)) 0 #8a4f24, calc(5 * var(--p)) calc(6 * var(--p)) 0 #8a4f24, calc(6 * var(--p)) calc(6 * var(--p)) 0 #8a4f24, calc(7 * var(--p)) calc(6 * var(--p)) 0 #8a4f24, calc(8 * var(--p)) calc(6 * var(--p)) 0 #8a4f24, calc(9 * var(--p)) calc(6 * var(--p)) 0 #8a4f24, calc(10 * var(--p)) calc(6 * var(--p)) 0 #f2c058, calc(11 * var(--p)) calc(6 * var(--p)) 0 #1a0f08, calc(1 * var(--p)) calc(7 * var(--p)) 0 #1a0f08, calc(2 * var(--p)) calc(7 * var(--p)) 0 #efe6d2, calc(3 * var(--p)) calc(7 * var(--p)) 0 #efe6d2, calc(4 * var(--p)) calc(7 * var(--p)) 0 #efe6d2, calc(5 * var(--p)) calc(7 * var(--p)) 0 #efe6d2, calc(6 * var(--p)) calc(7 * var(--p)) 0 #efe6d2, calc(7 * var(--p)) calc(7 * var(--p)) 0 #efe6d2, calc(8 * var(--p)) calc(7 * var(--p)) 0 #efe6d2, calc(9 * var(--p)) calc(7 * var(--p)) 0 #efe6d2, calc(10 * var(--p)) calc(7 * var(--p)) 0 #efe6d2, calc(11 * var(--p)) calc(7 * var(--p)) 0 #1a0f08, calc(2 * var(--p)) calc(8 * var(--p)) 0 #1a0f08, calc(3 * var(--p)) calc(8 * var(--p)) 0 #1a0f08, calc(4 * var(--p)) calc(8 * var(--p)) 0 #1a0f08, calc(5 * var(--p)) calc(8 * var(--p)) 0 #1a0f08, calc(6 * var(--p)) calc(8 * var(--p)) 0 #1a0f08, calc(7 * var(--p)) calc(8 * var(--p)) 0 #1a0f08, calc(8 * var(--p)) calc(8 * var(--p)) 0 #1a0f08, calc(9 * var(--p)) calc(8 * var(--p)) 0 #1a0f08, calc(10 * var(--p)) calc(8 * var(--p)) 0 #1a0f08; }
+.jr-book.big { --p: 4px; animation: jr-bob 1.2s steps(2) infinite; }
+@keyframes jr-bob { 50% { transform: translateY(-2px); } }
+
+/* "Journal updated": drops in under the top, the book bobs, gold pixel sparks fly out */
+.jr-toast { position: fixed; left: 50%; top: 64px; z-index: 55; display: flex; align-items: center; gap: 14px; padding: 6px 16px; min-width: 260px; max-width: min(520px, 90vw); overflow: hidden;
+  animation: jr-in .4s cubic-bezier(.2, 1.6, .45, 1) both, toast-out .4s ease-in 3.8s forwards; transform: translateX(-50%); pointer-events: none; }
+.jr-toast .ttl { font-size: 18px; letter-spacing: 1px; }
+.jr-toast-title { color: #fff3d0; }
+.jr-toast::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(255, 228, 150, .45) 50%, transparent 65%); transform: translateX(-120%); animation: toast-glint .8s .3s ease-out both; }
+@keyframes jr-in { from { opacity: 0; transform: translate(-50%, -24px) scale(.8); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+.jr-spark { position: absolute; left: 30px; top: 50%; width: 4px; height: 4px; background: var(--gold); box-shadow: 0 0 4px var(--gold); opacity: 0; animation: jr-spark .9s steps(6) both; }
+.jr-spark.s0 { --dx: -26px; --dy: -22px; animation-delay: .25s; }
+.jr-spark.s1 { --dx: 6px; --dy: -30px; animation-delay: .3s; }
+.jr-spark.s2 { --dx: 30px; --dy: -18px; animation-delay: .35s; background: #fff3d0; }
+.jr-spark.s3 { --dx: -30px; --dy: 16px; animation-delay: .4s; }
+.jr-spark.s4 { --dx: 24px; --dy: 22px; animation-delay: .45s; background: #fff3d0; }
+.jr-spark.s5 { --dx: -4px; --dy: 30px; animation-delay: .5s; }
+@keyframes jr-spark { 0% { opacity: 1; transform: translate(0, 0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+@media (prefers-reduced-motion: reduce) { .jr-toast, .jr-toast::after, .jr-spark, .jr-book.big, .journalbtn.unread { animation: none; } .jr-spark { display: none; } }
+/* ---- end journal ---- */

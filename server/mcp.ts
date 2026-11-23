@@ -21,6 +21,7 @@ import type { Table } from './table.ts';
 import { libraryTools } from './library-mcp.ts';
 import { shopTools } from './shop-mcp.ts';
 import { handoutTools } from './handouts-mcp.ts';
+import { journalTools, questLines } from './journal-mcp.ts';
 import { lobbyTools, type CampaignApi } from './lobby-mcp.ts';
 
 const AI = { role: 'ai' } as const;
@@ -215,6 +216,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     const asks = (s.requests || []).filter(r => r.status === 'open');
     if (asks.length) L.push('DM requests (make each, then answer): ' + asks.map(r => `[${r.id}] make a ${r.kind}: ${cut(r.text, 300)} -> ${r.kind === 'creature' ? `create_npc request=${r.id}` : r.kind === 'scene' ? `create_scene request=${r.id} (make the map picture yourself)` : r.kind === 'recap' ? `read_log, then journal_entry kind=recap request=${r.id}` : `ai_request_done request=${r.id}`}`).join(' | '));
     if (s.talk) L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open`);
+    L.push(...questLines(s));
     if (s.notes) L.push(`DM notes: ${cut(s.notes, 600)}`);
     const recent = s.log.slice(-8);
     if (recent.length) L.push('Recent log:', ...recent.map(e => '  ' + fmtLog(e)));
@@ -279,6 +281,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns }: { table: Ta
     ...libraryTools({ run, st }), // create_npc, ai_request_done
     ...shopTools({ run, st, findChar, pick }), // shop, list_shops, list_items, give_item, give_gold, loot_pile, equip
     ...handoutTools({ run, st, storeMap }), // handout
+    ...journalTools({ run, st, pick }), // add_quest, update_quest, complete_objective, journal_entry, read_log
     ...lobbyTools({ run, st, campaigns }), // approve_player, deny_player, list/switch/create_campaign
     {
       name: 'look_at_table',

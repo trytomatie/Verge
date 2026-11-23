@@ -8,6 +8,7 @@ import { rulesHandlers } from './rules/index.ts';
 import { sceneHandlers } from './scenes.ts';
 import { drawingHandlers } from './drawings.ts';
 import { handoutHandlers } from './handouts.ts';
+import { journalHandlers, metNpc } from './journal.ts';
 import { libraryHandlers } from './library.ts';
 import { shopHandlers } from './shop.ts';
 import { audioHandlers } from './audio.ts';
@@ -141,6 +142,7 @@ const core: Record<string, Handler> = {
     if (a.to && tokenOf(s, a.to)) who = `${who} → ${nameOf(s, a.to)}`;
     ctx.emit({ type: 'say', token, who, text, ms: sayMs(text) });
     ctx.log('say', text, { who });
+    metNpc(ctx, token); // a library NPC's first words: suggested for the journal's People
   },
 
   narrate(ctx, a: { text: string; banner?: boolean }) {
@@ -392,7 +394,7 @@ export interface TableOpts {
 export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
-  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...libraryHandlers, ...shopHandlers, ...lobbyHandlers, ...lobbyHandlers, ...audioHandlers, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...journalHandlers, ...libraryHandlers, ...shopHandlers, ...lobbyHandlers, ...lobbyHandlers, ...audioHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
     return {

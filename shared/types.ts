@@ -194,6 +194,48 @@ export interface Handout {
   t: number;
 }
 
+/** The journal (server/journal.ts): quests, party notes, people & places, session recaps. view.ts filters it. */
+export interface Quest {
+  id: Id;
+  title: string;
+  giver?: string; // the NPC who gave it (a name)
+  text?: string; // description
+  status: 'active' | 'completed' | 'failed';
+  objectives: { id: Id; text: string; state: 'open' | 'done' | 'failed' }[];
+  rewards?: string;
+  hidden?: boolean; // players don't get it until revealed
+  dm?: string; // DM-only notes (stripped for players)
+  updates: { t: number; text: string }[]; // appended over time, newest last
+  t: number;
+  changed: number; // ms of the last change players should hear about ("Journal updated")
+}
+export interface PartyNote {
+  id: Id;
+  owner: Id; // player id
+  title: string;
+  text: string;
+  shared?: boolean; // the party (and the DM) sees it; else only its owner
+  t: number;
+}
+export interface JournalEntry {
+  id: Id;
+  kind: 'person' | 'place' | 'recap';
+  title: string;
+  text: string;
+  portrait?: string; // a person: the library NPC's portrait
+  libraryId?: Id;
+  hidden?: boolean; // players don't get it until revealed
+  upTo?: number; // a recap: the last log entry (logN) it covers
+  t: number;
+}
+export interface Journal {
+  quests: Quest[];
+  notes: PartyNote[];
+  entries: JournalEntry[];
+  suggest?: { libraryId: Id; name: string }[]; // library NPCs who talked to the party, not yet in People (DM-only)
+  met?: Id[]; // library ids already suggested once (DM-only)
+}
+
 export interface Combatant {
   tokenId: Id;
   init: number;
@@ -306,6 +348,7 @@ export interface GameState {
   notes?: string; // campaign notes, DM-only
   requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
   handouts?: Handout[]; // players get the ones shown to them (view.ts)
+  journal?: Journal; // quests, party notes, people & places, recaps (server/journal.ts; filtered in view.ts)
   audio?: AudioState; // the music and ambience every client plays (server/audio.ts)
   logN: number;
 }

@@ -80,6 +80,9 @@ Open the link, type your name and the table password, pick your character. If th
   sound, Test). **Menu:** your own Music / Ambience / Voices volumes and mutes, narrator voice on or off.
 - **Handouts:** a letter, a note or a picture the DM shows you pops up (pictures zoom with the wheel or
   +/-; Esc closes); **Menu > Handouts** opens them again.
+- **Journal** (**J**, or the **Journal** button by the menu): tabs Quests (objectives, rewards, the quest's
+  story), Notes (your own, **Private** or **Shared with the party**; the DM reads shared ones), People,
+  Places and Recap (session summaries). A new or updated quest pops a "Journal updated" banner.
 - **Emote** (under Draw, or **E**; also on your own token's right-click menu): a wheel of 12 (wave, cheer,
   laugh, bow, shrug, angry, cry, think, heart, sleep, point, dance). Your sprite plays it where it has the
   animation, else a pixel icon bobs over your head, with a little jingle in your voice.
@@ -153,6 +156,11 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Handouts** (the **Handouts** tab): a title, a text (letter, note, wanted poster) and/or an uploaded
   picture; **Keep for later** or **Show everyone**, or tick players and **Show to** them. Showing again pops
   it up again; **Remove** takes it away. The AI uses `handout`.
+- **Journal** (top bar): quests (new ones start hidden; **Reveal** shows them, objectives tick on click,
+  "Add to the quest's story" appends an update, DM notes stay yours), the notes players shared, People and
+  Places (when a library NPC speaks to the party for the first time, People offers **Add**), Recap: **End
+  session** asks the AI for a recap of the log (or write one yourself). The AI uses `add_quest`,
+  `update_quest`, `complete_objective`, `journal_entry`, `read_log`.
 - **Trade** tab: **New shop** from a starting stock (general store, blacksmith, alchemist), then edit name,
   keeper, prices x, buys at %, the stock (item, quantity or empty = endless, price or empty = book price)
   and who it's open to (no PC picked = everyone); **Open it** / **Open** (click to close). **Loot:** pick a

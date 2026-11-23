@@ -12,6 +12,7 @@ import { AudioSettings, EmoteWheel } from '../audio/ui.tsx';
 import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { playerTokenItems, TokenMenu, type MenuAt } from '../tokenmenu.tsx';
+import { PlayerJournal } from '../journal/Journal.tsx';
 import { DrawPalette } from '../draw/DrawPalette.tsx';
 import { useDrawTool } from '../draw/tool.ts';
 import { HandoutList, HandoutWindow, useHandoutPopup } from '../handouts/Handouts.tsx';
@@ -107,6 +108,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
           <Inventory state={state} c={mine} doll />
         </div>
       )}
+      <PlayerJournal state={state} me={me} />
       <button className="btn optbtn" onClick={() => setOptsOpen(o => !o)} title={t('pl.optionsTip')} aria-expanded={optsOpen}>{t('pl.menu')}</button>
       <button className="btn dicebtn" onClick={() => (setDiceOpen(o => !o), closeDraw())} title={t('pl.diceTip')} aria-expanded={diceOpen}>{t('pl.dice')}</button>
       <button className="btn drawbtn" onClick={() => (drawOpen ? closeDraw() : (setDrawOpen(true), setDiceOpen(false), ds.setTool(ds.tool || 'pen')))} title={t('draw.btnTip')} aria-expanded={drawOpen}>{t('draw.btn')}</button>

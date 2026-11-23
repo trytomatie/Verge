@@ -5,10 +5,12 @@ import { skillKey, skillLabel } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { controls, isDmSide, newId, refuse, sayMs, tokenOf, tokenOfChar, type Ctx, type Handler } from '../table.ts';
 import { bodies, checkRoll, gap, name, skillMsg } from './core.ts';
+import { metNpc } from '../journal.ts';
 
 function say(ctx: Ctx, who: string, text: string, token?: Id) {
   ctx.emit({ type: 'say', token, who, text, ms: sayMs(text) });
   ctx.log('say', text, { who });
+  metNpc(ctx, token);
 }
 
 export const talkHandlers: Record<string, Handler> = {

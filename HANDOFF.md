@@ -144,6 +144,14 @@ other PCs and runs the table).
   Show/Remove; pictures uploaded through `/api/maps`, `/c/...` only), players get those shown to them without
   `to`; MCP `handout` (`server/handouts-mcp.ts`); UI `client/src/handouts/Handouts.tsx` (popup = newest shown
   since localStorage `verge.handoutsSeen`).
+- **Journal** (`server/journal.ts`, `server/journal-mcp.ts`, `client/src/journal/`): `GameState.journal`
+  {quests, notes, entries, suggest, met}. Actions questAdd/questUpdate/questObjective/questReveal/questRemove
+  (DM side; `Quest.changed` bumps on what players notice and drives the client's "Journal updated" toast),
+  noteAdd/noteUpdate (players, own notes only), journalEntry (person/place/recap; a person from a libraryId;
+  `request` answers an aiRequest kind 'recap'; recaps store `upTo` = logN), journalDismiss. `metNpc` (from
+  say and talk) suggests a library NPC for People once. `journalFor` filters: players lose hidden
+  quests/entries, `Quest.dm`, suggestions and others' private notes; the DM loses private notes too.
+  MCP add_quest, update_quest, complete_objective, journal_entry, read_log; look_at_table lists active quests.
 - **Audio and emotes** (`shared/audio.ts`, `server/audio.ts`, `client/src/audio/`): actions `emote {token,
   emote}` (players: own token; 1.5 s per token; event filtered by `eventFor`), `music {src|stop, volume, loop}`,
   `ambience {src, on, volume | stop}` (max 4) -> `state.audio`, `setVoice {char, voice|null}` (DM any, player own
