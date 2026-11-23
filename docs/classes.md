@@ -174,6 +174,23 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 - Trickery: [tested] Blessing of the Trickster, [tested] Invoke Duplicity (marker token, move as a bonus action;
   no concentration link, spells not cast from it)
 - War: [tested] War Priest (after a weapon attack), [tested] Guided Strike (primed: +10 to the next attack this turn)
+- Levels 4-12 (`tests/classes/cleric-12.test.ts`, incl. 1 -> 12 level-ups per domain): [tested] Destroy Undead (failed
+  Turn Undead save + stat block CR <= 1/2 / 1 / 2 destroys; no CR known: only turned) - [tested] Divine Intervention
+  (d100 <= level, `item` = the plea, the DM decides the miracle; the 7 days after a success aren't tracked) -
+  [tested] domain spells 5/7/9 (4th/5th level keys show once shared/spells has them) - slots to 6th, 2 Channel
+  Divinity uses at 6. Divine Strike (8, per domain id `divine-strike-<domain>`, once a turn): [tested] Life radiant,
+  Trickery poison, Tempest thunder as their own damage roll (`attacked`; lost when the hit waits for a Shield answer),
+  War in the weapon's type, Nature cold / fire / lightning, whichever the target resists least.
+  Knowledge: [tested] Read Thoughts (WIS save, condition `read-thoughts` 1 min; the DM supplies the thoughts),
+  [tested] Read Thoughts: Suggestion (ends it; charmed without a save until hurt or a long rest; the DM plays it),
+  [tested] Potent Spellcasting (`casting` hook: WIS onto cleric cantrip dice, Toll the Dead's wounded dice too).
+  Life: [tested] Blessed Healer (`casting` remembers whether someone else is healed, `cast` heals 2 + slot).
+  Light: [tested] Improved Flare (an ally attacked by a foe within 30 ft of you; by itself like Warding Flare, no sight check).
+  Nature: [tested] Dampen Elements (by itself, with the reaction, not on a type already resisted).
+  Tempest: [tested] Thunderbolt Strike (10 ft push after lightning from a spell, Wrath of the Storm or a strike; not with DM calcs).
+  Trickery: [tested] Cloak of Shadows (id `cloak-of-shadows-trickery`; invisible to the end of the next turn, an attack
+  or a spell). War: [tested] War God's Blessing (players ready it from the bar, a free toggle; NPC / AI clerics use it
+  by themselves; +10 when an ally's attack within 30 ft misses by 10 or less: reaction + Channel Divinity)
 
 ### Druid
 - [tested] Druidic (narrated) - [tested] prepared spells, rituals - [tested] Wild Shape (`BEASTS`, 13 SRD forms; CR / swim / fly

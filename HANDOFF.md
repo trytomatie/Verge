@@ -50,6 +50,8 @@ other PCs and runs the table).
   Druid is done to level 12 (Moon CR 2-4 beasts and Elemental Wild Shape, Land circle spells to 9, Land's
   Stride, Nature's Ward); Primal Strike is text only (no magical-attack flag in the engine yet).
   Sorcerer is done to level 12 (third Metamagic pick `metamagic-10`, Elemental Affinity, Bend Luck).
+  Cleric is done to level 12 (Destroy Undead, Divine Strike in its own type, Potent Spellcasting, every domain's
+  6th-level feature, domain spells to 9); Divine Intervention rolls, the DM grants the miracle.
 - **Character creation and level-up** (`shared/create.ts` rules + checks shared by client and server;
   `server/rules/create.ts` actions `rollAbilities`, `createCharacter {input, override?}`, `grantLevel {char, n?}`,
   `levelUp {char, input, override?}`; screens `client/src/create/`; tooltips for every pick in `create/tips.tsx` on the shared `client/src/pixeltip.tsx` (`PixelTip`/`TipBox`/`usePixelTip`: the bar's `.tip` look, portal into body, kept on screen, `on(render, past)` keeps it clear of an element: the race/class/background lists' tips go past `.cc-detail` over the live sheet; also used by `ItemTip`); data `shared/races.ts`, `shared/backgrounds.ts`,
