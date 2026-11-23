@@ -1457,6 +1457,54 @@
    "w": 37,
    "h": 40
   },
+  "icon_item_cloak": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_gloves": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_boots": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_amulet": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_ring": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_feat_actor": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_alert": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_feat_athlete": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_charger": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_feat_crossbow_expert": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_feat_defensive_duelist": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_feat_dual_wielder": {
+   "w": 37,
+   "h": 40
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
