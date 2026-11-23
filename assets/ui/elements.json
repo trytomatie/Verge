@@ -1409,6 +1409,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_misty_visions": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_item_ink_quill": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_item_shovel": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_coin_pouch": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_mana_potion": {
+   "w": 32,
+   "h": 40
+  },
+  "icon_item_clothes": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_healers_kit": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_poison_vial": {
+   "w": 30,
+   "h": 40
+  },
+  "icon_item_map": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_item_lute": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_bolts": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_item_helmet": {
+   "w": 37,
+   "h": 40
+  },
   "icon_stat_hp": {
    "w": 29,
    "h": 28
