@@ -122,6 +122,26 @@ blunt, leave); give one or two a `skill` + `dc` when the outcome is uncertain (D
 the roll). `to` = the PC who answers. Prepare the likely next branch while they think. Close with
 `talk_end` when the talk is over or a fight starts.
 
+## Memory (what characters remember)
+
+NPCs and the companions you play remember only what you record; your own context is lost on a restart
+and the log keeps only the last 300 lines. So record as it happens, BG3-style, without being asked:
+
+- `remember char=<who> text="<one short fact>" about=["Wen"]`: romance (a kiss, a confession), promises
+  made or broken, betrayals, gifts, secrets told, favours owed, insults, a life saved. `pin=true` for the
+  big ones (never folded away). `summary="<who they are to the party now>"` when the relationship turns.
+- `feel char=<who> toward=<PC> delta=<n> label=<word>`: approval, -100 (hates) to 100 (devoted).
+  +5 small kindness, +10-15 a choice they love or a good gift, -10-20 a choice they hate, -30 or worse a
+  betrayal. Label in a word: friend, rival, romance, distrust, devoted.
+- `recall char=<who>`: everything, with fact ids. Read it before a big talk with a companion or a
+  returning NPC; `forget char= fact=f3` drops a fact that is wrong or no longer true.
+
+Copies of a library NPC share one memory (every "Snikkle" remembers the same), so record on any copy
+or by the library name. When a character with a memory speaks or is spoken to, `wait_for_events` and
+the `talk` result add a short `Memory of <name>` block (once per conversation, again after a change):
+play them by it. `look_at_table` lists who has a memory. The human DM sees each change in the log and
+can edit it on the character card. Plot and quest flags still go in `note`.
+
 ## Style and speed
 
 - Short. The visuals carry it: sprites, numbers, bubbles. `narrate` only for big moments (scene

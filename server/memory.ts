@@ -1,0 +1,319 @@
+// What characters remember (DM-only): dated facts, feelings toward other characters (BG3-style approval)
+// and a short summary, so NPCs and AI-played companions remember a romance, a promise or a betrayal after a
+// restart or a compaction of the AI's context.
+//
+// Where it lives: GameState.memory, keyed by memKey. Every copy of a library NPC shares its template's
+// memory ("lib:<libraryId>"), so Snikkle remembers across scenes and copies (and a template without a copy
+// on the map can still remember); PCs and NPCs made without a template have their own (their character id).
+// shortcut: copies of a generic monster template ("Kobold") share one memory too; give such a creature its
+// own template when it should remember alone.
+//
+// DM-only: viewFor drops GameState.memory for players. Refusals stay English (DM-only, see HANDOFF Languages).
+// The AI's changes add a secret log line ("Memory: Snikkle remembers ...") so the human DM sees them.
+import type { Character, GameState, Id, Memory, MemoryFact } from '../shared/types.ts';
+import { msg } from '../shared/i18n/index.ts';
+import { memKey } from '../shared/memory.ts';
+import type { HubEvent } from './events.ts';
+import type { GameEvent } from '../shared/protocol.ts';
+import { isDmSide, type Ctx, type Handler } from './table.ts';
+
+export const MAX_FACTS = 40; // more and the oldest unpinned ones fold into `earlier`
+export const MAX_PINS = 20;
+export const FACT_MAX = 300; // characters per fact
+export const SUMMARY_MAX = 600;
+export const EARLIER_MAX = 800;
+export const LABEL_MAX = 40;
+
+/** The newest part of a long text: '...' + its last n characters, starting at a line break when one is
+ *  near (DM notes grow at the end, so the end is what matters). */
+export function tail(s: string, n: number): string {
+  if (s.length <= n) return s;
+  let x = s.slice(-(n - 3));
+  const nl = x.indexOf('\n');
+  if (nl >= 0 && nl < x.length / 2) x = x.slice(nl + 1);
+  return '...' + x;
+}
+
+export { memKey }; // whose memory a character uses: its library template's, else its own
+
+/** The memory key and name for a character id, a library template id or a key ("lib:<id>"). */
+export function memTarget(s: GameState, id: unknown): { key: string; name: string } | undefined {
+  const q = String(id ?? '');
+  if (!q) return undefined;
+  const c = s.characters[q];
+  if (c) return { key: memKey(c), name: s.memory?.[memKey(c)]?.name || (c.libraryId && s.library[c.libraryId]?.sheet.name) || c.sheet.name };
+  const libId = q.startsWith('lib:') ? q.slice(4) : q;
+  const lib = s.library[libId];
+  if (lib) return { key: `lib:${libId}`, name: lib.sheet.name };
+  if (s.memory?.[q]) return { key: q, name: s.memory[q].name }; // a memory whose character is gone
+  return undefined;
+}
+
+/** A character's memory, if it has any. */
+export const memoryOf = (s: GameState, c: Character): Memory | undefined => s.memory?.[memKey(c)];
+
+/** Does this memory hold anything? */
+export const hasMemory = (m: Memory | undefined): m is Memory => !!m && (m.facts.length > 0 || Object.keys(m.feelings).length > 0 || !!m.summary || !!m.earlier);
+
+function ensure(s: GameState, key: string, name: string): Memory {
+  const all = (s.memory ??= {});
+  return (all[key] ??= { name, facts: [], feelings: {}, n: 0, changed: 0 });
+}
+
+/** Too many facts: the oldest unpinned ones fold into `earlier` (one running line, its newest part kept). */
+export function fold(m: Memory) {
+  while (m.facts.length > MAX_FACTS) {
+    const i = m.facts.findIndex(f => !f.pin);
+    if (i < 0) break;
+    const [f] = m.facts.splice(i, 1);
+    m.earlier = tail([m.earlier, f.text].filter(Boolean).join('; '), EARLIER_MAX);
+  }
+}
+
+const clean = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const clamp = (n: number) => Math.max(-100, Math.min(100, Math.round(n)));
+
+function aboutIds(s: GameState, about: unknown): Id[] | string {
+  if (about === undefined || about === null) return [];
+  const list = Array.isArray(about) ? about : [about];
+  const out: Id[] = [];
+  for (const id of list.map(String)) {
+    if (!s.characters[id]) return `No character ${id}`;
+    if (!out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+function findFact(m: Memory | undefined, fact: unknown): MemoryFact | undefined {
+  return m?.facts.find(f => f.id === String(fact ?? ''));
+}
+
+/** The secret log line the human DM sees for the AI's changes (none for the DM's own edits). */
+function tell(ctx: Ctx, key: string, params: Record<string, string | number>) {
+  if (ctx.actor.role === 'ai') ctx.log('sys', msg(key, params), { secret: true });
+}
+
+const gate = (ctx: Ctx) => (isDmSide(ctx.actor) ? null : 'Only the DM edits what characters remember');
+
+export const memoryHandlers: Record<string, Handler> = {
+  /** Adds a fact (and/or sets the summary). char = character id, library id or memory key. */
+  memoryRemember(ctx, a: { char: Id; text?: string; about?: Id[]; pin?: boolean; summary?: string }) {
+    const no = gate(ctx);
+    if (no) return no;
+    const s = ctx.state, tg = memTarget(s, a.char);
+    if (!tg) return 'No such character';
+    const text = clean(a.text, FACT_MAX);
+    if (!text && a.summary === undefined) return 'Say what they remember';
+    const about = aboutIds(s, a.about);
+    if (typeof about === 'string') return about;
+    const m = ensure(s, tg.key, tg.name);
+    if (a.summary !== undefined) m.summary = clean(a.summary, SUMMARY_MAX) || undefined;
+    let fact: MemoryFact | undefined;
+    if (text) {
+      if (a.pin && m.facts.filter(f => f.pin).length >= MAX_PINS) return `${tg.name} has ${MAX_PINS} pinned facts already; unpin one first`;
+      fact = { id: `f${++m.n}`, t: Date.now(), text, ...(about.length ? { about } : {}), ...(a.pin ? { pin: true } : {}) };
+      m.facts.push(fact);
+      fold(m);
+      tell(ctx, 'log.memory', { name: tg.name, text });
+    }
+    m.changed++;
+    return { data: { key: tg.key, fact: fact?.id } };
+  },
+
+  /** Feelings toward another character: delta (added) or score (set), -100..100; label free text ('' clears
+   *  it); clear drops the feeling. */
+  memoryFeel(ctx, a: { char: Id; toward: Id; delta?: number; score?: number; label?: string; clear?: boolean }) {
+    const no = gate(ctx);
+    if (no) return no;
+    const s = ctx.state, tg = memTarget(s, a.char), other = s.characters[String(a.toward ?? '')];
+    if (!tg) return 'No such character';
+    if (!other) return 'No such character to feel about';
+    const m = ensure(s, tg.key, tg.name);
+    if (a.clear) {
+      delete m.feelings[other.id];
+      m.changed++;
+      return { data: { key: tg.key } };
+    }
+    const hasDelta = typeof a.delta === 'number' && Number.isFinite(a.delta), hasScore = typeof a.score === 'number' && Number.isFinite(a.score);
+    if (hasDelta && hasScore) return 'Give delta or score, not both';
+    if (!hasDelta && !hasScore && a.label === undefined) return 'Give a delta, a score or a label';
+    const old = m.feelings[other.id];
+    const before = old?.score ?? 0;
+    const score = clamp(hasScore ? Number(a.score) : before + (hasDelta ? Number(a.delta) : 0));
+    const label = a.label === undefined ? old?.label : clean(a.label, LABEL_MAX) || undefined;
+    m.feelings[other.id] = { score, ...(label ? { label } : {}) };
+    m.changed++;
+    const d = score - before;
+    if (d || label !== old?.label) tell(ctx, label ? 'log.memoryFeelL' : 'log.memoryFeel', { name: tg.name, who: other.sheet.name, score, delta: d >= 0 ? `+${d}` : String(d), ...(label ? { label } : {}) });
+    return { data: { key: tg.key, score, label } };
+  },
+
+  /** Drops a fact by id. */
+  memoryForget(ctx, a: { char: Id; fact: string }) {
+    const no = gate(ctx);
+    if (no) return no;
+    const s = ctx.state, tg = memTarget(s, a.char);
+    if (!tg) return 'No such character';
+    const m = s.memory?.[tg.key], f = findFact(m, a.fact);
+    if (!m || !f) return `${tg.name} has no fact ${a.fact}`;
+    m.facts = m.facts.filter(x => x !== f);
+    m.changed++;
+    return { data: { key: tg.key, fact: f.id } };
+  },
+
+  /** Edits a fact: text, pin, about. */
+  memoryEdit(ctx, a: { char: Id; fact: string; text?: string; pin?: boolean; about?: Id[] }) {
+    const no = gate(ctx);
+    if (no) return no;
+    const s = ctx.state, tg = memTarget(s, a.char);
+    if (!tg) return 'No such character';
+    const m = s.memory?.[tg.key], f = findFact(m, a.fact);
+    if (!m || !f) return `${tg.name} has no fact ${a.fact}`;
+    if (a.text !== undefined) {
+      const text = clean(a.text, FACT_MAX);
+      if (!text) return 'A fact needs words (forget it instead)';
+      f.text = text;
+    }
+    if (a.pin !== undefined) {
+      if (a.pin && !f.pin && m.facts.filter(x => x.pin).length >= MAX_PINS) return `${tg.name} has ${MAX_PINS} pinned facts already; unpin one first`;
+      if (a.pin) f.pin = true;
+      else delete f.pin;
+    }
+    if (a.about !== undefined) {
+      const about = aboutIds(s, a.about);
+      if (typeof about === 'string') return about;
+      if (about.length) f.about = about;
+      else delete f.about;
+    }
+    fold(m);
+    m.changed++;
+    return { data: { key: tg.key, fact: f.id } };
+  },
+
+  /** Sets (or with '' clears) the summary and/or the folded `earlier` line. */
+  memorySummary(ctx, a: { char: Id; summary?: string; earlier?: string }) {
+    const no = gate(ctx);
+    if (no) return no;
+    const s = ctx.state, tg = memTarget(s, a.char);
+    if (!tg) return 'No such character';
+    const m = ensure(s, tg.key, tg.name);
+    if (a.summary !== undefined) m.summary = clean(a.summary, SUMMARY_MAX) || undefined;
+    if (a.earlier !== undefined) m.earlier = clean(a.earlier, EARLIER_MAX) || undefined;
+    m.changed++;
+    return { data: { key: tg.key } };
+  },
+};
+
+/* ------------------------------------------------------------------ for the AI (mcp.ts) */
+
+const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 3) + '...' : s);
+const nameOfId = (s: GameState, id: Id) => s.characters[id]?.sheet.name || id;
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+/** The feelings as "Wen +60 romance, Zib -20". */
+export const feelingsLine = (s: GameState, m: Memory) =>
+  Object.entries(m.feelings)
+    .sort((a, b) => Math.abs(b[1].score) - Math.abs(a[1].score))
+    .map(([id, f]) => `${nameOfId(s, id)} ${signed(f.score)}${f.label ? ` ${f.label}` : ''}`)
+    .join(', ');
+
+/** A compact block for the AI's context (wait_for_events, talk): summary, feelings, pinned and newest facts. */
+export function memoryBlock(s: GameState, key: string, facts = 4): string {
+  const m = s.memory?.[key];
+  if (!hasMemory(m)) return '';
+  const parts = [`Memory of ${m.name} (recall for all):`];
+  if (m.summary) parts.push(`to the party: ${short(m.summary, 160)}`);
+  const feel = feelingsLine(s, m);
+  if (feel) parts.push(`feels: ${short(feel, 160)}`);
+  const pinned = m.facts.filter(f => f.pin).slice(-3);
+  const recent = m.facts.filter(f => !f.pin).slice(-Math.max(0, facts - pinned.length));
+  const list = [...pinned, ...recent].sort((a, b) => a.t - b.t || Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  if (list.length) parts.push(`remembers: ${list.map(f => `[${f.id}]${f.pin ? '*' : ''} ${short(f.text, 90)}`).join('; ')}`);
+  if (m.facts.length > list.length) parts.push(`(${m.facts.length - list.length} more)`);
+  return parts.join(' ');
+}
+
+/** Everything a character remembers (MCP recall). */
+export function recallText(s: GameState, key: string): string {
+  const m: Memory | undefined = s.memory?.[key];
+  const shared = key.startsWith('lib:') ? ` (library NPC: every copy shares it)` : '';
+  const who = m?.name || s.library[key.slice(4)]?.sheet.name || s.characters[key]?.sheet.name || key;
+  if (!hasMemory(m)) return `${who} remembers nothing yet${shared}.`;
+  const L = [`Memory of ${m.name}${shared}:`];
+  if (m.summary) L.push(`Summary: ${m.summary}`);
+  const feel = feelingsLine(s, m);
+  L.push(`Feelings: ${feel || 'none'}`);
+  if (m.earlier) L.push(`Earlier (folded): ${m.earlier}`);
+  L.push(m.facts.length ? `Facts (oldest first; * = pinned):` : 'Facts: none');
+  for (const f of m.facts) L.push(`  [${f.id}]${f.pin ? '*' : ''} ${day(f.t)} ${f.text}${f.about?.length ? ` (about ${f.about.map(id => nameOfId(s, id)).join(', ')})` : ''}`);
+  return L.join('\n');
+}
+
+/** look_at_table: who remembers something, in one line. */
+export function memoryListLine(s: GameState): string {
+  const list = Object.values(s.memory || {}).filter(hasMemory);
+  if (!list.length) return '';
+  return short(`Memory (recall <name> to read): ${list.map(m => `${m.name} (${m.facts.length} facts${Object.keys(m.feelings).length ? `, feels ${Object.keys(m.feelings).length}` : ''})`).join(', ')}`, 400);
+}
+
+/** The memory keys of characters who speak or are spoken to in these hub entries: a say event's speaker
+ *  token (or speaker name), the target of "Wen → Snikkle" (the Talk action), the NPC of the open
+ *  conversation for a talkReply, and the NPC and PC of a talk the human DM sent. Only those with memory. */
+export function talkersIn(s: GameState, evs: HubEvent[]): string[] {
+  const keys: string[] = [];
+  const toks = s.scenes[s.activeScene]?.tokens || {};
+  const add = (c: Character | undefined) => {
+    if (c && hasMemory(memoryOf(s, c)) && !keys.includes(memKey(c))) keys.push(memKey(c));
+  };
+  const byToken = (id: unknown) => (typeof id === 'string' && toks[id]?.charId ? s.characters[toks[id].charId!] : undefined);
+  const byName = (name: string) => {
+    const n = name.trim().toLowerCase();
+    if (!n) return undefined;
+    const onMap = Object.values(toks).map(t => (t.charId ? s.characters[t.charId] : undefined)).find(c => c?.sheet.name.toLowerCase() === n);
+    return onMap || Object.values(s.characters).find(c => c.sheet.name.toLowerCase() === n);
+  };
+  for (const h of evs) {
+    if (h.kind === 'event') {
+      const e = h.event as GameEvent;
+      if (e?.type !== 'say') continue;
+      const [from, to] = e.who.split(' → ');
+      add(byToken(e.token) || byName(from));
+      if (to) add(byName(to));
+    } else if (h.kind === 'action') {
+      const a = (h.action || {}) as Record<string, unknown>;
+      if (a.type === 'talkReply' && s.talk) add(byToken(s.talk.tokenId) || byName(s.talk.npc));
+      if (a.type === 'talk') {
+        add(byToken(a.token) || byName(String(a.npc ?? '')));
+        if (typeof a.to === 'string') add(s.characters[a.to]);
+      }
+    }
+  }
+  return keys;
+}
+
+/** Shows each memory block once per conversation, or again when it changed (or after a long while). */
+export function createMemoryContext(now = () => Date.now(), againMs = 30 * 60_000) {
+  const shown = new Map<string, { sig: number; at: number; talk?: string }>();
+  return {
+    /** The blocks for these keys that are news; marks them shown. */
+    lines(s: GameState, keys: string[]): string[] {
+      const out: string[] = [];
+      for (const key of keys) {
+        const m = s.memory?.[key];
+        if (!hasMemory(m)) continue;
+        const prev = shown.get(key), talk = s.talk?.id;
+        const fresh = !prev || prev.sig !== m.changed || (talk && prev.talk !== talk) || now() - prev.at > againMs;
+        if (!fresh) continue;
+        shown.set(key, { sig: m.changed, at: now(), talk });
+        out.push(memoryBlock(s, key));
+      }
+      return out;
+    },
+    /** The AI just wrote or read this memory: no need to show it again until it changes. */
+    seen(s: GameState, key: string) {
+      const m = s.memory?.[key];
+      if (m) shown.set(key, { sig: m.changed, at: now(), talk: s.talk?.id ?? shown.get(key)?.talk });
+    },
+  };
+}

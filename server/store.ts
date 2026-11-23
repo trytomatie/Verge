@@ -31,6 +31,15 @@ export function migrate(s: GameState): GameState {
   for (const c of Object.values(s.characters)) if (c.kind === 'pc') migrateSheet(c.sheet);
   for (const sc of Object.values(s.scenes || {}))
     for (const t of Object.values(sc.tokens || {})) Object.assign(t, { x: Math.round(t.x), y: Math.round(t.y) });
+  // memories (server/memory.ts) edited by hand or from an import: the fields the code relies on
+  for (const [k, m] of Object.entries(s.memory || {})) {
+    if (!m || typeof m !== 'object') delete s.memory![k];
+    else {
+      const facts = Array.isArray(m.facts) ? m.facts : [];
+      const n = Math.max(m.n || 0, ...facts.map(f => Number(String(f.id).slice(1)) || 0)); // no new fact reuses an id
+      Object.assign(m, { facts, feelings: m.feelings && typeof m.feelings === 'object' ? m.feelings : {}, n, changed: m.changed || 0, name: m.name || k });
+    }
+  }
   return s;
 }
 

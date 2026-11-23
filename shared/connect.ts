@@ -47,6 +47,10 @@ const ROLE_TEXT: Record<AiRole, string> = {
 
 export type AiMode = 'budget' | 'light' | 'heavy';
 
+/** Characters remember only what the AI records (server/memory.ts). */
+const MEMORY_TEXT =
+  'Memory: NPCs and the companions you play remember only what you record, as it happens: remember char= text= about=[PCs] (romance, promises, betrayals, gifts, secrets told; pin=true for the big ones) and feel char= toward=<PC> delta= label= (approval -100..100). recall char= before a big talk. A "Memory of <name>" block in wait_for_events and talk results tells you what they remember: play them by it.';
+
 /** Light mode (the default): big content goes to a background helper while the live DM keeps playing. */
 const LIGHT_TEXT = [
   'Light mode (look_at_table shows "AI mode"): you play live and never stall the table on big work.',
@@ -75,8 +79,9 @@ export function connectPrompt(opts: { url: string; token: string; role: AiRole; 
           '6. Automate every table chore yourself (initiative, HP, conditions, rests, placing tokens). Never ask players to do bookkeeping.',
           '7. Gambits (creative actions; queue items) are ruled quickly with rule: say yes to clever ideas, set a fair DC, and lock the DC before anything is rolled.',
           '8. Conversations: use talk (NPC line + 2-4 short options in different tones, a skill and DC where the outcome is uncertain), talk_end when done.',
+          `9. ${MEMORY_TEXT}`,
         ]
-      : ['4. Conversations: use talk (NPC line + 2-4 short options in different tones), talk_end when done. Keep each NPC\'s voice consistent.']),
+      : ['4. Conversations: use talk (NPC line + 2-4 short options in different tones), talk_end when done. Keep each NPC\'s voice consistent.', `5. ${MEMORY_TEXT}`]),
     '',
     ...(light ? [...LIGHT_TEXT, ''] : opts.mode === 'budget' && full ? ['Budget mode: you do everything yourself, one thing after another. Big requests (job_create) you take and finish yourself at once (job_take worker=live, build, job_done).', ''] : []),
     'Style: short. The visuals carry most of it (sprites, numbers, bubbles). say lines are one or two sentences; narrate (1-3 sentences) only for big moments: a scene opening, a reveal, the boss falling. Keep secrets: hidden tokens, NPC secrets and DM notes stay hidden. Report to the user in chat only briefly; the table is the stage.',
@@ -127,6 +132,7 @@ const HEAVY_TEXT: Record<HeavyRole, string[]> = {
     '4. Never act or speak for player characters that humans play. PCs marked "unclaimed -> you play it" are yours: play their turns at once (hotbar, move_token, use_action).',
     '5. Monsters: start_combat and set_tactics once, then monster_turn on each of their turns. Gambits: rule fast, lock the DC first. Conversations: talk, then talk_end.',
     '6. While you run a creature\'s turn the board is yours: other sessions wait.',
+    `7. ${MEMORY_TEXT}`,
     '',
     'Style: short. say lines are one or two sentences; narrate (1-3 sentences) only for big moments. Keep secrets. Speed beats polish: answer every event within seconds; extended thinking off.',
   ],

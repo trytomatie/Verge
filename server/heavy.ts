@@ -36,7 +36,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
     'sfx', 'music', 'ambience', 'emote', 'handout', 'shop', 'list_shops', 'list_items',
     'give_item', 'give_gold', 'grant_item', 'ungrant_item', 'equip', 'attune', 'reward', 'grant_level',
     'place_token', 'remove_token', 'reveal', 'start_combat', 'list_npcs', 'list_scenes', 'encounter', 'note',
-    'approve_player', 'deny_player', 'list_campaigns',
+    'approve_player', 'deny_player', 'list_campaigns', 'remember', 'feel', 'recall', 'forget',
   ]),
   live: new Set([
     ...COMMON, 'reply_dm', 'job_create',
@@ -44,6 +44,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
     'move_token', 'place_token', 'remove_token', 'reveal', 'scene', 'set_fog', 'set_light',
     'start_combat', 'set_tactics', 'monster_turn', 'next_turn', 'end_combat', 'hotbar', 'use_action',
     'set_hp', 'death_save', 'rest', 'rule', 'reward', 'encounter', 'list_npcs', 'list_scenes', 'note', 'read_log', 'act',
+    'remember', 'feel', 'recall', 'forget', // what characters remember (server/memory.ts)
   ]),
   worker: new Set([
     ...COMMON, 'job_take', 'job_done', 'job_fail', 'job_list',

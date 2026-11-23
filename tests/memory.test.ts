@@ -1,0 +1,236 @@
+// What characters remember (server/memory.ts, server/memory-mcp.ts): the handlers, the player view, save /
+// load / export, library copies sharing their template's memory, the cap that folds old facts, the AI's
+// context block when a character with memory talks, and the DM notes showing their newest part.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import type { AddressInfo } from 'node:net';
+import { after, before, test } from 'node:test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { createHub } from '../server/events.ts';
+import { createMcp } from '../server/mcp.ts';
+import { createTable } from '../server/table.ts';
+import { viewFor } from '../server/view.ts';
+import { campaignStore } from '../server/campaigns.ts';
+import { load, makeSaver } from '../server/store.ts';
+import { createMemoryContext, fold, MAX_FACTS, memoryBlock, tail, talkersIn } from '../server/memory.ts';
+import type { GameState, Memory } from '../shared/types.ts';
+import { makeState } from './fixture.ts';
+
+const DM = { role: 'dm' } as const;
+const AI = { role: 'ai' } as const;
+const P1 = { role: 'player', id: 'p1' } as const;
+
+const hub = createHub();
+const table = createTable(makeState(), { onEvent: e => hub.push('event', { event: e }) });
+const mcp = createMcp({ table, hub, auth: { checkMcp: t => t === 'tok' } });
+const server = http.createServer((req, res) => {
+  mcp(req, res).catch(err => {
+    console.error(err);
+    if (!res.headersSent) res.writeHead(500).end();
+  });
+});
+let client: Client;
+async function call(name: string, args: Record<string, unknown> = {}) {
+  const r: any = await client.callTool({ name, arguments: args });
+  return r.content.map((c: any) => c.text).join('\n') as string;
+}
+const sinceOf = (text: string) => /since[^:]*: (\d+:\d+)/.exec(text)![1];
+
+before(async () => {
+  await new Promise<void>(res => server.listen(0, '127.0.0.1', res));
+  client = new Client({ name: 'test', version: '1' });
+  await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`), { requestInit: { headers: { authorization: 'Bearer tok' } } }));
+  table.act(DM, { type: 'settings', patch: { aiRole: 'full' } });
+  table.act(P1, { type: 'claim', char: 'wen' });
+});
+after(async () => {
+  await client.close();
+  server.closeAllConnections();
+  await new Promise(res => server.close(res));
+});
+
+test('remember, feel, recall, forget over MCP; the AI\'s changes leave a secret log line for the DM', async () => {
+  assert.match(await call('remember', { char: 'Zib', text: 'Wen gave her a silver locket', about: ['Wen'], pin: true }), /Zib remembers \[f1\]\* Wen gave her a silver locket/);
+  assert.match(await call('remember', { char: 'zib', text: 'Promised to keep the map secret' }), /\[f2\]/);
+  assert.match(await call('feel', { char: 'Zib', toward: 'Wen', delta: 15, label: 'friend' }), /Zib toward Wen: 15 \(friend\)/);
+  assert.match(await call('feel', { char: 'Zib', toward: 'Wen', delta: 200 }), /Zib toward Wen: 100 \(friend\)/, 'clamped, label kept');
+  assert.match(await call('feel', { char: 'Zib', toward: 'Wen', score: 40, label: 'romance' }), /40 \(romance\)/);
+  assert.match(await call('feel', { char: 'Zib', toward: 'Wen', delta: 1, score: 3 }), /not both/);
+  assert.match(await call('remember', { char: 'Zib', summary: 'Wen\'s quiet admirer' }), /Summary of Zib: Wen's quiet admirer/);
+  const r = await call('recall', { char: 'Zib' });
+  assert.match(r, /Summary: Wen's quiet admirer/);
+  assert.match(r, /Feelings: Wen \+40 romance/);
+  assert.match(r, /\[f1\]\* \d{4}-\d\d-\d\d Wen gave her a silver locket \(about Wen\)/);
+  assert.match(r, /\[f2\] .*Promised to keep the map secret/);
+  assert.match(await call('forget', { char: 'Zib', fact: 'f2' }), /Zib forgot f2/);
+  assert.match(await call('forget', { char: 'Zib', fact: 'f2' }), /no fact f2/);
+  assert.doesNotMatch(await call('recall', { char: 'Zib' }), /map secret/);
+  assert.match(await call('remember', { char: 'Nobody', text: 'x' }), /No character "Nobody"/);
+  assert.match(await call('recall', { char: 'Wen' }), /Wen remembers nothing yet/);
+  const lines = table.state.log.filter(e => e.text.startsWith('Memory:'));
+  assert.ok(lines.length >= 3 && lines.every(e => e.secret), 'secret DM-only lines');
+  assert.ok(lines.some(e => e.text === 'Memory: Zib remembers: Wen gave her a silver locket' && e.key === 'log.memory'));
+  assert.ok(lines.some(e => /Memory: Zib → Wen: 15 \(\+15\), friend/.test(e.text)));
+  assert.ok(!viewFor(table.state, { role: 'player', id: 'p1' }).log.some(e => e.text.startsWith('Memory:')));
+  // the DM's own edits through the card leave no log line
+  const n = table.state.log.length;
+  assert.equal(table.act(DM, { type: 'memoryRemember', char: 'zib', text: 'Hates rain' }).ok, true);
+  assert.equal(table.state.log.length, n);
+  assert.equal(table.act(P1, { type: 'memoryRemember', char: 'zib', text: 'x' }).ok, false, 'players cannot write memories');
+});
+
+test('players never get memories; the DM does', () => {
+  assert.ok(table.state.memory?.zib);
+  assert.equal(viewFor(table.state, { role: 'player', id: 'p1' }).memory, undefined);
+  assert.ok(viewFor(table.state, { role: 'dm' }).memory?.zib);
+});
+
+test('edit, pin and summary handlers; pins are capped', () => {
+  const t = createTable(makeState());
+  t.act(DM, { type: 'memoryRemember', char: 'wen', text: 'Owes Zib a favour' });
+  assert.equal(t.act(DM, { type: 'memoryEdit', char: 'wen', fact: 'f1', text: 'Owes Zib two favours', pin: true, about: ['zib'] }).ok, true);
+  const m = t.state.memory!.wen;
+  assert.deepEqual(m.facts[0], { ...m.facts[0], text: 'Owes Zib two favours', pin: true, about: ['zib'] });
+  assert.equal(t.act(DM, { type: 'memoryEdit', char: 'wen', fact: 'f1', pin: false }).ok, true);
+  assert.equal(t.state.memory!.wen.facts[0].pin, undefined);
+  assert.equal(t.act(DM, { type: 'memoryEdit', char: 'wen', fact: 'f9', text: 'x' }).ok, false);
+  assert.equal(t.act(DM, { type: 'memoryEdit', char: 'wen', fact: 'f1', text: '  ' }).ok, false);
+  t.act(DM, { type: 'memorySummary', char: 'wen', summary: 'The party\'s rogue' });
+  assert.equal(t.state.memory!.wen.summary, "The party's rogue");
+  t.act(DM, { type: 'memorySummary', char: 'wen', summary: '' });
+  assert.equal(t.state.memory!.wen.summary, undefined);
+  t.act(DM, { type: 'memoryFeel', char: 'wen', toward: 'zib', score: -30, label: 'rival' });
+  t.act(DM, { type: 'memoryFeel', char: 'wen', toward: 'zib', clear: true });
+  assert.deepEqual(t.state.memory!.wen.feelings, {});
+  for (let i = 0; i < 20; i++) t.act(DM, { type: 'memoryRemember', char: 'wen', text: `pin ${i}`, pin: true });
+  assert.match(t.act(DM, { type: 'memoryRemember', char: 'wen', text: 'one more', pin: true }).error!, /20 pinned/);
+});
+
+test('copies of a library NPC share the template\'s memory, even with no copy on the map', async () => {
+  const a = table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 5, y: 5 }).data as { char: string; token: string };
+  const b = table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 6, y: 5 }).data as { char: string; token: string };
+  assert.match(await call('remember', { char: table.state.characters[a.char].sheet.name, text: 'Wen spared his life' }), /Kobold remembers/);
+  assert.ok(table.state.memory?.['lib:kob']);
+  assert.match(await call('recall', { char: b.char }), /Memory of Kobold \(library NPC: every copy shares it\)[\s\S]*Wen spared his life/);
+  table.act(DM, { type: 'removeToken', token: a.token });
+  table.act(DM, { type: 'removeToken', token: b.token });
+  assert.match(await call('recall', { char: 'Kobold' }), /Wen spared his life/, 'found through the library by name');
+  assert.match(await call('look_at_table'), /Memory \(recall <name> to read\): .*Zib \(\d+ facts, feels 1\).*Kobold \(1 facts\)/);
+});
+
+test('too many facts: the oldest unpinned ones fold into "earlier", pinned ones stay', () => {
+  const t = createTable(makeState());
+  t.act(DM, { type: 'memoryRemember', char: 'zib', text: 'First kiss with Wen', pin: true });
+  for (let i = 1; i <= MAX_FACTS + 5; i++) t.act(DM, { type: 'memoryRemember', char: 'zib', text: `fact ${i}` });
+  const m = t.state.memory!.zib;
+  assert.equal(m.facts.length, MAX_FACTS);
+  assert.equal(m.facts[0].text, 'First kiss with Wen');
+  assert.equal(m.earlier, 'fact 1; fact 2; fact 3; fact 4; fact 5; fact 6');
+  assert.equal(m.facts.at(-1)!.id, `f${MAX_FACTS + 6}`);
+  // earlier keeps its newest part
+  const big: Memory = { name: 'X', facts: Array.from({ length: MAX_FACTS + 100 }, (_, i) => ({ id: `f${i}`, t: i, text: `a long remembered thing number ${i}` })), feelings: {}, n: 0, changed: 0 };
+  fold(big);
+  assert.ok(big.earlier!.length <= 800 && big.earlier!.startsWith('...') && big.earlier!.endsWith('number 99'));
+});
+
+test('memories survive save / load (migrated) and campaign export / import', () => {
+  const s = makeState();
+  s.memory = { 'lib:kob': { name: 'Kobold', facts: [{ id: 'f7', t: 1, text: 'Saw the fire-stone' }], feelings: { wen: { score: 20 } }, n: 0, changed: 3 } };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verge-mem-'));
+  const saver = makeSaver('t', dir, 1);
+  saver.save(s);
+  saver.flush();
+  const back = load('t', dir);
+  assert.equal(back.memory!['lib:kob'].facts[0].text, 'Saw the fire-stone');
+  assert.equal(back.memory!['lib:kob'].n, 7, 'migrate: a new fact never reuses an id');
+  const t = createTable(back);
+  t.act(DM, { type: 'memoryRemember', char: 'kob', text: 'new' });
+  assert.equal(t.state.memory!['lib:kob'].facts.at(-1)!.id, 'f8');
+
+  const saves = fs.mkdtempSync(path.join(os.tmpdir(), 'verge-mem-camps-'));
+  const c = campaignStore(saves);
+  const made = c.create('Mem') as { id: string };
+  const st: GameState = c.read(made.id);
+  st.memory = s.memory;
+  fs.writeFileSync(path.join(saves, made.id, 'state.json'), JSON.stringify(st));
+  const exp = c.exportOf(made.id);
+  assert.ok(typeof exp !== 'string');
+  const r = c.importFrom(JSON.parse(JSON.stringify(exp))) as { id: string };
+  assert.equal(c.read(r.id).memory!['lib:kob'].feelings.wen.score, 20);
+});
+
+test('context block: when a character with memory speaks or is spoken to, wait_for_events shows it once', async () => {
+  const k = table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 4, y: 4 }).data as { char: string; token: string };
+  const kname = table.state.characters[k.char].sheet.name;
+  // (the AI read this memory with recall above, so it shows only after a change)
+  table.act(DM, { type: 'memoryRemember', char: k.char, text: 'Likes shiny things' });
+  // Wen talks to the kobold (the bar's Talk action: say {to})
+  let since = sinceOf(await call('look_at_table'));
+  setTimeout(() => table.act(P1, { type: 'say', text: 'Remember me?', to: k.token }), 30);
+  let evs = await call('wait_for_events', { since, timeout_s: 5 });
+  assert.match(evs, new RegExp(`Wen → ${kname}: "Remember me\\?"`));
+  assert.match(evs, /Memory of Kobold \(recall for all\): .*remembers: \[f1\] Wen spared his life; \[f2\] Likes shiny things/);
+  // once per conversation: not again for the next line
+  since = sinceOf(evs);
+  setTimeout(() => table.act(P1, { type: 'say', text: 'Hello?', to: k.token }), 30);
+  evs = await call('wait_for_events', { since, timeout_s: 5 });
+  assert.doesNotMatch(evs, /Memory of Kobold/);
+  // changed (by the human DM): shown again
+  table.act(DM, { type: 'memoryFeel', char: k.char, toward: 'wen', score: 50, label: 'grateful' });
+  since = sinceOf(evs);
+  setTimeout(() => table.act(P1, { type: 'say', text: 'Friends?', to: k.token }), 30);
+  evs = await call('wait_for_events', { since, timeout_s: 5 });
+  assert.match(evs, /Memory of Kobold .*feels: Wen \+50 grateful/);
+  // the talk tool shows the memory of the one answering (Wen has none) and of a new conversation's speaker
+  table.act(DM, { type: 'memoryRemember', char: 'wen', text: 'Hates kobolds' });
+  const tk = await call('talk', { npc: kname, token: k.token, line: 'You came back!', to: 'Wen', options: [{ text: 'I did.' }, { text: 'Leave.' }] });
+  assert.match(tk, /Memory of Kobold/);
+  assert.match(tk, /Memory of Wen .*Hates kobolds/);
+  // the player's answer in that conversation: already shown, nothing new
+  since = sinceOf(await call('look_at_table'));
+  setTimeout(() => table.act(P1, { type: 'talkReply', choice: 0 }), 30);
+  evs = await call('wait_for_events', { since, timeout_s: 5 });
+  assert.match(evs, /Wen: "I did\."/);
+  assert.doesNotMatch(evs, /Memory of/);
+  table.act(DM, { type: 'talkEnd' });
+});
+
+test('talkersIn and the context tracker without MCP: speaker by name, "A → B", talkReply; again after a while', () => {
+  const s = makeState();
+  s.memory = { zib: { name: 'Zib', facts: [{ id: 'f1', t: 1, text: 'x' }], feelings: {}, n: 1, changed: 1 } };
+  const say = (who: string, token?: string) => ({ n: 1, t: 0, kind: 'event', event: { type: 'say', who, text: 'hi', ms: 1, token } });
+  assert.deepEqual(talkersIn(s, [say('Wen → Zib', 'tw')]), ['zib']);
+  assert.deepEqual(talkersIn(s, [say('Zib')]), ['zib']);
+  assert.deepEqual(talkersIn(s, [say('Wen', 'tw')]), [], 'Wen has no memory');
+  s.talk = { id: 'k1', npc: 'Zib', line: 'hm', options: [] };
+  assert.deepEqual(talkersIn(s, [{ n: 2, t: 0, kind: 'action', action: { type: 'talkReply', choice: 0 } }]), ['zib']);
+  let now = 0;
+  const ctx = createMemoryContext(() => now, 1000);
+  assert.equal(ctx.lines(s, ['zib']).length, 1);
+  assert.equal(ctx.lines(s, ['zib']).length, 0);
+  now = 2000;
+  assert.equal(ctx.lines(s, ['zib']).length, 1, 'again after a long while');
+  s.talk = { id: 'k2', npc: 'Zib', line: 'hm', options: [] };
+  assert.equal(ctx.lines(s, ['zib']).length, 1, 'a new conversation');
+  ctx.seen(s, 'zib');
+  s.memory.zib.changed++;
+  assert.equal(ctx.lines(s, ['zib']).length, 1, 'changed');
+  assert.ok(memoryBlock(s, 'zib').length < 600);
+});
+
+test('look_at_table shows the newest part of long DM and scene notes', async () => {
+  const old = 'OLDEST line about the start\n' + 'filler words here\n'.repeat(60);
+  table.act(DM, { type: 'notes', text: old + 'NEWEST: Wen and Zib kissed at the fire' });
+  table.act(DM, { type: 'notes', scene: 's1', text: old + 'NEWEST scene fact' });
+  const t = await call('look_at_table');
+  assert.match(t, /DM notes \(newest part\): \.\.\.filler[\s\S]*NEWEST: Wen and Zib kissed at the fire/);
+  assert.match(t, /Scene notes \(newest part\): \.\.\.[\s\S]*NEWEST scene fact/);
+  assert.doesNotMatch(t, /OLDEST/);
+  assert.equal(tail('short', 10), 'short');
+  assert.equal(tail('abcdefghij', 8), '...fghij');
+  assert.equal(tail('aaaa\nbbbbbbbbbb', 14), '...bbbbbbbbbb', 'starts at a line break when one is near');
+});

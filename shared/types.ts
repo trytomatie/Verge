@@ -482,6 +482,33 @@ export interface Talk {
   options: { text: string; skill?: string; dc?: number }[];
 }
 
+/** One thing a character remembers ("Shared a kiss with Wen at the harvest fire"); server/memory.ts. */
+export interface MemoryFact {
+  id: string; // "f12", short so the AI can name it (forget fact=f12)
+  t: number; // ms epoch, when it was recorded
+  text: string;
+  about?: Id[]; // character ids it concerns
+  pin?: boolean; // important: never folded into `earlier`
+}
+
+/** How a character feels about another (BG3-style approval): -100..100 and a free label ("friend", "romance"). */
+export interface Feeling {
+  score: number;
+  label?: string;
+}
+
+/** A character's memory, DM-only (GameState.memory, keyed by memKey: library NPC copies share their
+ *  template's, everyone else has their own). */
+export interface Memory {
+  name: string; // whose memory, for lists (the template or character name when it was first written)
+  facts: MemoryFact[]; // oldest first
+  feelings: Record<Id, Feeling>; // by character id (mostly PCs)
+  summary?: string; // who this character is to the party, in short
+  earlier?: string; // old facts folded together when there were too many
+  n: number; // the last fact number used
+  changed: number; // bumped on every change (the AI's context block shows it again then)
+}
+
 export interface GameState {
   v: 1;
   campaign: { id: Id; name: string };
@@ -498,6 +525,7 @@ export interface GameState {
   talk?: Talk | null;
   shops?: Record<Id, Shop>;
   notes?: string; // campaign notes, DM-only
+  memory?: Record<string, Memory>; // what characters remember, keyed by memKey (server/memory.ts), DM-only
   requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
   chat?: ChatLine[]; // the DM <-> AI DM chat (server/chat.ts), DM-only
   asks?: DmAsk[]; // the AI DM's questions to the DM (server/ask.ts), DM-only

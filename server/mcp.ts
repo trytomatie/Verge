@@ -35,6 +35,8 @@ import { jobTools } from './job-mcp.ts';
 import { aiModeOf, jobLine, openJobs } from './jobs.ts';
 import { createSessions, isHeavy, lockRefusal, roleRefusal, routes, sessionOf, waitingJobs, type SessionRole } from './heavy.ts';
 import { answerLine, askTools, openAskLine } from './ask-mcp.ts';
+import { MEMORY_TOOLS, memoryTools } from './memory-mcp.ts';
+import { createMemoryContext, memoryListLine, memTarget, tail, talkersIn } from './memory.ts';
 
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
@@ -47,7 +49,7 @@ interface ToolDef {
 }
 
 // Tools each AI role may use ('codm' and 'full' get everything).
-const NPC_TOOLS = new Set(['look_at_table', 'wait_for_events', 'say', 'talk', 'talk_end', 'roll_dice', 'reply_dm', 'ask_dm']);
+const NPC_TOOLS = new Set(['look_at_table', 'wait_for_events', 'say', 'talk', 'talk_end', 'roll_dice', 'reply_dm', 'ask_dm', ...MEMORY_TOOLS]);
 const QUIET = new Set(['look_at_table', 'wait_for_events']); // not counted as a reaction
 
 /* ------------------------------------------------------------------------- helpers */
@@ -182,6 +184,8 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
   const sessions = createSessions({ onChange: onLink, state: () => table.state });
   // Is the AI DM here, dozing (a watcher script polls for it), waking or away (server/presence.ts); for everyone.
   const presence = createPresence({ onChange: onPresence });
+  // What characters remember (server/memory.ts): shown once per conversation when one speaks or is spoken to.
+  const memCtx = createMemoryContext();
   // The session of the call running now (one MCP request = one session; see sessionOf). watcher: the request
   // comes from the watcher script; got: this wait_for_events handed over events.
   type Sess = { role: SessionRole; name: string; key: string; watcher?: boolean; got?: boolean };
@@ -283,7 +287,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
         const cond = c?.conditions.length ? ` [${c.conditions.join(', ')}]` : '';
         L.push(`- ${tokName(s, t)} (${t.id}) at (${t.x},${t.y})${fine ? ` ${t.size}x${t.size}` : ''}${side}${hp}${cond}${t.hidden ? ' HIDDEN' : ''}`);
       }
-      if (sc.notes) L.push(`Scene notes: ${cut(sc.notes, 500)}`);
+      if (sc.notes) L.push(`Scene notes${sc.notes.length > 500 ? ' (newest part)' : ''}: ${tail(sc.notes, 500)}`);
     }
     if (s.combat) {
       const cb = s.combat;
@@ -318,7 +322,9 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
     if (isHeavy(s)) L.push(heavyLine(s));
     if (s.talk) L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open`);
     L.push(...questLines(s));
-    if (s.notes) L.push(`DM notes: ${cut(s.notes, 600)}`);
+    if (s.notes) L.push(`DM notes${s.notes.length > 600 ? ' (newest part)' : ''}: ${tail(s.notes, 600)}`);
+    const mem = memoryListLine(s);
+    if (mem) L.push(mem);
     const recent = s.log.slice(s.combat ? -20 : -8); // a fight needs more of the story
     if (recent.length) L.push('Recent log:', ...recent.map(e => '  ' + fmtLog(e)));
     const react = metrics.get('react');
@@ -370,6 +376,7 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
       eventsAt = Date.now();
       me().got = true;
     }
+    lines.push(...memCtx.lines(st(), talkersIn(st(), got))); // what the ones talking remember
     const warn = sightNote(got.some(e => (e.action as { type?: string } | undefined)?.type === 'startCombat')); // a fight the DM started
     if (warn) lines.push(warn);
     return [`since: ${h}:${st().logN}`, ...(lines.length ? lines : ['(nothing happened)'])].join('\n');
@@ -408,9 +415,10 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
     ...partyTools({ run, st, findChar, pick }), // create_pc, grant_level, encounter, assign_battle
     ...jobTools({ run, st }), // job_create, job_list, job_take, job_done, job_fail
     ...askTools({ run, st, hub, mine: n => own.add(n) }), // ask_dm (every AI role: NPC_TOOLS)
+    ...memoryTools({ run, st, findChar, pick, seen: key => memCtx.seen(st(), key) }), // remember, feel, recall, forget (NPC_TOOLS too)
     {
       name: 'look_at_table',
-      description: 'Compact table summary: scene + grid, tokens (cell, side, HP, conditions; a fine-grid scene says so: 1 ft cells), combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, DM notes, recent log, AI role. Start here.',
+      description: 'Compact table summary: scene + grid, tokens (cell, side, HP, conditions; a fine-grid scene says so: 1 ft cells), combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, DM notes (newest part), who has a memory (recall), recent log, AI role. Start here.',
       shape: {},
       fn: look,
     },
@@ -809,7 +817,12 @@ export function createMcp({ table, hub, auth, storeMap, campaigns, onLink, onPre
           if (err(c)) return c;
           to = c.id;
         }
-        return run('talk', { npc: a.npc, token, line: a.line, to, options: a.options });
+        const r = run('talk', { npc: a.npc, token, line: a.line, to, options: a.options });
+        if (r.startsWith('Refused')) return r;
+        // what the speaker and the one answering remember, once per conversation (server/memory.ts)
+        const s = st(), npcId = (token && s.scenes[s.activeScene]?.tokens[token]?.charId) || Object.values(s.characters).find(c => c.sheet.name.toLowerCase() === String(a.npc).trim().toLowerCase())?.id;
+        const keys = [npcId, s.talk?.to].map(id => id && memTarget(s, id)?.key).filter((k): k is string => !!k);
+        return [r, ...memCtx.lines(s, [...new Set(keys)])].join('\n');
       },
     },
     { name: 'talk_end', description: 'Close the conversation panel.', shape: {}, fn: () => run('talkEnd') },
