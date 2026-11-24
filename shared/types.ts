@@ -581,6 +581,19 @@ export interface Ruling {
   t: number;
 }
 
+/** When something last happened: real time (ms epoch) and the log number then (GameState.logN). */
+export interface PaceMark {
+  t: number;
+  n: number;
+}
+/** The pacing meter (server/dmtools.ts trackPace): the last fight (any action while one runs), talk with an
+ *  NPC, and discovery (quest added/updated, journal entry, reveal, loot, handout, reward). DM-only. */
+export interface Pace {
+  fight?: PaceMark;
+  talk?: PaceMark;
+  find?: PaceMark;
+}
+
 /** How a character feels about another (BG3-style approval): -100..100 and a free label ("friend", "romance"). */
 export interface Feeling {
   score: number;
@@ -617,6 +630,7 @@ export interface GameState {
   notes?: string; // campaign notes, DM-only
   topics?: NoteTopic[]; // DM notes by topic (server/dmtools.ts), DM-only
   rulings?: Ruling[]; // the DM's past calls, oldest first (server/dmtools.ts), DM-only
+  pace?: Pace; // when the last fight, NPC talk and discovery happened (server/dmtools.ts), DM-only
   memory?: Record<string, Memory>; // what characters remember, keyed by memKey (server/memory.ts), DM-only
   requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
   chat?: ChatLine[]; // the DM <-> AI DM chat (server/chat.ts), DM-only

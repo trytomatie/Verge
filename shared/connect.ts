@@ -53,7 +53,7 @@ const MEMORY_TEXT =
 
 /** DM notes by topic (server/dmtools.ts). */
 const NOTES_TEXT =
-  'Notes: give each secret or plot thread its own topic (note topic="The mayor\'s secret" text=...); look_at_table lists every open topic with its newest line, read_topic shows one in full, close_topic when resolved. Plain note for the rest.';
+  'Notes: give each secret or plot thread its own topic (note topic="The mayor\'s secret" text=...); look_at_table lists every open topic with its newest line, read_topic shows one in full, close_topic when resolved. Plain note for the rest. The "Pacing" line in look_at_table says how long ago the last fight, NPC talk and discovery were: steer toward whichever is long overdue.';
 
 /** Light mode (the default): big content goes to a background helper while the live DM keeps playing. */
 const LIGHT_TEXT = [

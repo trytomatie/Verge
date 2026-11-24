@@ -14,7 +14,7 @@ import { libraryHandlers } from './library.ts';
 import { chatHandlers } from './chat.ts';
 import { askHandlers } from './ask.ts';
 import { memoryHandlers } from './memory.ts';
-import { dmToolHandlers } from './dmtools.ts';
+import { dmToolHandlers, trackPace } from './dmtools.ts';
 import { jobHandlers } from './jobs.ts';
 import { shopHandlers } from './shop.ts';
 import { lobbyHandlers } from './lobby.ts';
@@ -567,6 +567,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       redoStack.length = 0; // a new change: what was undone can't come back on top of it
     }
     liftFog(state); // the fog follows the party's sight (server/sight.ts)
+    trackPace(state, action); // the AI's pacing meter (server/dmtools.ts)
     opts.onChange?.(state, action);
     return { ok: true, data: r && typeof r === 'object' ? r.data : undefined };
   }

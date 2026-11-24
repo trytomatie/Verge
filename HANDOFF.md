@@ -502,7 +502,12 @@ other PCs and runs the table).
   (in `NO_UNDO`), `rulingRemove`. `similarRulings` = shared `keywords` (3+ letters, stop words out, crude stems) /
   sqrt of both sizes, >= 0.2. `rulingsLine` shows the top 3 in wait_for_events (for each `log.tries` line), under
   the look_at_table queue per gambit, and in the `rule` / `ruling` results; MCP `ruling`, `search_rulings`.
-  Tests: `tests/dmtools.test.ts`, `tests/e2e/dmnotes.spec.ts`.
+  **Pacing** `GameState.pace` {fight, talk, find: `PaceMark` {t, n = logN}}: `trackPace` runs after every action in
+  `table.act` (fight: any action while one runs and `endCombat`; talk: `talk`, `talkReply`, a `say` by or to an NPC
+  token or as an NPC's name; find: quest actions, `journalEntry` but recaps, `lootPile`, `handoutShow`, `reward`,
+  `rewardDraftGive`, `updateToken hidden:false`); `paceLine` in look_at_table (skipped until something is marked);
+  `fresh()` clears it; UI `client/src/dm/AiExtras.tsx` `PaceReadout` on the AI tab.
+  Tests: `tests/dmtools.test.ts`, `tests/e2e/dmnotes.spec.ts`, `tests/e2e/aitab.spec.ts`.
 - **DM tools** (`client/src/dm/ToolsBar.tsx`, the dock tab next to Party): a hotbar of 5 pages x 12 x 3
   slots (44 px, 1x frames); page layout logic in `barLayout.ts` (`DM_TOOLS`, `toolPages`/`setTool`/
   `clearTool`/`addTool`, tested; localStorage `verge.dmtools.<dmId>`, `verge.dmtoolpage.<dmId>`). A slot is

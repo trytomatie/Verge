@@ -521,6 +521,11 @@ the `rule` result show the most similar past rulings (by shared words), so the A
 `search_rulings {query?}` looks them up (no query: the newest 10). The newest 300 are kept; you see and
 delete them in the Notes tab. Players never see them.
 
+**Pacing meter:** `look_at_table` shows how long ago the last fight, the last talk with an NPC and the last
+discovery (a quest added or updated, a journal entry, a revealed token, a loot pile, a handout, a reward)
+happened, in real minutes and in log lines, so the AI can tell when the table needs a fight, a talk or
+something new. The **AI** tab shows the same as **Pace** at the top.
+
 **AI mode:** on the **AI** page pick how the AI splits its work: **Budget** (one AI does everything itself,
 one thing after another; cheapest), **Light** (the default: one AI plays and hands bigger tasks to a helper
 in the background, so the game keeps going) or **Heavy** (several AI sessions with fixed roles, below).

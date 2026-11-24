@@ -1,7 +1,7 @@
 // Helpers that keep the AI DM consistent across sessions: how NPCs talk (NpcTemplate.voice), DM notes
-// by topic (GameState.topics) and past rulings (GameState.rulings). Everything here is DM-only (view.ts
-// drops it for players).
-import type { GameState, Id, NoteTopic, NpcTemplate, Ruling } from '../shared/types.ts';
+// by topic (GameState.topics), past rulings (GameState.rulings) and the pacing meter (GameState.pace).
+// Everything here is DM-only (view.ts drops it for players).
+import type { GameState, Id, NoteTopic, NpcTemplate, PaceMark, Ruling } from '../shared/types.ts';
 import { isDmSide, type Handler } from './table.ts';
 
 const low = (x: string) => x.trim().toLowerCase();
@@ -107,6 +107,47 @@ export function gambitRuling(queueText: string, a: { allow: boolean; check?: { s
   const call = !a.allow ? 'refused' : [a.check ? `${a.check.skill || a.check.ability} DC ${a.check.dc}` : 'allowed, no check', a.damage !== undefined && a.damage !== '' ? `${a.damage} damage on success` : ''].filter(Boolean).join(', ');
   const why = String(a.text || '').replace(/\s+/g, ' ').trim();
   return `Gambit "${cut(idea, 160)}": ${call}${why ? ` (${cut(why, 100)})` : ''}`;
+}
+
+/* ---------------------------------------------------------------------- pacing */
+
+type Act = { type: string; [k: string]: unknown };
+// Actions that discover something: quests, journal entries, loot, handouts, rewards (reveals: updateToken below).
+const FIND = new Set(['questAdd', 'questUpdate', 'questObjective', 'questReveal', 'journalEntry', 'lootPile', 'handoutShow', 'reward', 'rewardDraftGive']);
+
+/** Is this say spoken by or to an NPC? */
+function npcSay(s: GameState, a: Act): boolean {
+  const sc = s.scenes[s.activeScene];
+  const npcTok = (id: unknown) => {
+    const t = typeof id === 'string' ? sc?.tokens[id] : undefined;
+    return !!(t?.charId && s.characters[t.charId]?.kind === 'npc');
+  };
+  if (npcTok(a.to) || npcTok(a.token)) return true;
+  const as = typeof a.as === 'string' ? low(a.as) : '';
+  return !!as && (Object.values(s.characters).some(c => c.kind === 'npc' && low(c.sheet.name) === as) || Object.values(s.library).some(t => low(t.sheet.name) === as));
+}
+
+/** After every action (table.act): marks the last fight (any action while one runs, and its end), the last
+ *  talk with an NPC and the last discovery, in real time and log numbers. */
+export function trackPace(s: GameState, a: Act) {
+  const mark = { t: Date.now(), n: s.logN };
+  if (s.combat || a.type === 'endCombat') (s.pace ??= {}).fight = mark;
+  if (a.type === 'talk' || a.type === 'talkReply' || (a.type === 'say' && npcSay(s, a))) (s.pace ??= {}).talk = mark;
+  if ((FIND.has(a.type) && !(a.type === 'journalEntry' && a.kind === 'recap')) || (a.type === 'updateToken' && a.hidden === false)) (s.pace ??= {}).find = mark;
+}
+
+/** "42 min", "<1 min", "3 h". */
+export const sinceText = (ms: number) => {
+  const m = Math.floor(ms / 60000);
+  return m < 1 ? '<1 min' : m < 120 ? `${m} min` : `${Math.round(m / 60)} h`;
+};
+
+/** look_at_table's pacing line, or '' before anything was marked. */
+export function paceLine(s: GameState, now = Date.now()): string {
+  const p = s.pace;
+  if (!p || (!p.fight && !p.talk && !p.find && !s.combat)) return '';
+  const ago = (m?: PaceMark) => (m ? `${sinceText(now - m.t)} (${Math.max(0, s.logN - m.n)} log lines)` : 'never');
+  return `Pacing, time since: fight ${s.combat ? 'on now' : ago(p.fight)}; NPC talk ${ago(p.talk)}; discovery ${ago(p.find)}`;
 }
 
 const keepTail = (text: string) => (text.length > TOPIC_CHARS ? text.slice(text.length - TOPIC_CHARS).replace(/^[^\n]*\n/, '') : text);

@@ -9,7 +9,7 @@ import { createHub } from '../server/events.ts';
 import { createMcp } from '../server/mcp.ts';
 import { createTable } from '../server/table.ts';
 import { viewFor } from '../server/view.ts';
-import { addRuling, gambitRuling, keywords, MAX_RULINGS, similarRulings, talksLike } from '../server/dmtools.ts';
+import { addRuling, gambitRuling, keywords, MAX_RULINGS, paceLine, similarRulings, sinceText, talksLike } from '../server/dmtools.ts';
 import { makeState } from './fixture.ts';
 
 const DM = { role: 'dm' } as const;
@@ -70,6 +70,7 @@ test('NPC voices: create_npc and update_npc set it; say, talk and look_at_table 
   assert.match(look, /Talk: Old Mags said .*; talks: gruff, short sentences/);
   assert.equal(look.match(/talks: hisses/g)?.length, 1, 'two kobold copies, one voice line');
   assert.match(look, /- Old Mags .* talks: gruff/);
+  assert.match(look, /\nPacing, time since: fight never; NPC talk <1 min \(0 log lines\); discovery never\n/); // the talk just now
 
   const pv = viewFor(table.state, { role: 'player', id: 'p1' });
   assert.deepEqual(pv.library, {});
@@ -112,6 +113,41 @@ test('note topics: note topic= makes and appends, look_at_table lists open ones 
   // a fresh topic gets the next free number
   assert.match(await call('note', { topic: 'New thread', text: 'a' }), /\(t2\)/);
   table.act(DM, { type: 'notes', text: '' });
+});
+
+test('pacing: fights, NPC talk and discoveries are marked in time and log lines; look_at_table shows them', () => {
+  const tb = createTable(makeState());
+  const s = () => tb.state;
+  assert.equal(paceLine(s()), ''); // nothing yet: no line
+  tb.act(P1, { type: 'claim', char: 'wen' });
+  tb.act(P1, { type: 'say', text: 'Hello?' }); // nobody addressed: not an NPC talk
+  assert.equal(s().pace, undefined);
+  tb.act(DM, { type: 'placeToken', libraryId: 'kob', x: 5, y: 5 });
+  const kob = Object.values(s().scenes.s1.tokens).find(t => s().characters[t.charId!]?.kind === 'npc')!;
+  tb.act(P1, { type: 'say', text: 'Hi, little one', to: kob.id });
+  const talkAt = s().pace!.talk!;
+  assert.equal(talkAt.n, s().logN);
+  tb.act(DM, { type: 'say', as: 'Kobold', text: 'Shiny!' }); // an NPC by name
+  assert.ok(s().pace!.talk!.n > talkAt.n);
+  tb.act(DM, { type: 'narrate', text: 'Rain.' });
+  tb.act(DM, { type: 'questAdd', title: 'Rats' });
+  assert.equal(s().pace!.find!.n, s().logN);
+  tb.act(DM, { type: 'updateToken', token: kob.id, hidden: true });
+  const found = s().pace!.find!;
+  tb.act(DM, { type: 'updateToken', token: kob.id, hidden: false }); // a reveal is a discovery
+  assert.ok(s().pace!.find!.t >= found.t);
+  assert.equal(s().pace!.fight, undefined);
+  tb.act(DM, { type: 'startCombat' });
+  assert.match(paceLine(s()), /fight on now/);
+  tb.act(DM, { type: 'endCombat' });
+  const end = s().pace!.fight!;
+  tb.act(DM, { type: 'narrate', text: 'Quiet.' });
+  tb.act(DM, { type: 'narrate', text: 'Very quiet.' });
+  const line = paceLine(s(), end.t + 42 * 60000);
+  assert.match(line, /^Pacing, time since: fight 42 min \(2 log lines\); NPC talk \d+ min \(\d+ log lines\); discovery \d+ min/);
+  assert.equal(sinceText(30000), '<1 min');
+  assert.equal(sinceText(3 * 3600000), '3 h');
+  assert.equal(viewFor(s(), { role: 'player', id: 'p1' }).pace, undefined);
 });
 
 test('rulings: word overlap finds the similar ones', () => {

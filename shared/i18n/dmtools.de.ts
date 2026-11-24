@@ -17,4 +17,13 @@ export const dmtoolsDe: Record<string, string> = {
   'dmt.rulingDelete': 'Entscheidung löschen',
   'dmt.showAll': 'Alle {n} zeigen',
   'dmt.showFewer': 'Weniger zeigen',
+  'dmt.pace': 'Tempo',
+  'dmt.paceFight': 'Letzter Kampf',
+  'dmt.paceTalk': 'Letztes Gespräch mit einem NSC',
+  'dmt.paceFind': 'Letzte Entdeckung',
+  'dmt.fightNow': 'läuft gerade',
+  'dmt.never': 'noch nicht',
+  'dmt.justNow': 'gerade eben',
+  'dmt.minAgo': 'vor {n} Min.',
+  'dmt.hAgo': 'vor {n} Std.',
 };

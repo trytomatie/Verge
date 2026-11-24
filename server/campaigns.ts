@@ -60,6 +60,7 @@ function fresh(s: GameState) {
   s.chat = undefined;
   s.asks = undefined;
   s.jobs = undefined;
+  s.pace = undefined; // the pacing meter counts this game's log (server/dmtools.ts)
   s.settings.allowNames = undefined;
   for (const c of Object.values(s.characters)) delete c.player;
 }

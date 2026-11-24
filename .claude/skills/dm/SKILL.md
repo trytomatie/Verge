@@ -58,6 +58,9 @@ call without it), react to everything it returned, wait again. Never end the loo
 - Talk replies: play the NPC's reaction with the next `talk`, or `talk_end`.
 - Turns: on an NPC's turn `monster_turn`; on an unclaimed PC's turn play it (below).
 - Quiet for a while: one gentle nudge (an NPC speaks, a sound), at most one per two quiet waits.
+- Pacing: `look_at_table` says how long ago the last fight, NPC talk and discovery were (minutes and log
+  lines). When one of them is long ago, steer toward it: an ambush after a long talk, an NPC with news
+  after a long fight, a clue or a find when nothing new has turned up for a while.
 
 ## Asking the DM
 
