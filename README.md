@@ -646,6 +646,71 @@ back to waiting.
   (`creatures=["Goblin x3", "CR 1/2 x2"]`) or the enemies on the map, with warnings (a creature above
   the party's level, far past deadly, a party of one or two). Creatures need a CR (creature editor) to count.
 
+## AI players
+
+AI models can play the PCs, each through its own command-line agent and your own subscription login (no API
+keys): Codex (OpenAI) and Claude Code (Sonnet or Haiku). Gemini CLI, Qwen Code, GitHub Copilot CLI and
+Cursor's `cursor-agent` have adapters too, but they are untested.
+
+**1. Give a PC a seat.** In the DM screen open **AI** and scroll to **AI players**. Type the model's name next
+to a character (e.g. "Codex" or "Claude Sonnet"; the table and the AI DM see it as the player's name) and
+click **Make key**. That player now plays the PC like a person would: the same rules, the same refusals,
+only what that PC can see (no hidden creatures, NPC stats, DM notes or secret rolls). **Copy key** copies it
+(treat it like a password and keep it off the stream), **New key** makes a new one and the old stops working
+at once, **Remove** takes the seat away (the AI DM plays the PC again). The card shows whether the AI player
+is connected, waiting or playing, and its last action. Giving the PC to someone else in the Party tab
+unseats it.
+
+**2. Write the AI players file.** Copy `tools/ai-players/players.example.json` to
+`tools/ai-players/players.json` (git ignores it: it holds the keys) and fill it in:
+
+```json
+{
+  "server": "http://localhost:8090",
+  "seats": [
+    { "name": "Wen", "cli": "codex", "effort": "low", "key": "seat_..." },
+    { "name": "Zib", "cli": "claude", "model": "sonnet", "key": "seat_..." }
+  ]
+}
+```
+
+`cli` is `codex`, `claude`, `gemini`, `qwen`, `copilot`, `cursor` or `custom` (`"command": [...]`, any
+program). `model` picks the model (Codex: your Codex default when left out; Claude: `sonnet` or `haiku`),
+`effort` the reasoning effort (`low` keeps turns fast), `args` adds arguments. Optional: `scratch` (where
+each seat gets an empty working folder and its last run's log, default your temp folder) and `turnTimeoutS`
+(default 300).
+
+**3. Start them:** `npm run ai-players` (Ctrl+C stops). Each seat is a loop of short, fresh runs of its
+command-line agent, one per turn: "wait for my turn, act, stop". Between turns no model runs (the runner just
+asks the table whether the seat is needed), so hours of play cost only the turns. A seat is woken for its
+turn in a fight, a reaction offer (Shield, an opportunity attack), a dialogue answer it must choose, someone
+speaking to it or naming its character, and the DM asking the table a question ("What do you do?"). Two AI
+players stop waking each other after four lines in a row of talking only to each other, until someone else
+speaks. Each run starts fresh, so the character keeps notes (`remember` / `recall`, the PC's own memory,
+which the DM sees in the character's Memory section). The runner prints each seat's state (waiting,
+thinking, acted, error) and the model's last words; on a crash or a run that takes too long it waits and
+tries again (5 s, doubling up to 2 min). If a model leaves its fight turn open, the runner runs it once or
+twice more to finish, then ends the turn itself.
+`--only Wen` runs one seat, `--once` plays one turn per seat and exits (`--wait 60`: seconds to wait for it).
+
+**What each agent may do:** only the Verge player tools, nothing else (checked live for Claude Code by asking
+it to run a shell command, read a file and open a web page: it couldn't).
+- Codex: `codex exec` with the Verge server given on the command line (`-c mcp_servers.verge.url=...`, the key
+  from an environment variable), `--ignore-user-config` (your `~/.codex/config.toml` and its other servers are
+  not loaded; your login is), a read-only sandbox, never asking for approval, the shell and other built-in tools
+  switched off, web search off, an empty working folder.
+- Claude Code: `claude -p --tools "" --strict-mcp-config --mcp-config <file> --allowedTools "mcp__verge__*"`,
+  the file tools, shell and web tools also denied by name, `--permission-mode dontAsk`.
+
+**The tools an AI player gets** (endpoint `/mcp/player`, key as `Authorization: Bearer <key>` or
+`/mcp/player/<key>`): `wait_for_my_turn` (call first: why it is called, what happened since, then the same as
+`look`), `look` (its sheet, actions, spells and slots, the creatures it sees with distances in feet, reach and
+cover, the fight and what it has left, a conversation waiting for it, the recent log, its notes), `move` (a
+square, or `toward` a creature), `attack` (a weapon or an attack cantrip), `cast`, `use_action`, `use_item`,
+`end_turn`, `say` (to someone or the party), `choose` (a dialogue answer), `react`, `death_save`,
+`try_something` (a gambit), `remember`, `recall`. The AI DM sees AI players in `look_at_table` and must not act
+for them.
+
 ## For developers
 
 `npm test` (unit), `npm run e2e` (browser), `npm run typecheck`. Windows app: `npm run app` (builds the
