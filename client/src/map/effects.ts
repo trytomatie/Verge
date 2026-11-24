@@ -58,6 +58,13 @@ export class Effects {
     this.parts.push({ x, y, vx, vy, ay, t0, life, c, c2, px, a });
     if (this.parts.length > 1500) this.parts.splice(0, this.parts.length - 1500);
   }
+  /** Dust kicked up at the feet (a token set down): low grey-brown puffs spreading sideways along the ground. */
+  dust(x: number, y: number, start: number, unit: number, n = 20, k = 1) {
+    for (let i = 0; i < n; i++) {
+      const side = i % 2 ? 1 : -1, life = 450 + Math.random() * 300, d = unit * (0.3 + Math.random() * 0.45) * k;
+      this.spark(x + side * unit * (0.08 + Math.random() * 0.2) * k, y - Math.random() * unit * 0.08, (side * d) / life, (-unit * (0.05 + Math.random() * 0.12)) / life, start + Math.random() * 60, life, 0xc9b99c, 0xefe6d4, 2 + Math.round(Math.random() * 3), 0, 0.9);
+    }
+  }
   /** Sparkles drawn in toward the caster's hands (the wind-up of a cast). */
   charge(x: number, y: number, c: number, c2: number, start: number, unit: number) {
     for (let i = 0; i < 14; i++) {

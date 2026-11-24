@@ -47,6 +47,7 @@ test('DM: moving a PC across a wall with no way around carries it over (lift), n
     await page.waitForTimeout(300);
     await page.screenshot({ path: 'test-results/dm-lift.png' });
     await expect.poll(() => page.evaluate(id => { const v = (window as any).__vergeMap.token(id); return !v.lifting && Math.round(v.dx); }, tk.id)).toBe(to[0]);
+    await page.screenshot({ path: 'test-results/dm-lift-land.png' }); // the dust where it lands
     const t1 = Object.values((await dmState()).scenes[s0.activeScene].tokens).find(t => t.id === tk.id)!;
     expect([t1.x, t1.y]).toEqual(to);
     expect(errors).toEqual([]);

@@ -44,7 +44,7 @@ test('a DM move with a way around walls walks it (no lift)', () => {
 test('the carry: starts and ends on the ground, rises, travels the whole way, a short squash at the end', () => {
   assert.deepEqual(liftPose(0), { t: 0, h: 0, sway: 0, squash: 1 });
   const mid = liftPose(0.5);
-  assert.ok(mid.h > 0.6 && mid.t > 0.3 && mid.t < 0.7);
+  assert.ok(mid.h > 0.3 && mid.h < 0.5 && mid.t > 0.3 && mid.t < 0.7, 'just off the ground');
   assert.equal(liftPose(1).h, 0);
   assert.equal(liftPose(1).t, 1);
   assert.ok(liftPose(0.97).squash < 1);

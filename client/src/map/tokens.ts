@@ -29,12 +29,25 @@ export function hsl(h: number, s: number, l: number) {
 }
 
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?';
+/** A soft drop shadow as an ellipse of whole pixel rows (`p` = one sprite pixel): a faint rim and a darker core. */
+function pixelShadow(g: Graphics, rx: number, ry: number, p: number) {
+  g.clear();
+  p = Math.max(1, p);
+  for (const [k, a] of [[1, 0.2], [0.7, 0.2]] as const) {
+    const ny = Math.max(1, Math.round((ry * k) / p));
+    for (let j = -ny; j < ny; j++) {
+      const yc = (j + 0.5) / ny, w = Math.round((rx * k * Math.sqrt(Math.max(0, 1 - yc * yc))) / p) * p;
+      if (w > 0) g.rect(-w, -ry * 0.2 + j * p, w * 2, p).fill({ color: 0x000000, alpha: a });
+    }
+  }
+}
 const LUNGE = 0.22; // squares an attack without its own frames lunges forward
 const HOLD_MS = 120;
 
 export class TokenView {
   root = new Container();
   private ring = new Graphics();
+  private shadow = new Graphics(); // the drop shadow at the feet (pixel steps), over the ring, under the picture
   private sel = new Graphics();
   private turnG = new Graphics(); // whose turn: a gold ring under it...
   private turnArrow = new Graphics(); // ...and an arrow bobbing over its head
@@ -65,7 +78,7 @@ export class TokenView {
   // the local player's own WASD walk: drawn where the keys say, server echoes ignored meanwhile
   private steer: { x: number; y: number; until: number; run?: boolean } | null = null;
   // picked up and set down (the DM moving it where no path leads, and every move of a token without a sprite)
-  private lift: { from: Sq; to: Sq; t0: number; dur: number } | null = null;
+  private lift: { from: Sq; to: Sq; t0: number; dur: number; told?: boolean } | null = null;
   act: { a: string; d?: Dir; t0: number } | null = null;
   private shakeT0 = -1e9;
   private downT0: number | null = null;
@@ -77,7 +90,7 @@ export class TokenView {
     this.y = this.dy = d.t.y;
     this.facing = d.t.facing || 'down';
     this.stateFacing = d.t.facing;
-    this.root.addChild(this.turnG, this.sel, this.ring, this.body, this.hp, this.conds, this.turnArrow);
+    this.root.addChild(this.turnG, this.sel, this.ring, this.shadow, this.body, this.hp, this.conds, this.turnArrow);
     layer.addChild(this.root);
   }
 
@@ -133,6 +146,12 @@ export class TokenView {
     this.lift = { from, to, t0: now, dur: liftDur(Math.hypot(to[0] - from[0], to[1] - from[1])) };
   }
   get hasSprite() { return !!this.info; }
+  /** A carry that started since the last call (once each), for the stage's dust and sounds. */
+  takeLift() {
+    if (!this.lift || this.lift.told) return null;
+    this.lift.told = true;
+    return this.lift;
+  }
   get lifting() { return !!this.lift; }
 
   /** The local player's WASD walk: draw the token at (x, y) walking toward (vx, vy) this frame. */
@@ -203,8 +222,8 @@ export class TokenView {
     this.root.alpha = t.hidden ? 0.45 : 1;
     // ground ring in the side's colour (none while down) and the selection glow
     this.ring.clear();
-    this.ring.ellipse(0, -u * 0.02, u * 0.32, u * 0.11).fill({ color: 0x000000, alpha: 0.32 }); // shadow
     if (!down) this.ring.ellipse(0, -u * 0.02, u * 0.4, u * 0.15).fill({ color: SIDE_COLOR[side], alpha: 0.16 }).stroke({ width: Math.max(1.5, u * 0.035), color: SIDE_COLOR[side], alpha: 0.95 });
+    pixelShadow(this.shadow, u * 0.3, u * 0.1, u / 40);
     this.sel.clear();
     if (d.selected) this.sel.ellipse(0, -u * 0.02, u * 0.5, u * 0.2).stroke({ width: Math.max(2, u * 0.05), color: 0xfde047 }).ellipse(0, -u * 0.02, u * 0.5, u * 0.2).fill({ color: 0xfde047, alpha: 0.18 });
     this.turnG.clear();
@@ -340,6 +359,8 @@ export class TokenView {
     else this.body.rotation = lifted.sway;
     this.body.y = -lifted.h * unitPx(g);
     this.body.scale.y = lifted.squash;
+    this.shadow.scale.set(1 - lifted.h * 0.7); // carried: the shadow stays on the floor, smaller and fainter
+    this.shadow.alpha = 1 - lifted.h * 1.2;
     // hit shake
     const st = now - this.shakeT0;
     if (st >= 0 && st < 320) ox += Math.sin(st / 16) * unitPx(g) * 0.07 * (1 - st / 320);

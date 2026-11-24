@@ -1307,11 +1307,26 @@ export class MapStage {
     this.doorsOpen = new Map((sc.doors || []).map(d => [d.id, !!d.open]));
   }
 
+  /** A token picked up and set down: a puff and a soft whoosh as it leaves the ground, dust and a thud where it lands
+   *  (the floor's own footstep sound, twice: both feet). */
+  private carryFx(v: TokenView, l: { from: Sq; to: Sq; t0: number; dur: number }) {
+    const g = this.grid, sc = this.scene!, feet = (p: Sq) => ({ x: g.offsetX + (p[0] + v.size / 2) * g.size, y: g.offsetY + (p[1] + v.size * 0.9) * g.size });
+    const a = feet(l.from), b = feet(l.to), land = l.t0 + l.dur * 0.93, k = Math.sqrt(v.size);
+    this.effects.dust(a.x, a.y, l.t0 + 40, this.unit, 8, k);
+    this.effects.dust(b.x, b.y, land, this.unit, 24, k);
+    this.sound('miss', a, { gain: 0.35 });
+    const surf = surfaceOf(sc, l.to[0] + (v.size - 1) / 2, l.to[1] + v.size - 1, this.room);
+    this.sound(`step.${surf}`, b, { at: land, gain: 1.6 });
+    this.sound(`step.${surf}`, b, { at: land + 70, gain: 1.2 });
+  }
+
   /** Footsteps on the walk cycle's contact frames: quiet, only for tokens on view, my own a little louder. */
   private footsteps(now: number) {
     const sc = this.scene, w = this.app.screen.width, h = this.app.screen.height, g = this.grid;
     if (!sc) return;
     for (const v of this.tokens.values()) {
+      const lift = v.takeLift();
+      if (lift) this.carryFx(v, lift);
       if (!v.stepped(now) || v.down) continue;
       const c = v.centre(g), s = this.toScreen(c.x, c.y);
       if (!onView(s.x, s.y, w, h, 40)) continue;

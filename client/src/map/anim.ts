@@ -161,7 +161,7 @@ export function along(path: Sq[], k: number, prev: Dir): { x: number; y: number;
 
 /** "Picked up and set down": how long the hand carries a token `dist` squares (ms). */
 export const liftDur = (dist: number) => Math.round(Math.min(1300, 520 + dist * 70));
-const LIFT_H = 0.7; // squares up in the air
+const LIFT_H = 0.32; // squares up in the air: just off the ground
 
 /** The pick-up at progress k (0..1): `t` = share of the way travelled, `h` = height over the ground (squares),
  *  `sway` = a little swing while carried (radians), `squash` = vertical scale (a bump when it lands).
@@ -172,7 +172,7 @@ export function liftPose(k: number): { t: number; h: number; sway: number; squas
   if (k < 0.22) return { t: 0, h: LIFT_H * ease(k / 0.22), sway: 0, squash: 1 };
   if (k < 0.78) {
     const u = (k - 0.22) / 0.56, t = ease(u);
-    return { t, h: LIFT_H + Math.sin(Math.PI * u) * 0.25, sway: Math.sin(u * Math.PI * 2) * 0.12, squash: 1 };
+    return { t, h: LIFT_H + Math.sin(Math.PI * u) * 0.08, sway: Math.sin(u * Math.PI * 2) * 0.07, squash: 1 };
   }
   if (k < 0.94) {
     const u = (k - 0.78) / 0.16;
