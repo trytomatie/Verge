@@ -120,7 +120,11 @@ async function run(t) {
 }
 const queue = [...tasks];
 await Promise.all(Array.from({ length: CONC }, async () => {
-  while (queue.length) { const t = queue.shift(); try { await run(t); } catch (e) { log('ERROR', t.c.spec.id, t.n, t.d, String(e.message).slice(0, 300)); } }
+  while (queue.length) { const t = queue.shift(); try { await run(t); } catch (e) {
+    // HTTP 409 "already has <direction>": an earlier, interrupted run made it after all; just download it
+    if (/HTTP 409 .*already has/.test(e.message)) { t.c.state.done[`${t.n}_${t.d}`] = true; t.c.save(); log('already made', t.c.spec.id, t.n, t.d); }
+    else log('ERROR', t.c.spec.id, t.n, t.d, String(e.message).slice(0, 300));
+  } }
 }));
 log('generations used', used);
 
