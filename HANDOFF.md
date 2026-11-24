@@ -725,8 +725,8 @@ other PCs and runs the table).
   and the bake swaps those exact colours for the chosen authored ramp; clothes keep `FIXED` colours (the user's
   "no palette swaps" rule: only these three slots, from hand-picked ramps). UI `client/src/create/LookBuilder.tsx`
   (Appearance step and the creature editor, behind a From parts / Ready-made `Segmented`).
-- **PixelLab sheets** (the `cleric` sprite): made with the PixelLab API (style reference = chris + john, 4-direction
-  character, PixMiniMax animations, 8 frames each on a 92x92 canvas), packed into one sheet of 94x71 cells: idle =
+- **PixelLab sheets** (the `cleric` and `chris` sprites): made with the PixelLab API (cleric: style reference = chris
+  + john; chris: imported from his old hand-made idle frames, which stay his idles), 4-direction character, PixMiniMax animations, 8 frames each on a 92x92 canvas), packed into one sheet of 94x71 cells: idle =
   the still rotation frame per facing (the user wants no idle animation), walk / run / atk per facing (left =
   right mirrored), cast + wave / laugh / angry / cheer facing down. Its `index.json` entry carries `fps` per anim
   base name; `anim.ts` (`actLen` / `actFrame` / `cellFor`) then plays every frame in order at that rate (emotes

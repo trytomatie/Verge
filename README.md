@@ -61,7 +61,7 @@ Open the link, type your name and the table password, pick your character. If th
   shown locked), Appearance (name, map sprite, portrait cut from the sprite) and Review. The map sprite is
   **From parts** or **Ready-made**: from parts you pick race, clothes, hair and beard with ◀ ▶, skin, hair
   and eye colour from swatches (or **Random**), and the preview walks and turns; ready-made picks one of the
-  drawn sprites (the **Cleric** walks, runs, attacks and casts with 8 frames each). The parts art is a placeholder for now (one race). The sheet on the
+  drawn sprites (**Chris** and the **Cleric** walk, run, attack and cast with 8 frames each). The parts art is a placeholder for now (one race). The sheet on the
   right updates live. Hover (or focus) anything you can pick for a tooltip: a race's bonuses and traits, a
   class's proficiencies, casting and level 1-3 features, a spell's school, range, components and dice, an
   item's stats, what an ability, skill or fighting style does (a race, class or background in the list
