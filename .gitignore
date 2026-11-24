@@ -6,6 +6,9 @@ cloudflared.exe
 *.log
 .claude/settings.local.json
 tests/e2e/.saves/
+tests/e2e/.reviews/
+# dev review tool saves (F9 with --dev): screenshots + notes for Claude to read
+reviews/
 test-results/
 playwright-report/
 shot*.png

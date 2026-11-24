@@ -879,3 +879,19 @@ client and the app, then starts it with Electron), `npm run dist` (the installer
 `desktop/release/Verge-Setup-<version>.exe`; it fails if anything but the allowlisted built-in campaigns
 would ship). Code in `desktop/`, see `HANDOFF.md`. Testing tools for running a table
 without people: see `HANDOFF.md` section 4.
+
+### Review tool (dev)
+
+Only when the server runs with `--dev` (`npm run dev`); production builds don't contain it. On any page
+(player, DM, stream) press **F9** or the small "Review" button in the bottom-right corner (not on the stream page). A see-through
+layer covers the page (clicks don't reach the game) with a toolbar:
+
+1. **Pin**: click to drop a numbered pin. **Box**: drag to draw a box. Each new mark asks for a note
+   (Enter keeps it, it can stay empty).
+2. Click a mark (a box by its label) to change its note or delete it (Del); drag it to move it.
+3. **Undo** removes the last mark, **Clear** all of them. The wide field is a note for the whole review.
+4. **Save** writes `reviews/<YYYY-MM-DD_HH-MM-SS>-<first words of the note>/` in the repo: `shot.png` (the
+   screen with the marks), `shot-clean.png` (without) and `review.json` (each mark's position and note,
+   the element under it, on the map the square and the token, the scene, fight round, selection, recent
+   console errors, the git commit). The toolbar shows "Saved: reviews/<folder>": tell Claude that folder.
+5. **Close**, Esc or F9 again closes it. `reviews/` is not in git.

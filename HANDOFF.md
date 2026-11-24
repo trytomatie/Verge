@@ -956,6 +956,21 @@ other PCs and runs the table).
   `{ url, port, cfg, publicUrl(), tunnel.open/close/running, campaigns.list/active/switchTo, dmCookie(), stop() }`;
   `stop()` flushes the save first, then closes sockets and the port; a busy port rejects with EADDRINUSE.
   Saves: `saves/<campaign>/state.json` (atomic) + history; seed `<seeds>/<id>/campaign.json`.
+- **Dev review tool** (`client/src/review/`, `server/review.ts`, tests `tests/review.test.ts`, e2e `review.spec.ts`):
+  the developer marks things on any page and Claude reads them from disk. main.tsx imports `Review.tsx` only when
+  `import.meta.env.DEV` (Vite middleware = `--dev`), so a build has none of it; `POST /api/dev/review` answers 404
+  without `--dev` (15 MB, PNG checked, slug sanitized, never outside the folder). F9 / the corner button opens an
+  overlay (own React root `[data-review-root]`, keys stopped from reaching the app while open): pins, boxes, notes,
+  drag to move. Save: `capture.ts` copies every canvas in an animation frame (the map via `__vergeMap.frame()`,
+  which renders first; WebGL buffers are cleared after the frame), overrides their `toDataURL` with the copy while
+  `modern-screenshot` draws the DOM at devicePixelRatio (the Google pixel fonts are fetched and inlined: their
+  stylesheet is cross-origin), then draws the marks. `review.json`: marks with the element under each (tag, classes,
+  aria, text, selector, React component from the fiber) and on the map `__vergeMap.at()` = square + token
+  (`pure.ts mapTarget`), `gameContext` (scene, combat, selected / own token, my PC: ids and names only), last 20
+  console errors / warnings, capture problems, the server's git commit / branch. Folder: `reviews/<local time>[-slug]`
+  in the repo (gitignored), or `ServerOptions.reviewsDir` / env `VERGE_REVIEWS_DIR` (the e2e uses
+  `tests/e2e/.reviews`). shortcut: English only (dev tool); no arrow tool; a page that scrolls is shot at the
+  viewport only; when the DOM renderer fails the shot is the canvases on black (`captureProblems` says why).
 - **Windows app** (`desktop/`): Electron 45 (bundled Node 24 would even strip types, but the main process is
   bundled with esbuild anyway: `desktop/build.ts` -> `desktop/dist/main.mjs`, ESM with a createRequire banner;
   externals electron, vite, ws's optional natives, sharp). `desktop/main.ts` runs `startServer` in the main process,
@@ -993,6 +1008,7 @@ other PCs and runs the table).
 | Streaming on Twitch (chat hooks, stream tab, OBS overlay) | unit-tested (IRC lines, fake socket, every hook, MCP over HTTP); e2e with the test chat and the overlay; never connected to real Twitch yet |
 | Stream page (/stream for OBS, party view, stream key) | unit-tested (party view leaks, key auth, rotation); e2e with 1920 x 1080 screenshots; soak run in Chrome; not tried in OBS itself yet |
 | AI player seats (player MCP, runner, DM card) | unit-tested + runner end to end with a fake CLI; live: Claude Code (Sonnet) played a fight turn, shell/file/web refused; Codex flags parse but its live turn is untested (the login on this machine was revoked); gemini/qwen/copilot/cursor adapters untested |
+| Dev review tool (F9: marks, screenshot, review.json) | unit-tested (endpoint, helpers); e2e on the DM page at 2x, shot checked by eye (fonts, frames, map) |
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |
 
 Known gaps: monster AI casts only damage/heal/control spells (no buffs, summons, teleports; the AI DM can cast them with
@@ -1029,6 +1045,8 @@ same icon sheet prompt; the DM screen uses the kit but isn't redesigned to the m
   'targets=["Snikkle"]'` calls the MCP tools like a connected AI (`--list` for all tools).
 - `node tools/shot.ts --config <cfg> (--dm | --name Chris) --out x.png [--keys c] [--click sel]
   [--clip x,y,w,h --scale 3]` screenshots a view (read the PNG to check it).
+- **Reviews from the user:** with `--dev`, F9 saves `reviews/<folder>/` (`shot.png`, `shot-clean.png`,
+  `review.json`); when the user names a folder, read the JSON and look at the shot (see Dev review tool).
 - `client/map-dev.html` (via `npm run dev`, `/map-dev.html`) is the map renderer's own harness; the spell dropdown + Cast
   (or `window.castSpell(name)` from Playwright) plays any spell as the engine sends it.
 

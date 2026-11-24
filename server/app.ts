@@ -27,6 +27,7 @@ import { eventFor, fightFor, tokenVisible, viewFor } from './view.ts';
 import { packScene } from '../shared/grid.ts';
 import { visionMatters } from '../shared/vision.ts';
 import { sfxManifest } from './sfxbank.ts';
+import { reviewRoute } from './review.ts';
 
 export interface ServerOptions {
   root?: string; // the folder the defaults below are in (the repo)
@@ -41,6 +42,7 @@ export interface ServerOptions {
   tunnel?: boolean; // start the Cloudflare tunnel right away
   dev?: boolean; // Vite middleware with live reload instead of distDir
   fresh?: boolean; // drop the campaign's save first (start from the seed)
+  reviewsDir?: string; // dev review tool saves (default reviews/ in the repo, or env VERGE_REVIEWS_DIR)
   noTwitch?: boolean; // never connect to Twitch (tests; also env VERGE_NO_TWITCH=1): the test chat still works
 }
 
@@ -62,6 +64,7 @@ export async function startServer(opts: ServerOptions = {}) {
   const seeds = customDir === seedsDir ? [seedsDir] : [seedsDir, customDir]; // a built-in id wins
   const distDir = path.resolve(opts.distDir || path.join(root, 'dist'));
   const assetsDir = path.resolve(opts.assetsDir || path.join(root, 'assets'));
+  const reviewsDir = path.resolve(opts.reviewsDir || process.env.VERGE_REVIEWS_DIR || path.join(root, 'reviews'));
   if (opts.fresh) fs.rmSync(path.join(savesDir, cfg.campaign), { recursive: true, force: true });
 
   let saver = makeSaver(cfg.campaign, savesDir);
@@ -349,6 +352,8 @@ export async function startServer(opts: ServerOptions = {}) {
         }
         return json(res, 200, { ok: true, waiting: !!player.lobby }, { 'set-cookie': auth.cookie(req, { role: 'player', id: player.id }) });
       }
+      // dev review tool (server/review.ts): screenshot + marks into reviews/; 404 without --dev
+      if (p === '/api/dev/review') return await reviewRoute(req, res, { enabled: dev, dir: reviewsDir, originOk, repo: root });
       // the OBS overlay (no login: a browser source has none): only what the stream shows anyway (server/stream.ts)
       if (p === '/api/overlay') return json(res, 200, stream.overlay());
       if (p === '/overlay') {
