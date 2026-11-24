@@ -1,6 +1,6 @@
 // A Verge map from a tile kit (kitlib.mjs: an imported kit, saves/<campaign>/kits/<id>/, with the masks edited in
 // Verge's kit editor, or a raw PixelLab kit folder) and a text layout.
-//   node tools/pixellab/map.mjs <kit dir> <layout.txt> <out prefix> [--double]
+//   node tools/pixellab/map.mjs <kit dir> <layout.txt> <out prefix> [--double] [--scale N]
 // Layout: one character per tile corner, '#' rock, anything else floor (cols+1 x rows+1). --double doubles every
 // character both ways (a rough sketch becomes a layout where each wall step is 2 squares: the kit has no tile for
 // a face that steps every square). Writes:
@@ -17,7 +17,9 @@ import { loadKit } from './kitlib.mjs';
 
 const args = process.argv.slice(2);
 const double = args.includes('--double');
-const [dir, layoutFile, out] = args.filter(a => a !== '--double');
+// --scale N: the pictures N times bigger, nearest neighbour (a 16 px kit at 2 = 32 px per square like a room kit)
+const si = args.indexOf('--scale'), SCALE = si >= 0 ? Math.max(1, Math.round(Number(args[si + 1]) || 1)) : 1;
+const [dir, layoutFile, out] = args.filter((a, i) => a !== '--double' && i !== si && i !== si + 1);
 const kit = await loadKit(dir);
 const { T, raw, tiles } = kit;
 
@@ -77,9 +79,13 @@ for (let cy = 0; cy < rows * F; cy++) for (let cx = 0; cx < cols * F; cx++) {
   for (let y = Math.floor(cy * cell); y < Math.floor((cy + 1) * cell); y++) for (let x = Math.floor(cx * cell); x < Math.floor((cx + 1) * cell); x++) n++, (s += solid[y * PW + x]);
   if (s * 2 >= n) walls.push(`${cx},${cy}`);
 }
-await sharp({ create: { ...blank, background: '#000' } }).composite(base).png().toFile(`${out}.png`);
-await sharp({ create: blank }).composite(over).png().toFile(`${out}-over.png`);
+const big = async (img, file) => {
+  const b = await img.png().toBuffer();
+  await (SCALE > 1 ? sharp(b).resize(cols * T * SCALE, rows * T * SCALE, { kernel: 'nearest' }) : sharp(b)).png().toFile(file);
+};
+await big(sharp({ create: { ...blank, background: '#000' } }).composite(base), `${out}.png`);
+await big(sharp({ create: blank }).composite(over), `${out}-over.png`);
 // grid for sceneAdd: a fine scene (feet 1), `size` px per 1 ft cell
 const kitRef = fs.existsSync(path.join(dir, 'kit.json')) ? { id: path.basename(path.resolve(dir)), tiles: placed.map(([t]) => tiles.indexOf(t)) } : undefined;
-fs.writeFileSync(`${out}.json`, JSON.stringify({ grid: { feet: 1, size: cell, cols: cols * F, rows: rows * F }, walls, ...(kitRef ? { kit: kitRef } : {}) }) + '\n');
+fs.writeFileSync(`${out}.json`, JSON.stringify({ grid: { feet: 1, size: cell * SCALE, cols: cols * F, rows: rows * F }, walls, ...(kitRef ? { kit: kitRef } : {}) }) + '\n');
 console.log('wrote', `${out}.png`, `${out}-over.png`, `${out}.json`, `${cols}x${rows} squares, ${walls.length} wall cells (1 ft)`, miss.size ? `NO TILE at ${[...miss].join(' ')} (make wall steps 2 squares, or use --double)` : '');

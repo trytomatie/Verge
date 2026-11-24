@@ -12,6 +12,12 @@ Make one room in the look you want (`POST /v2/rooms`, `theme`: one line, e.g. "A
 stone rim). One kit makes any number of maps. A new room with `style_room_id` takes an earlier room's walls, so a
 building's kits match.
 
+A cheaper kit: a generated cliff tileset (`POST /v2/create-tileset`, `transition_size: 1.0`, lower / upper /
+transition descriptions, optional 16 px reference tiles cut from a kit): `mode: 'standard'` with 16 px tiles costs
+1 generation (pro mode at 32 px: 15). Save the answer of `GET /v2/tilesets/{id}` as JSON and import that file the
+same way (step 2); build its maps with `--scale 2` for 32 px per square. Tested: the layout and collision work; the
+first try's wall face came out floor-brown, a stronger transition description is the next thing to try.
+
 ## 2. Import it into the campaign
 
 `node tools/pixellab/kit.mjs <unzipped kit> <saves>/<campaign>/kits [id]` writes `<id>/sheet.png`, `kit.json`
@@ -47,7 +53,7 @@ A text file, one character per tile corner: `#` rock, `.` floor. Wall steps must
 has no tile for a face that steps every square): sketch it small and pass `--double`, which doubles every
 character both ways.
 
-`node tools/pixellab/map.mjs <saves>/<campaign>/kits/<id> <layout.txt> <out prefix> [--double]` writes
+`node tools/pixellab/map.mjs <saves>/<campaign>/kits/<id> <layout.txt> <out prefix> [--double] [--scale N]` writes
 `<out>.png` (32 px per 5 ft square), `<out>-over.png` (the kit's overlay pixels, transparent elsewhere) and
 `<out>.json` (`{ grid, walls, kit }` for a fine scene: 1 ft cells of 6.4 px; a cell is a wall when half its pixels
 are solid; `kit`: the kit id and the kit tile on each square). A raw kit folder works too (its masks are traced on
