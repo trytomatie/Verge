@@ -318,6 +318,9 @@ export interface Scene {
   // Light and vision (shared/vision.ts): the scene's light level (default bright), the DM's placed lights,
   // and for players only the squares their PCs see now (one digit per square, see visionFor).
   light?: 'bright' | 'dim' | 'dark';
+  // How the scene sounds (client/src/audio/cues.ts spaceOf: the reverb and the footsteps): the DM's choice; unset =
+  // guessed from the name, the ambience and the light.
+  space?: 'outdoor' | 'indoor' | 'cave';
   lights?: LightSource[];
   vis?: string;
   // Wire only (shared/grid.ts packScene): walls, low, fog and vis of big scenes as run lengths; net.ts unpacks.

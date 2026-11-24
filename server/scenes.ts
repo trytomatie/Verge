@@ -137,7 +137,7 @@ export const sceneHandlers: Record<string, Handler> = {
   /** Rename a scene, change its grid or its entry ("x,y", '' or null clears it); squares that fall off a
    *  smaller grid lose their walls/fog/entry and tokens move back inside. `fine` (or a grid with feet 1 / 5+)
    *  switches between 5 ft squares and 1 ft cells: tokens, walls, fog and entry convert (shared/grid.ts). */
-  sceneUpdate(ctx, a: { id: string; name?: string; grid?: Partial<Grid>; entry?: string | null; fine?: boolean }) {
+  sceneUpdate(ctx, a: { id: string; name?: string; grid?: Partial<Grid>; entry?: string | null; fine?: boolean; space?: string | null }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM edits scenes';
     const sc = ctx.state.scenes[a.id];
     if (!sc) return 'No such scene';
@@ -168,6 +168,11 @@ export const sceneHandlers: Record<string, Handler> = {
       clipAreas(sc, k => inGrid(g, k));
       if (sc.entry && !inGrid(g, sc.entry)) delete sc.entry;
       if (sc.fog) sc.fog.revealed = sc.fog.revealed.filter(k => inGrid(g, k));
+    }
+    if (a.space === null || a.space === '') delete sc.space;
+    else if (a.space !== undefined) {
+      if (a.space !== 'outdoor' && a.space !== 'indoor' && a.space !== 'cave') return 'The sound space is outdoor, indoor or cave (empty: guessed)';
+      sc.space = a.space;
     }
     if (a.entry === null || a.entry === '') delete sc.entry;
     else if (a.entry !== undefined) {
