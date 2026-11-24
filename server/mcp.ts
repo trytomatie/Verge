@@ -39,7 +39,7 @@ import { answerLine, askTools, openAskLine } from './ask-mcp.ts';
 import { MEMORY_TOOLS, memoryTools } from './memory-mcp.ts';
 import { createMemoryContext, memoryListLine, memTarget, tail, talkersIn } from './memory.ts';
 import { doorLines, mapTools, type MapFile, type ToolOut } from './map-mcp.ts';
-import { findTopic, paceLine, rulingsLine, talksLike, templateOf, topicLines, voiceLine } from './dmtools.ts';
+import { findTopic, hintLines, paceLine, rulingsLine, talksLike, templateOf, topicLines, voiceLine } from './dmtools.ts';
 import { dmTools } from './dmtools-mcp.ts';
 
 const AI = { role: 'ai' } as const;
@@ -343,6 +343,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     L.push(...questLines(s));
     const pace = paceLine(s); // time since the last fight, NPC talk, discovery (server/dmtools.ts)
     if (pace) L.push(pace);
+    L.push(...hintLines(s)); // what each player enjoys (server/dmtools.ts; off with settings.playerHints)
     L.push(...topicLines(s)); // note topics: title + newest line each (server/dmtools.ts)
     if (s.notes) L.push(`DM notes${s.notes.length > 600 ? ' (newest part)' : ''}: ${tail(s.notes, 600)}`);
     const mem = memoryListLine(s);

@@ -35,7 +35,7 @@ import { dmTokenItems, doorItems, doorTitle, TokenMenu, type DoorMenuAt, type Me
 import { DmJournalButton } from '../journal/DmJournal.tsx';
 import { JobCards, OPEN_REF, type JobRef } from './Jobs.tsx';
 import { NoteTopics, Rulings } from './DmNotes.tsx';
-import { PaceReadout } from './AiExtras.tsx';
+import { HintsToggle, PaceReadout } from './AiExtras.tsx';
 import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
 
@@ -526,7 +526,7 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
           <Rulings state={state} />
         </div>
       )}
-      {tab === 'ai' && <div className="col"><PaceReadout state={state} /><ConnectAi state={state} /></div>}
+      {tab === 'ai' && <div className="col"><PaceReadout state={state} /><HintsToggle state={state} /><ConnectAi state={state} /></div>}
       {tab === 'handouts' && <HandoutsPanel state={state} />}
       {tab === 'rewards' && <RewardPanel state={state} />}
       {tab === 'settings' && <SettingsPanel state={state} />}

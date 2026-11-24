@@ -1,7 +1,7 @@
 // Helpers that keep the AI DM consistent across sessions: how NPCs talk (NpcTemplate.voice), DM notes
-// by topic (GameState.topics), past rulings (GameState.rulings) and the pacing meter (GameState.pace).
-// Everything here is DM-only (view.ts drops it for players).
-import type { GameState, Id, NoteTopic, NpcTemplate, PaceMark, Ruling } from '../shared/types.ts';
+// by topic (GameState.topics), past rulings (GameState.rulings), the pacing meter (GameState.pace) and
+// player hints (GameState.hints). Everything here is DM-only (view.ts drops it for players).
+import type { Actor, GameState, Id, NoteTopic, NpcTemplate, PaceMark, PlayerHints, Ruling } from '../shared/types.ts';
 import { isDmSide, type Handler } from './table.ts';
 
 const low = (x: string) => x.trim().toLowerCase();
@@ -148,6 +148,111 @@ export function paceLine(s: GameState, now = Date.now()): string {
   if (!p || (!p.fight && !p.talk && !p.find && !s.combat)) return '';
   const ago = (m?: PaceMark) => (m ? `${sinceText(now - m.t)} (${Math.max(0, s.logN - m.n)} log lines)` : 'never');
   return `Pacing, time since: fight ${s.combat ? 'on now' : ago(p.fight)}; NPC talk ${ago(p.talk)}; discovery ${ago(p.find)}`;
+}
+
+/* ---------------------------------------------------------------------- player hints */
+
+type Style = keyof PlayerHints['styles'];
+const TONES: [string, RegExp][] = [
+  ['flirt', /\b(flirt\w*|wink\w*|kiss\w*|beautiful|gorgeous|handsome|pretty|darling|sweetheart|cutie|cute|charming|lovely|date with|blush\w*)\b/i],
+  ['joke', /\b(jok\w+|haha\w*|lol|funny|pun|kidding)\b/i],
+  ['threaten', /\b(threat\w*|kill you|hurt you|or else|break your|gut you|cut you|you'?ll regret)\b/i],
+  ['kind', /\b(thank\w*|please|sorry|help you|don'?t worry|are you (ok|okay|alright))\b/i],
+];
+const SKILL_TONE: Record<string, string> = { persuasion: 'persuade', deception: 'lie', intimidation: 'threaten', insight: 'insight', performance: 'joke' };
+const TONE_WORD: Record<string, string> = { flirt: 'flirting', joke: 'jokes', threaten: 'threats', kind: 'kindness', ask: 'asking questions', persuade: 'persuading', lie: 'lying', insight: 'reading people' };
+const STYLE_WORD: Record<Style, [string, string]> = { talk: ['talking', 'talks'], fight: ['fighting', 'fights'], sneak: ['sneaking', 'sneaks'], search: ['searching', 'searches'], tricks: ['gambits', 'tries gambits'] };
+
+/** The tones a line of dialogue has: from its words, a question mark, and the skill of the option picked. */
+export function tonesOf(text: string, skill?: string): string[] {
+  const out = TONES.filter(([, re]) => re.test(text)).map(([k]) => k);
+  const sk = SKILL_TONE[low(skill || '').split(/\s/)[0]];
+  if (sk && !out.includes(sk)) out.push(sk);
+  if (/\?\s*$/.test(text.trim()) && !out.length) out.push('ask');
+  return out;
+}
+
+/** What a dice roll's label says about the play: Stealth = sneaking, Perception = searching, Persuasion = talking. */
+function rollStyle(label: string): Style | undefined {
+  const l = low(label);
+  if (/stealth|sleight/.test(l)) return 'sneak';
+  if (/percep|investig|search|survival/.test(l)) return 'search';
+  if (/persua|decep|intimid|insight|perform/.test(l)) return 'talk';
+  return undefined;
+}
+
+/** After every action (table.act): what a player's action says about how they like to play. Off (and the
+ *  counts dropped) while settings.playerHints is false. `data` = the handler's result (a talk reply's pick). */
+export function trackHints(s: GameState, a: Act, actor: Actor, data?: unknown) {
+  if (s.settings.playerHints === false) return void (s.hints && delete s.hints);
+  if (actor.role !== 'player') return;
+  const sc = s.scenes[s.activeScene];
+  const charAt = (id: unknown) => {
+    const t = typeof id === 'string' ? sc?.tokens[id] : undefined;
+    return t?.charId ? s.characters[t.charId] : undefined;
+  };
+  const h = () => ((s.hints ??= {})[actor.id] ??= { styles: {}, tones: {}, npcs: {} });
+  const style = (k: Style) => void (h().styles[k] = (h().styles[k] || 0) + 1);
+  const tone = (text: string, skill?: string) => tonesOf(text, skill).forEach(k => (h().tones[k] = (h().tones[k] || 0) + 1));
+  const npc = (name: string) => name && (h().npcs[name] = (h().npcs[name] || 0) + 1);
+  const d = (data || {}) as { npc?: string; text?: string; skill?: string };
+  switch (a.type) {
+    case 'talkReply':
+      style('talk');
+      npc(String(d.npc || ''));
+      tone(String(d.text || ''), d.skill);
+      break;
+    case 'say': {
+      const c = charAt(a.to);
+      if (c?.kind !== 'npc') break; // only words spoken to an NPC
+      style('talk');
+      npc(templateOf(s, c.id)?.sheet.name || c.sheet.name);
+      tone(String(a.text || ''));
+      break;
+    }
+    case 'roll': {
+      const k = rollStyle(String(a.label || ''));
+      if (k) style(k);
+      break;
+    }
+    case 'creative':
+      style('tricks');
+      break;
+    case 'takeItem':
+      style('search'); // looting
+      break;
+    case 'use': {
+      const id = String(a.action || '');
+      if (id === 'act:hide') style('sneak');
+      else if (id !== 'act:talk' && (((a.targets as unknown[]) || []).some(t => charAt(t)?.kind === 'npc' && charAt(t)?.side === 'enemy') || (s.combat && a.at))) style('fight');
+      break;
+    }
+  }
+}
+
+/** One player's hint: "likes talking, flirting; talks most to Seraphine; rarely fights", or '' with too little to go on. */
+export function hintText(x: PlayerHints): string {
+  const st = Object.entries(x.styles) as [Style, number][];
+  const total = st.reduce((n, [, v]) => n + v, 0);
+  if (total < 3) return '';
+  const likes = st.filter(([, v]) => v / total >= 0.3).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => STYLE_WORD[k][0]);
+  const tones = Object.entries(x.tones), toneSum = tones.reduce((n, [, v]) => n + v, 0);
+  const top = tones.filter(([, v]) => v >= 2 && v / toneSum >= 0.3).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => TONE_WORD[k] || k);
+  const npc = Object.entries(x.npcs).filter(([, v]) => v >= 2).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const rarely = total >= 8 ? (['talk', 'fight', 'sneak', 'search'] as Style[]).filter(k => (x.styles[k] || 0) / total < 0.1).map(k => STYLE_WORD[k][1]) : [];
+  return [[...likes, ...top].length ? `likes ${[...likes, ...top].join(', ')}` : '', npc ? `talks most to ${npc}` : '', rarely.length ? `rarely ${rarely.join(', ')}` : ''].filter(Boolean).join('; ');
+}
+
+/** look_at_table's player hints: one line per player with enough to go on; [] when off or empty. */
+export function hintLines(s: GameState): string[] {
+  if (s.settings.playerHints === false) return [];
+  const rows = Object.entries(s.hints || {}).flatMap(([id, x]) => {
+    const p = s.players[id], text = hintText(x);
+    if (!p || !text) return [];
+    const pc = p.charId && s.characters[p.charId]?.sheet.name;
+    return [`  ${p.name}${pc ? ` (${pc})` : ''}: ${text}`];
+  });
+  return rows.length ? ['Player hints (play to what they enjoy):', ...rows] : [];
 }
 
 const keepTail = (text: string) => (text.length > TOPIC_CHARS ? text.slice(text.length - TOPIC_CHARS).replace(/^[^\n]*\n/, '') : text);

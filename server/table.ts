@@ -14,7 +14,7 @@ import { libraryHandlers } from './library.ts';
 import { chatHandlers } from './chat.ts';
 import { askHandlers } from './ask.ts';
 import { memoryHandlers } from './memory.ts';
-import { dmToolHandlers, trackPace } from './dmtools.ts';
+import { dmToolHandlers, trackHints, trackPace } from './dmtools.ts';
 import { jobHandlers } from './jobs.ts';
 import { shopHandlers } from './shop.ts';
 import { lobbyHandlers } from './lobby.ts';
@@ -568,6 +568,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
     }
     liftFog(state); // the fog follows the party's sight (server/sight.ts)
     trackPace(state, action); // the AI's pacing meter (server/dmtools.ts)
+    trackHints(state, action, actor, r && typeof r === 'object' ? r.data : undefined); // what each player enjoys (server/dmtools.ts)
     opts.onChange?.(state, action);
     return { ok: true, data: r && typeof r === 'object' ? r.data : undefined };
   }

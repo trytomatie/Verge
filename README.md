@@ -526,6 +526,13 @@ discovery (a quest added or updated, a journal entry, a revealed token, a loot p
 happened, in real minutes and in log lines, so the AI can tell when the table needs a fight, a talk or
 something new. The **AI** tab shows the same as **Pace** at the top.
 
+**Player hints:** Verge notes lightly what each player tends to do: talking to NPCs, fighting, sneaking,
+searching, gambits, the kind of answers they pick (flirting, jokes, threats, kindness, questions,
+persuading, lying) and whom they talk to most. `look_at_table` gives the AI one line per player ("Chris
+(Wen): likes talking, flirting; talks most to Seraphine; rarely fights") once there is enough to go on.
+The switch **Tell the AI DM what each player enjoys** on the **AI** tab is on by default; off, nothing is
+noted or shown and what was noted is dropped. Players never see it.
+
 **AI mode:** on the **AI** page pick how the AI splits its work: **Budget** (one AI does everything itself,
 one thing after another; cheapest), **Light** (the default: one AI plays and hands bigger tasks to a helper
 in the background, so the game keeps going) or **Heavy** (several AI sessions with fixed roles, below).

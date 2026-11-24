@@ -506,7 +506,14 @@ other PCs and runs the table).
   `table.act` (fight: any action while one runs and `endCombat`; talk: `talk`, `talkReply`, a `say` by or to an NPC
   token or as an NPC's name; find: quest actions, `journalEntry` but recaps, `lootPile`, `handoutShow`, `reward`,
   `rewardDraftGive`, `updateToken hidden:false`); `paceLine` in look_at_table (skipped until something is marked);
-  `fresh()` clears it; UI `client/src/dm/AiExtras.tsx` `PaceReadout` on the AI tab.
+  `fresh()` clears it; UI `client/src/dm/AiExtras.tsx` `PaceReadout` on the AI tab. **Player hints**
+  `GameState.hints` {playerId: `PlayerHints` {styles talk/fight/sneak/search/tricks, tones, npcs}}: `trackHints` after
+  every player action in `table.act` (gets the handler's result data: a talk reply's option text and skill):
+  `talkReply`, `say` to an NPC token (template name), skill-labelled `roll`s, `creative`, `takeItem`, `use`
+  (`act:hide` = sneak, foes targeted or an area in a fight = fight); tones from words (`TONES`), a trailing "?" and
+  the option's skill. `hintText` (3+ actions; likes = 30%+ shares and tones, top NPC with 2+, rarely = under 10%
+  from 8 actions) -> `hintLines` in look_at_table. `Settings.playerHints` false (the AI tab's `HintsToggle`) drops
+  `hints` and tracks nothing; `fresh()` clears them.
   Tests: `tests/dmtools.test.ts`, `tests/e2e/dmnotes.spec.ts`, `tests/e2e/aitab.spec.ts`.
 - **DM tools** (`client/src/dm/ToolsBar.tsx`, the dock tab next to Party): a hotbar of 5 pages x 12 x 3
   slots (44 px, 1x frames); page layout logic in `barLayout.ts` (`DM_TOOLS`, `toolPages`/`setTool`/

@@ -61,6 +61,9 @@ call without it), react to everything it returned, wait again. Never end the loo
 - Pacing: `look_at_table` says how long ago the last fight, NPC talk and discovery were (minutes and log
   lines). When one of them is long ago, steer toward it: an ambush after a long talk, an NPC with news
   after a long fight, a clue or a find when nothing new has turned up for a while.
+- Player hints: `look_at_table` may list one line per player ("likes talking, flirting; talks most to
+  Seraphine; rarely fights"). Give each player more of what they enjoy (a scene for their favourite
+  NPC, a chance to sneak), and don't push them into what they avoid. Never mention it at the table.
 
 ## Asking the DM
 

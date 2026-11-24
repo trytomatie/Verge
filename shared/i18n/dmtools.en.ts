@@ -26,4 +26,6 @@ export const dmtoolsEn: Record<string, string> = {
   'dmt.justNow': 'just now',
   'dmt.minAgo': '{n} min ago',
   'dmt.hAgo': '{n} h ago',
+  'dmt.hints': 'Tell the AI DM what each player enjoys',
+  'dmt.hintsHint': 'It notices what each player tends to do (talking, fighting, sneaking, searching, the kind of answers they pick, whom they talk to) and gets one short line per player. Players never see it. Off: nothing is noted, and what was noted is dropped.',
 };

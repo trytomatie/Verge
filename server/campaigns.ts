@@ -61,6 +61,7 @@ function fresh(s: GameState) {
   s.asks = undefined;
   s.jobs = undefined;
   s.pace = undefined; // the pacing meter counts this game's log (server/dmtools.ts)
+  s.hints = undefined; // player hints belong to the players, who are gone too
   s.settings.allowNames = undefined;
   for (const c of Object.values(s.characters)) delete c.player;
 }

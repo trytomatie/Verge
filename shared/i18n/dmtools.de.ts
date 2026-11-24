@@ -26,4 +26,6 @@ export const dmtoolsDe: Record<string, string> = {
   'dmt.justNow': 'gerade eben',
   'dmt.minAgo': 'vor {n} Min.',
   'dmt.hAgo': 'vor {n} Std.',
+  'dmt.hints': 'Der KI-SL sagen, was jedem Spieler gefällt',
+  'dmt.hintsHint': 'Sie merkt sich, was jeder Spieler gern tut (reden, kämpfen, schleichen, suchen, welche Antworten er wählt, mit wem er spricht) und bekommt eine kurze Zeile pro Spieler. Die Spieler sehen das nie. Aus: nichts wird gemerkt, und Gemerktes wird gelöscht.',
 };

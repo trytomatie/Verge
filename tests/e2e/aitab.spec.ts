@@ -20,6 +20,18 @@ async function dmAct(a: Record<string, unknown>) {
   });
 }
 
+test('AI tab: the player hints switch is on by default and turns off', async ({ page }) => {
+  await page.goto(`/dm?key=${cfg.dmKey}`);
+  await page.waitForFunction(() => !!(window as any).__vergeMap);
+  await page.getByRole('button', { name: 'ai', exact: true }).click();
+  const sw = page.getByTestId('player-hints').getByRole('switch', { name: 'Tell the AI DM what each player enjoys' });
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await sw.click(); // back on for the other tests
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+});
+
 test('AI tab: the pace readout shows the last discovery', async ({ page }) => {
   await page.goto(`/dm?key=${cfg.dmKey}`);
   await page.waitForFunction(() => !!(window as any).__vergeMap);

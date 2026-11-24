@@ -9,7 +9,7 @@ import { createHub } from '../server/events.ts';
 import { createMcp } from '../server/mcp.ts';
 import { createTable } from '../server/table.ts';
 import { viewFor } from '../server/view.ts';
-import { addRuling, gambitRuling, keywords, MAX_RULINGS, paceLine, similarRulings, sinceText, talksLike } from '../server/dmtools.ts';
+import { addRuling, gambitRuling, hintLines, hintText, keywords, MAX_RULINGS, paceLine, similarRulings, sinceText, talksLike, tonesOf } from '../server/dmtools.ts';
 import { makeState } from './fixture.ts';
 
 const DM = { role: 'dm' } as const;
@@ -148,6 +148,68 @@ test('pacing: fights, NPC talk and discoveries are marked in time and log lines;
   assert.equal(sinceText(30000), '<1 min');
   assert.equal(sinceText(3 * 3600000), '3 h');
   assert.equal(viewFor(s(), { role: 'player', id: 'p1' }).pace, undefined);
+});
+
+test('player hints: talk, tone, NPCs and kinds of play are counted for players only; a line per player; off drops them', () => {
+  const tb = createTable(makeState());
+  const s = () => tb.state;
+  tb.act(P1, { type: 'claim', char: 'wen' });
+  tb.act(DM, { type: 'libraryAdd', npc: { name: 'Seraphine', side: 'neutral' } });
+  const sera = Object.values(s().library).find(t => t.sheet.name === 'Seraphine')!;
+  tb.act(DM, { type: 'placeToken', libraryId: sera.id, x: 3, y: 1 });
+  const tok = Object.values(s().scenes.s1.tokens).find(t => s().characters[t.charId!]?.libraryId === sera.id)!;
+  tb.act(P1, { type: 'say', text: 'You look lovely tonight.', to: tok.id });
+  tb.act(P1, { type: 'say', text: 'Care for a date with a halfling?', to: tok.id });
+  tb.act(P1, { type: 'say', text: 'Hello everyone' }); // not to an NPC: not counted
+  for (const line of ['Well?', 'And now?']) {
+    tb.act(DM, { type: 'talk', npc: 'Seraphine', token: tok.id, line, to: 'wen', options: [{ text: 'Only if you wink at me, darling.' }, { text: 'Tell me the truth.', skill: 'insight', dc: 12 }] });
+    assert.equal(tb.act(P1, { type: 'talkReply', choice: 0 }).ok, true);
+  }
+  tb.act(P1, { type: 'roll', expr: '1d20+3', label: 'Perception' });
+  tb.act(P1, { type: 'roll', expr: '1d20+3', label: 'Investigation' });
+  tb.act(P1, { type: 'roll', expr: '1d20', label: 'd20' }); // says nothing
+  tb.act(P1, { type: 'creative', text: 'swing on the chandelier' });
+  tb.act(DM, { type: 'roll', expr: '1d20', label: 'Stealth' }); // the DM's rolls are not a player's
+  const h = s().hints!.p1;
+  assert.deepEqual(h.styles, { talk: 4, search: 2, tricks: 1 });
+  assert.equal(h.npcs.Seraphine, 4);
+  assert.equal(h.tones.flirt, 4);
+  assert.equal(hintText(h), 'likes talking, flirting; talks most to Seraphine'); // 7 actions: too few for "rarely"
+  tb.act(P1, { type: 'roll', expr: '1d20+3', label: 'Persuasion' });
+  assert.equal(hintText(h), 'likes talking, flirting; talks most to Seraphine; rarely fights, sneaks');
+  assert.deepEqual(hintLines(s()), ['Player hints (play to what they enjoy):', '  Chris (Wen): likes talking, flirting; talks most to Seraphine; rarely fights, sneaks']);
+  assert.equal(viewFor(s(), { role: 'player', id: 'p1' }).hints, undefined);
+  assert.equal(hintText({ styles: { talk: 2 }, tones: {}, npcs: {} }), ''); // too little to go on
+
+  // tones by words and skills
+  assert.deepEqual(tonesOf('Thank you, friend'), ['kind']);
+  assert.deepEqual(tonesOf('Where is the key?'), ['ask']);
+  assert.deepEqual(tonesOf('Hand it over or else.', 'Intimidation'), ['threaten']);
+  assert.deepEqual(tonesOf('We are the king\'s men.', 'Deception'), ['lie']);
+
+  // switched off: dropped, nothing new noted, nothing shown
+  tb.act(DM, { type: 'settings', patch: { playerHints: false } });
+  assert.equal(s().hints, undefined);
+  tb.act(P1, { type: 'say', text: 'Hi again', to: tok.id });
+  assert.equal(s().hints, undefined);
+  assert.deepEqual(hintLines(s()), []);
+  tb.act(DM, { type: 'settings', patch: { playerHints: true } });
+  tb.act(P1, { type: 'say', text: 'Hi again', to: tok.id });
+  assert.equal(s().hints!.p1.styles.talk, 1);
+});
+
+test('player hints: fights and sneaking through the action bar', () => {
+  const tb = createTable(makeState());
+  tb.act(P1, { type: 'claim', char: 'wen' });
+  tb.act(DM, { type: 'placeToken', libraryId: 'kob', x: 2, y: 2 });
+  const kob = Object.values(tb.state.scenes.s1.tokens).find(t => tb.state.characters[t.charId!]?.kind === 'npc')!;
+  tb.act(DM, { type: 'startCombat' });
+  while (tb.state.combat && tb.state.characters[tb.state.scenes.s1.tokens[tb.state.combat.order[tb.state.combat.turn].tokenId].charId!].id !== 'wen') tb.act(DM, { type: 'nextTurn' });
+  assert.equal(tb.act(P1, { type: 'use', char: 'wen', action: 'act:hide' }).ok, true);
+  assert.equal(tb.state.hints?.p1.styles.sneak, 1);
+  tb.act(DM, { type: 'restoreEconomy', char: 'wen' });
+  assert.equal(tb.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [kob.id] }).ok, true);
+  assert.equal(tb.state.hints?.p1.styles.fight, 1);
 });
 
 test('rulings: word overlap finds the similar ones', () => {
