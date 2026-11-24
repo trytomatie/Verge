@@ -83,7 +83,7 @@ test('units: switching to metres changes the distance labels (the scene editor\'
   await page.goto(`/dm?key=${cfg.dmKey}`);
   await page.waitForFunction(() => !!(window as any).__vergeMap);
   await page.getByRole('button', { name: 'scenes' }).click();
-  await page.getByRole('button', { name: /Rat Cellar/ }).first().click(); // the seed's active scene
+  await page.getByRole('button', { name: /Rat Cellar/ }).filter({ hasNotText: 'rounds:' }).first().click(); // the seed's active scene (not a past fight there)
   await page.getByRole('button', { name: 'Edit scene / grid' }).first().click();
   const size = page.locator('.scened-side .dim').filter({ hasText: /squares ·/ });
   await expect(size).toHaveText(/squares · \d+ x \d+ ft/);
@@ -92,7 +92,7 @@ test('units: switching to metres changes the distance labels (the scene editor\'
   await page.getByRole('button', { name: 'settings' }).click();
   await page.getByRole('radiogroup', { name: 'Units' }).getByRole('radio', { name: 'm' }).click();
   await page.getByRole('button', { name: 'scenes' }).click();
-  await page.getByRole('button', { name: /Rat Cellar/ }).first().click(); // the seed's active scene
+  await page.getByRole('button', { name: /Rat Cellar/ }).filter({ hasNotText: 'rounds:' }).first().click(); // the seed's active scene (not a past fight there)
   await page.getByRole('button', { name: 'Edit scene / grid' }).first().click();
   await expect(size).toHaveText(/squares · \d+(\.\d)? x \d+(\.\d)? m/);
   await expect(page.getByText('Metres per square')).toBeVisible();
