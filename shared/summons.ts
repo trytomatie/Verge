@@ -68,6 +68,10 @@ export const SUMMONS: Summonable[] = [
     { id: 'giant-centipede', name: 'Giant Centipede', cr: 0.25, size: 0.5, ac: 13, hp: 4, speed: 30, str: 5, dex: 14, con: 12, attacks: [atk('Bite', 4, '1d4+2 piercing')], type: 'beast' },
     { id: 'giant-wasp', name: 'Giant Wasp', cr: 0.5, size: 1, ac: 12, hp: 13, speed: 50, fly: true, str: 10, dex: 14, con: 10, attacks: [atk('Sting', 4, '1d6+2 piercing')], type: 'beast' },
   ]),
+  // the Staff of the Python's snake (SRD 5.1; shortcut: Constrict's grapple and restraint are the DM's)
+  ...of('python', [
+    { id: 'giant-constrictor-snake', name: 'Giant Constrictor Snake', cr: 2, size: 3, ac: 12, hp: 60, speed: 30, swim: true, str: 19, dex: 14, con: 12, int: 1, wis: 10, cha: 3, attacks: [atk('Bite', 6, '2d6+4 piercing'), atk('Constrict', 6, '2d8+4 bludgeoning')], skills: { perception: 2 }, type: 'beast' },
+  ]),
 ];
 
 /** The creatures a summon group offers, strongest first: SUMMONS of that group, the druid's beasts ('beast'; Conjure

@@ -52,7 +52,8 @@ const keys = (t: T) => t.state.log.map(e => e.key);
 test('every charged item without a spell or use has a power (the Ring of Evasion spends its charge itself)', () => {
   const none = MAGIC_ROWS.filter(r => r[6]?.charges && !r[6].spells && !r[6].use && !POWERS[r[0]]).map(r => r[0]);
   assert.deepEqual(none, ['ring-of-evasion', 'scarab-of-protection']);
-  for (const key of Object.keys(POWERS)) assert.ok(ITEMS[key]?.charges, key);
+  // the rest have charges, or daily uses / free uses on every power
+  for (const key of Object.keys(POWERS)) assert.ok(ITEMS[key]?.charges || POWERS[key].every(p => p.per || p.cost === 0), key);
   for (const k of ['staff-of-birdcalls', 'staff-of-flowers', 'wand-of-conducting', 'wand-of-pyrotechnics', 'hewards-handy-spice-pouch', 'horn-of-silent-alarm']) assert.ok(en[`pw.use.${k}`], k);
 });
 

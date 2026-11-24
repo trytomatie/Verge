@@ -6,9 +6,9 @@ import type { Attack, Character, Economy, GameState, Id, Player } from './types.
 import { SPELLS, dayKey, innateOf, innateSpells, mod, rangeOf, ridersOf, spellCount, spellDice, spellKey, splitDmg, statsOf, title, upcasts, weaponInfo, type SpellDef } from './spells.ts';
 
 import { CLASSES, FEATURES, alwaysPrepared, type Feature } from './classes/index.ts';
-import { defOf, parseLine, type ItemDef } from './items.ts';
+import { ITEMS, defOf, parseLine, type ItemDef } from './items.ts';
 import { activeItems, chargesLeft, scrollDc, scrollSpell } from './magic.ts';
-import { POWERS, type Power } from './magic/powers.ts';
+import { POWERS, armKey, perKey, type Power } from './magic/powers.ts';
 import type { PickOption } from './classes/types.ts';
 import { featActionsOf } from './feats.ts';
 import { doorsNear } from './doors.ts';
@@ -438,30 +438,41 @@ export function itemEntries(c: Character, s?: GameState): HotbarEntry[] {
     }
     if (POWERS[d.key] && active.has(d.key) && !seen.has(d.key)) {
       seen.add(d.key);
-      for (const p of POWERS[d.key]) out.push(powerEntry(c, d, p));
+      for (const p of POWERS[d.key].filter(q => !q.out)) out.push(powerEntry(c, d, p));
     }
     if (!d.spells) continue;
     const potion = d.mtype === 'potion';
     if (!potion && !active.has(d.key)) continue;
     for (const is of d.spells) spellFrom(d, is.key, { ...is, cost: is.per || potion ? 0 : (is.cost ?? 1), potion });
   }
+  // an item that is a creature now (the Staff of the Python's snake): its call-back, while the item is out of the bag
+  for (const e of c.effects || []) {
+    const key = e.spell.startsWith('item:') ? e.spell.slice(5) : '', d = ITEMS[key];
+    for (const p of (d && e.summoned?.length && POWERS[key]?.filter(q => q.out)) || []) out.push(powerEntry(c, d, p));
+  }
   return out;
 }
 
-/** A charged item's own power (shared/magic/powers.ts): `item:<key>` or `item:<key>@<mode>`, its charges as `uses`;
- *  an arm toggle (Staff of Striking) shows how many charges wait for the next hit. */
+/** A charged item's own power (shared/magic/powers.ts): `item:<key>` or `item:<key>@<mode>`, its charges (or daily
+ *  uses) as `uses`; an arm toggle (Staff of Striking) shows how many charges wait for the next hit, a running toggle
+ *  (Boots of Speed) offers to stop. */
 function powerEntry(c: Character, d: ItemDef, p: Power): HotbarEntry {
-  const _item = `item.${d.key}`, left = chargesLeft(c, d), armed = used(c, `arm:${d.key}`);
-  const nameMsg = p.arm && armed ? msg('hb.itemArmed', { _item, n: armed }) : p.arm ? msg('hb.itemArm', { _item }) : p.mode ? msg('hb.itemMode', { _item, _mode: `pw.${p.mode}` }) : msg('hb.itemUse', { _item });
-  const e: HotbarEntry = { id: `item:${d.key}${p.mode ? `@${p.mode}` : ''}`, name: english(nameMsg), nameMsg, kind: 'action', cost: p.time || 'action', target: p.target || 'self', ...text(msg(`${_item}.text`)), uses: { left, max: d.charges?.max || left } };
+  const _item = `item.${d.key}`, armed = used(c, armKey(d.key, p)), _mode = `pw.${p.mode}`;
+  const left = p.per ? Math.max(0, p.per - used(c, perKey(d.key, p))) : chargesLeft(c, d);
+  const on = p.toggle && c.effects?.some(x => x.spell === `item:${d.key}`);
+  const nameMsg = on ? msg('hb.itemStop', { _item })
+    : p.arm && p.per ? msg(armed ? 'hb.itemModeArmed' : 'hb.itemMode', { _item, _mode })
+    : p.arm && armed ? msg('hb.itemArmed', { _item, n: armed }) : p.arm ? msg('hb.itemArm', { _item }) : p.mode ? msg('hb.itemMode', { _item, _mode }) : msg('hb.itemUse', { _item });
+  const e: HotbarEntry = { id: `item:${d.key}${p.mode ? `@${p.mode}` : ''}`, name: english(nameMsg), nameMsg, kind: 'action', cost: p.time || 'action', target: p.target || 'self', ...text(msg(`${_item}.text`)) };
+  if (p.per || d.charges) e.uses = { left, max: p.per || d.charges?.max || left };
   if (p.range) e.rangeFt = p.range;
   if (p.area) e.area = { shape: p.area.shape, sizeFt: p.area.size };
   if (p.hit !== undefined) e.hit = p.hit;
   if (p.save) e.save = { ability: p.save.ab, dc: p.save.dc };
   if (p.damage) e.damage = p.damage;
   if (p.picks) e.picks = p.picks.map(k => pickOf(d, p, k));
-  const need = p.arm ? (armed ? 0 : 1) : p.pickCost ? 1 : (p.cost ?? 1);
-  if (left < need) Object.assign(e, block(msg('err.noCharges', { _item, n: left })));
+  const need = armed || on ? 0 : p.arm || p.per ? 1 : p.pickCost ? 1 : (p.cost ?? 1);
+  if (left < need) Object.assign(e, block(p.per ? msg('err.noneLeft') : msg('err.noCharges', { _item, n: left })));
   return e;
 }
 
