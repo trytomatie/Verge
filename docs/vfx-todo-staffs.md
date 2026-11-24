@@ -31,10 +31,12 @@ and packed into `assets/sprites/fx-staff-32/48/64/96.png`. Done 2026-11-24.
 | Speak with plants | Staff of the woodlands | fx_speak_plants | on the caster, on the ground |
 | Pass without trace | Staff of the woodlands | fx_pass_trace | on the caster |
 
-## Staff powers that aren't spells: sheets made, not wired
+## Staff powers that aren't spells
 
-Their rules come with the item-charges work (branch feature/item-charges), which plays these anims
-(`STAFF_FX` in spellfx.ts lists them):
+Wired (server/rules/items.ts and item-powers.ts send an `fx` event; the stage plays the sheet on the token, `GROUND_FX`
+in stage.ts stands flowers and thunder on the ground): striking and withering on the creature hit when charges are
+spent, birdcalls and flowers on the user, birds burst and petals when the staff breaks. Not wired yet, because the
+items have no action: thunder and lightning, python, adornment. (`STAFF_FX` in spellfx.ts lists them all.)
 
 1. **Staff of striking**: `staff_striking` (force burst on the creature hit).
 2. **Staff of withering**: `staff_withering` (necrotic burst on the creature hit).

@@ -40,6 +40,7 @@ const STRIKE_MS = 110; // an attack's wind-up before the hit lands (the slash ef
 const FONT = '"Trebuchet MS", system-ui, sans-serif';
 const WASD: Record<string, [number, number]> = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
 const RUN_PACE = 2; // Shift: running covers ground twice as fast (out of a fight; in one it is only the look)
+const GROUND_FX = new Set(['staff_flowers', 'staff_thunder']); // sheets drawn standing on the ground: bottom edge on the point
 const WASD_SEND_MS = 120; // position updates while walking with WASD (the walk animation fills the gaps)
 const typing = () => {
   const el = document.activeElement as HTMLElement | null;
@@ -1119,7 +1120,7 @@ export class MapStage {
         } else if (to || from) {
           const p = (to || from)!;
           const name2 = known || (fire ? 'fire_explode' : /slash|melee|cut/.test(name) ? 'fx_scoop' : /crit/.test(name) ? 'fx_crit' : 'fx_hit');
-          this.effects.at(name2, p.x, p.y, now, this.unit, 0, name2 === 'fire_explode' ? 1.4 : 1);
+          this.effects.at(name2, p.x, p.y, now, this.unit, 0, name2 === 'fire_explode' ? 1.4 : 1, 900, GROUND_FX.has(name2));
           if (name2 === 'fire_explode') this.effects.at('fire_ember', p.x, p.y, now + 120, this.unit);
         }
         this.spellSound(el, from, to, now, e.to ? this.incoming.get(e.to) : undefined);

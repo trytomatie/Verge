@@ -19,7 +19,7 @@ import { ALL_SPELLS, classSpells, type CasterClass } from '../../shared/spells/i
 import { SPELLS, statsOf } from '../../shared/spells.ts';
 import { used } from '../../shared/hotbar.ts';
 import type { Ability, Character, Id, SpellEffect, Token } from '../../shared/types.ts';
-import { newId, refuse, type Ctx, type Result } from '../table.ts';
+import { newId, refuse, tokenOfChar, type Ctx, type Result } from '../table.ts';
 import { isRefusal } from './combat.ts';
 import type { AttackedInfo, AttackInfo, DamageInfo, HitInfo, RolledInfo, RollInfo, SavedInfo } from './classes.ts';
 import { addCond, checkRoll, damage, dropConds, has, heal, name, natOf, rollEv, saveRoll, settle } from './core.ts';
@@ -41,6 +41,15 @@ function useUp(c: Character, i: number) {
   dropMissing(c);
 }
 
+/** Staff sheets (assets/sprites/fx-staff-*, STAFF_FX in client spellfx.ts): what plays when a staff breaks, and on a
+ *  creature hit with charges spent. The plain uses' sheets are in item-powers.ts. */
+const BREAK_FX: Record<string, string> = { 'staff-of-birdcalls': 'staff_birds_burst', 'staff-of-flowers': 'staff_petals' };
+const HIT_FX: Record<string, string> = { 'staff-of-striking': 'staff_striking', 'staff-of-withering': 'staff_withering' };
+const fxOn = (ctx: Ctx, c: Character, fx: string | undefined) => {
+  const t = fx && tokenOfChar(ctx.state, c.id);
+  if (t) ctx.emit({ type: 'fx', fx: fx!, to: t.id });
+};
+
 /** Spends charges; after the last one an item that can be destroyed rolls a d20: on a 1 it's gone. One that is
  *  `gone` with its last charge always goes; `into` = what is left instead (Wand of Scowls -> Wand of Smiles). */
 function spendCharges(ctx: Ctx, c: Character, d: ItemDef, n: number) {
@@ -56,6 +65,7 @@ function spendCharges(ctx: Ctx, c: Character, d: ItemDef, n: number) {
   const into = known ? known.name : ch.into;
   if (i >= 0) useUp(c, i);
   if (into) addItem(c.sheet.inventory, into);
+  fxOn(ctx, c, BREAK_FX[d.key]);
   delete res(c)[`chg:${d.key}`];
   delete res(c)[`arm:${d.key}`];
   ctx.log('act', msg(into ? 'log.itemTurns' : 'log.itemDestroyed', { name: name(c), _item: `item.${d.key}`, _into: known ? `item.${ch.into}` : into || '' }));
@@ -254,6 +264,7 @@ export function hit(x: HitInfo) {
     if (x.typed) x.typed(expr, type, 'item-charge');
     else x.extra(expr, 'item-charge');
     delete res(x.att)[`arm:${d.key}`];
+    fxOn(x.ctx, x.tgt, HIT_FX[d.key]);
     spendCharges(x.ctx, x.att, d, n);
     wither = d.key === 'staff-of-withering';
   }

@@ -249,11 +249,14 @@ export function usePower(ctx: Ctx, c: Character, me: Token, d: ItemDef, p: Power
       return { data: { spell: sp, dm: true } };
     }
     default:
-      // plain uses: birdcalls, flowers, music, fireworks, spice
+      // plain uses: birdcalls, flowers, music, fireworks, spice (the two staffs play their sheet on the user)
       log(`pw.use.${key}`);
+      if (USE_FX[key]) ctx.emit({ type: 'fx', fx: USE_FX[key], to: me.id });
       return { data: { used: d.name } };
   }
 }
+
+const USE_FX: Record<string, string> = { 'staff-of-birdcalls': 'staff_birdcalls', 'staff-of-flowers': 'staff_flowers' };
 
 /** Wand of Wonder: a d100; the spells go through the spell engine (DC 15), the rest is logged for the DM. */
 function wonder(ctx: Ctx, c: Character, me: Token, d: ItemDef, targets: Token[], a: Opts, log: (k: string, p?: Record<string, string | number>) => void,

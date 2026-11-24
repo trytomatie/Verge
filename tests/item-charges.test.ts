@@ -302,3 +302,25 @@ test('Pipes of Haunting, Robe of Scintillating Colors, Gem of Seeing, Wand of Se
   ok(t.act(DM, { type: 'use', char: 'zib', action: 'item:pipes-of-the-sewers' }));
   assert.equal(Object.values(t.state.characters).filter(c => c.sheet.name.startsWith('Swarm of Rats')).length, 1, '1d3 with every die a 1');
 });
+
+test('staff sheets: flowers and birdcalls play on the user, petals when the staff breaks, striking on the creature hit', () => {
+  const s = makeState();
+  s.characters.wen.player = 'p1';
+  s.players.p1.charId = 'wen';
+  s.characters.wen.sheet.equip = {};
+  s.library.wyrm = { id: 'wyrm', side: 'enemy', type: 'dragon', sheet: sheet('Wyrmling', { ac: 10, hp: { cur: 60, max: 60, temp: 0 } }) } as GameState['library'][string];
+  const fx: { fx: string; to?: string }[] = [];
+  const t = createTable(s, { rng: dice(1).rng, onEvent: e => void (e.type === 'fx' && fx.push(e)) });
+  const wenTok = Object.values(t.state.scenes.s1.tokens).find(x => x.charId === 'wen')!.id;
+  ok(t.act(DM, { type: 'grantItem', char: 'wen', item: 'Staff of flowers', equip: true, charges: 1 }));
+  ok(t.act(P1, { type: 'use', char: 'wen', action: 'item:staff-of-flowers' })); // the last charge, and the d20 is a 1
+  assert.deepEqual(fx.map(e => [e.fx, e.to]), [['staff_flowers', wenTok], ['staff_petals', wenTok]]);
+  fx.length = 0;
+  const t2 = createTable(s, { rng: dice(15).rng, onEvent: e => void (e.type === 'fx' && fx.push(e)) });
+  const { tok } = place(t2, 'wyrm', 2, 2);
+  ok(t2.act(DM, { type: 'grantItem', char: 'wen', item: 'Staff of striking', equip: true, attune: true }));
+  ok(t2.act(P1, { type: 'use', char: 'wen', action: 'item:staff-of-striking', item: '1' }));
+  const staff = hotbarOf(t2.state, 'wen').entries.find(x => x.kind === 'weapon' && x.name === 'Staff of striking')!.id;
+  ok(t2.act(P1, { type: 'use', char: 'wen', action: staff, targets: [tok.id] }));
+  assert.ok(fx.some(e => e.fx === 'staff_striking' && e.to === tok.id));
+});
