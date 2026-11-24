@@ -1,5 +1,10 @@
 # Map workflow (PixelLab building kits)
 
+**Status (2026-11-24): not the way maps are made.** Verge's maps are painted pictures (ChatGPT) for every scene.
+This workflow was tested and set aside: cave kits worked, flat ground (towns, outdoors) did not (repeated tiles read
+as a grid, tile edges show seams). The engine parts stay and work with any map: the overlay picture drawn above the
+tokens (`Scene.map.over`), fine-grid collision, and the kit editor.
+
 Tiled maps in the look of a PixelLab room: walls, wall tops, floor at any size and shape, characters partly
 hidden behind the rock edge, collision traced from the art. Scripts in `tools/pixellab/`; the token is in
 `%USERPROFILE%\.pixellab-token` (never in the repo, never printed).
