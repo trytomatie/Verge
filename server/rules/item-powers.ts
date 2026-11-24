@@ -6,7 +6,6 @@
 // creatures, control.ts summon), Wand of Wonder (d100: the spells through the spell engine, the rest logged), and
 // the arm toggles of Staff of Striking / Withering (the charges go on the next hit: items.ts hit).
 // What the engine can't do is logged plainly for the DM.
-// shortcut: Pipes of Haunting and the Robe only touch creatures hostile to the user (the rules say every creature).
 import { msg } from '../../shared/i18n/index.ts';
 import type { ItemDef } from '../../shared/items.ts';
 import type { Power } from '../../shared/magic/powers.ts';
@@ -139,10 +138,10 @@ export function usePower(ctx: Ctx, c: Character, me: Token, d: ItemDef, p: Power
     }
     case 'pipes-of-haunting':
       log('pw.pipes');
-      return { data: afflict(around(30, true).map(b => b.c), 'wis', 15, 'frightened', 10, true) };
+      return { data: afflict(around(30, false).map(b => b.c), 'wis', 15, 'frightened', 10, true) };
     case 'robe-of-scintillating-colors': {
       log('pw.robe');
-      const seen = around(30, true).filter(b => boxesSee(scene(s), b.t, me));
+      const seen = around(30, false).filter(b => boxesSee(scene(s), b.t, me));
       const out = afflict(seen.map(b => b.c), 'wis', 15, 'stunned', 2);
       // the stunned and the shimmer both end at the end of the user's next turn (one effect)
       const e = c.effects?.find(x => x.spell === `item:${key}` && x.set === stamp(s) && x.conds?.includes('stunned'));

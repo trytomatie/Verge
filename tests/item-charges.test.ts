@@ -284,10 +284,10 @@ test('Pipes of Haunting, Robe of Scintillating Colors, Gem of Seeing, Wand of Se
   const { c: wyrm } = place(t, 'wyrm', 4, 1);
   ok(t.act(DM, { type: 'grantItem', char: 'wen', item: 'Pipes of haunting' }));
   ok(t.act(P1, { type: 'use', char: 'wen', action: 'item:pipes-of-haunting' }));
-  assert.deepEqual([ch(t, wyrm.id).conditions.includes('frightened'), ch(t, 'zib').conditions.includes('frightened')], [true, false], 'foes only');
+  assert.deepEqual([ch(t, wyrm.id).conditions.includes('frightened'), ch(t, 'zib').conditions.includes('frightened'), ch(t, 'wen').conditions.includes('frightened')], [true, true, false], 'every creature in 30 ft, allies too, not the user');
   ok(t.act(DM, { type: 'grantItem', char: 'wen', item: 'Robe of scintillating colors', equip: true, attune: true }));
   ok(t.act(DM, { type: 'use', char: 'wen', action: 'item:robe-of-scintillating-colors' }));
-  assert.deepEqual([ch(t, 'wen').conditions.includes('scintillating'), ch(t, wyrm.id).conditions.includes('stunned')], [true, true]);
+  assert.deepEqual([ch(t, 'wen').conditions.includes('scintillating'), ch(t, wyrm.id).conditions.includes('stunned'), ch(t, 'zib').conditions.includes('stunned')], [true, true, true], 'allies who see it too');
   ok(t.act(DM, { type: 'grantItem', char: 'wen', item: 'Gem of seeing', attune: true }));
   ok(t.act(DM, { type: 'use', char: 'wen', action: 'item:gem-of-seeing' }));
   assert.ok(ch(t, 'wen').conditions.includes('true seeing'));

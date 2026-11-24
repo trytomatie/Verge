@@ -375,8 +375,7 @@ other PCs and runs the table).
   window: the player's Bag + doll for any character; the server's `controls()` already lets the DM act), tooltip in `shop/itemui.tsx`. Description-only (the DM
   adjudicates): items without mechanics fields (Bag of Holding, Deck of Many Things, Sphere of Annihilation,
   sentient weapons, summoning items, most artifacts) and parts of others. Shortcuts: charges and daily uses
-  count per creature and item kind (`chg:<key>`, `iday:<key>|<spell>`); Pipes of Haunting and the Robe of
-  Scintillating Colors only touch the user's foes; the talismans don't know alignment (a secret line asks the
+  count per creature and item kind (`chg:<key>`, `iday:<key>|<spell>`); the talismans don't know alignment (a secret line asks the
   DM); no secret doors or traps (Wand of Secrets asks the DM); flying, gaseous form, growth etc. are
   conditions the engine doesn't move by; items casting spells above 6th level only describe them;
   Adamantine also stops a natural 20 from auto-hitting; a manual's raised maximum is 22.
