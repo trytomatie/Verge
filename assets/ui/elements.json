@@ -1977,6 +1977,54 @@
    "w": 36,
    "h": 38
   },
+  "icon_lib_alchemy_vial_red": {
+   "w": 33,
+   "h": 37
+  },
+  "icon_lib_alchemy_vial_blue": {
+   "w": 33,
+   "h": 37
+  },
+  "icon_lib_alchemy_vial_green": {
+   "w": 33,
+   "h": 37
+  },
+  "icon_lib_alchemy_vial_yellow": {
+   "w": 33,
+   "h": 37
+  },
+  "icon_lib_alchemy_round_flask": {
+   "w": 30,
+   "h": 40
+  },
+  "icon_lib_alchemy_bubbling_cauldron": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_alchemy_mortar_pestle": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_lib_alchemy_alembic": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_alchemy_powder": {
+   "w": 40,
+   "h": 33
+  },
+  "icon_lib_alchemy_poison_skull": {
+   "w": 30,
+   "h": 40
+  },
+  "icon_lib_alchemy_elixir": {
+   "w": 30,
+   "h": 40
+  },
+  "icon_lib_alchemy_philosopher_stone": {
+   "w": 38,
+   "h": 36
+  },
   "icon_lib_weapon_longbow": {
    "w": 37,
    "h": 40
