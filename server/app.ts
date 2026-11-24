@@ -375,7 +375,7 @@ export async function startServer(opts: ServerOptions = {}) {
         if (m.t === 'fight' && typeof m.id === 'number') {
           // fight replay: reading only, so not an action (nothing changes, nobody else gets a state)
           const f = w && seated(w) ? fightFor(table.state, String(m.fight), w) : undefined;
-          return void send(ws, f ? { t: 'res', id: m.id, ok: true, data: f } : { t: 'res', id: m.id, ok: false, error: 'No such fight', errorKey: 'err.noFight' });
+          return void send(ws, f ? { t: 'res', id: m.id, ok: true, data: f } : { t: 'res', id: m.id, ok: false, error: 'That fight is no longer kept', errorKey: 'replay.gone' });
         }
         if (m.t !== 'act' || !m.a || typeof m.a.type !== 'string') return;
         if (!w || !seated(w)) return void (m.id !== undefined && send(ws, { t: 'res', id: m.id, ok: false, error: 'Waiting for the DM', errorKey: 'lobby.waiting' })); // in the lobby: no actions

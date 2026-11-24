@@ -36,6 +36,7 @@ import { DmJournalButton } from '../journal/DmJournal.tsx';
 import { JobCards, OPEN_REF, type JobRef } from './Jobs.tsx';
 import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
+import { FightPicker, noSend, ReplayBar, useReplay, type Replay } from '../replay/Replay.tsx';
 
 export type CardRef = { kind: 'token' | 'char' | 'npc' | 'scene' | 'queue'; id: Id } | { kind: 'log'; n: number };
 const keyOf = (c: CardRef) => `${c.kind}:${'id' in c ? c.id : c.n}`;
@@ -76,6 +77,8 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
   const ds = useDrawTool(); // the drawing tool (pen, shapes, measure...), armed from the tool slots
   const setDockMode = (m: 'party' | 'tools') => (setDock(m), m === 'party' && (setBrush(null), ds.setTool(null)));
   const turn = turnInfo(state);
+  const rp = useReplay(state, me); // watching a past fight: the map shows it instead of the table
+  const rv = rp.view;
   useEffect(() => {
     if (!state.combat) return;
     const c = turn.charId ? state.characters[turn.charId] : undefined;
@@ -128,17 +131,22 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
   return (
     <div style={{ height: '100%', display: 'grid', gridTemplateColumns: '290px minmax(0, 1fr) 360px', gridTemplateRows: 'minmax(0, 1fr)', gap: 10, padding: 10 }}>
       <div className="col" style={{ gap: 10 }}>
-        <Initiative state={state} open={open} />
+        <Initiative state={state} open={open} rp={rp} />
         <Queue state={state} open={open} />
       </div>
 
       <div className="col" style={{ gap: 10 }}>
         <TopBar state={state} />
         <div className="win grow" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>
-          <MapView state={state} me={me} send={send} selected={selected} onSelect={id => (setSelected(id), id && open({ kind: 'token', id }))}
-            aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} onGroundMenu={groundMenu} onDoorMenu={(door, x, y) => setDoorMenu({ door, x, y })}
-            brush={dock === 'tools' ? brush : null} onBrush={paint} draw={dock === 'tools' ? ds.draw : null}
-            onDropNpc={(libraryId, x, y, hidden) => send({ type: 'placeToken', libraryId, x, y, hidden: hidden || spawnHidden || undefined })} />
+          {rv ? (
+            <MapView state={rv} me={me} send={noSend} subscribe={rp.subscribe} />
+          ) : (
+            <MapView state={state} me={me} send={send} selected={selected} onSelect={id => (setSelected(id), id && open({ kind: 'token', id }))}
+              aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} onGroundMenu={groundMenu} onDoorMenu={(door, x, y) => setDoorMenu({ door, x, y })}
+              brush={dock === 'tools' ? brush : null} onBrush={paint} draw={dock === 'tools' ? ds.draw : null}
+              onDropNpc={(libraryId, x, y, hidden) => send({ type: 'placeToken', libraryId, x, y, hidden: hidden || spawnHidden || undefined })} />
+          )}
+          <ReplayBar rp={rp} over />
           {menu && (
             <TokenMenu key={`${menu.token}:${menu.x}:${menu.y}`} at={menu} title={charOfToken(state, menu.token)?.sheet.name || state.scenes[state.activeScene]?.tokens[menu.token]?.name || ''}
               onClose={() => setMenu(null)} items={dmTokenItems(state, menu.token, {
@@ -187,7 +195,7 @@ const dmRuns = (state: GameState, c: Character) => { const p = holderOf(state, c
 
 /* ------------------------------------------------------------------- left rail */
 
-function Initiative({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
+function Initiative({ state, open, rp }: { state: GameState; open: (c: CardRef) => void; rp: Replay }) {
   const cur = currentTokenId(state);
   const curChar = charOfToken(state, cur);
   const rows = state.combat ? state.combat.order : [];
@@ -220,6 +228,7 @@ function Initiative({ state, open }: { state: GameState; open: (c: CardRef) => v
           );
         })}
         {!state.combat && <span className="dim">{t('dm.noFight')}</span>}
+        {!state.combat && !!state.fightList?.length && <FightPicker list={state.fightList} rp={rp} />}
       </div>
       {state.combat && (
         <div className="row">
