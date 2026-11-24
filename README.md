@@ -251,7 +251,8 @@ Open the link, type your name and the table password, pick your character. If th
   right edge at its first size. Pin, place and size are kept in this browser.
 - Click any token to look at it. **Right-click a token** for a menu: Look, Talk, and the bar's actions that
   can target it (attacks, Help, Shove, spells; greyed out with the reason when you can't, "walks" when the
-  engine steps you into range first). On your own token: sheet, inventory, Dash / Dodge / Disengage / Hide.
+  engine steps you into range first). On your own token: sheet, inventory, **Change look...** (pick another
+  map sprite, ready-made or built from parts, and a portrait), Dash / Dodge / Disengage / Hide.
   Arrow keys, Enter and Esc work in the menu.
 - **Language:** English or Deutsch, in the menu (or on the character pick screen). Verge starts in your
   browser's language; `?lang=de` / `?lang=en` in the link picks one. Each player sees the table in their
@@ -289,7 +290,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   twice; and **Rulings**: the calls made at the table, newest first, ✕ deletes one), the AI, settings (language English /
   Deutsch, gambits per fight, DM rulings, walk speed, font).
 - **Right-click a token** on the map: open card, take control (its action bar), damage / heal by an amount,
-  conditions, hide / reveal, side (enemy / neutral / party), speak as it (fills the Say box), roll an
+  conditions, hide / reveal, side (enemy / neutral / party), speak as it (fills the Say box), **Change
+  look...** (its map sprite and portrait), roll an
   ability check or save for it, move to the front of the initiative or out of the fight, duplicate (another
   copy of that library NPC next to it), remove (click twice). In a fight a PC also has **Give to player
   (this fight)**: pick a player and they play that PC too until the fight ends (pick them again to take it

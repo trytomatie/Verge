@@ -785,6 +785,9 @@ other PCs and runs the table).
   Ranged weapon attacks emit `shoot` (core.ts `attackRoll`, `a.melee` false); `normAnim` keeps it, `TokenView.play`
   falls back to `atk` when the sheet has no `shoot_*`. The standard workflow for every character sprite is
   `docs/sprite-workflow.md` with `tools/pixellab/` (char.mjs runs base import -> animations -> pack, resumable).
+  "Change look..." (token menu, DM on any token, a player on their own; `client/src/LookDialog.tsx`, the creature
+  editor's `LookPicker`) sends `setSheet {sprite, portrait}`; players may set those two on their own sheet (sprite
+  cleaned by `cleanSpriteId`, null clears). Tests `tests/look-change.test.ts`, e2e in `tests/e2e/table.spec.ts`.
 - **Streaming on Twitch** (`server/twitch-irc.ts`, `server/stream.ts`, `server/stream-mcp.ts`, `shared/stream.ts`,
   `server/rules/cheer.ts`, UI `client/src/dm/StreamPanel.tsx` (the DM's **stream** tab), overlay `client/overlay.html` +
   `client/src/overlay/`, texts `shared/i18n/stream.{en,de}.ts`; tests `tests/twitch-irc.test.ts`, `tests/stream.test.ts`,

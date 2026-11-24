@@ -30,6 +30,7 @@ import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
 import { findPath, moveFeet, segmentClear } from '../shared/collision.ts';
 import { arrivalSquares } from '../shared/scenes.ts';
 import { speedOf } from '../shared/spells.ts';
+import { cleanSpriteId } from '../shared/look.ts';
 import { actingChar, holderOf } from '../shared/hotbar.ts';
 import { liftFog } from './sight.ts';
 import { editDoors } from '../shared/doors.ts';
@@ -358,10 +359,19 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
   setSheet(ctx, a: { char: Id; patch: Record<string, unknown> }) {
     const c = ctx.state.characters[a.char];
     if (!c) return 'No such character';
-    // Players may edit their own notes and inventory; everything else is the DM's.
-    const own = ['notes', 'inventory', 'gold'];
+    // Players may edit their own notes, inventory and look (sprite, portrait); everything else is the DM's.
+    const own = ['notes', 'inventory', 'gold', 'sprite', 'portrait'];
     if (!isDmSide(ctx.actor) && !(controls(ctx, c.id) && Object.keys(a.patch).every(k => own.includes(k)))) return refuse('err.notAllowed');
-    for (const [k, v] of Object.entries(a.patch)) if (k !== 'hp') (c.sheet as any)[k] = v;
+    for (const [k, v] of Object.entries(a.patch)) {
+      if (k === 'hp') continue;
+      if (k === 'sprite') {
+        // null / '' clears it; anything else must be a sprite file name or a built look (cleanSpriteId)
+        const sp = v ? cleanSpriteId(v) : undefined;
+        if (v && !sp) return 'Unknown sprite';
+        c.sheet.sprite = sp;
+      } else if (k === 'portrait') c.sheet.portrait = typeof v === 'string' && v ? v.slice(0, 500) : undefined;
+      else (c.sheet as any)[k] = v;
+    }
   },
 
   setConditions(ctx, a: { char: Id; conditions: string[] }) {

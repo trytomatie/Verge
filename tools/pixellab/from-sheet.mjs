@@ -1,20 +1,21 @@
 // Base frames for char.mjs from an existing Verge sprite: its first idle_down / idle_right / idle_up cells, cropped
 // to the figure (feet stay at the bottom). Writes <out>/<id>/{south,east,north}.png and a spec.json to fill in
 // (subj and actions are left for a human or an agent who looked at the sprite).
-//   node tools/pixellab/from-sheet.mjs <id> <out dir>
+//   node tools/pixellab/from-sheet.mjs <id> <out dir> [sprites dir = assets/sprites; e.g. a campaign's sprites/]
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 
-const [id, out] = process.argv.slice(2);
+const [id, out, spritesArg] = process.argv.slice(2);
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../..');
-const s = JSON.parse(fs.readFileSync(path.join(root, 'assets/sprites/index.json'), 'utf8')).find(x => x.id === id);
+const sdir = spritesArg ? path.resolve(spritesArg) : path.join(root, 'assets/sprites');
+const s = JSON.parse(fs.readFileSync(path.join(sdir, 'index.json'), 'utf8')).find(x => x.id === id);
 if (!s) throw new Error(`no sprite ${id}`);
 const dir = path.resolve(out, id);
 fs.mkdirSync(dir, { recursive: true });
 for (const [d, a] of [['south', 'idle_down'], ['east', 'idle_right'], ['north', 'idle_up']]) {
   const [x, y] = (s.anims[a] || s.anims.idle_down)[0];
-  const cell = await sharp(path.join(root, 'assets/sprites', `${id}.png`)).extract({ left: x, top: y, width: s.w, height: s.h }).png().toBuffer();
+  const cell = await sharp(path.join(sdir, `${id}.png`)).extract({ left: x, top: y, width: s.w, height: s.h }).png().toBuffer();
   // keep the full cell width (centring) but cut empty rows above the head; the feet row stays the last row
   const { data } = await sharp(cell).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   let top = 0; outer: for (; top < s.h; top++) for (let i = 0; i < s.w; i++) if (data[(top * s.w + i) * 4 + 3]) break outer;

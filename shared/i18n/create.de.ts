@@ -273,6 +273,8 @@ export const createDe: Record<string, string> = {
   // built looks (client/src/create/LookBuilder.tsx, shared/look.ts)
   'look.parts': 'Aus Teilen',
   'look.ready': 'Fertige',
+  'look.change': 'Aussehen ändern...',
+  'look.dlgTitle': 'Aussehen: {name}',
   'look.random': 'Zufällig',
   'look.turnL': 'Nach links drehen',
   'look.turnR': 'Nach rechts drehen',

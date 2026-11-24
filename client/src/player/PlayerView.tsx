@@ -31,6 +31,7 @@ import { AdvSwitch, DieButton, UiIcon } from '../toggle.tsx';
 import { condIcon } from '../icons.ts';
 import { noSend, ReplayBar, ReplayOffer, useReplay } from '../replay/Replay.tsx';
 import { usePanelSound } from '../audio/ui.tsx';
+import { LookHost } from '../LookDialog.tsx';
 
 export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   // the PCs this player plays: their own and, during a fight, battle extras (Combat.extra). `mine` is the one
@@ -120,6 +121,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       )}
 
       <AiPresenceBadge state={state} framed />
+      <LookHost state={state} />
       {/* .hud-top: the narration banner goes under it (map/stage.ts); the shop / loot prompt sits in it */}
       <div className="col hud-top" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', alignItems: 'center', gap: 6 }}>
         {state.combat && <div className="win" style={{ padding: '5px 10px' }}><TurnStrip state={state} size={34} onPick={setSelected} /></div>}

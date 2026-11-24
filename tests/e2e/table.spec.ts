@@ -179,3 +179,32 @@ test('the log shows the newest line, also when its tab opens later', async ({ pa
   await page.goto(`/dm?key=${cfg.dmKey}`);
   await expect(page.locator('.log-line', { hasText: '"line 24"' })).toBeInViewport();
 });
+
+test('a player changes their own look from the token menu; the DM sees the new sprite', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  // earlier tests already claimed Wen for this player, so the claim screen may be skipped
+  await page.goto('/');
+  await page.getByLabel('Your name').fill('Chris');
+  await page.getByLabel('Table password').fill(cfg.password);
+  await page.getByRole('button', { name: /join/i }).click();
+  const claim = page.getByRole('button', { name: /^Wen Thistlewick/ }).first();
+  await expect(page.locator('canvas').or(claim)).toBeVisible();
+  if (!(await page.locator('canvas').isVisible())) await claim.click();
+  await page.waitForFunction(() => !!(window as any).__vergeMap);
+  const s0 = await dmState();
+  const tk = wen(s0);
+  const before = s0.characters[tk.charId!].sheet.sprite;
+  const at = await page.evaluate(([x, y]) => (window as any).__vergeMap.square(x, y), [tk.x + tk.size / 2 - 0.5, tk.y + tk.size / 2 - 0.5]); // the token's centre (an earlier test left Wen off the grid)
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await page.getByText('Change look...').click();
+  const dlg = page.getByRole('dialog', { name: /Look: Wen/ });
+  await expect(dlg).toBeVisible();
+  await dlg.getByRole('radio', { name: 'Ready-made' }).click();
+  await dlg.getByTitle('Wizard', { exact: true }).click();
+  await dlg.getByRole('button', { name: 'Save' }).click();
+  await expect(dlg).toBeHidden();
+  await expect.poll(async () => { const s = await dmState(); return s.characters[wen(s).charId!].sheet.sprite; }).toBe('wizard');
+  expect((await dmAct({ type: 'setSheet', char: tk.charId, patch: { sprite: before ?? null } })).ok).toBe(true);
+  expect(errors).toEqual([]);
+});

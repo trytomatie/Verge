@@ -400,7 +400,8 @@ function SpriteThumb({ s, size = 80 }: { s: SpriteInfo; size?: number }) {
   return <span className="ce-sprite" style={{ width: s.w, height: s.h, zoom: k, backgroundImage: `url(${sheetUrl(s)})`, backgroundPosition: `${-c[0]}px ${-c[1]}px` }} />;
 }
 
-function LookPicker({ state, portrait, sprite, onPortrait, onSprite }: { state: GameState; portrait?: string; sprite?: string; onPortrait: (v: string) => void; onSprite: (v: string) => void }) {
+/** Map sprite (ready-made or built from parts) and portrait; also used by the token menu's "Change look…" (LookDialog). */
+export function LookPicker({ state, portrait, sprite, onPortrait, onSprite }: { state: GameState; portrait?: string; sprite?: string; onPortrait: (v: string) => void; onSprite: (v: string) => void }) {
   const [list, setList] = useState<SpriteInfo[]>([]);
   useEffect(() => void sprites().then(setList), []);
   const portraits = [...new Set([...Object.values(state.library).map(n => n.sheet.portrait), ...Object.values(state.characters).map(c => c.sheet.portrait)].filter(Boolean) as string[])];

@@ -437,6 +437,9 @@ button.tmenu-row:hover, button.tmenu-row:focus-visible, button.tmenu-row:focus {
 .ce-hint { font-size: 13px; }
 .ce-atk, .ce-trait { gap: 4px; align-items: flex-start; }
 .ce-pick { display: flex; flex-wrap: wrap; gap: 4px; }
+/* the token menu's "Change look…" dialog (LookDialog.tsx) */
+.look-dlg { width: min(640px, 94vw); max-height: 88vh; gap: 6px; }
+.look-dlg-body { min-height: 0; overflow: auto; }
 .ce-cell { width: 84px; height: 68px; display: grid; place-items: center; overflow: hidden; padding: 0; cursor: pointer; color: var(--ink-dim); background: #15111b; border-style: solid; border-width: calc(5 * var(--s)); border-image: url('/assets/ui/1x/slot.png') 5 fill / calc(5 * var(--s)) stretch; image-rendering: pixelated; }
 .ce-cell:hover { border-image-source: url('/assets/ui/1x/slot_hover.png'); }
 .ce-cell.on { border-image-source: url('/assets/ui/1x/slot_selected.png'); filter: drop-shadow(0 0 4px rgba(242, 192, 88, .6)); }
