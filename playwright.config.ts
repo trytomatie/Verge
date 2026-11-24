@@ -12,7 +12,7 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${E2E_PORT}`, channel: 'chrome', locale: 'en-US', viewport: { width: 1440, height: 900 }, screenshot: 'only-on-failure' },
   webServer: {
     command: `node server/main.ts --dev --config tests/e2e/test-config.json --saves tests/e2e/.saves --fresh --custom-campaigns tests/e2e/.custom --port ${E2E_PORT}`,
-    env: { VERGE_NO_TWITCH: '1' }, // tests never connect to Twitch (the Stream tab's test chat stands in)
+    env: { VERGE_NO_TWITCH: '1', VERGE_REVIEWS_DIR: 'tests/e2e/.reviews' }, // reviews (F9) land in the test folder // tests never connect to Twitch (the Stream tab's test chat stands in)
     url: `http://localhost:${E2E_PORT}/api/session`,
     reuseExistingServer: false,
     timeout: 60_000,

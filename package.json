@@ -34,6 +34,7 @@
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "modern-screenshot": "^4.7.0",
     "pixi-filters": "^6.1.5",
     "pixi.js": "^8.23.0",
     "react": "^19.3.1",

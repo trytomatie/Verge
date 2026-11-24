@@ -155,6 +155,14 @@ export class MapStage {
         return v && { x: v.root.x, y: v.root.y, dx: v.dx, dy: v.dy, facing: v.facing, cell: v.cell?.join(',') ?? '', zoom: this.zoom, lifting: v.lifting };
       },
       collision: () => this.wallG.visible, // the DM's wall / low furniture overlay is drawn (Show collision)
+      // the dev review tool (client/src/review/): what is under a page point, the selection, and a fresh frame
+      canvas: app.canvas,
+      at: (clientX: number, clientY: number) => {
+        const { sx, sy } = this.local({ clientX, clientY });
+        return { square: this.sqAt(sx, sy), token: this.tokenAt(sx, sy)?.id ?? null };
+      },
+      sel: () => ({ selected: this.p.selected ?? null, myToken: this.p.myToken ?? null }),
+      frame: () => (app.render(), app.canvas), // read it in the same task: the drawing buffer is cleared after
       // leak checks (the stream page runs for hours): textures on the GPU and display objects on the stage
       stats: () => {
         const count = (c: Container): number => 1 + c.children.reduce((n, ch) => n + count(ch as Container), 0);
