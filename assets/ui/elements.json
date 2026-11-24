@@ -3465,6 +3465,54 @@
    "w": 39,
    "h": 39
   },
+  "icon_item_potion_stone_giant_strength": {
+   "w": 34,
+   "h": 39
+  },
+  "icon_item_potion_fire_giant_strength": {
+   "w": 34,
+   "h": 39
+  },
+  "icon_item_potion_cloud_giant_strength": {
+   "w": 34,
+   "h": 40
+  },
+  "icon_item_potion_storm_giant_strength": {
+   "w": 34,
+   "h": 40
+  },
+  "icon_item_potion_growth": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_potion_heroism": {
+   "w": 34,
+   "h": 40
+  },
+  "icon_item_potion_invisibility": {
+   "w": 34,
+   "h": 40
+  },
+  "icon_item_potion_invulnerability": {
+   "w": 34,
+   "h": 40
+  },
+  "icon_item_potion_longevity": {
+   "w": 34,
+   "h": 40
+  },
+  "icon_item_potion_mind_reading": {
+   "w": 34,
+   "h": 40
+  },
+  "icon_item_potion_poison": {
+   "w": 32,
+   "h": 39
+  },
+  "icon_item_potion_resistance": {
+   "w": 35,
+   "h": 40
+  },
   "icon_item_walloping_ammunition": {
    "w": 37,
    "h": 36
