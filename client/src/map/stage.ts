@@ -973,7 +973,7 @@ export class MapStage {
     if (ids.length) {
       const at = releaseAt(ids, id => Math.max(this.tokens.get(id)?.walkEndsAt() ?? 0, this.heldTill.get(id) ?? 0), now);
       // a swing: what happens to the target waits for the strike, not the wind-up
-      if (e.type === 'anim' && e.target && normAnim(e.anim) === 'atk') this.heldTill.set(e.target, Math.max(this.heldTill.get(e.target) ?? 0, at + STRIKE_MS));
+      if (e.type === 'anim' && e.target && ['atk', 'shoot'].includes(normAnim(e.anim))) this.heldTill.set(e.target, Math.max(this.heldTill.get(e.target) ?? 0, at + STRIKE_MS));
       if (at > now) {
         for (const id of ids) if (!(e.type === 'anim' && id === e.target)) this.heldTill.set(id, at);
         this.queue.push({ at, e });

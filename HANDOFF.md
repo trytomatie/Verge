@@ -738,6 +738,9 @@ other PCs and runs the table).
   steady walk / run down/up sets on the head per frame (actions keep PixelLab's placement), each set on its own ground line.
   Sprite PNGs are cached for an hour, so `spriteIndex` (app.ts) adds `v` = the PNG's file time to every entry and
   the client loads `sheetUrl(s)` = `<id>.png?v=` (a redrawn sheet never pairs new cell sizes with an old image).
+  Ranged weapon attacks emit `shoot` (core.ts `attackRoll`, `a.melee` false); `normAnim` keeps it, `TokenView.play`
+  falls back to `atk` when the sheet has no `shoot_*`. The standard workflow for every character sprite is
+  `docs/sprite-workflow.md` with `tools/pixellab/` (char.mjs runs base import -> animations -> pack, resumable).
 - **Streaming on Twitch** (`server/twitch-irc.ts`, `server/stream.ts`, `server/stream-mcp.ts`, `shared/stream.ts`,
   `server/rules/cheer.ts`, UI `client/src/dm/StreamPanel.tsx` (the DM's **stream** tab), overlay `client/overlay.html` +
   `client/src/overlay/`, texts `shared/i18n/stream.{en,de}.ts`; tests `tests/twitch-irc.test.ts`, `tests/stream.test.ts`,

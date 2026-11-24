@@ -1,0 +1,55 @@
+# Sprite workflow (standard)
+
+Every character sprite is made this way: a still base drawing per facing, animated by PixelLab, packed into one
+Verge sheet. Scripts in `tools/pixellab/`; the PixelLab API token is in `%USERPROFILE%\.pixellab-token` (never in
+the repo, never printed).
+
+## 1. Base frames (front, side, back)
+
+- **Existing sprite:** `node tools/pixellab/from-sheet.mjs <id> <work>` cuts its first idle_down / idle_right /
+  idle_up cells into `<work>/<id>/{south,east,north}.png` and writes a `spec.json` to fill in.
+- **New character:** draw the base in ChatGPT with the pixel-grid pipeline
+  (`ClaudeVsDemonKing/share/pixel-art-pipeline`): a 52x60-cell template at 8 px per cell, one box per view
+  (front, right side, back; two characters fit one 3x2 sheet), an existing Verge sprite sheet attached as the style
+  reference, "fill the box, the top of the head 3 cells below the top edge". Read the cells back with
+  `node tools/pixellab/grid-extract.mjs <raw.png> <template.json> <outdir> south,east,north`. About 53 px tall like
+  the rest of the cast.
+
+## 2. Spec
+
+`<work>/<id>/spec.json`: `id`, `name`, `kind` (player / npc), `subj` (what it looks like, one noun phrase:
+clothes, colours, the weapon and which hand), `base` (the three PNGs), `actions` (`atk`, `cast`, and optionally
+`wave`, `laugh`, `angry`, `cheer` as short motion descriptions; defaults exist).
+
+## 3. Animate
+
+`node tools/pixellab/char.mjs <work> <spec.json> [more specs]` imports the base frames as a PixelLab character
+(0.25 generations, the drawings stay exactly as they are) and makes the standard set with PixMiniMax, 8 frames
+each, about 1 generation per animation and facing (14 per character):
+
+- walk, run, atk facing down, right and up (left = right mirrored); atk up is asked as a back view with the
+  feet planted;
+- cast, wave, laugh, angry, cheer facing down;
+- idle = the still base frame per facing (no idle animation, the user's rule).
+
+One shared queue, 3 jobs at a time (`CONC`), resumable: `<work>/<id>/state.json` keeps the character id and every
+finished animation. To redo one, delete its key from `state.done` (e.g. `"atk_north"`) and run again.
+Then it downloads the frames and runs `pack.mjs`: one sheet, one row per Verge anim, cells sized to the largest
+frame, each set on its own ground line, walk / run facing down and up steadied on the head (actions keep
+PixelLab's placement, or a leaning cast slides the feet), `fps` per anim in the entry.
+
+## 4. Check
+
+Look at `<work>/<id>/<id>-preview/*.gif` (each anim at its own speed). Known failures to look for: stubby or
+cut-off feet in a walk, a character turning around mid-attack, a hair style collapsing in one frame. Redo those
+(step 3). Small details drifting between frames (a pouch, a buckle) are accepted.
+
+## 5. Install
+
+`node tools/pixellab/install.mjs <work> <id> [...]` copies the sheet into `assets/sprites/` and puts the entry
+into `index.json` (an existing id keeps its name and kind). The index gives every PNG a version (`v`), so
+players never see a stale cached sheet. Then `npm test`, `npm run typecheck`, the table / create e2e specs, and
+commit the sprite files.
+
+Other one-off steps (`tools/pixellab/pl.mjs`): `balance`, `redo <character_id> <direction> <outdir> <json>`,
+`style` (a new base in the style of existing sprites, 10 generations; the ChatGPT base is preferred).

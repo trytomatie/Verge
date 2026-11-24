@@ -313,7 +313,7 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   dropConds(tgt, x => x === 'guided'); // Guiding Bolt: only the next attack
   const luck = (has(att, 'blessed') ? '+1d4' : '') + (has(att, 'baned') ? '-1d4' : '');
   giveAway(att, atok); // players learn where it is (and see the swing) even when it stands in the dark
-  ctx.emit({ type: 'anim', token: atok.id, anim: a.spell ? 'cast' : 'attack', target: ttok.id });
+  ctx.emit({ type: 'anim', token: atok.id, anim: a.spell ? 'cast' : a.melee ? 'attack' : 'shoot', target: ttok.id });
   const r = rollEv(ctx, name(att), `${a.name} -> ${name(tgt)}`, `1d20${signed(a.bonus)}${luck}${x.bonus}`, { adv });
   // class reactions to the number (Bardic Inspiration, Cutting Words, Combat Inspiration) may change it or the AC
   const rolled: RolledInfo = { ...x, nat: natOf(r), total: r.total, ac: acOf(tgt) + coverAc(s, att, atok, tgt, ttok) };

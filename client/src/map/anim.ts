@@ -15,10 +15,11 @@ export const sheetUrl = (s: { id: string; v?: string }) => `/assets/sprites/${s.
 
 export const EMOTES = ['wave', 'laugh', 'angry', 'cheer', 'beer', 'bow', 'shrug', 'cry', 'think', 'heart', 'sleep', 'point', 'dance', 'emote']; // sheet anims that loop for 3 s
 
-/** Event anim names -> kit names: atk, cast, hurt, death or an emote. */
+/** Event anim names -> kit names: atk, shoot (ranged; sheets without shoot_* play atk), cast, hurt, death or an emote. */
 export function normAnim(a: string): string {
   const s = String(a || '').toLowerCase();
-  if (/^(atk|attack|melee|strike|shoot|shot|ranged|throw)/.test(s)) return 'atk';
+  if (/^(shoot|shot|ranged|throw)/.test(s)) return 'shoot';
+  if (/^(atk|attack|melee|strike)/.test(s)) return 'atk';
   if (/^(cast|spell|release|channel)/.test(s)) return 'cast';
   if (/^(hurt|hit|hp|damage)/.test(s)) return 'hurt';
   if (/^(death|die|dead|down)/.test(s)) return 'death';

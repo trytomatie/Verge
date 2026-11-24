@@ -11,6 +11,8 @@ const anims: Anims = {
 
 test('event names map to kit actions', () => {
   assert.equal(normAnim('attack'), 'atk');
+  assert.equal(normAnim('shoot'), 'shoot'); // ranged; a sheet without shoot_* plays atk (TokenView.play)
+  assert.equal(normAnim('throw'), 'shoot');
   assert.equal(normAnim('cast_fire'), 'cast');
   assert.equal(normAnim('hurt'), 'hurt');
   assert.equal(normAnim('wave'), 'wave');

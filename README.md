@@ -480,7 +480,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   `<campaign>/sprites/` (the PNGs plus an `index.json` in the format of `assets/sprites/index.json`); they
   join the sprite list while that campaign is open. A sheet whose animations have many frames (8 per
   animation, e.g. made with PixelLab) adds `"fps": {"walk": 10, "atk": 12, ...}` to its entry; those
-  animations then play every frame at that rate (one frame for idle = a still pose). If a custom folder has the same name as a built-in
+  animations then play every frame at that rate (one frame for idle = a still pose). Ranged weapon attacks play
+  the sheet's `shoot_*` row (bow, javelin, thrown dagger), or its melee attack row if it has none. New and
+  redrawn character sprites are made with the standard workflow in `docs/sprite-workflow.md` (`tools/pixellab/`). If a custom folder has the same name as a built-in
   campaign, the built-in one is used (the server log says so). Custom campaigns are never in git and never
   in the installer; to delete one, remove its folder. Campaigns you make in the app (New, Copy, Import)
   live in `saves/` and count as custom too.

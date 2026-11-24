@@ -1,0 +1,19 @@
+// Install packed sheets from char.mjs into assets/sprites: copies <work>/<id>/<id>.png and puts its entry into
+// index.json (replacing an existing id, keeping its name and kind; new ids go before the first non-player sprite).
+//   node tools/pixellab/install.mjs <work dir> <id> [id...]
+import fs from 'node:fs';
+import path from 'node:path';
+
+const [work, ...ids] = process.argv.slice(2);
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../..');
+const idxFile = path.join(root, 'assets/sprites/index.json');
+const index = JSON.parse(fs.readFileSync(idxFile, 'utf8'));
+for (const id of ids) {
+  const e = JSON.parse(fs.readFileSync(path.join(work, id, `${id}.json`), 'utf8'));
+  fs.copyFileSync(path.join(work, id, `${id}.png`), path.join(root, 'assets/sprites', `${id}.png`));
+  const i = index.findIndex(s => s.id === id);
+  if (i >= 0) { e.name = index[i].name; e.kind = index[i].kind; index[i] = e; }
+  else { const k = index.findIndex(s => s.kind !== 'player'); index.splice(k < 0 ? index.length : k, 0, e); }
+  console.log(i >= 0 ? 'replaced' : 'added', id, `${e.w}x${e.h}`);
+}
+fs.writeFileSync(idxFile, JSON.stringify(index, null, 1) + '\n');

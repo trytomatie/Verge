@@ -113,7 +113,7 @@ export class TokenView {
     if (!dur) return void (this.walk = null);
     if (!this.walk && !this.steer && now - this.walkEnd > 200) this.walkClock0 = now; // a fresh walk; else keep the rhythm
     this.walk = { path, t0: now, dur, stepMs: Math.max(60, Math.min(150, perSq * 0.45)), run };
-    if (this.act && this.act.a !== 'atk' && this.act.a !== 'hurt') this.act = null; // moving stops emotes and casting
+    if (this.act && !['atk', 'shoot', 'hurt'].includes(this.act.a)) this.act = null; // moving stops emotes and casting
   }
 
   /** The local player's WASD walk: draw the token at (x, y) walking toward (vx, vy) this frame. */
@@ -154,6 +154,7 @@ export class TokenView {
   /** One-off action (kit name), facing `d` if given. */
   play(a: string, d: Dir | undefined, now: number) {
     if (d) this.facing = d;
+    if (a === 'shoot' && !this.hasAnim('shoot')) a = 'atk'; // a ranged attack on a sheet without its own row
     this.act = { a, d, t0: now };
     if (a === 'hurt') this.shakeT0 = now;
   }
