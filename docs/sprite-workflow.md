@@ -25,22 +25,25 @@ clothes, colours, the weapon and which hand), `base` (the three PNGs), `actions`
 
 `node tools/pixellab/char.mjs <work> <spec.json> [more specs]` imports the base frames as a PixelLab character
 (0.25 generations, the drawings stay exactly as they are) and makes the standard set with PixMiniMax, 8 frames
-each, about 1 generation per animation and facing (14 per character):
+each, about 1 generation per animation and facing (about 21 per character):
 
-- walk, run, atk facing down, right and up (left = right mirrored); atk up is asked as a back view with the
-  feet planted;
+- walk, run, atk (melee) and shoot (ranged) facing down, right and up (left = right mirrored). Atk and shoot
+  facing up use `skeleton-v3` (about 3 generations): PixMiniMax kept turning the character toward the camera
+  there, the skeleton mode keeps the back view;
 - cast, wave, laugh, angry, cheer facing down;
 - idle = the still base frame per facing (no idle animation, the user's rule).
 
 One shared queue, 3 jobs at a time (`CONC`), resumable: `<work>/<id>/state.json` keeps the character id and every
-finished animation. To redo one, delete its key from `state.done` (e.g. `"atk_north"`) and run again.
+finished animation. To redo one facing, delete its key from `state.done` (e.g. `"atk_north"`), set
+`state.groups["atk_north"] = "redo"` and run again: it is drawn in a fresh group that replaces that facing.
 Then it downloads the frames and runs `pack.mjs`: one sheet, one row per Verge anim, cells sized to the largest
 frame, each set on its own ground line, walk / run facing down and up steadied on the head (actions keep
 PixelLab's placement, or a leaning cast slides the feet), `fps` per anim in the entry.
 
 ## 4. Check
 
-Look at `<work>/<id>/<id>-preview/*.gif` (each anim at its own speed). Known failures to look for: stubby or
+Look at `<work>/<id>/<id>-preview/*.gif` (each anim at its own speed), or build one overview of all of them with
+`node tools/pixellab/overview.mjs <sheet.png> <entry.json> <out prefix>` (an animated `-all.gif` and a still `-all.png`). Known failures to look for: stubby or
 cut-off feet in a walk, a character turning around mid-attack, a hair style collapsing in one frame. Redo those
 (step 3). Small details drifting between frames (a pouch, a buckle) are accepted.
 

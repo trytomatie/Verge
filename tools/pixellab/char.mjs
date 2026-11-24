@@ -1,7 +1,8 @@
 // The standard sprite workflow (docs/sprite-workflow.md): base frames -> PixelLab character -> PixMiniMax animations
 // -> one Verge sheet. Takes one or more character specs and runs all their jobs in one shared queue (the account
 // runs ~3 generations at a time). Resumable: <work>/<id>/state.json remembers the character id and every finished
-// animation, so a rerun only does what is missing (delete an entry from state.done, or its folder, to redo it).
+// animation, so a rerun only does what is missing. To redo one direction, set state.groups["<anim>_<direction>"] = "redo"
+// and delete state.done["<anim>_<direction>"]: it is drawn again in a fresh group that replaces that direction.
 //   node tools/pixellab/char.mjs <work dir> <spec.json> [spec.json...]   (env CONC=3)
 // spec: { "id": "chris", "name": "Chris", "kind": "player", "subj": "what he looks like, one noun phrase",
 //         "base": { "south": "a.png", "east": "b.png", "north": "c.png" },   // still frames, feet at the bottom
@@ -49,7 +50,7 @@ const DEFAULTS = {
 const plan = spec => [
   ...['walk', 'run'].flatMap(n => ['south', 'east', 'north'].map(d => ({ n, d, body: { template_action: n === 'walk' ? 'walking' : 'running' } }))),
   ...['south', 'east', 'north'].map(d => ({ n: 'atk', d, body: { action_description: (d === 'north' ? 'seen from behind with the back to the viewer the whole time and the feet planted, ' : '') + (spec.actions?.atk || DEFAULTS.atk), frame_count: 8 } })),
-  ...['south', 'east', 'north'].map(d => ({ n: 'shoot', d, body: { action_description: (d === 'north' ? 'seen from behind with the back to the viewer the whole time and the feet planted, ' : '') + (spec.actions?.shoot || DEFAULTS.shoot), frame_count: 8 } })),
+  ...['south', 'east', 'north'].map(d => ({ n: 'shoot', d, body: { action_description: (d === 'north' ? 'seen from behind: the back of the head and the back face the viewer in every frame, feet planted, the throw or shot goes straight away from the viewer (up the screen); never turns around or sideways, the face is never visible; ' : '') + (spec.actions?.shoot || DEFAULTS.shoot), frame_count: 8 } })),
   ...['cast', 'wave', 'laugh', 'angry', 'cheer'].map(n => ({ n, d: 'south', body: { action_description: spec.actions?.[n] || DEFAULTS[n], frame_count: 8 } })),
 ];
 
@@ -92,12 +93,19 @@ let used = 0;
 async function run(t) {
   const { c } = t;
   const key = `${t.n}_${t.d}`;
-  while (t.d !== 'south' && plan(c.spec).some(x => x.n === t.n && x.d === 'south') && !c.state.groups[t.n]) await sleep(3000);
-  const body = { character_id: c.state.character_id, mode: 'pixminimax', directions: [t.d], animation_name: t.n, ...t.body };
-  if (!t.body.template_action) Object.assign(body, { subject_description: c.spec.subj + (t.d === 'north' ? ', seen from behind' : ''), keep_first_frame: false });
-  if (c.state.groups[t.n]) body.animation_group_id = c.state.groups[t.n];
+  while (t.d !== 'south' && c.state.groups[key] !== 'redo' && plan(c.spec).some(x => x.n === t.n && x.d === 'south') && !c.state.groups[t.n]) await sleep(3000);
+  // attacks and shots facing up: skeleton-v3 (one 3D motion drawn from the character's own skeleton) keeps the back
+  // view; PixMiniMax kept turning the character toward the camera there. ~3 generations instead of 1.
+  const skel = t.d === 'north' && (t.n === 'atk' || t.n === 'shoot');
+  const body = { character_id: c.state.character_id, mode: skel ? 'skeleton-v3' : 'pixminimax', directions: [t.d], animation_name: t.n, ...t.body };
+  if (skel) body.action_description = c.spec.actions?.[t.n] || DEFAULTS[t.n];
+  else if (!t.body.template_action) Object.assign(body, { subject_description: c.spec.subj, keep_first_frame: false });
+  const redo = c.state.groups[key] === 'redo' || skel; // skeleton facings always get their own group (name_direction)
+  if (redo) body.animation_name = `${t.n}-${t.d}-redo`;
+  else if (c.state.groups[t.n]) body.animation_group_id = c.state.groups[t.n];
   const j = await api('/characters/animations', body);
-  if (!c.state.groups[t.n]) { c.state.groups[t.n] = j.animation_group_id; c.save(); }
+  if (redo) { c.state.groups[key] = j.animation_group_id; c.save(); }
+  else if (!c.state.groups[t.n]) { c.state.groups[t.n] = j.animation_group_id; c.save(); }
   const r = await job(j.background_job_ids[0]);
   used += r.usage?.generations ?? 0;
   c.state.done[key] = true; c.save();
@@ -113,10 +121,14 @@ log('generations used', used);
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 for (const c of chars) {
   const info = await api(`/characters/${c.state.character_id}`);
+  // state.groups: name -> group; "name_direction" -> a group holding a redone direction (wins over the name's group)
   for (const a of info.animations) {
-    const name = Object.entries(c.state.groups).find(([, g]) => g === a.animation_group_id)?.[0];
-    if (!name) continue;
+    const key = Object.entries(c.state.groups).find(([, g]) => g === a.animation_group_id)?.[0];
+    // (a "redo" placeholder never matches a real group id)
+    if (!key) continue;
+    const [name, only] = key.split('_');
     for (const d of a.directions) {
+      if (only ? d.direction !== only : c.state.groups[`${name}_${d.direction}`]) continue;
       const out = path.join(c.dir, 'anims', `${name}_${d.direction}`);
       fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
       let i = 0;
