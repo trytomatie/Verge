@@ -570,6 +570,23 @@ const MESSAGES: Record<string, string> = {
   'pick.alone': 'Alone',
   'err.globe': 'The Globe of Invulnerability keeps the spell from {name}',
   'pl.summonPick': 'Which creature?',
+  // cast notes (shared/spells/notes.ts): what the caster makes or does, for the DM to rule on
+  'note.ask.look': 'What does the illusion look or sound like?',
+  'note.ask.phantasm': 'What does the target see?',
+  'note.ask.form': 'What do you look like?',
+  'note.ask.hand': 'What does the hand do?',
+  'note.ask.do': 'What do you make / do?',
+  'note.ask.say': 'What do you say, and to whom?',
+  'note.ask.write': 'What do you write, and who may read it?',
+  'note.ask.suggest': 'What do you tell them to do?',
+  'note.ask.memory': 'What do you change in the memory?',
+  'note.ask.ask': 'What do you ask?',
+  'note.ask.find': 'What are you looking for?',
+  'note.ask.make': 'What do you make?',
+  'note.ask.trigger': 'What sets it off, and what happens?',
+  'note.ok': 'Cast',
+  'log.castNote': '{_sp}: {text}',
+  'err.castNote': 'Say what {_sp} does (a few words)',
 };
 
 export const spellsEn: Record<string, string> = {

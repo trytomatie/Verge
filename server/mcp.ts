@@ -16,7 +16,8 @@ import type { Hotbar } from '../shared/rules-api.ts';
 import { SFX } from '../shared/sfx.ts';
 import { isFine } from '../shared/grid.ts';
 import { SPELLS } from '../shared/spells.ts';
-import { holderOf, humanHolder } from '../shared/hotbar.ts';
+import { entrySpell, holderOf, humanHolder } from '../shared/hotbar.ts';
+import { NOTE_MAX, noteAsk } from '../shared/spells/notes.ts';
 import { EMOTES, MAX_AMBIENCE, PROCS } from '../shared/audio.ts';
 import type { AiPresence, AiSession, Character, GameState, LogEntry, Token } from '../shared/types.ts';
 import { createPresence, isWatcher } from './presence.ts';
@@ -344,8 +345,9 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       );
     const idle = Object.values(s.players).filter(p => !p.charId);
     if (idle.length) L.push(`Players without a PC: ${idle.map(p => p.name).join(', ')}`);
-    if (s.queue.length) L.push('Queue: ' + s.queue.map(q => `[${q.id}] ${q.kind}${q.from ? ` from ${s.players[q.from]?.name || q.from}` : ''}: ${cut(q.text, 120)}`).join(' | '));
-    for (const q of s.queue.filter(x => x.kind === 'creative')) {
+    // cast = a spell the player said what it makes or does (Minor Illusion, Message): rule on it like a gambit
+    if (s.queue.length) L.push('Queue: ' + s.queue.map(q => `[${q.id}] ${q.kind === 'cast' ? 'spell to rule on' : q.kind}${q.from ? ` from ${s.players[q.from]?.name || q.from}` : ''}: ${cut(q.text, q.kind === 'cast' ? 300 : 120)}`).join(' | '));
+    for (const q of s.queue.filter(x => x.kind === 'creative' || x.kind === 'cast')) {
       const like = rulingsLine(s, q.text, undefined, `  Past rulings like ${q.id}`); // rule consistently (server/dmtools.ts)
       if (like) L.push(like);
     }
@@ -779,7 +781,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         if (err(c)) return c;
         const hb = await hotbarOf(c.id);
         if (!hb) return 'Hotbar not available (rules engine not built yet)';
-        const e = hb.entries.map(x => `${x.id}: ${x.name} [${x.cost}, ${x.target}${x.count ? ' x' + x.count : ''}${x.rangeFt ? ` ${x.rangeFt}ft` : ''}${x.hit !== undefined ? ` +${x.hit}` : ''}${x.save ? ` ${x.save.ability} DC${x.save.dc}` : ''}${x.damage ? ` ${x.damage}` : ''}${x.uses ? ` ${x.uses.left}/${x.uses.max}` : ''}]${x.disabled ? ` (no: ${x.disabled})` : ''}${x.options ? ` item: ${x.options.map(o => `${o.id}=${o.name} ${o.rangeFt}/${o.longFt}ft +${o.hit} ${o.dmg}`).join('; ')}` : ''}${x.picks ? ` pick: ${x.picks.map(p => p.id).join('/')}` : ''}`);
+        const e = hb.entries.map(x => `${x.id}: ${x.name} [${x.cost}, ${x.target}${x.count ? ' x' + x.count : ''}${x.rangeFt ? ` ${x.rangeFt}ft` : ''}${x.hit !== undefined ? ` +${x.hit}` : ''}${x.save ? ` ${x.save.ability} DC${x.save.dc}` : ''}${x.damage ? ` ${x.damage}` : ''}${x.uses ? ` ${x.uses.left}/${x.uses.max}` : ''}]${x.disabled ? ` (no: ${x.disabled})` : ''}${x.options ? ` item: ${x.options.map(o => `${o.id}=${o.name} ${o.rangeFt}/${o.longFt}ft +${o.hit} ${o.dmg}`).join('; ')}` : ''}${x.picks ? ` pick: ${x.picks.map(p => p.id).join('/')}` : ''}${x.kind === 'spell' && noteAsk(entrySpell(x.id)) ? ' note: say what it makes or does' : ''}`);
         const sl = hb.slots.map(x => `L${x.level} ${x.left}/${x.max}`).join(' ');
         const eco = hb.economy ? `action ${hb.economy.action ? 'yes' : 'no'}, bonus ${hb.economy.bonus ? 'yes' : 'no'}, moved ${hb.economy.moved}ft, creative ${hb.economy.creative}` : '';
         return [`${c.sheet.name}${hb.myTurn ? ' (their turn)' : ''}${hb.down ? ` DOWN saves ${hb.down.ok}/${hb.down.fail}` : ''}`, eco, sl && `Slots: ${sl}`, ...e].filter(Boolean).join('\n');
@@ -787,8 +789,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'use_action',
-      description: 'Play a PC you control (unclaimed) or an NPC through its hotbar, like a player: slots, uses and economy count, the engine rolls and applies the result. action = hotbar entry id or name; targets = tokens; at = [x,y] for areas; item = what to throw for Throw (an option id or name from hotbar: "spear", "oil", "nearby"), or the pick of a spell or feature (hotbar "pick:": the Chromatic Orb type, Enlarge or Reduce, the condition Lesser Restoration ends); slot = spell slot level to upcast with (default the lowest); ritual = cast a ritual spell without a slot (out of a fight). Rays/darts: list a target once per ray. Move first with move_token. Returns what happened.',
-      shape: { char: charArg, action: z.string(), targets: z.array(tokArg).optional(), at: z.tuple([z.number().int(), z.number().int()]).optional(), item: z.string().optional(), slot: z.number().int().min(1).max(9).optional(), ritual: z.boolean().optional() },
+      description: 'Play a PC you control (unclaimed) or an NPC through its hotbar, like a player: slots, uses and economy count, the engine rolls and applies the result. action = hotbar entry id or name; targets = tokens; at = [x,y] for areas; item = what to throw for Throw (an option id or name from hotbar: "spear", "oil", "nearby"), or the pick of a spell or feature (hotbar "pick:": the Chromatic Orb type, Enlarge or Reduce, the condition Lesser Restoration ends); slot = spell slot level to upcast with (default the lowest); ritual = cast a ritual spell without a slot (out of a fight); note = for a spell marked "note:" in hotbar (Minor Illusion, Message, Suggestion...), what it makes, does or says, in a few words (logged). Rays/darts: list a target once per ray. Move first with move_token. Returns what happened.',
+      shape: { char: charArg, action: z.string(), targets: z.array(tokArg).optional(), at: z.tuple([z.number().int(), z.number().int()]).optional(), item: z.string().optional(), slot: z.number().int().min(1).max(9).optional(), ritual: z.boolean().optional(), note: z.string().optional().describe(`What the spell makes, does or says (spells marked "note:"; up to ${NOTE_MAX} characters)`) },
       fn: async a => {
         const c = findChar(a.char);
         if (err(c)) return c;
@@ -809,7 +811,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         }
         const targets = tokenIds(a.targets);
         if (err(targets)) return targets;
-        return run('use', { char: c.id, action, targets, at: a.at, item, slot: a.slot, ritual: a.ritual });
+        return run('use', { char: c.id, action, targets, at: a.at, item, slot: a.slot, ritual: a.ritual, note: a.note });
       },
     },
     {
@@ -831,7 +833,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'rule',
-      description: 'Rule on a queued gambit (a creative action) (queue id from look_at_table/events). allow:false refuses (say why in text). check = {skill or ability, dc} the engine rolls; damage = dice on success. Decide fast; lock the DC before any roll. Past rulings like it come with the gambit (events, look_at_table): rule the same way unless the situation differs. The ruling is saved (search_rulings finds it later).',
+      description: 'Rule on a queued gambit (a creative action) or a spell to rule on (what a player says their Minor Illusion, Message, Suggestion... makes or does; the spell is already cast) (queue id from look_at_table/events). allow:false refuses (say why in text). check = {skill or ability, dc} the engine rolls; damage = dice on success. Decide fast; lock the DC before any roll. Past rulings like it come with the gambit (events, look_at_table): rule the same way unless the situation differs. The ruling is saved (search_rulings finds it later).',
       shape: {
         queue: z.string(),
         allow: z.boolean(),
@@ -849,7 +851,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         }
         const q = st().queue.find(x => x.id === a.queue);
         const r = run('rule', { ...a, targets: targets.length ? targets : undefined });
-        if (r.startsWith('Refused') || q?.kind !== 'creative') return r;
+        if (r.startsWith('Refused') || (q?.kind !== 'creative' && q?.kind !== 'cast')) return r;
         const saved = st().rulings?.at(-1);
         return [r, saved ? `Saved as ruling ${saved.id}.` : '', rulingsLine(st(), q.text, saved?.id, 'Earlier rulings like it')].filter(Boolean).join('\n');
       },
