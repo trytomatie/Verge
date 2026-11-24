@@ -16,6 +16,8 @@ import { refuse, tokenOfChar, type Ctx } from '../table.ts';
 import { addCond, bodies, dropConds, ftPer, has, hostile, inArea, isOut, name, pointFt, rollEv, saveRoll, settle, spellHooks, stamp } from './core.ts';
 import { concOf, condHeld, endConcentration, endEffect, saves } from './spells.ts';
 import { typeOf } from './spell-conds.ts';
+import { surfaceMoved, surfacesOn } from './surfaces.ts';
+import { SLOW_SURFACES } from '../../shared/surfaces.ts';
 
 type Running = { x: Character; e: SpellEffect; sp: SpellDef; key: string };
 const spKey = (key: string) => `sp.${key}`;
@@ -194,6 +196,7 @@ function squaresOf(path: Sq[]): Sq[] {
 
 /** A token walked or was pushed: zones it entered act, Spike Growth cuts it for every 5 ft inside. */
 spellHooks.moved = (ctx, t, path) => {
+  surfaceMoved(ctx, t, path); // fire, acid, ice, grease stepped into (optional rule, server/rules/surfaces.ts)
   const list = zones(ctx);
   if (!list.length) return;
   const c = t.charId ? ctx.state.characters[t.charId] : undefined;
@@ -255,6 +258,11 @@ export function syncZones(s: GameState) {
     if (z.sp.obscure === 'dark') for (const k of cells) dark.add(k);
     if (z.sp.obscure === 'fog') for (const k of cells) fog.add(k);
     if (z.sp.zone!.wind) winds.push({ cells, at: [z.e.zone!.from.x, z.e.zone!.from.y] });
+  }
+  // surfaces (optional rule, server/rules/surfaces.ts): ice and grease are difficult terrain, steam blocks sight like fog
+  if (surfacesOn(s)) for (const [k, sf] of Object.entries(sc.surfaces || {})) {
+    if (SLOW_SURFACES.includes(sf.k)) hard.add(k);
+    else if (sf.k === 'steam') fog.add(k);
   }
   const set = <K extends 'zones' | 'difficult' | 'obscured' | 'winds'>(k: K, v: Scene[K] | undefined) => {
     if (v === undefined) delete sc[k];

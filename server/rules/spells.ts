@@ -14,6 +14,7 @@ import { answerOpportunity } from './opportunity.ts';
 import { giveAway } from '../sight.ts';
 import { globeBlocks, inSilence, shellBlocks, zoneCast, zoneShift, zoneTurnEnd, zoneTurnStart } from './zones.ts';
 import { maxDice, typeOf } from './spell-conds.ts';
+import { surfaceCast, surfaceTurnStart } from './surfaces.ts';
 import {
   afterCast, arrowAfter, banishToken, controlTurnEnd, controlTurnStart, effectGone, fleeWhispers, heatAfter, keepUp, landNear, metalOf, reachBlock, ridersTurnEnd, ridersTurnStart,
   roundsFor, sealed, sleepless, summon, targetFreed, unaffected, vineAt, weaponStrike,
@@ -124,6 +125,7 @@ export function spellTurnStart(ctx: Ctx, c: Character) {
   for (const e of [...(c.effects || [])]) if (!e.until && --e.left <= 0) endEffect(ctx, c, Object.assign(e, { full: true })); // full: it lasted (Banishment)
   expireTimed(ctx, c.id, 'start');
   zoneTurnStart(ctx, c);
+  surfaceTurnStart(ctx, c, tokenOfChar(s, c.id)); // fire, acid, ice, grease under it (optional rule)
   smiteTurnStart(ctx, c);
   ridersTurnStart(ctx, c);
   if (isOut(c)) return;
@@ -564,6 +566,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
   classHooks.cast({ ctx, c, key, slot, killed: alive.filter(id => s.characters[id] && has(s.characters[id], 'dead')) }); // Arcane Ward, Grim Harvest
   if (a.ritual) ctx.log('act', msg('log.spRitual', { _sp: spKey(key) }), { who: name(c) });
   const hold = r.hold;
+  let made: SpellEffect | undefined;
   if (again && active && hold.targets.length) {
     active.targets = [...new Set([...active.targets, ...hold.targets])];
     const conds = condsOf(sp);
@@ -594,7 +597,9 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
     if (e.conc) addCond(c, 'concentrating');
     if (e.zone) zoneCast(ctx, c, e);
     afterCast(ctx, c, e);
+    made = e;
   }
+  surfaceCast(ctx, c, me, key, sp, slot, targets, a, made || (again ? active : undefined)); // the ground reacts (optional rule)
   return { data: r.data };
 }
 

@@ -10,6 +10,7 @@ import { defOf, parseLine, type ItemDef } from './items.ts';
 import { activeItems, chargesLeft, scrollDc, scrollSpell } from './magic.ts';
 import { featActionsOf } from './feats.ts';
 import { doorsNear } from './doors.ts';
+import { SURFACE_SPELLS } from './surfaces.ts';
 import { BEASTS, crText } from './classes/druid.ts';
 import { summonable } from './summons.ts';
 import { boxFeet, nearFt } from './grid.ts';
@@ -296,6 +297,12 @@ function spellEntry(c: Character, key: string, sp: SpellDef, s?: GameState): Hot
         e.picks = summonable(sp.summon!.from).filter(x => x.cr <= sp.summon!.cr).map(x => ({ id: x.id, name: x.name, hint: `CR ${crText(x.cr)}` }));
       }
       if (sp.quiver && again) e.rangeFt = 600;
+      // surfaces on (optional rule): Create or Destroy Water is aimed, it pours water there (shared/surfaces.ts)
+      if (s?.settings.surfaces && SURFACE_SPELLS[key]?.area) {
+        const ar = SURFACE_SPELLS[key].area!;
+        e.target = 'area';
+        e.area = { shape: ar.shape, sizeFt: ar.size };
+      }
       break;
   }
   return e;
