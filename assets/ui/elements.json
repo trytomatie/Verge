@@ -2457,6 +2457,54 @@
    "w": 39,
    "h": 40
   },
+  "icon_lib_magic_sigil_arcane": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_magic_sigil_fire": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_magic_sigil_ice": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_magic_sigil_nature": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_magic_sigil_holy": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_magic_sigil_dark": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_magic_pentagram": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_magic_rune_stone": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_magic_magic_orb": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_lib_magic_sparkles": {
+   "w": 36,
+   "h": 36
+  },
+  "icon_lib_magic_portal": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_magic_summoning_circle": {
+   "w": 40,
+   "h": 39
+  },
   "icon_lib_armor_leather_armor": {
    "w": 36,
    "h": 38
