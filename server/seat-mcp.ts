@@ -17,6 +17,7 @@ import { actingChar, hotbarOf, turnInfo } from '../shared/hotbar.ts';
 import { findPath, footprint, moveFeet } from '../shared/collision.ts';
 import { cellFeet } from '../shared/grid.ts';
 import { speedOf } from '../shared/spells.ts';
+import { NOTE_MAX } from '../shared/spells/notes.ts';
 import { memKey } from '../shared/memory.ts';
 import type { Hub } from './events.ts';
 import type { Table } from './table.ts';
@@ -203,7 +204,7 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
       const c = me();
       return c ? hotbarOf(view().v, c.id).entries : [];
     };
-    const useEntry = (e: HotbarEntry, a: { targets?: string[]; at?: [number, number]; item?: string; slot?: number; ritual?: boolean }) => {
+    const useEntry = (e: HotbarEntry, a: { targets?: string[]; at?: [number, number]; item?: string; slot?: number; ritual?: boolean; note?: string }) => {
       const c = me();
       if (!c) return 'You have no character at the table';
       const targets = targetIds(a.targets);
@@ -214,8 +215,8 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
         if (typeof o === 'string') return o;
         item = o.id;
       }
-      if (e.target === 'token' && !targets?.length && e.ally && !e.count) return run('use', { char: c.id, action: e.id, targets: [view().tok?.id].filter(Boolean), item, slot: a.slot, ritual: a.ritual });
-      return run('use', { char: c.id, action: e.id, targets, at: a.at, item, slot: a.slot, ritual: a.ritual });
+      if (e.target === 'token' && !targets?.length && e.ally && !e.count) return run('use', { char: c.id, action: e.id, targets: [view().tok?.id].filter(Boolean), item, slot: a.slot, ritual: a.ritual, note: a.note });
+      return run('use', { char: c.id, action: e.id, targets, at: a.at, item, slot: a.slot, ritual: a.ritual, note: a.note });
     };
     const tgt = z.array(z.string()).optional().describe('Names of creatures you can see (from look)');
     const at = z.tuple([z.number().int(), z.number().int()]).optional().describe('[x, y] square to aim an area at');
@@ -278,13 +279,13 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
       },
       {
         name: 'cast',
-        description: 'Cast a spell from your list (look shows them with slots, range and targets). targets = creatures; at = [x,y] for an area; slot = cast at a higher level; pick = a choice the spell needs (look shows "pick:"); ritual = no slot, out of a fight.',
-        shape: { spell: z.string(), targets: tgt, at, slot: z.number().int().min(1).max(9).optional(), pick: z.string().optional(), ritual: z.boolean().optional() },
+        description: 'Cast a spell from your list (look shows them with slots, range and targets). targets = creatures; at = [x,y] for an area; slot = cast at a higher level; pick = a choice the spell needs (look shows "pick:"); ritual = no slot, out of a fight; note = what the spell makes, does or says, in a few words: needed for spells look marks "note:" (Minor Illusion, Mage Hand, Message, Suggestion...); the DM decides what happens.',
+        shape: { spell: z.string(), targets: tgt, at, slot: z.number().int().min(1).max(9).optional(), pick: z.string().optional(), ritual: z.boolean().optional(), note: z.string().optional().describe(`What the spell makes, does or says (up to ${NOTE_MAX} characters)`) },
         fn: a => {
           const list = entries().filter(e => e.kind === 'spell');
           if (!list.length) return 'Refused: you have no spells to cast';
           const e = pick(list, a.spell, x => x.id, x => x.name, 'spell');
-          return typeof e === 'string' ? e : useEntry(e, { targets: a.targets, at: a.at, item: a.pick, slot: a.slot, ritual: a.ritual });
+          return typeof e === 'string' ? e : useEntry(e, { targets: a.targets, at: a.at, item: a.pick, slot: a.slot, ritual: a.ritual, note: a.note });
         },
       },
       {

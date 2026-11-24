@@ -3,7 +3,8 @@
 import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Id, Token } from '../../shared/types.ts';
 import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, pickThrowable, slotFor, turnBlock, turnInfo, used, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
-import { SPELLS, checkBonus, ridersOf, skillKey, skillLabel, speedOf, splitDmg, statsOf, weaponInfo } from '../../shared/spells.ts';
+import { SPELLS, checkBonus, ridersOf, skillKey, skillLabel, speedOf, splitDmg, statsOf, title, weaponInfo } from '../../shared/spells.ts';
+import { cleanNote, noteAsk } from '../../shared/spells/notes.ts';
 import { reachBlock, touchBlock } from './control.ts';
 import { shellBlocks } from './zones.ts';
 import { castSpell, escapeSpell, reapply, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
@@ -282,6 +283,14 @@ function feature(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[]
 
 /* --------------------------------------------------------------- handlers */
 
+/** What an open-ended spell makes or does (shared/spells/notes.ts): a log line, and from a player a 'cast'
+ *  queue item the DM rules on like a gambit (allow, a check, or no). */
+function castNote(ctx: Ctx, c: Character, key: string, note: string) {
+  ctx.log('act', msg('log.castNote', { _sp: `sp.${key}`, text: note }), { who: name(c) });
+  if (ctx.actor.role !== 'player') return;
+  ctx.state.queue.push({ id: newId('q'), kind: 'cast', text: `${name(c)}: ${title(key)}: ${note}`, from: ctx.actor.id, data: { char: c.id, spent: false, spell: key } });
+}
+
 function spend(ctx: Ctx, c: Character, cost: HotbarEntry['cost']) {
   const eco = ctx.state.combat?.economy[c.id];
   if (!eco) return;
@@ -445,7 +454,7 @@ export const combatHandlers: Record<string, Handler> = {
     ctx.log('sys', msg('log.tactics', { text: ctx.state.combat.tactics }), { secret: true });
   },
 
-  use(ctx, a: { char: Id; action: string; targets?: Id[]; at?: [number, number]; dir?: string; item?: string; slot?: number; ritual?: boolean; meta?: string[] }) {
+  use(ctx, a: { char: Id; action: string; targets?: Id[]; at?: [number, number]; dir?: string; item?: string; slot?: number; ritual?: boolean; meta?: string[]; note?: string }) {
     const s = ctx.state;
     const c = s.characters[a.char];
     if (!c) return refuse('err.noChar');
@@ -460,6 +469,9 @@ export const combatHandlers: Record<string, Handler> = {
     hooks.entry(ctx, c, entry, a); // class hooks may change it for this use (Metamagic: Quickened cost, Distant range)
     const spellKey = entry.kind === 'spell' ? entrySpell(a.action) : '';
     const tag = spellKey ? castTag(c, spellKey, entry.cost, s) : undefined;
+    // an open-ended spell (Minor Illusion, Message): a player says what it makes or does (the DM side may skip it)
+    const note = spellKey && noteAsk(spellKey) ? cleanNote(a.note) : '';
+    if (spellKey && noteAsk(spellKey) && !note && ctx.actor.role === 'player') return refuse('err.castNote', { _sp: `sp.${spellKey}` });
     if (spellKey && ctx.actor.role !== 'dm') {
       const why = spellBlock(s, c, spellKey, entry.cost); // the bonus-action spell rule (the DM may overrule)
       if (why) return why;
@@ -499,6 +511,7 @@ export const combatHandlers: Record<string, Handler> = {
     else if (kind === 'item') r = useItem(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot });
     else r = feature(ctx, c, me, id, tl, { at: a.at, dir: a.dir, item: a.item });
     if (isRefusal(r)) return r;
+    if (note && !(r && (r.data as { countered?: boolean } | undefined)?.countered)) castNote(ctx, c, spellKey, note);
     // Extra Attack: the Attack action's first weapon attack spends the action and leaves hooks.attacks - 1
     const eco = s.combat?.economy[c.id];
     // Haste's extra action: one weapon attack, Dash, Disengage or Hide once the action is spent
@@ -609,7 +622,7 @@ export const combatHandlers: Record<string, Handler> = {
     const s = ctx.state;
     const q = s.queue.find(x => x.id === a.queue);
     if (!q) return 'No such queue item';
-    if (q.kind !== 'creative' && q.kind !== 'ruling') return 'Nothing to rule on';
+    if (q.kind !== 'creative' && q.kind !== 'ruling' && q.kind !== 'cast') return 'Nothing to rule on';
     const text = String(a.text || '').trim();
     s.queue = s.queue.filter(x => x !== q);
     if (q.kind === 'ruling') {

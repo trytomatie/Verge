@@ -291,7 +291,7 @@ function QueueCard({ state, q, onOpen }: { state: GameState; q: QueueItem; onOpe
         {q.from && <b>{state.players[q.from]?.name || q.from}: </b>}{t(`queue.${q.kind}`)}
       </span>
       <span className="dim">{q.text}</span>
-      {q.kind === 'creative' || q.kind === 'ruling' ? (
+      {q.kind === 'creative' || q.kind === 'ruling' || q.kind === 'cast' ? (
         <div className="row wrap" style={{ gap: 4 }}>
           <input className="field" style={{ width: 96 }} placeholder={t('dm.checkPh')} value={skill} onChange={e => setSkill(e.target.value)} aria-label={t('dm.check')} />
           <input className="field" style={{ width: 44 }} value={dc} onChange={e => setDc(e.target.value)} aria-label={t('dm.dc')} />

@@ -562,7 +562,7 @@ export interface LogEntry {
 
 export interface QueueItem {
   id: Id;
-  kind: 'creative' | 'ruling' | 'join' | 'ai';
+  kind: 'creative' | 'ruling' | 'join' | 'ai' | 'cast'; // cast: what a spell makes or does, for the DM to rule on (shared/spells/notes.ts)
   text: string;
   from?: string;
   data?: unknown;

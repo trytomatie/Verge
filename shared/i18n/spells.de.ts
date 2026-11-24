@@ -568,6 +568,23 @@ const MESSAGES: Record<string, string> = {
   'pick.alone': 'Allein',
   'err.globe': 'Die Kugel der Unverwundbarkeit hält den Zauber von {name} fern',
   'pl.summonPick': 'Welche Kreatur?',
+  // Zaubernotizen (shared/spells/notes.ts): was der Wirker erschafft oder tut, der SL entscheidet
+  'note.ask.look': 'Wie sieht die Illusion aus oder wie klingt sie?',
+  'note.ask.phantasm': 'Was sieht das Ziel?',
+  'note.ask.form': 'Wie siehst du aus?',
+  'note.ask.hand': 'Was tut die Hand?',
+  'note.ask.do': 'Was erschaffst / tust du?',
+  'note.ask.say': 'Was sagst du, und zu wem?',
+  'note.ask.write': 'Was schreibst du, und wer darf es lesen?',
+  'note.ask.suggest': 'Was sollen sie tun?',
+  'note.ask.memory': 'Was änderst du an der Erinnerung?',
+  'note.ask.ask': 'Was fragst du?',
+  'note.ask.find': 'Was suchst du?',
+  'note.ask.make': 'Was stellst du her?',
+  'note.ask.trigger': 'Was löst es aus, und was passiert dann?',
+  'note.ok': 'Wirken',
+  'log.castNote': 'sagt, was {_sp} tut: {text}',
+  'err.castNote': 'Sag, was {_sp} tut (ein paar Worte)',
 };
 
 export const spellsDe: Record<string, string> = {

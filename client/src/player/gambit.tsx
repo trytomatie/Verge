@@ -12,7 +12,7 @@ export function GambitStatus({ state, held }: { state: GameState; held: Id[] }) 
   const since = useRef(state.log.at(-1)?.n ?? 0); // older rulings stay in the log
   const [gone, setGone] = useState<Id[]>([]); // rulings closed by click or time
   // a player only gets their own queue items (view.ts)
-  const waiting = state.queue.filter(q => q.kind === 'creative' && held.includes((q.data as { char?: Id } | undefined)?.char || ''));
+  const waiting = state.queue.filter(q => (q.kind === 'creative' || q.kind === 'cast') && held.includes((q.data as { char?: Id } | undefined)?.char || ''));
   const groups = new Map<Id, LogEntry[]>();
   for (const e of state.log) {
     if (!e.ruling || e.n <= since.current || !held.includes(e.ruling.char) || gone.includes(e.ruling.queue)) continue;
@@ -31,7 +31,7 @@ export function GambitStatus({ state, held }: { state: GameState; held: Id[] }) 
     <div className="col gambits" role="status" aria-live="polite">
       {waiting.map(q => (
         <div key={q.id} className="win col gambit wait">
-          <span className="ttl">{t('pl.gambitWait')}<span className="gambit-dots" aria-hidden="true"><i /><i /><i /></span></span>
+          <span className="ttl">{t(q.kind === 'cast' ? 'pl.castWait' : 'pl.gambitWait')}<span className="gambit-dots" aria-hidden="true"><i /><i /><i /></span></span>
           <span className="dim">{q.text}</span>
         </div>
       ))}

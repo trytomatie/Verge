@@ -6,7 +6,8 @@ import { type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { add, arrange, type Bar, COLS, loadBar, loadHidden, loadTab, page, place, remove, saveBar, saveHidden, saveTab, type Tab, TABS } from './barLayout.ts';
 import { diceRange, splitDamage } from './dice.ts';
 import uiElements from '../../../assets/ui/elements.json';
-import { hotbarOf } from '../../../shared/hotbar.ts';
+import { entrySpell, hotbarOf } from '../../../shared/hotbar.ts';
+import { NOTE_MAX, noteAsk } from '../../../shared/spells/notes.ts';
 import { t, tm } from '../../../shared/i18n/index.ts';
 import type { HotbarEntry, Throwable } from '../../../shared/rules-api.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
@@ -58,7 +59,7 @@ function hitHint(state: GameState, e: HotbarEntry, tokenId: Id) {
 }
 
 /** A spell's slot choice: the level to spend, or a ritual (no slot). */
-export type Cast = { slot?: number; ritual?: boolean; item?: string; meta?: string[] }; // item: a feature menu's pick (Wild Shape form); meta: Metamagic
+export type Cast = { slot?: number; ritual?: boolean; item?: string; meta?: string[]; note?: string }; // item: a feature menu's pick (Wild Shape form); meta: Metamagic; note: what an open-ended spell makes or does
 
 /** Does picking this spell ask "which level?" first (upcasting, or a ritual out of a fight)? */
 export const asksSlot = (e: HotbarEntry, inFight: boolean) => e.kind === 'spell' && (!!e.upcast?.length || (!!e.ritual && !inFight));
@@ -87,10 +88,25 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
   const [picking, setPicking] = useState<HotbarEntry | null>(null); // a feature's "which one?" menu (Wild Shape)
   const [meta, setMeta] = useState<string[]>([]); // Metamagic toggled in the cast popover
   const metas = useMemo(() => (slotting ? metaFor(mine, slotting) : []), [slotting, mine]);
-  const cast = (e: HotbarEntry, c: Cast) => (setSlotting(null), onPick(meta.length ? metaEntry(e, meta) : e, undefined, meta.length ? { ...c, meta } : c));
+  // an open-ended spell (Minor Illusion, Message: shared/spells/notes.ts) asks what it makes or does first
+  const [noting, setNoting] = useState<{ e: HotbarEntry; c?: Cast; ask: string } | null>(null);
+  const [note, setNote] = useState('');
+  const go = (e: HotbarEntry, o?: Throwable, c?: Cast) => {
+    const ask = e.kind === 'spell' && !o ? noteAsk(entrySpell(e.id)) : undefined;
+    if (!ask) return onPick(e, o, c);
+    setNote('');
+    setNoting({ e, c, ask });
+  };
+  const sendNote = () => {
+    const text = note.trim();
+    if (!noting || !text) return;
+    setNoting(null);
+    onPick(noting.e, undefined, { ...noting.c, note: text.slice(0, NOTE_MAX) });
+  };
+  const cast = (e: HotbarEntry, c: Cast) => (setSlotting(null), go(meta.length ? metaEntry(e, meta) : e, undefined, meta.length ? { ...c, meta } : c));
   // the reaction being offered (Shield while "Cast Shield?" is up): its bar slot answers the prompt, else it
   // would cast a second, useless Shield and the held hit would still land
-  const pick = (e: HotbarEntry) => mine.ask?.spell && e.id === `spell:${mine.ask.spell}` ? void send({ type: 'react', char: mine.id, use: true }) : (e.picks ?setPicking(x => (x ? null : e)) : e.options ? setThrowing(x => (x ? null : e)) : asksSlot(e, !!state.combat) || metaFor(mine, e).length ? (setMeta([]), setSlotting(x => (x ? null : e))) : onPick(e));
+  const pick = (e: HotbarEntry) => mine.ask?.spell && e.id === `spell:${mine.ask.spell}` ? void send({ type: 'react', char: mine.id, use: true }) : (e.picks ?setPicking(x => (x ? null : e)) : e.options ? setThrowing(x => (x ? null : e)) : asksSlot(e, !!state.combat) || metaFor(mine, e).length ? (setMeta([]), setSlotting(x => (x ? null : e))) : go(e));
   const [tab, setTabState] = useState<Tab>(() => loadTab(mine.id));
   const setTab = (x: Tab) => (setTabState(x), saveTab(mine.id, x));
   const [saved, setSaved] = useState<Bar | undefined>(() => loadBar(mine.id));
@@ -257,13 +273,27 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
         <div className="win col throwmenu" role="menu" aria-label={nameOf(picking)}>
           <span className="ttl">{nameOf(picking)}</span>
           {(hb.entries.find(x => x.id === picking.id)?.picks || []).map(o => (
-            <button key={o.id} role="menuitem" className="row throwopt" onClick={() => (setPicking(null), onPick(picking, undefined, { item: o.id }))}>
+            <button key={o.id} role="menuitem" className="row throwopt" onClick={() => (setPicking(null), go(picking, undefined, { item: o.id }))}>
               <span className="grow">{o.nameMsg ? tm(o.nameMsg) : o.name}</span>
               {o.hint && <span className="dim">{tm(o.hint)}</span>}
             </button>
           ))}
           <button className="btn" onClick={() => setPicking(null)}>{t('pl.cancel')}</button>
         </div>
+      )}
+      {noting && (
+        <form className="win col throwmenu castnote" aria-label={nameOf(noting.e)} onSubmit={ev => (ev.preventDefault(), sendNote())}>
+          <span className="ttl">{nameOf(noting.e)}</span>
+          <label className="col" style={{ gap: 4 }}>
+            <span>{t(noting.ask)}</span>
+            <input className="field" autoFocus maxLength={NOTE_MAX} value={note} onChange={ev => setNote(ev.target.value)}
+              onKeyDown={ev => ev.key === 'Escape' && (ev.preventDefault(), ev.stopPropagation(), setNoting(null))} />
+          </label>
+          <div className="row" style={{ gap: 6 }}>
+            <button className="btn gold grow" disabled={!note.trim()}>{t('note.ok')}</button>
+            <button type="button" className="btn" onClick={() => setNoting(null)}>{t('pl.cancel')}</button>
+          </div>
+        </form>
       )}
       {slotting && (
         <div className="win col throwmenu" role="menu" aria-label={t('pl.slotPick')}>
