@@ -19,7 +19,7 @@ const args = process.argv.slice(2);
 const double = args.includes('--double');
 // --scale N: the pictures N times bigger, nearest neighbour (a 16 px kit at 2 = 32 px per square like a room kit)
 const si = args.indexOf('--scale'), SCALE = si >= 0 ? Math.max(1, Math.round(Number(args[si + 1]) || 1)) : 1;
-const [dir, layoutFile, out] = args.filter((a, i) => a !== '--double' && i !== si && i !== si + 1);
+const [dir, layoutFile, out] = args.filter((a, i) => a !== '--double' && (si < 0 || (i !== si && i !== si + 1)));
 const kit = await loadKit(dir);
 const { T, raw, tiles } = kit;
 
