@@ -583,7 +583,7 @@ const MESSAGES: Record<string, string> = {
   'note.ask.make': 'Was stellst du her?',
   'note.ask.trigger': 'Was löst es aus, und was passiert dann?',
   'note.ok': 'Wirken',
-  'log.castNote': '{_sp}: {text}',
+  'log.castNote': 'sagt, was {_sp} tut: {text}',
   'err.castNote': 'Sag, was {_sp} tut (ein paar Worte)',
 };
 
