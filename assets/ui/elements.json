@@ -2217,6 +2217,54 @@
    "w": 37,
    "h": 36
   },
+  "icon_lib_trinket_music_box": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_trinket_pocket_watch": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_trinket_doll": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_lib_trinket_wooden_toy": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_trinket_puzzle_box": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_trinket_glass_eye": {
+   "w": 38,
+   "h": 37
+  },
+  "icon_lib_trinket_tooth": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_trinket_feather": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_trinket_shell": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_trinket_playing_cards": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_lib_trinket_chess_piece": {
+   "w": 27,
+   "h": 40
+  },
+  "icon_lib_trinket_crystal_ball": {
+   "w": 37,
+   "h": 40
+  },
   "icon_lib_weapon_longbow": {
    "w": 37,
    "h": 40
