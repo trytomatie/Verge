@@ -4,10 +4,9 @@ import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ui from '../../assets/ui/elements.json' with { type: 'json' };
 import { t } from '../../shared/i18n/index.ts';
+import { iconWords as words, searchIcons } from './iconKeywords.ts';
 
 const ALL = Object.keys((ui as { elements: Record<string, unknown> }).elements).filter(k => k.startsWith('icon_') && !k.startsWith('icon_stat_')).sort();
-/** Words to search an icon by: "icon_lib_food_meat_leg" -> "lib food meat leg". */
-const words = (id: string) => id.slice(5).replace(/_/g, ' ');
 export const HAVE_ICON = new Set(ALL);
 
 /** A slot button with the chosen icon; click opens the picker. value = an icon id ('' = none, the default icon). */
@@ -26,8 +25,7 @@ export function IconPickButton({ value, onChange }: { value?: string; onChange: 
 export function IconPicker({ value, onPick, onClose }: { value?: string; onPick: (id: string) => void; onClose: () => void }) {
   const [q, setQ] = useState('');
   const list = useMemo(() => {
-    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return ALL.filter(id => terms.every(w => words(id).includes(w)));
+    return searchIcons(ALL, q);
   }, [q]);
   return createPortal(
     <div className="ce-back iconpick-back" onMouseDown={e => e.target === e.currentTarget && onClose()}>
