@@ -2265,6 +2265,54 @@
    "w": 37,
    "h": 40
   },
+  "icon_lib_trinket_idol": {
+   "w": 33,
+   "h": 40
+  },
+  "icon_lib_trinket_mummy_hand": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_lib_trinket_skull_candle": {
+   "w": 33,
+   "h": 39
+  },
+  "icon_lib_trinket_bottled_ship": {
+   "w": 40,
+   "h": 30
+  },
+  "icon_lib_trinket_pipe": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_lib_trinket_snow_globe": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_lib_trinket_tarot_card": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_lib_trinket_lucky_coin": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_trinket_voodoo_doll": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_lib_trinket_bone_flute": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_trinket_broken_mirror": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_trinket_strange_egg": {
+   "w": 40,
+   "h": 40
+  },
   "icon_lib_weapon_longbow": {
    "w": 37,
    "h": 40
