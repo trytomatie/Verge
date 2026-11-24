@@ -8,7 +8,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { startServer } from '../server/app.ts';
 import { pngOf, REVIEW_MAX_BYTES, reviewFolderName, reviewRoute, reviewSlug, saveReview } from '../server/review.ts';
-import { boxOf, excerpt, gameContext, makeLogRing, mapTarget, pageOf, selectorPath, slugSource, type ElLike } from '../client/src/review/pure.ts';
+import { boxOf, excerpt, fontKey, gameContext, makeLogRing, mapTarget, pageOf, selectorPath, slugSource, type ElLike } from '../client/src/review/pure.ts';
 import { makeState } from './fixture.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -121,6 +121,10 @@ test('mark helpers: box from any two corners, page names, slug source, console r
   assert.equal(pageOf('/', 'dm'), 'dm');
   assert.equal(pageOf('/', 'player'), 'player');
   assert.equal(pageOf('/', undefined), 'login');
+  assert.equal(fontKey("'DotGothic16'", 'U+0000-00FF, U+0131, U+2000-206F'), fontKey('DotGothic16', 'U+0-FF, U+131, U+2000-206F'));
+  assert.equal(fontKey('A', 'U+4??'), 'A|400-4ff');
+  assert.equal(fontKey('A'), fontKey('A', 'U+0-10FFFF'));
+  assert.notEqual(fontKey('A', 'U+0-FF'), fontKey('B', 'U+0-FF'));
   assert.equal(slugSource('  the hotbar hides the log on small screens  '), 'the hotbar hides the log');
   const ring = makeLogRing(3);
   for (let i = 0; i < 5; i++) ring.push('warn', ['line', i]);
@@ -140,7 +144,7 @@ test('mark -> map: the square and the token there with its character name; game 
   assert.deepEqual(mapTarget({ square: [0, 0], token: 'gone' }, s), { square: [0, 0], token: null });
   assert.equal(mapTarget(null, s), undefined);
   const order = [{ tokenId: tk.id, init: 12 }];
-  const c = gameContext({ ...s, combat: { round: 2, turn: 0, order, economy: {} } }, { role: 'dm' }, { selected: tk.id, myToken: null });
+  const c = gameContext({ ...s, combat: { round: 2, turn: 0, order } }, { role: 'dm' }, { selected: tk.id, myToken: null });
   assert.deepEqual(c.activeScene, { id: sc.id, name: sc.name });
   assert.equal(c.combat?.round, 2);
   assert.equal(c.combat?.current?.name, name);

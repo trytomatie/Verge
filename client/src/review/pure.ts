@@ -71,6 +71,20 @@ export function gameContext(state: FullState | null | undefined, me: { role: str
   };
 }
 
+/** A font face as "family|ranges" with the unicode-range normalised (CSS text and FontFace.unicodeRange spell
+ *  it differently: U+0000-00FF vs U+0-FF); no range = everything. */
+export function fontKey(family: string, range?: string): string {
+  const r = (range || 'U+0-10FFFF')
+    .split(',')
+    .map(p => {
+      const [a, b] = p.trim().replace(/^u\+/i, '').split('-');
+      const lo = parseInt(a.replace(/\?/g, '0'), 16), hi = parseInt((b ?? a).replace(/\?/g, 'f'), 16);
+      return `${lo.toString(16)}-${hi.toString(16)}`;
+    })
+    .join(',');
+  return `${family.replace(/['"]/g, '').trim()}|${r}`;
+}
+
 /** Which page the review is of. */
 export function pageOf(pathname: string, role: string | undefined): string {
   if (pathname === '/stream') return 'stream';

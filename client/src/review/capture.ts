@@ -3,6 +3,8 @@
 // (no preserveDrawingBuffer), so each is copied right after it renders, and its toDataURL hands the copy to the
 // DOM renderer while the capture runs.
 
+import { fontKey } from './pure.ts';
+
 export type CaptureResult = { canvas: HTMLCanvasElement; problems: string[] };
 
 type MapHook = { canvas?: HTMLCanvasElement; frame?: () => HTMLCanvasElement };
@@ -37,9 +39,40 @@ function snapCanvases(problems: string[]): Promise<Map<HTMLCanvasElement, HTMLCa
   );
 }
 
+let fontCache: { key: string; css: string } | null = null;
+
+/** The pixel fonts come from Google Fonts in a stylesheet the page can't read (cross-origin), so the DOM renderer
+ *  would fall back to a plain font. Fetches that CSS again and inlines the font files the page actually loaded
+ *  (matched by family and unicode-range in document.fonts) as data URLs. */
+async function webFontCss(): Promise<string | undefined> {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"][href*="fonts.googleapis.com"]');
+  if (!link) return undefined;
+  const loaded = new Set(Array.from(document.fonts).filter(f => f.status === 'loaded').map(f => fontKey(f.family, f.unicodeRange)));
+  const key = [...loaded].sort().join(';');
+  if (fontCache?.key === key) return fontCache.css;
+  const css = await (await fetch(link.href)).text();
+  const faces = await Promise.all(
+    (css.match(/@font-face\s*\{[^}]*\}/g) || []).map(async block => {
+      const family = /font-family:\s*['"]?([^;'"]+)/.exec(block)?.[1] ?? '';
+      const url = /url\(([^)]+)\)/.exec(block)?.[1];
+      if (!url || !loaded.has(fontKey(family, /unicode-range:\s*([^;]+)/.exec(block)?.[1]))) return '';
+      const blob = await (await fetch(url.replace(/['"]/g, ''))).blob();
+      const data = await new Promise<string>(ok => {
+        const r = new FileReader();
+        r.onload = () => ok(String(r.result));
+        r.readAsDataURL(blob);
+      });
+      return block.replace(url, `"${data}"`);
+    }),
+  );
+  fontCache = { key, css: faces.filter(Boolean).join('\n') };
+  return fontCache.css || undefined;
+}
+
 /** The page as a canvas at devicePixelRatio, without the review overlay. */
 export async function capturePage(): Promise<CaptureResult> {
   const problems: string[] = [];
+  const cssText = await webFontCss().catch(e => (problems.push(`web fonts not embedded: ${(e as Error).message}`), undefined));
   const snaps = await snapCanvases(problems);
   const undo: (() => void)[] = [];
   for (const [c, copy] of snaps) {
@@ -58,6 +91,7 @@ export async function capturePage(): Promise<CaptureResult> {
       filter: n => !(n instanceof HTMLElement && n.dataset.reviewRoot !== undefined),
       timeout: 8000,
       fetch: { requestInit: { cache: 'force-cache' } },
+      ...(cssText ? { font: { cssText } } : {}),
     });
     return { canvas, problems };
   } catch (e) {
