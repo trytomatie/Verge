@@ -2313,6 +2313,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_lib_monster_dragon_scale": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_lib_monster_dragon_claw": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_monster_dragon_tooth": {
+   "w": 34,
+   "h": 40
+  },
+  "icon_lib_monster_dragon_egg": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_monster_troll_ear": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_lib_monster_beholder_eye": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_monster_spider_silk": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_monster_venom_gland": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_lib_monster_wolf_pelt": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_monster_bear_claw": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_monster_horn_beast": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_lib_monster_antler": {
+   "w": 39,
+   "h": 40
+  },
   "icon_lib_weapon_longbow": {
    "w": 37,
    "h": 40
