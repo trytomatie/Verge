@@ -61,7 +61,7 @@ Open the link, type your name and the table password, pick your character. If th
   shown locked), Appearance (name, map sprite, portrait cut from the sprite) and Review. The map sprite is
   **From parts** or **Ready-made**: from parts you pick race, clothes, hair and beard with ◀ ▶, skin, hair
   and eye colour from swatches (or **Random**), and the preview walks and turns; ready-made picks one of the
-  drawn sprites. The parts art is a placeholder for now (one race). The sheet on the
+  drawn sprites (the **Cleric** walks, runs, attacks and casts with 8 frames each). The parts art is a placeholder for now (one race). The sheet on the
   right updates live. Hover (or focus) anything you can pick for a tooltip: a race's bonuses and traits, a
   class's proficiencies, casting and level 1-3 features, a spell's school, range, components and dice, an
   item's stats, what an ability, skill or fighting style does (a race, class or background in the list
@@ -476,7 +476,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   `campaigns-custom/` next to `package.json` (`npm start -- --custom-campaigns <dir>` picks another one), or
   `campaigns\` in the Windows app's data folder (tray: **Open campaigns folder**). Its own token sprites go in
   `<campaign>/sprites/` (the PNGs plus an `index.json` in the format of `assets/sprites/index.json`); they
-  join the sprite list while that campaign is open. If a custom folder has the same name as a built-in
+  join the sprite list while that campaign is open. A sheet whose animations have many frames (8 per
+  animation, e.g. made with PixelLab) adds `"fps": {"walk": 10, "atk": 12, ...}` to its entry; those
+  animations then play every frame at that rate (one frame for idle = a still pose). If a custom folder has the same name as a built-in
   campaign, the built-in one is used (the server log says so). Custom campaigns are never in git and never
   in the installer; to delete one, remove its folder. Campaigns you make in the app (New, Copy, Import)
   live in `saves/` and count as custom too.

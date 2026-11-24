@@ -725,6 +725,13 @@ other PCs and runs the table).
   and the bake swaps those exact colours for the chosen authored ramp; clothes keep `FIXED` colours (the user's
   "no palette swaps" rule: only these three slots, from hand-picked ramps). UI `client/src/create/LookBuilder.tsx`
   (Appearance step and the creature editor, behind a From parts / Ready-made `Segmented`).
+- **PixelLab sheets** (the `cleric` sprite): made with the PixelLab API (style reference = chris + john, 4-direction
+  character, PixMiniMax animations, 8 frames each on a 92x92 canvas), packed into one sheet of 94x71 cells: idle =
+  the still rotation frame per facing (the user wants no idle animation), walk / run / atk per facing (left =
+  right mirrored), cast + wave / laugh / angry / cheer facing down. Its `index.json` entry carries `fps` per anim
+  base name; `anim.ts` (`actLen` / `actFrame` / `cellFor`) then plays every frame in order at that rate (emotes
+  loop 3 s), else the hand-timed 3-frame rules. The PixelLab scripts live in the session scratchpad (not in git):
+  re-centre down/up sets on the head per frame, each set on its own ground line.
 - **Streaming on Twitch** (`server/twitch-irc.ts`, `server/stream.ts`, `server/stream-mcp.ts`, `shared/stream.ts`,
   `server/rules/cheer.ts`, UI `client/src/dm/StreamPanel.tsx` (the DM's **stream** tab), overlay `client/overlay.html` +
   `client/src/overlay/`, texts `shared/i18n/stream.{en,de}.ts`; tests `tests/twitch-irc.test.ts`, `tests/stream.test.ts`,

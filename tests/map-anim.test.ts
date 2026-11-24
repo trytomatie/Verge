@@ -33,6 +33,20 @@ test('cells: action beats walking beats idle, facing picks the strip', () => {
   assert.deepEqual(cellFor(anims, false, 'down', 0, { a: 'atk', t: 5000 }), [0, 0]); // over: idle
 });
 
+test('fps sheets: every frame in order at the sheet rate, emotes loop 3 s, walk loops', () => {
+  assert.equal(actLen('atk', 8, 12), (8 * 1000) / 12);
+  assert.equal(actFrame('atk', 8, 0, 12), 0);
+  assert.equal(actFrame('atk', 8, 600, 12), 7);
+  assert.equal(actFrame('atk', 8, 700, 12), null);
+  assert.equal(actLen('wave', 8, 8), 3000);
+  assert.equal(actFrame('wave', 8, 1100, 8), 0); // 8.8 frames in: wrapped
+  assert.equal(actFrame('wave', 8, 3000, 8), null);
+  const walk8: Anims = { idle_down: [[0, 0]], walk_down: Array.from({ length: 8 }, (_, i) => [i * 10, 20] as [number, number]) };
+  assert.deepEqual(cellFor(walk8, true, 'down', 350, null, 125, { walk: 10 }), [30, 20]);
+  assert.deepEqual(cellFor(walk8, true, 'down', 850, null, 125, { walk: 10 }), [0, 20]);
+  assert.deepEqual(cellFor(walk8, false, 'down', 5000, null, 125, { walk: 10 }), [0, 0]); // one static idle frame
+});
+
 test('effects: one-shots stop on the last frame, loops wrap', () => {
   assert.equal(fxFrame('fire_explode', 6, 10000), 5);
   assert.equal(fxFrame('fire_ball', 4, 83 * 5), 1);

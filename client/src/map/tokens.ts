@@ -265,7 +265,7 @@ export class TokenView {
     if (this.act) {
       const t = now - this.act.t0;
       const n = animOf(this.info?.anims, this.act.a, this.act.d || this.facing)?.length || 3;
-      if (t >= actLen(this.act.a, n)) this.act = null;
+      if (t >= actLen(this.act.a, n, this.info?.fps?.[this.act.a])) this.act = null;
       else {
         act = { a: this.act.a, t, d: this.act.d };
         if (this.act.a === 'atk' && !this.hasAnim('atk')) {
@@ -283,7 +283,7 @@ export class TokenView {
     // second, they may arrive a little late) doesn't flicker to idle and back
     const hold = !walking && !act && now - this.walkedAt < HOLD_MS;
     if (this.spr && this.info && !hold) {
-      const c = cellFor(this.info.anims, walking, this.facing, walking ? now - this.walkClock0 : now + this.idleOff, act, this.walk?.stepMs ?? Math.max(90, Math.min(150, this.data.animMs * 0.45)));
+      const c = cellFor(this.info.anims, walking, this.facing, walking ? now - this.walkClock0 : now + this.idleOff, act, this.walk?.stepMs ?? Math.max(90, Math.min(150, this.data.animMs * 0.45)), this.info.fps);
       this.cell = c;
       const tex = c && kit.frame(this.info, c);
       if (tex && this.spr.texture !== tex) this.spr.texture = tex;

@@ -5,7 +5,9 @@ import { facingTo, type Dir, type Sq } from './geometry.ts';
 
 export type Cell = [number, number]; // top-left of a frame in the atlas, in px
 export type Anims = Record<string, Cell[]>;
-export interface SpriteInfo { id: string; name: string; kind: 'player' | 'npc' | 'fx'; w: number; h: number; anims: Anims }
+// fps: frames per second per anim (idle, walk, atk, cast, wave...) for sheets with many frames (PixelLab, 8 per
+// anim); those play every frame in order. Without it the hand-timed 3-frame rules below apply.
+export interface SpriteInfo { id: string; name: string; kind: 'player' | 'npc' | 'fx'; w: number; h: number; anims: Anims; fps?: Record<string, number> }
 
 export const EMOTES = ['wave', 'laugh', 'angry', 'cheer', 'beer', 'bow', 'shrug', 'cry', 'think', 'heart', 'sleep', 'point', 'dance', 'emote']; // sheet anims that loop for 3 s
 
@@ -38,15 +40,22 @@ function seq(a: string, n: number): { f: [number, number][]; len: number } | nul
   return { f, len: sum(f) };
 }
 
-/** Length in ms of a one-off action (death: Infinity, it is held). */
-export function actLen(a: string, n: number) {
+/** Length in ms of a one-off action (death: Infinity, it is held). With `fps` every frame plays once (emotes loop 3 s). */
+export function actLen(a: string, n: number, fps?: number) {
   if (a === 'death') return Infinity;
+  if (fps) return EMOTES.includes(a) ? 3000 : (n * 1000) / fps;
   return seq(a, n)?.len ?? 0;
 }
 
 /** Frame index `t` ms into action `a` (n frames), or null when it is over. Death holds its last frame. */
-export function actFrame(a: string, n: number, t: number): number | null {
+export function actFrame(a: string, n: number, t: number, fps?: number): number | null {
   if (!(t >= 0)) return null;
+  if (fps) {
+    const i = Math.floor((t * fps) / 1000);
+    if (a === 'death') return Math.min(n - 1, i);
+    if (EMOTES.includes(a)) return t < 3000 ? i % n : null;
+    return i < n ? i : null;
+  }
   if (a === 'death') return Math.min(n - 1, Math.floor(t / 220));
   const q = seq(a, n);
   if (!q || t >= q.len) return null;
@@ -60,15 +69,18 @@ export function actFrame(a: string, n: number, t: number): number | null {
 }
 
 /** The atlas cell: a running action wins over walking, walking over idle. Walking plays 1,2,3,2
- *  (`stepMs` per frame), idle breathes 1,2 at ~1.2 fps (t = clock + a per-token offset). */
-export function cellFor(anims: Anims, walking: boolean, dir: Dir, t: number, act?: { a: string; t: number; d?: Dir } | null, stepMs = 125): Cell | null {
+ *  (`stepMs` per frame), idle breathes 1,2 at ~1.2 fps (t = clock + a per-token offset). With `fps` (per anim)
+ *  walk and idle loop through all their frames at that rate. */
+export function cellFor(anims: Anims, walking: boolean, dir: Dir, t: number, act?: { a: string; t: number; d?: Dir } | null, stepMs = 125, fps?: Record<string, number>): Cell | null {
   if (act) {
     const arr = animOf(anims, act.a, act.d || dir);
-    const i = arr ? actFrame(act.a, arr.length, act.t) : null;
+    const i = arr ? actFrame(act.a, arr.length, act.t, fps?.[act.a]) : null;
     if (arr && i !== null) return arr[i % arr.length];
   }
   const a = anims[(walking ? 'walk_' : 'idle_') + dir] || anims.idle_down;
   if (!a || !a.length) return null;
+  const r = fps?.[walking ? 'walk' : 'idle'];
+  if (r) return a[Math.floor((t * r) / 1000) % a.length];
   if (walking) return a[[0, 1, 2, 1][Math.floor(t / stepMs) % 4] % a.length];
   return a[Math.floor(t / 830) % a.length];
 }
