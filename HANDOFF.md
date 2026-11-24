@@ -629,8 +629,8 @@ other PCs and runs the table).
   line) sends `walls {remove, doors: true}`, which takes door cells out too in the same step; unit test
   `tests/wall-shapes.test.ts`, e2e `wall-line.spec.ts`), spawn by dropping a library NPC on
   the map (`onDropNpc`, data type `NPC_DRAG`; spawn slots carry it too), soundboard (action `sfx` -> event,
-  `shared/sfx.ts` names, `client/src/sfx.tsx` synthesizes them with WebAudio; volume in localStorage
-  `verge.sfxVol`), fight/rest/`restoreEconomy` (on the selected creature) slots. MapView `onGroundMenu`:
+  `shared/sfx.ts` names, `client/src/sfx.tsx` synthesizes them with WebAudio into the game-sound bus (see Game
+  sounds); volume in localStorage `verge.sfxVol`, `client/src/audio/ctx.ts`), fight/rest/`restoreEconomy` (on the selected creature) slots. MapView `onGroundMenu`:
   right-click on empty ground (DM: drop the brush, else deselect; player: stop looking).
 - **Drawing, measuring, handouts:** `Scene.drawings` (`Drawing`: owner, layer players|dm, kind pen/line/rect/
   circle/text/template, points in squares, palette colour, width in sprite px, 5e template shape + sizeFt);
@@ -683,6 +683,50 @@ other PCs and runs the table).
   when `hasAnim`, else `Effects.emote`); `ui.tsx` useAudio (App), AudioSettings, EmoteWheel (E), token-menu
   items, ToolsBar music tools (`barLayout.ts MUSIC`, page 3 "Music") and the MusicPanel mixer; `VoiceRow.tsx`
   in CharCard. MCP `music`, `ambience`, `emote`. Tests: `tests/audio.test.ts`.
+- **Game sounds** (client only; pure part `client/src/audio/cues.ts`, tests `tests/sfx-cues.test.ts`, e2e `sound.spec.ts`):
+  named cues played by `bank.ts cue(name, {pan, gain, at, n})`: a recorded sample when `/assets/sfx/index.json` lists one
+  (answered live from the folders by app.ts with `server/sfxbank.ts sfxManifest`; decoded on the first cue), else the
+  synthesized fallback in `synth.ts` (transient + body + tail per cue, level-matched by its `TRIM` table, measured by
+  rendering each cue offline). Per play: `pickVariant` (never the same sample twice running), `jitter` (pitch
+  ±`spec.pitch`, level -`spec.vol`), `Voices` (per-cue cooldown and cap, 24 voices in all). Mix (`specOf`): voice ->
+  StereoPanner -> sfx bus (`verge.sfxVol`, the soundboard's volume) -> compressor -> limiter -> speakers, plus a send into a
+  ConvolverNode whose impulse response is generated noise (`reverbOf` per room); UI cues go dry to their own bus.
+  `spec.duck` dips the ambience (and the voices less) through the duck stage every mixer bus now runs through
+  (`ctx.ts duckNode / duck`). Room: `spaceOf` = the DM's `Scene.space` (outdoor / indoor / cave; scene editor Sound switch
+  -> `sceneUpdate {space}`, null clears), else words in the scene name (en/de), else the ambience playing (`proc:dungeon`
+  cave, forest/night/rain outdoor, tavern/fire indoor), else a dark scene = cave, else indoor. Hooks in `map/stage.ts`
+  (one MapView per page, so each event sounds once per viewer; the replay viewer sounds too): `sound()` pans by screen x
+  (`panOf`, ±0.6) and lowers by squares from my token or the view's middle (`distGain`: 1 within 4 squares, down to 0.3).
+  anim atk / shoot -> `swing.light` (`swing.heavy` for Large and up) / `bow.release` at the wind-up, and `hitBy` remembers
+  it for the target; the damage event (already held to the strike) -> `damageCues`: melee `hit.flesh` / `hit.armor`
+  (`armoredOf`: AC 16+ or a construct-ish name), ranged `arrow.hit`, `crit` layered on top, `miss`, heals `heal`, spell
+  damage nothing (its impact is the hit), a typed hit without an attack (a surface, a tick) its element's impact. The
+  damage event carries `kind` = the damage type (core.ts `damage`). fx -> `elementOf` (the spell's damage type, heals,
+  buffs radiant, else its school; thrown things none) -> `spell.charge.<el>` at the caster now, `spell.impact.<el>` at the
+  target when castFx says it lands (healing: no impact). Footsteps: `TokenView.stepped` (`footfalls` / `stepCycle`: the
+  walk cycle's start and half-way, from the sheet's walk / run frames and fps) for tokens on view, mine x1.3, running
+  x1.15, surface by `surfaceOf` (a surface cell: water / oil / grease / acid splash, ice = stone; else the name, else the
+  room). State diffs in `update`: `down` / `death` (after the held events), `coin` (my PC's gold), `door` (a door's open
+  flag; not on arriving at a scene). Turn event -> `turn.mine` when this player holds the turn's PC, else `turn.start`.
+  Token rolls (initiative) a quiet clatter. `dice/DiceOverlay.tsx`: my big roll `dice.roll` (n = dice) and the nat 20 /
+  nat 1 sting as it lands; other people's chips a quieter clatter. UI: bar slots and tabs `ui.click`, `usePanelSound`
+  (audio/ui.tsx) on the player's sheet / inventory / menu / dice tray. Test hook: `window.__vergeSfx = []` collects every
+  cue that starts. Shortcuts: thrown weapons sound like a bow (the engine sends `shoot`); a melee hit ignores its damage
+  type (a flaming sword is a blade); a spell's charge starts with its fx (there is no earlier cue to start it on).
+  **Drop-in samples:** put files in `assets/sfx/<cue>/` (any names, `.ogg` / `.wav` / `.mp3`; several = variants; short,
+  trimmed to the transient, mono is fine) and reload the page. `node tools/sfx-manifest.ts --check` lists which cues have
+  samples and which are still synthesized; without `--check` it also writes `assets/sfx/index.json` (a static copy). A cue
+  with any sample stops using its synth. The folders are the cue names:
+
+  | Group | Folders |
+  |---|---|
+  | Weapons | `swing.light` `swing.heavy` `hit.flesh` `hit.armor` `miss` `crit` `bow.release` `arrow.hit` |
+  | Spell casts | `spell.charge.<el>`, el = `fire` `cold` `lightning` `thunder` `acid` `poison` `necrotic` `radiant` `force` `psychic` `healing` |
+  | Spell impacts | `spell.impact.<el>`, the same eleven |
+  | Footsteps | `step.stone` `step.wood` `step.dirt` `step.grass` `step.water` |
+  | Table | `dice.roll` `dice.nat20` `dice.nat1` `turn.mine` `turn.start` `down` `death` `door` `coin` `heal` |
+  | UI | `ui.click` `ui.open` `ui.close` |
+
 - **Languages** (`shared/i18n/`): `t(key, params)` with flat dictionaries, `en.ts` the source of truth,
   `de.ts` German (5e terms of the German books); `tests/i18n.test.ts` checks both match and that every key
   used in the code exists. The server stays English for the AI but sends keys: log entries carry
@@ -836,6 +880,7 @@ other PCs and runs the table).
 | MCP tools, roles, loose names, latency metrics | unit-tested (real MCP client); used live from `tools/ai.ts` |
 | Campaign seed | tested (sheets, tokens in grid, files exist) |
 | Fight replay (record, filter, viewer) | unit-tested; e2e `tests/e2e/replay.spec.ts` (player and DM step through a fight) |
+| Game sounds (cues, synth, mix, hooks) | unit-tested (picking, caps, pan, rooms, event -> cue); e2e hears the cues start; every synth rendered offline and level-matched; not listened to by ear yet |
 | Map renderer | seen in Chrome (harness and real app screenshots); animations seen in the harness only |
 | DM screen, player screen | e2e: join, claim, WASD, sheet, NPC card, start fight; screenshots checked |
 | Built looks (parts, bake, creator and creature editor) | unit-tested (bake, colours, atlas); e2e: build in the creator and the editor, token drawn on the map; placeholder art |
@@ -888,7 +933,8 @@ same icon sheet prompt; the DM screen uses the kit but isn't redesigned to the m
 2. Animations by eye (walk, attacks, projectiles, damage numbers) in the real app; user feedback.
    Streaming: connect the stream tab to a real (quiet) Twitch channel once, check the status, a few real
    chat lines, the overlay in OBS; tune the default limits with real viewer numbers.
-3. DM comfort for the session: more sounds.
+3. DM comfort for the session: more sounds. Game sounds: listen in the real app and tune the levels by ear; drop in
+   the CC0 samples once approved (`assets/sfx/<cue>/`, see Game sounds).
 4. Art: pixel UI frames, icons, monster sprites (kobold, doughling, ...) with the ChatGPT pipeline.
 5. Built looks: real parts art with the ChatGPT pipeline (same keys, anchors and key ramps as the placeholder
    atlas), then more races and body types, an armour/equipment slot, and a portrait for NPC looks (the

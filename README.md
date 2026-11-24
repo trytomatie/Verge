@@ -218,6 +218,15 @@ Open the link, type your name and the table password, pick your character. If th
 - **Voices and music:** speech bubbles, the talk panel and the narration beep letter by letter in each
   character's voice (Undertale-style). Your PC's voice: the **Voice** row in your sheet (pitch, speed,
   sound, Test). **Menu:** your own Music / Ambience / Voices volumes and mutes, narrator voice on or off.
+- **Game sounds:** the table sounds like the game: swings and bow shots on the wind-up, hits on the strike
+  (flesh, armour, arrows; crits hit harder and dip the ambience a moment), misses whoosh, each spell element
+  has its own cast and impact (fire, cold, lightning, thunder, acid, poison, necrotic, radiant, force,
+  psychic), heals chime, footsteps on the ground under each walker (stone, wood, dirt, grass, puddles),
+  dice clatter with a sting on a natural 20 or 1, a bell when it's your PC's turn (a softer one for others),
+  creatures going down or dying, doors, coins, and very quiet clicks on the bar and the panels. Sounds come
+  from where they happen (left or right on the screen, quieter far from your PC) and echo like the room:
+  caves and dungeons long, rooms a little, outdoors hardly. They follow your **Sound** volume (Menu /
+  Settings). Made in the browser until recorded sounds are added (see HANDOFF, Game sounds).
 - **Bloom** (Menu, and the DM's Settings): how strongly torches, fire and spells glow on the map, from 0
   (no glow) to 200%; 100% is the normal look. It changes the map at once and is kept in this browser.
   For slow computers, `localStorage.setItem('verge.fx', 'off')` in the browser console switches every map
@@ -410,7 +419,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   picture's edge, big or long runs), teal = furniture (small islands inside like tables and the bar: they
   block movement, not sight). Click a square to switch wall / furniture / none; they're saved when you
   create or save (fix the rest later with the brushes). **Set entry**, then click a square: the party
-  arrives there (green). Tick **Start fully fogged** and **Set as active scene** if you like.
+  arrives there (green). Tick **Start fully fogged** and **Set as active scene** if you like. **Sound**
+  (editing a scene): Outdoor, Indoor or Cave sets how the scene echoes and what the footsteps sound like;
+  Auto guesses from the name, the ambience and the light (it shows its guess).
 - **Fine grid (1 ft):** a switch in the scene editor for free movement. The map is cut into 1 ft cells
   instead of 5 ft squares: a medium creature covers 5 x 5 cells (large 10 x 10, tiny 3 x 3) and walks to
   the foot you click. There are no squares to line up: set **Pixels per foot**, or **Measure a line**:
