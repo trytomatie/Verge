@@ -202,8 +202,9 @@ function ReviewTool({ root }: { root: HTMLElement }) {
     }
   }
 
+  // the stream page is OBS's picture: no corner button there (F9 still works)
   if (!open)
-    return (
+    return location.pathname === '/stream' ? null : (
       <button className="rv-corner" title="Review tool (F9)" onClick={() => setOpen(true)}>
         Review
       </button>

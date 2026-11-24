@@ -883,7 +883,7 @@ without people: see `HANDOFF.md` section 4.
 ### Review tool (dev)
 
 Only when the server runs with `--dev` (`npm run dev`); production builds don't contain it. On any page
-(player, DM, stream) press **F9** or the small "Review" button in the bottom-right corner. A see-through
+(player, DM, stream) press **F9** or the small "Review" button in the bottom-right corner (not on the stream page). A see-through
 layer covers the page (clicks don't reach the game) with a toolbar:
 
 1. **Pin**: click to drop a numbered pin. **Box**: drag to draw a box. Each new mark asks for a note
