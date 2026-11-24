@@ -17,8 +17,10 @@ import { magicEn } from './magic.en.ts';
 import { magicTexts } from '../magic/texts.ts';
 import { desktopEn } from './desktop.en.ts';
 import { dmtoolsEn } from './dmtools.en.ts';
+import { streamEn } from './stream.en.ts';
 
 export const en: Record<string, string> = {
+  ...streamEn, // streaming on Twitch: chat hooks, overlay
   ...createEn, // character creation, level-up, races, backgrounds
   ...rewardEn, // reward popups
   ...fightEn, // named areas, prepared fights

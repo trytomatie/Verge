@@ -173,6 +173,7 @@ export function viewFor(s: GameState, who: Who): GameState {
     asks: undefined, // the AI DM's questions to the DM
     jobs: undefined, // background jobs for the AI (server/jobs.ts)
     aiLink: undefined,
+    stream: undefined, // the Twitch chat hooks (server/stream.ts): approval queue, word filter, viewers are DM-only
     shops: playerShops(s, who.id), // only open ones this player's PC may trade with
     fights: undefined, // the fights' steps come on request, filtered (fightFor)
     fightList: s.settings.prep ? undefined : fightList(s),

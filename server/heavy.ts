@@ -48,6 +48,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
     'remember', 'feel', 'recall', 'forget', // what characters remember (server/memory.ts)
     'update_npc', 'read_topic', 'close_topic', 'ruling', 'search_rulings', // NPC voices, note topics, rulings (server/dmtools.ts)
     'set_area', 'start_encounter', 'list_encounters', // named areas, prepared fights (server/areas-mcp.ts, encounter-mcp.ts)
+    'chat_vote', 'chat_name', // the Twitch chat (server/stream-mcp.ts)
   ]),
   worker: new Set([
     ...COMMON, 'job_take', 'job_done', 'job_fail', 'job_list',

@@ -7,6 +7,7 @@ import type { AudioState, Voice } from './audio.ts';
 import type { SheetFeat } from './feats.ts';
 import type { Applied } from './magic.ts';
 import type { SurfaceMap } from './surfaces.ts';
+import type { StreamView } from './stream.ts';
 
 export type Id = string;
 export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
@@ -599,6 +600,7 @@ export interface Settings {
   feats?: boolean; // false: no feats at Ability Score Improvement levels (default: the optional feat rule is on)
   playerHints?: boolean; // false: the AI DM gets no player hints and nothing is tracked (server/dmtools.ts; default on)
   surfaces?: boolean; // optional rule (BG3): spells leave fire, water, ice, grease, oil, acid on the ground that react (default off)
+  twitchChannel?: string; // the Twitch channel whose chat the stream hooks read (server/stream.ts); not secret, no token
 }
 
 /** A shop the DM sets up; players it is open to trade with it (server/shop.ts). */
@@ -737,6 +739,7 @@ export interface GameState {
   asks?: DmAsk[]; // the AI DM's questions to the DM (server/ask.ts), DM-only
   jobs?: Job[]; // background jobs for the AI (server/jobs.ts), DM-only
   aiLink?: AiSession[]; // runtime only: the connected AI sessions, added to the DM's view by main.ts (server/heavy.ts)
+  stream?: StreamView; // runtime only: the Twitch chat hooks, added to the DM's view by server/app.ts (server/stream.ts); never saved, players never get it
   aiPresence?: AiPresence; // runtime only: how fast the AI DM reacts, added to every view by main.ts (server/presence.ts); unset = AI off
   handouts?: Handout[]; // players get the ones shown to them (view.ts)
   rewards?: Reward[]; // reward popups (server/rewards.ts); players get the ones meant for them (view.ts)
