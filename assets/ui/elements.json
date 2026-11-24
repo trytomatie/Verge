@@ -2505,6 +2505,54 @@
    "w": 40,
    "h": 39
   },
+  "icon_lib_magic_eye_of_magic": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_lib_magic_shield_aura": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_lib_magic_curse": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_lib_magic_blessing": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_magic_mana_crystal": {
+   "w": 35,
+   "h": 39
+  },
+  "icon_lib_magic_spirit_wisp": {
+   "w": 33,
+   "h": 39
+  },
+  "icon_lib_magic_star_burst": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_lib_magic_hex_mark": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_magic_time_spiral": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_magic_moon_magic": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_magic_sun_disc": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_magic_void_hole": {
+   "w": 38,
+   "h": 39
+  },
   "icon_lib_armor_leather_armor": {
    "w": 36,
    "h": 38
