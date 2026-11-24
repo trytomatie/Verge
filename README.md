@@ -14,7 +14,7 @@ npm run build && npm start   # normal use
 npm start -- --tunnel        # also opens a Cloudflare link for players over the internet
 ```
 
-The first start writes `verge.config.json` with the table password, the DM key and the AI token, and
+The first start writes `verge.config.json` with the table password, the DM key, the AI token and the stream key, and
 prints the links. For the tunnel, install cloudflared once: `winget install --id Cloudflare.cloudflared`.
 
 `verge.config.json` holds passwords: never share or commit it. The game saves itself to `saves/` (a copy
@@ -645,6 +645,28 @@ back to waiting.
 - `encounter` gives the party's 5e XP budget (easy / medium / hard / deadly) and rates a planned group
   (`creatures=["Goblin x3", "CR 1/2 x2"]`) or the enemies on the map, with warnings (a creature above
   the party's level, far past deadly, a party of one or two). Creatures need a CR (creature editor) to count.
+
+## Streaming
+
+For streaming a game (on Twitch, say) there is a clean page for OBS to capture: the game as the audience
+should see it, with no buttons and no secrets.
+
+1. In the DM screen open **Settings**: the **Stream page** card has the link (`http://localhost:<port>/stream?key=...`).
+   **Copy** it. With the tunnel open there is an internet link too.
+2. In OBS add a **Browser** source, paste the link, and set the width to 1920 and the height to 1080. To hear the
+   game's music and sounds on the stream, tick **Control audio via OBS**.
+
+What the page shows: what the whole party sees together (every PC's sight and the fog), never your notes,
+hidden creatures, secret rolls, prepared fights or named areas; enemy HP only as the **Enemy HP for players**
+table rule shows it. The map fills the screen and follows the action (the creature whose turn it is in a fight,
+the party otherwise); in a fight the turn order runs across the top; the party's portraits and HP sit at the
+bottom; spoken lines (with who speaks) and narration show as subtitles; every roll pops up as dice.
+
+- Add `&ui=0` to the link for the map only, `&scale=3` for bigger pixels (2 if not set; whole numbers 1-8).
+- The left and right edges and the corners stay free for other things on the stream.
+- The link has a key of its own: it is not the DM key or the table password, and it can only watch. **New link**
+  (click twice) makes a new key; the old link stops working at once, so paste the new one into OBS.
+- If the connection drops (the server restarts, the internet blips) the page reconnects by itself.
 
 ## For developers
 
