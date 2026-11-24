@@ -572,6 +572,15 @@ export interface NoteTopic {
   t: number; // last change, ms epoch
 }
 
+/** A call the DM made, kept so later calls match (server/dmtools.ts): "climbing the tavern wall: Athletics
+ *  DC 12". Gambit rulings are saved by `rule` itself. DM-only. */
+export interface Ruling {
+  id: Id; // "u1"
+  text: string;
+  gambit?: boolean; // saved from a ruled gambit
+  t: number;
+}
+
 /** How a character feels about another (BG3-style approval): -100..100 and a free label ("friend", "romance"). */
 export interface Feeling {
   score: number;
@@ -607,6 +616,7 @@ export interface GameState {
   shops?: Record<Id, Shop>;
   notes?: string; // campaign notes, DM-only
   topics?: NoteTopic[]; // DM notes by topic (server/dmtools.ts), DM-only
+  rulings?: Ruling[]; // the DM's past calls, oldest first (server/dmtools.ts), DM-only
   memory?: Record<string, Memory>; // what characters remember, keyed by memKey (server/memory.ts), DM-only
   requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
   chat?: ChatLine[]; // the DM <-> AI DM chat (server/chat.ts), DM-only

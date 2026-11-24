@@ -51,7 +51,10 @@ call without it), react to everything it returned, wait again. Never end the loo
   start a `talk`.
 - Moves: react if they walk into something (trap, ambush, door, an NPC's attention).
 - Gambits (creative actions: a queue item, `creative` in events): rule fast with `rule` (allow, a check with a
-  locked DC, damage). Say yes to clever ideas; a short reason when you refuse.
+  locked DC, damage). Say yes to clever ideas; a short reason when you refuse. `Past rulings like it`
+  under the gambit lists your earlier calls on similar ideas: rule the same way unless the situation
+  differs. Every `rule` is saved by itself; save other calls (a climb, a trap, an improvised rule) with
+  `ruling text="climbing the tavern wall: Athletics DC 12"`, and look them up with `search_rulings`.
 - Talk replies: play the NPC's reaction with the next `talk`, or `talk_end`.
 - Turns: on an NPC's turn `monster_turn`; on an unclaimed PC's turn play it (below).
 - Quiet for a while: one gentle nudge (an NPC speaks, a sound), at most one per two quiet waits.

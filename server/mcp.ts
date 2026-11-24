@@ -39,7 +39,7 @@ import { answerLine, askTools, openAskLine } from './ask-mcp.ts';
 import { MEMORY_TOOLS, memoryTools } from './memory-mcp.ts';
 import { createMemoryContext, memoryListLine, memTarget, tail, talkersIn } from './memory.ts';
 import { doorLines, mapTools, type MapFile, type ToolOut } from './map-mcp.ts';
-import { findTopic, talksLike, templateOf, topicLines, voiceLine } from './dmtools.ts';
+import { findTopic, rulingsLine, talksLike, templateOf, topicLines, voiceLine } from './dmtools.ts';
 import { dmTools } from './dmtools-mcp.ts';
 
 const AI = { role: 'ai' } as const;
@@ -323,6 +323,10 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     const idle = Object.values(s.players).filter(p => !p.charId);
     if (idle.length) L.push(`Players without a PC: ${idle.map(p => p.name).join(', ')}`);
     if (s.queue.length) L.push('Queue: ' + s.queue.map(q => `[${q.id}] ${q.kind}${q.from ? ` from ${s.players[q.from]?.name || q.from}` : ''}: ${cut(q.text, 120)}`).join(' | '));
+    for (const q of s.queue.filter(x => x.kind === 'creative')) {
+      const like = rulingsLine(s, q.text, undefined, `  Past rulings like ${q.id}`); // rule consistently (server/dmtools.ts)
+      if (like) L.push(like);
+    }
     const jobs = openJobs(s).filter(j => !s.requests?.some(r => r.job === j.id && r.status === 'open')); // DM requests list theirs below
     if (jobs.length) L.push(`Open jobs (job_list, job_take):`, ...jobs.map(j => '  ' + jobLine(s, j)));
     const asks = (s.requests || []).filter(r => r.status === 'open');
@@ -393,6 +397,10 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       me().got = true;
     }
     lines.push(...memCtx.lines(st(), talkersIn(st(), got))); // what the ones talking remember
+    for (const e of logs) { // a new gambit ("Wen tries ..."): the past rulings most like it (server/dmtools.ts)
+      const like = e.key === 'log.tries' ? rulingsLine(st(), String(e.params?.text ?? '')) : '';
+      if (like) lines.push(like);
+    }
     const warn = sightNote(got.some(e => (e.action as { type?: string } | undefined)?.type === 'startCombat')); // a fight the DM started
     if (warn) lines.push(warn);
     return [`since: ${h}:${st().logN}`, ...(lines.length ? lines : ['(nothing happened)'])].join('\n');
@@ -433,7 +441,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     ...jobTools({ run, st }), // job_create, job_list, job_take, job_done, job_fail
     ...askTools({ run, st, hub, mine: n => own.add(n) }), // ask_dm (every AI role: NPC_TOOLS)
     ...memoryTools({ run, st, findChar, pick, seen: key => memCtx.seen(st(), key) }), // remember, feel, recall, forget (NPC_TOOLS too)
-    ...dmTools({ run, st, pick }), // read_topic, close_topic
+    ...dmTools({ run, st, pick }), // read_topic, close_topic, ruling, search_rulings
     {
       name: 'look_at_table',
       description: 'Compact table summary: scene + grid, tokens (cell, side, HP, conditions; a fine-grid scene says so: 1 ft cells), combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, note topics (title + newest line) and DM notes (newest part), who has a memory (recall), recent log, AI role. Start here.',
@@ -752,7 +760,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'rule',
-      description: 'Rule on a queued gambit (a creative action) (queue id from look_at_table/events). allow:false refuses (say why in text). check = {skill or ability, dc} the engine rolls; damage = dice on success. Decide fast; lock the DC before any roll.',
+      description: 'Rule on a queued gambit (a creative action) (queue id from look_at_table/events). allow:false refuses (say why in text). check = {skill or ability, dc} the engine rolls; damage = dice on success. Decide fast; lock the DC before any roll. Past rulings like it come with the gambit (events, look_at_table): rule the same way unless the situation differs. The ruling is saved (search_rulings finds it later).',
       shape: {
         queue: z.string(),
         allow: z.boolean(),
@@ -768,7 +776,11 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
           if (err(t)) return t;
           targets.push(t.id);
         }
-        return run('rule', { ...a, targets: targets.length ? targets : undefined });
+        const q = st().queue.find(x => x.id === a.queue);
+        const r = run('rule', { ...a, targets: targets.length ? targets : undefined });
+        if (r.startsWith('Refused') || q?.kind !== 'creative') return r;
+        const saved = st().rulings?.at(-1);
+        return [r, saved ? `Saved as ruling ${saved.id}.` : '', rulingsLine(st(), q.text, saved?.id, 'Earlier rulings like it')].filter(Boolean).join('\n');
       },
     },
     {

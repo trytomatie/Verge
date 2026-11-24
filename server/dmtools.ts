@@ -1,6 +1,7 @@
-// Helpers that keep the AI DM consistent across sessions: how NPCs talk (NpcTemplate.voice) and DM notes
-// by topic (GameState.topics). Everything here is DM-only (view.ts drops it for players).
-import type { GameState, Id, NoteTopic, NpcTemplate } from '../shared/types.ts';
+// Helpers that keep the AI DM consistent across sessions: how NPCs talk (NpcTemplate.voice), DM notes
+// by topic (GameState.topics) and past rulings (GameState.rulings). Everything here is DM-only (view.ts
+// drops it for players).
+import type { GameState, Id, NoteTopic, NpcTemplate, Ruling } from '../shared/types.ts';
 import { isDmSide, type Handler } from './table.ts';
 
 const low = (x: string) => x.trim().toLowerCase();
@@ -54,6 +55,60 @@ export function topicLines(s: GameState): string[] {
   return [`Note topics (read_topic for the full text)${closed ? `, ${closed} closed` : ''}:`, ...open.map(x => `  - ${x.title} (${x.id}): ${gist(x)}`)];
 }
 
+/* ---------------------------------------------------------------------- rulings */
+
+export const MAX_RULINGS = 300; // the oldest go first
+
+/** Saves a ruling (one line); returns it. Used by the `ruling` action and by `rule` on a gambit. */
+export function addRuling(s: GameState, text: string, gambit?: boolean): Ruling | undefined {
+  const line = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (!line) return undefined;
+  const list = (s.rulings ??= []);
+  const n = 1 + Math.max(0, ...list.map(r => Number(r.id.slice(1)) || 0));
+  const r: Ruling = { id: `u${n}`, text: line, t: Date.now(), ...(gambit ? { gambit } : {}) };
+  list.push(r);
+  if (list.length > MAX_RULINGS) list.splice(0, list.length - MAX_RULINGS);
+  return r;
+}
+
+// Words that say nothing about what a ruling is about.
+const STOP = new Set('the and for with from into onto over under that this then than what when where which while who whom will would could should can try tries trying their there they them his her its our your you she him has have had was were are not but all any one two out off just like make makes get gets gamble gambit check dc damage refused allowed'.split(' '));
+const stem = (w: string) => (w.length > 5 ? w.replace(/(ing|ed|es|s)$/, '') : w.length > 3 ? w.replace(/s$/, '') : w);
+/** The words of a text that carry meaning: lower case, 3+ letters, no filler, crude stems ("climbing" = "climb"). */
+export const keywords = (text: string): Set<string> =>
+  new Set((text.toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => w.length > 2 && !STOP.has(w) && !/^\d+$/.test(w)).map(stem));
+
+/** Past rulings most like a text, by shared words (score = shared / sqrt(sizes)); best first. */
+export function similarRulings(s: GameState, text: string, n = 3, except?: Id): Ruling[] {
+  const q = keywords(text);
+  if (!q.size) return [];
+  return (s.rulings || [])
+    .filter(r => r.id !== except)
+    .map(r => {
+      const w = keywords(r.text);
+      const shared = [...w].filter(x => q.has(x)).length;
+      return { r, score: shared ? shared / Math.sqrt(w.size * q.size) : 0 };
+    })
+    .filter(x => x.score >= 0.2)
+    .sort((a, b) => b.score - a.score || b.r.t - a.r.t)
+    .slice(0, n)
+    .map(x => x.r);
+}
+
+/** "Past rulings like it: [u3] ... | [u7] ..." or ''. */
+export function rulingsLine(s: GameState, text: string, except?: Id, label = 'Past rulings like it'): string {
+  const rs = similarRulings(s, text, 3, except);
+  return rs.length ? `${label}: ${rs.map(r => `[${r.id}] ${cut(r.text, 140)}`).join(' | ')}` : '';
+}
+
+/** What `rule` saves for a ruled gambit: the idea (without the "Name: " in front) and the call. */
+export function gambitRuling(queueText: string, a: { allow: boolean; check?: { skill?: string; ability?: string; dc: number }; damage?: string | number; text?: string }): string {
+  const idea = queueText.replace(/^[^:]{1,40}:\s*/, '');
+  const call = !a.allow ? 'refused' : [a.check ? `${a.check.skill || a.check.ability} DC ${a.check.dc}` : 'allowed, no check', a.damage !== undefined && a.damage !== '' ? `${a.damage} damage on success` : ''].filter(Boolean).join(', ');
+  const why = String(a.text || '').replace(/\s+/g, ' ').trim();
+  return `Gambit "${cut(idea, 160)}": ${call}${why ? ` (${cut(why, 100)})` : ''}`;
+}
+
 const keepTail = (text: string) => (text.length > TOPIC_CHARS ? text.slice(text.length - TOPIC_CHARS).replace(/^[^\n]*\n/, '') : text);
 
 export const dmToolHandlers: Record<string, Handler> = {
@@ -98,5 +153,20 @@ export const dmToolHandlers: Record<string, Handler> = {
     const list = ctx.state.topics || [];
     if (!list.some(t => t.id === a.id)) return 'No such topic';
     ctx.state.topics = list.filter(t => t.id !== a.id);
+  },
+
+  /** Saves a call the DM made ("climbing the tavern wall: Athletics DC 12"). */
+  ruling(ctx, a: { text: string }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM rules';
+    const r = addRuling(ctx.state, a.text);
+    if (!r) return 'Say what the ruling is';
+    return { data: { id: r.id } };
+  },
+
+  rulingRemove(ctx, a: { id: Id }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM edits rulings';
+    const list = ctx.state.rulings || [];
+    if (!list.some(r => r.id === a.id)) return 'No such ruling';
+    ctx.state.rulings = list.filter(r => r.id !== a.id);
   },
 };

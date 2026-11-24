@@ -34,7 +34,7 @@ import { Toggle } from '../toggle.tsx';
 import { dmTokenItems, doorItems, doorTitle, TokenMenu, type DoorMenuAt, type MenuAt } from '../tokenmenu.tsx';
 import { DmJournalButton } from '../journal/DmJournal.tsx';
 import { JobCards, OPEN_REF, type JobRef } from './Jobs.tsx';
-import { NoteTopics } from './DmNotes.tsx';
+import { NoteTopics, Rulings } from './DmNotes.tsx';
 import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
 
@@ -522,6 +522,7 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
         <div className="col">
           <textarea className="field" rows={12} value={notes} onChange={e => setNotes(e.target.value)} onBlur={() => notes !== (state.notes || '') && send({ type: 'notes', text: notes })} aria-label={t('dm.campaignNotes')} />
           <NoteTopics state={state} />
+          <Rulings state={state} />
         </div>
       )}
       {tab === 'ai' && <ConnectAi state={state} />}

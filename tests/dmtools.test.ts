@@ -9,7 +9,7 @@ import { createHub } from '../server/events.ts';
 import { createMcp } from '../server/mcp.ts';
 import { createTable } from '../server/table.ts';
 import { viewFor } from '../server/view.ts';
-import { talksLike } from '../server/dmtools.ts';
+import { addRuling, gambitRuling, keywords, MAX_RULINGS, similarRulings, talksLike } from '../server/dmtools.ts';
 import { makeState } from './fixture.ts';
 
 const DM = { role: 'dm' } as const;
@@ -112,4 +112,59 @@ test('note topics: note topic= makes and appends, look_at_table lists open ones 
   // a fresh topic gets the next free number
   assert.match(await call('note', { topic: 'New thread', text: 'a' }), /\(t2\)/);
   table.act(DM, { type: 'notes', text: '' });
+});
+
+test('rulings: word overlap finds the similar ones', () => {
+  const s = makeState();
+  assert.deepEqual([...keywords('Climbing the tavern walls: Athletics DC 12')].sort(), ['athletic', 'climb', 'tavern', 'wall']);
+  addRuling(s, 'climbing the tavern wall: Athletics DC 12');
+  addRuling(s, 'a thrown torch sets spilled oil alight: 2d6 fire');
+  addRuling(s, 'swinging from the chandelier: Acrobatics DC 14');
+  assert.deepEqual(similarRulings(s, 'Wen climbs the wall of the inn').map(r => r.id), ['u1']);
+  assert.deepEqual(similarRulings(s, 'I throw my torch into the oil').map(r => r.id), ['u2']);
+  assert.deepEqual(similarRulings(s, 'I sing a song'), []);
+  assert.deepEqual(similarRulings(s, 'the and of'), []); // only filler words
+  assert.equal(gambitRuling('Wen: kick the barrel down the stairs', { allow: true, check: { skill: 'athletics', dc: 12 }, damage: '1d6' }), 'Gambit "kick the barrel down the stairs": athletics DC 12, 1d6 damage on success');
+  assert.equal(gambitRuling('Zib: eat the moon', { allow: false, text: 'Too far away' }), 'Gambit "eat the moon": refused (Too far away)');
+  for (let i = 0; i < MAX_RULINGS + 5; i++) addRuling(s, `r ${i}`);
+  assert.equal(s.rulings!.length, MAX_RULINGS); // the oldest went first
+  assert.equal(addRuling(s, '   '), undefined);
+});
+
+test('rulings: rule saves a gambit, a new gambit shows similar past rulings, ruling + search_rulings, DM deletes, players never see them', async () => {
+  // a gambit ruled: saved by itself
+  table.act(P1, { type: 'creative', text: 'climb the tavern wall to reach the window' });
+  let q = table.state.queue.find(x => x.kind === 'creative')!;
+  const ruled = await call('rule', { queue: q.id, allow: true, check: { skill: 'athletics', dc: 12 } });
+  assert.match(ruled, /Saved as ruling u1\./);
+  assert.match(table.state.rulings!.at(-1)!.text, /^Gambit "climb the tavern wall to reach the window": athletics DC 12$/);
+  assert.equal(table.state.rulings!.at(-1)!.gambit, true);
+
+  // the AI's own call
+  const saved = await call('ruling', { text: 'climbing a slick wall in the rain: Athletics DC 15' });
+  assert.match(saved, /Saved ruling u2\.\nEarlier rulings like it: \[u1\] Gambit "climb the tavern wall/);
+  assert.match(await call('ruling', { text: '  ' }), /Refused/);
+  await call('ruling', { text: 'a thrown torch sets spilled oil alight: 2d6 fire' });
+
+  // a new, similar gambit: wait_for_events and look_at_table show the past calls
+  const since = /since[^:]*: (\d+:\d+)/.exec(await call('look_at_table'))![1];
+  table.act(P1, { type: 'creative', text: 'I climb up the wall of the stable' });
+  const ev = await call('wait_for_events', { since, timeout_s: 2 });
+  assert.match(ev, /Past rulings like it: \[u2\] climbing a slick wall .* \| \[u1\]/);
+  assert.doesNotMatch(ev, /torch/);
+  q = table.state.queue.find(x => x.kind === 'creative')!;
+  assert.match(await call('look_at_table'), new RegExp(`  Past rulings like ${q.id}: \\[u2\\]`));
+  const again = await call('rule', { queue: q.id, allow: true, check: { skill: 'athletics', dc: 12 } });
+  assert.match(again, /Saved as ruling u4\.\nEarlier rulings like it: \[u2\].*\[u1\]/);
+
+  assert.match(await call('search_rulings', { query: 'oil fire' }), /^\[u3\] a thrown torch/);
+  assert.match(await call('search_rulings', {}), /^\[u4\][\s\S]*\[u1\]/); // newest first
+  assert.match(await call('search_rulings', { query: 'dragon' }), /No ruling like "dragon" \(4 saved\)/);
+
+  // the human DM deletes; players can't and never see them
+  assert.equal(table.act(P1, { type: 'ruling', text: 'I win' }).ok, false);
+  assert.equal(table.act(P1, { type: 'rulingRemove', id: 'u1' }).ok, false);
+  assert.equal(viewFor(table.state, { role: 'player', id: 'p1' }).rulings, undefined);
+  assert.equal(table.act(DM, { type: 'rulingRemove', id: 'u3' }).ok, true);
+  assert.deepEqual(table.state.rulings!.map(r => r.id), ['u1', 'u2', 'u4']);
 });

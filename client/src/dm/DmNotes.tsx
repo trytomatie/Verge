@@ -1,5 +1,5 @@
 // The DM's Notes tab, below the campaign notes: note topics (one secret or plot thread each, written by the
-// DM or the AI DM: server/dmtools.ts). DM-only; players never get them (server/view.ts).
+// DM or the AI DM) and past rulings (server/dmtools.ts). DM-only; players never get them (server/view.ts).
 import { useEffect, useState } from 'react';
 import { t } from '../../../shared/i18n/index.ts';
 import type { GameState, NoteTopic } from '../../../shared/types.ts';
@@ -23,6 +23,26 @@ export function NoteTopics({ state }: { state: GameState }) {
         <button className="chip" disabled={!title.trim()}>{t('dmt.newTopic')}</button>
       </form>
       {topics.map(x => <TopicRow key={x.id} x={x} />)}
+    </div>
+  );
+}
+
+/** Past rulings (the AI DM's and the gambits ruled), newest first; the DM deletes wrong or outdated ones. */
+export function Rulings({ state }: { state: GameState }) {
+  const list = [...(state.rulings || [])].reverse();
+  const [all, setAll] = useState(false);
+  const shown = all ? list : list.slice(0, 15);
+  return (
+    <div className="col" data-testid="rulings">
+      <span className="ttl">{t('dmt.rulings')}</span>
+      <span className="dim" style={{ fontSize: 13 }}>{list.length ? t('dmt.rulingsHint') : t('dmt.rulingsNone')}</span>
+      {shown.map(r => (
+        <div key={r.id} className="row" data-ruling={r.id}>
+          <span className="grow" title={new Date(r.t).toLocaleString()}>{r.text}</span>
+          <button type="button" className="icon-btn" onClick={() => void act({ type: 'rulingRemove', id: r.id })} aria-label={t('dmt.rulingDelete')} title={t('dmt.rulingDelete')}>✕</button>
+        </div>
+      ))}
+      {list.length > 15 && <button type="button" className="chip" onClick={() => setAll(!all)}>{all ? t('dmt.showFewer') : t('dmt.showAll', { n: list.length })}</button>}
     </div>
   );
 }

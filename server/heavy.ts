@@ -37,7 +37,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
     'give_item', 'give_gold', 'grant_item', 'ungrant_item', 'equip', 'attune', 'reward', 'grant_level',
     'place_token', 'remove_token', 'reveal', 'start_combat', 'list_npcs', 'list_scenes', 'encounter', 'note',
     'approve_player', 'deny_player', 'list_campaigns', 'remember', 'feel', 'recall', 'forget',
-    'read_topic', 'close_topic',
+    'read_topic', 'close_topic', 'search_rulings',
   ]),
   live: new Set([
     ...COMMON, 'reply_dm', 'job_create',
@@ -46,7 +46,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
     'start_combat', 'set_tactics', 'monster_turn', 'next_turn', 'end_combat', 'hotbar', 'use_action',
     'set_hp', 'death_save', 'rest', 'rule', 'reward', 'encounter', 'list_npcs', 'list_scenes', 'note', 'read_log', 'act',
     'remember', 'feel', 'recall', 'forget', // what characters remember (server/memory.ts)
-    'update_npc', 'read_topic', 'close_topic', // NPC voices, note topics (server/dmtools.ts)
+    'update_npc', 'read_topic', 'close_topic', 'ruling', 'search_rulings', // NPC voices, note topics, rulings (server/dmtools.ts)
   ]),
   worker: new Set([
     ...COMMON, 'job_take', 'job_done', 'job_fail', 'job_list',

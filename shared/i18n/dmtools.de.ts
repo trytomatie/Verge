@@ -11,4 +11,10 @@ export const dmtoolsDe: Record<string, string> = {
   'dmt.closedTag': 'erledigt',
   'dmt.delete': 'Löschen',
   'dmt.deleteSure': 'Endgültig löschen?',
+  'dmt.rulings': 'Entscheidungen',
+  'dmt.rulingsHint': 'Entscheidungen am Tisch, neueste zuerst. Die KI-SL schlägt sie nach, um beim nächsten Mal gleich zu entscheiden.',
+  'dmt.rulingsNone': 'Noch keine Entscheidungen. Entschiedene Gambits und die Entscheidungen der KI-SL stehen hier.',
+  'dmt.rulingDelete': 'Entscheidung löschen',
+  'dmt.showAll': 'Alle {n} zeigen',
+  'dmt.showFewer': 'Weniger zeigen',
 };

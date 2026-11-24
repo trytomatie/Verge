@@ -11,4 +11,10 @@ export const dmtoolsEn: Record<string, string> = {
   'dmt.closedTag': 'resolved',
   'dmt.delete': 'Delete',
   'dmt.deleteSure': 'Delete for good?',
+  'dmt.rulings': 'Rulings',
+  'dmt.rulingsHint': 'Calls made at the table, newest first. The AI DM looks them up to rule the same way next time.',
+  'dmt.rulingsNone': 'No rulings yet. Ruled gambits and the AI DM\'s calls show here.',
+  'dmt.rulingDelete': 'Delete ruling',
+  'dmt.showAll': 'Show all {n}',
+  'dmt.showFewer': 'Show fewer',
 };

@@ -497,7 +497,12 @@ other PCs and runs the table).
   text, closed?, t}; max 100, 20000 chars each, oldest lines dropped): actions `topicNote {topic: id or title,
   text?}` (made when new; in `NO_UNDO`), `topicEdit {id, title?, text?, closed?}`, `topicRemove`. MCP `note topic=`,
   `read_topic`, `close_topic {open?}`; `look_at_table` `topicLines`: open topics with their newest line (`gist`),
-  closed ones counted, before the general notes' tail. Tests: `tests/dmtools.test.ts`, `tests/e2e/dmnotes.spec.ts`.
+  closed ones counted, before the general notes' tail. **Rulings** `GameState.rulings` (`Ruling` {id u<N>, text,
+  gambit?, t}; newest 300): `rule` on a gambit saves `gambitRuling` (combat.ts, `addRuling`); actions `ruling {text}`
+  (in `NO_UNDO`), `rulingRemove`. `similarRulings` = shared `keywords` (3+ letters, stop words out, crude stems) /
+  sqrt of both sizes, >= 0.2. `rulingsLine` shows the top 3 in wait_for_events (for each `log.tries` line), under
+  the look_at_table queue per gambit, and in the `rule` / `ruling` results; MCP `ruling`, `search_rulings`.
+  Tests: `tests/dmtools.test.ts`, `tests/e2e/dmnotes.spec.ts`.
 - **DM tools** (`client/src/dm/ToolsBar.tsx`, the dock tab next to Party): a hotbar of 5 pages x 12 x 3
   slots (44 px, 1x frames); page layout logic in `barLayout.ts` (`DM_TOOLS`, `toolPages`/`setTool`/
   `clearTool`/`addTool`, tested; localStorage `verge.dmtools.<dmId>`, `verge.dmtoolpage.<dmId>`). A slot is

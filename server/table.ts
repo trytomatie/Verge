@@ -56,7 +56,7 @@ const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'redo', 'sfx', '
   // memory: the AI writes it often, and its steps must not stand between the DM and the fight's undo
   'memoryRemember', 'memoryFeel', 'memoryForget', 'memoryEdit', 'memorySummary',
   // the AI's topic notes (server/dmtools.ts), same reason
-  'topicNote']);
+  'topicNote', 'ruling']);
 
 /* ------------------------------------------------------------ helpers (used by rules too) */
 
