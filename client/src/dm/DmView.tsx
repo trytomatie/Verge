@@ -27,6 +27,7 @@ import { DrawPalette } from '../draw/DrawPalette.tsx';
 import { useDrawTool } from '../draw/tool.ts';
 import { HandoutsPanel } from '../handouts/Handouts.tsx';
 import { RewardPanel } from '../rewards/RewardPanel.tsx';
+import { FightsPanel } from './FightsPanel.tsx';
 import type { Brush } from '../map/api.ts';
 import { SoundPicker } from '../sfx.tsx';
 import { AudioSettings } from '../audio/ui.tsx';
@@ -104,6 +105,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
     else if (brush.mode === 'light') send({ type: 'light', toggle: squares }); // place / remove lights (server/light.ts)
     else if (brush.mode === 'reveal' || brush.mode === 'hide') send({ type: 'fog', [brush.mode]: squares });
     else if (brush.mode === 'door') send({ type: 'doors', add: squares }); // touching cells make one door
+    else if (brush.mode === 'area') send({ type: 'area', name: brush.area, add: squares }); // a named area (Fights tab): each box adds to it
     else if (brush.mode === 'erase') send({ type: 'walls', remove: squares, doors: true }); // walls and doors, one undo step
     else {
       // wall or low furniture; a wall line or box leaves the doors it crosses alone
@@ -128,6 +130,9 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
     pickBar(null);
     setFocus(f => (f && (f.kind === 'token' || f.kind === 'char') ? null : f));
   };
+  // the Fights tab marks a named area: the DM tools dock opens with an area box armed
+  const markArea = (name: string) => (setDock('tools'), ds.setTool(null), setBrush({ mode: 'area', size: 1, shape: 'rect', area: name }));
+  const marking = brush?.mode === 'area' ? brush.area : undefined;
   const pinned = (c: CardRef) => pins.some(p => keyOf(p) === keyOf(c));
   const togglePin = (c: CardRef) => setPins(pinned(c) ? pins.filter(p => keyOf(p) !== keyOf(c)) : [...pins, c]);
 
@@ -159,6 +164,12 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
               })} />
           )}
           {doorMenu && <TokenMenu key={`${doorMenu.door}:${doorMenu.x}:${doorMenu.y}`} at={doorMenu} title={doorTitle(state, doorMenu.door)} onClose={() => setDoorMenu(null)} items={doorItems(state, doorMenu.door, true)} />}
+          {marking && dock === 'tools' && (
+            <div className="win row areamark" role="status" style={{ position: 'absolute', top: 8, left: 8, gap: 6, zIndex: 5 }}>
+              <span>{t('ar.marking', { name: marking })}</span>
+              <button className="chip" onClick={() => setBrush(null)}>{t('ar.stop')}</button>
+            </div>
+          )}
           <DockTabs mode={dock} setMode={setDockMode} />
           <SceneEditorHost state={state} />
           <GrantSpellHost state={state} />
@@ -185,7 +196,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
       <div className="col scroll" style={{ gap: 10 }}>
         {focus && !pinned(focus) && <CardWin state={state} card={focus} pinned={false} onPin={() => togglePin(focus)} onClose={() => setFocus(null)} open={open} />}
         {pins.map(p => <CardWin key={keyOf(p)} state={state} card={p} pinned onPin={() => togglePin(p)} onClose={() => togglePin(p)} open={open} />)}
-        <Browse state={state} open={open} />
+        <Browse state={state} open={open} onMark={markArea} marking={marking} />
       </div>
       <Toasts />
       <JoinToast state={state} />
@@ -457,8 +468,8 @@ function placeNear(state: GameState, libraryId: Id) {
       }
 }
 
-function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
-  const [tab, setTab] = useState<'npcs' | 'scenes' | 'party' | 'notes' | 'handouts' | 'rewards' | 'ai' | 'settings' | 'campaigns' | 'trade'>('npcs');
+function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: CardRef) => void; onMark: (name: string) => void; marking?: string }) {
+  const [tab, setTab] = useState<'npcs' | 'scenes' | 'fights' | 'party' | 'notes' | 'handouts' | 'rewards' | 'ai' | 'settings' | 'campaigns' | 'trade'>('npcs');
   useEffect(() => {
     const go = (e: Event) => {
       const r = (e as CustomEvent<JobRef>).detail;
@@ -475,7 +486,7 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
   return (
     <div className="win col" style={{ flex: 'none' }}>
       <div className="row wrap" style={{ gap: 0 }}>
-        {(['npcs', 'scenes', 'party', 'notes', 'handouts', 'rewards', 'ai', 'settings', 'campaigns', 'trade'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
+        {(['npcs', 'scenes', 'fights', 'party', 'notes', 'handouts', 'rewards', 'ai', 'settings', 'campaigns', 'trade'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
       </div>
       {tab === 'npcs' && (
         <div className="col">
@@ -536,6 +547,7 @@ function Browse({ state, open }: { state: GameState; open: (c: CardRef) => void 
           <Rulings state={state} />
         </div>
       )}
+      {tab === 'fights' && <FightsPanel state={state} onMark={onMark} marking={marking} />}
       {tab === 'ai' && <div className="col"><PaceReadout state={state} /><HintsToggle state={state} /><ConnectAi state={state} /></div>}
       {tab === 'handouts' && <HandoutsPanel state={state} />}
       {tab === 'rewards' && <RewardPanel state={state} />}

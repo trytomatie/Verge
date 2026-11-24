@@ -15,10 +15,12 @@ import { magicTexts } from '../magic/texts.ts';
 import { desktopDe } from './desktop.de.ts';
 import { rewardDe } from './reward.de.ts';
 import { dmtoolsDe } from './dmtools.de.ts';
+import { fightDe } from './fight.de.ts';
 
 export const de: Record<string, string> = {
   ...createDe, // character creation, level-up, races, backgrounds
   ...rewardDe, // Belohnungs-Fenster
+  ...fightDe, // benannte Bereiche, vorbereitete Kämpfe
   ...magicDe, // magische Gegenstände (Texte: shared/magic/text-*.ts)
   ...magicTexts.de,
   ...classTexts.de,

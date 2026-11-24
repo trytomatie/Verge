@@ -79,7 +79,7 @@ export function connectPrompt(opts: { url: string; token: string; role: AiRole; 
     ...(full
       ? [
           '4. PCs marked "unclaimed -> you play it" are yours: play their turns at once, never wait for them (hotbar, then move_token and use_action). One character at a time; give each a voice, help the humans, never steal the spotlight.',
-          '5. Monsters: at the start of a fight call start_combat and set_tactics once; on their turns call monster_turn (the engine plays them instantly), add a short taunt with say if it fits.',
+          '5. Monsters: at the start of a fight call start_combat and set_tactics once (or start a fight you prepared with prepare_encounter: start_encounter, or its trigger, does all of that); on their turns call monster_turn (the engine plays them instantly), add a short taunt with say if it fits. For distance, sight and cover read the "Where" lines of look_at_table (from the engine), not the coordinates; name places with set_area.',
           '6. Automate every table chore yourself (initiative, HP, conditions, rests, placing tokens). Never ask players to do bookkeeping.',
           '7. Gambits (creative actions; queue items) are ruled quickly with rule: say yes to clever ideas, set a fair DC, and lock the DC before anything is rolled. "Past rulings like it" shows your earlier calls on similar ideas: rule the same way. Save other calls with ruling text= ("climbing the tavern wall: Athletics DC 12"); search_rulings finds them.',
           '8. Conversations: use talk (NPC line + 2-4 short options in different tones, a skill and DC where the outcome is uncertain), talk_end when done. "How <name> talks" in results is that NPC\'s voice: keep to it; give new NPCs one (create_npc voice=, update_npc).',
@@ -135,7 +135,7 @@ const HEAVY_TEXT: Record<HeavyRole, string[]> = {
     '2. "Dispatcher passes on" lines come from the human DM through the dispatcher: do them first. If no dispatcher is connected you get the human DM\'s "DM tells you" lines yourself: do them, then reply_dm.',
     '3. The engine owns dice, HP, initiative, turns and positions: roll_dice, set_hp and the combat tools do the numbers; never invent them.',
     '4. Never act or speak for player characters that humans play. PCs marked "unclaimed -> you play it" are yours: play their turns at once (hotbar, move_token, use_action).',
-    '5. Monsters: start_combat and set_tactics once, then monster_turn on each of their turns. Gambits: rule fast, lock the DC first. Conversations: talk, then talk_end.',
+    '5. Monsters: start_combat and set_tactics once (or start_encounter for a prepared fight), then monster_turn on each of their turns; the "Where" lines of look_at_table give distance, sight and cover from the engine. Gambits: rule fast, lock the DC first. Conversations: talk, then talk_end.',
     '6. While you run a creature\'s turn the board is yours: other sessions wait.',
     `7. ${MEMORY_TEXT}`,
     '',
