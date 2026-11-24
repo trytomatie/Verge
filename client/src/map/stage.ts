@@ -1,6 +1,6 @@
 // The map renderer behind <MapView>: one Pixi application, a camera (pan/zoom), the map image and grid,
 // tokens (diffed by id), movement range, dragging and WASD, aiming, and animations from game events.
-import { Application, Assets, CanvasSource, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import { Application, CanvasSource, Container, Graphics, ImageSource, Sprite, Text, Texture } from 'pixi.js';
 import { errorText, t } from '../../../shared/i18n/index.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
 import type { Character, GameState, Id, Scene, Token } from '../../../shared/types.ts';
@@ -68,6 +68,8 @@ export class MapStage {
   private tokens = new Map<Id, TokenView>();
   private sceneId = '';
   private mapUrl = '';
+  private mapTex: Texture | null = null; // the map picture: this stage's own texture, freed when the map changes
+  private camSnap = true; // the stream camera jumps to its target (a new scene, a new scale) instead of panning
   private gridSig = '';
   private zoom = 1;
   private zoomTo = 1; // the step the zoom is easing to
@@ -131,6 +133,11 @@ export class MapStage {
         const v = this.tokens.get(id);
         return v && { x: v.root.x, y: v.root.y, dx: v.dx, dy: v.dy, facing: v.facing, cell: v.cell?.join(',') ?? '', zoom: this.zoom };
       },
+      // leak checks (the stream page runs for hours): textures on the GPU and display objects on the stage
+      stats: () => {
+        const count = (c: Container): number => 1 + c.children.reduce((n, ch) => n + count(ch as Container), 0);
+        return { textures: (app.renderer.texture as unknown as { managedTextures?: unknown[] }).managedTextures?.length ?? -1, objects: count(app.stage), tokens: this.tokens.size };
+      },
     };
     const gl = (app.renderer as unknown as { gl?: WebGLRenderingContext }).gl;
     if (gl) this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
@@ -157,6 +164,9 @@ export class MapStage {
       if (!this.fitted) this.fit(); // laid out after the first fit
     });
     this.ro.observe(this.host);
+    this.kit.ready.then(() => this.update(true));
+    this.update();
+    if (this.p.watch) return; // the stream page: no input at all
     const c = app.canvas;
     const on = <K extends keyof HTMLElementEventMap>(el: HTMLElement | Window, ev: K, f: (e: HTMLElementEventMap[K]) => void, opt?: AddEventListenerOptions) => {
       el.addEventListener(ev, f as EventListener, opt);
@@ -183,8 +193,6 @@ export class MapStage {
     on(window, 'keyup', e => (this.wallT.key(e, false), this.drawPointer()));
     on(window, 'keydown', e => this.key(e, true));
     on(window, 'keyup', e => this.key(e, false));
-    this.kit.ready.then(() => this.update(true));
-    this.update();
   }
 
   destroy() {
@@ -198,6 +206,8 @@ export class MapStage {
     this.surfL.destroy();
     this.areasL.destroy();
     this.app.destroy(true, { children: true });
+    this.mapTex?.destroy(true);
+    this.mapTex = null;
   }
 
   private get p() { return this.get(); }
@@ -226,6 +236,7 @@ export class MapStage {
       this.tokens.clear();
       this.sceneId = sc.id;
       this.gridSig = '';
+      this.camSnap = true;
       this.fit();
     }
     const url = sc.map?.url || '';
@@ -282,32 +293,44 @@ export class MapStage {
     this.drawPointer();
   }
 
+  /** Loads the map picture into a texture of this stage's own (not the shared Assets cache), so the one before it
+   *  is freed on a scene switch: the stream page runs for hours through many scenes. */
   private async loadMap(sc: Scene) {
     const url = sc.map?.url;
     this.mapSprite.visible = false;
+    const old = this.mapTex;
+    this.mapTex = null;
+    if (old) {
+      this.mapSprite.texture = Texture.EMPTY;
+      setTimeout(() => old.destroy(true), 500); // once no draw call holds it
+    }
     if (!url) return;
     try {
-      let tex = await Assets.load<Texture>(url);
+      const img = new Image();
+      img.src = url;
+      await img.decode();
       if (this.dead || this.mapUrl !== url) return;
+      const w = img.naturalWidth, h = img.naturalHeight;
+      let tex: Texture;
       // phones: a map bigger than the GPU allows gets scaled down once
-      if (tex.width > this.maxTex || tex.height > this.maxTex) {
-        const k = this.maxTex / Math.max(tex.width, tex.height);
+      if (w > this.maxTex || h > this.maxTex) {
+        const k = this.maxTex / Math.max(w, h);
         const cv = document.createElement('canvas');
-        cv.width = Math.floor(tex.width * k);
-        cv.height = Math.floor(tex.height * k);
-        cv.getContext('2d')!.drawImage(tex.source.resource as CanvasImageSource, 0, 0, cv.width, cv.height);
-        await Assets.unload(url);
+        cv.width = Math.floor(w * k);
+        cv.height = Math.floor(h * k);
+        cv.getContext('2d')!.drawImage(img, 0, 0, cv.width, cv.height);
         tex = new Texture({ source: new CanvasSource({ resource: cv, scaleMode: 'linear' }) });
-      }
-      tex.source.scaleMode = 'linear'; // a painting: smooth is fine
+      } else tex = new Texture({ source: new ImageSource({ resource: img, scaleMode: 'linear' }) }); // a painting: smooth is fine
       // mipmaps: without them a big map shimmers (aliasing) when zoomed out
       tex.source.autoGenerateMipmaps = true;
       tex.source.mipmapFilter = 'linear';
       tex.source.updateMipmaps();
+      this.mapTex = tex;
       this.mapSprite.texture = tex;
       this.mapSprite.width = sc.map!.w;
       this.mapSprite.height = sc.map!.h;
       this.mapSprite.visible = true;
+      this.update(); // the darkness overlay's grey copy of the map follows the new picture
     } catch (err) {
       console.warn('[map] could not load', url, err);
     }
@@ -488,6 +511,40 @@ export class MapStage {
     this.panY = a.sy - a.y * this.zoom;
     if (this.zoom === this.zoomTo) this.zoomAt = null;
     this.drawPointer();
+  }
+
+  /** The stream camera (MapViewProps.watch): a fixed whole-number pixel scale, the followed tokens' middle (as
+   *  drawn, so it rides along their walks) eased into the screen's middle; the map's edges stay at the screen's
+   *  edges, and a map smaller than the screen sits in the middle. */
+  private followCam(dt: number) {
+    const w = this.p.watch;
+    if (!w) return;
+    const z = this.zoomOf(Math.max(1, Math.round(w.scale) || 1));
+    if (this.zoom !== z) (this.zoom = this.zoomTo = z), (this.camSnap = true);
+    this.zoomAt = null;
+    const g = this.grid, W = this.app.screen.width, H = this.app.screen.height, { w: mw, h: mh } = this.worldSize();
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const id of w.follow) {
+      const v = this.tokens.get(id);
+      if (!v) continue;
+      x0 = Math.min(x0, v.dx), y0 = Math.min(y0, v.dy), x1 = Math.max(x1, v.dx + v.size), y1 = Math.max(y1, v.dy + v.size);
+    }
+    const found = x0 !== Infinity;
+    const tx = found ? g.offsetX + ((x0 + x1) / 2) * g.size : mw / 2, ty = found ? g.offsetY + ((y0 + y1) / 2) * g.size : mh / 2;
+    // along one axis: a map that fits sits in the middle; else the target in the middle of the free band, the
+    // map's edges no further in than the band's edges (panels at the top and bottom don't hide its last rows)
+    const fitAxis = (screen: number, world: number, at: number, a = 0, b = 0) =>
+      world * z <= screen ? (screen - world * z) / 2 : Math.min(a, Math.max(screen - b - world * z, (a + screen - b) / 2 - at * z));
+    const px = fitAxis(W, mw, tx), py = fitAxis(H, mh, ty, w.top || 0, w.bottom || 0);
+    if (this.camSnap) {
+      this.panX = px;
+      this.panY = py;
+      this.camSnap = !found; // keep jumping until a followed token is there
+      return;
+    }
+    const k = 1 - Math.exp(-dt / 450); // eased: about a second to settle on a new target
+    this.panX += (px - this.panX) * k;
+    this.panY += (py - this.panY) * k;
   }
 
   /* ------------------------------------------------------------------ input */
@@ -967,7 +1024,7 @@ export class MapStage {
         return;
       }
       case 'narrate':
-        if (e.banner) this.effects.narrate(e.text, now, this.app.screen.width);
+        if (e.banner && !this.p.watch) this.effects.narrate(e.text, now, this.app.screen.width); // the stream page shows it as a subtitle
         return;
       case 'anim': {
         const v = view(e.token);
@@ -1062,8 +1119,10 @@ export class MapStage {
   private tick() {
     if (this.dead) return;
     const now = performance.now(), g = this.grid, res = this.res;
-    this.zoomStep(Math.min(100, now - (this.lastTick || now)));
+    const dt = Math.min(100, now - (this.lastTick || now));
+    this.zoomStep(dt);
     this.lastTick = now;
+    this.followCam(dt);
     this.world.scale.set(this.zoom);
     // zoomed out: pixel sprites drawn smaller than 1:1 go smooth (nearest drops pixels and flickers),
     // and the grid fades out before its lines turn into moire

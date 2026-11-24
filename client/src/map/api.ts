@@ -36,6 +36,12 @@ export interface MapViewProps {
   onDropNpc?: (libraryId: Id, x: number, y: number, hidden: boolean) => void;
   /** The drawing tool (pen, shapes, text, template, measure, eraser): left-drag draws (map/drawings.ts). */
   draw?: DrawTool | null;
+  /** The stream page (client/src/stream/): no input and no narration banner (the page shows subtitles); the
+   *  camera keeps the `follow` tokens in the middle with smooth pans, at `scale` device px per sprite px (a whole
+   *  number, so the pixel art stays crisp). `top` / `bottom`: screen px the page's own panels cover there; the
+   *  camera centres between them and lets the map's edge scroll out from under them. Read when the map starts;
+   *  the fields are read every frame. */
+  watch?: { follow: Id[]; scale: number; top?: number; bottom?: number } | null;
 }
 
 /** surface: puts `surface` on the ground, or clears it (optional rule Settings.surfaces);
