@@ -63,7 +63,7 @@ test('tools/list has the DM tools with schemas', async () => {
   for (const n of ['look_at_table', 'wait_for_events', 'say', 'narrate', 'move_token', 'roll_dice', 'set_hp', 'place_token', 'use_action', 'monster_turn', 'talk', 'act'])
     assert.ok(names.includes(n), n);
   const mv = tools.find(t => t.name === 'move_token')!;
-  assert.deepEqual((mv.inputSchema as any).required.sort(), ['token', 'x', 'y']);
+  assert.deepEqual((mv.inputSchema as any).required.sort(), ['token']); // x, y or a named area
 });
 
 test('aiRole off refuses everything but look_at_table; npcs limits tools', async () => {

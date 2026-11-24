@@ -42,7 +42,7 @@ test('unknown argument names are refused, naming the valid ones; nothing happens
   assert.match(out, /Unknown argument gold for give_gold\. Valid arguments: .*\bamount\b/);
   assert.equal(table.state.characters.wen.sheet.gold, before);
   assert.match(await call('look_at_table', { verbose: true }), /Unknown argument verbose for look_at_table\. It takes no arguments/);
-  assert.match(await call('move_token', { token: 'Wen', x: 1, y: 1, z: 3, speed: 2 }), /Unknown arguments z, speed for move_token\. Valid arguments: token \(required\), x \(required\), y \(required\)/);
+  assert.match(await call('move_token', { token: 'Wen', x: 1, y: 1, z: 3, speed: 2 }), /Unknown arguments z, speed for move_token\. Valid arguments: token \(required\), x, y, area/);
   const { tools } = await client.listTools();
   assert.equal((tools.find(t => t.name === 'move_token')!.inputSchema as any).additionalProperties, false);
 });

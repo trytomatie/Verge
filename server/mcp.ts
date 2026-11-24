@@ -39,6 +39,9 @@ import { answerLine, askTools, openAskLine } from './ask-mcp.ts';
 import { MEMORY_TOOLS, memoryTools } from './memory-mcp.ts';
 import { createMemoryContext, memoryListLine, memTarget, tail, talkersIn } from './memory.ts';
 import { doorLines, mapTools, type MapFile, type ToolOut } from './map-mcp.ts';
+import { areaSpot, areaTools } from './areas-mcp.ts';
+import { encounterTools } from './encounter-mcp.ts';
+import { sceneWords } from './mapwords.ts';
 
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
@@ -294,6 +297,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         L.push(`- ${tokName(s, t)} (${t.id}) at (${t.x},${t.y})${fine ? ` ${t.size}x${t.size}` : ''}${side}${hp}${cond}${owned}${t.hidden ? ' HIDDEN' : ''}`);
       }
       if (sc.zones?.length) L.push('Spell areas: ' + sc.zones.map(z => `${z.spell} by ${s.characters[z.by]?.sheet.name || '?'} (${z.cells.length} ${unit}${SPELLS[z.spell]?.difficult ? ', difficult terrain' : ''}${SPELLS[z.spell]?.obscure === 'dark' || SPELLS[z.spell]?.obscure === 'fog' ? ', blocks sight' : ''})`).join('; '));
+      L.push(...sceneWords(s)); // named areas, where each creature stands (from the engine), prepared fights (server/mapwords.ts)
       if (sc.notes) L.push(`Scene notes${sc.notes.length > 500 ? ' (newest part)' : ''}: ${tail(sc.notes, 500)}`);
     }
     if (s.combat) {
@@ -417,6 +421,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     ...shopTools({ run, st, findChar, pick }), // shop, list_shops, list_items, give_item, give_gold, loot_pile, equip
     ...handoutTools({ run, st, storeMap }), // handout
     ...mapTools({ run, st, pick, mapFile }), // view_map, suggest_walls, set_walls, set_doors
+    ...areaTools({ run, st, pick }), // set_area, remove_area
+    ...encounterTools({ run, st, pick }), // prepare_encounter, edit_encounter, list_encounters, remove_encounter, start_encounter
     ...rewardTools({ run, st, findChar }), // reward, reward_draft
     ...journalTools({ run, st, pick }), // add_quest, update_quest, complete_objective, journal_entry, read_log
     ...lobbyTools({ run, st, campaigns }), // approve_player, deny_player, list/switch/create_campaign
@@ -462,11 +468,13 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'move_token',
-      description: 'Move a token to x,y (its top-left square; on a fine-grid scene the 1 ft cell, a medium token covers 5x5) (players see it walk). NPCs, monsters and PCs you play; human PCs only when the story forces it.',
-      shape: { token: tokArg, x: z.number().int(), y: z.number().int() },
+      description: 'Move a token to x,y (its top-left square; on a fine-grid scene the 1 ft cell, a medium token covers 5x5) (players see it walk), or into a named area (area="the bar": a free spot in it, nearest its middle). NPCs, monsters and PCs you play; human PCs only when the story forces it.',
+      shape: { token: tokArg, x: z.number().int().optional(), y: z.number().int().optional(), area: z.string().optional() },
       fn: a => {
         const t = findToken(a.token);
-        return err(t) ? t : run('move', { token: t.id, x: a.x, y: a.y });
+        if (err(t)) return t;
+        const to = a.area ? areaSpot(st(), t, a.area) : a.x !== undefined && a.y !== undefined ? { x: a.x, y: a.y } : 'Give x and y, or area';
+        return err(to) ? to : run('move', { token: t.id, x: to.x, y: to.y });
       },
     },
     {
