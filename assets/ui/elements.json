@@ -3561,6 +3561,54 @@
    "w": 40,
    "h": 37
   },
+  "icon_item_spell_scroll_3": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_spell_scroll_4": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_spell_scroll_5": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_spell_scroll_6": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_spell_scroll_7": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_item_spell_scroll_8": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_spell_scroll_9": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_item_potion_empty": {
+   "w": 31,
+   "h": 40
+  },
+  "icon_lib_item_magic_ring": {
+   "w": 38,
+   "h": 36
+  },
+  "icon_lib_item_magic_wand": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_item_magic_staff": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_lib_item_wondrous": {
+   "w": 40,
+   "h": 39
+  },
   "icon_item_walloping_ammunition": {
    "w": 37,
    "h": 36
