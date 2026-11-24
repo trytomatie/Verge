@@ -30,7 +30,7 @@ type Word = 'waiting' | 'thinking' | 'acted' | 'error';
 
 export function turnPrompt(name: string, still = false): string {
   if (still)
-    return `You are playing ${name} in a D&D 5e game on Verge (the "verge" tools). It is still your turn in the fight from before: call look, finish your turn (move, attack, cast or use_action), then call end_turn. Use only the verge tools, then stop.`;
+    return `You are playing ${name} in a D&D 5e game on Verge (the "verge" tools). It is still your turn in the fight from before: call look, finish your turn (move, attack, cast or use_action), then call end_turn last, on its own. Call the tools one at a time. Use only the verge tools, then stop.`;
   return [
     `You are playing ${name} in a D&D 5e game on Verge (the "verge" tools). This run is one turn.`,
     '1. Call wait_for_my_turn first.',
@@ -38,6 +38,7 @@ export function turnPrompt(name: string, still = false): string {
     `3. Otherwise act as ${name}, in character. In a fight on your turn: move, attack, cast or use_action, then end_turn. When someone speaks to you, answer with say, or choose for dialogue options. For a reaction offer, use react.`,
     '4. If something is worth keeping for later turns (a plan, a promise, a clue), call remember.',
     '5. Then stop. Keep it quick. Use only the verge tools.',
+    'Call the tools one at a time and read each result before the next (a refusal tells you what to do instead). In a fight, call end_turn last, on its own, after your other actions have worked.',
   ].join('\n');
 }
 

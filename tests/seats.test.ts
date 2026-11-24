@@ -157,8 +157,10 @@ test('wait_for_my_turn wakes on the turn; the runner\'s peek sees it without tak
   const p3 = await peek(wenKey);
   assert.deepEqual(p3.wake, []); // handed over
   assert.deepEqual({ mine: p3.turn.mine, open: p3.turn.open }, { mine: true, open: true });
-  const hit = await call(wen, 'attack', { target: 'Kobold' });
-  assert.match(hit, /Kobold|hits|miss/i);
+  table.state.characters.wen.sheet.spells = ['Fire Bolt'];
+  const hit = await call(wen, 'attack', { target: 'Kobold', weapon: 'Fire Bolt' }); // models reach for attack with a cantrip
+  table.state.characters.wen.sheet.spells = [];
+  assert.match(hit, /Fire Bolt/);
   assert.match(hit, /Still your turn: action used/);
   assert.match(await call(wen, 'end_turn'), /Your turn is over/);
   assert.equal((await peek(wenKey)).turn.mine, false);

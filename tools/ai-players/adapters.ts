@@ -35,7 +35,7 @@ export interface TurnCtx {
 export const UNTESTED = new Set(['gemini', 'qwen', 'copilot', 'cursor']);
 
 /** The built-in tools of Claude Code a player must never have (also removed with --tools ""). */
-const CLAUDE_DENY = ['Bash', 'PowerShell', 'Edit', 'MultiEdit', 'Write', 'Read', 'Glob', 'Grep', 'LS', 'WebFetch', 'WebSearch', 'NotebookEdit', 'NotebookRead', 'Task', 'Agent', 'TodoWrite', 'Skill', 'SlashCommand'];
+const CLAUDE_DENY = ['Bash', 'PowerShell', 'Edit', 'Write', 'Read', 'Glob', 'Grep', 'WebFetch', 'WebSearch', 'NotebookEdit', 'Task', 'Agent', 'TodoWrite', 'Skill'];
 /** Codex features that bring tools other than MCP (shell, apps, browser, images, sub-agents). */
 const CODEX_OFF = ['shell_tool', 'unified_exec', 'apps', 'plugins', 'multi_agent', 'image_generation', 'view_image', 'browser_use', 'browser_use_external', 'computer_use', 'in_app_browser', 'goals', 'hooks', 'tool_suggest', 'skill_mcp_dependency_install', 'sleep_tool'];
 
@@ -55,7 +55,7 @@ export function buildTurn(seat: SeatConfig, ctx: TurnCtx): TurnRun {
         args: [
           'exec', '--ephemeral', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--color', 'never',
           '-s', 'read-only', '-C', ctx.dir,
-          '-c', 'approval_policy="never"', '-c', 'web_search="disabled"', '-c', 'include_apply_patch_tool=false',
+          '-c', 'approval_policy="never"', '-c', 'web_search="disabled"',
           ...CODEX_OFF.flatMap(f => ['--disable', f]),
           '-c', `mcp_servers.verge.url="${ctx.url}"`, '-c', 'mcp_servers.verge.bearer_token_env_var="VERGE_SEAT_KEY"',
           '-c', 'mcp_servers.verge.tool_timeout_sec=90', '-c', 'mcp_servers.verge.startup_timeout_sec=30',

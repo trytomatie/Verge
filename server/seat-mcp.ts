@@ -263,12 +263,16 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
       },
       {
         name: 'attack',
-        description: 'Attack a creature with a weapon (the engine rolls and applies damage; it walks you into reach first if it can). weapon = which one (default: the first ready weapon).',
-        shape: { target: z.string().describe('A creature you can see'), weapon: z.string().optional() },
+        description: 'Attack a creature with a weapon, or with an attack cantrip such as Fire Bolt (the engine rolls and applies damage; it walks you into reach first if it can). weapon = which one (default: the first ready weapon, else your first ready attack cantrip).',
+        shape: { target: z.string().describe('A creature you can see'), weapon: z.string().optional().describe('A weapon or an attack spell from look') },
         fn: a => {
-          const list = entries().filter(e => e.kind === 'weapon');
-          if (!list.length) return 'Refused: you have no weapon attack';
-          const e = a.weapon ? pick(list, a.weapon, x => x.id, x => x.name, 'weapon') : list.find(x => !x.disabled) || list[0];
+          const all = entries();
+          const weapons = all.filter(e => e.kind === 'weapon');
+          const cantrips = all.filter(e => e.kind === 'spell' && e.target === 'token' && !e.ally && !e.slot && (e.hit !== undefined || e.save) && e.damage);
+          if (!weapons.length && !cantrips.length) return 'Refused: you have no weapon or attack cantrip; look at your actions and use cast or use_action';
+          const e = a.weapon
+            ? pick([...weapons, ...all.filter(x => x.kind === 'spell')], a.weapon, x => x.id, x => x.name, 'weapon or attack spell')
+            : weapons.find(x => !x.disabled) || cantrips.find(x => !x.disabled) || weapons[0] || cantrips[0];
           return typeof e === 'string' ? e : useEntry(e, { targets: [a.target] });
         },
       },
@@ -387,7 +391,7 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
   /** The persona the endpoint tells the model (MCP instructions). */
   function persona(seat: Seat) {
     const name = st().characters[seat.char]?.sheet.name || 'your character';
-    return `You are ${name}, a player character in a Dungeons & Dragons 5e game on Verge, played by ${seat.label}. An AI DM runs the world and the monsters. Play in character: decide and speak as ${name} would, with the party. Keep turns quick: call wait_for_my_turn, act, then stop. Only these tools exist; the game enforces the rules, and a refusal tells you what is allowed.`;
+    return `You are ${name}, a player character in a Dungeons & Dragons 5e game on Verge, played by ${seat.label}. An AI DM runs the world and the monsters. Play in character: decide and speak as ${name} would, with the party. Keep turns quick: call wait_for_my_turn, act, then stop. Call the tools one at a time and read each result; in a fight call end_turn last, on its own. Only these tools exist; the game enforces the rules, and a refusal tells you what is allowed.`;
   }
 
   async function call(seat: Seat, def: ToolDef, args: any) {
