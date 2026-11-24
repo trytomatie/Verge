@@ -117,7 +117,19 @@ await Promise.all(Array.from({ length: CONC }, async () => {
 }));
 log('generations used', used);
 
-// 3. download every finished animation, pack the sheet
+// 3. download every finished animation, pack the sheet. The file host sometimes answers 503 "too busy" with a JSON
+//    body, so a frame only counts once it really is a PNG.
+async function png(u) {
+  for (let tries = 0; ; tries++) {
+    try {
+      const r = await fetch(u);
+      const b = Buffer.from(await r.arrayBuffer());
+      if (r.ok && b.subarray(0, 4).toString('hex') === '89504e47') return b;
+      if (tries >= 20) throw new Error(`no PNG from ${u}: HTTP ${r.status} ${b.subarray(0, 80)}`);
+    } catch (e) { if (tries >= 20) throw e; }
+    await sleep(3000 + tries * 2000);
+  }
+}
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 for (const c of chars) {
   const info = await api(`/characters/${c.state.character_id}`);
@@ -132,10 +144,12 @@ for (const c of chars) {
       const out = path.join(c.dir, 'anims', `${name}_${d.direction}`);
       fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
       let i = 0;
-      for (const u of d.frames) fs.writeFileSync(path.join(out, `f${String(i++).padStart(2, '0')}.png`), Buffer.from(await (await fetch(u)).arrayBuffer()));
+      for (const u of d.frames) fs.writeFileSync(path.join(out, `f${String(i++).padStart(2, '0')}.png`), await png(u));
     }
   }
-  execFileSync(process.execPath, [path.join(here, 'pack.mjs'), path.join(c.dir, 'anims'), path.join(c.dir, c.spec.id), c.spec.id, c.spec.name], { stdio: 'inherit' });
+  try {
+    execFileSync(process.execPath, [path.join(here, 'pack.mjs'), path.join(c.dir, 'anims'), path.join(c.dir, c.spec.id), c.spec.id, c.spec.name], { stdio: 'inherit' });
+  } catch (e) { log('PACK FAILED', c.spec.id, String(e.message).slice(0, 200)); continue; }
   const e = JSON.parse(fs.readFileSync(path.join(c.dir, `${c.spec.id}.json`), 'utf8'));
   e.kind = c.spec.kind || 'player';
   fs.writeFileSync(path.join(c.dir, `${c.spec.id}.json`), JSON.stringify(e, null, 1));
