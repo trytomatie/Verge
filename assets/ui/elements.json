@@ -2361,6 +2361,54 @@
    "w": 39,
    "h": 40
   },
+  "icon_lib_monster_bone": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_monster_skull": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_monster_ribcage": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_monster_tentacle": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_monster_slime_blob": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_lib_monster_bat_wing": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_monster_heart_beast": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_monster_fang": {
+   "w": 35,
+   "h": 40
+  },
+  "icon_lib_monster_feather_phoenix": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_monster_gem_soul": {
+   "w": 31,
+   "h": 40
+  },
+  "icon_lib_monster_ectoplasm": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_lib_monster_basilisk_eye": {
+   "w": 40,
+   "h": 40
+  },
   "icon_lib_weapon_longbow": {
    "w": 37,
    "h": 40
