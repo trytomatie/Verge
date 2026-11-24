@@ -74,17 +74,16 @@ export function actFrame(a: string, n: number, t: number, fps?: number): number 
 
 /** The atlas cell: a running action wins over walking, walking over idle. Walking plays 1,2,3,2
  *  (`stepMs` per frame), idle breathes 1,2 at ~1.2 fps (t = clock + a per-token offset). With `fps` (per anim)
- *  walk and idle loop through all their frames at that rate. `run`: run_* (at fps.run) when the sheet has it, else walk_*. */
-export function cellFor(anims: Anims, walking: boolean, dir: Dir, t: number, act?: { a: string; t: number; d?: Dir } | null, stepMs = 125, fps?: Record<string, number>, run = false): Cell | null {
+ *  walk and idle loop through all their frames at that rate. */
+export function cellFor(anims: Anims, walking: boolean, dir: Dir, t: number, act?: { a: string; t: number; d?: Dir } | null, stepMs = 125, fps?: Record<string, number>): Cell | null {
   if (act) {
     const arr = animOf(anims, act.a, act.d || dir);
     const i = arr ? actFrame(act.a, arr.length, act.t, fps?.[act.a]) : null;
     if (arr && i !== null) return arr[i % arr.length];
   }
-  const base = walking ? (run && anims['run_' + dir]?.length ? 'run' : 'walk') : 'idle';
-  const a = anims[base + '_' + dir] || anims.idle_down;
+  const a = anims[(walking ? 'walk_' : 'idle_') + dir] || anims.idle_down;
   if (!a || !a.length) return null;
-  const r = fps?.[base] ?? (base === 'run' ? fps?.walk : undefined);
+  const r = fps?.[walking ? 'walk' : 'idle'];
   if (r) return a[Math.floor((t * r) / 1000) % a.length];
   if (walking) return a[[0, 1, 2, 1][Math.floor(t / stepMs) % 4] % a.length];
   return a[Math.floor(t / 830) % a.length];
