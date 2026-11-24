@@ -71,6 +71,14 @@ export function act(a: Action): Promise<Res> {
   return new Promise(res => pending.set(id, res));
 }
 
+/** A finished fight's steps for the replay (server/view.ts fightFor): data = Fight. Reading only, not an action. */
+export function getFight(fight: Id): Promise<Res> {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return Promise.resolve({ ok: false, error: 'Not connected', errorKey: 'err.notConnected' });
+  const id = ++reqN;
+  ws.send(JSON.stringify({ t: 'fight', id, fight }));
+  return new Promise(res => pending.set(id, res));
+}
+
 /** Subscribes to animation events; returns the unsubscribe function. */
 export function onEvent(f: (e: GameEvent) => void) {
   eventSubs.add(f);

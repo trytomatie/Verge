@@ -25,6 +25,18 @@ other PCs and runs the table).
   coalesced per tick) and animation events filtered by `eventFor`. Players never get: hidden or fogged NPC
   tokens or events about them, NPC stats except name/looks/AC/HP %, DM notes, memories, secrets, the library, secret
   rolls, combat tactics.
+- **Fight replay** (`server/replay.ts`, `shared/replay.ts`, `client/src/replay/Replay.tsx`): `table.act` records a
+  step (`FightFrame`: tokens with x/y/facing/HP/conditions and `see` = which players saw them, round, turn token,
+  the step's log lines) after every action, plus `recordStep` in combat.ts `advance` (how a turn ended) and
+  `startTurn`; unchanged steps are skipped. `beginFight` when `combat` appears, `finishFight` when it goes
+  (end fog packed, `end` set). `GameState.fights` (saved, undone with the state): last 3 fights, 300 steps each,
+  500 over all. Views carry only `fightList`; the steps come on request over the websocket (`{t:'fight'}` ->
+  `res`, net.ts `getFight`, not an action) through `view.ts fightFor` (players: tokens they saw, no secret lines,
+  NPC HP by the enemyHp rule, cast of seen creatures only, empty steps dropped). The client hands MapView
+  `replayState(live, fight, i)` instead of the live state (same renderer: tokens walk between steps, `stepEvents`
+  pops the hits) with `noSend` and its own event source. Player: "Watch the fight again" in the HUD (put away in
+  localStorage `verge.replaySeen`) and the menu; DM: Past fights in the initiative panel. Shortcuts: no spell
+  areas, drawings or sight limits in the replay; per-player sight only for players seated at the time.
 - **Rules** (`server/rules/`, contract in `shared/rules-api.ts`): automatic judging (attack vs AC, saves,
   damage applied), spells and slots, action economy, initiative, death saves, rests, creative charges +
   `rule`, `monsterTurn` from tactics keywords, dialogue. `markDown` (table.ts): the dead stay dead on heals/damage; only the DM's `setHp` or Revivify revives. `shared/hotbar.ts` `hotbarOf()` builds the action
@@ -638,6 +650,7 @@ other PCs and runs the table).
 | Rules engine (combat, spells, monsters, death saves, rests, creative, talk) | unit-tested; one live round played via MCP + bot |
 | MCP tools, roles, loose names, latency metrics | unit-tested (real MCP client); used live from `tools/ai.ts` |
 | Campaign seed | tested (sheets, tokens in grid, files exist) |
+| Fight replay (record, filter, viewer) | unit-tested; e2e `tests/e2e/replay.spec.ts` (player and DM step through a fight) |
 | Map renderer | seen in Chrome (harness and real app screenshots); animations seen in the harness only |
 | DM screen, player screen | e2e: join, claim, WASD, sheet, NPC card, start fight; screenshots checked |
 | Built looks (parts, bake, creator and creature editor) | unit-tested (bake, colours, atlas); e2e: build in the creator and the editor, token drawn on the map; placeholder art |

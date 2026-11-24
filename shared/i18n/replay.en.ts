@@ -1,0 +1,20 @@
+// Fight replay (client/src/replay/Replay.tsx); spread into en.ts.
+export const replayEn: Record<string, string> = {
+  'replay.watch': 'Watch the fight again',
+  'replay.watchTip': 'Step through the last fight turn by turn',
+  'replay.last': 'Watch the last fight',
+  'replay.item': '{scene}, rounds: {rounds}',
+  'replay.past': 'Past fights',
+  'replay.title': 'Fight in {scene}',
+  'replay.round': 'Round {round}',
+  'replay.turn': "{name}'s turn",
+  'replay.end': 'The end',
+  'replay.step': 'Step {n} of {total}',
+  'replay.back': 'Back',
+  'replay.next': 'Next',
+  'replay.play': 'Play',
+  'replay.pause': 'Pause',
+  'replay.close': 'Close',
+  'replay.keys': 'Left and right arrows: step, Space: play or pause, Esc: close',
+  'replay.gone': 'That fight is no longer kept',
+};

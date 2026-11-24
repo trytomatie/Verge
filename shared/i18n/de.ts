@@ -5,6 +5,7 @@ import { shopDe } from './shop.de.ts';
 import { itemTexts } from '../items.ts';
 import { creatureDe } from './creature.de.ts';
 import { chatDe } from './chat.de.ts';
+import { replayDe } from './replay.de.ts';
 import { jobDe } from './job.de.ts';
 import { heavyDe } from './heavy.de.ts';
 import { classTexts } from '../classes/index.ts';
@@ -23,6 +24,7 @@ export const de: Record<string, string> = {
   ...creatureDe, // Kreaturen-Editor
   ...heavyDe, // heavy AI mode
   ...chatDe, // Chat der SL mit der KI-SL
+  ...replayDe, // Kampf noch einmal ansehen
   ...desktopDe, // the Windows app: tray and dialogs
   ...jobDe, // background jobs, AI mode
   /* ------------------------------------------------------------ app, login */

@@ -29,6 +29,7 @@ import { TradeLayer } from '../shop/Trade.tsx';
 import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, LangPicker, LogList, Portrait, send, skillLabel, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
 import { AdvSwitch, DieButton, UiIcon } from '../toggle.tsx';
 import { condIcon } from '../icons.ts';
+import { noSend, ReplayBar, ReplayOffer, useReplay } from '../replay/Replay.tsx';
 
 export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   // the PCs this player plays: their own and, during a fight, battle extras (Combat.extra). `mine` is the one
@@ -73,6 +74,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const panelsRef = useRef(false);
   panelsRef.current = sheetOpen || invOpen || optsOpen;
   const myToken = mine && tokenOfChar(state, mine.id);
+  const rp = useReplay(state, me); // watching a past fight: the map shows it instead of the table
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -101,11 +103,12 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
 
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
-      {state.settings.prep || !state.scenes[state.activeScene] ? (
+      {!rp.view && (state.settings.prep || !state.scenes[state.activeScene]) ? (
         <div className="curtain"><span className="win ttl">{t('pl.preparing')}</span></div>
       ) : (
-        <MapView state={state} me={me} myToken={myToken?.id} send={send} selected={selected} onSelect={setSelected}
-          aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} onGroundMenu={() => (setSelected(null), ds.setTool(null))}
+        <MapView state={rp.view || state} me={me} myToken={rp.view ? undefined : myToken?.id} send={rp.view ? noSend : send} selected={selected} onSelect={setSelected}
+          subscribe={rp.view ? rp.subscribe : undefined}
+          aim={rp.view ? null : aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => !rp.view && setMenu({ token, x, y })} onGroundMenu={() => (setSelected(null), ds.setTool(null))}
           onDoorMenu={(door, x, y) => setDoorMenu({ door, x, y })} draw={drawOpen ? ds.draw : null} />
       )}
       {doorMenu && <TokenMenu key={`${doorMenu.door}:${doorMenu.x}:${doorMenu.y}`} at={doorMenu} title={doorTitle(state, doorMenu.door)} onClose={() => setDoorMenu(null)} items={doorItems(state, doorMenu.door, false)} />}
@@ -118,7 +121,8 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       {/* .hud-top: the narration banner goes under it (map/stage.ts); the shop / loot prompt sits in it */}
       <div className="col hud-top" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', alignItems: 'center', gap: 6 }}>
         {state.combat && <div className="win" style={{ padding: '5px 10px' }}><TurnStrip state={state} size={34} onPick={setSelected} /></div>}
-        <StatusBar state={state} c={charOfToken(state, currentTokenId(state)) || mine} onClick={() => setSheetOpen(o => !o)} />
+        {rp.fight ? <ReplayBar rp={rp} /> : <StatusBar state={state} c={charOfToken(state, currentTokenId(state)) || mine} onClick={() => setSheetOpen(o => !o)} />}
+        <ReplayOffer state={state} rp={rp} />
         {held.length > 1 && <PcSwitch state={state} held={held} active={mine.id} onPick={id => setPick({ id, stamp })} />}
         <div ref={setPromptSlot} />
       </div>
@@ -151,6 +155,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
           <FontPicker />
           <SoundPicker />
           <AudioSettings />
+          {!!state.fightList?.length && !state.combat && <button className="btn" onClick={() => (setOptsOpen(false), rp.open(state.fightList!.at(-1)!.id))}>{t('replay.last')}</button>}
           <button className="btn" onClick={() => (setOptsOpen(false), setHandoutsOpen(true))}>{t('ho.title')} ({state.handouts?.length || 0})</button>
           <button className="btn" onClick={() => (setOptsOpen(false), send({ type: 'release' }))}>{t('pl.switch')}</button>
         </div>
@@ -168,7 +173,8 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       <Conversation state={state} mine={mine} talkTo={talkTo} onClose={() => setTalkTo(null)} />
       <RollInit state={state} charId={initFor?.id} />
       <TradeLayer state={state} me={mine} slot={promptSlot} />
-      <ActionBar key={mine.id} state={state} mine={mine} aim={aim?.entry.id} onPick={startAim} onCancel={() => setAim(null)} onSheet={() => setSheetOpen(o => !o)} onInventory={() => setInvOpen(o => !o)} />
+      {/* the bar is away while watching a past fight */}
+      {!rp.fight && <ActionBar key={mine.id} state={state} mine={mine} aim={aim?.entry.id} onPick={startAim} onCancel={() => setAim(null)} onSheet={() => setSheetOpen(o => !o)} onInventory={() => setInvOpen(o => !o)} />}
 
       <LogPanel open={chatOpen} onClose={() => setChatOpen(false)}>
         <LogList entries={state.log.slice(-60)} />

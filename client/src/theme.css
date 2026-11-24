@@ -801,3 +801,11 @@ input[type='checkbox']:disabled { opacity: .45; cursor: default; }
 /* DM dice: the bonus stepper (− +3 +) */
 .modstep .chip { min-width: 26px; padding-left: 4px; padding-right: 4px; }
 .modstep .modval { min-width: 38px; color: var(--gold, #e8c66a); }
+
+/* fight replay (client/src/replay/Replay.tsx): the controls at the top middle (in the player's HUD, over the DM's map); the step's log lines under them */
+.replay-bar { width: min(460px, calc(100vw - 16px)); gap: 6px; }
+.replay-bar.over { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); width: min(460px, calc(100% - 16px)); z-index: 8; }
+.replay-bar .btn { min-width: 84px; }
+.replay-log { max-height: 132px; min-height: 0; }
+.replay-step { white-space: nowrap; }
+.replay-offer { gap: 4px; }

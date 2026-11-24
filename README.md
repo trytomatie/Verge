@@ -154,6 +154,11 @@ Open the link, type your name and the table password, pick your character. If th
   back (still at disadvantage while you can't see it), until it moves or hides. The fog of war lifts by
   itself where your party sees.
 - **End turn** when you're done. At 0 HP the bar turns into death saves.
+- **Watch the fight again:** after a fight a button at the top offers the replay (also **Watch the last fight**
+  in the menu). The map shows the fight step by step (after every action and at every turn): where everyone
+  stood, their HP and conditions, whose turn it was, and that step's log lines. **Back**, **Play** / **Pause**,
+  **Next** (or the left and right arrows, Space); ✕ or Esc goes back to the table. You only see what your
+  characters saw then. The last three fights are kept; a new fight closes the replay.
 - **Sheet:** click your portrait or press C. Hover anything for what it means (skills show the bonus
   maths); every number can be rolled with a click. **Inventory:** the button on the bar or I. **Menu**
   (top right, or Esc): language, font and switching characters. **Dice** (top right): roll any dice with a
@@ -238,7 +243,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   lists the granted spells under "Granted spells"; ✕ takes one away.
 - **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Auto turn" runs a
   monster's turn) and **DM queue** (gambits to rule on: allow, optionally with a check
-  and DC, or no).
+  and DC, or no). Out of a fight, **Past fights** under the initiative opens a replay of one of the last
+  three fights on the map (everything, hidden creatures shown faded; the same controls as the players').
 - **Centre:** the map (drag any token), the log, dice (one click per die; the Dis | Normal | Adv switch and the Secret switch; or type `2d6+3`), narration
   (Banner shows it over the map, under the players' turn order and plaque; Say speaks as the selected token).
 - **Action bar:** clicking a creature's token (or its initiative row) opens a compact version of the

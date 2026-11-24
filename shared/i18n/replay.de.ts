@@ -1,0 +1,20 @@
+// Kampf noch einmal ansehen (client/src/replay/Replay.tsx); in de.ts eingebunden.
+export const replayDe: Record<string, string> = {
+  'replay.watch': 'Kampf noch einmal ansehen',
+  'replay.watchTip': 'Den letzten Kampf Zug für Zug durchgehen',
+  'replay.last': 'Letzten Kampf ansehen',
+  'replay.item': '{scene}, Runden: {rounds}',
+  'replay.past': 'Vergangene Kämpfe',
+  'replay.title': 'Kampf: {scene}',
+  'replay.round': 'Runde {round}',
+  'replay.turn': '{name} ist am Zug',
+  'replay.end': 'Ende',
+  'replay.step': 'Schritt {n} von {total}',
+  'replay.back': 'Zurück',
+  'replay.next': 'Weiter',
+  'replay.play': 'Abspielen',
+  'replay.pause': 'Pause',
+  'replay.close': 'Schließen',
+  'replay.keys': 'Pfeil links und rechts: Schritt, Leertaste: abspielen oder anhalten, Esc: schließen',
+  'replay.gone': 'Dieser Kampf ist nicht mehr gespeichert',
+};

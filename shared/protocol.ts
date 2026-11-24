@@ -28,6 +28,7 @@ export type GameEvent =
 
 export type ClientMsg =
   | { t: 'act'; id?: number; a: Action }
+  | { t: 'fight'; id: number; fight: Id } // a finished fight's steps, filtered for this viewer (answered with 'res', data = Fight)
   | { t: 'ping' };
 
 export type ServerMsg =
