@@ -259,3 +259,20 @@ test('look_at_table on a fine-grid scene names the unit; move_token works in 1 f
   assert.equal(table.state.activeScene, before);
   table.state.settings.aiRole = role;
 });
+
+test('set_surface: refused while the rule is off; places, sets off and clears; look_at_table lists the surfaces', async () => {
+  const role = table.state.settings.aiRole;
+  table.state.settings.aiRole = 'full';
+  assert.match(await call('set_surface', { kind: 'grease', cells: ['3,3'] }), /switched off/);
+  assert.doesNotMatch(await call('look_at_table'), /Surfaces/);
+  table.act(DM, { type: 'settings', patch: { surfaces: true } });
+  const put = await call('set_surface', { kind: 'grease', cells: ['3,3-5,3'], around: { x: 8, y: 5, radius_ft: 5 } });
+  assert.match(put, /grease 8 squares in \(3,3\)-\(9,6\)/, put);
+  const lit = await call('set_surface', { element: 'fire', cells: ['3,3'] });
+  assert.match(lit, /fire 3 squares/, lit);
+  assert.match(await call('look_at_table'), /Surfaces on the ground \(set_surface\): fire 3 squares.*grease 5 squares/);
+  await call('set_surface', { clear: true });
+  assert.match(await call('look_at_table'), /none on the ground/);
+  table.act(DM, { type: 'settings', patch: { surfaces: false } });
+  table.state.settings.aiRole = role;
+});

@@ -39,6 +39,19 @@ import { answerLine, askTools, openAskLine } from './ask-mcp.ts';
 import { MEMORY_TOOLS, memoryTools } from './memory-mcp.ts';
 import { createMemoryContext, memoryListLine, memTarget, tail, talkersIn } from './memory.ts';
 import { doorLines, mapTools, type MapFile, type ToolOut } from './map-mcp.ts';
+import { shapesCells } from '../shared/doors.ts';
+import { SURFACE_KINDS, surfaceSummary, type SurfaceKind } from '../shared/surfaces.ts';
+
+/** look_at_table: the surfaces on the active scene, one entry per kind (only while the table rule is on). */
+export function surfaceLine(s: GameState): string {
+  const sc = s.scenes[s.activeScene];
+  if (!s.settings.surfaces || !sc) return '';
+  const unit = isFine(sc.grid) ? 'cells' : 'squares';
+  const list = surfaceSummary(sc.surfaces);
+  const what: Record<SurfaceKind, string> = { fire: 'burns 1d6', acid: 'burns 1d4', ice: 'difficult, DEX save or prone', grease: 'difficult, DEX save or prone, flammable', oil: 'flammable', water: 'cold freezes it, lightning runs through it', steam: 'blocks sight' };
+  if (!list.length) return 'Surfaces (table rule on): none on the ground (set_surface places them; spells and flasks leave them)';
+  return 'Surfaces on the ground (set_surface): ' + list.map(g => `${g.kind} ${g.cells} ${unit} in (${g.box[0]},${g.box[1]})-(${g.box[2]},${g.box[3]}), up to ${g.rounds} rounds left (${what[g.kind]})`).join('; ');
+}
 
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
@@ -294,6 +307,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         L.push(`- ${tokName(s, t)} (${t.id}) at (${t.x},${t.y})${fine ? ` ${t.size}x${t.size}` : ''}${side}${hp}${cond}${owned}${t.hidden ? ' HIDDEN' : ''}`);
       }
       if (sc.zones?.length) L.push('Spell areas: ' + sc.zones.map(z => `${z.spell} by ${s.characters[z.by]?.sheet.name || '?'} (${z.cells.length} ${unit}${SPELLS[z.spell]?.difficult ? ', difficult terrain' : ''}${SPELLS[z.spell]?.obscure === 'dark' || SPELLS[z.spell]?.obscure === 'fog' ? ', blocks sight' : ''})`).join('; '));
+      const ground = surfaceLine(s);
+      if (ground) L.push(ground);
       if (sc.notes) L.push(`Scene notes${sc.notes.length > 500 ? ' (newest part)' : ''}: ${tail(sc.notes, 500)}`);
     }
     if (s.combat) {
@@ -602,6 +617,41 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       description: 'Light on the active scene: level bright (default), dim or dark. In the dark, players see only what their PCs light (torch/lantern in the inventory, a "light" condition) or see with darkvision; walls block sight. add={x,y,bright?,dim?} places a light (feet, default 20/20), remove="x,y" or a light id takes one away, clear=true removes all.',
       shape: { level: z.enum(['bright', 'dim', 'dark']).optional(), add: z.object({ x: z.number().int(), y: z.number().int(), bright: z.number().optional(), dim: z.number().optional() }).optional(), remove: z.string().optional(), clear: z.boolean().optional() },
       fn: a => run('light', a),
+    },
+    {
+      name: 'set_surface',
+      description:
+        'Surfaces on the ground of the active scene (only while the DM has the table rule "Fire, water, ice, grease, oil and acid on the ground" on; spells and thrown flasks also leave them by themselves). ' +
+        'kind = fire | water | ice | grease | oil | acid | steam puts it on the cells (it reacts with what is there: fire on grease or oil lights the whole patch, fire on water or ice makes steam, water on fire puts it out). ' +
+        'element = fire | cold | lightning sets off the ground there without leaving anything: fire lights grease/oil (a torch dropped in oil), cold freezes the whole pool (creatures in it: DEX save or restrained), lightning hits everyone standing in the pool (CON save, 2d6). ' +
+        'Cells: "x,y", "x1,y1-x2,y2" (a line), {x,y,w,h} (a rectangle) and/or around={x,y,radius_ft}. rounds = how long it lasts (default: fire 3, steam 2, acid 3, the rest 10); dc = the save DC (default 10). remove = cells to clear, clear=true clears the scene. ' +
+        'Effects: fire 1d6 and acid 1d4 damage to anyone entering or starting a turn in it; ice and grease: difficult terrain, DEX save or prone; steam blocks sight. look_at_table lists them.',
+      shape: (() => {
+        const cells = z.array(z.union([z.string(), z.object({ x: z.number().int(), y: z.number().int(), w: z.number().int().optional(), h: z.number().int().optional() })]));
+        return {
+          kind: z.enum(SURFACE_KINDS as [SurfaceKind, ...SurfaceKind[]]).optional(), element: z.enum(['fire', 'cold', 'lightning']).optional(),
+          cells: cells.optional(), around: z.object({ x: z.number().int(), y: z.number().int(), radius_ft: z.number() }).optional(),
+          rounds: z.number().int().optional(), dc: z.number().int().optional(), remove: cells.optional(), clear: z.boolean().optional(),
+        };
+      })(),
+      fn: a => {
+        const sc = st().scenes[st().activeScene];
+        if (!sc) return 'No scene open';
+        const flat = (l?: (string | { x: number; y: number; w?: number; h?: number })[]) => {
+          const r = shapesCells(l, sc.grid.cols, sc.grid.rows);
+          return typeof r === 'string' ? r : r.flat();
+        };
+        const cells = flat(a.cells), remove = flat(a.remove);
+        if (typeof cells === 'string') return `Refused: ${cells}`;
+        if (typeof remove === 'string') return `Refused: ${remove}`;
+        if (a.around) {
+          const { x, y, radius_ft } = a.around, f = sc.grid.feet || 5, n = Math.ceil(radius_ft / f);
+          for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (Math.hypot(i, j) * f <= radius_ft + 0.01 && x + i >= 0 && y + j >= 0 && x + i < sc.grid.cols && y + j < sc.grid.rows) cells.push(`${x + i},${y + j}`);
+        }
+        const out = run('surface', { kind: a.kind, element: a.element, cells: cells.length ? [...new Set(cells)] : undefined, rounds: a.rounds, dc: a.dc, remove: remove.length ? remove : undefined, clear: a.clear });
+        if (out.startsWith('Refused')) return out;
+        return `${out}\n${surfaceLine(st()) || 'Surfaces: none'}`;
+      },
     },
     {
       name: 'create_scene',
