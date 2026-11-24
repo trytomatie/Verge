@@ -717,8 +717,10 @@ other PCs and runs the table).
   capped at 4). `?ui=0`, `?scale=1-8` (default 2). Layout in `stream.css` keeps the left / right ~360 px and the
   corners free for the `/overlay` page (another branch). Long runs: net.ts pings every 20 s (server answers
   `pong`) and redials a link silent for 50 s; the map picture is a texture of the stage's own, destroyed on a
-  switch; a 1200-step soak (scene switches, fights, rolls, lines) kept heap and GPU textures flat
-  (`__vergeMap.stats()` counts textures / stage objects). shortcut: after a New link the open page keeps redialling
+  switch. A 1200-step soak (4 maps in turn, fights, rolls, lines, HP changes) levelled off at ~50 MB heap, ~250 DOM
+  nodes, steady listeners and stage objects, one map picture on the GPU at a time; GPU textures crept from 78 to
+  107, all small power-of-two pool sizes and baked sprite sheets (bounded) (`__vergeMap.stats()` counts textures /
+  stage objects). shortcut: after a New link the open page keeps redialling
   (refused) until OBS gets the new link; speech bubbles over tokens and the subtitles both show a line.
 - **Server** (`server/app.ts` `startServer(opts)`; `server/main.ts` is only the command line): login
   (password + name -> player, cookie), `/dm?key=`, `/stream?key=` (above), `/c/*` campaign files, `/assets/*` sprites, websocket
