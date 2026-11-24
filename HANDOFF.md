@@ -169,6 +169,31 @@ other PCs and runs the table).
   Stone, Animate Objects, Telekinesis...); Bull's Strength's carrying (no encumbrance yet); a familiar's telepathy.
   Tests: `tests/spells.test.ts`, `tests/spells-high.test.ts`, `tests/zones.test.ts`, `tests/spell-conds.test.ts`,
   `tests/spell-audit/` (every spell 0-6 against the PHB; no `todo` left), `tests/summons.test.ts`, e2e `zones.spec.ts`.
+- **Surfaces** (optional rule `Settings.surfaces`, off by default; every rules entry point checks `surfacesOn`, so
+  off = nothing changes): `Scene.surfaces` "x,y" -> `Surface {k, r, dc?, by?, from?}` (fire, water, ice, grease, oil,
+  acid, steam; rounds left), `Scene.surfaceHits` "charId|kind" -> turn stamp (once a turn in a fight). Pure part
+  `shared/surfaces.ts`: `applySurface(map, cells, {element?, leave?})` = the reaction table (fire lights the
+  connected grease/oil patch and steams water/ice; cold freezes the connected pool and douses fire; lightning marks
+  the connected pool shocked; water/ice on fire = steam; grease/oil into fire burns), `SURFACE_SPELLS` (what spells
+  leave: Grease, Create or Destroy Water (aimed 30 ft cube via hotbar.ts while the rule is on), Sleet Storm, Ice
+  Storm, Acid Splash, Melf's Acid Arrow), `SURFACE_THROWN` (alchemist's fire, oil, acid, torch), `SURFACE_HARM`,
+  `SURFACE_ROUNDS`, `tickSurfaces`, `surfaceSummary`. Engine `server/rules/surfaces.ts`: `surfaceCast` (end of
+  spells.ts `cast`: the damage type's element (also a split type) + the leave, on the area's cells or the targets'
+  squares; a zone spell's surface carries `from` = its effect, so Grease / Sleet Storm keep doing their own prone
+  saves while they run), `surfaceThrow` (combat.ts throwIt), `surfaceReact` (ignited: creatures there burn now;
+  frozen: DEX save or restrained, timed to the end of their next turn; shocked: CON save, 2d6 lightning + `shocked`
+  or half), `surfaceAffect` (fire 1d6, acid 1d4, ice/grease DEX save or prone), `surfaceTurnStart` (spells.ts),
+  `surfaceMoved` (zones.ts walk hook: kinds stepped into), `surfaceRound` (combat.ts, a new round), `surfaceFightOver`
+  (end of a fight: fire and steam; rests: everything). syncZones adds ice/grease to `difficult`, steam to
+  `obscured.fog`. DM action `surface {scene?, kind?, element?, cells?, rounds?, dc?, remove?, clear?}` (refused while
+  off); MCP `set_surface` (cells, shapes, `around`) and a "Surfaces" line in `look_at_table` (mcp.ts `surfaceLine`);
+  DM tools `surface` (Ground brush, `Brush.surface`) + `surfaceKind` (cycles the kind); Table rules toggle. Client
+  `client/src/map/surfaces.ts`: one canvas at 20 texels per 5 ft (2x2 sprite px), repainted at 10 fps from hashed
+  value noise per kind (palette cuts, ragged edges, rounded outer corners, embers/wisps/bubbles), under the fog;
+  Grease's zone wash is skipped while the rule is on (`SURFACE_SPELLS.looks`). Tests `tests/surfaces.test.ts`,
+  `tests/mcp.test.ts`, e2e `surfaces.spec.ts`. Shortcuts: no "wet" condition, fliers count as walkers, surfaces
+  only count down in fights, Create or Destroy Water only creates, Ice Knife / Create Bonfire / Tidal Wave are not
+  in the spell data (XGtE).
 - **Who plays a PC.** Each player has one PC of their own (`Player.charId` <-> `Character.player`, kept in
   step by `bind()` in `server/table.ts`; claim / release / assign). During a fight the DM side can hand a
   player more PCs: **battle extras**, `Combat.extra: {charId: playerId}`, action `assignBattle {char,
@@ -575,7 +600,8 @@ other PCs and runs the table).
 - **Table rules**: optional `Settings` fields, unset = default behaviour (`shared/types.ts`): showDamage
   (view.ts eventFor: `noNum`), playerEndTurn (nextTurn), enemyHp (view.ts publicHp), hitChance (bar.tsx),
   critRule (rollEv -> dice `critMax`), flanking (core.ts `flanked`), deathSavesPublic (viewFor),
-  playersRollInit (startCombat: `Combatant.waiting`, handler `rollInitiative`). UI `client/src/dm/TableRules.tsx`.
+  playersRollInit (startCombat: `Combatant.waiting`, handler `rollInitiative`), surfaces (see Surfaces). UI
+  `client/src/dm/TableRules.tsx`.
 - **Campaigns** (`server/campaigns.ts`): list/create (empty or template, files copied into the save)/
   duplicate/remove (never the active one)/export+import (one JSON, files base64). Seeds come from two folders:
   **built-in** `campaigns/<id>/` (in git; the installer ships only the ids in `desktop/check-package.ts`
