@@ -2025,6 +2025,54 @@
    "w": 38,
    "h": 36
   },
+  "icon_lib_book_book_closed": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_book_book_open": {
+   "w": 40,
+   "h": 33
+  },
+  "icon_lib_book_tome_spell": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_book_tome_dark": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_book_grimoire": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_book_journal": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_lib_book_scroll_closed": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_lib_book_scroll_open": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_book_letter": {
+   "w": 40,
+   "h": 32
+  },
+  "icon_lib_book_map": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_book_map_scroll": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_book_quill": {
+   "w": 38,
+   "h": 40
+  },
   "icon_lib_weapon_longbow": {
    "w": 37,
    "h": 40
