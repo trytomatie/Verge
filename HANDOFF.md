@@ -417,7 +417,11 @@ other PCs and runs the table).
   `TACTICS`). Damage riders: `Attack.damage` keeps "... plus 1d6 necrotic" (`attackOf`, editor "plus" field),
   `ridersOf`/`avgHit` (shared/spells.ts); `weaponAttack` rolls each rider on a hit with its own type (crit doubles).
   Tests: `tests/creature-spells.test.ts`, `tests/monster-ai.test.ts`.
-  MCP `create_npc` (statblock and/or fields, request) and `ai_request_done`.
+  MCP `create_npc` (statblock and/or fields, request), `update_npc` (voice, description, secrets, tactics, side;
+  a placed copy finds its template) and `ai_request_done`.
+  NPC voices (`NpcTemplate.voice`, editor "How they talk"): `server/dmtools.ts` `talksLike(s, {charId | name})`
+  (a copy reads its template; "Kobold 2" finds "Kobold") feeds the `say` / `talk` results (`voiceLine`) and
+  `look_at_table` (the talk line, and once per template on its first token). Tests: `tests/dmtools.test.ts`.
 - **DM -> AI requests** (shared, `server/library.ts`): action `aiRequest {kind, text}` (human DM only) adds
   `state.requests[]` (`AiRequest`: id `r-N`, kind, text, status open/done/failed, result, reason; DM-only in
   `viewFor`) and a secret `sys` log line (`log.aiAsk`) that wakes `wait_for_events`; `look_at_table` lists
@@ -499,6 +503,30 @@ other PCs and runs the table).
   scene notes show their newest part (`tail`). Saves: `migrate` fixes fields and `n`. The library card passes
   `libraryId` so its Memory section edits the template's memory. Connect prompts carry `MEMORY_TEXT`
   (`shared/connect.ts`). Tests: `tests/memory.test.ts`, `tests/e2e/memory.spec.ts`.
+- **DM consistency tools** (`server/dmtools.ts` state + handlers, `server/dmtools-mcp.ts` tools, UI
+  `client/src/dm/DmNotes.tsx` in the Notes tab, texts `dmt.*` in `shared/i18n/dmtools.{en,de}.ts`; all DM-only,
+  view.ts drops them): NPC voices (see Creatures). **Note topics** `GameState.topics` (`NoteTopic` {id t<N>, title,
+  text, closed?, t}; max 100, 20000 chars each, oldest lines dropped): actions `topicNote {topic: id or title,
+  text?}` (made when new; in `NO_UNDO`), `topicEdit {id, title?, text?, closed?}`, `topicRemove`. MCP `note topic=`,
+  `read_topic`, `close_topic {open?}`; `look_at_table` `topicLines`: open topics with their newest line (`gist`),
+  closed ones counted, before the general notes' tail. **Rulings** `GameState.rulings` (`Ruling` {id u<N>, text,
+  gambit?, t}; newest 300): `rule` on a gambit saves `gambitRuling` (combat.ts, `addRuling`); actions `ruling {text}`
+  (in `NO_UNDO`), `rulingRemove`. `similarRulings` = shared `keywords` (3+ letters, stop words out, crude stems) /
+  sqrt of both sizes, >= 0.2. `rulingsLine` shows the top 3 in wait_for_events (for each `log.tries` line), under
+  the look_at_table queue per gambit, and in the `rule` / `ruling` results; MCP `ruling`, `search_rulings`.
+  **Pacing** `GameState.pace` {fight, talk, find: `PaceMark` {t, n = logN}}: `trackPace` runs after every action in
+  `table.act` (fight: any action while one runs and `endCombat`; talk: `talk`, `talkReply`, a `say` by or to an NPC
+  token or as an NPC's name; find: quest actions, `journalEntry` but recaps, `lootPile`, `handoutShow`, `reward`,
+  `rewardDraftGive`, `updateToken hidden:false`); `paceLine` in look_at_table (skipped until something is marked);
+  `fresh()` clears it; UI `client/src/dm/AiExtras.tsx` `PaceReadout` on the AI tab. **Player hints**
+  `GameState.hints` {playerId: `PlayerHints` {styles talk/fight/sneak/search/tricks, tones, npcs}}: `trackHints` after
+  every player action in `table.act` (gets the handler's result data: a talk reply's option text and skill):
+  `talkReply`, `say` to an NPC token (template name), skill-labelled `roll`s, `creative`, `takeItem`, `use`
+  (`act:hide` = sneak, foes targeted or an area in a fight = fight); tones from words (`TONES`), a trailing "?" and
+  the option's skill. `hintText` (3+ actions; likes = 30%+ shares and tones, top NPC with 2+, rarely = under 10%
+  from 8 actions) -> `hintLines` in look_at_table. `Settings.playerHints` false (the AI tab's `HintsToggle`) drops
+  `hints` and tracks nothing; `fresh()` clears them.
+  Tests: `tests/dmtools.test.ts`, `tests/e2e/dmnotes.spec.ts`, `tests/e2e/aitab.spec.ts`.
 - **DM tools** (`client/src/dm/ToolsBar.tsx`, the dock tab next to Party): a hotbar of 5 pages x 12 x 3
   slots (44 px, 1x frames); page layout logic in `barLayout.ts` (`DM_TOOLS`, `toolPages`/`setTool`/
   `clearTool`/`addTool`, tested; localStorage `verge.dmtools.<dmId>`, `verge.dmtoolpage.<dmId>`). A slot is

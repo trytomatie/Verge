@@ -2,15 +2,16 @@
 // ai_request_done to answer a DM request it can't (or did otherwise) fulfil.
 import { z } from 'zod';
 import { avgHp, blankTemplate, parseCreature, SIZES } from '../shared/statblock.ts';
-import type { GameState } from '../shared/types.ts';
+import type { Character, GameState, NpcTemplate } from '../shared/types.ts';
 import { cleanSpriteId, LOOK_HELP } from '../shared/look.ts';
 
 type Run = (type: string, args?: Record<string, unknown>) => string;
+type Pick = <T>(items: T[], query: string, id: (x: T) => string, name: (x: T) => string, what: string) => T | string;
 type Tool = { name: string; description: string; shape: z.ZodRawShape; fn: (a: any) => string };
 
 const SHEET_KEYS = ['name', 'ac', 'speed', 'abilities', 'attacks', 'features', 'skills', 'saves', 'spells', 'inventory', 'sprite', 'portrait', 'role', 'notes', 'resist', 'immune', 'vulnerable'];
 
-export function libraryTools({ run, st }: { run: Run; st: () => GameState }): Tool[] {
+export function libraryTools({ run, st, pick, findChar }: { run: Run; st: () => GameState; pick: Pick; findChar?: (q: string) => Character | string }): Tool[] {
   return [
     {
       name: 'create_npc',
@@ -40,7 +41,7 @@ export function libraryTools({ run, st }: { run: Run; st: () => GameState }): To
         tactics: z.string().optional(),
         barks: z.record(z.string(), z.array(z.string())).optional(),
         description: z.string().optional(),
-        voice: z.string().optional(),
+        voice: z.string().optional().describe('How they talk, one short line ("gruff, short sentences"); shown whenever they speak'),
         secrets: z.string().optional(),
         sprite: z.string().optional().describe(`Sprite id from assets/sprites (e.g. "guard", "archer"), or ${LOOK_HELP}; optional`),
         request: z.string().optional().describe('The DM request id this answers ("r-3")'),
@@ -64,6 +65,35 @@ export function libraryTools({ run, st }: { run: Run; st: () => GameState }): To
         const id = /"id":"([^"]+)"/.exec(r)?.[1];
         const t = id ? st().library[id] : undefined;
         return t ? `Created ${t.sheet.name} (${t.id}): ${t.side} AC${t.sheet.ac} HP${t.sheet.hp.max}, ${t.sheet.attacks.length} attacks${a.request ? `; request ${a.request} done` : ''}` : r;
+      },
+    },
+    {
+      name: 'update_npc',
+      description:
+        'Change a library NPC; placed copies follow for voice, description and secrets (they read their template), new copies for everything. ' +
+        'voice = how they talk, one short line ("gruff, short sentences", "uses big words", "stutters when nervous"): it comes back whenever they speak (say, talk, look_at_table), so they sound the same every session. "" clears a field.',
+      shape: {
+        npc: z.string().describe('Library id or name, or a placed copy (token or character)'),
+        voice: z.string().optional(),
+        description: z.string().optional(),
+        secrets: z.string().optional(),
+        tactics: z.string().optional(),
+        side: z.enum(['enemy', 'neutral', 'ally']).optional(),
+      },
+      fn: a => {
+        const s = st();
+        let tpl: NpcTemplate | string = pick(Object.values(s.library), a.npc, t => t.id, t => t.sheet.name, 'library NPC');
+        if (typeof tpl === 'string' && findChar) {
+          const c = findChar(a.npc);
+          if (typeof c !== 'string' && c.libraryId && s.library[c.libraryId]) tpl = s.library[c.libraryId];
+        }
+        if (typeof tpl === 'string') return tpl;
+        const patch = Object.fromEntries(Object.entries(a).filter(([k, v]) => k !== 'npc' && v !== undefined));
+        if (!Object.keys(patch).length) return 'Give voice, description, secrets, tactics or side';
+        const r = run('libraryUpdate', { id: tpl.id, npc: { ...tpl, ...patch } });
+        if (r.startsWith('Refused')) return r;
+        const t = st().library[tpl.id];
+        return `Updated ${t.sheet.name} (${t.id})${t.voice ? `; talks: ${t.voice}` : ''}`;
       },
     },
     {

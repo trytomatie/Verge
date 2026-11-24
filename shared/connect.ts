@@ -51,6 +51,10 @@ export type AiMode = 'budget' | 'light' | 'heavy';
 const MEMORY_TEXT =
   'Memory: NPCs and the companions you play remember only what you record, as it happens: remember char= text= about=[PCs] (romance, promises, betrayals, gifts, secrets told; pin=true for the big ones) and feel char= toward=<PC> delta= label= (approval -100..100). recall char= before a big talk. A "Memory of <name>" block in wait_for_events and talk results tells you what they remember: play them by it.';
 
+/** DM notes by topic (server/dmtools.ts). */
+const NOTES_TEXT =
+  'Notes: give each secret or plot thread its own topic (note topic="The mayor\'s secret" text=...); look_at_table lists every open topic with its newest line, read_topic shows one in full, close_topic when resolved. Plain note for the rest. The "Pacing" line in look_at_table says how long ago the last fight, NPC talk and discovery were: steer toward whichever is long overdue. "Player hints" (one line per player) say what each enjoys: give them more of it, never mention it.';
+
 /** Light mode (the default): big content goes to a background helper while the live DM keeps playing. */
 const LIGHT_TEXT = [
   'Light mode (look_at_table shows "AI mode"): you play live and never stall the table on big work.',
@@ -77,11 +81,12 @@ export function connectPrompt(opts: { url: string; token: string; role: AiRole; 
           '4. PCs marked "unclaimed -> you play it" are yours: play their turns at once, never wait for them (hotbar, then move_token and use_action). One character at a time; give each a voice, help the humans, never steal the spotlight.',
           '5. Monsters: at the start of a fight call start_combat and set_tactics once; on their turns call monster_turn (the engine plays them instantly), add a short taunt with say if it fits.',
           '6. Automate every table chore yourself (initiative, HP, conditions, rests, placing tokens). Never ask players to do bookkeeping.',
-          '7. Gambits (creative actions; queue items) are ruled quickly with rule: say yes to clever ideas, set a fair DC, and lock the DC before anything is rolled.',
-          '8. Conversations: use talk (NPC line + 2-4 short options in different tones, a skill and DC where the outcome is uncertain), talk_end when done.',
+          '7. Gambits (creative actions; queue items) are ruled quickly with rule: say yes to clever ideas, set a fair DC, and lock the DC before anything is rolled. "Past rulings like it" shows your earlier calls on similar ideas: rule the same way. Save other calls with ruling text= ("climbing the tavern wall: Athletics DC 12"); search_rulings finds them.',
+          '8. Conversations: use talk (NPC line + 2-4 short options in different tones, a skill and DC where the outcome is uncertain), talk_end when done. "How <name> talks" in results is that NPC\'s voice: keep to it; give new NPCs one (create_npc voice=, update_npc).',
           `9. ${MEMORY_TEXT}`,
+          `10. ${NOTES_TEXT}`,
         ]
-      : ['4. Conversations: use talk (NPC line + 2-4 short options in different tones), talk_end when done. Keep each NPC\'s voice consistent.', `5. ${MEMORY_TEXT}`]),
+      : ['4. Conversations: use talk (NPC line + 2-4 short options in different tones), talk_end when done. Keep each NPC\'s voice consistent ("How <name> talks" in results).', `5. ${MEMORY_TEXT}`]),
     '',
     ...(light ? [...LIGHT_TEXT, ''] : opts.mode === 'budget' && full ? ['Budget mode: you do everything yourself, one thing after another. Big requests (job_create) you take and finish yourself at once (job_take worker=live, build, job_done).', ''] : []),
     'Style: short. The visuals carry most of it (sprites, numbers, bubbles). say lines are one or two sentences; narrate (1-3 sentences) only for big moments: a scene opening, a reveal, the boss falling. Keep secrets: hidden tokens, NPC secrets and DM notes stay hidden. Report to the user in chat only briefly; the table is the stage.',

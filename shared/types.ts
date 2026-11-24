@@ -559,6 +559,7 @@ export interface Settings {
   deathSavesPublic?: boolean; // false: players see only their own death saves (default: everyone's)
   playersRollInit?: boolean; // true: online players roll their PC's initiative themselves (default: engine rolls)
   feats?: boolean; // false: no feats at Ability Score Improvement levels (default: the optional feat rule is on)
+  playerHints?: boolean; // false: the AI DM gets no player hints and nothing is tracked (server/dmtools.ts; default on)
 }
 
 /** A shop the DM sets up; players it is open to trade with it (server/shop.ts). */
@@ -613,6 +614,46 @@ export interface MemoryFact {
   pin?: boolean; // important: never folded into `earlier`
 }
 
+/** A DM note topic (server/dmtools.ts): one secret or plot thread kept apart from the general notes, so it
+ *  never scrolls out of the AI's view. Closed = resolved. DM-only. */
+export interface NoteTopic {
+  id: Id; // "t1"
+  title: string;
+  text: string; // lines, oldest first
+  closed?: boolean;
+  t: number; // last change, ms epoch
+}
+
+/** A call the DM made, kept so later calls match (server/dmtools.ts): "climbing the tavern wall: Athletics
+ *  DC 12". Gambit rulings are saved by `rule` itself. DM-only. */
+export interface Ruling {
+  id: Id; // "u1"
+  text: string;
+  gambit?: boolean; // saved from a ruled gambit
+  t: number;
+}
+
+/** When something last happened: real time (ms epoch) and the log number then (GameState.logN). */
+export interface PaceMark {
+  t: number;
+  n: number;
+}
+/** The pacing meter (server/dmtools.ts trackPace): the last fight (any action while one runs), talk with an
+ *  NPC, and discovery (quest added/updated, journal entry, reveal, loot, handout, reward). DM-only. */
+export interface Pace {
+  fight?: PaceMark;
+  talk?: PaceMark;
+  find?: PaceMark;
+}
+
+/** What a player tends to do (server/dmtools.ts trackHints), counted lightly: kinds of play, the tone of the
+ *  dialogue options and words they pick, and the NPCs they talk to. DM-only; off with settings.playerHints. */
+export interface PlayerHints {
+  styles: Partial<Record<'talk' | 'fight' | 'sneak' | 'search' | 'tricks', number>>;
+  tones: Record<string, number>; // flirt, joke, threaten, kind, ask, persuade, lie, insight
+  npcs: Record<string, number>; // NPC name -> times spoken to
+}
+
 /** How a character feels about another (BG3-style approval): -100..100 and a free label ("friend", "romance"). */
 export interface Feeling {
   score: number;
@@ -647,6 +688,10 @@ export interface GameState {
   talk?: Talk | null;
   shops?: Record<Id, Shop>;
   notes?: string; // campaign notes, DM-only
+  topics?: NoteTopic[]; // DM notes by topic (server/dmtools.ts), DM-only
+  rulings?: Ruling[]; // the DM's past calls, oldest first (server/dmtools.ts), DM-only
+  pace?: Pace; // when the last fight, NPC talk and discovery happened (server/dmtools.ts), DM-only
+  hints?: Record<Id, PlayerHints>; // what each player tends to do, by player id (server/dmtools.ts), DM-only
   memory?: Record<string, Memory>; // what characters remember, keyed by memKey (server/memory.ts), DM-only
   requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
   chat?: ChatLine[]; // the DM <-> AI DM chat (server/chat.ts), DM-only

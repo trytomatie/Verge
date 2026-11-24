@@ -159,6 +159,10 @@ export function viewFor(s: GameState, who: Who): GameState {
       turn: s.combat.order.filter(c => tokens[c.tokenId]).findIndex(c => c.tokenId === s.combat!.order[s.combat!.turn]?.tokenId),
     },
     notes: undefined,
+    topics: undefined, // DM notes by topic (server/dmtools.ts)
+    rulings: undefined, // the DM's past calls (server/dmtools.ts)
+    pace: undefined, // the pacing meter (server/dmtools.ts)
+    hints: undefined, // what each player tends to do (server/dmtools.ts)
     memory: undefined, // what characters remember (server/memory.ts) is DM-only
     handouts: playerHandouts(s, who), // only the ones shown to this player
     rewards: playerRewards(s, who), // only the ones for the party or this player's PCs

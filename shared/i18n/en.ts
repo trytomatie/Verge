@@ -15,6 +15,7 @@ import { rewardEn } from './reward.en.ts';
 import { magicEn } from './magic.en.ts';
 import { magicTexts } from '../magic/texts.ts';
 import { desktopEn } from './desktop.en.ts';
+import { dmtoolsEn } from './dmtools.en.ts';
 
 export const en: Record<string, string> = {
   ...createEn, // character creation, level-up, races, backgrounds
@@ -28,6 +29,7 @@ export const en: Record<string, string> = {
   ...replayEn, // fight replay
   ...jobEn, // background jobs, AI mode
   ...desktopEn, // the Windows app: tray and dialogs
+  ...dmtoolsEn, // note topics, rulings, pacing, player hints
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
   'app.connecting': 'Connecting...',

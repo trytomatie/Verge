@@ -14,6 +14,7 @@ import { libraryHandlers } from './library.ts';
 import { chatHandlers } from './chat.ts';
 import { askHandlers } from './ask.ts';
 import { memoryHandlers } from './memory.ts';
+import { dmToolHandlers, trackHints, trackPace } from './dmtools.ts';
 import { jobHandlers } from './jobs.ts';
 import { shopHandlers } from './shop.ts';
 import { lobbyHandlers } from './lobby.ts';
@@ -54,7 +55,9 @@ const UNDO_KEEP = 40;
 // Frequent, harmless actions don't get an undo step each.
 const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'redo', 'sfx', 'emote', 'measure', 'dmChat', 'aiReply', 'askDm', 'answerAsk', 'jobAdd', 'jobClaim', 'jobDone', 'jobFail', 'jobCancel', 'jobRetry',
   // memory: the AI writes it often, and its steps must not stand between the DM and the fight's undo
-  'memoryRemember', 'memoryFeel', 'memoryForget', 'memoryEdit', 'memorySummary']);
+  'memoryRemember', 'memoryFeel', 'memoryForget', 'memoryEdit', 'memorySummary',
+  // the AI's topic notes (server/dmtools.ts), same reason
+  'topicNote', 'ruling']);
 
 /* ------------------------------------------------------------ helpers (used by rules too) */
 
@@ -499,7 +502,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
   const redoStack: string[] = []; // what undo took back; any new change clears it
-  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...askHandlers, ...jobHandlers, ...memoryHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...askHandlers, ...jobHandlers, ...memoryHandlers, ...dmToolHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
     return {
@@ -571,6 +574,8 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
     if (!hadFight && state.combat) beginFight(state, logFrom);
     else if (state.combat) recordStep(state);
     else if (hadFight) finishFight(state);
+    trackPace(state, action); // the AI's pacing meter (server/dmtools.ts)
+    trackHints(state, action, actor, r && typeof r === 'object' ? r.data : undefined); // what each player enjoys (server/dmtools.ts)
     opts.onChange?.(state, action);
     return { ok: true, data: r && typeof r === 'object' ? r.data : undefined };
   }

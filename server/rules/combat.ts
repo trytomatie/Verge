@@ -15,6 +15,7 @@ import { FEAT_ACTIONS } from '../../shared/feats.ts';
 import { use as featUse } from './feats.ts';
 import { useDoor } from './doors.ts';
 import { recordStep } from '../replay.ts';
+import { addRuling, gambitRuling } from '../dmtools.ts';
 import { backMsg, charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import { moveFeet, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
 import { boxesSee } from '../../shared/vision.ts';
@@ -617,6 +618,7 @@ export const combatHandlers: Record<string, Handler> = {
     const d = q.data as { char: Id; spent: boolean };
     const c = s.characters[d.char];
     if (!c) return 'That character is gone';
+    addRuling(s, gambitRuling(q.text, a), true); // kept so later gambits get ruled the same way (server/dmtools.ts)
     // every line of the ruling is marked, so the player's screen can show the verdict (client/src/player/gambit.tsx)
     const ruling = { queue: q.id, char: c.id, allowed: !!a.allow };
     if (!a.allow) {

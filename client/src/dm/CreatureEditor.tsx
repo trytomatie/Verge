@@ -286,7 +286,7 @@ function CreatureEditor({ state, mode, onClose }: { state: GameState; mode: NonN
 
       <Group title={t('ce.story')}>
         <L k="ce.description"><textarea className="field" rows={3} value={tpl.description || ''} onChange={e => set({ description: e.target.value })} /></L>
-        <L k="ce.voice"><input className="field" value={tpl.voice || ''} onChange={e => set({ voice: e.target.value })} /></L>
+        <L k="ce.voice"><input className="field" value={tpl.voice || ''} placeholder={t('ce.voicePh')} onChange={e => set({ voice: e.target.value })} /></L>
         <L k="ce.secrets"><textarea className="field" rows={2} value={tpl.secrets || ''} onChange={e => set({ secrets: e.target.value })} /></L>
         <L k="ce.notes"><textarea className="field" rows={3} value={sh.notes || ''} onChange={e => setSh({ notes: e.target.value })} /></L>
       </Group>

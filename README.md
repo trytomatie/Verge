@@ -253,7 +253,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   the turn to every creature you run (monsters, and PCs no online player has); a player's turn closes it.
 - **Right:** cards. Clicking a token, an initiative row, a log line or an NPC opens its card (HP change,
   conditions, hide/reveal, rollable stat block). **Pin** keeps a card on the side. Below: NPC library (Place
-  on map), scenes, party (who plays which PC), campaign notes, the AI, settings (language English /
+  on map), scenes, party (who plays which PC), campaign notes (with **Topics** below: one secret or plot
+  thread each, which you or the AI DM add; open one to edit it, **Resolved** when it's done, Delete asks
+  twice; and **Rulings**: the calls made at the table, newest first, âœ• deletes one), the AI, settings (language English /
   Deutsch, gambits per fight, DM rulings, walk speed, font).
 - **Right-click a token** on the map: open card, take control (its action bar), damage / heal by an amount,
   conditions, hide / reveal, side (enemy / neutral / party), speak as it (fills the Say box), roll an
@@ -411,7 +413,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   it walks into spell range and casts in the same turn, keeps casters out of melee, and closes in with melee
   creatures. Players never see an
   NPC's spells, only the spell's name in the log. Barks (taunt, hurt, death lines), map
-  sprite (**From parts**, as in character creation, starting from a random look, or **Ready-made**) and portrait, and DM-only story (description, voice, secrets, notes). **Import:** paste a 5e
+  sprite (**From parts**, as in character creation, starting from a random look, or **Ready-made**) and portrait, and DM-only story (description, **How they talk** for the AI, secrets, notes). **Import:** paste a 5e
   stat block from a book, PDF or website (or library JSON) and **Read it** fills the form, its
   "Spellcasting." and "Innate Spellcasting." traits too (spells Verge doesn't have yet stay as a note). **Ask the AI:**
   describe the creature; the AI DM builds it (`create_npc`) and it opens in the editor for you to check.
@@ -505,6 +507,37 @@ its memory. When a character with a memory speaks or is spoken to (a say, "Wen â
 replies), `wait_for_events` and the `talk` result add a short "Memory of ..." block, once per conversation
 and again after a change. `look_at_table` lists who has a memory and shows the newest part of long DM and
 scene notes.
+
+**NPC voices:** each library NPC can have one short line on how it talks ("gruff, short sentences", "uses
+big words"), set in the creature editor (**How they talk**) or by the AI (`create_npc voice=`, `update_npc
+{npc, voice?, description?, secrets?, tactics?, side?}`). The AI gets it back whenever that NPC speaks: in
+the `say` and `talk` results, the talk line of `look_at_table` and next to the NPC's token there (once per
+library NPC), so it sounds the same every session. Players never see it.
+
+**Notes by topic:** `note {text, topic?}` with a topic ("The mayor's secret") writes into that topic (made
+when new) instead of the general notes, so secrets and plot threads never scroll out of what the AI sees:
+`look_at_table` lists every open topic with its newest line, then the newest part of the general notes.
+`read_topic {topic}` returns one in full, `close_topic {topic, open?}` marks it resolved (then only counted)
+or opens it again. You see and edit the same topics in the Notes tab. Players never see them.
+
+**Rulings:** every gambit ruled with `rule` (by the AI or by you) is saved as a short ruling ("Gambit
+"climb the tavern wall": athletics DC 12"); the AI saves its other calls with `ruling {text}` ("climbing the
+tavern wall: Athletics DC 12"). When a new gambit comes in, `wait_for_events`, the `look_at_table` queue and
+the `rule` result show the most similar past rulings (by shared words), so the AI rules the same way.
+`search_rulings {query?}` looks them up (no query: the newest 10). The newest 300 are kept; you see and
+delete them in the Notes tab. Players never see them.
+
+**Pacing meter:** `look_at_table` shows how long ago the last fight, the last talk with an NPC and the last
+discovery (a quest added or updated, a journal entry, a revealed token, a loot pile, a handout, a reward)
+happened, in real minutes and in log lines, so the AI can tell when the table needs a fight, a talk or
+something new. The **AI** tab shows the same as **Pace** at the top.
+
+**Player hints:** Verge notes lightly what each player tends to do: talking to NPCs, fighting, sneaking,
+searching, gambits, the kind of answers they pick (flirting, jokes, threats, kindness, questions,
+persuading, lying) and whom they talk to most. `look_at_table` gives the AI one line per player ("Chris
+(Wen): likes talking, flirting; talks most to Seraphine; rarely fights") once there is enough to go on.
+The switch **Tell the AI DM what each player enjoys** on the **AI** tab is on by default; off, nothing is
+noted or shown and what was noted is dropped. Players never see it.
 
 **AI mode:** on the **AI** page pick how the AI splits its work: **Budget** (one AI does everything itself,
 one thing after another; cheapest), **Light** (the default: one AI plays and hands bigger tasks to a helper
