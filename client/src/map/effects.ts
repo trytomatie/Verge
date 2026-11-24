@@ -9,7 +9,7 @@ import { hsl, hue } from './tokens.ts';
 type P = { x: number; y: number };
 type ToScreen = (x: number, y: number) => P;
 
-interface Fx { name: string; x: number; y: number; from?: P; to?: P; t0: number; dur: number; rot: number; scale: number; end?: () => void; spr: Sprite }
+interface Fx { name: string; x: number; y: number; from?: P; to?: P; t0: number; dur: number; rot: number; scale: number; ground?: boolean; fade?: boolean; end?: () => void; spr: Sprite }
 // a pixel particle (world px, ms); drawn as a square of `px` sprite pixels, colour c fading to c2
 interface Part { x: number; y: number; vx: number; vy: number; ay: number; t0: number; life: number; c: number; c2: number; px: number; a: number }
 // a spell projectile drawn in code: a glowing pixel head and a sparkle trail, `bend` = sideways arc (squares),
@@ -216,10 +216,11 @@ export class Effects {
   }
 
   /** An effect sheet animation at a world point (unit = grid size, 1 effect px = unit / 40). */
-  at(name: string, x: number, y: number, start: number, unit: number, rot = 0, scale = 1, loopMs = 900) {
+  at(name: string, x: number, y: number, start: number, unit: number, rot = 0, scale = 1, loopMs = 900, ground = false) {
     if (!this.kit.fxHas(name)) return;
-    const len = this.kit.fxLen(name); // looping sheets (charge, burn) play for loopMs
-    this.add({ name, x, y, t0: start, dur: Number.isFinite(len) ? len : loopMs, rot, scale: (unit / 40) * scale });
+    const len = this.kit.fxLen(name); // looping sheets (charge, burn) play for loopMs, fading out at the end
+    const loop = !Number.isFinite(len);
+    this.add({ name, x, y, t0: start, dur: loop ? loopMs : len, rot, scale: (unit / 40) * scale, ground, fade: loop && loopMs > 1200 });
   }
   /** A projectile flying from -> to (`speed` squares per second); `end(at, time)` starts the impact. */
   shot(name: string, from: P, to: P, start: number, unit: number, speed: number, end?: (p: P, t: number) => void) {
@@ -230,7 +231,7 @@ export class Effects {
   }
   private add(f: Omit<Fx, 'spr'>) {
     const spr = new Sprite();
-    spr.anchor.set(0.5);
+    spr.anchor.set(0.5, f.ground ? 1 : 0.5); // ground: the frame's bottom edge on the point (walls, sprouts)
     spr.visible = false;
     this.world.addChild(spr);
     this.fx.push({ ...f, spr });
@@ -362,6 +363,7 @@ export class Effects {
       f.spr.position.set(x, y);
       f.spr.rotation = f.rot;
       f.spr.scale.set(f.scale);
+      if (f.fade) f.spr.alpha = Math.min(1, (f.dur - t) / 400, t / 150);
     }
     // floating numbers
     this.floats = this.floats.filter(f => {

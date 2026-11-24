@@ -10,13 +10,19 @@ type P = { x: number; y: number };
 export type Style =
   | 'sheet' | 'bolt' | 'darts' | 'orb' | 'splash' | 'beam' | 'rays' | 'tether' | 'line' | 'zap' | 'lash' | 'touch' | 'column' | 'rise' | 'quick'
   | 'aura' | 'burst' | 'ring' | 'nova' | 'cone' | 'cloud' | 'puff' | 'vines' | 'sigil' | 'mark' | 'ward' | 'chains' | 'glyphs' | 'whisper'
-  | 'bell' | 'blink' | 'weapon' | 'summon' | 'pulse' | 'shimmer' | 'rumble' | 'glow' | 'lights' | 'hand' | 'sparkle' | 'mend' | 'streak' | 'shout' | 'smite' | 'strike';
+  | 'bell' | 'blink' | 'weapon' | 'summon' | 'pulse' | 'shimmer' | 'rumble' | 'glow' | 'lights' | 'hand' | 'sparkle' | 'mend' | 'streak' | 'shout' | 'smite' | 'strike'
+  | 'fx';
+/** How an 'fx' look plays its sheet (`sprite`, made with PixelLab: tools/pixellab/fx.mjs): segments along a wall
+ *  across the aim, copies filling a circle of `r` squares, on the target, on the caster, or flying as a shot
+ *  (`sprite2` = the impact). `dur` = how long a looping sheet plays, `scale` = its size, `ground` = stands on the feet. */
+export type Play = 'wall' | 'area' | 'on' | 'self' | 'shot';
 export type Hit = 'burst' | 'frost' | 'shards' | 'drops' | 'cloud' | 'sparkle' | 'dark' | 'rise' | 'none';
 export type Sigil = 'star' | 'tri' | 'diamond' | 'hex' | 'sun' | 'circle' | 'cross' | 'eye' | 'web';
 export interface SpellFx {
   s: Style; c: number; c2: number;
   r?: number; n?: number; hit?: Hit; glyph?: keyof typeof GLYPHS; sigil?: Sigil; motion?: 'up' | 'down' | 'drift' | 'pop';
   cycle?: number[]; w?: number; jag?: number; dur?: number; spread?: number; sprite?: string; self?: boolean; // sprite: an effect sheet played along a cone; self: centred on the caster
+  play?: Play; sprite2?: string; scale?: number; ground?: boolean; // the 'fx' recipe (see Play)
 }
 
 /* ---- pixel pictures ('#' = c, 'o' = c2) ---- */
@@ -213,7 +219,33 @@ export const SPELL_FX: Record<string, SpellFx> = {
   'knock': L('glyphs', GOLD, { glyph: 'key', n: 1, motion: 'up' }),
   'arcane lock': L('glyphs', ARCANE, { glyph: 'lock', n: 1, motion: 'up' }),
   "tenser's floating disk": L('summon', ARCANE, { glyph: 'disk' }),
+  // spells cast from staffs, drawn as PixelLab sheets (fx-staff-*.png, tools/pixellab/fx.mjs)
+  'cone of cold': L('cone', ICE, { r: 12, n: 70, spread: 1, sprite: 'fx_cone_cold' }),
+  'ice storm': L('fx', [0x93c5fd, 0xffffff], { play: 'area', sprite: 'fx_ice_storm', r: 4, dur: 2000 }),
+  'wall of ice': L('fx', ICE, { play: 'wall', sprite: 'fx_wall_ice', r: 20 }),
+  'wall of fire': L('fx', FIRE, { play: 'wall', sprite: 'fx_wall_fire', r: 12, dur: 2600 }),
+  'wall of force': L('fx', FORCE, { play: 'wall', sprite: 'fx_wall_force', r: 10 }),
+  'wall of thorns': L('fx', NATURE, { play: 'wall', sprite: 'fx_wall_thorns', r: 12 }),
+  'insect plague': L('fx', [0x854d0e, 0xfacc15], { play: 'area', sprite: 'fx_insect_plague', r: 4, dur: 2600 }),
+  'globe of invulnerability': L('fx', GOLD, { play: 'self', sprite: 'fx_globe', scale: 2.5 }),
+  'hold monster': L('fx', [0xa855f7, 0xf5d0fe], { play: 'on', sprite: 'fx_hold', scale: 1.3 }),
+  'levitate': L('fx', [0x5eead4, 0xffffff], { play: 'on', sprite: 'fx_levitate' }),
+  'enlarge/reduce': L('fx', [0x22c55e, 0xd1fae5], { play: 'on', sprite: 'fx_enlarge', scale: 1.2 }),
+  'barkskin': L('fx', [0x78350f, 0x84cc16], { play: 'on', sprite: 'fx_barkskin' }),
+  'pass without trace': L('fx', MIST, { play: 'self', sprite: 'fx_pass_trace', scale: 1.5 }),
+  'mass cure wounds': L('fx', GREEN, { play: 'on', sprite: 'fx_heal_mass' }),
+  'telekinesis': L('fx', [0x6366f1, 0xe0e7ff], { play: 'on', sprite: 'fx_telekinesis' }),
+  'passwall': L('fx', [0xa16207, 0xfde68a], { play: 'on', sprite: 'fx_passwall', scale: 1.4 }),
+  'ray of enfeeblement': L('fx', [0x3b0764, 0x84cc16], { play: 'shot', sprite: 'fx_enfeeble', sprite2: 'fx_enfeeble_hit' }),
+  'giant insect': L('fx', [0xb45309, 0xd9f99d], { play: 'on', sprite: 'fx_summon_insect', scale: 1.4 }),
+  'conjure elemental': L('fx', [0xf97316, 0x93c5fd], { play: 'on', sprite: 'fx_summon_elemental', scale: 1.2 }),
+  'awaken': L('fx', [0xeab308, 0xbbf7d0], { play: 'on', sprite: 'fx_awaken' }),
+  'locate animals or plants': L('fx', [0x16a34a, 0xecfccb], { play: 'self', sprite: 'fx_locate', scale: 1.6 }),
+  'speak with plants': L('fx', [0x65a30d, 0xfef08a], { play: 'self', sprite: 'fx_speak_plants', scale: 1.4, ground: true }),
 };
+
+/** Effect sheets of the staff powers that aren't spells (their rules: branch feature/item-charges); not wired here. */
+export const STAFF_FX = ['staff_striking', 'staff_withering', 'staff_birdcalls', 'staff_birds_burst', 'staff_flowers', 'staff_petals', 'staff_thunder', 'staff_python', 'staff_adornment'];
 
 const SCHOOL_COL: Record<string, C2> = {
   abj: [0x60a5fa, 0xe0f2fe], con: [0xf59e0b, 0xfef3c7], div: [0xe0e7ff, 0xffffff], enc: [0xf472b6, 0xfce7f3],
@@ -442,11 +474,13 @@ export function castFx(fx: Effects, f: SpellFx, a: CastAt): number | undefined {
         const a0 = Math.atan2(dir.y, dir.x) + (Math.random() - 0.5) * spread, life = 380 + Math.random() * 200, d = r * u * (0.55 + Math.random() * 0.45);
         fx.spark(hand.x, hand.y, (Math.cos(a0) * d) / life, (Math.sin(a0) * d) / life, go + Math.random() * 260, life, f.cycle ? f.cycle[i % f.cycle.length] : i % 3 ? c2 : 0xffffff, f.cycle ? 0xffffff : c, 1 + Math.floor(Math.random() * 3));
       }
-      if (f.sprite) for (let i = 1; i <= Math.round(r); i++) {
-        const k2 = (i - 0.4) / r, side = (i % 2 ? 1 : -1) * u * 0.25 * k2;
+      // the sheet along the cone: a row per square, at most 5 rows (a long cone gets fewer, bigger, wider ones)
+      const rows = Math.min(5, Math.round(r)), st = r / rows;
+      if (f.sprite) for (let i = 1; i <= rows; i++) {
+        const k2 = (i - 0.4) / rows, side = (i % 2 ? 1 : -1) * u * 0.25 * k2 * st;
         for (const s2 of i > 1 ? [-1, 1] : [0]) {
           const p = reach(r * k2);
-          fx.at(f.sprite, p.x - dir.y * side * s2, p.y + dir.x * side * s2, go + i * 70, u, 0, 0.7 + k2 * 0.6);
+          fx.at(f.sprite, p.x - dir.y * side * s2, p.y + dir.x * side * s2, go + i * 70, u, 0, (0.7 + k2 * 0.6) * st);
         }
       }
       return go + 260;
@@ -608,6 +642,38 @@ export function castFx(fx: Effects, f: SpellFx, a: CastAt): number | undefined {
       fx.aura(me.x, me.y, c, c2, go, u);
       if (f.hit) land({ x: me.x + u * 0.3, y: me.y - u * 0.55 }, go + 200);
       return go;
+    }
+    case 'fx': {
+      const name = f.sprite!, sc = f.scale ?? 1, ms = f.dur ?? 2400;
+      switch (f.play) {
+        case 'wall': {
+          // across the aim, centred on the aimed square: a segment per square (at most 12, wider for long walls),
+          // standing on the ground line, the lower ones drawn last, rising from the middle out
+          const m = Math.min(12, Math.max(1, Math.round(r))), step = r / m, mid = (m - 1) / 2;
+          const segs = Array.from({ length: m }, (_, i) => ({ i, x: target.x - dir.y * (i - mid) * step * u, y: target.y + dir.x * (i - mid) * step * u + u * 0.4 }));
+          for (const s of segs.sort((p, q) => p.y - q.y)) fx.at(name, s.x, s.y, go + Math.abs(s.i - mid) * 45, u, 0, sc * step, ms, true);
+          return go + 150;
+        }
+        case 'area': {
+          // a circle of r squares: one in the middle and six around, each a little out of step
+          const pts = [{ x: 0, y: 0 }, ...Array.from({ length: 6 }, (_, i) => ({ x: Math.cos((i / 6) * TAU + 0.5) * 0.6, y: Math.sin((i / 6) * TAU + 0.5) * 0.6 }))];
+          pts.sort((p, q) => p.y - q.y).forEach((p, i) => fx.at(name, target.x + p.x * r * u, target.y + p.y * r * u * 0.8, go + i * 70, u, 0, sc * r * 0.55, ms));
+          return go + 300;
+        }
+        case 'shot': {
+          const hitAt = (p: P, t: number) => f.sprite2 && fx.at(f.sprite2, p.x, p.y, t, u, 0, sc);
+          if (!aimed) return hitAt(target, go), go;
+          const speed = 10, dur = Math.max(140, (Math.hypot(to!.x - hand!.x, to!.y - hand!.y) / u / speed) * 1000);
+          fx.shot(name, hand!, to!, go, u, speed, hitAt);
+          return go + dur;
+        }
+        default: {
+          // on the target (a token, the aimed point) or on the caster
+          const o = f.play === 'self' && from ? from : target;
+          fx.at(name, o.x, f.ground ? o.y + u * 0.4 : o.y, go, u, 0, sc, ms, !!f.ground);
+          return go + 150;
+        }
+      }
     }
     case 'strike': {
       // a bolt from the sky onto the point

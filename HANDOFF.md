@@ -290,7 +290,15 @@ other PCs and runs the table).
   `AudioSettings`, so player menu and DM settings both have it)); spell looks: `map/spellfx.ts` = one table of ~140 hand-tuned looks
   (recipe + colours: beam, rays, tether, cone, cloud, vines, sigil, ward, chains, glyphs like hearts/z's/notes...),
   every other SPELLS key gets `derivedFx` from its data (type, shape, school; tested); drawn with the pixel-particle
-  primitives in `effects.ts` (spark, burst, beam, trail, glyph, cloud...); 'sheet' = the fire sprite sheet. Theme: `theme.css` = the pixel-art UI kit (`assets/ui/1x`, made in
+  primitives in `effects.ts` (spark, burst, beam, trail, glyph, cloud...); 'sheet' = the fire sprite sheet. The 22
+  spells cast from staffs (`docs/vfx-todo-staffs.md`) use effect sheets made with PixelLab's VFX artist
+  (`tools/pixellab/fx.mjs`: one spec per effect, `make` / `change` / `pack`, about 1-2 generations each), packed
+  into `fx-staff-32/48/64/96.png` (one per cell size) (`kind: "fx"`, the entry's `fps` per anim and `loops` = anims that repeat; `anim.ts`
+  `fxLen`/`fxFrame` read them when the hand-timed table has no row). Recipe `'fx'` with `play`: `wall` (a segment
+  per square across the aim, ground-anchored, at most 12), `area` (seven copies filling r squares), `on` / `self`
+  (on the target / caster), `shot` (projectile + `sprite2` impact); a `'cone'` with `sprite` plays it along the
+  cone (at most 5 rows). Looping sheets play for `dur` ms and fade out. The staff powers' sheets (`STAFF_FX`:
+  staff_striking ... staff_adornment) are made but wired by the item-charges work. Theme: `theme.css` = the pixel-art UI kit (`assets/ui/1x`, made in
   `art/ui`, see its README) shown with CSS `border-image` 9-slicing at 2x (`--s`), pixelated; font
   DotGothic16 by default, nine to pick from (`client/src/fonts.tsx`, localStorage `verge.font`,
   font-size-adjust evens sizes). On/off controls are switches, never buttons (`client/src/toggle.tsx`: `Toggle` = recessed

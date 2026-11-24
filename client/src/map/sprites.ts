@@ -105,14 +105,14 @@ export class SpriteKit {
   fxHas = (name: string) => this.fxSheet.has(name);
   fxLen(name: string) {
     const s = this.fxSheet.get(name);
-    return s ? fxLen(name, s.anims[name].length) : 0;
+    return s ? fxLen(name, s.anims[name].length, s) : 0;
   }
   /** Effect frame `t` ms in, with the sheet (for its size). */
   fx(name: string, t: number): { tex: Texture; s: SpriteInfo } | null {
     const s = this.fxSheet.get(name);
     if (!s) return null;
     const arr = s.anims[name];
-    const tex = this.frame(s, arr[Math.max(0, Math.min(arr.length - 1, fxFrame(name, arr.length, t)))]);
+    const tex = this.frame(s, arr[Math.max(0, Math.min(arr.length - 1, fxFrame(name, arr.length, t, s)))]);
     return tex ? { tex, s } : null;
   }
 }
