@@ -95,6 +95,18 @@ test('sceneAdd: DM/AI only, grid fitted to the map, fog and walls from the start
   assert.equal(table.state.activeScene, 's1');
 });
 
+test('sceneAdd: a map overlay (drawn above the tokens) must be an uploaded picture too', () => {
+  const table = createTable(makeState());
+  const map = { url: '/c/maps/cave-1234abcd.png', w: 800, h: 608 };
+  assert.match(table.act(DM, { type: 'sceneAdd', name: 'X', map: { ...map, over: 'https://evil.example/o.png' } }).error!, /uploaded/);
+  assert.match(table.act(DM, { type: 'sceneAdd', name: 'X', map: { ...map, over: '/c/maps/../secret.png' } }).error!, /uploaded/);
+  const r = table.act(DM, { type: 'sceneAdd', name: 'Cave', map: { ...map, over: '/c/maps/cave-over-1234abcd.png' } });
+  assert.ok(r.ok, String(r.error));
+  assert.equal(table.state.scenes[(r.data as any).scene].map!.over, '/c/maps/cave-over-1234abcd.png');
+  const plain = table.act(DM, { type: 'sceneAdd', name: 'Plain', map });
+  assert.ok(!('over' in table.state.scenes[(plain.data as any).scene].map!), 'no overlay: no field');
+});
+
 test('sceneUpdate: rename and regrid; walls/fog/tokens are kept inside a smaller grid', () => {
   const table = createTable(makeState());
   const s = table.state;

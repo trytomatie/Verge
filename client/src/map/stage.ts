@@ -52,6 +52,13 @@ export class MapStage {
   kit = spriteKit();
   private world = new Container();
   private mapSprite = new Sprite();
+  // the map's optional overlay (Scene.map.over): wall tops and rims drawn above the tokens, so a character standing
+  // at the top edge of a rock is partly behind it. Hidden where the viewer sees nothing (fog, unseen darkness).
+  private overSprite = new Sprite();
+  private overMask = new Graphics();
+  private overUrl = '';
+  private overTex: Texture | null = null;
+  private overSig = '';
   private gridG = new Graphics();
   private groundG = new Graphics(); // movement range
   private fogG = new Graphics(); // fog of war (players: opaque; the DM: see-through) and, for the DM, walls
@@ -162,7 +169,7 @@ export class MapStage {
     };
     this.host.appendChild(app.canvas);
     this.off.push(onPreview(() => this.update()));
-    this.world.addChild(this.mapSprite, this.gridG, this.surfL.root, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.areasL.root, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.effects.world);
+    this.world.addChild(this.mapSprite, this.gridG, this.surfL.root, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.areasL.root, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.overSprite, this.overMask, this.effects.world);
     this.overlay.addChild(this.drawL.screen, this.effects.screen, this.label);
     // bloom and grade on the map and its overlay; the speech bubbles go on top, clean, so they stay readable
     const scene = new Container();
@@ -255,6 +262,11 @@ export class MapStage {
       this.mapUrl = url;
       this.loadMap(sc);
     }
+    const over = sc.map?.over || '';
+    if (over !== this.overUrl) {
+      this.overUrl = over;
+      void this.loadOver(sc);
+    }
     const gs = JSON.stringify([g, sc.map?.w, sc.map?.h]);
     if (gs !== this.gridSig) {
       this.gridSig = gs;
@@ -278,7 +290,9 @@ export class MapStage {
     setSpace(this.room);
     this.areasL.update(sc, dm); // named areas: a faint outline and the name, the DM only
     // darkness and line of sight (vision.ts): the player's vision, or the DM's "preview as" a PC
-    this.vision.update(sc, visionToDraw(this.state, dm), dm ? `dm:${previewAs() || ''}` : this.p.me.id || '', this.mapSprite.visible ? this.mapSprite.texture : null, dm);
+    const vis = visionToDraw(this.state, dm);
+    this.vision.update(sc, vis, dm ? `dm:${previewAs() || ''}` : this.p.me.id || '', this.mapSprite.visible ? this.mapSprite.texture : null, dm);
+    this.maskOver(sc, dm, vis);
     // tokens
     const showHp = !!this.state.combat;
     const cb = this.state.combat, turnId = cb ? cb.order[cb.turn]?.tokenId : undefined; // gets the turn marker
@@ -350,6 +364,57 @@ export class MapStage {
     } catch (err) {
       console.warn('[map] could not load', url, err);
     }
+  }
+
+  /** Loads the overlay picture (Scene.map.over), sized like the map; freed on a switch like the map. */
+  private async loadOver(sc: Scene) {
+    const url = sc.map?.over;
+    this.overSprite.visible = false;
+    const old = this.overTex;
+    this.overTex = null;
+    if (old) {
+      this.overSprite.texture = Texture.EMPTY;
+      setTimeout(() => old.destroy(true), 500);
+    }
+    if (!url) return;
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      if (this.dead || this.overUrl !== url) return;
+      const tex = new Texture({ source: new ImageSource({ resource: img, scaleMode: 'nearest' }) });
+      this.overTex = tex;
+      this.overSprite.texture = tex;
+      this.overSprite.width = sc.map!.w;
+      this.overSprite.height = sc.map!.h;
+      this.overSprite.visible = true;
+    } catch (err) {
+      console.warn('[map] could not load', url, err);
+    }
+  }
+
+  /** The overlay shows only on squares the viewer sees: not under the players' fog, not where their vision has
+   *  nothing (digit 0). The DM sees it everywhere unless previewing a PC's vision. */
+  private maskOver(sc: Scene, dm: boolean, vis: Uint8Array | null) {
+    if (!sc.map?.over) return;
+    const fog = sc.fog && !dm ? sc.fog.revealed : null;
+    const sig = [sc.id, JSON.stringify(sc.grid), fog ? fog.join(';') : '-', vis ? vis.join('') : '-'].join('|');
+    if (sig === this.overSig) return;
+    this.overSig = sig;
+    const m = this.overMask.clear();
+    if (!fog && !vis) {
+      this.overSprite.mask = null;
+      m.visible = false;
+      return;
+    }
+    const { size, offsetX: ox, offsetY: oy, cols, rows } = sc.grid;
+    const open = fog ? new Set(fog) : null;
+    for (let y = 0; y < rows; y++)
+      for (let x = 0; x < cols; x++)
+        if ((!open || open.has(`${x},${y}`)) && (!vis || vis[y * cols + x] > 0)) m.rect(ox + x * size, oy + y * size, size, size);
+    m.fill({ color: 0xffffff });
+    m.visible = true;
+    this.overSprite.mask = m;
   }
 
   private drawGrid(sc: Scene) {

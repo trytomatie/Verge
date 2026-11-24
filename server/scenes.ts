@@ -85,7 +85,8 @@ export function normGrid(g: Partial<Grid> | undefined, map: Scene['map'], base?:
 // Uploaded or seed maps only: no outside URLs (players' browsers would load them).
 const mapOk = (m: unknown): m is NonNullable<Scene['map']> => {
   const x = m as Scene['map'];
-  return !!x && /^\/c\/maps\/[\w.-]+$/.test(String(x.url)) && !String(x.url).includes('..') && inRange(Number(x.w), [1, MAX_PX]) && inRange(Number(x.h), [1, MAX_PX]);
+  const pic = (u: unknown) => /^\/c\/maps\/[\w.-]+$/.test(String(u)) && !String(u).includes('..');
+  return !!x && pic(x.url) && (x.over === undefined || pic(x.over)) && inRange(Number(x.w), [1, MAX_PX]) && inRange(Number(x.h), [1, MAX_PX]);
 };
 const cleanName = (s: unknown) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
 const inGrid = (g: Grid, k: string) => {
@@ -104,7 +105,7 @@ export const sceneHandlers: Record<string, Handler> = {
     const name = cleanName(a.name);
     if (!name) return 'Give the scene a name';
     if (a.map !== undefined && !mapOk(a.map)) return 'The map must be an uploaded picture (/c/maps/...)';
-    const map = a.map && { url: String(a.map.url), w: Number(a.map.w), h: Number(a.map.h) };
+    const map = a.map && { url: String(a.map.url), w: Number(a.map.w), h: Number(a.map.h), ...(a.map.over ? { over: String(a.map.over) } : {}) };
     const grid = normGrid(a.grid, map);
     if (typeof grid === 'string') return grid;
     if (a.activate && s.combat) return 'End the fight first';

@@ -840,6 +840,11 @@ other PCs and runs the table).
   "Change look..." (token menu, DM on any token, a player on their own; `client/src/LookDialog.tsx`, the creature
   editor's `LookPicker`) sends `setSheet {sprite, portrait}`; players may set those two on their own sheet (sprite
   cleaned by `cleanSpriteId`, null clears). Tests `tests/look-change.test.ts`, e2e in `tests/e2e/table.spec.ts`.
+  Maps from PixelLab building kits (`docs/map-workflow.md`, `tools/pixellab/map.mjs`): a room's kit (a cliff Wang
+  set) + a text layout -> the map PNG, an overlay PNG (rock tops and rims, traced along the black outline) and a
+  fine-scene grid with walls traced from the art (wall face + dark rock top block, the stone rim is walkable).
+  `Scene.map.over` (sceneAdd checks it like the map url) is drawn above the tokens (stage `overSprite`), masked to
+  the squares the viewer sees (players: fog revealed and vision digit > 0; `maskOver`). Test in `tests/scenes.test.ts`.
 - **Streaming on Twitch** (`server/twitch-irc.ts`, `server/stream.ts`, `server/stream-mcp.ts`, `shared/stream.ts`,
   `server/rules/cheer.ts`, UI `client/src/dm/StreamPanel.tsx` (the DM's **stream** tab), overlay `client/overlay.html` +
   `client/src/overlay/`, texts `shared/i18n/stream.{en,de}.ts`; tests `tests/twitch-irc.test.ts`, `tests/stream.test.ts`,

@@ -284,7 +284,9 @@ export interface Token {
 export interface Scene {
   id: Id;
   name: string;
-  map?: { url: string; w: number; h: number }; // image size in px
+  // image size in px; over: an optional picture of the same size drawn above the tokens (wall tops and rims a
+  // character stands behind, transparent elsewhere; made by tools/pixellab/map.mjs)
+  map?: { url: string; w: number; h: number; over?: string };
   grid: { size: number; offsetX: number; offsetY: number; feet: number; cols: number; rows: number };
   tokens: Record<Id, Token>;
   // Fog of war: revealed squares "x,y" (undefined = no fog). It lifts by itself where the PCs see

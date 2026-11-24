@@ -434,6 +434,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
      initiative rolled (during a fight they join it), the tactics are set and the opening line is read out.
      One **Undo** takes the whole start back, also when a hero's step set it off. A trigger fires only once;
      **Start again** starts a fight by hand once more. Nothing fires while **Prepare scene** is on.
+- **Tiled maps:** maps built from a PixelLab room's building kit (`docs/map-workflow.md`) come with an
+  overlay: the rock tops and rims are drawn over the characters, so someone standing at the top edge of a rock is
+  partly behind it. Their walls follow the rock in the picture on 1 ft cells.
 - **Scenes (Map Creator):** in the **scenes** tab, **+ New scene** opens the scene editor over the map.
   Drop a map picture on it or click to pick one (PNG, JPG or WEBP, up to 25 MB; stored in
   `saves/<campaign>/maps/`), name it, then line the grid up on the picture: square size (type it, -/+, or
