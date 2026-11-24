@@ -20,6 +20,7 @@ import { dmtoolsEn } from './dmtools.en.ts';
 import { streamEn } from './stream.en.ts';
 import { streampageEn } from './streampage.en.ts';
 import { seatsEn } from './seats.en.ts';
+import { kitEn } from './kit.en.ts';
 
 export const en: Record<string, string> = {
   ...streamEn, // streaming on Twitch: chat hooks, overlay
@@ -38,6 +39,7 @@ export const en: Record<string, string> = {
   ...dmtoolsEn, // note topics, rulings, pacing, player hints
   ...streampageEn, // the stream page (/stream) and its link card
   ...seatsEn, // AI players (seat keys)
+  ...kitEn, // the tile kit editor
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
   'app.connecting': 'Connecting...',

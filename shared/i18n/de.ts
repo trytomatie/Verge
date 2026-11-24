@@ -19,6 +19,7 @@ import { fightDe } from './fight.de.ts';
 import { streamDe } from './stream.de.ts';
 import { streampageDe } from './streampage.de.ts';
 import { seatsDe } from './seats.de.ts';
+import { kitDe } from './kit.de.ts';
 
 export const de: Record<string, string> = {
   ...streamDe, // Streamen auf Twitch: Chat-Befehle, Overlay
@@ -37,6 +38,7 @@ export const de: Record<string, string> = {
   ...dmtoolsDe, // Themen, Entscheidungen, Tempo, Spielerhinweise
   ...streampageDe, // die Stream-Seite (/stream) und ihre Link-Karte
   ...seatsDe, // KI-Spieler (Schlüssel)
+  ...kitDe, // der Kachelsatz-Editor
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
   'app.connecting': 'Verbinde...',

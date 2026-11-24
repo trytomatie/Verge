@@ -20,6 +20,7 @@ import { TableRules } from './TableRules.tsx';
 import { JoinActions, JoinToast, LobbySettings } from '../lobby/Lobby.tsx';
 import { CreatureButtons, NewCreatureButton } from './CreatureEditor.tsx';
 import { bringParty, openSceneEditor, SceneEditorHost, switchToScene } from './SceneEditor.tsx';
+import { KitEditorHost, openKitEditor } from './KitEditor.tsx';
 import { GrantSpellHost } from './GrantSpell.tsx';
 import { GiveItemHost } from './GiveItem.tsx';
 import { DmInventoryHost } from './DmInventory.tsx';
@@ -177,6 +178,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           )}
           <DockTabs mode={dock} setMode={setDockMode} />
           <SceneEditorHost state={state} />
+          <KitEditorHost />
           <GrantSpellHost state={state} />
           <GiveItemHost state={state} />
           <DmInventoryHost state={state} />
@@ -508,6 +510,7 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
       {tab === 'scenes' && (
         <div className="col">
           <button className="btn" onClick={() => openSceneEditor('new')}>{t('scn.new')}</button>
+          <button className="btn" onClick={openKitEditor}>{t('kit.open')}</button>
           {Object.values(state.scenes).map(s => (
             <button key={s.id} className={`row chip ${s.id === state.activeScene ? 'on' : ''}`} onClick={() => open({ kind: 'scene', id: s.id })}>{s.name}</button>
           ))}

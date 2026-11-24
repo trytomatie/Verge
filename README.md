@@ -449,7 +449,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
      **Start again** starts a fight by hand once more. Nothing fires while **Prepare scene** is on.
 - **Tiled maps:** maps built from a PixelLab room's building kit (`docs/map-workflow.md`) come with an
   overlay: the rock tops and rims are drawn over the characters, so someone standing at the top edge of a rock is
-  partly behind it. Their walls follow the rock in the picture on 1 ft cells.
+  partly behind it. Their walls follow the rock in the picture on 1 ft cells. **Tile kits** (scenes tab) shows a
+  kit's tiles: paint what blocks (**Collision**, red) and what is drawn over characters (**Covers characters**,
+  blue); left button paints, right button erases, **Save**. Maps built from the kit afterwards use it.
 - **Scenes (Map Creator):** in the **scenes** tab, **+ New scene** opens the scene editor over the map.
   Drop a map picture on it or click to pick one (PNG, JPG or WEBP, up to 25 MB; stored in
   `saves/<campaign>/maps/`), name it, then line the grid up on the picture: square size (type it, -/+, or

@@ -17,6 +17,7 @@ import { createSeatStore } from './seats.ts';
 import { staleJobIds } from './heavy.ts';
 import { AUDIO_MAX_BYTES, listAudio, storeAudio } from './audio.ts';
 import { MAP_MAX_BYTES, storeMap } from './scenes.ts';
+import { listKits, saveKitMask } from './kits.ts';
 import { campaignDir, load, makeSaver, ROOT } from './store.ts';
 import { createTable } from './table.ts';
 import { startTunnel, type Tunnel } from './tunnel.ts';
@@ -403,6 +404,15 @@ export async function startServer(opts: ServerOptions = {}) {
       if (p === '/api/maps' && req.method === 'POST') {
         if (who?.role !== 'dm' || !originOk(req)) return json(res, 403, { error: 'DM only' });
         const r = storeMap(path.join(savesDir, cfg.campaign, 'maps'), await rawBody(req, MAP_MAX_BYTES), url.searchParams.get('name') || 'map');
+        return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, r);
+      }
+      // tile kits (DM only, server/kits.ts): list, and save an edited mask (raw PNG body, ?id=&layer=collision|over)
+      if (p === '/api/kits' || p === '/api/kits/mask') {
+        if (who?.role !== 'dm' || !originOk(req)) return json(res, 403, { error: 'DM only' });
+        const dir = path.join(savesDir, cfg.campaign, 'kits');
+        if (p === '/api/kits') return json(res, 200, listKits(dir));
+        if (req.method !== 'POST') return json(res, 405, { error: 'POST only' });
+        const r = saveKitMask(dir, url.searchParams.get('id') || '', url.searchParams.get('layer') || '', await rawBody(req, MAP_MAX_BYTES));
         return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, r);
       }
       // campaigns (DM only): list, create/switch/duplicate/delete/import, export as one JSON with its files

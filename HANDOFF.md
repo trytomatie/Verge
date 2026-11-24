@@ -862,6 +862,11 @@ other PCs and runs the table).
   fine-scene grid with walls traced from the art (wall face + dark rock top block, the stone rim is walkable).
   `Scene.map.over` (sceneAdd checks it like the map url) is drawn above the tokens (stage `overSprite`), masked to
   the squares the viewer sees (players: fog revealed and vision digit > 0; `maskOver`). Test in `tests/scenes.test.ts`.
+  Tile kits (`server/kits.ts`, `GET /api/kits`, `POST /api/kits/mask?id=&layer=collision|over`, DM only): a
+  campaign's `saves/<id>/kits/<kit>/` (sheet.png, kit.json, collision.png, over.png; `tools/pixellab/kit.mjs`
+  imports a PixelLab kit with traced masks, `kitlib.mjs` traces and reads them). The kit editor
+  (`client/src/dm/KitEditor.tsx`, scenes tab "Tile kits") paints both masks over the sheet. Tests
+  `tests/kits.test.ts`, e2e `tests/e2e/kits.spec.ts`.
 - **Streaming on Twitch** (`server/twitch-irc.ts`, `server/stream.ts`, `server/stream-mcp.ts`, `shared/stream.ts`,
   `server/rules/cheer.ts`, UI `client/src/dm/StreamPanel.tsx` (the DM's **stream** tab), overlay `client/overlay.html` +
   `client/src/overlay/`, texts `shared/i18n/stream.{en,de}.ts`; tests `tests/twitch-irc.test.ts`, `tests/stream.test.ts`,
