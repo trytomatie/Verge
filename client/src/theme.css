@@ -263,8 +263,7 @@ button.gambit { cursor: pointer; }
 .toolsbar .tip-foot { font-size: 12px; }
 /* the DM's quick bar (dm/QuickBar.tsx): 8 tools-bar slots in a column on the map's left edge, under the map
    frame's top and above the dock (on a short map the slots go on in a second column); its tooltip opens to the right */
-.win.quickbar { --s: 1px; position: absolute; left: 8px; top: 8px; z-index: 4; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 44px); gap: 2px; padding: 3px;
-  height: min(386px /* 8 slots, gaps, padding, frame */, calc(100% - var(--bar-h, 0px) - 40px)); }
+.win.quickbar { --s: 1px; position: absolute; left: 8px; top: 8px; z-index: 4; display: grid; grid-auto-flow: column; gap: 2px; padding: 3px; } /* rows and columns: QuickBar.tsx fits them */
 .quickbar .islot { width: 44px; height: 44px; flex: none; }
 .quickbar .islot .lbl { font-size: 10px; line-height: 1.05; text-align: center; color: var(--ink); overflow: hidden; max-height: 36px; max-width: 40px; word-break: break-word; pointer-events: none; }
 .quickbar .islot.off .lbl { opacity: .45; }

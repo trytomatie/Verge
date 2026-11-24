@@ -25,6 +25,7 @@ test('DM quick bar: always shown, filled by drag and drop, kept after a reload; 
   // the bar sits inside the map frame, clear of the dock tabs
   const bar = (await page.locator('.quickbar').boundingBox())!, tabs = (await page.locator('.docktabs').boundingBox())!;
   expect(bar.y + bar.height).toBeLessThan(tabs.y);
+  expect(bar.width).toBeLessThan(70); // one column of 44 px slots
 
   // the Wall brush from the drawer onto quick slot 1; it's still there on the Party tab and after a reload
   await page.getByRole('tab', { name: 'DM tools' }).click();

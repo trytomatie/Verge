@@ -4,10 +4,10 @@
 // "All tools" drawer, a tools bar slot or the NPC library onto it; drag between its slots to reorder,
 // right-click (or drag off) to clear. Saved per DM (barLayout.ts loadQuick / saveQuick). No number keys:
 // 1-8 belong to the tools bar's open page.
-import { type DragEvent, type ReactNode, useState } from 'react';
+import { type DragEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../../../shared/i18n/index.ts';
 import { NPC_DRAG } from '../map/api.ts';
-import { clearQuick, loadQuick, saveQuick, setQuick, type Layout } from '../player/barLayout.ts';
+import { clearQuick, loadQuick, QUICK_SLOTS, saveQuick, setQuick, type Layout } from '../player/barLayout.ts';
 
 /** The part of a tools bar slot's definition the quick bar needs (ToolsBar's Def). */
 export type QuickDef = { label: string; tip: string; off?: boolean; sound?: boolean; badge?: string; npc?: string; run: () => void };
@@ -24,6 +24,24 @@ type Props<D extends QuickDef> = {
 export function QuickBar<D extends QuickDef>({ dm, def, icon, slotProps, lamp, drawn, toolDrag }: Props<D>) {
   const [slots, setSlots] = useState<Layout>(() => loadQuick(dm));
   const commit = (f: (l: Layout) => Layout) => setSlots(prev => (n => (n !== prev && saveQuick(dm, n), n))(f(prev)));
+  // as many rows as fit between the map frame's top and the dock (its tabs too), the rest in a second column
+  const ref = useRef<HTMLDivElement>(null);
+  const [rows, setRows] = useState(QUICK_SLOTS);
+  useLayoutEffect(() => {
+    const host = ref.current?.parentElement;
+    if (!host) return;
+    const fit = () => {
+      const barH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) || 0;
+      // a column of r slots is 46r + 18 px (gaps, padding, frame); 8 px over it, 32 px for the dock tabs under it
+      setRows(Math.max(1, Math.min(QUICK_SLOTS, Math.floor((host.clientHeight - barH - 56) / 46))));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(host);
+    const mo = new MutationObserver(fit); // --bar-h changes (the dock's bar shows, hides or resizes)
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+    return () => (ro.disconnect(), mo.disconnect());
+  }, []);
   const [tip, setTip] = useState<{ i: number; d: D; left: number; top: number } | null>(null); // fixed, right of the slot (the bar may scroll)
 
   const over = (ev: DragEvent) => {
@@ -49,7 +67,8 @@ export function QuickBar<D extends QuickDef>({ dm, def, icon, slotProps, lamp, d
   });
 
   return (
-    <div className="win col quickbar" role="toolbar" aria-orientation="vertical" aria-label={t('dm.quick')}>
+    <div ref={ref} className="win quickbar" role="toolbar" aria-orientation="vertical" aria-label={t('dm.quick')}
+      style={{ gridTemplateRows: `repeat(${rows}, 44px)`, gridTemplateColumns: `repeat(${Math.ceil(slots.length / rows)}, 44px)` }}>
       {slots.map((id, i) => {
         const d = def(id);
         if (!id || !d) return <div key={`e${i}`} className="islot empty" data-quick={i} title={t('dm.quickEmptyTip')} {...drop(i)} />;
