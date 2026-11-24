@@ -46,8 +46,8 @@ export const SHOCK_DMG = '2d6';
 /** Spells that leave a surface (every fire, cold or lightning spell also reacts with what is there: that comes
  *  from its damage type). `rounds` overrides the surface's own; `area` = an aimed area for a spell the data
  *  keeps as utility (Create or Destroy Water). Area spells cover their area, others the target's squares. */
-export const SURFACE_SPELLS: Record<string, { leave: SurfaceKind; rounds?: number; area?: { shape: 'cube' | 'circle'; size: number } }> = {
-  grease: { leave: 'grease' },
+export const SURFACE_SPELLS: Record<string, { leave: SurfaceKind; rounds?: number; area?: { shape: 'cube' | 'circle'; size: number }; looks?: boolean }> = {
+  grease: { leave: 'grease', looks: true }, // looks: the surface is its look on the map (the zone's wash isn't drawn)
   'create or destroy water': { leave: 'water', area: { shape: 'cube', size: 30 } },
   'sleet storm': { leave: 'ice' },
   'ice storm': { leave: 'ice', rounds: 2 }, // the ground stays icy until the end of the caster's next turn

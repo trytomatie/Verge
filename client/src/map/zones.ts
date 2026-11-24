@@ -5,6 +5,7 @@
 import { Graphics } from 'pixi.js';
 import type { Scene } from '../../../shared/types.ts';
 import { spellFxOf } from './spellfx.ts';
+import { SURFACE_SPELLS } from '../../../shared/surfaces.ts';
 
 /** Colour and strength per spell: its effect colour, with fixed looks for darkness, fog and silence. */
 function lookOf(spell: string): { c: number; a: number; dots: number } {
@@ -18,11 +19,14 @@ function lookOf(spell: string): { c: number; a: number; dots: number } {
 export class ZoneLayer {
   readonly root = new Graphics();
   private sig = '';
+  private skip = false;
 
-  /** Redraws when the zones (or the grid) changed. */
-  update(sc: Scene) {
+  /** Redraws when the zones (or the grid) changed. `surfaces`: the surfaces rule is on, so Grease shows as the
+   *  grease it left (map/surfaces.ts), not as a wash. */
+  update(sc: Scene, surfaces = false) {
     const g = sc.grid;
-    const sig = JSON.stringify([g.size, g.offsetX, g.offsetY, g.feet, (sc.zones || []).map(z => [z.id, z.spell, z.cells.length, z.cells[0], z.cells[z.cells.length - 1]])]);
+    this.skip = surfaces;
+    const sig = JSON.stringify([surfaces, g.size, g.offsetX, g.offsetY, g.feet, (sc.zones || []).map(z => [z.id, z.spell, z.cells.length, z.cells[0], z.cells[z.cells.length - 1]])]);
     if (sig === this.sig) return;
     this.sig = sig;
     this.draw(sc);
@@ -32,6 +36,7 @@ export class ZoneLayer {
     const G = this.root, g = sc.grid, u = g.size, fine = g.feet === 1;
     G.clear();
     for (const z of sc.zones || []) {
+      if (this.skip && SURFACE_SPELLS[z.spell]?.looks) continue;
       const { c, a, dots } = lookOf(z.spell);
       const set = new Set(z.cells);
       const rows = new Map<number, number[]>();

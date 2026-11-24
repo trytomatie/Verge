@@ -19,6 +19,7 @@ import { isDown, TokenView, VEC, type Grid } from './tokens.ts';
 import { addPostFx } from './post.ts';
 import { DrawLayer } from './drawings.ts';
 import { ZoneLayer } from './zones.ts';
+import { SurfaceLayer } from './surfaces.ts';
 import { WallShape } from './wallshape.ts';
 import { onPreview, previewAs, VisionLayer, visionToDraw } from './vision.ts';
 import { emoteGrid, isEmote, PALETTE as EMOTE_PALETTE } from '../audio/emotes.ts';
@@ -57,6 +58,7 @@ export class MapStage {
   private tokenLayer = new Container({ sortableChildren: true });
   private effects = new Effects(this.kit);
   private zonesL = new ZoneLayer(); // spell areas that stay (Scene.zones)
+  private surfL = new SurfaceLayer(); // fire, water, ice, grease, oil, acid, steam on the ground (Scene.surfaces)
   private drawL = new DrawLayer({ grid: () => this.grid, zoom: () => this.zoom, toWorld: (x, y) => this.toWorld(x, y), toScreen: (x, y) => this.toScreen(x, y), props: () => this.p, canvas: () => this.app.canvas });
   private wallT = new WallShape({ brush: () => this.p.brush, grid: () => this.grid, commit: cells => this.p.onBrush?.(cells) }); // the wall line / box tool
   private overlay = new Container();
@@ -140,7 +142,7 @@ export class MapStage {
     };
     this.host.appendChild(app.canvas);
     this.off.push(onPreview(() => this.update()));
-    this.world.addChild(this.mapSprite, this.gridG, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.effects.world);
+    this.world.addChild(this.mapSprite, this.gridG, this.surfL.root, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.effects.world);
     this.overlay.addChild(this.drawL.screen, this.effects.screen, this.label);
     // bloom and grade on the map and its overlay; the speech bubbles go on top, clean, so they stay readable
     const scene = new Container();
@@ -191,6 +193,7 @@ export class MapStage {
     this.tokens.clear();
     this.drawL.destroy();
     this.zonesL.destroy();
+    this.surfL.destroy();
     this.app.destroy(true, { children: true });
   }
 
@@ -232,7 +235,8 @@ export class MapStage {
       this.gridSig = gs;
       this.drawGrid(sc);
     }
-    this.zonesL.update(sc); // spell zones: Spirit Guardians, Cloudkill drifting, Web, Darkness, Fog Cloud...
+    this.zonesL.update(sc, !!this.state.settings.surfaces); // spell zones: Spirit Guardians, Cloudkill drifting, Web, Darkness, Fog Cloud...
+    this.surfL.update(sc, !!this.state.settings.surfaces); // surfaces on the ground (optional rule)
     const dm = this.p.me.role === 'dm';
     const fs = JSON.stringify([gs, dm, sc.fog?.revealed, dm && sc.walls, dm && sc.low, dm && sc.doors?.map(d => d.cells)]);
     if (fs !== this.fogSig) {
@@ -847,7 +851,7 @@ export class MapStage {
       this.app.canvas.style.cursor = 'crosshair';
     } else if (this.p.brush) {
       // the brush: what this drag painted so far, and the footprint under the pointer
-      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, low: 0x46c8be, erase: 0x9ca3af, spawn: 0x86efac, light: 0xffc44d, door: 0xd08a3c }[b.mode];
+      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, low: 0x46c8be, erase: 0x9ca3af, spawn: 0x86efac, light: 0xffc44d, door: 0xd08a3c, surface: 0x60a5fa }[b.mode];
       const d = this.drag;
       if (d?.kind === 'brush') {
         for (const k of d.painted) square(...(k.split(',').map(Number) as [number, number]));
@@ -1077,5 +1081,6 @@ export class MapStage {
     if (this.p.aim?.kind === 'token' && this.ptr.inside) this.drawPointer(); // targets may be walking
     this.effects.tick(now, this.unit, this.toScreen, this.app.screen.width, this.app.screen.height);
     this.drawL.tick(now);
+    this.surfL.tick(now);
   }
 }
