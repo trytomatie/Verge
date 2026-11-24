@@ -2649,6 +2649,54 @@
    "w": 40,
    "h": 40
   },
+  "icon_lib_quest_quest_mark": {
+   "w": 15,
+   "h": 38
+  },
+  "icon_lib_quest_question_mark": {
+   "w": 29,
+   "h": 38
+  },
+  "icon_lib_quest_star_gold": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_lib_quest_target": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_quest_flag_red": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_lib_quest_banner": {
+   "w": 35,
+   "h": 40
+  },
+  "icon_lib_quest_crossed_swords": {
+   "w": 37,
+   "h": 36
+  },
+  "icon_lib_quest_skull_crossbones": {
+   "w": 37,
+   "h": 38
+  },
+  "icon_lib_quest_heart_red": {
+   "w": 37,
+   "h": 33
+  },
+  "icon_lib_quest_crown_symbol": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_lib_quest_trophy": {
+   "w": 39,
+   "h": 36
+  },
+  "icon_lib_quest_medal": {
+   "w": 33,
+   "h": 39
+  },
   "icon_lib_armor_leather_armor": {
    "w": 36,
    "h": 38
