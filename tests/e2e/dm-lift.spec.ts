@@ -53,5 +53,6 @@ test('DM: moving a PC across a wall with no way around carries it over (lift), n
     expect(errors).toEqual([]);
   } finally {
     await dmAct({ type: 'walls', set: [] });
+    await dmAct({ type: 'move', token: tk.id, x: tk.x, y: tk.y }); // back where it was: later specs click around Wen
   }
 });
