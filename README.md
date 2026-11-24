@@ -228,7 +228,8 @@ Open the link, type your name and the table password, pick your character. If th
   creatures going down or dying, doors, coins, and very quiet clicks on the bar and the panels. Sounds come
   from where they happen (left or right on the screen, quieter far from your PC) and echo like the room:
   caves and dungeons long, rooms a little, outdoors hardly. They follow your **Sound** volume (Menu /
-  Settings). Made in the browser until recorded sounds are added (see HANDOFF, Game sounds).
+  Settings). Every sound is designed for Verge from layered recordings and synthesis, five takes each so
+  repeats differ (credits: `assets/sfx/CREDITS.md`; remaking them: HANDOFF, Game sounds).
 - **Bloom** (Menu, and the DM's Settings): how strongly torches, fire and spells glow on the map, from 0
   (no glow) to 200%; 100% is the normal look. It changes the map at once and is kept in this browser.
   For slow computers, `localStorage.setItem('verge.fx', 'off')` in the browser console switches every map

@@ -1,1 +1,338 @@
-{}
+{
+ "arrow.hit": [
+  "arrow.hit-1.ogg",
+  "arrow.hit-2.ogg",
+  "arrow.hit-3.ogg",
+  "arrow.hit-4.ogg",
+  "arrow.hit-5.ogg"
+ ],
+ "bow.release": [
+  "bow.release-1.ogg",
+  "bow.release-2.ogg",
+  "bow.release-3.ogg",
+  "bow.release-4.ogg",
+  "bow.release-5.ogg"
+ ],
+ "coin": [
+  "coin-1.ogg",
+  "coin-2.ogg",
+  "coin-3.ogg",
+  "coin-4.ogg",
+  "coin-5.ogg"
+ ],
+ "crit": [
+  "crit-1.ogg",
+  "crit-2.ogg",
+  "crit-3.ogg",
+  "crit-4.ogg",
+  "crit-5.ogg"
+ ],
+ "death": [
+  "death-1.ogg",
+  "death-2.ogg",
+  "death-3.ogg",
+  "death-4.ogg",
+  "death-5.ogg"
+ ],
+ "dice.nat1": [
+  "dice.nat1-1.ogg",
+  "dice.nat1-2.ogg",
+  "dice.nat1-3.ogg",
+  "dice.nat1-4.ogg",
+  "dice.nat1-5.ogg"
+ ],
+ "dice.nat20": [
+  "dice.nat20-1.ogg",
+  "dice.nat20-2.ogg",
+  "dice.nat20-3.ogg",
+  "dice.nat20-4.ogg",
+  "dice.nat20-5.ogg"
+ ],
+ "dice.roll": [
+  "dice.roll-1.ogg",
+  "dice.roll-2.ogg",
+  "dice.roll-3.ogg",
+  "dice.roll-4.ogg",
+  "dice.roll-5.ogg"
+ ],
+ "door": [
+  "door-1.ogg",
+  "door-2.ogg",
+  "door-3.ogg",
+  "door-4.ogg",
+  "door-5.ogg"
+ ],
+ "down": [
+  "down-1.ogg",
+  "down-2.ogg",
+  "down-3.ogg",
+  "down-4.ogg",
+  "down-5.ogg"
+ ],
+ "heal": [
+  "heal-1.ogg",
+  "heal-2.ogg",
+  "heal-3.ogg",
+  "heal-4.ogg",
+  "heal-5.ogg"
+ ],
+ "hit.armor": [
+  "hit.armor-1.ogg",
+  "hit.armor-2.ogg",
+  "hit.armor-3.ogg",
+  "hit.armor-4.ogg",
+  "hit.armor-5.ogg"
+ ],
+ "hit.flesh": [
+  "hit.flesh-1.ogg",
+  "hit.flesh-2.ogg",
+  "hit.flesh-3.ogg",
+  "hit.flesh-4.ogg",
+  "hit.flesh-5.ogg"
+ ],
+ "miss": [
+  "miss-1.ogg",
+  "miss-2.ogg",
+  "miss-3.ogg",
+  "miss-4.ogg",
+  "miss-5.ogg"
+ ],
+ "spell.charge.acid": [
+  "spell.charge.acid-1.ogg",
+  "spell.charge.acid-2.ogg",
+  "spell.charge.acid-3.ogg",
+  "spell.charge.acid-4.ogg",
+  "spell.charge.acid-5.ogg"
+ ],
+ "spell.charge.cold": [
+  "spell.charge.cold-1.ogg",
+  "spell.charge.cold-2.ogg",
+  "spell.charge.cold-3.ogg",
+  "spell.charge.cold-4.ogg",
+  "spell.charge.cold-5.ogg"
+ ],
+ "spell.charge.fire": [
+  "spell.charge.fire-1.ogg",
+  "spell.charge.fire-2.ogg",
+  "spell.charge.fire-3.ogg",
+  "spell.charge.fire-4.ogg",
+  "spell.charge.fire-5.ogg"
+ ],
+ "spell.charge.force": [
+  "spell.charge.force-1.ogg",
+  "spell.charge.force-2.ogg",
+  "spell.charge.force-3.ogg",
+  "spell.charge.force-4.ogg",
+  "spell.charge.force-5.ogg"
+ ],
+ "spell.charge.healing": [
+  "spell.charge.healing-1.ogg",
+  "spell.charge.healing-2.ogg",
+  "spell.charge.healing-3.ogg",
+  "spell.charge.healing-4.ogg",
+  "spell.charge.healing-5.ogg"
+ ],
+ "spell.charge.lightning": [
+  "spell.charge.lightning-1.ogg",
+  "spell.charge.lightning-2.ogg",
+  "spell.charge.lightning-3.ogg",
+  "spell.charge.lightning-4.ogg",
+  "spell.charge.lightning-5.ogg"
+ ],
+ "spell.charge.necrotic": [
+  "spell.charge.necrotic-1.ogg",
+  "spell.charge.necrotic-2.ogg",
+  "spell.charge.necrotic-3.ogg",
+  "spell.charge.necrotic-4.ogg",
+  "spell.charge.necrotic-5.ogg"
+ ],
+ "spell.charge.poison": [
+  "spell.charge.poison-1.ogg",
+  "spell.charge.poison-2.ogg",
+  "spell.charge.poison-3.ogg",
+  "spell.charge.poison-4.ogg",
+  "spell.charge.poison-5.ogg"
+ ],
+ "spell.charge.psychic": [
+  "spell.charge.psychic-1.ogg",
+  "spell.charge.psychic-2.ogg",
+  "spell.charge.psychic-3.ogg",
+  "spell.charge.psychic-4.ogg",
+  "spell.charge.psychic-5.ogg"
+ ],
+ "spell.charge.radiant": [
+  "spell.charge.radiant-1.ogg",
+  "spell.charge.radiant-2.ogg",
+  "spell.charge.radiant-3.ogg",
+  "spell.charge.radiant-4.ogg",
+  "spell.charge.radiant-5.ogg"
+ ],
+ "spell.charge.thunder": [
+  "spell.charge.thunder-1.ogg",
+  "spell.charge.thunder-2.ogg",
+  "spell.charge.thunder-3.ogg",
+  "spell.charge.thunder-4.ogg",
+  "spell.charge.thunder-5.ogg"
+ ],
+ "spell.impact.acid": [
+  "spell.impact.acid-1.ogg",
+  "spell.impact.acid-2.ogg",
+  "spell.impact.acid-3.ogg",
+  "spell.impact.acid-4.ogg",
+  "spell.impact.acid-5.ogg"
+ ],
+ "spell.impact.cold": [
+  "spell.impact.cold-1.ogg",
+  "spell.impact.cold-2.ogg",
+  "spell.impact.cold-3.ogg",
+  "spell.impact.cold-4.ogg",
+  "spell.impact.cold-5.ogg"
+ ],
+ "spell.impact.fire": [
+  "spell.impact.fire-1.ogg",
+  "spell.impact.fire-2.ogg",
+  "spell.impact.fire-3.ogg",
+  "spell.impact.fire-4.ogg",
+  "spell.impact.fire-5.ogg"
+ ],
+ "spell.impact.force": [
+  "spell.impact.force-1.ogg",
+  "spell.impact.force-2.ogg",
+  "spell.impact.force-3.ogg",
+  "spell.impact.force-4.ogg",
+  "spell.impact.force-5.ogg"
+ ],
+ "spell.impact.healing": [
+  "spell.impact.healing-1.ogg",
+  "spell.impact.healing-2.ogg",
+  "spell.impact.healing-3.ogg",
+  "spell.impact.healing-4.ogg",
+  "spell.impact.healing-5.ogg"
+ ],
+ "spell.impact.lightning": [
+  "spell.impact.lightning-1.ogg",
+  "spell.impact.lightning-2.ogg",
+  "spell.impact.lightning-3.ogg",
+  "spell.impact.lightning-4.ogg",
+  "spell.impact.lightning-5.ogg"
+ ],
+ "spell.impact.necrotic": [
+  "spell.impact.necrotic-1.ogg",
+  "spell.impact.necrotic-2.ogg",
+  "spell.impact.necrotic-3.ogg",
+  "spell.impact.necrotic-4.ogg",
+  "spell.impact.necrotic-5.ogg"
+ ],
+ "spell.impact.poison": [
+  "spell.impact.poison-1.ogg",
+  "spell.impact.poison-2.ogg",
+  "spell.impact.poison-3.ogg",
+  "spell.impact.poison-4.ogg",
+  "spell.impact.poison-5.ogg"
+ ],
+ "spell.impact.psychic": [
+  "spell.impact.psychic-1.ogg",
+  "spell.impact.psychic-2.ogg",
+  "spell.impact.psychic-3.ogg",
+  "spell.impact.psychic-4.ogg",
+  "spell.impact.psychic-5.ogg"
+ ],
+ "spell.impact.radiant": [
+  "spell.impact.radiant-1.ogg",
+  "spell.impact.radiant-2.ogg",
+  "spell.impact.radiant-3.ogg",
+  "spell.impact.radiant-4.ogg",
+  "spell.impact.radiant-5.ogg"
+ ],
+ "spell.impact.thunder": [
+  "spell.impact.thunder-1.ogg",
+  "spell.impact.thunder-2.ogg",
+  "spell.impact.thunder-3.ogg",
+  "spell.impact.thunder-4.ogg",
+  "spell.impact.thunder-5.ogg"
+ ],
+ "step.dirt": [
+  "step.dirt-1.ogg",
+  "step.dirt-2.ogg",
+  "step.dirt-3.ogg",
+  "step.dirt-4.ogg",
+  "step.dirt-5.ogg"
+ ],
+ "step.grass": [
+  "step.grass-1.ogg",
+  "step.grass-2.ogg",
+  "step.grass-3.ogg",
+  "step.grass-4.ogg",
+  "step.grass-5.ogg"
+ ],
+ "step.stone": [
+  "step.stone-1.ogg",
+  "step.stone-2.ogg",
+  "step.stone-3.ogg",
+  "step.stone-4.ogg",
+  "step.stone-5.ogg"
+ ],
+ "step.water": [
+  "step.water-1.ogg",
+  "step.water-2.ogg",
+  "step.water-3.ogg",
+  "step.water-4.ogg",
+  "step.water-5.ogg"
+ ],
+ "step.wood": [
+  "step.wood-1.ogg",
+  "step.wood-2.ogg",
+  "step.wood-3.ogg",
+  "step.wood-4.ogg",
+  "step.wood-5.ogg"
+ ],
+ "swing.heavy": [
+  "swing.heavy-1.ogg",
+  "swing.heavy-2.ogg",
+  "swing.heavy-3.ogg",
+  "swing.heavy-4.ogg",
+  "swing.heavy-5.ogg"
+ ],
+ "swing.light": [
+  "swing.light-1.ogg",
+  "swing.light-2.ogg",
+  "swing.light-3.ogg",
+  "swing.light-4.ogg",
+  "swing.light-5.ogg"
+ ],
+ "turn.mine": [
+  "turn.mine-1.ogg",
+  "turn.mine-2.ogg",
+  "turn.mine-3.ogg",
+  "turn.mine-4.ogg",
+  "turn.mine-5.ogg"
+ ],
+ "turn.start": [
+  "turn.start-1.ogg",
+  "turn.start-2.ogg",
+  "turn.start-3.ogg",
+  "turn.start-4.ogg",
+  "turn.start-5.ogg"
+ ],
+ "ui.click": [
+  "ui.click-1.ogg",
+  "ui.click-2.ogg",
+  "ui.click-3.ogg",
+  "ui.click-4.ogg",
+  "ui.click-5.ogg"
+ ],
+ "ui.close": [
+  "ui.close-1.ogg",
+  "ui.close-2.ogg",
+  "ui.close-3.ogg",
+  "ui.close-4.ogg",
+  "ui.close-5.ogg"
+ ],
+ "ui.open": [
+  "ui.open-1.ogg",
+  "ui.open-2.ogg",
+  "ui.open-3.ogg",
+  "ui.open-4.ogg",
+  "ui.open-5.ogg"
+ ]
+}

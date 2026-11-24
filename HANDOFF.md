@@ -727,6 +727,25 @@ other PCs and runs the table).
   | Table | `dice.roll` `dice.nat20` `dice.nat1` `turn.mine` `turn.start` `down` `death` `door` `coin` `heal` |
   | UI | `ui.click` `ui.open` `ui.close` |
 
+  **Designed set** (all 48 cues now ship 5 recorded variants each, so the synth is only the fallback): made by
+  `tools/sfx-design/` like game sound design, every file a composite of layers. `recipes.ts` says per cue which
+  layers (a transient crack, a body sample, a sub thump under hits, a sweetener such as crackle, pings, a choir pad
+  or a whoosh, a short designed tail), their pitch, filters, timing (start or peak on a mark) and the bus (EQ,
+  saturation, compressor); variants rotate ingredients and jitter pitch and timing from a seeded random source.
+  `design.ts` renders a recipe (layers peak-normalized, then trimmed to start at once, faded, levelled to the
+  cue's loudness: max K-weighted LUFS over 200 ms, steps over 100 ms, under a -2 dBFS limiter that may take at
+  most 4 dB, so hits stay punchy and end up a little under target), `dsp.ts` is the DSP and synth (filters,
+  varispeed, saturation, compressor, limiter, comb tail, thumps, clicks, noise sweeps, bells, pads, crackle,
+  bubbles, Karplus pluck), `measure.ts` the meters, `analyze.ts <files>` prints them for any audio file.
+  `node tools/sfx-design/render.ts [cue|prefix ...] [--png dir] [--wav dir]` writes `assets/sfx/<cue>/<cue>-<n>.ogg`
+  (Vorbis q6, mono 48 kHz, bit-exact so a re-render only changes what changed) and prints the measured table; a
+  full render also writes `tools/sfx-design/levels.txt` and `assets/sfx/CREDITS.md` (libraries per cue). The
+  ingredients live in `tools/sfx-design/sources/<key>.flac` (16-bit mono, at most 2 s; `sources.ts` names the
+  original file and library of each); `collect.ts <raw root>` re-copies them from the unpacked packs and drops
+  unused ones. Levels by design: the files differ by a few dB per category (hits and impacts loudest, charges and
+  swings a little under, UI quietest) and the engine's `specOf` gains do the rest. Test: `tests/sfx-assets.test.ts`
+  (3+ variants per cue, Ogg, first variant peaks under -1 dBFS when ffmpeg is on PATH).
+
 - **Languages** (`shared/i18n/`): `t(key, params)` with flat dictionaries, `en.ts` the source of truth,
   `de.ts` German (5e terms of the German books); `tests/i18n.test.ts` checks both match and that every key
   used in the code exists. The server stays English for the AI but sends keys: log entries carry
@@ -884,6 +903,7 @@ other PCs and runs the table).
 | Campaign seed | tested (sheets, tokens in grid, files exist) |
 | Fight replay (record, filter, viewer) | unit-tested; e2e `tests/e2e/replay.spec.ts` (player and DM step through a fight) |
 | Game sounds (cues, synth, mix, hooks) | unit-tested (picking, caps, pan, rooms, event -> cue); e2e hears the cues start; every synth rendered offline and level-matched; not listened to by ear yet |
+| Designed sound set (`tools/sfx-design`, 48 cues x 5) | rendered and measured (loudness, peak, attack, bands, spectrograms of key cues); not listened to by ear yet |
 | Map renderer | seen in Chrome (harness and real app screenshots); animations seen in the harness only |
 | DM screen, player screen | e2e: join, claim, WASD, sheet, NPC card, start fight; screenshots checked |
 | Built looks (parts, bake, creator and creature editor) | unit-tested (bake, colours, atlas); e2e: build in the creator and the editor, token drawn on the map; placeholder art |
@@ -936,8 +956,8 @@ same icon sheet prompt; the DM screen uses the kit but isn't redesigned to the m
 2. Animations by eye (walk, attacks, projectiles, damage numbers) in the real app; user feedback.
    Streaming: connect the stream tab to a real (quiet) Twitch channel once, check the status, a few real
    chat lines, the overlay in OBS; tune the default limits with real viewer numbers.
-3. DM comfort for the session: more sounds. Game sounds: listen in the real app and tune the levels by ear; drop in
-   the CC0 samples once approved (`assets/sfx/<cue>/`, see Game sounds).
+3. DM comfort for the session: more sounds. Game sounds: listen to the designed set in the real app and retune by
+   ear (recipes in `tools/sfx-design/recipes.ts`, re-render, see Game sounds).
 4. Art: pixel UI frames, icons, monster sprites (kobold, doughling, ...) with the ChatGPT pipeline.
 5. Built looks: real parts art with the ChatGPT pipeline (same keys, anchors and key ramps as the placeholder
    atlas), then more races and body types, an armour/equipment slot, and a portrait for NPC looks (the
