@@ -341,7 +341,8 @@ other PCs and runs the table).
   bonuses, condition immunity, Ring of Evasion, dawn recharge on a long rest; combat.ts keeps `chg:`
   resources). Hotbar `itemEntries`: `item:<key>` and `item:<key>|<spell>`. Actions grantItem / ungrantItem /
   attune, shop `addMagic`; MCP `grant_item`, `ungrant_item`, `attune`, `list_items` (magic, rarity, details);
-  client `client/src/dm/GiveItem.tsx` (token menu, card), tooltip in `shop/itemui.tsx`. Description-only (the DM
+  client `client/src/dm/GiveItem.tsx` (token menu, card) and `dm/DmInventory.tsx` (the DM's "Inventory..."
+  window: the player's Bag + doll for any character; the server's `controls()` already lets the DM act), tooltip in `shop/itemui.tsx`. Description-only (the DM
   adjudicates): items without mechanics fields (Bag of Holding, Deck of Many Things, Sphere of Annihilation,
   sentient weapons, summoning items, most artifacts) and parts of others. Shortcuts: charges and daily uses
   count per creature and item kind (`chg:<key>`, `iday:<key>|<spell>`); flying, gaseous form, growth etc. are

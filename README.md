@@ -402,6 +402,10 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   searchable grid with a rarity filter and **Magic only**; pick a quantity, tick **Equip** / **Attune**
   and **Give** (a name that isn't in the list is given as written). The character's bag below it removes
   items again (✕).
+- **Inventory...** (token right-click menu and the character card): the character's own bag and paper
+  doll, the same window the player sees, and you control it fully: drag items onto slots or right-click a
+  worn slot to take it off, and use the bag's menu to equip, attune, drink, drop or give to another PC.
+  **Give item...** in its corner adds new items. Esc closes it.
 - **Named areas and prepared fights** (the **Fights** tab; only you and the AI DM see them, never the
   players):
   1. **Areas:** type a name ("the bar", "the ridge") and click **Mark on the map**: the DM tools open with an

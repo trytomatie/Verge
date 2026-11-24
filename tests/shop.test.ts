@@ -178,6 +178,21 @@ test('equip/unequip actions: own character only, the bag losing an item takes it
   assert.equal(equipOf(w.sheet).off, undefined);
 });
 
+test("the DM runs a player's bag and doll (the DM's Inventory window): equip, unequip, give, drop", () => {
+  const t = setup();
+  wen(t).sheet.inventory.push('Shortsword', 'Shield', 'Rope');
+  wen(t).sheet.ac = 15;
+  const w = { get sheet() { return wen(t).sheet; } };
+  assert.ok(t.act(DM, { type: 'unequip', char: 'wen', slot: 'off' }).ok);
+  assert.equal(w.sheet.ac, 13);
+  assert.ok(t.act(DM, { type: 'equip', char: 'wen', item: 'Shield', slot: 'off' }).ok);
+  assert.equal(w.sheet.ac, 15);
+  assert.ok(t.act(DM, { type: 'giveItem', from: 'wen', to: 'zib', item: 'Rope' }).ok);
+  assert.ok(!w.sheet.inventory.some(l => l.startsWith('Rope')));
+  assert.ok(t.act(DM, { type: 'dropItem', char: 'wen', item: 'Shortsword' }).ok);
+  assert.ok(!w.sheet.inventory.some(l => l.startsWith('Shortsword')));
+});
+
 test('equipment: the campaign PCs keep their numbers when their equipment is guessed', () => {
   const camp = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'campaigns', 'guild-of-last-resort', 'campaign.json'), 'utf8'));
   for (const ch of Object.values(camp.characters as Record<string, Character>).filter(c => c.kind === 'pc')) {

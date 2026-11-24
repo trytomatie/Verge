@@ -77,6 +77,8 @@ export const magicEn: Record<string, string> = {
   'give.equip': 'Equip',
   'give.remove': 'Remove',
   'tm.giveItem': 'Give item...',
+  'tm.inventory': 'Inventory...',
+  'dmInv.title': 'Inventory: {name}',
   'tm.items': 'Items',
   'shop.magicStock': 'Magic items by rarity',
   'shop.addMagic': 'Add {n} random',

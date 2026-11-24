@@ -22,6 +22,7 @@ import { CreatureButtons, NewCreatureButton } from './CreatureEditor.tsx';
 import { bringParty, openSceneEditor, SceneEditorHost, switchToScene } from './SceneEditor.tsx';
 import { GrantSpellHost } from './GrantSpell.tsx';
 import { GiveItemHost } from './GiveItem.tsx';
+import { DmInventoryHost } from './DmInventory.tsx';
 import { LookHost } from '../LookDialog.tsx';
 import { AskDmHost, AskQueueCards, openAskCount } from './AskDm.tsx';
 import { DockTabs, npcDrag, ToolsBar } from './ToolsBar.tsx';
@@ -178,6 +179,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           <SceneEditorHost state={state} />
           <GrantSpellHost state={state} />
           <GiveItemHost state={state} />
+          <DmInventoryHost state={state} />
           <LookHost state={state} />
           <AskDmHost state={state} />
           {dock === 'tools' && <ToolsBar state={state} dm={me.id || 'dm'} target={charOfToken(state, selected)} brush={brush} setBrush={setBrush} hidden={spawnHidden} setHidden={setSpawnHidden} draw={ds} />}

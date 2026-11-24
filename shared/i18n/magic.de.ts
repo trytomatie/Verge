@@ -75,6 +75,8 @@ export const magicDe: Record<string, string> = {
   'give.equip': 'Anlegen',
   'give.remove': 'Entfernen',
   'tm.giveItem': 'Gegenstand geben...',
+  'tm.inventory': 'Inventar...',
+  'dmInv.title': 'Inventar: {name}',
   'tm.items': 'Gegenstände',
   'shop.magicStock': 'Magische Gegenstände nach Seltenheit',
   'shop.addMagic': '{n} zufällige hinzufügen',

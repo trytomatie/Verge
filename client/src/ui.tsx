@@ -10,6 +10,7 @@ import { SKILLS, spellKey, spellOf, title } from '../../shared/spells.ts';
 import { holderOf } from '../../shared/hotbar.ts';
 import { grantHow, openGrantSpell, spellIcon } from './dm/GrantSpell.tsx';
 import { openGiveItem } from './dm/GiveItem.tsx';
+import { openInventory } from './dm/DmInventory.tsx';
 import { bonusParts, featKey } from './sheetTips.ts';
 import items from '../../assets/icons/index.json';
 import uiElements from '../../assets/ui/elements.json';
@@ -309,6 +310,7 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
           <ConditionAdd c={c} />
           {c.kind === 'pc' && <button type="button" className="chip" onClick={() => openGrantSpell(c.id)}>{t('gs.menu')}</button>}
           <button type="button" className="chip" onClick={() => openGiveItem(c.id)}>{t('tm.giveItem')}</button>
+          <button type="button" className="chip" onClick={() => openInventory(c.id)}>{t('tm.inventory')}</button>
         </form>
       )}
       {(dm || (!readOnly && !isNpcView)) && <VoiceRow state={state} c={c} />}

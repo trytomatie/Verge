@@ -18,6 +18,7 @@ import { emoteIconUrl } from './audio/emotes.ts';
 import { emoteItems } from './audio/ui.tsx';
 import { openGrantSpell } from './dm/GrantSpell.tsx';
 import { openGiveItem } from './dm/GiveItem.tsx';
+import { openInventory } from './dm/DmInventory.tsx';
 import { openLook } from './LookDialog.tsx';
 import { ABBR, abbr, charOfToken, condName, mod, send, sign, tokenOfChar, tokensOf } from './ui.tsx';
 
@@ -266,6 +267,7 @@ export function dmTokenItems(state: GameState, tokenId: Id, h: { openCard: () =>
     if (c.kind === 'npc' && state.stream?.cfg.names && state.stream.pool.length) out.push({ id: 'chatName', label: t('stream.nameFromChat'), icon: uiIcon('icon_talk'), hint: String(state.stream.pool.length), on: () => send({ type: 'streamName', char: c.id }) });
     if (c.kind === 'pc' && c.sheet.classId && c.sheet.level < 20) out.push({ id: 'grantLevel', label: t('lv.grant'), icon: uiIcon('icon_stat_prof'), hint: c.levelUps ? `+${c.levelUps}` : undefined, on: () => send({ type: 'grantLevel', char: c.id }) });
     out.push({ id: 'giveItem', label: t('tm.giveItem'), icon: uiIcon('icon_item_backpack'), hint: c.sheet.inventory.length ? String(c.sheet.inventory.length) : undefined, on: () => openGiveItem(c.id) });
+    out.push({ id: 'inventory', label: t('tm.inventory'), icon: uiIcon('icon_stat_gold'), on: () => openInventory(c.id) });
     out.push({ id: 'lookEdit', label: t('look.change'), icon: uiIcon('icon_skill_investigation'), on: () => openLook(c.id) });
     if (c.kind === 'pc') out.push({ id: 'grantSpell', label: t('gs.menu'), icon: uiIcon('icon_item_spellbook'), hint: c.sheet.granted?.length ? String(c.sheet.granted.length) : undefined, on: () => openGrantSpell(c.id) });
     out.push({ id: 'emote', label: t('emote.title'), icon: emoteIconUrl('wave'), sub: emoteItems(tk.id, send) });
