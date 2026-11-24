@@ -16,6 +16,9 @@ import { metaEntry, metaFor, metaSlotOk, pointsLeft, toggleMeta } from './meta.t
 import { charOfToken, HpBar, Portrait, send, tokenOfChar } from '../ui.tsx';
 import { cue } from '../audio/bank.ts';
 
+/** A window event the bag sends to pick an entry on the owner's bar ({ char, id }): targeting, "which one?". */
+export const USE_EVENT = 'verge-use-entry';
+
 /** A hotbar entry's name in the viewer's language (spell and weapon names stay as they are). */
 export const nameOf = (e: HotbarEntry) => (e.nameMsg ? tm(e.nameMsg) : e.name);
 const throwName = (o: Throwable) => (o.nameMsg ? tm(o.nameMsg) : o.name);
@@ -91,6 +94,20 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
   // the reaction being offered (Shield while "Cast Shield?" is up): its bar slot answers the prompt, else it
   // would cast a second, useless Shield and the held hit would still land
   const pick = (e: HotbarEntry) => mine.ask?.spell && e.id === `spell:${mine.ask.spell}` ? void send({ type: 'react', char: mine.id, use: true }) : (e.picks ?setPicking(x => (x ? null : e)) : e.options ? setThrowing(x => (x ? null : e)) : asksSlot(e, !!state.combat) || metaFor(mine, e).length ? (setMeta([]), setSlotting(x => (x ? null : e))) : onPick(e));
+  // the bag's "Use" on an item that needs a target or a pick: picked here like a click on its bar slot
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+  useEffect(() => {
+    const on = (ev: Event) => {
+      const d = (ev as CustomEvent<{ char: Id; id: string; done?: boolean }>).detail;
+      const e = d?.char === mine.id ? hb.entries.find(x => x.id === d.id) : undefined;
+      if (!e || e.disabled) return;
+      d.done = true;
+      pickRef.current(e);
+    };
+    addEventListener(USE_EVENT, on);
+    return () => removeEventListener(USE_EVENT, on);
+  }, [hb, mine.id]);
   const [tab, setTabState] = useState<Tab>(() => loadTab(mine.id));
   const setTab = (x: Tab) => (setTabState(x), saveTab(mine.id, x));
   const [saved, setSaved] = useState<Bar | undefined>(() => loadBar(mine.id));
