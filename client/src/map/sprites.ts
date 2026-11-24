@@ -26,17 +26,37 @@ export class SpriteKit {
   ready: Promise<void>;
 
   constructor() {
-    const index = fetch(BASE + 'index.json')
+    this.ready = Promise.all([this.loadIndex(), loadLooks()]).then(() => {});
+  }
+
+  /** The server's sprite list; again later adds new ids and swaps redrawn sheets (`v` changed). */
+  private loadIndex() {
+    return fetch(BASE + 'index.json')
       .then(r => (r.ok ? r.json() : []))
       .then((list: SpriteInfo[]) => {
         for (const s of list) {
+          const old = this.byId.get(s.id);
+          if (old && old.v === s.v) continue;
+          if (old) this.forget(s.id);
           this.byId.set(s.id, s);
           if (s.kind === 'fx') for (const n of Object.keys(s.anims)) this.fxSheet.set(n, s);
           this.image(s); // start decoding now
         }
       })
       .catch(() => {});
-    this.ready = Promise.all([index, loadLooks()]).then(() => {});
+  }
+  private forget(id: string) {
+    this.imgs.delete(id);
+    for (const k of [...this.frames.keys()]) if (k.startsWith(id + ':')) this.frames.delete(k);
+  }
+  private askedAt = -1e9;
+  /** A sprite id this page doesn't know (another campaign opened, a sheet made since): fetch the list again, at
+   *  most every 5 s. Tokens rebuild when the list grows (their signature has the kit's size). */
+  private missing() {
+    const now = performance.now();
+    if (now - this.askedAt < 5000) return;
+    this.askedAt = now;
+    void this.loadIndex();
   }
 
   /** A token sprite (not an effect sheet) by id; a built look is baked here on first use. */
@@ -46,6 +66,7 @@ export class SpriteKit {
       if (b) (this.byId.set(id, b.info), this.imgs.set(id, b.canvas));
     }
     const s = id ? this.byId.get(id) : undefined;
+    if (id && !s) this.missing();
     return s && s.kind !== 'fx' ? s : undefined;
   }
 
