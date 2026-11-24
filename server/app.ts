@@ -353,7 +353,7 @@ export async function startServer(opts: ServerOptions = {}) {
         return json(res, 200, { ok: true, waiting: !!player.lobby }, { 'set-cookie': auth.cookie(req, { role: 'player', id: player.id }) });
       }
       // dev review tool (server/review.ts): screenshot + marks into reviews/; 404 without --dev
-      if (p === '/api/dev/review') return await reviewRoute(req, res, { enabled: dev, dir: reviewsDir, originOk, repo: root });
+      if (p === '/api/dev/review') return await reviewRoute(req, res, { enabled: dev, dir: reviewsDir, originOk, repo: root, loggedIn: r => !!auth.who(r) || auth.streamOk(r) });
       // the OBS overlay (no login: a browser source has none): only what the stream shows anyway (server/stream.ts)
       if (p === '/api/overlay') return json(res, 200, stream.overlay());
       if (p === '/overlay') {

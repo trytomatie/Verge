@@ -53,7 +53,7 @@ test('saveReview writes shot.png, shot-clean.png and review.json in a new folder
 /** The route on a bare http server. */
 async function withRoute(enabled: boolean, f: (url: string, dir: string) => Promise<void>) {
   const dir = path.join(tmp('verge-review-route-'), 'reviews');
-  const srv = http.createServer((req, res) => void reviewRoute(req, res, { enabled, dir, originOk: r => !r.headers.origin || r.headers.origin === 'http://ok' }));
+  const srv = http.createServer((req, res) => void reviewRoute(req, res, { enabled, dir, originOk: r => !r.headers.origin || r.headers.origin === 'http://ok', loggedIn: r => r.headers.cookie !== 'none' }));
   await new Promise<void>(ok => srv.listen(0, '127.0.0.1', ok));
   try {
     await f(`http://127.0.0.1:${(srv.address() as { port: number }).port}/api/dev/review`, dir);
@@ -74,6 +74,7 @@ test('POST /api/dev/review: saves in dev, replies with the folder; refuses GET, 
     assert.ok(fs.existsSync(path.join(dir, r.folder, 'review.json')));
     assert.equal((await fetch(url)).status, 405);
     assert.equal((await post('{}', { origin: 'http://evil' })).status, 403);
+    assert.equal((await post(JSON.stringify({ shot: PNG, review: { marks: [] } }), { cookie: 'none' })).status, 401, 'signed in only (a --dev server behind the tunnel)');
     assert.equal((await post('{nope')).status, 400);
     assert.equal((await post(JSON.stringify({ shot: 'x', review: {} }))).status, 400);
     assert.equal((await post('"' + 'a'.repeat(REVIEW_MAX_BYTES) + '"')).status, 413);

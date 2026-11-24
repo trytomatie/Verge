@@ -58,11 +58,13 @@ export function saveReview(dir: string, b: ReviewBody, now = new Date(), extra: 
 }
 
 /** The route. `enabled` false (no --dev) answers 404 as if it didn't exist. */
-export async function reviewRoute(req: http.IncomingMessage, res: http.ServerResponse, o: { enabled: boolean; dir: string; originOk: (r: http.IncomingMessage) => boolean; repo?: string }) {
+export async function reviewRoute(req: http.IncomingMessage, res: http.ServerResponse, o: { enabled: boolean; dir: string; originOk: (r: http.IncomingMessage) => boolean; repo?: string; loggedIn?: (r: http.IncomingMessage) => boolean }) {
   const send = (code: number, body: unknown) => res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
   if (!o.enabled) return send(404, { error: 'Not found' });
   if (req.method !== 'POST') return send(405, { error: 'POST only' });
   if (!o.originOk(req)) return send(403, { error: 'Wrong origin' });
+  // only someone signed in to this table (DM, player, stream page): a --dev server behind the tunnel is reachable
+  if (o.loggedIn && !o.loggedIn(req)) return send(401, { error: 'Sign in first' });
   const parts: Buffer[] = [];
   let n = 0;
   for await (const chunk of req) {
