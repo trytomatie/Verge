@@ -4705,6 +4705,10 @@
    "w": 37,
    "h": 39
   },
+  "icon_dm_collision": {
+   "w": 36,
+   "h": 36
+  },
   "icon_item_horseshoes_of_speed": {
    "w": 39,
    "h": 34

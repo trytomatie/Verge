@@ -27,4 +27,9 @@ rare blue, very rare deep blue (purple glows are pulled to blue-violet after ext
 gold or dark red. Pink fringe from the magenta background is cleared where it touches transparency. A frame named `-` is skipped; when an icon is redrawn on a later sheet, skip it on the old
 one, because export.py runs the modules alphabetically and the last one wins.
 
+PixelLab icons (`modules/P1.js`, sources in `raw/pixellab/`): `node tools/pixellab/icon.mjs <outdir> <style icon id> "<description>" [count]`
+makes candidates (env PRO=1: Pro Flash, ~5 generations each, the one that draws a scene of two things well; the
+style icon lends palette, outline and shading). Pick one, then `node tools/pixellab/icon-module.mjs <png> <icon id>` and
+`python art/ui/export.py` (it also writes an unused `assets/ui/4x/`: delete it). First: `icon_dm_collision` (Show collision).
+
 `slices.json` holds the 9-slice borders (left, top, right, bottom in art px). No text is baked into any element.

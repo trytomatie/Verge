@@ -1,0 +1,11 @@
+/**
+ * Icons made with PixelLab (tools/pixellab/icon.mjs), put here by tools/pixellab/icon-module.mjs: palette letters + rows.
+ */
+export default Object.freeze({
+  source: "PixelLab",
+  description: "verge icons pixellab",
+  colors: Object.freeze({"a":"#0f0e1d","b":"#b87551","c":"#d8a27c","d":"#c88861","e":"#874d35","f":"#4e2824","g":"#a46342","h":"#723d2d","i":"#2a111b","j":"#db0a0b","k":"#5d3228","l":"#591018","m":"#fe9576","n":"#fe8866","o":"#fec0ae","p":"#820913","q":"#6d0d15","r":"#b7060d","s":"#f72615","t":"#410c18","u":"#fc6a4a","v":"#9a0811","w":"#12112c","x":"#1a2a47","y":"#1a63a7","z":"#2389cf","A":"#164480","B":"#fefefe","C":"#96daf3","D":"#2fb8f4","E":"#4a7296","F":"#bfeaf7","G":"#e4efef","H":"#7dbedd","I":"#3e5779","J":"#717d93","K":"#6f9dbb"}),
+  frames: Object.freeze({
+    icon_dm_collision: ["...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...","..abccddddeffcccdddddddghibdddddea..","aaddbgggjjekdddggggggggghljjggggbha.","adgggggjmmjfdgggggggggghkjnmjggggeka","abeegeejomjpheeeeeeeehhfqjoojeeeekka","ahhhhhlrmmjjpppppppppppprsmmjqkkkkka","itqqqqrsnmmmmmmmmmmujsmmmmmmsrqqqlfa","tjsjjsjjmuuuuuuuuuusjssssssnsjjjrrrl","tjsuoommnjvvvvvvwwwwwvvvvpjmmmoonsjl","trrrrrrjmjhgwwwwxxxxxwwwghrnusrrrrrl","ihdddhpjmjlwxyzzzxxxyyywwkvnurlbbbqi","abdgggpjnwwAzBBBCwwwDDDAxwwnurkbbgea","adeeeepjwxCAzBBBCwwwyDDDACwwurfeeeea","abeeeevwECCxDFFFzwwwwDDDACCxwrkeeeea","ageeehwEGGGADDDDwwwwwDDDAGCCEwfeeeha","ageeewxCGGGADDDDwwwwwDDDAGGGCEweehha","aeeewwCCGGGADDDDDwwwDDDDAGGGGCxwehka","akekwHCCGGGxzDDDDDDDDDDzAGGGFCCwwkka","afffawHCCGGGAyDDDDDDDDDAFGGGCCwwiiaa","aaaaawwCCGGGIAyyDDDDDDyIGGGCCwwdbbaa","aacccblwICCGGJAAzzzzzAAGGGCIwwhdbbea","acbgeevjwwCCGGGJAAAAAHGGGCwwqvheeeea","adeegepjswwIHGGGJJJJJGGCIwwssvkeeeka","ageeeepjnjqwwxxxKHHHKxxwwijusvkeeeka","aekeehpjnrpgekhawwwwwkkehljnsvkhhkka","akkkkkqjnrqhhhkibhkkkkkkktjnsrfffffa","tppqppjjnrqkkkkihkkkkkkkftjnsrqqqqla","tssuoonmnrliiiitiiiiiiiittjnommnusjl","tsssoonmunnnnnnnsmuuunnunuunmmmnusjl","avvvvvjjnsssjpvqqqqqqprsssnnsjvppppa",".akgbelrnrpqqdddddddbeqqprnmrphghfa.",".akghhlrnrpibbbeeeeeeekihvnnrphhhfa.","..ahhklrsrpibeeeeeeeeekihqssrphhffa.","..afffqrsrqahhheeeeeekkaflrsrfffffa.","...aaaaqllaafkkkkkkkkkfaaallliaaaa..","............aaaaaaaaaaa............."]
+  })
+});

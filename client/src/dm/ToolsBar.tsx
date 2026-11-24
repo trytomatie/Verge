@@ -132,7 +132,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       case 'kitTile': // a scene built from a tile kit: click a square to edit its kit tile's collision (dm/KitEditor.tsx)
         return { label: t('dm.tool.kitTile'), tip: t(sc?.kit ? 'dm.tool.kitTileTip' : 'dm.tool.kitTileNone'), on: brush?.mode === 'kit', off: !sc?.kit,
           run: () => sc?.kit && setBrush(brush?.mode === 'kit' ? null : { mode: 'kit', size: 1 }) };
-      case 'showCollision': // label until icon_dm_collision is drawn
+      case 'showCollision':
         return { icon: 'icon_dm_collision', label: t('dm.tool.showCollision'), short: t('dm.tool.showCollisionShort'), tip: t('dm.tool.showCollisionTip'), on: coll, toggle: true, run: () => setShowCollision(!coll) };
       case 'light':
       case 'lightLevel':
