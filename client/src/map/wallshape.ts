@@ -41,11 +41,11 @@ export class WallShape {
   /** The armed shape brush, if any (a line or box over Wall, Furniture or Erase). */
   private brush() {
     const b = this.o.brush();
-    return b?.shape && (b.mode === 'wall' || b.mode === 'low' || b.mode === 'erase') ? b : undefined;
+    return b?.shape && (b.mode === 'wall' || b.mode === 'low' || b.mode === 'erase' || b.mode === 'area') ? b : undefined;
   }
-  /** Thickness in cells: the brush size on fine (1 ft) scenes, one square otherwise. */
+  /** Thickness in cells: the brush size on fine (1 ft) scenes, one square otherwise (an area's box: its cells). */
   private thick(b: Brush) {
-    return this.o.grid().feet === 1 ? Math.max(1, b.size) : 1;
+    return this.o.grid().feet === 1 && b.mode !== 'area' ? Math.max(1, b.size) : 1;
   }
   /** The corner the pointer gives, snapped with Shift. */
   private target(b: Brush, sq: Pt): Pt {

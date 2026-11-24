@@ -38,9 +38,10 @@ export interface MapViewProps {
 }
 
 /** spawn: a one-square brush that places library NPC `npc` where it's clicked; low: low furniture walls;
- *  door: door cells (touching cells make one door, shared/doors.ts). `shape` (wall / low / erase only): the
- *  wall line or box tool instead of free painting (map/wallshape.ts); its cells go to onBrush in one call. */
-export type Brush = { mode: 'reveal' | 'hide' | 'wall' | 'low' | 'erase' | 'spawn' | 'light' | 'door'; size: number; npc?: Id; shape?: 'line' | 'rect' };
+ *  door: door cells (touching cells make one door, shared/doors.ts); area: cells added to the named area `area`
+ *  (shared/areas.ts; the Fights tab arms it as a box). `shape` (wall / low / erase / area): the wall line or box
+ *  tool instead of free painting (map/wallshape.ts); its cells go to onBrush in one call. */
+export type Brush = { mode: 'reveal' | 'hide' | 'wall' | 'low' | 'erase' | 'spawn' | 'light' | 'door' | 'area'; size: number; npc?: Id; shape?: 'line' | 'rect'; area?: string };
 export const NPC_DRAG = 'application/x-verge-npc';
 
 /** A drawing tool and its options (client/src/draw). sizeFt 0 = a template sized by the drag. */

@@ -11,6 +11,7 @@ import { areaSquares, facingTo, fitStep, gapFeet, key, stepFrom, zoomSteps, type
 import { reachable } from '../../../shared/collision.ts';
 import { doorAt } from '../../../shared/doors.ts';
 import { drawDoors } from './doors.ts';
+import { AreaLayer } from './areas.ts';
 import { cellFeet, isFine, nearFt, perSquare, unitPx } from '../../../shared/grid.ts';
 import { Effects } from './effects.ts';
 import { castFx, spellFxOf, type SpellFx } from './spellfx.ts';
@@ -57,6 +58,7 @@ export class MapStage {
   private tokenLayer = new Container({ sortableChildren: true });
   private effects = new Effects(this.kit);
   private zonesL = new ZoneLayer(); // spell areas that stay (Scene.zones)
+  private areasL = new AreaLayer(); // named areas (Scene.areas), the DM only
   private drawL = new DrawLayer({ grid: () => this.grid, zoom: () => this.zoom, toWorld: (x, y) => this.toWorld(x, y), toScreen: (x, y) => this.toScreen(x, y), props: () => this.p, canvas: () => this.app.canvas });
   private wallT = new WallShape({ brush: () => this.p.brush, grid: () => this.grid, commit: cells => this.p.onBrush?.(cells) }); // the wall line / box tool
   private overlay = new Container();
@@ -140,7 +142,7 @@ export class MapStage {
     };
     this.host.appendChild(app.canvas);
     this.off.push(onPreview(() => this.update()));
-    this.world.addChild(this.mapSprite, this.gridG, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.effects.world);
+    this.world.addChild(this.mapSprite, this.gridG, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.areasL.root, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.effects.world);
     this.overlay.addChild(this.drawL.screen, this.effects.screen, this.label);
     // bloom and grade on the map and its overlay; the speech bubbles go on top, clean, so they stay readable
     const scene = new Container();
@@ -191,6 +193,7 @@ export class MapStage {
     this.tokens.clear();
     this.drawL.destroy();
     this.zonesL.destroy();
+    this.areasL.destroy();
     this.app.destroy(true, { children: true });
   }
 
@@ -244,6 +247,7 @@ export class MapStage {
       this.doorSig = ds;
       drawDoors(this.doorG.clear(), sc, dm);
     }
+    this.areasL.update(sc, dm); // named areas: a faint outline and the name, the DM only
     // darkness and line of sight (vision.ts): the player's vision, or the DM's "preview as" a PC
     this.vision.update(sc, visionToDraw(this.state, dm), dm ? `dm:${previewAs() || ''}` : this.p.me.id || '', this.mapSprite.visible ? this.mapSprite.texture : null, dm);
     // tokens
@@ -847,7 +851,7 @@ export class MapStage {
       this.app.canvas.style.cursor = 'crosshair';
     } else if (this.p.brush) {
       // the brush: what this drag painted so far, and the footprint under the pointer
-      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, low: 0x46c8be, erase: 0x9ca3af, spawn: 0x86efac, light: 0xffc44d, door: 0xd08a3c }[b.mode];
+      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, low: 0x46c8be, erase: 0x9ca3af, spawn: 0x86efac, light: 0xffc44d, door: 0xd08a3c, area: 0xc4b5fd }[b.mode];
       const d = this.drag;
       if (d?.kind === 'brush') {
         for (const k of d.painted) square(...(k.split(',').map(Number) as [number, number]));
