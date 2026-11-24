@@ -8,7 +8,8 @@ import { unpackScene } from '../../shared/grid.ts';
 const unpackState = (s: GameState): GameState =>
   Object.values(s.scenes).some(sc => sc.packed) ? { ...s, scenes: Object.fromEntries(Object.entries(s.scenes).map(([id, sc]) => [id, unpackScene(sc)])) } : s;
 
-export type Me = { role: 'dm' | 'player'; id?: Id; name?: string };
+/** stream: the read-only spectator page (/stream, client/src/stream/). */
+export type Me = { role: 'dm' | 'player' | 'stream'; id?: Id; name?: string };
 /** errorKey/errorParams: the refusal as a translation key (render with errorText from shared/i18n). */
 export type Res = { ok: boolean; error?: string; errorKey?: string; errorParams?: Record<string, string | number>; data?: unknown };
 
@@ -26,15 +27,35 @@ const eventSubs = new Set<(e: GameEvent) => void>();
 
 const notify = () => stateSubs.forEach(f => f());
 
-export function connect() {
-  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
-  ws = new WebSocket(url);
+let wsPath = '/ws';
+let heard = 0; // when the server last sent anything
+let beat: ReturnType<typeof setInterval> | undefined;
+const BEAT_MS = 20_000, SILENT_MS = 50_000; // a ping every 20 s; nothing back for 50 s = a dead link (tunnel blip, sleep)
+
+/** Opens the connection; `path` = '/ws?as=stream' for the stream page. Reconnects by itself. */
+export function connect(path = wsPath) {
+  wsPath = path;
+  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${path}`;
+  const sock = (ws = new WebSocket(url));
+  heard = Date.now();
+  clearInterval(beat);
+  // a link that died without a close (the stream page runs for hours): drop it and dial again
+  beat = setInterval(() => {
+    if (ws !== sock) return clearInterval(beat);
+    if (Date.now() - heard > SILENT_MS) {
+      sock.onclose = sock.onmessage = null;
+      sock.close();
+      lost(1006);
+    } else if (sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify({ t: 'ping' }));
+  }, BEAT_MS);
   ws.onopen = () => {
     connected = true;
     notify();
   };
   ws.onmessage = ev => {
+    heard = Date.now();
     const m: ServerMsg = JSON.parse(ev.data);
+    if (m.t === 'pong') return;
     if (m.t === 'hello') me = m.you;
     else if (m.t === 'state') (state = unpackState(m.s)), (lobby = null);
     else if (m.t === 'lobby') lobby = m.status;
@@ -52,15 +73,18 @@ export function connect() {
     }
     notify();
   };
-  ws.onclose = ev => {
-    connected = false;
-    for (const f of pending.values()) f({ ok: false, error: 'Disconnected', errorKey: 'err.disconnected' });
-    pending.clear();
-    // 4003: the DM turned us away or kicked us; 4001: this campaign doesn't know us. No reconnect.
-    if (ev.code === 4003 || ev.code === 4001) return (lobby = ev.code === 4003 ? 'denied' : 'gone'), (state = null), notify();
-    notify();
-    setTimeout(connect, 1500); // the server restarts or the tunnel blips: reconnect
-  };
+  ws.onclose = ev => lost(ev.code);
+}
+
+function lost(code: number) {
+  connected = false;
+  clearInterval(beat);
+  for (const f of pending.values()) f({ ok: false, error: 'Disconnected', errorKey: 'err.disconnected' });
+  pending.clear();
+  // 4003: the DM turned us away or kicked us; 4001: this campaign doesn't know us. No reconnect.
+  if (code === 4003 || code === 4001) return (lobby = code === 4003 ? 'denied' : 'gone'), (state = null), notify();
+  notify();
+  setTimeout(() => connect(), 1500); // the server restarts or the tunnel blips: reconnect
 }
 
 /** Sends an action; resolves with the server's answer (ok / error / data). */

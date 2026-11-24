@@ -3,6 +3,7 @@
   "password": "e2e-pass",
   "dmKey": "e2e-dm-key",
   "mcpToken": "e2e-mcp-token",
+  "streamKey": "e2e-stream-key",
   "secret": "e2e-only-secret-not-used-anywhere-else",
   "campaign": "guild-of-last-resort",
   "tunnel": false,

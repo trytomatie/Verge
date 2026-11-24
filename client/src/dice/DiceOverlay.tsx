@@ -14,6 +14,7 @@ type RollEv = Extract<GameEvent, { type: 'roll' }>;
 type Item = Omit<RollEv, 'dice'> & ShownRoll & { n: number };
 const MAX_DICE = 8; // shortcut: bigger pools (8d6 fireball) show their first 8 dice; the total is still right
 const HOLD = 1800, HOLD_QUEUED = 700, FADE = 350;
+const MAX_QUEUE = 4;
 let seq = 0;
 
 export function DiceOverlay({ state, me }: { state: GameState; me: Me }) {
@@ -27,7 +28,8 @@ export function DiceOverlay({ state, me }: { state: GameState; me: Me }) {
       onEvent(e => {
         if (e.type !== 'roll' || e.token) return; // rolls tied to a token (initiative) spin over its head on the map instead
         const item: Item = { ...e, ...shownRoll(e.expr, e.dice, e.total), n: ++seq };
-        if (isMine(ctx.current.state, ctx.current.me, e.who)) return setQueue(q => [...q, item]);
+        // a burst of rolls (a fight on the stream page) keeps the one playing and the newest few
+        if (isMine(ctx.current.state, ctx.current.me, e.who)) return setQueue(q => (q.length >= MAX_QUEUE ? [q[0], ...q.slice(2 - MAX_QUEUE), item] : [...q, item]));
         setChips(c => [...c.slice(-2), item]);
         setTimeout(() => setChips(c => c.filter(x => x.n !== item.n)), 4500);
       }),

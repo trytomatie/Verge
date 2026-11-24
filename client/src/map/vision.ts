@@ -83,7 +83,7 @@ export class VisionLayer {
   update(sc: Scene, vis: Uint8Array | null, who: string, map: Texture | null, dm: boolean) {
     const g = sc.grid;
     const lights = dm ? (sc.lights || []).map(l => `${l.x},${l.y}`).join(';') : '';
-    const sig = [sc.id, who, JSON.stringify(g), sc.map?.w, sc.map?.h, vis ? vis.join('') : '-', !!map, lights].join('|');
+    const sig = [sc.id, who, JSON.stringify(g), sc.map?.w, sc.map?.h, vis ? vis.join('') : '-', map ? map.uid : 0, lights].join('|'); // a new map picture is a new texture
     if (sig === this.sig) return;
     this.sig = sig;
     this.drawMarks(sc, dm);

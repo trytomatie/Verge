@@ -10,6 +10,7 @@ export interface Config {
   password: string; // the table password players type
   dmKey: string; // the DM's link carries this once (/dm?key=...)
   mcpToken: string; // bearer token for the AI's MCP endpoint
+  streamKey: string; // the stream page's link carries this (/stream?key=...): read-only, what the party sees
   secret: string; // signs cookies
   campaign: string;
   tunnel: boolean;
@@ -33,6 +34,7 @@ export function loadConfig(file = path.join(ROOT, 'verge.config.json')): Config 
     password: randomPassword(),
     dmKey: crypto.randomBytes(16).toString('hex'),
     mcpToken: crypto.randomBytes(24).toString('hex'),
+    streamKey: newStreamKey(),
     secret: crypto.randomBytes(32).toString('hex'),
     campaign: 'guild-of-last-resort',
     tunnel: false,
@@ -43,40 +45,67 @@ export function loadConfig(file = path.join(ROOT, 'verge.config.json')): Config 
   return cfg;
 }
 
+/** A fresh stream key (the DM's "New link" makes another; the old link stops working). */
+export const newStreamKey = () => crypto.randomBytes(16).toString('hex');
+
 export const COOKIE = 'verge';
+/** The stream page's own cookie, so a browser signed in as DM or player keeps that login next to it. */
+export const STREAM_COOKIE = 'verge-stream';
 const COOKIE_DAYS = 30;
-export type Who = { role: 'dm' } | { role: 'player'; id: string };
+/** stream: the spectator page (server/view.ts party view); it never acts. */
+export type Who = { role: 'dm' } | { role: 'player'; id: string } | { role: 'stream' };
 
 export function makeAuth(cfg: Config) {
   const sign = (exp: number, who: string) =>
     crypto.createHmac('sha256', cfg.secret).update(`${exp}\n${who}\n${cfg.password}`).digest('base64url');
 
+  // the stream cookie also signs the current stream key: a new key (the DM's "New link") ends every old one
+  const streamTag = () => `s:${cfg.streamKey}`;
+
   /** The signed cookie value for this login. */
-  function token(who: Who) {
+  function token(who: Exclude<Who, { role: 'stream' }>) {
     const exp = Date.now() + COOKIE_DAYS * 864e5;
     const w = who.role === 'dm' ? 'dm' : `p:${who.id}`;
     return `${exp}.${w}.${sign(exp, w)}`;
   }
 
-  function cookie(req: IncomingMessage, who: Who) {
-    const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
-    return `${COOKIE}=${token(who)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_DAYS * 86400}${secure}`;
+  const secureOf = (req: IncomingMessage) => (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
+  function cookie(req: IncomingMessage, who: Exclude<Who, { role: 'stream' }>) {
+    return `${COOKIE}=${token(who)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_DAYS * 86400}${secureOf(req)}`;
+  }
+  /** The stream page's cookie (STREAM_COOKIE), set when /stream is opened with the right key. */
+  function streamCookie(req: IncomingMessage) {
+    const exp = Date.now() + COOKIE_DAYS * 864e5;
+    return `${STREAM_COOKIE}=${exp}.s.${sign(exp, streamTag())}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_DAYS * 86400}${secureOf(req)}`;
   }
 
-  /** Who this request belongs to, from its cookie; null when not logged in. */
-  function who(req: IncomingMessage): Who | null {
+  const cookieOf = (req: IncomingMessage, name: string) => {
     let v = '';
     for (const part of String(req.headers.cookie || '').split(';')) {
       const i = part.indexOf('=');
-      if (i > 0 && part.slice(0, i).trim() === COOKIE) v = part.slice(i + 1).trim();
+      if (i > 0 && part.slice(0, i).trim() === name) v = part.slice(i + 1).trim();
     }
-    const [expStr, w, mac] = v.split('.');
-    const exp = Number(expStr);
-    if (!exp || exp < Date.now() || !w || !mac) return null;
+    return v;
+  };
+  const signedOk = (exp: number, w: string, mac: string) => {
     const want = Buffer.from(sign(exp, w));
     const got = Buffer.from(mac);
-    if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
+    return want.length === got.length && crypto.timingSafeEqual(want, got);
+  };
+
+  /** Who this request belongs to, from its cookie; null when not logged in. */
+  function who(req: IncomingMessage): Exclude<Who, { role: 'stream' }> | null {
+    const [expStr, w, mac] = cookieOf(req, COOKIE).split('.');
+    const exp = Number(expStr);
+    if (!exp || exp < Date.now() || !w || !mac || !signedOk(exp, w, mac)) return null;
     return w === 'dm' ? { role: 'dm' } : w.startsWith('p:') ? { role: 'player', id: w.slice(2) } : null;
+  }
+
+  /** Does this request carry a valid stream cookie (for the current stream key)? */
+  function streamOk(req: IncomingMessage) {
+    const [expStr, w, mac] = cookieOf(req, STREAM_COOKIE).split('.');
+    const exp = Number(expStr);
+    return !!exp && exp >= Date.now() && w === 's' && !!mac && signedOk(exp, streamTag(), mac);
   }
 
   const same = (a: string, b: string) => {
@@ -84,7 +113,13 @@ export function makeAuth(cfg: Config) {
     return x.length === y.length && crypto.timingSafeEqual(x, y);
   };
 
-  return { cookie, token, who, checkPassword: (p: string) => same(p, cfg.password), checkDmKey: (k: string) => same(k, cfg.dmKey), checkMcp: (t: string) => same(t, cfg.mcpToken) };
+  return {
+    cookie, token, who, streamCookie, streamOk,
+    checkPassword: (p: string) => same(p, cfg.password),
+    checkDmKey: (k: string) => same(k, cfg.dmKey),
+    checkMcp: (t: string) => same(t, cfg.mcpToken),
+    checkStreamKey: (k: string) => !!cfg.streamKey && same(k, cfg.streamKey),
+  };
 }
 
 /** The real client IP. Forwarded headers are only trusted from a local proxy (cloudflared). */

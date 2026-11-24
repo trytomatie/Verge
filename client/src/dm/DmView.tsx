@@ -32,6 +32,7 @@ import { StreamPanel } from './StreamPanel.tsx';
 import type { Brush } from '../map/api.ts';
 import { SoundPicker } from '../sfx.tsx';
 import { AudioSettings } from '../audio/ui.tsx';
+import { StreamLink } from '../stream/StreamLink.tsx';
 import { Toggle } from '../toggle.tsx';
 import { dmTokenItems, doorItems, doorTitle, TokenMenu, type DoorMenuAt, type MenuAt } from '../tokenmenu.tsx';
 import { DmJournalButton } from '../journal/DmJournal.tsx';
@@ -568,6 +569,7 @@ function SettingsPanel({ state }: { state: GameState }) {
       <LangPicker />
       <LobbySettings state={state} />
       <TableRules state={state} />
+      <StreamLink />
       <label className="row"><input type="checkbox" checked={!!st.allowCreate} onChange={e => set({ allowCreate: e.target.checked })} /> {t('set.allowCreate')}</label>
       <label className="row"><input type="checkbox" checked={!!st.potionBonus} onChange={e => set({ potionBonus: e.target.checked })} /> {t('set.potionBonus')}</label>
       <label className="row"><input type="checkbox" checked={!st.noPlayerDraw} onChange={e => set({ noPlayerDraw: !e.target.checked })} /> {t('set.playerDraw')}</label>

@@ -17,6 +17,7 @@ import { rewardDe } from './reward.de.ts';
 import { dmtoolsDe } from './dmtools.de.ts';
 import { fightDe } from './fight.de.ts';
 import { streamDe } from './stream.de.ts';
+import { streampageDe } from './streampage.de.ts';
 
 export const de: Record<string, string> = {
   ...streamDe, // Streamen auf Twitch: Chat-Befehle, Overlay
@@ -33,6 +34,7 @@ export const de: Record<string, string> = {
   ...desktopDe, // the Windows app: tray and dialogs
   ...jobDe, // background jobs, AI mode
   ...dmtoolsDe, // Themen, Entscheidungen, Tempo, Spielerhinweise
+  ...streampageDe, // die Stream-Seite (/stream) und ihre Link-Karte
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
   'app.connecting': 'Verbinde...',

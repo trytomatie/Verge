@@ -733,8 +733,32 @@ other PCs and runs the table).
   Twitch: `ServerOptions.noTwitch` / env `VERGE_NO_TWITCH=1` (set in playwright.config.ts) refuse Connect.
   Shortcuts: bets and ballots are lost on a restart; a kill by a reaction or a zone counts for whoever's turn it
   was; the stream tab's DM-only refusals are English.
+- **Stream page** (OBS on Twitch; `client/src/stream/`, tests `tests/stream-view.test.ts`, e2e `stream-view.spec.ts`): `/stream?key=`
+  checks `Config.streamKey` (random, in verge.config.json, never the DM key or password; `auth.checkStreamKey`) and
+  sets its own cookie `STREAM_COOKIE` (signed over the current key, so a new key ends old cookies; a DM / player
+  login in the same browser stays) and serves the app; a wrong key = 403 and counts toward the login limit. The
+  socket is `/ws?as=stream` (Who `{role: 'stream'}`): read-only (every `act` refused), `/c/` media allowed.
+  `view.ts partyView` is its viewer kind, built from an allowlist (new GameState fields never reach it by default):
+  `visionOf` = all PCs plus creatures a PC owns (`partyIds`), tokens by `tokenVisible`, PCs in full minus `ask`,
+  seen NPCs as `publicSheet` (enemyHp rule), fight order / economy of seen creatures, no tactics, last 40 public log
+  lines, no library, queue, notes, areas, encounters, lights, DM drawings, shops, handouts, journal; `eventFor` with
+  the stream Who filters events the same way; `fightFor` gives it nothing. DM: `GET /api/stream` = `{key,
+  publicUrl}`, `POST {op:'rotate'}` = `rotateStreamKey` (saves the config, closes stream sockets with 4002); card
+  `StreamLink.tsx` in Settings (one line in DmView). Client: `main.tsx` renders `StreamApp` on `/stream`; `connect('/ws?as=stream')`;
+  MapView `watch` (stage.ts: no listeners, no narration banner, `followCam` eases `followOf` = the turn's token or
+  the party into the middle of the band between `top` / `bottom` at `scale` sprite px, `streamopts.ts`); turn order
+  (`.hud-top`, so the turn flash sits under it), party cards, `Subtitles` (say / narr lines that arrive after
+  load, last two, `subtitleMs`), `DiceOverlay` (`isMine` true for the stream: every roll big; the big-roll queue is
+  capped at 4). `?ui=0`, `?scale=1-8` (default 2). Layout in `stream.css` keeps the left / right ~360 px and the
+  corners free for the `/overlay` page (another branch). Long runs: net.ts pings every 20 s (server answers
+  `pong`) and redials a link silent for 50 s; the map picture is a texture of the stage's own, destroyed on a
+  switch. A 1200-step soak (4 maps in turn, fights, rolls, lines, HP changes) levelled off at ~50 MB heap, ~250 DOM
+  nodes, steady listeners and stage objects, one map picture on the GPU at a time; GPU textures crept from 78 to
+  107, all small power-of-two pool sizes and baked sprite sheets (bounded) (`__vergeMap.stats()` counts textures /
+  stage objects). shortcut: after a New link the open page keeps redialling
+  (refused) until OBS gets the new link; speech bubbles over tokens and the subtitles both show a line.
 - **Server** (`server/app.ts` `startServer(opts)`; `server/main.ts` is only the command line): login
-  (password + name -> player, cookie), `/dm?key=`, `/c/*` campaign files, `/assets/*` sprites, websocket
+  (password + name -> player, cookie), `/dm?key=`, `/stream?key=` (above), `/c/*` campaign files, `/assets/*` sprites, websocket
   `/ws`, MCP, Vite middleware in `--dev`, cloudflared with `--tunnel`. Every folder is an option (config,
   saves, built-in and custom seeds, dist, assets; defaults = the repo); port 0 = any free port. Returns
   `{ url, port, cfg, publicUrl(), tunnel.open/close/running, campaigns.list/active/switchTo, dmCookie(), stop() }`;
@@ -773,6 +797,7 @@ other PCs and runs the table).
 | DM screen, player screen | e2e: join, claim, WASD, sheet, NPC card, start fight; screenshots checked |
 | Built looks (parts, bake, creator and creature editor) | unit-tested (bake, colours, atlas); e2e: build in the creator and the editor, token drawn on the map; placeholder art |
 | Streaming on Twitch (chat hooks, stream tab, OBS overlay) | unit-tested (IRC lines, fake socket, every hook, MCP over HTTP); e2e with the test chat and the overlay; never connected to real Twitch yet |
+| Stream page (/stream for OBS, party view, stream key) | unit-tested (party view leaks, key auth, rotation); e2e with 1920 x 1080 screenshots; soak run in Chrome; not tried in OBS itself yet |
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |
 
 Known gaps: monster AI casts only damage/heal/control spells (no buffs, summons, teleports; the AI DM can cast them with
