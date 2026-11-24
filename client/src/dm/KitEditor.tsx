@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../../../shared/i18n/index.ts';
+import { toast } from '../ui.tsx';
 import { perSquare } from '../../../shared/grid.ts';
 import type { GameState, Id, Scene } from '../../../shared/types.ts';
 
@@ -19,6 +20,23 @@ export interface KitSpot { scene: Id; sx: number; sy: number }
 const COLOR: Record<Layer, [number, number, number]> = { collision: [255, 60, 60], over: [60, 200, 255] };
 const UNDO_MAX = 30;
 const AROUND = 2; // map view: this many squares each side of the clicked one (5 x 5)
+// the last tool, brush size, tolerance and layer, kept in this browser (a convenience: works without storage too)
+const PREFS = 'verge.kitEditor';
+type Prefs = { layer: Layer; brush: number; tool: 'brush' | 'bucket'; tol: number };
+function loadPrefs(): Prefs {
+  const d: Prefs = { layer: 'collision', brush: 2, tool: 'brush', tol: 20 };
+  try {
+    const p = JSON.parse(localStorage.getItem(PREFS) || '{}');
+    return {
+      layer: p.layer === 'over' ? 'over' : d.layer,
+      brush: [1, 2, 4, 8].includes(p.brush) ? p.brush : d.brush,
+      tool: p.tool === 'bucket' ? 'bucket' : d.tool,
+      tol: Number.isInteger(p.tol) && p.tol >= 0 && p.tol <= 100 ? p.tol : d.tol,
+    };
+  } catch {
+    return d;
+  }
+}
 
 let opener: ((v: { at?: KitSpot } | null) => void) | null = null;
 /** Opens the tile kit editor: on the kit sheets, or on a kit scene's map around a square. */
@@ -105,10 +123,18 @@ function mapView(k: Kit, sc: Scene, sx: number, sy: number): View {
 function KitEditor({ spot, onClose }: { spot?: KitSpot & { sc: Scene }; onClose: () => void }) {
   const [kits, setKits] = useState<Kit[] | null>(null);
   const [sel, setSel] = useState(spot?.sc.kit?.id || '');
-  const [layer, setLayer] = useState<Layer>('collision');
-  const [brush, setBrush] = useState(2);
-  const [tool, setTool] = useState<'brush' | 'bucket'>('brush');
-  const [tol, setTol] = useState(20); // bucket: how different a colour may be and still fill (0-100)
+  const [prefs] = useState(loadPrefs);
+  const [layer, setLayer] = useState<Layer>(prefs.layer);
+  const [brush, setBrush] = useState(prefs.brush);
+  const [tool, setTool] = useState<'brush' | 'bucket'>(prefs.tool);
+  const [tol, setTol] = useState(prefs.tol); // bucket: how different a colour may be and still fill (0-100)
+  useEffect(() => {
+    try {
+      localStorage.setItem(PREFS, JSON.stringify({ layer, brush, tool, tol }));
+    } catch {
+      // no storage (private window): the settings just are not kept
+    }
+  }, [layer, brush, tool, tol]);
   const [zoom, setZoom] = useState(spot ? 3 : 4);
   const [dirty, setDirty] = useState<Record<Layer, boolean>>({ collision: false, over: false });
   const [msg, setMsg] = useState('');
@@ -324,9 +350,9 @@ function KitEditor({ spot, onClose }: { spot?: KitSpot & { sc: Scene }; onClose:
       if (!r || !r.ok) return setMsg(t('kit.saveFail'));
       for (const sc of ((await r.json()).scenes || []) as string[]) followed.add(sc);
     }
-    setDirty({ collision: false, over: false });
-    setMsg(followed.size ? t('kit.savedScenes', { n: followed.size }) : t('kit.saved'));
-    setSure(false);
+    // saved: the window closes, the toast says what followed
+    toast(followed.size ? t('kit.savedScenes', { n: followed.size }) : t('kit.saved'));
+    onClose();
   };
   const tryClose = () => {
     if ((dirty.collision || dirty.over) && !sure) return setSure(true);

@@ -70,7 +70,13 @@ test('the DM paints a kit\'s masks; a scene built from the kit follows when save
   await expect(dlg.getByRole('slider', { name: 'Tolerance' })).toBeVisible();
   await page.mouse.click(box.x + 48 * 4, box.y + 16 * 4);
   await dlg.getByRole('button', { name: 'Save' }).click();
-  await expect(dlg.getByText('Saved. 1 scene(s) built from this kit now use it.')).toBeVisible();
+  await expect(page.getByText('Saved. 1 scene(s) built from this kit now use it.')).toBeVisible(); // a toast: the window closes
+  await expect(dlg).toBeHidden();
+  // opened again: the last layer and tool are still chosen
+  await page.getByRole('button', { name: 'Tile kits' }).click();
+  await expect(dlg.getByRole('button', { name: 'Covers characters' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dlg.getByRole('button', { name: 'Fill' })).toHaveAttribute('aria-pressed', 'true');
+  await dlg.getByRole('button', { name: 'Close' }).click();
 
   const col = await sharp(path.join(dir, 'collision.png')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   expect([col.info.width, col.info.height]).toEqual([64, 32]);
@@ -114,7 +120,8 @@ test('Tile collision on the map: click a square, paint its kit tile there, the s
   const box = (await dlg.locator('canvas').boundingBox())!;
   await page.mouse.click(box.x + 40 * 3, box.y + 16 * 3); // zoom 3: the second square's pixel (8, 16)
   await dlg.getByRole('button', { name: 'Save' }).click();
-  await expect(dlg.getByText(/^Saved\. \d scene\(s\) built from this kit now use it\.$/)).toBeVisible(); // this one and the earlier test's
+  await expect(page.getByText(/^Saved\. \d scene\(s\) built from this kit now use it\.$/)).toBeVisible(); // this one and the earlier test's
+  await expect(dlg).toBeHidden();
   const col = await sharp(path.join(dir, 'collision.png')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   expect(col.data[(16 * 64 + 40) * 4 + 3]).toBeGreaterThan(0); // tile 1 on the sheet (x 32-63) is solid
   expect(col.data[(16 * 64 + 8) * 4 + 3]).toBe(0); // tile 0 untouched

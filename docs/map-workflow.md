@@ -31,7 +31,8 @@ DM screen, **scenes** tab, **Tile kits**: the kit's sheet with its tiles, **Coll
 characters** (blue). Left button paints, right button erases, middle button drags the view, Shift-click paints a
 straight line from the last stroke (a preview shows while Shift is held); brush 1 / 2 / 4 / 8 px (a reticle shows its size) or
 **Fill** (the area of similar colour around the clicked pixel, inside its tile; **Tolerance** 0-100); zoom -/+,
-Undo (also Ctrl+Z), Save. Saving rebuilds every scene built from the kit (`Scene.kit`): its walls from the
+Undo (also Ctrl+Z), Save (closes the window; a toast says how many scenes followed). The tool, brush size, tolerance
+and layer are kept for next time. Saving rebuilds every scene built from the kit (`Scene.kit`): its walls from the
 collision, its overlay from "covers characters" (hand-made wall changes on those scenes are replaced). Maps built
 afterwards use the saved masks too.
 
