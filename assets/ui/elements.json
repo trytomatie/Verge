@@ -2745,6 +2745,54 @@
    "w": 40,
    "h": 37
   },
+  "icon_lib_place_bridge": {
+   "w": 40,
+   "h": 28
+  },
+  "icon_lib_place_well": {
+   "w": 37,
+   "h": 35
+  },
+  "icon_lib_place_windmill": {
+   "w": 35,
+   "h": 39
+  },
+  "icon_lib_place_lighthouse": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_place_graveyard": {
+   "w": 37,
+   "h": 33
+  },
+  "icon_lib_place_tomb": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_lib_place_ship": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_lib_place_boat": {
+   "w": 39,
+   "h": 25
+  },
+  "icon_lib_place_campfire": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_lib_place_signpost": {
+   "w": 31,
+   "h": 37
+  },
+  "icon_lib_place_mine": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_place_statue": {
+   "w": 35,
+   "h": 39
+  },
   "icon_lib_armor_leather_armor": {
    "w": 36,
    "h": 38
