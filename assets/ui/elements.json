@@ -3513,6 +3513,54 @@
    "w": 35,
    "h": 40
   },
+  "icon_item_potion_speed": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_potion_vitality": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_potion_water_breathing": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_item_elixir_of_health": {
+   "w": 28,
+   "h": 40
+  },
+  "icon_item_philter_of_love": {
+   "w": 34,
+   "h": 40
+  },
+  "icon_item_oil_of_etherealness": {
+   "w": 32,
+   "h": 39
+  },
+  "icon_item_oil_of_sharpness": {
+   "w": 32,
+   "h": 39
+  },
+  "icon_item_oil_of_slipperiness": {
+   "w": 33,
+   "h": 40
+  },
+  "icon_item_restorative_ointment": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_item_spell_scroll_0": {
+   "w": 38,
+   "h": 36
+  },
+  "icon_item_spell_scroll_1": {
+   "w": 38,
+   "h": 36
+  },
+  "icon_item_spell_scroll_2": {
+   "w": 40,
+   "h": 37
+  },
   "icon_item_walloping_ammunition": {
    "w": 37,
    "h": 36
