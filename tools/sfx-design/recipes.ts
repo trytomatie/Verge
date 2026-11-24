@@ -105,10 +105,10 @@ const hitArmor: Recipe = (v, r) => ({
   layers: [
     crack(r, -4, 3, 4000),
     { src: rot(METAL, v), semi: r.range(-1, 1), hp: 450, gain: 0, peak: true, at: 3, cut: 520, fadeOut: 300 },
-    { src: rot(ARMOR_BODY, v), hp: 80, lp: 3500, gain: -3, peak: true, at: 4, cut: 450, fadeOut: 250 },
+    { src: rot(ARMOR_BODY, v), hp: 150, lp: 3500, gain: -3, peak: true, at: 4, cut: 450, fadeOut: 250 },
     { src: rot(['hit/gm-body', 'hit/sf-heavy', 'hit/k-punch2'], v), lp: 2500, gain: -7, peak: true, at: 5, cut: 250 },
     chime(r.range(2400, 3400), 0.35, -17, 3, [1, 2.76, 5.4], [1, 0.4, 0.2]),
-    sub(r.range(100, 120), 50, 0.14, -9),
+    sub(r.range(100, 120), 50, 0.14, -11),
   ],
   hp: 35, sat: 1.4, comp: { thr: -15, ratio: 4, att: 3, rel: 70 }, tail: { sec: 0.18, mix: 0.1, damp: 0.3 }, len: 720, fadeOut: 250, target: TARGET.hit,
 });
@@ -514,7 +514,7 @@ const death: Recipe = (v, r) => {
     layers: [
       { src: rot(['voice/human3', 'voice/human6', 'voice/human7', 'voice/grunt4', 'voice/orc-injured'], v), gain: -2, lp: 7000, hp: 90, cut: fall + 250, fadeOut: 200 },
       ...bodyFall(v, r, fall),
-      { syn: D.lp(D.mixInto(D.osc(1.6, 44, () => 1), D.pink(1.6, r), 0, 0.6), 160), env: t => Math.sin(Math.PI * Math.min(1, t / 1.6)), gain: -12, at: fall },
+      { syn: D.lp(D.mixInto(D.osc(1.1, 48, () => 1), D.pink(1.1, r), 0, 0.6), 160), env: t => Math.sin(Math.PI * Math.min(1, t / 1.1)) ** 2, gain: -21, at: fall },
     ],
     hp: 30, sat: 1.3, comp: { thr: -17, ratio: 3, att: 5, rel: 100 }, tail: { sec: 0.2, mix: 0.1 }, len: 2000, fadeOut: 700, target: TARGET.death,
   };

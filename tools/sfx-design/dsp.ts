@@ -48,7 +48,7 @@ function encode(buf: Buf, args: string[]) {
   const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(SR), '-ac', '1', '-i', '-', ...args], { input, maxBuffer: 1 << 30 });
   if (r.status !== 0) throw new Error(`ffmpeg encode ${args.at(-1)}: ${r.stderr}`);
 }
-export const writeOgg = (buf: Buf, file: string, q = 6) => encode(buf, ['-c:a', 'libvorbis', '-q:a', String(q), file]);
+export const writeOgg = (buf: Buf, file: string, q = 6) => encode(buf, ['-c:a', 'libvorbis', '-q:a', String(q), '-fflags', '+bitexact', '-flags:a', '+bitexact', file]); // bitexact: a fixed stream serial, so a re-render changes only what changed
 export const writeWav = (buf: Buf, file: string) => encode(buf, ['-c:a', 'pcm_s16le', file]);
 export const writeFlac = (buf: Buf, file: string) => encode(buf, ['-c:a', 'flac', '-sample_fmt', 's16', '-compression_level', '12', file]);
 
