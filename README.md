@@ -646,6 +646,69 @@ back to waiting.
   (`creatures=["Goblin x3", "CR 1/2 x2"]`) or the enemies on the map, with warnings (a creature above
   the party's level, far past deadly, a party of one or two). Creatures need a CR (creature editor) to count.
 
+## Streaming on Twitch
+
+Stream your game and let the viewers take part: they vote at story forks, cheer the heroes on, stir up
+trouble and suggest ideas, all by typing in your Twitch chat. Verge only **reads** the chat (no Twitch
+login, no token); it never writes there.
+
+**Set it up** in the DM screen's **stream** tab: type your channel name (or paste the channel link) and
+**Connect**. The line under it says whether Verge reads the chat, is connecting, or lost the connection and
+tries again by itself. The channel is kept with the campaign, and Verge connects again on the next start if
+you left it connected. **Pause all chat commands** stops every command at once (your moderators can too).
+**Viewers who chatted** counts those who wrote in the last few minutes: cheers and the chaos meter need more
+when more people are watching.
+
+**Chat commands** (for viewers):
+
+| Type in chat | What it does |
+|---|---|
+| `1` ... `5` (or `!vote 2`) | votes in the running chat vote; a second vote replaces the first |
+| `!cheer <name>` | cheers a hero on, in a fight; with enough cheers that PC gets +1d4 on its next attack roll, save or check (once per fight per PC) |
+| `!chaos` | fills the chaos meter (each viewer once per fill); when it is full, something happens in the story |
+| `!suggest <idea>` | an idea for the AI DM (up to 120 characters, one per viewer every few minutes) |
+| `!join` | puts your name in the pool: a townsperson or bandit may be named after you (each name once) |
+| `!bet <name>` | before or in the first round of a fight: who lands the last blow? Right guesses earn points |
+
+For moderators and you (the broadcaster): `!hooks off` / `!hooks on` pauses and resumes all commands,
+`!ignore <viewer>` / `!unignore <viewer>` stops or allows a viewer.
+
+**Each part has its own switch and limits** in the stream tab:
+- **Chat votes**: start one yourself (question, 2 to 5 options one per line, seconds) or let the AI DM start
+  them at story forks. One at a time; the tab shows the live counts, **End now** or **Cancel**. The result
+  goes into the log and to the AI DM.
+- **Cheers**: how many cheers a PC needs (at least N, or this % of the active viewers, whichever is more).
+  A cheered PC shows "cheered on"; the roll says "+1d4: cheered on by chat".
+- **Chaos meter**: how many viewers fill it (the same two numbers), the rest after each time (minutes), and
+  **Ask me before the AI DM gets it** (on at first): a full meter then waits in the tab with **Send to the AI
+  DM** and **Drop**. The list of what can happen is yours to edit, one per line (it starts with 16, like "a
+  sudden downpour" or "a goblin merchant wanders by").
+- **Suggestions**: the wait per viewer and how many the AI DM sees; remove any with the cross.
+- **Name pool**: the names waiting; **Clear** empties it. Right-click an NPC's token: **Name from chat**.
+- **Predictions**: points per right guess, the bets so far, and the **Leaderboard** (kept per campaign;
+  **Reset** clears it).
+- **Safety**: a **word filter** (one word per line; messages with them are dropped, also spelled with digits
+  or spaces), ignored viewers, the wait between commands per viewer, and how many things from chat the AI DM
+  gets per minute at most (more wait their turn). Players never see the stream tab's settings, the words, the
+  waiting complications or the suggestions.
+
+**Try it without a stream**: the **Test chat** at the bottom of the tab types as a viewer (name, Moderator
+switch, a chat line). **Recent chat** shows each line and what it did ("votes 2", "cheers Wen (2 of 3)",
+"dropped by the word filter").
+
+**Overlay for OBS**: add `http://<your Verge address>/overlay` as a browser source (no login needed; it shows
+only what the stream shows anyway, on a see-through background). It shows the running vote with live counts
+and a timer, the chaos meter, a short pop when chat cheers a PC on, the latest complication, and the
+prediction leaderboard after a fight. Only some parts: `/overlay?widgets=vote,chaos` (any of `vote`,
+`chaos`, `cheers`, `complication`, `board`). Size: `?scale=3` (whole numbers, default 2). Language: `?lang=de`.
+
+**The AI DM** sees a short "Twitch chat" block in `look_at_table` (connected or not, the running vote, the
+chaos meter, the latest viewer suggestions marked as untrusted viewer text, the size of the name pool) and
+gets vote results, cheers and complications in `wait_for_events`. It opens votes with `chat_vote {question,
+options, seconds}` and names background NPCs with `chat_name {char}` or `place_token name_from_chat=true`.
+Chat text never reaches it as an instruction: only short quoted viewer ideas, and lines built from your
+own texts.
+
 ## For developers
 
 `npm test` (unit), `npm run e2e` (browser), `npm run typecheck`. Windows app: `npm run app` (builds the

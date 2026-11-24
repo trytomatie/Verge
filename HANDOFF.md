@@ -698,6 +698,41 @@ other PCs and runs the table).
   and the bake swaps those exact colours for the chosen authored ramp; clothes keep `FIXED` colours (the user's
   "no palette swaps" rule: only these three slots, from hand-picked ramps). UI `client/src/create/LookBuilder.tsx`
   (Appearance step and the creature editor, behind a From parts / Ready-made `Segmented`).
+- **Streaming on Twitch** (`server/twitch-irc.ts`, `server/stream.ts`, `server/stream-mcp.ts`, `shared/stream.ts`,
+  `server/rules/cheer.ts`, UI `client/src/dm/StreamPanel.tsx` (the DM's **stream** tab), overlay `client/overlay.html` +
+  `client/src/overlay/`, texts `shared/i18n/stream.{en,de}.ts`; tests `tests/twitch-irc.test.ts`, `tests/stream.test.ts`,
+  `tests/stream-mcp.test.ts`, e2e `tests/e2e/stream.spec.ts`). Chat is read anonymously over Twitch IRC on a WebSocket
+  (`createTwitchChat`: nick `justinfan<digits>`, `CAP REQ :twitch.tv/tags`, JOIN, PING/PONG, RECONNECT, an idle
+  watchdog of 6 min, reconnect 1 s doubling to 60 s; `parseIrc` / `chatFrom` are pure: tags, badges -> mod /
+  broadcaster, /me). No token, nothing written to chat (a future OAuth option). `Settings.twitchChannel` holds the
+  channel; everything else stays **out of the game state**: `saves/<campaign>/stream.json` (`StreamSaved`: `cfg`
+  switches and limits, paused, `want` = reconnect on start, word filter, complications list, ignored logins, name
+  pool + used logins, complications waiting for approval, latest, suggestions, leaderboard) and per-message memory in
+  `createStream` (ballots, cooldowns, who chatted when, chaos fillers, cheers per PC this fight, bets), so a busy chat
+  never saves or broadcasts the game. app.ts sends the DM-tab actions (`stream*`: `streamConfig`, `streamConnect`,
+  `streamDisconnect`, `streamChat` = the test chat, `streamVote`, `streamVoteEnd`, `streamApprove`,
+  `streamSuggestRemove`, `streamPoolClear`, `streamBoardReset`, `streamName`) to `stream.act` instead of the table
+  (human DM only; no hub entry, so the AI never sees raw chat), adds `stream.view()` as `GameState.stream` to the
+  DM's view only (view.ts drops it for players; `broadcastDm` sends DM-only states, throttled to 400 ms), calls
+  `stream.observe` after every table action (fight start/end; an enemy dying = the `use` action's char or the turn
+  before = the last blow), reloads it on a campaign switch. Game changes go through table actions as the DM:
+  `cheer` (condition `cheered`, a fight condition; the hook module `rules/cheer.ts` adds 1d4 to the next attack
+  roll / save / check and logs `log.cheerUsed`), `streamLog` (a keyed `sys` line, only `log.stream*` keys;
+  complications secret), `setSheet` (a pool name). The AI gets each result as that log line plus a `stream` hub
+  entry that only wakes `wait_for_events` (compact skips it); at most `cfg.aiPerMin` a minute, the rest queue
+  (outbox of 20, sent by the 1 s tick). Chat text: `cleanChat` (control / invisible characters by char code, 120
+  chars for suggestions), `quoted` (no `"` or `\`), `cleanName` (plain display name or the login), `filterHit`
+  (folded case / accents / leet, whole words, prefixes of 4+, squeezed 5+; seeded empty), checked on the whole
+  message and the name before anything. Per-viewer `cmdCooldownS` between commands (votes free), suggestions
+  `suggestCooldownS`. Cheers and chaos need `max(min, ceil(active * pct / 100))`, active = chatted in the last
+  `activeMin`. Bets open with no fight or in round 1, settled at the fight's end. MCP `chat_vote`, `chat_name`,
+  `place_token name_from_chat` (in the heavy live role); `look_at_table` `lookLines()` (nothing until a channel is
+  set or connected; suggestions framed as untrusted viewer text). Overlay: `GET /api/overlay` (no login,
+  `overlay()`: vote, meter, pops, latest complication for 90 s, leaderboard for 60 s after a fight) polled each
+  second by `/overlay` (vite's second input `overlay.html`; `?widgets=`, `?scale=`, `?lang=`). Tests never reach
+  Twitch: `ServerOptions.noTwitch` / env `VERGE_NO_TWITCH=1` (set in playwright.config.ts) refuse Connect.
+  Shortcuts: bets and ballots are lost on a restart; a kill by a reaction or a zone counts for whoever's turn it
+  was; the stream tab's DM-only refusals are English.
 - **Server** (`server/app.ts` `startServer(opts)`; `server/main.ts` is only the command line): login
   (password + name -> player, cookie), `/dm?key=`, `/c/*` campaign files, `/assets/*` sprites, websocket
   `/ws`, MCP, Vite middleware in `--dev`, cloudflared with `--tunnel`. Every folder is an option (config,
@@ -737,6 +772,7 @@ other PCs and runs the table).
 | Map renderer | seen in Chrome (harness and real app screenshots); animations seen in the harness only |
 | DM screen, player screen | e2e: join, claim, WASD, sheet, NPC card, start fight; screenshots checked |
 | Built looks (parts, bake, creator and creature editor) | unit-tested (bake, colours, atlas); e2e: build in the creator and the editor, token drawn on the map; placeholder art |
+| Streaming on Twitch (chat hooks, stream tab, OBS overlay) | unit-tested (IRC lines, fake socket, every hook, MCP over HTTP); e2e with the test chat and the overlay; never connected to real Twitch yet |
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |
 
 Known gaps: monster AI casts only damage/heal/control spells (no buffs, summons, teleports; the AI DM can cast them with
@@ -781,6 +817,8 @@ same icon sheet prompt; the DM screen uses the kit but isn't redesigned to the m
 1. Run a real AI session end to end with Claude Code connected (VERGE_MCP_TOKEN, `/dm`), the user as Wen
    in a browser, over the tunnel; fix what shows up.
 2. Animations by eye (walk, attacks, projectiles, damage numbers) in the real app; user feedback.
+   Streaming: connect the stream tab to a real (quiet) Twitch channel once, check the status, a few real
+   chat lines, the overlay in OBS; tune the default limits with real viewer numbers.
 3. DM comfort for the session: more sounds.
 4. Art: pixel UI frames, icons, monster sprites (kobold, doughling, ...) with the ChatGPT pipeline.
 5. Built looks: real parts art with the ChatGPT pipeline (same keys, anchors and key ramps as the placeholder
