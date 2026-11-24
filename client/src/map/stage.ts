@@ -59,6 +59,7 @@ export class MapStage {
   private overUrl = '';
   private overTex: Texture | null = null;
   private overSig = '';
+  private wallG = new Graphics(); // the DM's wall tint, above the overlay so walls under rock tops show too
   private gridG = new Graphics();
   private groundG = new Graphics(); // movement range
   private fogG = new Graphics(); // fog of war (players: opaque; the DM: see-through) and, for the DM, walls
@@ -169,7 +170,7 @@ export class MapStage {
     };
     this.host.appendChild(app.canvas);
     this.off.push(onPreview(() => this.update()));
-    this.world.addChild(this.mapSprite, this.gridG, this.surfL.root, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.areasL.root, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.overSprite, this.overMask, this.effects.world);
+    this.world.addChild(this.mapSprite, this.gridG, this.surfL.root, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.areasL.root, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.overSprite, this.overMask, this.wallG, this.effects.world);
     this.overlay.addChild(this.drawL.screen, this.effects.screen, this.label);
     // bloom and grade on the map and its overlay; the speech bubbles go on top, clean, so they stay readable
     const scene = new Container();
@@ -433,7 +434,7 @@ export class MapStage {
    *  DM sees through it. The DM also sees the walls (blocked squares) as red-tinted squares. */
   private drawFog(sc: Scene, dm: boolean) {
     const { size, offsetX: ox, offsetY: oy, cols, rows } = sc.grid;
-    const f = this.fogG.clear();
+    const f = this.fogG.clear(), w = this.wallG.clear();
     if (sc.fog) {
       const open = new Set(sc.fog.revealed);
       for (let y = 0; y < rows; y++)
@@ -450,13 +451,28 @@ export class MapStage {
       // walls red, low furniture (Scene.low: no sight block) teal
       const low = new Set(sc.low || []);
       for (const d of sc.doors || []) for (const k of d.cells) low.add(k); // a door overrides the wall under it (drawn by doors.ts)
+      // fine scenes (1 ft cells): runs of cells as one rect and no line per cell (it read as graph paper)
+      const fine = isFine(sc.grid);
       const squares = (list: string[], fill: number, line: number) => {
         if (!list.length) return;
+        if (fine) {
+          const on = new Set(list);
+          for (let y = 0; y < rows; y++)
+            for (let x = 0; x < cols; x++) {
+              if (!on.has(`${x},${y}`)) continue;
+              let n = 1;
+              while (x + n < cols && on.has(`${x + n},${y}`)) n++;
+              w.rect(ox + x * size, oy + y * size, n * size, size);
+              x += n - 1;
+            }
+          w.fill({ color: fill, alpha: 0.3 });
+          return;
+        }
         for (const k of list) {
           const [x, y] = k.split(',').map(Number);
-          f.rect(ox + x * size, oy + y * size, size, size);
+          w.rect(ox + x * size, oy + y * size, size, size);
         }
-        f.fill({ color: fill, alpha: 0.22 }).stroke({ width: 1, color: line, alpha: 0.45, pixelLine: true });
+        w.fill({ color: fill, alpha: 0.22 }).stroke({ width: 1, color: line, alpha: 0.45, pixelLine: true });
       };
       squares(sc.walls.filter(k => !low.has(k)), 0xd04040, 0xff7a7a);
       squares((sc.low || []).filter(k => !doorAt(sc, ...(k.split(',').map(Number) as [number, number]))), 0x30b0a0, 0x7ae0d4);
