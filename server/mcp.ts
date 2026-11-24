@@ -334,7 +334,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
             .map(c => {
               const h = holderOf(s, c), p = h ? s.players[h] : undefined;
               // a battle extra (this fight only): while its player is offline, it falls back to you
-              const who = !p ? 'unclaimed -> you play it' : s.combat?.extra?.[c.id] ? `${p.name} (this fight${p.online ? '' : ', offline -> you play it'})` : `${p.name}${p.online ? '' : ' (offline)'}`;
+              const who = !p ? 'unclaimed -> you play it' : s.combat?.extra?.[c.id] ? `${p.name} (this fight${p.online ? '' : ', offline -> you play it'})` : `${p.name}${p.seat ? ' (an AI player: it plays its own turns and answers your talk; never act for it)' : ''}${p.online ? '' : ' (offline)'}`;
               return `${c.sheet.name} (${c.id}, ${c.sheet.cls || 'lvl ' + c.sheet.level}) - ${who}`;
             })
             .join('; '),

@@ -94,11 +94,18 @@ function tell(ctx: Ctx, key: string, params: Record<string, string | number>) {
 }
 
 const gate = (ctx: Ctx) => (isDmSide(ctx.actor) ? null : 'Only the DM edits what characters remember');
+/** The DM side, or a player writing their own PC's memory (an AI player seat's notes, server/seat-mcp.ts):
+ *  their own character id only, never a library NPC's or another PC's. */
+const ownGate = (ctx: Ctx, char: unknown) => {
+  const a = ctx.actor, s = ctx.state;
+  if (a.role === 'player' && s.players[a.id]?.charId === String(char ?? '') && s.characters[String(char)]?.kind === 'pc') return null;
+  return gate(ctx);
+};
 
 export const memoryHandlers: Record<string, Handler> = {
   /** Adds a fact (and/or sets the summary). char = character id, library id or memory key. */
   memoryRemember(ctx, a: { char: Id; text?: string; about?: Id[]; pin?: boolean; summary?: string }) {
-    const no = gate(ctx);
+    const no = ownGate(ctx, a.char);
     if (no) return no;
     const s = ctx.state, tg = memTarget(s, a.char);
     if (!tg) return 'No such character';
@@ -150,7 +157,7 @@ export const memoryHandlers: Record<string, Handler> = {
 
   /** Drops a fact by id. */
   memoryForget(ctx, a: { char: Id; fact: string }) {
-    const no = gate(ctx);
+    const no = ownGate(ctx, a.char);
     if (no) return no;
     const s = ctx.state, tg = memTarget(s, a.char);
     if (!tg) return 'No such character';

@@ -1,0 +1,544 @@
+// The player MCP endpoint (/mcp/player): an AI model plays one PC through a seat key (server/seats.ts).
+// Every tool acts as that PC's player, `{role:'player', id}`, through table.act, so the engine's rules,
+// refusals and view filter all apply; it never gets DM tools or DM-only information (it reads only
+// viewFor(state, player), server/seat-look.ts). Key: `Authorization: Bearer <seat key>` or `/mcp/player/<key>`.
+//
+// Each turn of a seat is a fresh CLI run (tools/ai-players/), so what a seat has been told lives here, per seat:
+// a cursor (last log line, turn, dialogue and reaction handed over). wait_for_my_turn hands out what is new and
+// moves the cursor; POST /mcp/player/peek is the runner's cheap long-poll: the same check without moving it, so
+// no model runs while nothing needs one.
+import type http from 'node:http';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { z } from 'zod';
+import type { Character, GameState, Id, Token } from '../shared/types.ts';
+import type { HotbarEntry } from '../shared/rules-api.ts';
+import { actingChar, hotbarOf, turnInfo } from '../shared/hotbar.ts';
+import { findPath, footprint, moveFeet } from '../shared/collision.ts';
+import { cellFeet } from '../shared/grid.ts';
+import { speedOf } from '../shared/spells.ts';
+import { memKey } from '../shared/memory.ts';
+import type { Hub } from './events.ts';
+import type { Table } from './table.ts';
+import { pick, strictInput } from './mcp.ts';
+import { recallText } from './memory.ts';
+import { askLine, logLine, seatLook, seatView } from './seat-look.ts';
+import { seatJoin, seatLeave, type Seat, type SeatStatus, type SeatStore } from './seats.ts';
+
+const OFFLINE_MS = 120_000; // no request for this long (and none open): the seat's player goes offline
+const BANTER = 4; // AI seats wake each other by speaking at most this many lines in a row
+const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 3) + '...' : s);
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** What a seat has been handed so far. */
+interface Cursor {
+  log: number; // the last log line number handed over
+  turn: number; // the turn stamp handed over (shared/hotbar.ts turnInfo)
+  talk: string; // the dialogue line handed over
+  ask: string; // the reaction offer handed over
+}
+
+/** Why the seat should act now (empty: nothing). Doesn't move the cursor. */
+export function wakeReasons(s: GameState, pid: Id, cur: Cursor): string[] {
+  const { v, me } = seatView(s, pid);
+  if (!me) return [];
+  const out: string[] = [];
+  const acting = actingChar(s, pid);
+  for (const c of [me, ...(acting && acting.id !== me.id ? [acting] : [])])
+    if (c.ask && JSON.stringify(c.ask) !== cur.ask) out.push(`A reaction is offered to ${c.sheet.name}: ${askLine(c)}`);
+  const ti = turnInfo(s);
+  if (s.combat && ti.charId && ti.charId === acting?.id && ti.stamp !== cur.turn) out.push(`It is ${acting.sheet.name}'s turn in the fight.`);
+  const tk = v.talk;
+  if (tk && tk.to === me.id && tk.options.length && `${tk.id}|${tk.line}` !== cur.talk) out.push(`${tk.npc} talks to you and waits for your answer (choose).`);
+  const first = me.sheet.name.split(/\s+/)[0].toLowerCase();
+  const named = new RegExp(`\\b${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+  // AI seats talking to each other: after BANTER lines in a row with no one else speaking, they stop waking each
+  // other (a human, an NPC or the DM speaking starts it again), so two models can't chat on forever.
+  const seatSpeakers = new Set(Object.values(s.characters).filter(c => c.kind === 'pc' && c.player && s.players[c.player]?.seat).map(c => c.sheet.name.toLowerCase()));
+  let run = 0;
+  for (const e of v.log) {
+    if (e.kind !== 'say' && e.kind !== 'narr') continue;
+    const who = String(e.who || '');
+    const bySeat = e.kind === 'say' && seatSpeakers.has(who.split('→')[0].trim().toLowerCase());
+    run = bySeat ? run + 1 : 0;
+    if (e.n <= cur.log) continue;
+    if (who.toLowerCase().startsWith(first)) continue; // your own words
+    if (bySeat && run > BANTER) continue;
+    const toYou = who.includes('→') && named.test(who.split('→')[1]);
+    if (toYou || named.test(e.text)) out.push(`${e.kind === 'narr' ? 'The DM' : who.split('→')[0].trim() || 'Someone'} speaks to you or about you.`);
+    else if (!s.combat && /\?\s*$/.test(e.text) && (e.kind === 'narr' || !who || /^(DM|AI DM)$/.test(who))) out.push('The DM asks the table a question.');
+  }
+  return [...new Set(out)];
+}
+
+/** The runner's view of a seat's turn: is it this seat's turn, and was it handed over already? */
+function turnState(s: GameState, pid: Id, cur: Cursor) {
+  const acting = actingChar(s, pid), ti = turnInfo(s);
+  const mine = !!s.combat && !!ti.charId && ti.charId === acting?.id;
+  return { mine, stamp: ti.stamp, open: mine && ti.stamp === cur.turn };
+}
+
+type ToolDef = { name: string; description: string; shape: z.ZodRawShape; fn: (a: any) => string | Promise<string> };
+
+export function createSeatMcp({ table, hub, seats, campaign, touched }: { table: Table; hub: Hub; seats: SeatStore; campaign: () => string; touched?: () => void }) {
+  const st = () => table.state;
+  const cursors = new Map<string, Cursor>(); // by player id (stable per PC)
+  const status = new Map<string, SeatStatus & { open: number }>();
+  const cursorOf = (pid: Id): Cursor => {
+    let c = cursors.get(pid);
+    if (!c) cursors.set(pid, (c = { log: st().logN, turn: -1, talk: '', ask: '' })); // a fresh server: old lines are no news
+    return c;
+  };
+  const statusOf = (pid: Id) => {
+    let x = status.get(pid);
+    if (!x) status.set(pid, (x = { status: 'idle', open: 0 }));
+    return x;
+  };
+
+  /** Marks the seat's player online/offline (like a websocket does for a human player). */
+  function setOnline(pid: Id, on: boolean) {
+    const p = st().players[pid];
+    if (!p || !!p.online === on) return;
+    p.online = on;
+    touched?.();
+  }
+  const offTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [pid, x] of status) if (!x.open && x.seenAt && now - x.seenAt > OFFLINE_MS) setOnline(pid, false);
+  }, 15_000);
+  offTimer.unref?.();
+
+  /** One request of a seat starts: it's here; `end` closes it. */
+  function begin(pid: Id, waiting: boolean) {
+    const x = statusOf(pid);
+    x.open++;
+    x.seenAt = Date.now();
+    if (waiting) x.status = 'waiting';
+    setOnline(pid, true);
+    return () => {
+      x.open--;
+      x.seenAt = Date.now();
+      if (waiting && x.status === 'waiting') x.status = 'idle';
+    };
+  }
+
+  /** The seat behind a request, or why not. */
+  function seatFor(key: string): Seat | string {
+    const hit = seats.byKey(key);
+    if (!hit) return 'Bad or missing seat key';
+    if (hit.campaign !== campaign()) return 'This seat belongs to a campaign that is not open right now';
+    return hit.seat;
+  }
+  /** Is the seat at the table (its player bound to its PC)? */
+  const seated = (seat: Seat) => st().players[seat.player]?.charId === seat.char;
+
+  /** Hands over everything new: moves the cursor to now. */
+  function consume(pid: Id) {
+    const s = st(), cur = cursorOf(pid), { v, me } = seatView(s, pid);
+    cur.log = s.logN;
+    const ti = turnInfo(s), acting = actingChar(s, pid);
+    if (s.combat && ti.charId === acting?.id) cur.turn = ti.stamp;
+    if (v.talk && v.talk.to === me?.id) cur.talk = `${v.talk.id}|${v.talk.line}`;
+    const asking = acting?.ask || me?.ask;
+    cur.ask = asking ? JSON.stringify(asking) : '';
+  }
+
+  /** Waits until something needs the seat (or the time is up). */
+  async function waitFor(pid: Id, timeoutS: number): Promise<string[]> {
+    const deadline = Date.now() + Math.max(0, Math.min(50, timeoutS)) * 1000;
+    for (;;) {
+      const r = wakeReasons(st(), pid, cursorOf(pid));
+      if (r.length || Date.now() >= deadline) return r;
+      await hub.wait(hub.last, Math.min(1000, deadline - Date.now())); // shortcut: also re-checks every second (some changes only log)
+    }
+  }
+
+  function toolsFor(seat: Seat): ToolDef[] {
+    const pid = seat.player;
+    const who = { role: 'player' as const, id: pid };
+    const view = () => seatView(st(), pid);
+    const me = () => actingChar(st(), pid); // the one whose turn it is (battle extras), else the own PC
+
+    /** A creature this player sees, by name (never a hidden one: only the view's tokens). */
+    const seen = (q: string): Token | string => {
+      const { v, sc } = view();
+      if (!sc) return 'No scene is open';
+      const name = (t: Token) => (t.charId && v.characters[t.charId]?.sheet.name) || t.name || t.id;
+      return pick(Object.values(sc.tokens), q, t => t.id, name, 'creature you can see');
+    };
+    const targetIds = (qs: string[] | undefined): string[] | string | undefined => {
+      if (!qs?.length) return undefined;
+      const ids: string[] = [];
+      for (const q of qs) {
+        const t = seen(q);
+        if (typeof t === 'string') return t;
+        ids.push(t.id);
+      }
+      return ids;
+    };
+    /** The turn line after an action in a fight. */
+    const turnLine = (before: number): string => {
+      const s = st(), c = me();
+      if (!s.combat || !c) return '';
+      const ti = turnInfo(s);
+      if (ti.charId !== c.id) return before === ti.stamp ? '' : 'Your turn is over.';
+      const eco = s.combat.economy[c.id];
+      if (!eco) return '';
+      const speed = speedOf(c) * (c.conditions.includes('dashing') ? 2 : 1); // as core move counts it
+      return `Still your turn: action ${eco.action ? 'ready' : 'used'}${eco.attacks ? ` (${eco.attacks} more attack${eco.attacks > 1 ? 's' : ''})` : ''}, bonus action ${eco.bonus ? 'ready' : 'used'}, ${Math.max(0, Math.floor(speed - eco.moved))} ft movement left. Call end_turn when done.`;
+    };
+    /** Runs one action as this player; returns what the player sees happen, or the engine's refusal. */
+    function run(type: string, args: Record<string, unknown>): string {
+      if (!seated(seat)) return 'Refused: your seat is not at the table right now (the DM gave this PC to someone else or took the seat back).';
+      const logN = st().logN, stamp = turnInfo(st()).stamp;
+      const action = { type, ...args };
+      const r = table.act(who, action);
+      if (!r.ok) return `Refused: ${r.error}`;
+      hub.push('action', { who: st().players[pid]?.name, role: 'player', action }); // the AI DM hears it like a browser player's
+      const lines = view().v.log.filter(e => e.n > logN).map(e => cut(logLine(e), 300));
+      return [...lines, turnLine(stamp)].filter(Boolean).join('\n') || 'Done.';
+    }
+    const entries = (): HotbarEntry[] => {
+      const c = me();
+      return c ? hotbarOf(view().v, c.id).entries : [];
+    };
+    const useEntry = (e: HotbarEntry, a: { targets?: string[]; at?: [number, number]; item?: string; slot?: number; ritual?: boolean }) => {
+      const c = me();
+      if (!c) return 'You have no character at the table';
+      const targets = targetIds(a.targets);
+      if (typeof targets === 'string') return targets;
+      let item = a.item;
+      if (e.options && item) {
+        const o = pick(e.options, item, x => x.id, x => x.name, 'thing to throw');
+        if (typeof o === 'string') return o;
+        item = o.id;
+      }
+      if (e.target === 'token' && !targets?.length && e.ally && !e.count) return run('use', { char: c.id, action: e.id, targets: [view().tok?.id].filter(Boolean), item, slot: a.slot, ritual: a.ritual });
+      return run('use', { char: c.id, action: e.id, targets, at: a.at, item, slot: a.slot, ritual: a.ritual });
+    };
+    const tgt = z.array(z.string()).optional().describe('Names of creatures you can see (from look)');
+    const at = z.tuple([z.number().int(), z.number().int()]).optional().describe('[x, y] square to aim an area at');
+
+    return [
+      {
+        name: 'look',
+        description: 'What you see right now: your character (HP, AC, conditions, actions, spells and slots), the creatures you can see with distances in feet and cover, the fight (whose turn, what you have left), a conversation waiting for your answer, and the recent log.',
+        shape: {},
+        fn: () => seatLook(st(), pid, seat.label),
+      },
+      {
+        name: 'wait_for_my_turn',
+        description: 'Call this first. Waits until something needs you: your turn in a fight, a reaction offered, a dialogue answer you must choose, someone speaking to you, or the DM asking the table. Returns why, what happened since last time, and then the same as look. If it says nothing needs you, stop.',
+        shape: { timeout_s: z.number().optional().describe('Seconds to wait, 0-50, default 30') },
+        fn: async a => {
+          const before = cursorOf(pid).log;
+          const why = await waitFor(pid, a.timeout_s ?? 30);
+          const s = st();
+          const since = view().v.log.filter(e => e.n > before).slice(-25).map(e => '  ' + cut(logLine(e), 300));
+          if (!why.length) return ['Nothing needs you right now. Stop here; you will be called again when something happens.', ...(since.length ? ['Since last time:', ...since] : [])].join('\n');
+          consume(pid);
+          statusOf(pid).status = 'playing';
+          return [`Why you are called: ${why.join(' ')}`, ...(since.length ? ['Since last time:', ...since] : []), '', seatLook(s, pid, seat.label)].join('\n');
+        },
+      },
+      {
+        name: 'move',
+        description: 'Walk your character. Either to a square (x, y from look) or toward a creature you can see (toward="Kobold": walks next to it, as far as your movement allows in a fight). Moving away from an enemy next to you can provoke an opportunity attack.',
+        shape: { x: z.number().int().optional(), y: z.number().int().optional(), toward: z.string().optional() },
+        fn: a => {
+          const c = me(), { v, sc, tok } = view();
+          const t = c && sc ? Object.values(sc.tokens).find(x => x.charId === c.id) : tok;
+          if (!c || !sc || !t) return 'Refused: your character is not on the map';
+          if (a.toward) {
+            const goal = seen(a.toward);
+            if (typeof goal === 'string') return goal;
+            const dest = walkToward(v, c, t, goal);
+            if (typeof dest === 'string') return dest;
+            return run('move', { token: t.id, x: dest.x, y: dest.y });
+          }
+          if (a.x === undefined || a.y === undefined) return 'Give x and y, or toward';
+          return run('move', { token: t.id, x: a.x, y: a.y });
+        },
+      },
+      {
+        name: 'attack',
+        description: 'Attack a creature with a weapon (the engine rolls and applies damage; it walks you into reach first if it can). weapon = which one (default: the first ready weapon).',
+        shape: { target: z.string().describe('A creature you can see'), weapon: z.string().optional() },
+        fn: a => {
+          const list = entries().filter(e => e.kind === 'weapon');
+          if (!list.length) return 'Refused: you have no weapon attack';
+          const e = a.weapon ? pick(list, a.weapon, x => x.id, x => x.name, 'weapon') : list.find(x => !x.disabled) || list[0];
+          return typeof e === 'string' ? e : useEntry(e, { targets: [a.target] });
+        },
+      },
+      {
+        name: 'cast',
+        description: 'Cast a spell from your list (look shows them with slots, range and targets). targets = creatures; at = [x,y] for an area; slot = cast at a higher level; pick = a choice the spell needs (look shows "pick:"); ritual = no slot, out of a fight.',
+        shape: { spell: z.string(), targets: tgt, at, slot: z.number().int().min(1).max(9).optional(), pick: z.string().optional(), ritual: z.boolean().optional() },
+        fn: a => {
+          const list = entries().filter(e => e.kind === 'spell');
+          if (!list.length) return 'Refused: you have no spells to cast';
+          const e = pick(list, a.spell, x => x.id, x => x.name, 'spell');
+          return typeof e === 'string' ? e : useEntry(e, { targets: a.targets, at: a.at, item: a.pick, slot: a.slot, ritual: a.ritual });
+        },
+      },
+      {
+        name: 'use_action',
+        description: 'Use anything else on your action bar by name: Dash, Disengage, Dodge, Hide, Help, Throw (item = what to throw), Shove, class features (Rage, Second Wind...), and items. targets / at as for cast.',
+        shape: { action: z.string(), targets: tgt, at, item: z.string().optional() },
+        fn: a => {
+          const e = pick(entries(), a.action, x => x.id, x => x.name, 'action');
+          return typeof e === 'string' ? e : useEntry(e, { targets: a.targets, at: a.at, item: a.item });
+        },
+      },
+      {
+        name: 'use_item',
+        description: 'Use an item you carry: drink a potion, read a scroll, use a magic item (look lists them under your actions). targets = who it is for, if anyone else.',
+        shape: { item: z.string(), targets: tgt },
+        fn: a => {
+          const list = entries().filter(e => e.id.startsWith('item:'));
+          if (!list.length) return 'Refused: you carry nothing you can use like that';
+          const e = pick(list, a.item, x => x.id, x => x.name, 'usable item');
+          return typeof e === 'string' ? e : useEntry(e, { targets: a.targets });
+        },
+      },
+      {
+        name: 'end_turn',
+        description: 'End your turn in a fight.',
+        shape: {},
+        fn: () => run('nextTurn', {}),
+      },
+      {
+        name: 'say',
+        description: 'Speak in character, out loud (one or two sentences). to = the creature you speak to (an NPC or another PC), else the whole party hears it.',
+        shape: { text: z.string(), to: z.string().optional() },
+        fn: a => {
+          let to: string | undefined;
+          if (a.to) {
+            const t = seen(a.to);
+            if (typeof t === 'string') return t;
+            to = t.id;
+          }
+          return run('say', { text: a.text, to });
+        },
+      },
+      {
+        name: 'choose',
+        description: 'Answer in a conversation: option = the number of an answer from look (1, 2, 3...), or text = your own words instead.',
+        shape: { option: z.number().int().optional(), text: z.string().optional() },
+        fn: a => {
+          if (a.option !== undefined) return run('talkReply', { choice: a.option - 1 });
+          if (a.text) return run('talkReply', { text: a.text });
+          return 'Give option or text';
+        },
+      },
+      {
+        name: 'react',
+        description: 'Answer a reaction offer (Shield, an opportunity attack, Counterspell...): use=true takes it, use=false lets it pass.',
+        shape: { use: z.boolean() },
+        fn: a => {
+          const c = [me(), view().me].find(x => x?.ask);
+          if (!c) return 'Refused: no reaction is offered to you right now';
+          return run('react', { char: c.id, use: a.use });
+        },
+      },
+      {
+        name: 'death_save',
+        description: 'Roll a death save (only while you are down at 0 HP, on your turn).',
+        shape: {},
+        fn: () => {
+          const c = me();
+          return c ? run('deathSave', { char: c.id }) : 'You have no character at the table';
+        },
+      },
+      {
+        name: 'try_something',
+        description: 'A gambit: try something creative the action bar has no button for ("I kick the brazier onto the goblins"). The DM rules on it; in a fight it costs one of your gambits.',
+        shape: { text: z.string() },
+        fn: a => {
+          const c = me();
+          return c ? run('creative', { char: c.id, text: a.text }) : 'You have no character at the table';
+        },
+      },
+      {
+        name: 'remember',
+        description: 'Write a short note your character keeps (each turn you start fresh, so write down plans, promises, who you trust, what you learned). pin = important, never folded away.',
+        shape: { text: z.string(), pin: z.boolean().optional() },
+        fn: a => {
+          const c = view().me;
+          if (!c) return 'You have no character at the table';
+          const r = run('memoryRemember', { char: c.id, text: a.text, pin: a.pin });
+          return r.startsWith('Refused') ? r : `Noted: ${cut(String(a.text), 200)}`;
+        },
+      },
+      {
+        name: 'recall',
+        description: 'Read all the notes your character keeps.',
+        shape: {},
+        fn: () => {
+          const c = view().me;
+          return c ? recallText(st(), memKey(c)) : 'You have no character at the table';
+        },
+      },
+    ];
+  }
+
+  /** The persona the endpoint tells the model (MCP instructions). */
+  function persona(seat: Seat) {
+    const name = st().characters[seat.char]?.sheet.name || 'your character';
+    return `You are ${name}, a player character in a Dungeons & Dragons 5e game on Verge, played by ${seat.label}. An AI DM runs the world and the monsters. Play in character: decide and speak as ${name} would, with the party. Keep turns quick: call wait_for_my_turn, act, then stop. Only these tools exist; the game enforces the rules, and a refusal tells you what is allowed.`;
+  }
+
+  async function call(seat: Seat, def: ToolDef, args: any) {
+    const pid = seat.player;
+    const waiting = def.name === 'wait_for_my_turn';
+    const end = begin(pid, waiting);
+    try {
+      const out = await def.fn(args || {});
+      if (!waiting && def.name !== 'look' && def.name !== 'recall') {
+        const x = statusOf(pid), what = [args?.target, args?.spell, args?.action, args?.item, args?.text, args?.toward].find(v => typeof v === 'string' && v);
+        x.last = `${def.name}${what ? `: ${cut(String(what), 60)}` : ''}${out.startsWith('Refused') ? ' (refused)' : ''}`;
+        x.lastAt = Date.now();
+      }
+      return out;
+    } catch (e) {
+      console.error(`[seat-mcp] ${def.name} failed:`, e);
+      return `Error in ${def.name}: ${(e as Error).message}`;
+    } finally {
+      end();
+    }
+  }
+
+  function keyOf(req: http.IncomingMessage) {
+    const h = String(req.headers.authorization || '');
+    if (/^bearer\s+/i.test(h)) return h.replace(/^bearer\s+/i, '').trim();
+    const m = /^\/mcp\/player\/([^/?]+)/.exec(req.url || '');
+    return m && m[1] !== 'peek' ? decodeURIComponent(m[1]) : '';
+  }
+  const json = (res: http.ServerResponse, code: number, body: unknown) => res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
+  async function readBody(req: http.IncomingMessage): Promise<any> {
+    let s = '';
+    for await (const chunk of req) {
+      s += chunk;
+      if (s.length > 10_000) throw new Error('too big');
+    }
+    try {
+      return s ? JSON.parse(s) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** POST /mcp/player/peek {timeout_s?, status?, note?, skip?}: the runner's long-poll. Answers whether the seat
+   *  should run a turn (wake reasons), and whether its fight turn is still open after one; `status`/`note` = the
+   *  runner's own state for the DM's card; `skip` hands the waiting reasons over without a model (a run that
+   *  didn't take them). */
+  async function peek(seat: Seat, req: http.IncomingMessage, res: http.ServerResponse) {
+    const b = await readBody(req);
+    const pid = seat.player, x = statusOf(pid);
+    if (typeof b.status === 'string') x.runner = cut(b.status, 20);
+    x.runnerNote = typeof b.note === 'string' && b.note ? cut(b.note, 200) : undefined;
+    if (b.skip) consume(pid);
+    if (!seated(seat)) return json(res, 200, { seated: false, wake: [], turn: { mine: false, open: false, stamp: -1 } });
+    const end = begin(pid, true);
+    let wake: string[];
+    try {
+      wake = await waitFor(pid, Number(b.timeout_s) || 0);
+    } finally {
+      end();
+    }
+    const s = st();
+    json(res, 200, { seated: true, char: seat.char, name: s.characters[seat.char]?.sheet.name, wake, turn: turnState(s, pid, cursorOf(pid)) });
+  }
+
+  const handler = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+    const url = new URL(req.url || '/', 'http://x');
+    const seat = seatFor(keyOf(req));
+    if (typeof seat === 'string') return json(res, seat.startsWith('Bad') ? 401 : 403, { error: seat });
+    if (req.method !== 'POST') return void res.writeHead(405, { allow: 'POST' }).end();
+    if (url.pathname === '/mcp/player/peek') return peek(seat, req, res);
+    const server = new McpServer({ name: 'verge-player', version: '0.1.0' }, { instructions: persona(seat) });
+    for (const def of toolsFor(seat))
+      (server.registerTool as any).call(server, def.name, { description: def.description, inputSchema: strictInput(def.name, def.shape) }, async (args: unknown) => ({ content: [{ type: 'text', text: await call(seat, def, args) }] }));
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    res.on('close', () => {
+      transport.close();
+      server.close();
+    });
+    await server.connect(transport);
+    await transport.handleRequest(req, res);
+  };
+
+  /** The DM's /api/seats: GET lists the open campaign's seats (with keys and status); POST {op, char, label?}
+   *  adds (or relabels), rotates the key, or removes one. */
+  function api(method: string, b: any): object | string {
+    const camp = campaign(), s = st();
+    const assign = (player: Id, char: Id) => {
+      const r = table.act({ role: 'dm' }, { type: 'assign', player, char });
+      return r.ok ? undefined : r.error;
+    };
+    if (method === 'POST') {
+      const char = String(b?.char || '');
+      if (!s.characters[char] || s.characters[char].kind !== 'pc') return 'No such PC';
+      if (b.op === 'add' || b.op === 'label') {
+        if (b.op === 'label' && !seats.get(camp, char)) return 'No seat for that PC';
+        const seat = seats.add(camp, char, b.label);
+        const no = seatJoin(s, seat, assign);
+        if (no) return no;
+      } else if (b.op === 'rotate') {
+        if (!seats.rotate(camp, char)) return 'No seat for that PC';
+      } else if (b.op === 'remove') {
+        const seat = seats.remove(camp, char);
+        if (!seat) return 'No seat for that PC';
+        seatLeave(s, seat, player => void table.act({ role: 'dm' }, { type: 'assign', player }));
+        cursors.delete(seat.player);
+        status.delete(seat.player);
+      } else return 'Unknown seat operation';
+      touched?.();
+    }
+    return {
+      seats: seats.list(camp).map(seat => {
+        const x = status.get(seat.player), p = st().players[seat.player];
+        return { char: seat.char, name: st().characters[seat.char]?.sheet.name || seat.char, label: seat.label, key: seat.key, online: !!p?.online, seated: seated(seat), status: x?.status || 'idle', runner: x?.runner, runnerNote: x?.runnerNote, last: x?.last, lastAt: x?.lastAt, seenAt: x?.seenAt };
+      }),
+    };
+  }
+
+  return Object.assign(handler, { api, wakeReasons: (pid: Id) => wakeReasons(st(), pid, cursorOf(pid)), stop: () => clearInterval(offTimer) });
+}
+
+/** Where to walk to end up next to `goal`: the free square around it with the shortest path, cut to the
+ *  movement left in a fight. A square, or why not. */
+function walkToward(v: GameState, c: Character, me: Token, goal: Token): { x: number; y: number } | string {
+  const sc = v.scenes[v.activeScene], feet = sc.grid.feet || 5;
+  const taken = new Set<string>();
+  for (const t of Object.values(sc.tokens)) if (t.id !== me.id) for (const [x, y] of footprint(Math.round(t.x), Math.round(t.y), t.size)) taken.add(`${x},${y}`);
+  const occupied = (x: number, y: number) => footprint(x, y, me.size).some(([a, b]) => taken.has(`${a},${b}`));
+  const gx = Math.round(goal.x), gy = Math.round(goal.y), n = me.size;
+  const ring: { x: number; y: number }[] = [];
+  for (let y = gy - n; y <= gy + goal.size; y++)
+    for (let x = gx - n; x <= gx + goal.size; x++) {
+      const inside = x > gx - n && x < gx + goal.size && y > gy - n && y < gy + goal.size;
+      if (!inside && x >= 0 && y >= 0 && x + n <= sc.grid.cols && y + n <= sc.grid.rows && !occupied(x, y)) ring.push({ x, y });
+    }
+  if (ring.some(p => p.x === Math.round(me.x) && p.y === Math.round(me.y))) return 'You are already next to it';
+  ring.sort((a, b) => cellFeet(a.x - me.x, a.y - me.y, feet) - cellFeet(b.x - me.x, b.y - me.y, feet));
+  let best: [number, number][] | null = null, bestFt = Infinity;
+  for (const p of ring.slice(0, 12)) {
+    const path = findPath(sc, { x: me.x, y: me.y }, p, me.size, undefined, occupied);
+    if (!path) continue;
+    const ft = moveFeet(sc, path, feet, me.size);
+    if (ft < bestFt) (best = path), (bestFt = ft);
+  }
+  if (!best) return 'Refused: no free way to get next to it';
+  const eco = v.combat?.economy[c.id];
+  if (!eco || turnInfo(v).charId !== c.id) return { x: best.at(-1)![0], y: best.at(-1)![1] };
+  const left = speedOf(c) * (c.conditions.includes('dashing') ? 2 : 1) - eco.moved;
+  let end = 0;
+  for (let i = 1; i < best.length; i++) {
+    if (moveFeet(sc, best.slice(0, i + 1), feet, me.size) > left + 0.01) break;
+    end = i;
+  }
+  if (!end) return 'Refused: no movement left this turn';
+  return { x: best[end][0], y: best[end][1] };
+}
