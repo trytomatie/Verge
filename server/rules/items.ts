@@ -3,16 +3,19 @@
 //                       manual or tome (+2 to a score), regain a spell slot (Pearl of Power, Rod of the Pact Keeper)
 //   item:<key>|<spell>  cast a spell from a wand / staff / ring... (charges, at will, or once a day), a spell
 //                       scroll ("Spell scroll: Fireball") or a potion that is a spell
+//   item:<key>[@<mode>] a charged item's own power (shared/magic/powers.ts, resolved in item-powers.ts)
 // and the magic items' hook module (run after the classes' and feats', server/rules/classes.ts): attack
 // riders and slayer dice, crit effects, displacement, resistances, save / check bonuses and advantage,
-// condition immunity, the Ring of Evasion, and the dawn recharge on a long rest.
+// condition immunity, the Ring of Evasion, the Scarab of Protection, Staff of Striking / Withering charges
+// spent on a hit, and the dawn recharge on a long rest.
 // shortcut: charges and daily uses are counted per creature and item kind (Character.resources `chg:<key>`,
 // `iday:<key>|<spell>`), so two wands of the same kind share them and a traded wand arrives full.
 import { msg } from '../../shared/i18n/index.ts';
-import { defOf, findLine, ITEMS, parseLine, takeItem, type ItemDef } from '../../shared/items.ts';
+import { addItem, defOf, findLine, ITEMS, parseLine, takeItem, type ItemDef } from '../../shared/items.ts';
+import { POWERS, powerCost, powerOf, type Power } from '../../shared/magic/powers.ts';
 import { activeItems, chargesLeft, itemFx, itemUse, namedType, scrollDc, scrollSpell, shiftAbility } from '../../shared/magic.ts';
 import { dropMissing } from '../../shared/equip.ts';
-import { classSpells, type CasterClass } from '../../shared/spells/index.ts';
+import { ALL_SPELLS, classSpells, type CasterClass } from '../../shared/spells/index.ts';
 import { SPELLS, statsOf } from '../../shared/spells.ts';
 import { used } from '../../shared/hotbar.ts';
 import type { Ability, Character, Id, SpellEffect, Token } from '../../shared/types.ts';
@@ -21,6 +24,7 @@ import { isRefusal } from './combat.ts';
 import type { AttackedInfo, AttackInfo, DamageInfo, HitInfo, RolledInfo, RollInfo, SavedInfo } from './classes.ts';
 import { addCond, checkRoll, damage, dropConds, has, heal, name, natOf, rollEv, saveRoll, settle } from './core.ts';
 import { castSpell } from './spells.ts';
+import { usePower } from './item-powers.ts';
 import type { Recovery } from '../../shared/classes/types.ts';
 
 const res = (c: Character) => (c.resources ??= {});
@@ -37,25 +41,36 @@ function useUp(c: Character, i: number) {
   dropMissing(c);
 }
 
-/** Spends charges; after the last one an item that can be destroyed rolls a d20: on a 1 it's gone. */
+/** Spends charges; after the last one an item that can be destroyed rolls a d20: on a 1 it's gone. One that is
+ *  `gone` with its last charge always goes; `into` = what is left instead (Wand of Scowls -> Wand of Smiles). */
 function spendCharges(ctx: Ctx, c: Character, d: ItemDef, n: number) {
   res(c)[`chg:${d.key}`] = used(c, `chg:${d.key}`) + n;
-  if (chargesLeft(c, d) > 0 || !d.charges?.destroy) return;
-  const r = rollEv(ctx, name(c), `${d.name}: last charge`, '1d20');
-  if (natOf(r) !== 1) return;
+  const ch = d.charges;
+  if (chargesLeft(c, d) > 0 || !ch || (!ch.destroy && !ch.gone)) return;
+  if (!ch.gone) {
+    const r = rollEv(ctx, name(c), `${d.name}: last charge`, '1d20');
+    if (natOf(r) !== 1) return;
+  }
   const i = lineOf(c, d.key);
+  const known = ch.into && ITEMS[ch.into];
+  const into = known ? known.name : ch.into;
   if (i >= 0) useUp(c, i);
+  if (into) addItem(c.sheet.inventory, into);
   delete res(c)[`chg:${d.key}`];
-  ctx.log('act', msg('log.itemDestroyed', { name: name(c), _item: `item.${d.key}` }));
+  delete res(c)[`arm:${d.key}`];
+  ctx.log('act', msg(into ? 'log.itemTurns' : 'log.itemDestroyed', { name: name(c), _item: `item.${d.key}`, _into: known ? `item.${ch.into}` : into || '' }));
 }
 
-export function useItem(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[] = [], a: { at?: [number, number]; dir?: string; slot?: number } = {}): Result {
-  const [key, spell] = id.split('|');
+export function useItem(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[] = [], a: { at?: [number, number]; dir?: string; slot?: number; item?: string } = {}): Result {
+  const [head, spell] = id.split('|');
+  const [key, mode] = head.split('@');
   const d = ITEMS[key];
   const i = d ? lineOf(c, key, spell) : -1;
   if (!d || i < 0 || findLine(c.sheet.inventory, i) < 0) return refuse('err.noItem', { item: key });
   const line = c.sheet.inventory[i];
   if (spell) return castFromItem(ctx, c, me, d, line, i, spell, targets, a);
+  const p = powerOf(key, mode);
+  if (p) return powerFromItem(ctx, c, me, d, p, targets, a);
   if (d.heal || d.potion) return drink(ctx, c, me, d, line, i);
   if (d.use) return useOwn(ctx, c, d, i);
   return refuse('err.cantUse', { item: d.name });
@@ -81,6 +96,21 @@ function castFromItem(ctx: Ctx, c: Character, me: Token, d: ItemDef, line: strin
   if (potion) useUp(c, i);
   else if (is.per) res(c)[`iday:${d.key}|${spell}`] = used(c, `iday:${d.key}|${spell}`) + 1;
   else if (cost) spendCharges(ctx, c, d, cost);
+  return r;
+}
+
+/** A charged item's own power: it must work (worn / held, attuned), the pick must be one of its options and the
+ *  charges must be there; they are spent once it worked (item-powers.ts). */
+function powerFromItem(ctx: Ctx, c: Character, me: Token, d: ItemDef, p: Power, targets: Token[], a: { at?: [number, number]; dir?: string; item?: string }): Result {
+  if (!activeItems(c.sheet).some(([, x]) => x.key === d.key)) return refuse(d.attune ? 'err.notAttuned' : 'err.notWorn', { _item: `item.${d.key}` });
+  const pick = a.item === undefined || a.item === '' ? undefined : String(a.item);
+  if (p.picks && pick !== undefined && !p.picks.includes(pick)) return refuse('err.badPick', { pick, picks: p.picks.join(', ') });
+  const cost = powerCost(p, pick), left = chargesLeft(c, d);
+  const arming = p.arm && pick !== 'off' && !res(c)[`arm:${d.key}`];
+  if (left < cost || (arming && !left)) return refuse('err.noCharges', { _item: `item.${d.key}`, n: left });
+  const r = usePower(ctx, c, me, d, p, targets, { ...a, item: pick });
+  if (isRefusal(r)) return r;
+  if (cost) spendCharges(ctx, c, d, cost);
   return r;
 }
 
@@ -188,13 +218,14 @@ const isKind = (ctx: Ctx, c: Character, types: string[]) => types.some(t => new 
 const weaponDef = (x: AttackInfo) => (x.a.spell ? undefined : defOf(x.a.name));
 
 // typed damage of a hit that lands once the hit stands (attacked): Holy Avenger's radiant, Sword of Life Stealing
-const due = new WeakMap<Ctx, { att: Id; hits: { dmg: string; type?: string; label: string }[]; behead?: boolean; temp?: number }>();
+const due = new WeakMap<Ctx, { att: Id; hits: { dmg: string; type?: string; label: string }[]; behead?: boolean; temp?: number; wither?: boolean }>();
 
 export function attack(x: AttackInfo) {
   const fx = itemFx(x.tgt);
   if (fx.attackedDis) x.adv(-1, 'displaced');
   if (fx.spellAttackedDis && x.a.spell) x.adv(-1, 'spellguard');
   if (fx.noCrit) x.critOn = 21; // shortcut: Adamantine Armor also stops a natural 20 from always hitting
+  if (has(x.tgt, 'scintillating')) x.adv(-1, 'scintillating'); // Robe of Scintillating Colors
 }
 
 export function rolled(x: RolledInfo) {
@@ -212,6 +243,20 @@ export function hit(x: HitInfo) {
     if (d.vs.type) later.push({ dmg: d.vs.dmg, type: d.vs.type, label: d.name });
     else x.extra(`+${d.vs.dmg}`, 'slayer');
   }
+  // Staff of Striking / Withering, readied on the bar: the charges go on this hit
+  const armed = res(x.att)[`arm:${d.key}`] || 0, pw = POWERS[d.key]?.find(q => q.arm);
+  let wither = false;
+  if (armed && pw?.damage && chargesLeft(x.att, d) > 0) {
+    const n = Math.min(armed, chargesLeft(x.att, d));
+    const [die, type] = pw.damage.split(' ');
+    const m = /^(\d+)d(\d+)$/.exec(die);
+    const expr = `+${m ? `${Number(m[1]) * n}d${m[2]}` : die}`;
+    if (x.typed) x.typed(expr, type, 'item-charge');
+    else x.extra(expr, 'item-charge');
+    delete res(x.att)[`arm:${d.key}`];
+    spendCharges(x.ctx, x.att, d, n);
+    wither = d.key === 'staff-of-withering';
+  }
   let behead = false, temp = 0;
   if (x.crit && d.crit) {
     const living = !isKind(x.ctx, x.tgt, ['construct', 'undead']);
@@ -222,7 +267,7 @@ export function hit(x: HitInfo) {
     if (d.crit.temp && living) temp = d.crit.temp;
     behead = !!d.crit.behead;
   }
-  if (later.length || behead || temp) due.set(x.ctx, { att: x.att.id, hits: later, behead, temp });
+  if (later.length || behead || temp || wither) due.set(x.ctx, { att: x.att.id, hits: later, behead, temp, wither });
 }
 
 export function attacked(x: AttackedInfo) {
@@ -234,6 +279,15 @@ export function attacked(x: AttackedInfo) {
   const hits = d.hits.map(h => ({ char: x.tgt.id, damage: Math.max(0, rollEv(x.ctx, who, h.label, h.dmg, { crit: x.crit }).total), type: h.type, by: x.att.id }));
   if (hits.length) settle(x.ctx, `${who}: ${d.hits[0].label}`, hits);
   if (d.temp) x.att.sheet.hp.temp = Math.max(x.att.sheet.hp.temp, d.temp);
+  // Staff of Withering: CON save DC 15 or disadvantage on STR and CON checks and saves for an hour
+  if (d.wither && !has(x.tgt, 'dead')) {
+    const sv = saveRoll(x.ctx, x.tgt, 'con', ['withered'], 15, 0, { spell: 'item:staff-of-withering', by: x.att.id });
+    x.ctx.log('roll', msg('log.spSave', { _sp: 'item.staff-of-withering', target: name(x.tgt), sv, dc: 15, _ab: 'ab.con', _res: sv >= 15 ? 'frag.saved' : 'frag.failed', _dmg: '' }), { who });
+    if (sv < 15 && addCond(x.tgt, 'withered', x.ctx)) {
+      (x.att.effects ??= []).push({ id: newId('e'), spell: 'item:staff-of-withering', slot: 0, left: 600, targets: [x.tgt.id], conds: ['withered'] });
+      x.ctx.log('act', msg('log.isCond', { name: name(x.tgt), _cond: 'cond.withered' }));
+    }
+  }
   // Vorpal Sword: the head comes off (not the headless, not legendary creatures: the 6d8 above instead)
   if (d.behead && !/legendary|headless|no head/i.test([...x.tgt.sheet.features, x.tgt.sheet.notes || ''].join(' ')) && x.tgt.sheet.hp.cur > 0) {
     ctx_log(x, 'log.behead');
@@ -244,9 +298,11 @@ const ctx_log = (x: AttackedInfo, key: string) => x.ctx.log('act', msg(key, { na
 
 export function roll(x: RollInfo) {
   const fx = itemFx(x.c);
+  if (has(x.c, 'withered') && x.kind !== 'init' && (x.ability === 'str' || x.ability === 'con')) x.adv(-1, 'withered'); // Staff of Withering
   if (x.kind === 'save') {
     if (fx.save) x.bonus += `+${fx.save}`;
     if (fx.adv?.includes(`save:${x.key}`)) x.adv(1, 'item');
+    if (fx.spellSaveAdv && x.spell && ALL_SPELLS[x.spell]) x.adv(1, 'item'); // Scarab of Protection: against spells
   } else if (x.kind === 'check') {
     if (fx.check) x.bonus += `+${fx.check}`;
     if (fx.adv?.includes(x.key)) x.adv(1, 'item');
@@ -265,10 +321,14 @@ export function immune(c: Character, cond: string) {
   return !!itemFx(c).condImmune?.includes(cond);
 }
 
-/** Ring of Evasion: a failed DEX save succeeds instead, for a charge (used at once; shortcut: no prompt). */
+/** Ring of Evasion: a failed DEX save succeeds instead, for a charge; Scarab of Protection: a failed save against a
+ *  necromancy spell or an undead's effect, for a charge (used at once; shortcut: no prompt, no reaction spent). */
 export function saved(x: SavedInfo) {
-  if (x.ab !== 'dex' || !itemFx(x.c).dexSaveCharge) return x.total;
-  const d = activeItems(x.c.sheet).map(([, d]) => d).find(d => d.fx?.dexSaveCharge && chargesLeft(x.c, d) > 0);
+  const fx = itemFx(x.c), by = x.by ? x.ctx.state.characters[x.by] : undefined;
+  const dex = x.ab === 'dex' && !!fx.dexSaveCharge;
+  const necro = !!fx.necroSaveCharge && ((!!x.spell && ALL_SPELLS[x.spell]?.school === 'nec') || (!!by && isKind(x.ctx, by, ['undead'])));
+  if (!dex && !necro) return x.total;
+  const d = activeItems(x.c.sheet).map(([, d]) => d).find(d => ((dex && d.fx?.dexSaveCharge) || (necro && d.fx?.necroSaveCharge)) && chargesLeft(x.c, d) > 0);
   if (!d) return x.total;
   spendCharges(x.ctx, x.c, d, 1);
   x.ctx.log('act', msg('log.itemSave', { name: name(x.c), _item: `item.${d.key}` }));
