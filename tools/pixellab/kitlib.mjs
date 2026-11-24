@@ -35,7 +35,9 @@ export async function loadKit(dir) {
   const W = raw.info.width;
   const px = (x, y) => { const i = (y * W + x) * 4; return raw.data.subarray(i, i + 4); };
   const tiles = meta.tileset_data.tiles.map(t => ({ p: [0, 1, 2, 3].map(r => t.pattern_4x4[`row_${r}`]), bb: t.bounding_box }));
-  for (const t of tiles) Object.assign(t, trace(t, T, px));
+  // a flat set (no wall-face tiles, e.g. mud <-> cobbles): both terrains walkable, nothing over the tokens
+  const flat = !tiles.some(t => t.p.flat().includes(2));
+  for (const t of tiles) Object.assign(t, flat ? { solid: new Uint8Array(T * T), over: new Uint8Array(T * T) } : trace(t, T, px));
   // masks the kit carries (an imported kit, or a <name>-collision.png next to a raw one) win over the tracing
   const mask = async (file, key) => {
     if (!fs.existsSync(file)) return false;
@@ -47,7 +49,7 @@ export async function loadKit(dir) {
   const imported = path.basename(sheet) === 'sheet.png';
   await mask(imported ? path.join(dir, 'collision.png') : sheet.replace('-tileset15.png', '-collision.png'), 'solid');
   if (imported) await mask(path.join(dir, 'over.png'), 'over');
-  return { T, meta, sheet, raw, tiles };
+  return { T, meta, sheet, raw, tiles, flat };
 }
 
 /** One tile's traced masks. */

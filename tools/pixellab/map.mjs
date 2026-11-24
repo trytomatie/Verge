@@ -21,7 +21,7 @@ const double = args.includes('--double');
 const si = args.indexOf('--scale'), SCALE = si >= 0 ? Math.max(1, Math.round(Number(args[si + 1]) || 1)) : 1;
 const [dir, layoutFile, out] = args.filter((a, i) => a !== '--double' && (si < 0 || (i !== si && i !== si + 1)));
 const kit = await loadKit(dir);
-const { T, raw, tiles } = kit;
+const { T, raw, tiles, flat } = kit;
 
 let L = fs.readFileSync(layoutFile, 'utf8').replace(/\r/g, '').split('\n').filter(l => l.trim());
 const W0 = Math.max(...L.map(l => l.length));
@@ -33,7 +33,7 @@ const R = L.length, C = L[0].length;
 const at = (x, y) => {
   x = Math.max(0, Math.min(C - 1, x)); y = Math.max(0, Math.min(R - 1, y));
   if (L[y][x] === '#') return 1;
-  return y > 0 && L[y - 1][x] === '#' ? 2 : 0;
+  return !flat && y > 0 && L[y - 1][x] === '#' ? 2 : 0; // a flat kit (no wall faces): just the two terrains
 };
 const centre = t => [t.p[1][1], t.p[1][2], t.p[2][1], t.p[2][2]];
 
