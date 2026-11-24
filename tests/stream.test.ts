@@ -11,6 +11,7 @@ import type { ServerMsg } from '../shared/protocol.ts';
 import { startServer } from '../server/app.ts';
 import { COOKIE, STREAM_COOKIE } from '../server/auth.ts';
 import { eventFor, partyView, viewFor } from '../server/view.ts';
+import { followOf, streamOptions, subtitleMs } from '../client/src/stream/streamopts.ts';
 import { makeState, sheet } from './fixture.ts';
 
 const STREAM = { role: 'stream' } as const;
@@ -123,6 +124,21 @@ test('party view: events of seen creatures only, no secret rolls', () => {
   assert.ok(eventFor(s, { type: 'damage', token: 'ts', amount: 3 }, STREAM), 'Zib sees this one');
   const say = eventFor(s, { type: 'say', token: 'th', who: 'Voice', text: 'Psst', ms: 900 }, STREAM);
   assert.deepEqual(say, { type: 'say', token: undefined, who: 'Voice', text: 'Psst', ms: 900 }, 'words without the hidden speaker');
+});
+
+test('stream page: URL options, whom the camera follows, how long a subtitle stays', () => {
+  assert.deepEqual(streamOptions(''), { ui: true, scale: 2 });
+  assert.deepEqual(streamOptions('?key=k&ui=0&scale=3'), { ui: false, scale: 3 });
+  for (const bad of ['0', '9', '2.5', 'x']) assert.equal(streamOptions(`?scale=${bad}`).scale, 2, `scale=${bad}`);
+  const s = table();
+  const v = partyView(s);
+  assert.deepEqual(followOf(v).sort(), ['tw', 'tz'], 'an unseen creature\'s turn: the party');
+  s.combat!.turn = 1;
+  assert.deepEqual(followOf(partyView(s)), ['ts'], 'the turn\'s creature');
+  s.combat = null;
+  assert.deepEqual(followOf(partyView(s)).sort(), ['tw', 'tz'], 'out of a fight: the party');
+  assert.equal(subtitleMs('Hi'), 3500);
+  assert.equal(subtitleMs('x'.repeat(1000)), 12_000);
 });
 
 /* ------------------------------------------------------------------ the server */
