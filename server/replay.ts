@@ -8,8 +8,11 @@ import { packKeys } from '../shared/grid.ts';
 import { visionMatters } from '../shared/vision.ts';
 import { tokenVisible, visionOf } from './view.ts';
 
+// Size caps: the fights ride in every undo snapshot and save, so they stay small (a step is ~1 KB with ten
+// creatures; a usual fight is under 100 steps).
 export const FIGHTS_KEEP = 3;
-export const FRAMES_KEEP = 600; // steps per fight; the oldest go first
+export const FRAMES_KEEP = 300; // steps per fight; the oldest go first
+export const FRAMES_TOTAL = 500; // steps over all kept fights; older fights go first (the newest stays)
 const LOG_PER_STEP = 30;
 
 let fightN = 0;
@@ -28,8 +31,8 @@ export function beginFight(s: GameState, logFrom: number) {
   const f: Fight = { id: `f${Date.now().toString(36)}${(fightN++).toString(36)}`, scene: sc.id, name: sc.name, grid: { ...sc.grid }, start: Date.now(), logN: logFrom, cast: {}, frames: [] };
   if (sc.map) f.map = { ...sc.map };
   (s.fights ||= []).push(f);
-  if (s.fights.length > FIGHTS_KEEP) s.fights.splice(0, s.fights.length - FIGHTS_KEEP);
   recordStep(s);
+  trim(s);
 }
 
 /** Records a step of the running fight if anything changed (positions, HP, conditions, the turn) or new log
@@ -62,10 +65,12 @@ const logLine = (e: LogEntry): LogEntry => {
 
 function push(s: GameState, f: Fight, round: number, turn: Id | undefined) {
   const sc = s.scenes[f.scene];
-  const players = Object.values(s.players).filter(p => !p.lobby).map(p => {
+  const seated = Object.values(s.players).filter(p => !p.lobby);
+  let players: { id: Id; who: { role: 'player'; id: Id }; vis: ReturnType<typeof visionOf> }[] | undefined; // made on first need (sight is the costly part)
+  const sightOf = () => (players ||= seated.map(p => {
     const who = { role: 'player', id: p.id } as const;
     return { id: p.id, who, vis: visionOf(s, who) };
-  });
+  }));
   const sight = visionMatters(sc); // walls or darkness: each player sees what their own PCs see
   const tokens: FightToken[] = [];
   for (const t of Object.values(sc.tokens)) {
@@ -76,9 +81,9 @@ function push(s: GameState, f: Fight, round: number, turn: Id | undefined) {
     if (t.facing) ft.f = t.facing;
     if (c.conditions.length) ft.c = [...c.conditions];
     if (!tokenVisible(s, t.id, undefined, null)) ft.see = 0; // hidden, under the fog, behind the curtain
-    else if (sight && players.length) {
-      const see = players.filter(p => tokenVisible(s, t.id, p.who, p.vis)).map(p => p.id);
-      if (see.length < players.length) ft.see = see.length ? see : 0;
+    else if (sight && seated.length && c.kind !== 'pc') { // PCs: every player sees them
+      const see = sightOf().filter(p => tokenVisible(s, t.id, p.who, p.vis)).map(p => p.id);
+      if (see.length < seated.length) ft.see = see.length ? see : 0;
     }
     tokens.push(ft);
   }
@@ -88,4 +93,12 @@ function push(s: GameState, f: Fight, round: number, turn: Id | undefined) {
   if (!log.length && prev && prev.round === round && prev.turn === turn && JSON.stringify(prev.tokens) === JSON.stringify(tokens)) return;
   f.frames.push({ round, ...(turn ? { turn } : {}), tokens, log });
   if (f.frames.length > FRAMES_KEEP) f.frames.splice(0, f.frames.length - FRAMES_KEEP);
+  trim(s);
+}
+
+/** Drops the oldest fights past FIGHTS_KEEP, or while all their steps together are over FRAMES_TOTAL. */
+function trim(s: GameState) {
+  const list = s.fights || [];
+  let total = list.reduce((n, f) => n + f.frames.length, 0);
+  while (list.length > 1 && (list.length > FIGHTS_KEEP || total > FRAMES_TOTAL)) total -= list.shift()!.frames.length;
 }

@@ -3,7 +3,7 @@
 // into a state for the map renderer (shared/replay.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FIGHTS_KEEP, FRAMES_KEEP } from '../server/replay.ts';
+import { FIGHTS_KEEP, FRAMES_KEEP, FRAMES_TOTAL } from '../server/replay.ts';
 import { createTable } from '../server/table.ts';
 import { fightFor, viewFor } from '../server/view.ts';
 import { replayChar, replayState, stepEvents } from '../shared/replay.ts';
@@ -126,6 +126,15 @@ test('replay: only the last fights are kept, each up to a number of steps; undo 
   assert.equal(rec(table).frames.length, FRAMES_KEEP);
   table.act(DM, { type: 'endCombat' });
   assert.equal(rec(table).id, first);
+  // a second long fight: both together are too many steps, so the older one goes
+  table.act(DM, { type: 'startCombat' });
+  for (let i = 0; i < FRAMES_TOTAL - FRAMES_KEEP + 5; i++) table.act(DM, { type: 'move', token: kob.token, x: 5 + (i % 2), y: 4 });
+  assert.equal(table.state.fights!.length, 1);
+  assert.notEqual(rec(table).id, first);
+  table.act(DM, { type: 'endCombat' });
+  table.act(DM, { type: 'undo' });
+  table.act(DM, { type: 'undo' }); // back before the second fight: the first one is there again
+  assert.equal(rec(table).id, first);
   for (let i = 0; i < FIGHTS_KEEP + 1; i++) (table.act(DM, { type: 'startCombat' }), table.act(DM, { type: 'endCombat' }));
   assert.equal(table.state.fights!.length, FIGHTS_KEEP);
   assert.ok(!table.state.fights!.some(f => f.id === first), 'the oldest went');
@@ -165,4 +174,28 @@ test('replay: a step as a state for the map renderer, and the hits between steps
   assert.equal(s2.scenes.s1.fog, undefined);
   const fogged = replayState(elsewhere, { ...f, fog: '' }, 0);
   assert.deepEqual(fogged.scenes.s1.fog, { revealed: [] });
+});
+
+test('replay: in the dark each player gets only what their own PCs saw then', () => {
+  const s = makeState();
+  s.scenes.s1.light = 'dark';
+  s.characters.wen.sheet.inventory.push('Torch');
+  s.characters.wen.player = 'p1';
+  s.players.p1.charId = 'wen';
+  s.characters.zib.player = 'p2';
+  s.players.p2 = { id: 'p2', name: 'Dana', charId: 'zib' };
+  s.scenes.s1.walls = [0, 1, 2, 3, 4, 5, 6, 7].map(y => `5,${y}`); // Zib behind a wall, away from the torch
+  Object.assign(s.scenes.s1.tokens.tz, { x: 7, y: 1 });
+  const table = createTable(s, { rng: () => 4 });
+  const near = table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 3, y: 1 }).data as { token: string };
+  const far = table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 9, y: 7 }).data as { token: string };
+  table.act(DM, { type: 'startCombat' });
+  table.act(DM, { type: 'endCombat' });
+  const f = rec(table);
+  const first = f.frames[0].tokens;
+  assert.deepEqual(first.find(t => t.id === near.token)!.see, ['p1'], 'Wen has the torch');
+  assert.equal(first.find(t => t.id === far.token)!.see, 0);
+  assert.equal(first.find(t => t.id === 'tz')!.see, undefined, 'PCs: everyone');
+  assert.ok(fightFor(table.state, f.id, P1)!.cast[near.token]);
+  assert.equal(fightFor(table.state, f.id, { role: 'player', id: 'p2' })!.cast[near.token], undefined);
 });
