@@ -244,6 +244,33 @@ other PCs and runs the table).
   MCP calls; requests with `X-Verge-Watcher: 1` or `?watcher=1` are the watcher script (dozing; its
   wait_for_events returning events = waking until the AI's next call, 2 min max). main.ts adds
   `aiPresence` to every view (unset while `aiRole` is off), broadcast on change. Tests: `tests/presence.test.ts`.
+- **AI player seats** (`server/seats.ts`, `server/seat-mcp.ts`, `server/seat-look.ts`, runner `tools/ai-players/`,
+  card `client/src/dm/AiPlayers.tsx`, texts `shared/i18n/seats.{en,de}.ts`, tests `tests/seats.test.ts`,
+  `tests/ai-players.test.ts` + fake CLI `tests/ai-players/fake-cli.ts`): a model plays one PC over `/mcp/player`
+  with a seat key. Keys live in `<savesDir>/ai-seats.json` per campaign id (never in the game state, a view, an undo
+  step or a campaign export); DM-only `/api/seats` (GET list with keys + status, POST `{op: add|label|rotate|remove,
+  char, label?}`; the card polls it every 3 s). A seat's Player (`ai-<charId>`, `Player.seat`, name = the label) is
+  added outside act like a login and bound with the DM's `assign`; `remove` unbinds and deletes it. Every tool runs
+  `table.act({role:'player', id})` and pushes the hub action like the websocket does (the AI DM's
+  `wait_for_events` hears it); refusals are the engine's text. `look` reads only `viewFor(state, player)` (+ the
+  PC's own memory): distances/reach/cover from core `gap` / `reachOf` / `coverAc` on the filtered state; targets
+  resolve only among the view's tokens. Per-seat cursor in memory (log n, turn stamp, talk, ask): `wakeReasons`
+  (own turn via `actingChar`, a reaction `ask`, a talk `to` the PC with options, a say/narration naming the PC's
+  first name or `→ PC`, out of a fight a DM/narration line ending in "?"; seat-to-seat speech stops waking after
+  `BANTER` = 4 lines in a row). `wait_for_my_turn` consumes; `POST /mcp/player/peek {timeout_s, status, note,
+  skip}` is the runner's non-consuming long-poll (also reports `turn.open` = its turn was handed over and is still
+  running; `status` = the runner's word for the card). Online: any seat request sets `Player.online`, 120 s without
+  one clears it. memory.ts `ownGate`: a player may `memoryRemember` / `memoryForget` its own PC's memory only.
+  `look_at_table` marks seat players "(an AI player ... never act for it)". Runner (`run.ts`): per seat peek ->
+  CLI run (prompt on stdin, `turnPrompt`) -> peek(0); a fight turn left open gets up to 2 "still your turn" runs,
+  then `end_turn` over MCP; a wake not taken twice is `skip`ped; errors back off 5 s doubling to 2 min. Adapters
+  (`adapters.ts`): codex (`exec --ignore-user-config --ephemeral -s read-only`, `--disable shell_tool,
+  unified_exec, ...`, MCP via `-c mcp_servers.verge.url` + `bearer_token_env_var`), claude (`-p --tools ""
+  --strict-mcp-config --allowedTools mcp__verge__*` + deny list), untested gemini / qwen (project settings in the
+  working folder), copilot (`--additional-mcp-config`), cursor (`.cursor/mcp.json` + `cli.json`), custom.
+  `resolveCommand` runs npm `.cmd` shims through node (no shell quoting). Shortcuts: cursors and status are in
+  memory (a server restart re-reads nothing: old lines are no news); an undo past a seat's creation drops its
+  Player (the seat then refuses until the DM makes it again); the banter cap counts by PC name.
 - **Client** (`client/`): React + Vite; `net.ts` (websocket store, `act`), `ui.tsx` (shared pieces, the
   info card), `dm/DmView.tsx` (GM screen with pinnable cards; the compact action bar of the creature it acts for, following the turn), `player/bar.tsx` (the BG3 bar + `useAim`, shared by both screens), `player/PlayerView.tsx` (sheet
   drawer, talk panel, claim screen), `map/` (PixiJS renderer: `MapView` + stage/tokens/effects/sprites;
@@ -798,6 +825,7 @@ other PCs and runs the table).
 | Built looks (parts, bake, creator and creature editor) | unit-tested (bake, colours, atlas); e2e: build in the creator and the editor, token drawn on the map; placeholder art |
 | Streaming on Twitch (chat hooks, stream tab, OBS overlay) | unit-tested (IRC lines, fake socket, every hook, MCP over HTTP); e2e with the test chat and the overlay; never connected to real Twitch yet |
 | Stream page (/stream for OBS, party view, stream key) | unit-tested (party view leaks, key auth, rotation); e2e with 1920 x 1080 screenshots; soak run in Chrome; not tried in OBS itself yet |
+| AI player seats (player MCP, runner, DM card) | unit-tested + runner end to end with a fake CLI; live: Claude Code (Sonnet) played a fight turn, shell/file/web refused; Codex flags parse but its live turn is untested (the login on this machine was revoked); gemini/qwen/copilot/cursor adapters untested |
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |
 
 Known gaps: monster AI casts only damage/heal/control spells (no buffs, summons, teleports; the AI DM can cast them with
@@ -851,3 +879,5 @@ same icon sheet prompt; the DM screen uses the kit but isn't redesigned to the m
    library keeps portraits up to 300 chars, so a cut data URL doesn't fit: draw it from the look instead).
 6. Plan milestones 4-5 (`docs/plan.md`).
 7. Windows app later: auto-update, a portable zip, code signing (unsigned now: SmartScreen warns on install).
+8. AI players: one live Codex turn once `codex login` works again (`npm run ai-players -- --once --only <PC>`);
+   a longer stream test with several seats (pacing, banter, reactions); try the untested adapters when installed.

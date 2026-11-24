@@ -572,6 +572,7 @@ export interface Player {
   online?: boolean;
   lobby?: 'waiting' | 'denied'; // not at the table yet (server/lobby.ts); unset = let in
   rolls?: number[]; // character creation: the server's 4d6-drop-lowest scores, until the character is made
+  seat?: boolean; // an AI player seat (server/seats.ts): a model plays this PC over the player MCP endpoint
 }
 
 export interface Settings {

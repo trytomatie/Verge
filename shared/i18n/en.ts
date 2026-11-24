@@ -19,6 +19,7 @@ import { desktopEn } from './desktop.en.ts';
 import { dmtoolsEn } from './dmtools.en.ts';
 import { streamEn } from './stream.en.ts';
 import { streampageEn } from './streampage.en.ts';
+import { seatsEn } from './seats.en.ts';
 
 export const en: Record<string, string> = {
   ...streamEn, // streaming on Twitch: chat hooks, overlay
@@ -36,6 +37,7 @@ export const en: Record<string, string> = {
   ...desktopEn, // the Windows app: tray and dialogs
   ...dmtoolsEn, // note topics, rulings, pacing, player hints
   ...streampageEn, // the stream page (/stream) and its link card
+  ...seatsEn, // AI players (seat keys)
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
   'app.connecting': 'Connecting...',

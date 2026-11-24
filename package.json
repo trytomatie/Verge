@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
     "bot": "node tools/bot.ts",
+    "ai-players": "node tools/ai-players/run.ts",
     "shot": "node tools/shot.ts",
     "app": "vite build && node desktop/build.ts && electron .",
     "dist": "vite build && node desktop/build.ts && electron-builder --config desktop/electron-builder.json --win nsis && node desktop/check-package.ts"

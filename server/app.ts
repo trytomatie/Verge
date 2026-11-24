@@ -12,6 +12,8 @@ import { campaignStore } from './campaigns.ts';
 import { admitted, joinPlayer } from './lobby.ts';
 import { createHub } from './events.ts';
 import { createMcp } from './mcp.ts';
+import { createSeatMcp } from './seat-mcp.ts';
+import { createSeatStore } from './seats.ts';
 import { staleJobIds } from './heavy.ts';
 import { AUDIO_MAX_BYTES, listAudio, storeAudio } from './audio.ts';
 import { MAP_MAX_BYTES, storeMap } from './scenes.ts';
@@ -301,6 +303,8 @@ export async function startServer(opts: ServerOptions = {}) {
     return [campaignDir(cfg.campaign, seeds), path.join(savesDir, cfg.campaign)].map(d => path.join(d, rel)).find(f => fs.existsSync(f) && fs.statSync(f).isFile());
   };
   const mcp = createMcp({ table, hub, auth, mapFile, stream, campaigns:{ list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name), onLink: l => ((aiLink = l), broadcastState()), onPresence: p => ((aiPresence = p), broadcastState()) });
+  // AI player seats (server/seats.ts, server/seat-mcp.ts): keys in a file next to the saves, never in the state
+  const seatMcp = createSeatMcp({ table, hub, seats: createSeatStore(path.join(savesDir, 'ai-seats.json')), campaign: () => cfg.campaign, touched: () => (saver.save(table.state), broadcastState()) });
   // Heavy AI mode: a job whose worker disconnected or went quiet goes back to waiting (server/heavy.ts).
   const staleTimer = setInterval(() => {
     for (const id of staleJobIds(table.state, n => mcp.sessions.lastOfWorker(n), Date.now())) table.act({ role: 'dm' }, { type: 'jobRetry', id });
@@ -312,6 +316,7 @@ export async function startServer(opts: ServerOptions = {}) {
     const url = new URL(req.url || '/', 'http://x');
     const p = url.pathname;
     try {
+      if (p === '/mcp/player' || p.startsWith('/mcp/player/')) return await seatMcp(req, res); // AI player seats
       if (p === '/mcp' || p.startsWith('/mcp/')) return await mcp(req, res);
 
       if (p === '/api/login' && req.method === 'POST') {
@@ -400,6 +405,12 @@ export async function startServer(opts: ServerOptions = {}) {
         }
         const r = req.method === 'POST' ? campaignOp(await body(req, 100e6)) : {};
         return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, { ...r, active: cfg.campaign, list: campaigns.list() });
+      }
+      // AI player seats (DM only): list with keys and status, add / relabel / new key / remove (server/seat-mcp.ts)
+      if (p === '/api/seats') {
+        if (who?.role !== 'dm' || !originOk(req)) return json(res, 403, { error: 'DM only' });
+        const r = seatMcp.api(req.method || 'GET', req.method === 'POST' ? await body(req, 10_000) : {});
+        return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, r);
       }
       // the DM's own music and ambience: upload (raw body, ?name=) and list; served under /c/audio/
       if (p === '/api/audio') {
@@ -567,6 +578,7 @@ export async function startServer(opts: ServerOptions = {}) {
         clearInterval(staleTimer);
         twitch?.disconnect();
         stream.stop(); // writes its stream.json
+        seatMcp.stop();
         saver.flush();
         for (const ws of clients.keys()) ws.terminate();
         wss.close();

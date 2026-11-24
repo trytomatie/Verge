@@ -1,0 +1,15 @@
+{
+  "server": "http://localhost:8090",
+  "turnTimeoutS": 300,
+  "seats": [
+    { "name": "Wen", "cli": "codex", "model": "gpt-5.5", "effort": "low", "key": "paste the seat key from the DM's AI players card" },
+    { "name": "Zib", "cli": "claude", "model": "sonnet", "key": "paste the seat key from the DM's AI players card" },
+    { "name": "Ostric", "cli": "claude", "model": "haiku", "key": "paste the seat key from the DM's AI players card" }
+  ],
+  "untested examples": [
+    { "name": "Gemini PC", "cli": "gemini", "model": "gemini-2.5-pro", "key": "..." },
+    { "name": "Qwen PC", "cli": "qwen", "key": "..." },
+    { "name": "Copilot PC", "cli": "copilot", "model": "gpt-5", "key": "..." },
+    { "name": "Cursor PC", "cli": "cursor", "model": "auto", "key": "..." }
+  ]
+}

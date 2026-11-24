@@ -17,3 +17,5 @@ campaigns/grimgar/
 assets/sprites/grim-*
 tools/grimgar-*
 tools/grimgar-art/
+# AI player seats: the runner config holds seat keys (copy players.example.json)
+tools/ai-players/players.json
