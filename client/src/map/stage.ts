@@ -199,6 +199,9 @@ export class MapStage {
     on(c, 'pointerleave', () => ((this.ptr.inside = false), this.drawPointer()));
     on(c, 'wheel', e => this.wheel(e), { passive: false });
     on(c, 'contextmenu', e => e.preventDefault());
+    // middle button pans (down): the browser's own middle-click auto-scroll and paste must not start
+    on(c, 'mousedown', e => e.button === 1 && e.preventDefault());
+    on(c, 'auxclick', e => e.button === 1 && e.preventDefault());
     // the DM drops an NPC from the library onto a square
     on(c, 'dragover', e => this.p.onDropNpc && e.dataTransfer?.types.includes(NPC_DRAG) && (e.preventDefault(), (e.dataTransfer.dropEffect = 'copy')));
     on(c, 'drop', e => {

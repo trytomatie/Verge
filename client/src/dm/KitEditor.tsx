@@ -118,6 +118,9 @@ function KitEditor({ spot, onClose }: { spot?: KitSpot & { sc: Scene }; onClose:
   const hover = useRef<[number, number] | null>(null); // the view pixel under the pointer: the reticle
   const undo = useRef<{ layer: Layer; img: ImageData }[]>([]);
   const painting = useRef<{ erase: boolean; last: [number, number] | null } | null>(null);
+  const panning = useRef<{ x: number; y: number; left: number; top: number } | null>(null); // middle button: drag the view
+  const lastDab = useRef<[number, number] | null>(null); // where the last stroke ended: Shift-click draws a line from it
+  const shift = useRef(false);
   const kit = kits?.find(k => k.id === sel);
 
   const refresh = useCallback(async () => {
@@ -152,8 +155,18 @@ function KitEditor({ spot, onClose }: { spot?: KitSpot & { sc: Scene }; onClose:
       g.strokeRect(v.focus.x * zoom + 1, v.focus.y * zoom + 1, v.focus.n * zoom - 2, v.focus.n * zoom - 2);
       g.lineWidth = 1;
     }
+    // Shift held: the straight line a click would paint from the last stroke's end
+    const h = hover.current, l0 = lastDab.current;
+    if (h && l0 && shift.current && tool === 'brush') {
+      g.beginPath();
+      g.moveTo((l0[0] + 0.5) * zoom, (l0[1] + 0.5) * zoom);
+      g.lineTo((h[0] + 0.5) * zoom, (h[1] + 0.5) * zoom);
+      g.lineWidth = Math.max(1, brush * zoom);
+      g.strokeStyle = 'rgba(255,255,255,.35)';
+      g.stroke();
+      g.lineWidth = 1;
+    }
     // the reticle: the brush's square (the bucket: the one pixel it starts from), dark and light so it shows anywhere
-    const h = hover.current;
     if (h) {
       const n = tool === 'brush' ? brush : 1, r0 = Math.floor((n - 1) / 2);
       const x = (h[0] - r0) * zoom, y = (h[1] - r0) * zoom, w = n * zoom;
@@ -196,11 +209,14 @@ function KitEditor({ spot, onClose }: { spot?: KitSpot & { sc: Scene }; onClose:
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Shift' && shift.current !== (e.type === 'keydown')) (shift.current = e.type === 'keydown'), draw();
+      if (e.type !== 'keydown') return;
       if (e.key === 'Escape') (e.stopPropagation(), tryClose());
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') (e.preventDefault(), doUndo());
     };
     addEventListener('keydown', esc, true);
-    return () => removeEventListener('keydown', esc, true);
+    addEventListener('keyup', esc, true);
+    return () => (removeEventListener('keydown', esc, true), removeEventListener('keyup', esc, true));
   });
 
   /** One dab of the brush at view pixel (x, y): each of its pixels lands on the sheet pixel under it. */
@@ -249,6 +265,12 @@ function KitEditor({ spot, onClose }: { spot?: KitSpot & { sc: Scene }; onClose:
     if (!data.current) return;
     e.preventDefault();
     (e.target as Element).setPointerCapture(e.pointerId);
+    if (e.button === 1) {
+      const box = canvas.current!.parentElement!;
+      panning.current = { x: e.clientX, y: e.clientY, left: box.scrollLeft, top: box.scrollTop };
+      return;
+    }
+    if (e.button !== 0 && e.button !== 2) return;
     const d = data.current;
     undo.current.push({ layer, img: d.masks[layer].getContext('2d')!.getImageData(0, 0, d.kit.w, d.kit.h) });
     if (undo.current.length > UNDO_MAX) undo.current.shift();
@@ -259,10 +281,18 @@ function KitEditor({ spot, onClose }: { spot?: KitSpot & { sc: Scene }; onClose:
       draw();
       return;
     }
-    painting.current = { erase: e.button === 2, last: null };
+    // Shift-click: a straight line from where the last stroke ended (move() paints from `last` to here)
+    painting.current = { erase: e.button === 2, last: e.shiftKey && lastDab.current ? lastDab.current : null };
     move(e);
   };
   const move = (e: React.PointerEvent) => {
+    const pan = panning.current;
+    if (pan) {
+      const box = canvas.current!.parentElement!;
+      box.scrollLeft = pan.left - (e.clientX - pan.x);
+      box.scrollTop = pan.top - (e.clientY - pan.y);
+      return;
+    }
     const p = painting.current;
     const [x, y] = at(e);
     hover.current = [x, y];
@@ -271,9 +301,10 @@ function KitEditor({ spot, onClose }: { spot?: KitSpot & { sc: Scene }; onClose:
     const [x0, y0] = p.last || [x, y], n = Math.max(Math.abs(x - x0), Math.abs(y - y0), 1);
     for (let i = 0; i <= n; i++) stamp(Math.round(x0 + ((x - x0) * i) / n), Math.round(y0 + ((y - y0) * i) / n), p.erase);
     p.last = [x, y];
+    lastDab.current = [x, y];
     draw();
   };
-  const up = () => void (painting.current = null);
+  const up = () => void ((painting.current = null), (panning.current = null));
   const doUndo = () => {
     const d = data.current, u = undo.current.pop();
     if (!d || !u) return;
@@ -339,7 +370,7 @@ function KitEditor({ spot, onClose }: { spot?: KitSpot & { sc: Scene }; onClose:
               {spot && t('kit.hintMap')} {t(layer === 'collision' ? 'kit.hintCollision' : 'kit.hintOver')} {tool === 'bucket' && t('kit.hintBucket')}
             </p>
             <div className="scroll kit-view">
-              <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => ((hover.current = null), draw())} onContextMenu={e => e.preventDefault()} />
+              <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onMouseDown={e => e.button === 1 && e.preventDefault()} onPointerLeave={() => ((hover.current = null), draw())} onContextMenu={e => e.preventDefault()} />
             </div>
           </>
         )}

@@ -28,7 +28,8 @@ Importing again keeps edited masks (`--retrace` traces them anew).
 ## 3. Edit the masks in Verge
 
 DM screen, **scenes** tab, **Tile kits**: the kit's sheet with its tiles, **Collision** (red) or **Covers
-characters** (blue). Left button paints, right button erases; brush 1 / 2 / 4 / 8 px (a reticle shows its size) or
+characters** (blue). Left button paints, right button erases, middle button drags the view, Shift-click paints a
+straight line from the last stroke (a preview shows while Shift is held); brush 1 / 2 / 4 / 8 px (a reticle shows its size) or
 **Fill** (the area of similar colour around the clicked pixel, inside its tile; **Tolerance** 0-100); zoom -/+,
 Undo (also Ctrl+Z), Save. Saving rebuilds every scene built from the kit (`Scene.kit`): its walls from the
 collision, its overlay from "covers characters" (hand-made wall changes on those scenes are replaced). Maps built
