@@ -48,12 +48,15 @@ function KitEditor({ onClose }: { onClose: () => void }) {
   const [sel, setSel] = useState('');
   const [layer, setLayer] = useState<Layer>('collision');
   const [brush, setBrush] = useState(2);
+  const [tool, setTool] = useState<'brush' | 'bucket'>('brush');
+  const [tol, setTol] = useState(20); // bucket: how different a colour may be and still fill (0-100)
   const [zoom, setZoom] = useState(4);
   const [dirty, setDirty] = useState<Record<Layer, boolean>>({ collision: false, over: false });
   const [msg, setMsg] = useState('');
   const [sure, setSure] = useState(false); // close with unsaved changes: click again
   const view = useRef<HTMLCanvasElement>(null);
-  const data = useRef<{ kit: Kit; sheet: HTMLImageElement; masks: Record<Layer, HTMLCanvasElement> } | null>(null);
+  const data = useRef<{ kit: Kit; sheet: HTMLImageElement; px: Uint8ClampedArray; masks: Record<Layer, HTMLCanvasElement> } | null>(null);
+  const hover = useRef<[number, number] | null>(null); // the pixel under the pointer: the reticle
   const undo = useRef<{ layer: Layer; img: ImageData }[]>([]);
   const painting = useRef<{ erase: boolean; last: [number, number] | null } | null>(null);
   const kit = kits?.find(k => k.id === sel);
@@ -84,7 +87,17 @@ function KitEditor({ onClose }: { onClose: () => void }) {
     g.strokeStyle = 'rgba(255,255,255,.35)';
     g.lineWidth = 1;
     for (const tl of k.tiles) g.strokeRect(tl.x * zoom + 0.5, tl.y * zoom + 0.5, k.tile * zoom - 1, k.tile * zoom - 1);
-  }, [layer, zoom]);
+    // the reticle: the brush's square (the bucket: the one pixel it starts from), dark and light so it shows anywhere
+    const h = hover.current;
+    if (h) {
+      const n = tool === 'brush' ? brush : 1, r0 = Math.floor((n - 1) / 2);
+      const x = (h[0] - r0) * zoom, y = (h[1] - r0) * zoom, w = n * zoom;
+      g.strokeStyle = 'rgba(0,0,0,.85)';
+      g.strokeRect(x - 0.5, y - 0.5, w + 1, w + 1);
+      g.strokeStyle = 'rgba(255,255,255,.95)';
+      g.strokeRect(x + 0.5, y + 0.5, w - 1, w - 1);
+    }
+  }, [layer, zoom, tool, brush]);
 
   // load the selected kit's sheet and masks
   useEffect(() => {
@@ -99,7 +112,12 @@ function KitEditor({ onClose }: { onClose: () => void }) {
         for (let i = 0; i < img.data.length; i += 4) if (img.data[i + 3] > 0) img.data.set([r, gr, b, 255], i);
         g.putImageData(img, 0, 0);
       }
-      data.current = { kit, sheet, masks: { collision: col, over } };
+      const sc = document.createElement('canvas');
+      sc.width = kit.w;
+      sc.height = kit.h;
+      const sg = sc.getContext('2d')!;
+      sg.drawImage(sheet, 0, 0);
+      data.current = { kit, sheet, px: sg.getImageData(0, 0, kit.w, kit.h).data, masks: { collision: col, over } };
       undo.current = [];
       setDirty({ collision: false, over: false });
       draw();
@@ -129,6 +147,28 @@ function KitEditor({ onClose }: { onClose: () => void }) {
       g.fillRect(x - r0, y - r0, brush, brush);
     }
   };
+  /** The bucket: from (x, y), every pixel of the same tile whose colour on the sheet is within the tolerance of
+   *  the start pixel's, reached through such pixels (4 neighbours), is painted (or erased). */
+  const fill = (x: number, y: number, erase: boolean) => {
+    const d = data.current!, k = d.kit, tl = k.tiles.find(t => x >= t.x && y >= t.y && x < t.x + k.tile && y < t.y + k.tile);
+    if (!tl) return;
+    const g = d.masks[layer].getContext('2d')!, img = g.getImageData(0, 0, k.w, k.h), [r, gr, b] = COLOR[layer];
+    const i0 = (y * k.w + x) * 4, c0 = [d.px[i0], d.px[i0 + 1], d.px[i0 + 2], d.px[i0 + 3]];
+    const max = (tol / 100) * 255 * 2; // summed RGB distance; transparent pixels only match transparent ones
+    const near = (i: number) => (d.px[i + 3] === 0 || c0[3] === 0 ? d.px[i + 3] === c0[3] : Math.abs(d.px[i] - c0[0]) + Math.abs(d.px[i + 1] - c0[1]) + Math.abs(d.px[i + 2] - c0[2]) <= max);
+    const seen = new Uint8Array(k.tile * k.tile), stack = [[x, y]];
+    while (stack.length) {
+      const [px, py] = stack.pop()!;
+      if (px < tl.x || py < tl.y || px >= tl.x + k.tile || py >= tl.y + k.tile) continue;
+      const j = (py - tl.y) * k.tile + (px - tl.x), i = (py * k.w + px) * 4;
+      if (seen[j] || !near(i)) continue;
+      seen[j] = 1;
+      if (erase) img.data[i + 3] = 0;
+      else img.data.set([r, gr, b, 255], i);
+      stack.push([px + 1, py], [px - 1, py], [px, py + 1], [px, py - 1]);
+    }
+    g.putImageData(img, 0, 0);
+  };
   const at = (e: React.PointerEvent): [number, number] => {
     const rc = view.current!.getBoundingClientRect();
     return [Math.floor((e.clientX - rc.left) / zoom), Math.floor((e.clientY - rc.top) / zoom)];
@@ -140,6 +180,13 @@ function KitEditor({ onClose }: { onClose: () => void }) {
     const d = data.current;
     undo.current.push({ layer, img: d.masks[layer].getContext('2d')!.getImageData(0, 0, d.kit.w, d.kit.h) });
     if (undo.current.length > UNDO_MAX) undo.current.shift();
+    setDirty(v => ({ ...v, [layer]: true }));
+    setSure(false);
+    if (tool === 'bucket') {
+      fill(...at(e), e.button === 2);
+      draw();
+      return;
+    }
     painting.current = { erase: e.button === 2, last: null };
     move(e);
     setDirty(v => ({ ...v, [layer]: true }));
@@ -147,8 +194,9 @@ function KitEditor({ onClose }: { onClose: () => void }) {
   };
   const move = (e: React.PointerEvent) => {
     const p = painting.current;
-    if (!p) return;
     const [x, y] = at(e);
+    hover.current = [x, y];
+    if (!p) return draw();
     // a line from the last point, so a fast stroke has no holes
     const [x0, y0] = p.last || [x, y], n = Math.max(Math.abs(x - x0), Math.abs(y - y0), 1);
     for (let i = 0; i <= n; i++) stamp(Math.round(x0 + ((x - x0) * i) / n), Math.round(y0 + ((y - y0) * i) / n), p.erase);
@@ -167,14 +215,16 @@ function KitEditor({ onClose }: { onClose: () => void }) {
   const save = async () => {
     const d = data.current;
     if (!d) return;
+    const followed = new Set<string>(); // scenes built from this kit, rebuilt by the server
     for (const l of ['collision', 'over'] as Layer[]) {
       if (!dirty[l]) continue;
       const blob = await new Promise<Blob | null>(res => d.masks[l].toBlob(res, 'image/png'));
       const r = blob && (await fetch(`/api/kits/mask?id=${encodeURIComponent(d.kit.id)}&layer=${l}`, { method: 'POST', body: blob, headers: { 'content-type': 'image/png' } }));
       if (!r || !r.ok) return setMsg(t('kit.saveFail'));
+      for (const sc of ((await r.json()).scenes || []) as string[]) followed.add(sc);
     }
     setDirty({ collision: false, over: false });
-    setMsg(t('kit.saved'));
+    setMsg(followed.size ? t('kit.savedScenes', { n: followed.size }) : t('kit.saved'));
     setSure(false);
   };
   const tryClose = () => {
@@ -200,13 +250,21 @@ function KitEditor({ onClose }: { onClose: () => void }) {
               <button className={`btn ${layer === 'collision' ? 'on' : ''}`} onClick={() => setLayer('collision')} aria-pressed={layer === 'collision'}>{t('kit.collision')}</button>
               <button className={`btn ${layer === 'over' ? 'on' : ''}`} onClick={() => setLayer('over')} aria-pressed={layer === 'over'}>{t('kit.over')}</button>
               <span className="muted">{t('kit.brush')}</span>
-              {[1, 2, 4].map(b => <button key={b} className={`btn ${brush === b ? 'on' : ''}`} onClick={() => setBrush(b)} aria-pressed={brush === b}>{b}</button>)}
+              {[1, 2, 4, 8].map(b => <button key={b} className={`btn ${tool === 'brush' && brush === b ? 'on' : ''}`} onClick={() => (setTool('brush'), setBrush(b))} aria-pressed={tool === 'brush' && brush === b}>{b}</button>)}
+              <button className={`btn ${tool === 'bucket' ? 'on' : ''}`} onClick={() => setTool('bucket')} aria-pressed={tool === 'bucket'}>{t('kit.bucket')}</button>
+              {tool === 'bucket' && (
+                <label className="row kit-tol">
+                  <span className="muted">{t('kit.tolerance')}</span>
+                  <input type="range" min={0} max={100} value={tol} onChange={e => setTol(Number(e.target.value))} aria-label={t('kit.tolerance')} />
+                  <span className="muted">{tol}</span>
+                </label>
+              )}
               <button className="btn" onClick={() => setZoom(z => Math.max(2, z - 1))} aria-label={t('kit.zoomOut')}>−</button>
               <button className="btn" onClick={() => setZoom(z => Math.min(10, z + 1))} aria-label={t('kit.zoomIn')}>+</button>
             </div>
-            <p className="muted kit-hint">{t(layer === 'collision' ? 'kit.hintCollision' : 'kit.hintOver')}</p>
+            <p className="muted kit-hint">{t(layer === 'collision' ? 'kit.hintCollision' : 'kit.hintOver')} {tool === 'bucket' && t('kit.hintBucket')}</p>
             <div className="scroll kit-view">
-              <canvas ref={view} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={e => e.preventDefault()} />
+              <canvas ref={view} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => ((hover.current = null), draw())} onContextMenu={e => e.preventDefault()} />
             </div>
           </>
         )}

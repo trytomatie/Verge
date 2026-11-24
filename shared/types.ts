@@ -287,6 +287,9 @@ export interface Scene {
   // image size in px; over: an optional picture of the same size drawn above the tokens (wall tops and rims a
   // character stands behind, transparent elsewhere; made by tools/pixellab/map.mjs)
   map?: { url: string; w: number; h: number; over?: string };
+  // a map built from a tile kit (server/kits.ts): the kit and the kit tile on each 5 ft square (row by row), so a
+  // saved kit mask rebuilds the scene's walls and overlay
+  kit?: { id: string; tiles: number[] };
   grid: { size: number; offsetX: number; offsetY: number; feet: number; cols: number; rows: number };
   tokens: Record<Id, Token>;
   // Fog of war: revealed squares "x,y" (undefined = no fog). It lifts by itself where the PCs see

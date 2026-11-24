@@ -28,8 +28,11 @@ Importing again keeps edited masks (`--retrace` traces them anew).
 ## 3. Edit the masks in Verge
 
 DM screen, **scenes** tab, **Tile kits**: the kit's sheet with its tiles, **Collision** (red) or **Covers
-characters** (blue). Left button paints, right button erases, brush 1 / 2 / 4 px, zoom -/+, Undo (also Ctrl+Z),
-Save. Every map built from the kit afterwards uses the saved masks.
+characters** (blue). Left button paints, right button erases; brush 1 / 2 / 4 / 8 px (a reticle shows its size) or
+**Fill** (the area of similar colour around the clicked pixel, inside its tile; **Tolerance** 0-100); zoom -/+,
+Undo (also Ctrl+Z), Save. Saving rebuilds every scene built from the kit (`Scene.kit`): its walls from the
+collision, its overlay from "covers characters" (hand-made wall changes on those scenes are replaced). Maps built
+afterwards use the saved masks too.
 
 ## 4. Layout and build
 
@@ -39,13 +42,14 @@ character both ways.
 
 `node tools/pixellab/map.mjs <saves>/<campaign>/kits/<id> <layout.txt> <out prefix> [--double]` writes
 `<out>.png` (32 px per 5 ft square), `<out>-over.png` (the kit's overlay pixels, transparent elsewhere) and
-`<out>.json` (`{ grid, walls }` for a fine scene: 1 ft cells of 6.4 px; a cell is a wall when half its pixels are
-solid). A raw kit folder works too (its masks are traced on the fly).
+`<out>.json` (`{ grid, walls, kit }` for a fine scene: 1 ft cells of 6.4 px; a cell is a wall when half its pixels
+are solid; `kit`: the kit id and the kit tile on each square). A raw kit folder works too (its masks are traced on
+the fly, no `kit`).
 
 ## 5. Into Verge
 
 Upload both pictures (`POST /api/maps?name=...`, DM only) and add the scene with
-`sceneAdd { name, map: { url, w, h, over: <overlay url> }, grid, walls, entry }`. The overlay is drawn above the
+`sceneAdd { name, map: { url, w, h, over: <overlay url> }, grid, walls, kit, entry }`. The overlay is drawn above the
 tokens and hidden under the players' fog and where their vision shows nothing. Single spots on one map: the DM's
 wall brushes (1 ft).
 

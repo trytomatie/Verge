@@ -7,9 +7,11 @@
 //   <out>.png       the map, one tile (32 px) per 5 ft square
 //   <out>-over.png  the kit's overlay pixels (rock tops and rims; transparent elsewhere): Scene.map.over, drawn
 //                   above the tokens, so a character standing at a rock's edge is partly behind it
-//   <out>.json      { grid, walls }: a fine scene (1 ft cells); a cell is a wall when half its pixels are solid in
-//                   the kit's collision
+//   <out>.json      { grid, walls, kit }: a fine scene (1 ft cells); a cell is a wall when half its pixels are solid
+//                   in the kit's collision; kit (imported kits only): its id and the kit tile on each square, so
+//                   saving the kit in Verge's kit editor rebuilds the scene (pass it to sceneAdd)
 import fs from 'node:fs';
+import path from 'node:path';
 import sharp from 'sharp';
 import { loadKit } from './kitlib.mjs';
 
@@ -78,5 +80,6 @@ for (let cy = 0; cy < rows * F; cy++) for (let cx = 0; cx < cols * F; cx++) {
 await sharp({ create: { ...blank, background: '#000' } }).composite(base).png().toFile(`${out}.png`);
 await sharp({ create: blank }).composite(over).png().toFile(`${out}-over.png`);
 // grid for sceneAdd: a fine scene (feet 1), `size` px per 1 ft cell
-fs.writeFileSync(`${out}.json`, JSON.stringify({ grid: { feet: 1, size: cell, cols: cols * F, rows: rows * F }, walls }) + '\n');
+const kitRef = fs.existsSync(path.join(dir, 'kit.json')) ? { id: path.basename(path.resolve(dir)), tiles: placed.map(([t]) => tiles.indexOf(t)) } : undefined;
+fs.writeFileSync(`${out}.json`, JSON.stringify({ grid: { feet: 1, size: cell, cols: cols * F, rows: rows * F }, walls, ...(kitRef ? { kit: kitRef } : {}) }) + '\n');
 console.log('wrote', `${out}.png`, `${out}-over.png`, `${out}.json`, `${cols}x${rows} squares, ${walls.length} wall cells (1 ft)`, miss.size ? `NO TILE at ${[...miss].join(' ')} (make wall steps 2 squares, or use --double)` : '');

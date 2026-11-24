@@ -17,7 +17,7 @@ import { createSeatStore } from './seats.ts';
 import { staleJobIds } from './heavy.ts';
 import { AUDIO_MAX_BYTES, listAudio, storeAudio } from './audio.ts';
 import { MAP_MAX_BYTES, storeMap } from './scenes.ts';
-import { listKits, saveKitMask } from './kits.ts';
+import { kitOverlay, kitWalls, listKits, saveKitMask } from './kits.ts';
 import { campaignDir, load, makeSaver, ROOT } from './store.ts';
 import { createTable } from './table.ts';
 import { startTunnel, type Tunnel } from './tunnel.ts';
@@ -412,8 +412,23 @@ export async function startServer(opts: ServerOptions = {}) {
         const dir = path.join(savesDir, cfg.campaign, 'kits');
         if (p === '/api/kits') return json(res, 200, listKits(dir));
         if (req.method !== 'POST') return json(res, 405, { error: 'POST only' });
-        const r = saveKitMask(dir, url.searchParams.get('id') || '', url.searchParams.get('layer') || '', await rawBody(req, MAP_MAX_BYTES));
-        return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, r);
+        const id = url.searchParams.get('id') || '', layer = url.searchParams.get('layer') || '';
+        const r = saveKitMask(dir, id, layer, await rawBody(req, MAP_MAX_BYTES));
+        if (typeof r === 'string') return json(res, 400, { error: r });
+        // every scene built from this kit follows: new walls (collision) or a redrawn overlay (covers characters)
+        const scenes: string[] = [];
+        for (const sc of Object.values(table.state.scenes)) {
+          if (sc.kit?.id !== id) continue;
+          if (layer === 'collision') {
+            const walls = await kitWalls(dir, sc).catch((e: Error) => e.message);
+            if (typeof walls !== 'string' && table.act({ role: 'dm' }, { type: 'walls', scene: sc.id, set: walls }).ok) scenes.push(sc.id);
+          } else {
+            const png = await kitOverlay(dir, sc).catch((e: Error) => e.message);
+            const m = typeof png === 'string' ? png : storeMap(path.join(savesDir, cfg.campaign, 'maps'), png, `${sc.id}-over`);
+            if (typeof m !== 'string' && table.act({ role: 'dm' }, { type: 'sceneUpdate', id: sc.id, over: m.url }).ok) scenes.push(sc.id);
+          }
+        }
+        return json(res, 200, { ...r, scenes });
       }
       // campaigns (DM only): list, create/switch/duplicate/delete/import, export as one JSON with its files
       if (p === '/api/campaigns' || p === '/api/campaigns/export') {

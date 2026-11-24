@@ -60,6 +60,7 @@ export class MapStage {
   private overTex: Texture | null = null;
   private overSig = '';
   private wallG = new Graphics(); // the DM's wall tint, above the overlay so walls under rock tops show too
+  private brushG = new Graphics(); // the painting brush's reticle: the squares a stroke would cover
   private gridG = new Graphics();
   private groundG = new Graphics(); // movement range
   private fogG = new Graphics(); // fog of war (players: opaque; the DM: see-through) and, for the DM, walls
@@ -170,7 +171,7 @@ export class MapStage {
     };
     this.host.appendChild(app.canvas);
     this.off.push(onPreview(() => this.update()));
-    this.world.addChild(this.mapSprite, this.gridG, this.surfL.root, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.areasL.root, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.overSprite, this.overMask, this.wallG, this.effects.world);
+    this.world.addChild(this.mapSprite, this.gridG, this.surfL.root, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.areasL.root, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.overSprite, this.overMask, this.wallG, this.brushG, this.effects.world);
     this.overlay.addChild(this.drawL.screen, this.effects.screen, this.label);
     // bloom and grade on the map and its overlay; the speech bubbles go on top, clean, so they stay readable
     const scene = new Container();
@@ -195,7 +196,7 @@ export class MapStage {
     on(c, 'pointermove', e => this.move(e));
     on(c, 'pointerup', e => this.up(e));
     on(c, 'pointercancel', () => this.cancelDrag());
-    on(c, 'pointerleave', () => ((this.ptr.inside = false), this.drawPointer()));
+    on(c, 'pointerleave', () => ((this.ptr.inside = false), this.drawPointer(), this.brushG.clear()));
     on(c, 'wheel', e => this.wheel(e), { passive: false });
     on(c, 'contextmenu', e => e.preventDefault());
     // the DM drops an NPC from the library onto a square
@@ -479,6 +480,21 @@ export class MapStage {
     }
   }
 
+  /** The reticle of a painting brush (walls, fog, surfaces, areas...): the outline of the squares one dab covers
+   *  around the pointer. Not for the line / box shapes or the one-click tools (spawn, light, door). */
+  private drawBrushReticle(sx: number, sy: number) {
+    const g = this.brushG.clear(), b = this.p.brush;
+    if (!b || b.shape || b.mode === 'spawn' || b.mode === 'light' || b.mode === 'door') return;
+    const sq = this.brushSquares(...this.sqAt(sx, sy), b.size);
+    if (!sq.length) return;
+    const { size, offsetX: ox, offsetY: oy } = this.grid;
+    const xs = sq.map(k => Number(k.split(',')[0])), ys = sq.map(k => Number(k.split(',')[1]));
+    const x0 = ox + Math.min(...xs) * size, y0 = oy + Math.min(...ys) * size;
+    const w = (Math.max(...xs) - Math.min(...xs) + 1) * size, h = (Math.max(...ys) - Math.min(...ys) + 1) * size;
+    g.rect(x0, y0, w, h).stroke({ width: 3, color: 0x000000, alpha: 0.6, pixelLine: false });
+    g.rect(x0, y0, w, h).stroke({ width: 1, color: 0xffffff, alpha: 0.95, pixelLine: true });
+  }
+
   /** The squares a brush of `size` covers around a square, inside the grid. */
   private brushSquares(x: number, y: number, size: number) {
     const g = this.grid, r = Math.floor(size / 2), out: string[] = [];
@@ -675,6 +691,7 @@ export class MapStage {
     this.ptr = { sx, sy, inside: true };
     if (this.drawL.move(sx, sy, e)) return;
     this.wallT.move(this.sqAt(sx, sy), e);
+    this.drawBrushReticle(sx, sy);
     const d = this.drag;
     if (d?.kind === 'maybe' && Math.hypot(sx - d.sx, sy - d.sy) > DRAG_PX) {
       if (d.target && !this.p.aim && this.canControl(d.target) && !this.pending) this.startTokenDrag(d.target);

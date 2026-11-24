@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { GRID_LIMITS, gridFit, type Grid } from '../shared/scenes.ts';
-import { convertScene, isFine } from '../shared/grid.ts';
+import { convertScene, isFine, perSquare } from '../shared/grid.ts';
 import { clipAreas } from '../shared/areas.ts';
 import type { Scene } from '../shared/types.ts';
 import { isDmSide, switchScene, tidyLow, type Handler } from './table.ts';
@@ -99,7 +99,7 @@ export const sceneHandlers: Record<string, Handler> = {
    *  fog: start fully fogged, walls: blocked squares, low: low furniture squares (block movement, not sight),
    *  entry: where the party arrives, activate: switch to it (party: bring the PCs, default on),
    *  request: the DM request it answers. */
-  sceneAdd(ctx, a: { name: string; map?: Scene['map']; grid?: Partial<Grid>; fog?: boolean; walls?: string[]; low?: string[]; entry?: string; activate?: boolean; party?: boolean; request?: string }) {
+  sceneAdd(ctx, a: { name: string; map?: Scene['map']; kit?: Scene['kit']; grid?: Partial<Grid>; fog?: boolean; walls?: string[]; low?: string[]; entry?: string; activate?: boolean; party?: boolean; request?: string }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM adds scenes';
     const s = ctx.state;
     const name = cleanName(a.name);
@@ -112,6 +112,13 @@ export const sceneHandlers: Record<string, Handler> = {
     let id = slug(name);
     for (let n = 2; s.scenes[id]; n++) id = `${slug(name)}-${n}`;
     const sc: Scene = { id, name, ...(map ? { map } : {}), grid, tokens: {} };
+    if (a.kit !== undefined) {
+      // one kit tile per 5 ft square
+      const k = a.kit, n = Math.ceil(grid.cols / perSquare(grid)) * Math.ceil(grid.rows / perSquare(grid));
+      if (!k || !/^[a-z0-9][a-z0-9-]{0,59}$/.test(String(k.id)) || !Array.isArray(k.tiles) || k.tiles.length !== n || !k.tiles.every(t => Number.isInteger(t) && t >= 0 && t < 1000))
+        return `The kit is { id, tiles: ${n} tile numbers, one per square }`;
+      sc.kit = { id: k.id, tiles: [...k.tiles] };
+    }
     if (a.fog) sc.fog = { revealed: [] };
     const keys = (l: unknown) => (Array.isArray(l) ? l.map(String) : []).filter(k => /^\d+,\d+$/.test(k) && inGrid(grid, k));
     const low = keys(a.low), walls = [...keys(a.walls), ...low];
@@ -138,7 +145,7 @@ export const sceneHandlers: Record<string, Handler> = {
   /** Rename a scene, change its grid or its entry ("x,y", '' or null clears it); squares that fall off a
    *  smaller grid lose their walls/fog/entry and tokens move back inside. `fine` (or a grid with feet 1 / 5+)
    *  switches between 5 ft squares and 1 ft cells: tokens, walls, fog and entry convert (shared/grid.ts). */
-  sceneUpdate(ctx, a: { id: string; name?: string; grid?: Partial<Grid>; entry?: string | null; fine?: boolean; space?: string | null }) {
+  sceneUpdate(ctx, a: { id: string; name?: string; grid?: Partial<Grid>; entry?: string | null; fine?: boolean; space?: string | null; over?: string | null }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM edits scenes';
     const sc = ctx.state.scenes[a.id];
     if (!sc) return 'No such scene';
@@ -169,6 +176,12 @@ export const sceneHandlers: Record<string, Handler> = {
       clipAreas(sc, k => inGrid(g, k));
       if (sc.entry && !inGrid(g, sc.entry)) delete sc.entry;
       if (sc.fog) sc.fog.revealed = sc.fog.revealed.filter(k => inGrid(g, k));
+    }
+    // the map's overlay picture (a tile kit's "covers characters" mask redrawn); null removes it
+    if (a.over !== undefined && sc.map) {
+      if (a.over === null || a.over === '') delete sc.map.over;
+      else if (!mapOk({ ...sc.map, over: a.over })) return 'The overlay must be an uploaded picture (/c/maps/...)';
+      else sc.map.over = String(a.over);
     }
     if (a.space === null || a.space === '') delete sc.space;
     else if (a.space !== undefined) {

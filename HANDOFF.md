@@ -867,6 +867,11 @@ other PCs and runs the table).
   imports a PixelLab kit with traced masks, `kitlib.mjs` traces and reads them). The kit editor
   (`client/src/dm/KitEditor.tsx`, scenes tab "Tile kits") paints both masks over the sheet. Tests
   `tests/kits.test.ts`, e2e `tests/e2e/kits.spec.ts`.
+  A scene built from a kit keeps `Scene.kit {id, tiles}` (the kit tile per 5 ft square, sceneAdd checks the count);
+  saving a mask rebuilds those scenes in the `/api/kits/mask` route (`kitWalls` -> `walls {scene, set}`,
+  `kitOverlay` -> a new map picture -> `sceneUpdate {over}`; sharp loads lazily via mapview.ts `loadSharp`, the
+  desktop bundle has none). The editor has a reticle and a bucket fill (tolerance, inside the tile); the map's
+  painting brushes draw a reticle too (stage `drawBrushReticle`).
 - **Streaming on Twitch** (`server/twitch-irc.ts`, `server/stream.ts`, `server/stream-mcp.ts`, `shared/stream.ts`,
   `server/rules/cheer.ts`, UI `client/src/dm/StreamPanel.tsx` (the DM's **stream** tab), overlay `client/overlay.html` +
   `client/src/overlay/`, texts `shared/i18n/stream.{en,de}.ts`; tests `tests/twitch-irc.test.ts`, `tests/stream.test.ts`,

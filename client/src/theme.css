@@ -445,6 +445,8 @@ button.tmenu-row:hover, button.tmenu-row:focus-visible, button.tmenu-row:focus {
 .kit-bar { flex-wrap: wrap; gap: 4px; align-items: center; }
 .kit-bar .btn.on { color: var(--gold); filter: drop-shadow(0 0 3px rgba(242, 192, 88, .7)); }
 .kit-hint { margin: 0; }
+.kit-tol { gap: 4px; align-items: center; }
+.kit-tol input { width: 110px; }
 .kit-view { min-height: 0; overflow: auto; background: #111; }
 .kit-view canvas { display: block; cursor: crosshair; image-rendering: pixelated; touch-action: none; }
 .ce-cell { width: 84px; height: 68px; display: grid; place-items: center; overflow: hidden; padding: 0; cursor: pointer; color: var(--ink-dim); background: #15111b; border-style: solid; border-width: calc(5 * var(--s)); border-image: url('/assets/ui/1x/slot.png') 5 fill / calc(5 * var(--s)) stretch; image-rendering: pixelated; }
