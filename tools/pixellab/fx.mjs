@@ -70,7 +70,7 @@ export const SPECS = [
   // --- summons / utility
   { name: 'fx_summon_insect', cell: 64, anchor: 'center', use: 'summon puff where the insect appears',
     prompt: 'A magical summoning puff: an amber green swirl of energy spins, a cloud of tiny insects bursts out and scatters, leaving dust. Amber, olive green, brown.' },
-  { name: 'fx_summon_elemental', cell: 64, anchor: 'center', use: 'summon puff where the elemental appears',
+  { name: 'fx_summon_elemental', cell: 96, anchor: 'center', use: 'summon puff where the elemental appears',
     prompt: 'A summoning of an elemental: a swirling vortex of fire, water, earth and air energy spins up from a glowing circle on the ground and bursts. Orange, blue, brown, white.' },
   { name: 'fx_awaken', cell: 64, anchor: 'center', use: 'on the target',
     prompt: 'An awakening spell: golden-green sparkles and small leaves spiral up around and burst into a bright glint like an eye opening. Gold, green, white.' },

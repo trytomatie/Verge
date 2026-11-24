@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actFrame, actLen, along, cellFor, eventTokens, fxFrame, normAnim, releaseAt, walkDur, type Anims } from '../client/src/map/anim.ts';
+import { actFrame, actLen, along, cellFor, eventTokens, fxFrame, fxLen, normAnim, releaseAt, walkDur, type Anims } from '../client/src/map/anim.ts';
 
 const anims: Anims = {
   idle_down: [[0, 0], [10, 0]], idle_left: [[0, 10], [10, 10]],
@@ -52,6 +52,13 @@ test('fps sheets: every frame in order at the sheet rate, emotes loop 3 s, walk 
 test('effects: one-shots stop on the last frame, loops wrap', () => {
   assert.equal(fxFrame('fire_explode', 6, 10000), 5);
   assert.equal(fxFrame('fire_ball', 4, 83 * 5), 1);
+  // sheets that carry their own timing (the PixelLab ones): fps per anim, `loops` wrap
+  const sheet = { fps: { fx_a: 10, fx_b: 10 }, loops: ['fx_b'] };
+  assert.equal(fxFrame('fx_a', 8, 250, sheet), 2);
+  assert.equal(fxFrame('fx_a', 8, 5000, sheet), 7);
+  assert.equal(fxFrame('fx_b', 8, 1000, sheet), 2);
+  assert.equal(fxLen('fx_a', 8, sheet), 800);
+  assert.equal(fxLen('fx_b', 8, sheet), Infinity);
 });
 
 test('walking: capped duration and position along the path', () => {

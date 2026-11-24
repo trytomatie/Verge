@@ -8,7 +8,7 @@ export type Anims = Record<string, Cell[]>;
 // fps: frames per second per anim (idle, walk, atk, cast, wave...) for sheets with many frames (PixelLab, 8 per
 // anim); those play every frame in order. Without it the hand-timed 3-frame rules below apply.
 // v: the PNG's version from the server (file time), appended to its URL so a redrawn sheet is never a stale cached image.
-export interface SpriteInfo { id: string; name: string; kind: 'player' | 'npc' | 'fx'; w: number; h: number; anims: Anims; fps?: Record<string, number>; v?: string }
+export interface SpriteInfo { id: string; name: string; kind: 'player' | 'npc' | 'fx'; w: number; h: number; anims: Anims; fps?: Record<string, number>; loops?: string[]; v?: string }
 
 /** URL of a sprite sheet's PNG, versioned when the index gives one. */
 export const sheetUrl = (s: { id: string; v?: string }) => `/assets/sprites/${s.id}.png${s.v ? `?v=${s.v}` : ''}`;
@@ -99,14 +99,18 @@ const FXT: Record<string, [number, number?]> = {
   fire_explode: [83], fire_ember: [67], fire_smoke: [125], fx_jab: [67], fx_scoop: [83], fx_hit: [170], fx_crit: [280],
 };
 export const fxLoops = (name: string) => !!FXT[name]?.[1];
-export function fxLen(name: string, n: number) {
+/** An effect's timing: the hand-timed table, else the sheet entry's own `fps` and `loops` (the PixelLab sheets). */
+type FxTiming = Pick<SpriteInfo, 'fps' | 'loops'>;
+const fxt = (name: string, s?: FxTiming): [number, number?] =>
+  FXT[name] || (s?.fps?.[name] ? [1000 / s.fps[name], s.loops?.includes(name) ? 1 : undefined] : [100]);
+export function fxLen(name: string, n: number, s?: FxTiming) {
   if (name === 'fire_pillar') return 1650;
-  const t = FXT[name] || [100];
+  const t = fxt(name, s);
   return t[1] ? Infinity : t[0] * n;
 }
-export function fxFrame(name: string, n: number, t: number) {
+export function fxFrame(name: string, n: number, t: number, s?: FxTiming) {
   if (name === 'fire_pillar') return t < 800 ? 0 : t < 1400 ? 1 : 2;
-  const ft = FXT[name] || [100];
+  const ft = fxt(name, s);
   return ft[1] ? Math.floor(t / ft[0]) % n : Math.min(n - 1, Math.floor(t / ft[0]));
 }
 
