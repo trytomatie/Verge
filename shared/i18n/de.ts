@@ -13,6 +13,7 @@ import { magicDe } from './magic.de.ts';
 import { magicTexts } from '../magic/texts.ts';
 import { desktopDe } from './desktop.de.ts';
 import { rewardDe } from './reward.de.ts';
+import { dmtoolsDe } from './dmtools.de.ts';
 
 export const de: Record<string, string> = {
   ...createDe, // character creation, level-up, races, backgrounds
@@ -25,6 +26,7 @@ export const de: Record<string, string> = {
   ...chatDe, // Chat der SL mit der KI-SL
   ...desktopDe, // the Windows app: tray and dialogs
   ...jobDe, // background jobs, AI mode
+  ...dmtoolsDe, // Themen, Entscheidungen, Tempo, Spielerhinweise
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
   'app.connecting': 'Verbinde...',

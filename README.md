@@ -247,7 +247,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   the turn to every creature you run (monsters, and PCs no online player has); a player's turn closes it.
 - **Right:** cards. Clicking a token, an initiative row, a log line or an NPC opens its card (HP change,
   conditions, hide/reveal, rollable stat block). **Pin** keeps a card on the side. Below: NPC library (Place
-  on map), scenes, party (who plays which PC), campaign notes, the AI, settings (language English /
+  on map), scenes, party (who plays which PC), campaign notes (with **Topics** below: one secret or plot
+  thread each, which you or the AI DM add; open one to edit it, **Resolved** when it's done, Delete asks
+  twice), the AI, settings (language English /
   Deutsch, gambits per fight, DM rulings, walk speed, font).
 - **Right-click a token** on the map: open card, take control (its action bar), damage / heal by an amount,
   conditions, hide / reveal, side (enemy / neutral / party), speak as it (fills the Say box), roll an
@@ -505,6 +507,12 @@ big words"), set in the creature editor (**How they talk**) or by the AI (`creat
 {npc, voice?, description?, secrets?, tactics?, side?}`). The AI gets it back whenever that NPC speaks: in
 the `say` and `talk` results, the talk line of `look_at_table` and next to the NPC's token there (once per
 library NPC), so it sounds the same every session. Players never see it.
+
+**Notes by topic:** `note {text, topic?}` with a topic ("The mayor's secret") writes into that topic (made
+when new) instead of the general notes, so secrets and plot threads never scroll out of what the AI sees:
+`look_at_table` lists every open topic with its newest line, then the newest part of the general notes.
+`read_topic {topic}` returns one in full, `close_topic {topic, open?}` marks it resolved (then only counted)
+or opens it again. You see and edit the same topics in the Notes tab. Players never see them.
 
 **AI mode:** on the **AI** page pick how the AI splits its work: **Budget** (one AI does everything itself,
 one thing after another; cheapest), **Light** (the default: one AI plays and hands bigger tasks to a helper

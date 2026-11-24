@@ -39,7 +39,8 @@ import { answerLine, askTools, openAskLine } from './ask-mcp.ts';
 import { MEMORY_TOOLS, memoryTools } from './memory-mcp.ts';
 import { createMemoryContext, memoryListLine, memTarget, tail, talkersIn } from './memory.ts';
 import { doorLines, mapTools, type MapFile, type ToolOut } from './map-mcp.ts';
-import { talksLike, templateOf, voiceLine } from './dmtools.ts';
+import { findTopic, talksLike, templateOf, topicLines, voiceLine } from './dmtools.ts';
+import { dmTools } from './dmtools-mcp.ts';
 
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
@@ -336,6 +337,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open${v ? `; talks: ${cut(v.voice, 100)}` : ''}`);
     }
     L.push(...questLines(s));
+    L.push(...topicLines(s)); // note topics: title + newest line each (server/dmtools.ts)
     if (s.notes) L.push(`DM notes${s.notes.length > 600 ? ' (newest part)' : ''}: ${tail(s.notes, 600)}`);
     const mem = memoryListLine(s);
     if (mem) L.push(mem);
@@ -431,9 +433,10 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     ...jobTools({ run, st }), // job_create, job_list, job_take, job_done, job_fail
     ...askTools({ run, st, hub, mine: n => own.add(n) }), // ask_dm (every AI role: NPC_TOOLS)
     ...memoryTools({ run, st, findChar, pick, seen: key => memCtx.seen(st(), key) }), // remember, feel, recall, forget (NPC_TOOLS too)
+    ...dmTools({ run, st, pick }), // read_topic, close_topic
     {
       name: 'look_at_table',
-      description: 'Compact table summary: scene + grid, tokens (cell, side, HP, conditions; a fine-grid scene says so: 1 ft cells), combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, DM notes (newest part), who has a memory (recall), recent log, AI role. Start here.',
+      description: 'Compact table summary: scene + grid, tokens (cell, side, HP, conditions; a fine-grid scene says so: 1 ft cells), combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, note topics (title + newest line) and DM notes (newest part), who has a memory (recall), recent log, AI role. Start here.',
       shape: {},
       fn: look,
     },
@@ -577,10 +580,17 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'note',
-      description: 'Append a line to the DM notes (campaign, or a scene with scene=id/name): quest flags, what the party learned, a running summary. DM-only.',
-      shape: { text: z.string(), scene: z.string().optional() },
+      description: 'Append a line to the DM notes: general (campaign), a scene\'s (scene=id/name), or a topic (topic="The mayor\'s secret": made when new). Topics keep secrets and plot threads apart so they never scroll away: look_at_table lists every open topic with its newest line, read_topic shows one in full, close_topic when resolved. DM-only.',
+      shape: { text: z.string(), scene: z.string().optional(), topic: z.string().optional().describe('Topic title or id; a new title makes a topic') },
       fn: a => {
         const s = st();
+        if (a.topic) {
+          if (a.scene) return 'Give topic or scene, not both';
+          const r = run('topicNote', { topic: a.topic, text: a.text });
+          if (r.startsWith('Refused')) return r;
+          const x = findTopic(st(), a.topic);
+          return x ? `Noted in ${x.title} (${x.id})${x.closed ? ' (closed: close_topic open=true reopens it)' : ''}` : r;
+        }
         if (a.scene) {
           const sc = pick(Object.values(s.scenes), a.scene, x => x.id, x => x.name, 'scene');
           if (err(sc)) return sc;

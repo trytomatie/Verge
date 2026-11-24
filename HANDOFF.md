@@ -491,6 +491,13 @@ other PCs and runs the table).
   scene notes show their newest part (`tail`). Saves: `migrate` fixes fields and `n`. The library card passes
   `libraryId` so its Memory section edits the template's memory. Connect prompts carry `MEMORY_TEXT`
   (`shared/connect.ts`). Tests: `tests/memory.test.ts`, `tests/e2e/memory.spec.ts`.
+- **DM consistency tools** (`server/dmtools.ts` state + handlers, `server/dmtools-mcp.ts` tools, UI
+  `client/src/dm/DmNotes.tsx` in the Notes tab, texts `dmt.*` in `shared/i18n/dmtools.{en,de}.ts`; all DM-only,
+  view.ts drops them): NPC voices (see Creatures). **Note topics** `GameState.topics` (`NoteTopic` {id t<N>, title,
+  text, closed?, t}; max 100, 20000 chars each, oldest lines dropped): actions `topicNote {topic: id or title,
+  text?}` (made when new; in `NO_UNDO`), `topicEdit {id, title?, text?, closed?}`, `topicRemove`. MCP `note topic=`,
+  `read_topic`, `close_topic {open?}`; `look_at_table` `topicLines`: open topics with their newest line (`gist`),
+  closed ones counted, before the general notes' tail. Tests: `tests/dmtools.test.ts`, `tests/e2e/dmnotes.spec.ts`.
 - **DM tools** (`client/src/dm/ToolsBar.tsx`, the dock tab next to Party): a hotbar of 5 pages x 12 x 3
   slots (44 px, 1x frames); page layout logic in `barLayout.ts` (`DM_TOOLS`, `toolPages`/`setTool`/
   `clearTool`/`addTool`, tested; localStorage `verge.dmtools.<dmId>`, `verge.dmtoolpage.<dmId>`). A slot is

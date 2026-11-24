@@ -562,6 +562,16 @@ export interface MemoryFact {
   pin?: boolean; // important: never folded into `earlier`
 }
 
+/** A DM note topic (server/dmtools.ts): one secret or plot thread kept apart from the general notes, so it
+ *  never scrolls out of the AI's view. Closed = resolved. DM-only. */
+export interface NoteTopic {
+  id: Id; // "t1"
+  title: string;
+  text: string; // lines, oldest first
+  closed?: boolean;
+  t: number; // last change, ms epoch
+}
+
 /** How a character feels about another (BG3-style approval): -100..100 and a free label ("friend", "romance"). */
 export interface Feeling {
   score: number;
@@ -596,6 +606,7 @@ export interface GameState {
   talk?: Talk | null;
   shops?: Record<Id, Shop>;
   notes?: string; // campaign notes, DM-only
+  topics?: NoteTopic[]; // DM notes by topic (server/dmtools.ts), DM-only
   memory?: Record<string, Memory>; // what characters remember, keyed by memKey (server/memory.ts), DM-only
   requests?: AiRequest[]; // DM -> AI requests (server/library.ts), DM-only
   chat?: ChatLine[]; // the DM <-> AI DM chat (server/chat.ts), DM-only

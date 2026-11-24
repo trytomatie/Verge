@@ -14,6 +14,7 @@ import { libraryHandlers } from './library.ts';
 import { chatHandlers } from './chat.ts';
 import { askHandlers } from './ask.ts';
 import { memoryHandlers } from './memory.ts';
+import { dmToolHandlers } from './dmtools.ts';
 import { jobHandlers } from './jobs.ts';
 import { shopHandlers } from './shop.ts';
 import { lobbyHandlers } from './lobby.ts';
@@ -53,7 +54,9 @@ const UNDO_KEEP = 40;
 // Frequent, harmless actions don't get an undo step each.
 const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'redo', 'sfx', 'emote', 'measure', 'dmChat', 'aiReply', 'askDm', 'answerAsk', 'jobAdd', 'jobClaim', 'jobDone', 'jobFail', 'jobCancel', 'jobRetry',
   // memory: the AI writes it often, and its steps must not stand between the DM and the fight's undo
-  'memoryRemember', 'memoryFeel', 'memoryForget', 'memoryEdit', 'memorySummary']);
+  'memoryRemember', 'memoryFeel', 'memoryForget', 'memoryEdit', 'memorySummary',
+  // the AI's topic notes (server/dmtools.ts), same reason
+  'topicNote']);
 
 /* ------------------------------------------------------------ helpers (used by rules too) */
 
@@ -498,7 +501,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
   const redoStack: string[] = []; // what undo took back; any new change clears it
-  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...askHandlers, ...jobHandlers, ...memoryHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...askHandlers, ...jobHandlers, ...memoryHandlers, ...dmToolHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
     return {

@@ -51,6 +51,10 @@ export type AiMode = 'budget' | 'light' | 'heavy';
 const MEMORY_TEXT =
   'Memory: NPCs and the companions you play remember only what you record, as it happens: remember char= text= about=[PCs] (romance, promises, betrayals, gifts, secrets told; pin=true for the big ones) and feel char= toward=<PC> delta= label= (approval -100..100). recall char= before a big talk. A "Memory of <name>" block in wait_for_events and talk results tells you what they remember: play them by it.';
 
+/** DM notes by topic (server/dmtools.ts). */
+const NOTES_TEXT =
+  'Notes: give each secret or plot thread its own topic (note topic="The mayor\'s secret" text=...); look_at_table lists every open topic with its newest line, read_topic shows one in full, close_topic when resolved. Plain note for the rest.';
+
 /** Light mode (the default): big content goes to a background helper while the live DM keeps playing. */
 const LIGHT_TEXT = [
   'Light mode (look_at_table shows "AI mode"): you play live and never stall the table on big work.',
@@ -80,6 +84,7 @@ export function connectPrompt(opts: { url: string; token: string; role: AiRole; 
           '7. Gambits (creative actions; queue items) are ruled quickly with rule: say yes to clever ideas, set a fair DC, and lock the DC before anything is rolled.',
           '8. Conversations: use talk (NPC line + 2-4 short options in different tones, a skill and DC where the outcome is uncertain), talk_end when done. "How <name> talks" in results is that NPC\'s voice: keep to it; give new NPCs one (create_npc voice=, update_npc).',
           `9. ${MEMORY_TEXT}`,
+          `10. ${NOTES_TEXT}`,
         ]
       : ['4. Conversations: use talk (NPC line + 2-4 short options in different tones), talk_end when done. Keep each NPC\'s voice consistent ("How <name> talks" in results).', `5. ${MEMORY_TEXT}`]),
     '',
