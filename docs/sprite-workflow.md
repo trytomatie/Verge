@@ -32,7 +32,8 @@ each, about 1 generation per animation and facing (about 21 per character):
   facing up use `skeleton-v3` (about 3 generations): PixMiniMax kept turning the character toward the camera
   there, the skeleton mode keeps the back view;
 - cast, wave, laugh, angry, cheer facing down (monsters: cast only);
-- idle = the still base frame per facing (no idle animation, the user's rule).
+- idle = the still base frame per facing (no idle animation, the user's rule). Exception: a spec with
+  `actions.idle` (Shaina and Tiny Shaina: hair flowing) gets an idle animation per facing that starts on the base frame.
 
 One shared queue, 3 jobs at a time (`CONC`), resumable: `<work>/<id>/state.json` keeps the character id and every
 finished animation. To redo one facing, delete its key from `state.done` (e.g. `"atk_north"`), set

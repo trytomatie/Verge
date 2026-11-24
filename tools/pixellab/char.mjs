@@ -7,7 +7,8 @@
 // spec: { "id": "chris", "name": "Chris", "kind": "player", "subj": "what he looks like, one noun phrase",
 //         "base": { "south": "a.png", "east": "b.png", "north": "c.png" },   // still frames, feet at the bottom
 //         "actions": { "atk": "...", "shoot": "...", "cast": "...", "wave": "...", "laugh": "...", "angry": "...", "cheer": "..." } }
-// Idle = the base frame per facing (no idle animation). Left = right mirrored. Writes <work>/<id>/<id>.png + .json.
+// Idle = the base frame per facing (no idle animation), unless the spec has actions.idle (e.g. hair moving): then an
+// idle animation per facing that starts on the base frame. Left = right mirrored. Writes <work>/<id>/<id>.png + .json.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -53,6 +54,7 @@ const DEFAULTS = {
 // the standard set: walk / run / atk (melee) / shoot (ranged) per facing (east mirrors to west), cast + emotes facing down
 // (emotes skipped when spec.emotes === false: monsters do not need them)
 const plan = spec => [
+  ...(spec.actions?.idle ? ['south', 'east', 'north'].map(d => ({ n: 'idle', d, body: { action_description: spec.actions.idle, frame_count: 8 } })) : []),
   ...['walk', 'run'].flatMap(n => ['south', 'east', 'north'].map(d => ({ n, d, body: { template_action: n === 'walk' ? 'walking' : 'running' } }))),
   ...['south', 'east', 'north'].map(d => ({ n: 'atk', d, body: { action_description: (d === 'north' ? 'seen from behind with the back to the viewer the whole time and the feet planted, ' : '') + (spec.actions?.atk || DEFAULTS.atk), frame_count: 8 } })),
   ...['south', 'east', 'north'].map(d => ({ n: 'shoot', d, body: { action_description: (d === 'north' ? 'seen from behind: the back of the head and the back face the viewer in every frame, feet planted, the throw or shot goes straight away from the viewer (up the screen); never turns around or sideways, the face is never visible; ' : '') + (spec.actions?.shoot || DEFAULTS.shoot), frame_count: 8 } })),
@@ -104,7 +106,7 @@ async function run(t) {
   const skel = t.d === 'north' && (t.n === 'atk' || t.n === 'shoot');
   const body = { character_id: c.state.character_id, mode: skel ? 'skeleton-v3' : 'pixminimax', directions: [t.d], animation_name: t.n, ...t.body };
   if (skel) body.action_description = c.spec.actions?.[t.n] || DEFAULTS[t.n];
-  else if (!t.body.template_action) Object.assign(body, { subject_description: c.spec.subj, keep_first_frame: false });
+  else if (!t.body.template_action) Object.assign(body, { subject_description: c.spec.subj, keep_first_frame: t.n === 'idle' });
   const redo = c.state.groups[key] === 'redo' || skel; // skeleton facings always get their own group (name_direction)
   if (redo) body.animation_name = `${t.n}-${t.d}-redo`;
   else if (c.state.groups[t.n]) body.animation_group_id = c.state.groups[t.n];

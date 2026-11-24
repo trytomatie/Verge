@@ -192,10 +192,16 @@ test('a player changes their own look from the token menu; the DM sees the new s
   await expect(page.locator('canvas').or(claim)).toBeVisible();
   if (!(await page.locator('canvas').isVisible())) await claim.click();
   await page.waitForFunction(() => !!(window as any).__vergeMap);
-  const s0 = await dmState();
+  let s0 = await dmState();
+  // earlier tests leave Wen anywhere, even under the hotbar: put her on a free square near the top of the map first
+  const free = (s: any, x: number, y: number) => !Object.values(s.scenes[s.activeScene].tokens).some((o: any) => o.id !== wen(s).id && x >= o.x - 1 && x <= o.x + o.size && y >= o.y - 1 && y <= o.y + o.size);
+  const spot = [3, 4, 5, 6, 7, 8].flatMap(x => [2, 3].map(y => [x, y])).find(([x, y]) => free(s0, x, y))!;
+  expect((await dmAct({ type: 'move', token: wen(s0).id, x: spot[0], y: spot[1] })).ok).toBe(true);
+  await page.waitForTimeout(2500); // the token walks there first
+  s0 = await dmState();
   const tk = wen(s0);
   const before = s0.characters[tk.charId!].sheet.sprite;
-  const at = await page.evaluate(([x, y]) => (window as any).__vergeMap.square(x, y), [tk.x + tk.size / 2 - 0.5, tk.y + tk.size / 2 - 0.5]); // the token's centre (an earlier test left Wen off the grid)
+  const at = await page.evaluate(([x, y]) => (window as any).__vergeMap.square(x, y), [tk.x + tk.size / 2 - 0.5, tk.y + tk.size / 2 - 0.5]); // the token's centre
   await page.mouse.click(at.x, at.y, { button: 'right' });
   await page.getByText('Change look...').click();
   const dlg = page.getByRole('dialog', { name: /Look: Wen/ });
