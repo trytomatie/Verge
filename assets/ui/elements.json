@@ -2073,6 +2073,54 @@
    "w": 38,
    "h": 40
   },
+  "icon_lib_key_key_iron": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_key_key_gold": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_key_key_skeleton": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_key_keyring": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_lib_key_lockpicks": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_key_padlock": {
+   "w": 33,
+   "h": 40
+  },
+  "icon_lib_key_hammer": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_lib_key_saw": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_key_pickaxe": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_key_shovel": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_key_rope": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_key_grappling_hook": {
+   "w": 40,
+   "h": 39
+  },
   "icon_lib_weapon_longbow": {
    "w": 37,
    "h": 40
