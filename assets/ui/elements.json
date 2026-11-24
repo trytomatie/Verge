@@ -2697,6 +2697,54 @@
    "w": 33,
    "h": 39
   },
+  "icon_lib_place_castle": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_place_tower": {
+   "w": 32,
+   "h": 40
+  },
+  "icon_lib_place_house": {
+   "w": 39,
+   "h": 35
+  },
+  "icon_lib_place_tavern": {
+   "w": 39,
+   "h": 36
+  },
+  "icon_lib_place_temple": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_place_church": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_place_shop": {
+   "w": 40,
+   "h": 35
+  },
+  "icon_lib_place_village": {
+   "w": 40,
+   "h": 36
+  },
+  "icon_lib_place_dungeon_door": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_lib_place_gate": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_lib_place_ruins": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_lib_place_tent": {
+   "w": 40,
+   "h": 37
+  },
   "icon_lib_armor_leather_armor": {
    "w": 36,
    "h": 38
