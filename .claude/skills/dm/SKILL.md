@@ -136,6 +136,10 @@ blunt, leave); give one or two a `skill` + `dc` when the outcome is uncertain (D
 the roll). `to` = the PC who answers. Prepare the likely next branch while they think. Close with
 `talk_end` when the talk is over or a fight starts.
 
+NPC voices: `How <name> talks: ...` in the `say` / `talk` results (and `talks:` in `look_at_table`) is how
+that NPC speaks; keep to it. A new NPC gets one with `create_npc voice="gruff, short sentences"`; one
+without a voice gets it the first time it speaks: `update_npc npc=<name> voice="..."`.
+
 ## Memory (what characters remember)
 
 NPCs and the companions you play remember only what you record; your own context is lost on a restart

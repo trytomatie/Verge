@@ -405,7 +405,11 @@ other PCs and runs the table).
   `TACTICS`). Damage riders: `Attack.damage` keeps "... plus 1d6 necrotic" (`attackOf`, editor "plus" field),
   `ridersOf`/`avgHit` (shared/spells.ts); `weaponAttack` rolls each rider on a hit with its own type (crit doubles).
   Tests: `tests/creature-spells.test.ts`, `tests/monster-ai.test.ts`.
-  MCP `create_npc` (statblock and/or fields, request) and `ai_request_done`.
+  MCP `create_npc` (statblock and/or fields, request), `update_npc` (voice, description, secrets, tactics, side;
+  a placed copy finds its template) and `ai_request_done`.
+  NPC voices (`NpcTemplate.voice`, editor "How they talk"): `server/dmtools.ts` `talksLike(s, {charId | name})`
+  (a copy reads its template; "Kobold 2" finds "Kobold") feeds the `say` / `talk` results (`voiceLine`) and
+  `look_at_table` (the talk line, and once per template on its first token). Tests: `tests/dmtools.test.ts`.
 - **DM -> AI requests** (shared, `server/library.ts`): action `aiRequest {kind, text}` (human DM only) adds
   `state.requests[]` (`AiRequest`: id `r-N`, kind, text, status open/done/failed, result, reason; DM-only in
   `viewFor`) and a secret `sys` log line (`log.aiAsk`) that wakes `wait_for_events`; `look_at_table` lists

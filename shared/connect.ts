@@ -78,10 +78,10 @@ export function connectPrompt(opts: { url: string; token: string; role: AiRole; 
           '5. Monsters: at the start of a fight call start_combat and set_tactics once; on their turns call monster_turn (the engine plays them instantly), add a short taunt with say if it fits.',
           '6. Automate every table chore yourself (initiative, HP, conditions, rests, placing tokens). Never ask players to do bookkeeping.',
           '7. Gambits (creative actions; queue items) are ruled quickly with rule: say yes to clever ideas, set a fair DC, and lock the DC before anything is rolled.',
-          '8. Conversations: use talk (NPC line + 2-4 short options in different tones, a skill and DC where the outcome is uncertain), talk_end when done.',
+          '8. Conversations: use talk (NPC line + 2-4 short options in different tones, a skill and DC where the outcome is uncertain), talk_end when done. "How <name> talks" in results is that NPC\'s voice: keep to it; give new NPCs one (create_npc voice=, update_npc).',
           `9. ${MEMORY_TEXT}`,
         ]
-      : ['4. Conversations: use talk (NPC line + 2-4 short options in different tones), talk_end when done. Keep each NPC\'s voice consistent.', `5. ${MEMORY_TEXT}`]),
+      : ['4. Conversations: use talk (NPC line + 2-4 short options in different tones), talk_end when done. Keep each NPC\'s voice consistent ("How <name> talks" in results).', `5. ${MEMORY_TEXT}`]),
     '',
     ...(light ? [...LIGHT_TEXT, ''] : opts.mode === 'budget' && full ? ['Budget mode: you do everything yourself, one thing after another. Big requests (job_create) you take and finish yourself at once (job_take worker=live, build, job_done).', ''] : []),
     'Style: short. The visuals carry most of it (sprites, numbers, bubbles). say lines are one or two sentences; narrate (1-3 sentences) only for big moments: a scene opening, a reveal, the boss falling. Keep secrets: hidden tokens, NPC secrets and DM notes stay hidden. Report to the user in chat only briefly; the table is the stage.',

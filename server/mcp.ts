@@ -39,6 +39,7 @@ import { answerLine, askTools, openAskLine } from './ask-mcp.ts';
 import { MEMORY_TOOLS, memoryTools } from './memory-mcp.ts';
 import { createMemoryContext, memoryListLine, memTarget, tail, talkersIn } from './memory.ts';
 import { doorLines, mapTools, type MapFile, type ToolOut } from './map-mcp.ts';
+import { talksLike, templateOf, voiceLine } from './dmtools.ts';
 
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
@@ -283,15 +284,18 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       L.push(sc.fog ? `Fog: ${sc.grid.cols * sc.grid.rows - sc.fog.revealed.length} ${unit} hidden from players (${sc.fogManual ? 'manual: set_fog reveals' : 'auto: lifts where the PCs see on walled or dark maps; set_fog reveals more'})` : 'Fog: none (set_fog all=hide covers the map)');
       const warn = sightNote(true);
       if (warn) L.push(warn);
+      const voiced = new Set<string>(); // each library NPC's voice once, on its first copy
       for (const t of tokensOf(s)) {
         const c = charOf(s, t);
+        const tpl = templateOf(s, c?.id), voice = tpl?.voice?.trim() && !voiced.has(tpl.id) ? ` talks: ${cut(tpl.voice!.trim(), 70)}` : '';
+        if (voice) voiced.add(tpl!.id);
         const hp = c ? ` ${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}hp AC${c.sheet.ac}` : '';
         const side = c ? ` ${c.kind === 'pc' ? 'PC' : c.side}` : ' marker';
         const cond = c?.conditions.length ? ` [${c.conditions.join(', ')}]` : '';
         // a summon or dominated creature: whose orders it follows, and who plays its turns
         const boss = c?.owner && s.characters[c.owner], hp2 = c && holderOf(s, c), pl = hp2 ? s.players[hp2] : undefined;
         const owned = boss ? ` obeys ${boss.sheet.name} (${pl?.online ? `${pl.name} plays it` : 'you play it: monster_turn or use_action'})` : '';
-        L.push(`- ${tokName(s, t)} (${t.id}) at (${t.x},${t.y})${fine ? ` ${t.size}x${t.size}` : ''}${side}${hp}${cond}${owned}${t.hidden ? ' HIDDEN' : ''}`);
+        L.push(`- ${tokName(s, t)} (${t.id}) at (${t.x},${t.y})${fine ? ` ${t.size}x${t.size}` : ''}${side}${hp}${cond}${owned}${t.hidden ? ' HIDDEN' : ''}${voice}`);
       }
       if (sc.zones?.length) L.push('Spell areas: ' + sc.zones.map(z => `${z.spell} by ${s.characters[z.by]?.sheet.name || '?'} (${z.cells.length} ${unit}${SPELLS[z.spell]?.difficult ? ', difficult terrain' : ''}${SPELLS[z.spell]?.obscure === 'dark' || SPELLS[z.spell]?.obscure === 'fog' ? ', blocks sight' : ''})`).join('; '));
       if (sc.notes) L.push(`Scene notes${sc.notes.length > 500 ? ' (newest part)' : ''}: ${tail(sc.notes, 500)}`);
@@ -327,7 +331,10 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     const told = deskIsMine() ? unanswered(s) : []; // heavy mode: the dispatcher answers the DM chat
     if (told.length) L.push(`${DM_SAYS}, unanswered: ` + told.map(c => `"${cut(c.text, 500)}"`).join(' | '));
     if (isHeavy(s)) L.push(heavyLine(s));
-    if (s.talk) L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open`);
+    if (s.talk) {
+      const v = talksLike(s, { charId: s.talk.tokenId && s.scenes[s.activeScene]?.tokens[s.talk.tokenId]?.charId, name: s.talk.npc });
+      L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open${v ? `; talks: ${cut(v.voice, 100)}` : ''}`);
+    }
     L.push(...questLines(s));
     if (s.notes) L.push(`DM notes${s.notes.length > 600 ? ' (newest part)' : ''}: ${tail(s.notes, 600)}`);
     const mem = memoryListLine(s);
@@ -413,7 +420,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
   };
 
   const tools: ToolDef[] = [
-    ...libraryTools({ run, st }), // create_npc, ai_request_done
+    ...libraryTools({ run, st, pick, findChar }), // create_npc, update_npc, ai_request_done
     ...shopTools({ run, st, findChar, pick }), // shop, list_shops, list_items, give_item, give_gold, loot_pile, equip
     ...handoutTools({ run, st, storeMap }), // handout
     ...mapTools({ run, st, pick, mapFile }), // view_map, suggest_walls, set_walls, set_doors
@@ -451,7 +458,10 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
           if (err(t)) return t;
           token = t.id;
         }
-        return run('say', { token, as: a.as, text: a.text });
+        const r = run('say', { token, as: a.as, text: a.text });
+        if (r.startsWith('Refused')) return r;
+        const s = st(), voice = voiceLine(s, { charId: token && s.scenes[s.activeScene]?.tokens[token]?.charId, name: a.as }); // NPC voices (server/dmtools.ts)
+        return voice ? `${r}\n${voice}` : r;
       },
     },
     {
@@ -806,7 +816,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         // what the speaker and the one answering remember, once per conversation (server/memory.ts)
         const s = st(), npcId = (token && s.scenes[s.activeScene]?.tokens[token]?.charId) || Object.values(s.characters).find(c => c.sheet.name.toLowerCase() === String(a.npc).trim().toLowerCase())?.id;
         const keys = [npcId, s.talk?.to].map(id => id && memTarget(s, id)?.key).filter((k): k is string => !!k);
-        return [r, ...memCtx.lines(s, [...new Set(keys)])].join('\n');
+        return [r, voiceLine(s, { charId: npcId, name: a.npc }), ...memCtx.lines(s, [...new Set(keys)])].filter(Boolean).join('\n');
       },
     },
     { name: 'talk_end', description: 'Close the conversation panel.', shape: {}, fn: () => run('talkEnd') },

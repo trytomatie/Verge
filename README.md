@@ -405,7 +405,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   it walks into spell range and casts in the same turn, keeps casters out of melee, and closes in with melee
   creatures. Players never see an
   NPC's spells, only the spell's name in the log. Barks (taunt, hurt, death lines), map
-  sprite (**From parts**, as in character creation, starting from a random look, or **Ready-made**) and portrait, and DM-only story (description, voice, secrets, notes). **Import:** paste a 5e
+  sprite (**From parts**, as in character creation, starting from a random look, or **Ready-made**) and portrait, and DM-only story (description, **How they talk** for the AI, secrets, notes). **Import:** paste a 5e
   stat block from a book, PDF or website (or library JSON) and **Read it** fills the form, its
   "Spellcasting." and "Innate Spellcasting." traits too (spells Verge doesn't have yet stay as a note). **Ask the AI:**
   describe the creature; the AI DM builds it (`create_npc`) and it opens in the editor for you to check.
@@ -499,6 +499,12 @@ its memory. When a character with a memory speaks or is spoken to (a say, "Wen â
 replies), `wait_for_events` and the `talk` result add a short "Memory of ..." block, once per conversation
 and again after a change. `look_at_table` lists who has a memory and shows the newest part of long DM and
 scene notes.
+
+**NPC voices:** each library NPC can have one short line on how it talks ("gruff, short sentences", "uses
+big words"), set in the creature editor (**How they talk**) or by the AI (`create_npc voice=`, `update_npc
+{npc, voice?, description?, secrets?, tactics?, side?}`). The AI gets it back whenever that NPC speaks: in
+the `say` and `talk` results, the talk line of `look_at_table` and next to the NPC's token there (once per
+library NPC), so it sounds the same every session. Players never see it.
 
 **AI mode:** on the **AI** page pick how the AI splits its work: **Budget** (one AI does everything itself,
 one thing after another; cheapest), **Light** (the default: one AI plays and hands bigger tasks to a helper

@@ -45,11 +45,12 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
     'start_combat', 'set_tactics', 'monster_turn', 'next_turn', 'end_combat', 'hotbar', 'use_action',
     'set_hp', 'death_save', 'rest', 'rule', 'reward', 'encounter', 'list_npcs', 'list_scenes', 'note', 'read_log', 'act',
     'remember', 'feel', 'recall', 'forget', // what characters remember (server/memory.ts)
+    'update_npc', // an NPC's voice (server/dmtools.ts)
   ]),
   worker: new Set([
     ...COMMON, 'job_take', 'job_done', 'job_fail', 'job_list',
     // creation: creatures, scenes and maps, shops, quests, handouts, items
-    'create_npc', 'ai_request_done', 'list_npcs', 'create_pc', 'create_scene', 'set_walls', 'set_doors', 'suggest_walls', 'view_map', 'set_entry', 'list_scenes',
+    'create_npc', 'update_npc', 'ai_request_done', 'list_npcs', 'create_pc', 'create_scene', 'set_walls', 'set_doors', 'suggest_walls', 'view_map', 'set_entry', 'list_scenes',
     'shop', 'list_shops', 'list_items', 'reward_draft', 'handout', 'add_quest', 'update_quest', 'complete_objective',
     'journal_entry', 'read_log', 'note', 'encounter',
   ]),
