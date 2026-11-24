@@ -28,4 +28,11 @@ export const dmtoolsDe: Record<string, string> = {
   'dmt.hAgo': 'vor {n} Std.',
   'dmt.hints': 'Der KI-SL sagen, was jedem Spieler gefällt',
   'dmt.hintsHint': 'Sie merkt sich, was jeder Spieler gern tut (reden, kämpfen, schleichen, suchen, welche Antworten er wählt, mit wem er spricht) und bekommt eine kurze Zeile pro Spieler. Die Spieler sehen das nie. Aus: nichts wird gemerkt, und Gemerktes wird gelöscht.',
+  // die Schnellleiste am linken Kartenrand (client/src/dm/QuickBar.tsx) und der Schalter Kollision zeigen
+  'dm.quick': 'Schnellleiste',
+  'dm.quickEmptyTip': 'Leer: ein Werkzeug oder einen NSC aus der Bibliothek hierher ziehen',
+  'dm.quickSlotHint': 'Ziehen zum Umsortieren; wegziehen oder Rechtsklick entfernt',
+  'dm.tool.showCollision': 'Kollision zeigen',
+  'dm.tool.showCollisionShort': 'Kolli­sion',
+  'dm.tool.showCollisionTip': 'An: du siehst Wände (rot), niedrige Möbel (türkis) und Türfelder auf der Karte. Aus: sie sind versteckt, außer solange ein Wandpinsel gewählt ist. Spieler sehen sie nie',
 };

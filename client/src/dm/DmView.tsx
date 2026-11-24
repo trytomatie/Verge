@@ -85,6 +85,8 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
   const [spawnHidden, setSpawnHidden] = useState(false);
   const ds = useDrawTool(); // the drawing tool (pen, shapes, measure...), armed from the tool slots
   const setDockMode = (m: 'party' | 'tools') => (setDock(m), m === 'party' && (setBrush(null), ds.setTool(null)));
+  // a brush or drawing tool armed from the quick bar while the Party tab shows: the DM tools dock opens (brushes paint there)
+  useEffect(() => void ((brush || ds.tool) && setDock(d => (d === 'party' ? 'tools' : d))), [brush, ds.tool]);
   const turn = turnInfo(state);
   const rp = useReplay(state, me); // watching a past fight: the map shows it instead of the table
   const rv = rp.view;
@@ -178,7 +180,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           )}
           {doorMenu && <TokenMenu key={`${doorMenu.door}:${doorMenu.x}:${doorMenu.y}`} at={doorMenu} title={doorTitle(state, doorMenu.door)} onClose={() => setDoorMenu(null)} items={doorItems(state, doorMenu.door, true)} />}
           {marking && dock === 'tools' && (
-            <div className="win row areamark" role="status" style={{ position: 'absolute', top: 8, left: 8, gap: 6, zIndex: 5 }}>
+            <div className="win row areamark" role="status" style={{ position: 'absolute', top: 8, left: 70 /* right of the quick bar */, gap: 6, zIndex: 5 }}>
               <span>{t('ar.marking', { name: marking })}</span>
               <button className="chip" onClick={() => setBrush(null)}>{t('ar.stop')}</button>
             </div>
@@ -191,7 +193,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           <DmInventoryHost state={state} />
           <LookHost state={state} />
           <AskDmHost state={state} />
-          {dock === 'tools' && <ToolsBar state={state} dm={me.id || 'dm'} target={charOfToken(state, selected)} brush={brush} setBrush={setBrush} hidden={spawnHidden} setHidden={setSpawnHidden} draw={ds} />}
+          <ToolsBar bar={dock === 'tools'} state={state} dm={me.id || 'dm'} target={charOfToken(state, selected)} brush={brush} setBrush={setBrush} hidden={spawnHidden} setHidden={setSpawnHidden} draw={ds} />
           {dock === 'tools' && ds.tool && <DrawPalette state={state} dm ds={ds} onClose={() => ds.setTool(null)} />}
           {dock === 'party' && barChar && (
             <ActionBar key={barChar.id} compact state={state} mine={barChar} aim={aim?.entry.id} onPick={start} onCancel={() => setAim(null)}

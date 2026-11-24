@@ -28,4 +28,11 @@ export const dmtoolsEn: Record<string, string> = {
   'dmt.hAgo': '{n} h ago',
   'dmt.hints': 'Tell the AI DM what each player enjoys',
   'dmt.hintsHint': 'It notices what each player tends to do (talking, fighting, sneaking, searching, the kind of answers they pick, whom they talk to) and gets one short line per player. Players never see it. Off: nothing is noted, and what was noted is dropped.',
+  // the quick bar on the map's left edge (client/src/dm/QuickBar.tsx) and the Show collision switch
+  'dm.quick': 'Quick bar',
+  'dm.quickEmptyTip': 'Empty: drag a tool or a library NPC here',
+  'dm.quickSlotHint': 'Drag to rearrange; drag off or right-click to remove',
+  'dm.tool.showCollision': 'Show collision',
+  'dm.tool.showCollisionShort': 'Colli­sion', // the slot's label until its icon is drawn (soft hyphen: it breaks there)
+  'dm.tool.showCollisionTip': 'On: you see walls (red), low furniture (teal) and door squares on the map. Off: they are hidden, except while a wall brush is picked. Players never see them',
 };

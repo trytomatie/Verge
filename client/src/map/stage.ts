@@ -23,6 +23,7 @@ import { ZoneLayer } from './zones.ts';
 import { SurfaceLayer } from './surfaces.ts';
 import { WallShape } from './wallshape.ts';
 import { onPreview, previewAs, VisionLayer, visionToDraw } from './vision.ts';
+import { collisionShown, onCollision, showCollision } from './showCollision.ts';
 import { emoteGrid, isEmote, PALETTE as EMOTE_PALETTE } from '../audio/emotes.ts';
 import { blipLetter, tokenVoice } from '../audio/voice.ts';
 import { cue, setSpace } from '../audio/bank.ts';
@@ -153,6 +154,7 @@ export class MapStage {
         const v = this.tokens.get(id);
         return v && { x: v.root.x, y: v.root.y, dx: v.dx, dy: v.dy, facing: v.facing, cell: v.cell?.join(',') ?? '', zoom: this.zoom, lifting: v.lifting };
       },
+      collision: () => this.wallG.visible, // the DM's wall / low furniture overlay is drawn (Show collision)
       // leak checks (the stream page runs for hours): textures on the GPU and display objects on the stage
       stats: () => {
         const count = (c: Container): number => 1 + c.children.reduce((n, ch) => n + count(ch as Container), 0);
@@ -171,6 +173,7 @@ export class MapStage {
     };
     this.host.appendChild(app.canvas);
     this.off.push(onPreview(() => this.update()));
+    this.off.push(onCollision(() => this.update()));
     this.world.addChild(this.mapSprite, this.gridG, this.surfL.root, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.areasL.root, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.overSprite, this.overMask, this.wallG, this.brushG, this.effects.world);
     this.overlay.addChild(this.drawL.screen, this.effects.screen, this.label);
     // bloom and grade on the map and its overlay; the speech bubbles go on top, clean, so they stay readable
@@ -285,10 +288,12 @@ export class MapStage {
       this.fogSig = fs;
       this.drawFog(sc, dm);
     }
-    const ds = JSON.stringify([gs, dm, sc.doors, sc.walls?.length]);
+    const coll = dm && collisionShown(showCollision(), this.p.brush); // the DM's Show collision switch (showCollision.ts)
+    this.wallG.visible = coll;
+    const ds = JSON.stringify([gs, dm, coll, sc.doors, sc.walls?.length]);
     if (ds !== this.doorSig) {
       this.doorSig = ds;
-      drawDoors(this.doorG.clear(), sc, dm);
+      drawDoors(this.doorG.clear(), sc, coll);
     }
     this.doorSounds(sc);
     this.room = spaceOf(sc, (this.state.audio?.ambience || []).map(x => x.src));
