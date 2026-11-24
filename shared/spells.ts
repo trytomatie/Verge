@@ -185,7 +185,7 @@ export function speedOf(c: Character) {
   if (has('dancing') || has('levitating')) return 0; // Levitate: it floats and can only push itself along walls
   let v = has('flying') ? Math.max(60, ft ?? c.sheet.speed) : has('gaseous') ? 10 : (ft ?? c.sheet.speed);
   v += (has('longstrider') ? 10 : 0) - (has('chilled') ? 10 : 0);
-  if (has('hasted')) v *= 2;
+  if (has('hasted') || has('speedy')) v *= 2; // speedy: Boots of Speed (doubling twice doesn't stack)
   if (has('slowed')) v /= 2;
   if (has('halfspeed')) v /= 2; // inside Spirit Guardians
   if (has('sphered')) v /= 2; // Otiluke's Resilient Sphere: it rolls the sphere at half its speed

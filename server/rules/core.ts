@@ -172,7 +172,9 @@ export function heal(ctx: Ctx, c: Character, amount: number, why: string) {
   if (c.conditions.includes('dead')) return; // healing does not raise the dead (Revivify does)
   if (c.conditions.includes('unhealing')) return void ctx.log('act', msg('log.noHeal', { name: name(c) })); // Chill Touch
   const hp = c.sheet.hp;
-  const n = Math.max(0, Math.min(hp.max - hp.cur, Math.round(amount)));
+  const top = hp.max - (c.resources?.woundHp || 0); // Sword of Wounding: those hit points only come back with a rest
+  const n = Math.max(0, Math.min(top - hp.cur, Math.round(amount)));
+  if (n < Math.min(hp.max - hp.cur, Math.round(amount))) ctx.log('act', msg('log.woundNoHeal', { name: name(c) }));
   hp.cur += n;
   dropConds(c, x => x === 'stable');
   const tok = tokenOfChar(ctx.state, c.id);

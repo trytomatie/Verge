@@ -8,7 +8,7 @@ import { cleanNote, noteAsk } from '../../shared/spells/notes.ts';
 import { reachBlock, touchBlock } from './control.ts';
 import { shellBlocks } from './zones.ts';
 import { castSpell, escapeSpell, reapply, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
-import { useItem } from './items.ts';
+import { itemsFightOver, useItem } from './items.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { MODULES, hooks, type UseOpts } from './classes.ts';
 import type { Feature } from '../../shared/classes/index.ts';
@@ -445,6 +445,7 @@ export const combatHandlers: Record<string, Handler> = {
     spellFightOver(ctx);
     surfaceFightOver(ctx); // fire and steam are gone
     ctx.log('sys', msg('log.fightOver'));
+    itemsFightOver(ctx); // Ring of Regeneration, Sword of Wounding (server/rules/items.ts)
   },
 
   tactics(ctx, a: { text: string }) {

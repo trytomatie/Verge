@@ -7,12 +7,13 @@
 // and the magic items' hook module (run after the classes' and feats', server/rules/classes.ts): attack
 // riders and slayer dice, crit effects, displacement, resistances, save / check bonuses and advantage,
 // condition immunity, the Ring of Evasion, the Scarab of Protection, Staff of Striking / Withering charges
-// spent on a hit, and the dawn recharge on a long rest.
+// spent on a hit, Staff of Thunder and Lightning's on-hit powers, Boots of Speed against opportunity attacks,
+// Sword of Wounding (wounds, healing held back), Ring of Regeneration, and the dawn recharge on a long rest.
 // shortcut: charges and daily uses are counted per creature and item kind (Character.resources `chg:<key>`,
 // `iday:<key>|<spell>`), so two wands of the same kind share them and a traded wand arrives full.
 import { msg } from '../../shared/i18n/index.ts';
 import { addItem, defOf, findLine, ITEMS, parseLine, takeItem, type ItemDef } from '../../shared/items.ts';
-import { POWERS, powerCost, powerOf, type Power } from '../../shared/magic/powers.ts';
+import { POWERS, armKey, perKey, powerCost, powerOf, type Power } from '../../shared/magic/powers.ts';
 import { activeItems, chargesLeft, itemFx, itemUse, namedType, scrollDc, scrollSpell, shiftAbility } from '../../shared/magic.ts';
 import { dropMissing } from '../../shared/equip.ts';
 import { ALL_SPELLS, classSpells, type CasterClass } from '../../shared/spells/index.ts';
@@ -22,9 +23,9 @@ import type { Ability, Character, Id, SpellEffect, Token } from '../../shared/ty
 import { newId, refuse, tokenOfChar, type Ctx, type Result } from '../table.ts';
 import { isRefusal } from './combat.ts';
 import type { AttackedInfo, AttackInfo, DamageInfo, HitInfo, RolledInfo, RollInfo, SavedInfo } from './classes.ts';
-import { addCond, checkRoll, damage, dropConds, has, heal, name, natOf, rollEv, saveRoll, settle } from './core.ts';
-import { castSpell } from './spells.ts';
-import { usePower } from './item-powers.ts';
+import { addCond, checkRoll, damage, dropConds, has, heal, name, natOf, rollEv, saveRoll, settle, stamp } from './core.ts';
+import { castSpell, endEffect } from './spells.ts';
+import { pythonBack, usePower } from './item-powers.ts';
 import type { Recovery } from '../../shared/classes/types.ts';
 
 const res = (c: Character) => (c.resources ??= {});
@@ -74,6 +75,7 @@ function spendCharges(ctx: Ctx, c: Character, d: ItemDef, n: number) {
 export function useItem(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[] = [], a: { at?: [number, number]; dir?: string; slot?: number; item?: string } = {}): Result {
   const [head, spell] = id.split('|');
   const [key, mode] = head.split('@');
+  if (powerOf(key, mode)?.out) return pythonBack(ctx, c, ITEMS[key]); // the staff is a snake now, not in the bag
   const d = ITEMS[key];
   const i = d ? lineOf(c, key, spell) : -1;
   if (!d || i < 0 || findLine(c.sheet.inventory, i) < 0) return refuse('err.noItem', { item: key });
@@ -115,12 +117,16 @@ function powerFromItem(ctx: Ctx, c: Character, me: Token, d: ItemDef, p: Power, 
   if (!activeItems(c.sheet).some(([, x]) => x.key === d.key)) return refuse(d.attune ? 'err.notAttuned' : 'err.notWorn', { _item: `item.${d.key}` });
   const pick = a.item === undefined || a.item === '' ? undefined : String(a.item);
   if (p.picks && pick !== undefined && !p.picks.includes(pick)) return refuse('err.badPick', { pick, picks: p.picks.join(', ') });
-  const cost = powerCost(p, pick), left = chargesLeft(c, d);
-  const arming = p.arm && pick !== 'off' && !res(c)[`arm:${d.key}`];
-  if (left < cost || (arming && !left)) return refuse('err.noCharges', { _item: `item.${d.key}`, n: left });
+  const cost = d.charges ? powerCost(p, pick) : 0, left = chargesLeft(c, d);
+  const arming = p.arm && pick !== 'off' && !res(c)[armKey(d.key, p)];
+  // a daily use (Staff of Thunder and Lightning, Boots of Speed): an arm spends it on the hit, turning a toggle off is free
+  const stopping = p.toggle && c.effects?.some(x => x.spell === `item:${d.key}`);
+  if (p.per && (arming || (!p.arm && !stopping)) && used(c, perKey(d.key, p)) >= p.per) return refuse('err.noneLeft');
+  if (!p.per && (left < cost || (arming && !left))) return refuse('err.noCharges', { _item: `item.${d.key}`, n: left });
   const r = usePower(ctx, c, me, d, p, targets, { ...a, item: pick });
   if (isRefusal(r)) return r;
   if (cost) spendCharges(ctx, c, d, cost);
+  if (p.per && !p.arm && !stopping) res(c)[perKey(d.key, p)] = used(c, perKey(d.key, p)) + 1;
   return r;
 }
 
@@ -228,7 +234,8 @@ const isKind = (ctx: Ctx, c: Character, types: string[]) => types.some(t => new 
 const weaponDef = (x: AttackInfo) => (x.a.spell ? undefined : defOf(x.a.name));
 
 // typed damage of a hit that lands once the hit stands (attacked): Holy Avenger's radiant, Sword of Life Stealing
-const due = new WeakMap<Ctx, { att: Id; hits: { dmg: string; type?: string; label: string }[]; behead?: boolean; temp?: number; wither?: boolean }>();
+const due = new WeakMap<Ctx, { att: Id; hits: { dmg: string; type?: string; label: string }[]; behead?: boolean; temp?: number; wither?: boolean; thunder?: boolean; wound?: boolean; wounding?: boolean }>();
+const THUNDER = 'staff-of-thunder-and-lightning', WOUNDING = 'sword-of-wounding';
 
 export function attack(x: AttackInfo) {
   const fx = itemFx(x.tgt);
@@ -236,6 +243,52 @@ export function attack(x: AttackInfo) {
   if (fx.spellAttackedDis && x.a.spell) x.adv(-1, 'spellguard');
   if (fx.noCrit) x.critOn = 21; // shortcut: Adamantine Armor also stops a natural 20 from always hitting
   if (has(x.tgt, 'scintillating')) x.adv(-1, 'scintillating'); // Robe of Scintillating Colors
+  if (has(x.tgt, 'speedy') && x.opportunity) x.adv(-1, 'speedy'); // Boots of Speed
+}
+
+/** Sword of Wounding: at the start of its turn a wounded creature takes 1d4 necrotic per wound, then a CON save DC 15
+ *  ends them all. */
+export function turnStart(ctx: Ctx, c: Character) {
+  const n = c.resources?.wounds || 0;
+  if (!n || has(c, 'dead')) return;
+  const who = name(c), before = c.sheet.hp.cur;
+  const dmg = Math.max(0, rollEv(ctx, who, `${ITEMS[WOUNDING].name}: ${n}d4`, `${n}d4`).total);
+  settle(ctx, `${who}: ${ITEMS[WOUNDING].name}`, [{ char: c.id, damage: dmg, type: 'necrotic' }]);
+  res(c).woundHp = (res(c).woundHp || 0) + Math.max(0, before - c.sheet.hp.cur);
+  if (has(c, 'dead') || has(c, 'down')) return;
+  const sv = saveRoll(ctx, c, 'con', [], 15, 0, { spell: `item:${WOUNDING}` });
+  ctx.log('roll', msg('log.spSave', { _sp: `item.${WOUNDING}`, target: who, sv, dc: 15, _ab: 'ab.con', _res: sv >= 15 ? 'frag.saved' : 'frag.failed', _dmg: '' }), { who });
+  if (sv < 15) return;
+  delete res(c).wounds;
+  ctx.log('act', msg('log.woundsClose', { name: who }));
+}
+
+/** Ring of Regeneration: 1d6 HP while at 1 HP or more. shortcut: the engine has no clock, so it heals at the end of
+ *  each fight and on each short rest instead of every 10 minutes (a long rest heals fully anyway). */
+function regenerate(ctx: Ctx, c: Character) {
+  const hp = c.sheet.hp;
+  if (hp.cur < 1 || hp.cur >= hp.max || has(c, 'dead') || !activeItems(c.sheet).some(([, d]) => d.key === 'ring-of-regeneration')) return;
+  heal(ctx, c, rollEv(ctx, name(c), ITEMS['ring-of-regeneration'].name, '1d6').total, ITEMS['ring-of-regeneration'].name);
+}
+
+/** The fight is over (combat.ts endCombat): the Ring of Regeneration heals; Sword of Wounding wounds stop bleeding
+ *  (shortcut: out of a fight there are no turns to bleed on). */
+export function itemsFightOver(ctx: Ctx) {
+  for (const c of Object.values(ctx.state.characters)) {
+    delete c.resources?.wounds;
+    regenerate(ctx, c);
+  }
+}
+
+/** After every action (table.ts act): a Staff of the Python's snake that died takes the staff with it. */
+export function itemsAfter(ctx: Ctx) {
+  for (const c of Object.values(ctx.state.characters)) for (const e of [...(c.effects || [])]) {
+    if (e.spell !== 'item:staff-of-the-python' || !e.summoned?.length) continue;
+    const snake = ctx.state.characters[e.summoned[0]];
+    if (snake && !has(snake, 'dead')) continue;
+    endEffect(ctx, c, e, true);
+    ctx.log('act', msg('pw.pythonDies', { name: name(c), _item: 'item.staff-of-the-python' }));
+  }
 }
 
 export function rolled(x: RolledInfo) {
@@ -268,6 +321,30 @@ export function hit(x: HitInfo) {
     spendCharges(x.ctx, x.att, d, n);
     wither = d.key === 'staff-of-withering';
   }
+  // Staff of Thunder and Lightning, readied on the bar: Lightning (+2d6 lightning), Thunder (a CON save or stunned),
+  // or both together with the fifth power; each once a dawn, spent on this melee hit
+  let thunder = false;
+  if (d.key === THUNDER && x.a.melee) {
+    const ready = (m: string) => !!res(x.att)[`arm:${d.key}@${m}`] && !used(x.att, `iday:${d.key}@${m}`);
+    const spend = (m: string) => {
+      delete res(x.att)[`arm:${d.key}@${m}`];
+      res(x.att)[`iday:${d.key}@${m}`] = 1;
+    };
+    const both = ready('both'), light = both || ready('lightning');
+    thunder = both || ready('thunder');
+    if (both) spend('both');
+    else for (const m of ['lightning', 'thunder']) if (ready(m)) spend(m);
+    if (light) {
+      if (x.typed) x.typed('+2d6', 'lightning', 'staff-lightning');
+      else x.extra('+2d6', 'staff-lightning');
+    }
+    if (light || thunder) fxOn(x.ctx, x.tgt, 'staff_thunder');
+  }
+  // Sword of Wounding: once per turn a hit wounds (wounds stack); what it takes comes back only with a rest
+  const wounding = d.key === WOUNDING && activeItems(x.att.sheet).some(([, y]) => y.key === d.key);
+  const now = stamp(x.ctx.state) + 1; // +1: a stamp of 0 still counts; out of a fight (0) there are no turns
+  const wound = wounding && (!now || res(x.att)['wound-turn'] !== now);
+  if (wound && now) res(x.att)['wound-turn'] = now;
   let behead = false, temp = 0;
   if (x.crit && d.crit) {
     const living = !isKind(x.ctx, x.tgt, ['construct', 'undead']);
@@ -278,7 +355,7 @@ export function hit(x: HitInfo) {
     if (d.crit.temp && living) temp = d.crit.temp;
     behead = !!d.crit.behead;
   }
-  if (later.length || behead || temp || wither) due.set(x.ctx, { att: x.att.id, hits: later, behead, temp, wither });
+  if (later.length || behead || temp || wither || thunder || wounding) due.set(x.ctx, { att: x.att.id, hits: later, behead, temp, wither, thunder, wound, wounding });
 }
 
 export function attacked(x: AttackedInfo) {
@@ -297,6 +374,25 @@ export function attacked(x: AttackedInfo) {
     if (sv < 15 && addCond(x.tgt, 'withered', x.ctx)) {
       (x.att.effects ??= []).push({ id: newId('e'), spell: 'item:staff-of-withering', slot: 0, left: 600, targets: [x.tgt.id], conds: ['withered'] });
       x.ctx.log('act', msg('log.isCond', { name: name(x.tgt), _cond: 'cond.withered' }));
+    }
+  }
+  // Staff of Thunder and Lightning's Thunder: CON save DC 17 or stunned until the end of the wielder's next turn
+  if (d.thunder && !has(x.tgt, 'dead')) {
+    const sv = saveRoll(x.ctx, x.tgt, 'con', ['stunned'], 17, 0, { spell: `item:${THUNDER}`, by: x.att.id });
+    x.ctx.log('roll', msg('log.spSave', { _sp: `item.${THUNDER}`, target: name(x.tgt), sv, dc: 17, _ab: 'ab.con', _res: sv >= 17 ? 'frag.saved' : 'frag.failed', _dmg: '' }), { who });
+    if (sv < 17 && addCond(x.tgt, 'stunned', x.ctx)) {
+      (x.tgt.timed ??= []).push({ cond: 'stunned', end: 'end', of: x.att.id, set: stamp(x.ctx.state) });
+      x.ctx.log('act', msg('log.isCond', { name: name(x.tgt), _cond: 'cond.stunned' }));
+    }
+  }
+  // Sword of Wounding: its damage only comes back with a rest (shortcut: the rolled damage, up to the HP left);
+  // the wound bleeds at the start of each of the target's turns (turnStart)
+  if (d.wounding) {
+    const r = res(x.tgt), dealt = x.out.damage + (x.out.parts || []).reduce((n, p) => n + p.damage, 0);
+    r.woundHp = (r.woundHp || 0) + Math.min(dealt, Math.max(0, x.tgt.sheet.hp.cur));
+    if (d.wound && !has(x.tgt, 'dead')) {
+      r.wounds = (r.wounds || 0) + 1;
+      x.ctx.log('act', msg('log.wounded', { name: name(x.tgt), n: r.wounds }));
     }
   }
   // Vorpal Sword: the head comes off (not the headless, not legendary creatures: the 6d8 above instead)
@@ -348,8 +444,12 @@ export function saved(x: SavedInfo) {
 
 /** Dawn (a long rest): items regain charges, daily item spells and uses come back (combat.ts keeps `chg:`). */
 export function rest(ctx: Ctx, c: Character, kind: Recovery) {
-  if (kind !== 'long') return;
   const r = res(c);
+  // Sword of Wounding: a rest brings its hit points back and ends the wounds
+  delete r.wounds;
+  delete r.woundHp;
+  if (kind === 'short') regenerate(ctx, c);
+  if (kind !== 'long') return;
   for (const k of Object.keys(r)) {
     if (k.startsWith('iday:')) delete r[k];
     if (!k.startsWith('chg:')) continue;

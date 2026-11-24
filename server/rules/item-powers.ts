@@ -4,20 +4,24 @@
 // Colors, the talismans, Wands of Scowls / Smiles, Gem of Seeing, Cube of Force, Wand of Enemy Detection (a private
 // line to its user), Wand of Secrets, Chime of Opening, Bag of Tricks / Hat of Vermin / Pipes of the Sewers (real
 // creatures, control.ts summon), Wand of Wonder (d100: the spells through the spell engine, the rest logged), and
-// the arm toggles of Staff of Striking / Withering (the charges go on the next hit: items.ts hit).
+// the arm toggles of Staff of Striking / Withering (the charges go on the next hit: items.ts hit). Daily uses without
+// charges: Staff of Thunder and Lightning (Lightning / Thunder / both on the next hit, Lightning Strike, Thunderclap),
+// Javelin of Lightning, Boots of Speed (a toggle); free ones: Staff of the Python (a snake and back), Staff of Adornment.
 // What the engine can't do is logged plainly for the DM.
-// shortcut: Pipes of Haunting and the Robe only touch creatures hostile to the user (the rules say every creature).
 import { msg } from '../../shared/i18n/index.ts';
-import type { ItemDef } from '../../shared/items.ts';
-import type { Power } from '../../shared/magic/powers.ts';
-import { holderOf } from '../../shared/hotbar.ts';
+import { addItem, defOf, parseLine, takeItem, type ItemDef } from '../../shared/items.ts';
+import { armKey, type Power } from '../../shared/magic/powers.ts';
+import { holderOf, weaponsOf } from '../../shared/hotbar.ts';
+import { dropMissing } from '../../shared/equip.ts';
+import { splitDmg, statsOf } from '../../shared/spells.ts';
+import { hooks as classHooks } from './classes.ts';
 import { doorGap } from '../../shared/doors.ts';
 import { boxesSee } from '../../shared/vision.ts';
 import type { SpellDef } from '../../shared/spells.ts';
 import type { Ability, Character, Id, SpellEffect, Token } from '../../shared/types.ts';
-import { charOfToken, newId, refuse, scene, type Ctx, type Result } from '../table.ts';
+import { charOfToken, newId, refuse, scene, tokenOfChar, type Ctx, type Result } from '../table.ts';
 import { isRefusal } from './combat.ts';
-import { addCond, attackRoll, bodies, gap, has, hostile, inArea, name, pointFt, rollEv, saveRoll, setDead, settle, stamp } from './core.ts';
+import { addCond, attackRoll, bodies, gap, has, hostile, inArea, name, pointFt, rollEv, saveRoll, setDead, settle, stamp, type Hit } from './core.ts';
 import { humanoidOk, summon } from './control.ts';
 import { castSpell, endEffect, push } from './spells.ts';
 
@@ -87,10 +91,32 @@ export function usePower(ctx: Ctx, c: Character, me: Token, d: ItemDef, p: Power
     effect(left, [], [], { summoned: ids });
     return ids.map(id => s.characters[id]);
   };
+  /** One damage roll for every creature in `list`: a save halves it (Evasion through the class hooks); a failed save
+   *  also brings `cond` for `left` rounds. The item's sheet plays on each creature it touches (`fx`). */
+  const blast = (list: Character[], ab: Ability, dc: number, dmg: string, cond?: string, left = 0, fx?: string) => {
+    const { expr, type } = splitDmg(dmg);
+    const rolled = Math.max(0, rollEv(ctx, who, d.name, expr).total);
+    const hits: Hit[] = [], out: Record<string, string> = {}, failed: Id[] = [];
+    for (const x of list) {
+      const sv = saveRoll(ctx, x, ab, cond ? [cond] : [], dc, 0, from), ok = sv >= dc;
+      const n = classHooks.saveDamage({ ctx, c: x, ab, saved: ok, half: true, rolled, amount: ok ? Math.floor(rolled / 2) : rolled });
+      hits.push({ char: x.id, damage: n, type, by: c.id });
+      if (!ok && cond) failed.push(x.id);
+      out[name(x)] = ok ? 'saved' : 'failed';
+      ctx.log('roll', msg('log.spSave', { _sp: _item, target: name(x), sv, dc, dmg: n, type: ` ${type}`, _ab: `ab.${ab}`, _res: ok ? 'frag.saved' : 'frag.failed', _dmg: n ? 'frag.saveDmg' : '' }), { who });
+      const t = fx && tokenOfChar(s, x.id);
+      if (t) ctx.emit({ type: 'fx', fx: fx!, to: t.id });
+    }
+    settle(ctx, `${who}: ${d.name}`, hits);
+    const landed = failed.filter(id => !has(s.characters[id], 'dead') && addCond(s.characters[id], cond!, ctx));
+    for (const id of landed) ctx.log('act', msg('log.isCond', { name: name(s.characters[id]), _cond: `cond.${cond}` }));
+    if (landed.length) effect(left, landed, [cond!]);
+    return { saves: out, damage: rolled };
+  };
 
-  // Staff of Striking / Withering: ready the next hit (or stand down)
+  // Staff of Striking / Withering: ready the next hit (or stand down); Staff of Thunder and Lightning: one power each
   if (p.arm) {
-    const k = `arm:${key}`, armed = res(c)[k] || 0;
+    const k = armKey(key, p), armed = res(c)[k] || 0;
     if (a.item === 'off' || (armed && !a.item)) {
       delete res(c)[k];
       log('pw.armOff');
@@ -98,7 +124,8 @@ export function usePower(ctx: Ctx, c: Character, me: Token, d: ItemDef, p: Power
     }
     const n = Math.max(1, Math.min(p.arm, Math.floor(Number(a.item)) || p.arm));
     res(c)[k] = n;
-    log('pw.armOn', { n });
+    if (p.per) log('pw.armMode', { _mode: `pw.${p.mode}` });
+    else log('pw.armOn', { n });
     return { data: { armed: n } };
   }
 
@@ -139,10 +166,10 @@ export function usePower(ctx: Ctx, c: Character, me: Token, d: ItemDef, p: Power
     }
     case 'pipes-of-haunting':
       log('pw.pipes');
-      return { data: afflict(around(30, true).map(b => b.c), 'wis', 15, 'frightened', 10, true) };
+      return { data: afflict(around(30, false).map(b => b.c), 'wis', 15, 'frightened', 10, true) };
     case 'robe-of-scintillating-colors': {
       log('pw.robe');
-      const seen = around(30, true).filter(b => boxesSee(scene(s), b.t, me));
+      const seen = around(30, false).filter(b => boxesSee(scene(s), b.t, me));
       const out = afflict(seen.map(b => b.c), 'wis', 15, 'stunned', 2);
       // the stunned and the shimmer both end at the end of the user's next turn (one effect)
       const e = c.effects?.find(x => x.spell === `item:${key}` && x.set === stamp(s) && x.conds?.includes('stunned'));
@@ -239,6 +266,72 @@ export function usePower(ctx: Ctx, c: Character, me: Token, d: ItemDef, p: Power
       log('pw.sewers', { n: got.length });
       return { data: { summoned: got.map(name) } };
     }
+    case 'staff-of-thunder-and-lightning': {
+      if (p.mode === 'strike') {
+        // Lightning Strike: a 5 ft wide, 120 ft line from the staff, DEX save DC 17, 9d6 lightning (half on a save)
+        if (!a.at) return refuse('err.pickSquare');
+        const hit = bodies(s).filter(b => b.c.id !== c.id && !has(b.c, 'dead') && inArea(s, 'line', 120, 'self', me, a.at!, b.t));
+        log('pw.thunderStrike');
+        ctx.emit({ type: 'fx', fx: 'lightning bolt', from: me.id, at: a.at });
+        return { data: blast(hit.map(b => b.c), 'dex', 17, p.damage!, undefined, 0, 'staff_thunder') };
+      }
+      // Thunderclap: each creature within 60 ft, CON save DC 17: 2d6 thunder and deafened for a minute, half and not deafened on a save
+      log('pw.thunderclap');
+      ctx.emit({ type: 'fx', fx: 'staff_thunder', to: me.id });
+      return { data: blast(around(60, false).map(b => b.c), 'con', 17, p.damage!, 'deafened', 10, 'staff_thunder') };
+    }
+    case 'javelin-of-lightning': {
+      // a 5 ft wide line of lightning to the target: DEX save DC 13 for each creature in between (4d6, half on a save),
+      // then a ranged weapon attack: the javelin's damage plus 4d6 lightning
+      const o = one();
+      if (isRefusal(o)) return o;
+      if (o.t.id === me.id) return refuse('err.attackSelf');
+      const between = bodies(s).filter(b => b.c.id !== c.id && b.c.id !== o.x.id && !has(b.c, 'dead') && inArea(s, 'line', gap(s, me, o.t), 'self', me, [o.t.x, o.t.y], b.t));
+      log('pw.javelin', { target: name(o.x) });
+      ctx.emit({ type: 'fx', fx: 'lightning bolt', from: me.id, at: [o.t.x, o.t.y] });
+      const line = between.length ? blast(between.map(b => b.c), 'dex', 13, p.damage!) : undefined;
+      const st = statsOf(c), m = Math.floor((c.sheet.abilities.str - 10) / 2);
+      const w = weaponsOf(c).find(x => defOf(x.name)?.key === key) || { name: d.name, bonus: st.prof + m, damage: `1d6${m ? (m > 0 ? '+' : '') + m : ''} piercing` };
+      const { expr, type } = splitDmg(w.damage);
+      const h = attackRoll(ctx, c, me, o.x, o.t, { name: d.name, bonus: w.bonus, dmg: expr, type, melee: false });
+      const hits: Hit[] = [h];
+      if (!h.miss && !h.held) hits.push({ char: o.x.id, damage: Math.max(0, rollEv(ctx, who, `${d.name} lightning`, '4d6', { crit: !!h.crit }).total), type: 'lightning', crit: h.crit, by: c.id });
+      settle(ctx, `${who}: ${d.name} -> ${name(o.x)}`, hits);
+      return { data: { target: name(o.x), hit: !h.miss, damage: hits.reduce((n, x) => n + (x.miss ? 0 : x.damage), 0), ...(line ? { line: line.saves } : {}) } };
+    }
+    case 'boots-of-speed': {
+      // shortcut: one click lasts the whole 10 minutes (100 rounds); clicking again ends it, and the rest is lost
+      const on = c.effects?.find(x => x.spell === `item:${key}`);
+      if (on) {
+        endEffect(ctx, c, on, true);
+        log('pw.bootsOff');
+        return { data: { on: false } };
+      }
+      addCond(c, 'speedy');
+      effect(100, [], [], { self: ['speedy'] });
+      log('pw.bootsOn');
+      return { data: { on: true } };
+    }
+    case 'staff-of-the-python': {
+      // thrown to a square within 10 ft, it becomes a giant constrictor snake under the user's command; the staff
+      // leaves the bag until it is called back (pythonBack) or the snake dies (items.ts itemsAfter: then it is destroyed)
+      if (!a.at) return refuse('err.pickSquare');
+      const got = bring('python', 'giant-constrictor-snake', 1e6, 1, 10);
+      if (isRefusal(got)) return got;
+      const i = c.sheet.inventory.findIndex(l => defOf(l)?.key === key);
+      if (i >= 0) {
+        const e = c.effects!.at(-1)!;
+        if (c.sheet.attuned?.includes(parseLine(c.sheet.inventory[i]).name)) e.pick = 'attuned'; // comes back attuned
+        takeItem(c.sheet.inventory, i, 1);
+        dropMissing(c);
+      }
+      for (const x of got) {
+        const t = tokenOfChar(s, x.id);
+        if (t) ctx.emit({ type: 'fx', fx: 'staff_python', to: t.id });
+      }
+      log('pw.python', { beast: got.map(name).join(', ') });
+      return { data: { summoned: got.map(name) } };
+    }
     case 'wand-of-wonder':
       return wonder(ctx, c, me, d, targets, a, log, afflict, around);
     case 'ring-of-three-wishes':
@@ -256,7 +349,20 @@ export function usePower(ctx: Ctx, c: Character, me: Token, d: ItemDef, p: Power
   }
 }
 
-const USE_FX: Record<string, string> = { 'staff-of-birdcalls': 'staff_birdcalls', 'staff-of-flowers': 'staff_flowers' };
+const USE_FX: Record<string, string> = { 'staff-of-birdcalls': 'staff_birdcalls', 'staff-of-flowers': 'staff_flowers', 'staff-of-adornment': 'staff_adornment' };
+
+/** Staff of the Python, a bonus action: the snake turns back into the staff, which goes back into the bag (shortcut: not
+ *  dropped where the snake was). */
+export function pythonBack(ctx: Ctx, c: Character, d: ItemDef): Result {
+  const e = c.effects?.find(x => x.spell === `item:${d.key}` && x.summoned?.length);
+  if (!e) return refuse('err.cantUse', { item: d.name });
+  endEffect(ctx, c, e, true);
+  addItem(c.sheet.inventory, d.name);
+  const att = c.sheet.attuned || [];
+  if (e.pick === 'attuned' && !att.includes(d.name) && att.length < 3) c.sheet.attuned = [...att, d.name];
+  ctx.log('act', msg('pw.pythonBack', { name: name(c), _item: `item.${d.key}` }), { who: name(c) });
+  return { data: { back: d.name } };
+}
 
 /** Wand of Wonder: a d100; the spells go through the spell engine (DC 15), the rest is logged for the DM. */
 function wonder(ctx: Ctx, c: Character, me: Token, d: ItemDef, targets: Token[], a: Opts, log: (k: string, p?: Record<string, string | number>) => void,

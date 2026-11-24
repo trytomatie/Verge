@@ -36,6 +36,7 @@ import { liftFog } from './sight.ts';
 import { editDoors } from '../shared/doors.ts';
 import { syncItems } from '../shared/magic.ts';
 import { syncZones } from './rules/zones.ts';
+import { itemsAfter } from './rules/items.ts';
 import { beginFight, finishFight, openFight, recordStep } from './replay.ts';
 
 export interface Ctx {
@@ -571,6 +572,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       r = h(makeCtx(actor), action);
       // a PC walked into a prepared fight's area, or its door opened: it starts now, as part of this action
       if (typeof r !== 'string') fired = fireTriggers(makeCtx({ role: 'dm' }), snap);
+      if (typeof r !== 'string') itemsAfter(makeCtx({ role: 'dm' })); // a Staff of the Python's dead snake takes the staff along (server/rules/items.ts)
       if (typeof r !== 'string') for (const c of Object.values(state.characters)) syncItems(c); // magic items' AC, scores, speed (shared/magic.ts)
       if (typeof r !== 'string') syncZones(state); // spell areas on the scene: drawn, difficult terrain, darkness (server/rules/zones.ts)
     } catch (err) {
