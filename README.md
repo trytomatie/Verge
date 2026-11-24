@@ -134,7 +134,12 @@ Open the link, type your name and the table password, pick your character. If th
   Enlarge/Reduce changes the token's size, Dimension Door can take a friend next to you along, Jump adds a
   **Jump** action (a leap over creatures), Goodberry puts ten berries in your pack. After a bonus-action spell you can only cast a cantrip with your action that turn (and after a
   leveled spell, no bonus-action spell). Spells with a choice (Chromatic Orb's damage type, Enlarge or Reduce,
-  Lesser Restoration's condition, Command's word, Polymorph's beast, the creature to summon...) open a "which one?" menu. When a foe within 60 ft casts a spell and you
+  Lesser Restoration's condition, Command's word, Polymorph's beast, the creature to summon...) open a "which one?" menu.
+  Spells whose effect is up to you (Minor Illusion, Mage Hand, Prestidigitation, Message, Silent Image, Disguise Self,
+  Suggestion, Augury, Fabricate and others) first ask in a small box what you make or do ("What does the illusion look
+  or sound like?", "What do you say, and to whom?"): type a few words (up to 200 characters), Enter casts, Esc cancels
+  without spending anything. Your words go into the log and to the DM, who decides what happens (like a gambit: a card
+  above the bar waits for the ruling). When a foe within 60 ft casts a spell and you
   could **Counterspell**, a box asks you; the spell waits for your answer. A spell that does more with a higher slot
   asks "Cast at which level?" first; ritual spells can be cast without a slot outside a fight. A sorcerer's
   cast menu also shows their Metamagic (sorcery point cost; greyed when it doesn't fit or points are short),
@@ -275,8 +280,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   on level-ups) or "Innate" (1-3 per long rest or at will), then Grant (or double-click the spell). The card
   lists the granted spells under "Granted spells"; ✕ takes one away.
 - **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Auto turn" runs a
-  monster's turn) and **DM queue** (gambits to rule on: allow, optionally with a check
-  and DC, or no). Out of a fight, **Past fights** under the initiative opens a replay of one of the last
+  monster's turn) and **DM queue** (gambits and "spell" cards, what a player says their Minor Illusion, Message...
+  makes or does, to rule on: allow, optionally with a check and DC, or no). Out of a fight, **Past fights** under the initiative opens a replay of one of the last
   three fights on the map (everything, hidden creatures shown faded; the same controls as the players').
 - **Centre:** the map (drag any token), the log, dice (one click per die; the Dis | Normal | Adv switch and the Secret switch; or type `2d6+3`), narration
   (Banner shows it over the map, under the players' turn order and plaque; Say speaks as the selected token).
@@ -817,7 +822,8 @@ it to run a shell command, read a file and open a web page: it couldn't).
 `/mcp/player/<key>`): `wait_for_my_turn` (call first: why it is called, what happened since, then the same as
 `look`), `look` (its sheet, actions, spells and slots, the creatures it sees with distances in feet, reach and
 cover, the fight and what it has left, a conversation waiting for it, the recent log, its notes), `move` (a
-square, or `toward` a creature), `attack` (a weapon or an attack cantrip), `cast`, `use_action`, `use_item`,
+square, or `toward` a creature), `attack` (a weapon or an attack cantrip), `cast` (`note` = what an open-ended
+spell makes or does; `look` marks those spells "note:"), `use_action`, `use_item`,
 `end_turn`, `say` (to someone or the party), `choose` (a dialogue answer), `react`, `death_save`,
 `try_something` (a gambit), `remember`, `recall`. The AI DM sees AI players in `look_at_table` and must not act
 for them.

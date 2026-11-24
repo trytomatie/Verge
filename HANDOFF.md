@@ -130,6 +130,16 @@ other PCs and runs the table).
   incapacitation, marks/smites, Shield (`hit`) and Hellish Rebuke (`hurt`)). Lasting spells are
   `Character.effects` on the caster (rounds left, counted at the caster's turn start; conditions on the
   targets come off when it ends; end-of-turn saves; auras); fights end minute-long ones, rests the rest.
+  **Cast notes**: `shared/spells/notes.ts` `NOTE_SPELLS` (spell key -> question kind, i18n `note.ask.<kind>`;
+  ~50 open-ended spells: Minor Illusion, Mage Hand, Message, Suggestion, Augury, Fabricate...; Command is out,
+  its picks are played). `use {note}`: combat.ts refuses a player's cast without one (`err.castNote`, before
+  anything is spent; the DM side may skip it), `cleanNote` (one line, 200 chars), then `castNote`: log
+  `log.castNote` and, from a player, a `QueueItem` kind `'cast'` {char, spent: false, spell} that `rule` settles
+  like a gambit (saved as a ruling). Only bar entries of kind 'spell' (`entrySpell`); NPC engine casts
+  (monster.ts) never ask. Client: ActionBar `go` wraps `onPick`: a `.castnote` form (throwmenu panel, autofocus,
+  Enter / Esc) before aiming, the note rides in `Cast.note`; gambit.tsx shows cast items waiting too. AI: seat
+  `cast note=` (seat-look marks "note:"), AI DM `use_action note=`, `hotbar` marks "note:", look_at_table lists
+  "spell to rule on". Tests: `tests/cast-note.test.ts`, `tests/e2e/cast-note.spec.ts`.
   Reactions: the AI/NPCs cast at once, an online player gets `Character.ask` (toast in bar.tsx) answered
   with `react` (or a click on that spell's bar slot); unanswered = declined at the turn's end, so `monsterTurn` keeps the turn open (`waiting: 'reaction'`) while any `ask` is pending. `kind: 'util'` spells only log their text (the
   DM narrates). Levels 4-6 added: `tick` (damage on a failed repeat save: Phantasmal Killer), `noKill` (Harm),
