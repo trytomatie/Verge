@@ -334,6 +334,13 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   table tools, page 2 ("Sounds") with the sounds. Make it yours: drag slots to swap them, drag one off or
   right-click it to remove it, **All tools** opens a drawer to drag tools (and NPCs) from; dropping on a
   page tab adds it to that page. Remembered in this browser.
+  - **Quick bar:** 8 slots down the map's left edge, always on screen, also while the Party tab shows. It
+    starts with Show collision, Reveal all, Fog all, Prepare scene, Place hidden, Start fight, Next turn and
+    End fight. Its slots work like the tools bar's (hover for what it does). Fill it by dragging a tool from
+    **All tools** or from a tools bar slot (the tool stays there too), or an NPC from the library; drag
+    between its slots to reorder, right-click (or drag off) to clear. Picking a brush or drawing tool there
+    opens the DM tools tab. No number keys. On a short map the slots go on in a second column. Remembered
+    in this browser.
   - The drawer has a **search box** (names, tooltips and keywords in English and German: "fog", "nebel",
     "table", "initiative", "door"…) and folds the tools into **groups** (Fog of war, Walls, Fight, Light,
     Drawing, Sound effects, Music, Ambience, Spawn creatures…). Drag a single tool, or drag a group's header
@@ -353,6 +360,10 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
     down there; tokens without a sprite are always carried like that. WASD never goes through walls. Wall / Erase brushes; you
     see them as red squares (the AI uses `set_walls`). **Furniture** brush: low walls (tables, counters,
     crates) block movement and give half cover but never block sight; you see them teal (`set_walls low=true`).
+  - **Show collision** (walls group, a switch with a lamp; on at first, also on the quick bar): off hides the
+    red walls, teal furniture and the door squares' outlines on your map, so you see the map as the players
+    do. While a Wall, Furniture, Door, Erase (also as Line or Box) or Tile collision brush is picked they
+    show anyway, so you see what you paint. Players never see them. Remembered in this browser.
   - **Line and Box** (walls group, switches with a lamp): while one is on, Wall, Furniture and Erase draw
     that shape instead of painting; switching it on with no brush armed arms Wall. You see the cells it will
     fill as you go, and the length (or the box's sides) next to the pointer.
