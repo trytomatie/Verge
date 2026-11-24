@@ -10,7 +10,8 @@ import { t } from '../../../shared/i18n/index.ts';
 import { autoWalls, gridFit, gridFromBox, GRID_LIMITS, scaleFromLine, splitFurniture } from '../../../shared/scenes.ts';
 import type { GameState, Id } from '../../../shared/types.ts';
 import { send, toast } from '../ui.tsx';
-import { Toggle, UiIcon } from '../toggle.tsx';
+import { Segmented, Toggle, UiIcon } from '../toggle.tsx';
+import { spaceOf, type Space } from '../audio/cues.ts';
 import { useUnits } from '../units.tsx';
 import { metres } from '../../../shared/units.ts';
 
@@ -63,6 +64,7 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
   const [lineFt, setLineFt] = useState(5); // how long the dragged line is (fine grid)
   const [sugg, setSugg] = useState<Sugg>(new Map());
   const [entry, setEntry] = useState(sc?.entry || '');
+  const [space, setSpace] = useState<Space | ''>(sc?.space || ''); // how it sounds; '' = guessed
   const [picking, setPicking] = useState(false); // the next click on the picture sets the entry
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
@@ -155,7 +157,7 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
     if (!sc) return;
     // switching to or from the fine grid converts the scene first (server), then the new scale applies
     const switched = fine !== (sc.grid.feet === 1);
-    const r = await send({ type: 'sceneUpdate', id: sc.id, name, fine, grid: sc.map ? { size: grid.size, offsetX: grid.offsetX, offsetY: grid.offsetY, feet: grid.feet } : grid, entry: switched ? undefined : entry });
+    const r = await send({ type: 'sceneUpdate', id: sc.id, name, fine, grid: sc.map ? { size: grid.size, offsetX: grid.offsetX, offsetY: grid.offsetY, feet: grid.feet } : grid, entry: switched ? undefined : entry, space: space || null });
     if (r.ok && keysOf('wall').length) await send({ type: 'walls', scene: sc.id, add: keysOf('wall') });
     if (r.ok && keysOf('low').length) await send({ type: 'walls', scene: sc.id, add: keysOf('low'), low: true });
     if (r.ok) toast(t('scn.saved'));
@@ -247,6 +249,15 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
           {entry && <button className="chip" onClick={() => setEntry('')}>{t('scn.entryClear')}</button>}
         </div>
         <span className="dim">{picking ? t('scn.entryTip') : entry ? t('scn.entryAt', { pos: entry }) : t('scn.entryNone')}</span>
+
+        {sc && (
+          <>
+            <span className="ttl">{t('scn.sound')}</span>
+            <Segmented label={t('scn.sound')} title={t('scn.soundTip')} value={space} onChange={setSpace}
+              options={[{ v: '', label: t('scn.soundAuto', { space: t(`scn.space.${spaceOf({ ...sc, name, space: undefined }, (state.audio?.ambience || []).map(x => x.src))}`) }) },
+                ...(['outdoor', 'indoor', 'cave'] as const).map(v => ({ v, label: t(`scn.space.${v}`) }))]} />
+          </>
+        )}
 
         {id === 'new' ? (
           <>

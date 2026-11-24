@@ -3,7 +3,8 @@
 // either synthesized here (`proc:<id>`, layered generators, no files) or an uploaded track (/c/audio/...);
 // changes crossfade.
 import type { AudioState, Proc, Track } from '../../../shared/audio.ts';
-import { audio, noise, noiseHit, tone } from '../sfx.tsx';
+import { noiseHit, tone } from '../sfx.tsx';
+import { audio, duckNode, noise } from './ctx.ts';
 
 export type Channel = 'voices' | 'music' | 'ambience';
 const DEFAULT: Record<Channel, number> = { voices: 0.7, music: 0.5, ambience: 0.6 };
@@ -29,7 +30,7 @@ export function bus(ch: Channel) {
   if (!b || b.context !== a) {
     b = buses[ch] = a.createGain();
     b.gain.value = vols[ch];
-    b.connect(a.destination);
+    b.connect(duckNode(ch)); // big impacts dip it a moment (ctx.ts duck)
   }
   return b;
 }

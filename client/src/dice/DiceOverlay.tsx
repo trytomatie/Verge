@@ -9,6 +9,8 @@ import { onEvent } from '../net.ts';
 import { CELL, diceScene, HEIGHT, TUMBLE } from './dice3d.ts';
 import './dice.css';
 import { isMine, shownRoll, type ShownRoll } from './roll.ts';
+import { cue } from '../audio/bank.ts';
+import { rollCues } from '../audio/cues.ts';
 
 type RollEv = Extract<GameEvent, { type: 'roll' }>;
 type Item = Omit<RollEv, 'dice'> & ShownRoll & { n: number };
@@ -30,6 +32,7 @@ export function DiceOverlay({ state, me }: { state: GameState; me: Me }) {
         const item: Item = { ...e, ...shownRoll(e.expr, e.dice, e.total), n: ++seq };
         // a burst of rolls (a fight on the stream page) keeps the one playing and the newest few
         if (isMine(ctx.current.state, ctx.current.me, e.who)) return setQueue(q => (q.length >= MAX_QUEUE ? [q[0], ...q.slice(2 - MAX_QUEUE), item] : [...q, item]));
+        cue('dice.roll', { n: rollCues(item.dice, item.nat).n, gain: 0.35 }); // someone else's roll: a quieter clatter
         setChips(c => [...c.slice(-2), item]);
         setTimeout(() => setChips(c => c.filter(x => x.n !== item.n)), 4500);
       }),
@@ -59,7 +62,10 @@ function BigRoll({ r, queued, onDone }: { r: Item; queued: boolean; onDone: () =
   const queuedRef = useRef(queued);
   queuedRef.current = queued;
   const dice = r.dice.slice(0, MAX_DICE);
+  const snd = rollCues(r.dice, r.nat);
 
+  useEffect(() => void cue('dice.roll', { n: snd.n }), []); // the clatter as the dice tumble
+  useEffect(() => void (phase === 'shown' && snd.sting && cue(snd.sting)), [phase === 'shown']); // the d20 sting as it lands
   useEffect(() => {
     if (!canvas.current || !dice.length) return void setPhase('shown');
     let sc: ReturnType<typeof diceScene>;

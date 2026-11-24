@@ -8,7 +8,8 @@ import type { GameState, Id } from '../../../shared/types.ts';
 import { onEvent } from '../net.ts';
 import { bloomLevel, BLOOM_MAX, setBloom } from '../map/bloom.ts';
 import { fxOn } from '../map/post.ts';
-import { audio } from '../sfx.tsx';
+import { audio } from './ctx.ts';
+import { cue } from './bank.ts';
 import { Toggle } from '../toggle.tsx';
 import type { MenuItem } from '../tokenmenu.tsx';
 import { emoteIconUrl, emoteSound } from './emotes.ts';
@@ -42,6 +43,19 @@ export function useAudio(state: GameState | null) {
     if (prev.current !== null && line && line !== prev.current && tk) blipText(tokenVoice(ref.current!, tk.tokenId, tk.npc), tk.line, 38, 4000);
     prev.current = line;
   }, [line]);
+}
+
+/** A soft sound when one of these panels opens or closes (not on the first render). */
+export function usePanelSound(...open: boolean[]) {
+  const prev = useRef<boolean[] | null>(null);
+  const sig = open.join();
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = open;
+    if (!was) return;
+    if (open.some((o, i) => o && !was[i])) cue('ui.open');
+    else if (open.some((o, i) => !o && was[i])) cue('ui.close');
+  }, [sig]);
 }
 
 /** A channel's volume slider with mute (this browser only). */

@@ -25,6 +25,7 @@ import { createTwitchChat, type TwitchChat } from './twitch-irc.ts';
 import { eventFor, fightFor, tokenVisible, viewFor } from './view.ts';
 import { packScene } from '../shared/grid.ts';
 import { visionMatters } from '../shared/vision.ts';
+import { sfxManifest } from './sfxbank.ts';
 
 export interface ServerOptions {
   root?: string; // the folder the defaults below are in (the repo)
@@ -448,6 +449,7 @@ export async function startServer(opts: ServerOptions = {}) {
       // token sprites: the built-in list plus the open campaign's own (<seed>/sprites/index.json + <id>.png)
       // shortcut: public like the rest of /assets/, and a client fetches the list once (reload after a switch).
       if (p === '/assets/sprites/index.json') return json(res, 200, spriteIndex());
+      if (p === '/assets/sfx/index.json') return json(res, 200, sfxManifest(path.join(assetsDir, 'sfx'))); // live: samples dropped in count after a reload
       if (p.startsWith('/assets/') && serveFile(res, assetsDir, p.slice(8), 'max-age=3600')) return;
       if (p.startsWith('/assets/sprites/') && serveFile(res, path.join(campaignDir(cfg.campaign, seeds), 'sprites'), p.slice(16), 'max-age=3600')) return;
 

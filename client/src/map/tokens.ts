@@ -3,6 +3,7 @@
 import { Assets, ColorMatrixFilter, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import type { Character, Side, Token } from '../../../shared/types.ts';
 import { actLen, along, animOf, cellFor, walkDur, type Cell, type SpriteInfo } from './anim.ts';
+import { footfalls, stepCycle } from '../audio/cues.ts';
 import { facingTo, type Dir, type Sq } from './geometry.ts';
 import { unitPx } from '../../../shared/grid.ts';
 import type { SpriteKit } from './sprites.ts';
@@ -59,6 +60,8 @@ export class TokenView {
   private walkClock0 = 0;
   private walkEnd = -1e9;
   private walkedAt = -1e9; // last frame drawn walking
+  private walkingNow = false;
+  private falls = 0; // footfalls of the current walk heard so far (stepped)
   // the local player's own WASD walk: drawn where the keys say, server echoes ignored meanwhile
   private steer: { x: number; y: number; until: number; run?: boolean } | null = null;
   act: { a: string; d?: Dir; t0: number } | null = null;
@@ -139,6 +142,22 @@ export class TokenView {
     this.dy = y;
     this.walkEnd = now;
     if (Math.abs(this.x - x) > 0.01 || Math.abs(this.y - y) > 0.01) this.walkPath([[x, y], [this.x, this.y]], perSq, now);
+  }
+
+  /** A new footfall since the last call (the walk cycle's contact frames: its start and half-way), for the
+   *  footstep sounds; call once per frame. */
+  stepped(now: number): boolean {
+    if (!this.walkingNow) {
+      this.falls = 0;
+      return false;
+    }
+    const run = this.running && !!animOf(this.info?.anims, 'run', this.facing);
+    const base = run ? 'run' : 'walk', frames = animOf(this.info?.anims, base, this.facing)?.length || 3;
+    const fps = this.info?.fps?.[base] ?? (run ? this.info?.fps?.walk : undefined);
+    const n = footfalls(now - this.walkClock0, stepCycle(frames, fps, this.walk?.stepMs ?? Math.max(90, Math.min(150, this.data.animMs * 0.45))));
+    if (n <= this.falls) return false;
+    this.falls = n;
+    return true;
   }
 
   /** When the running walk animation ends (0: not walking). */
@@ -263,6 +282,7 @@ export class TokenView {
       }
     }
     if (!walking && !this.steer) (this.dx = this.x), (this.dy = this.y);
+    this.walkingNow = walking;
     let ox = 0, oy = 0;
     // running action
     let act: { a: string; t: number; d?: Dir } | null = null;

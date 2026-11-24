@@ -1,46 +1,15 @@
 // The soundboard's sounds, synthesized with WebAudio (no sound files): short retro effects the DM or the AI
-// plays for everyone (server action `sfx` -> event). Volume and mute per browser (localStorage).
+// plays for everyone (server action `sfx` -> event), through the sound-effects bus of audio/bank.ts. Volume and
+// mute per browser (localStorage verge.sfxVol, audio/ctx.ts); they cover the game-event sounds too.
 import { useEffect, useState } from 'react';
 import { t } from '../../shared/i18n/index.ts';
 import type { SfxName } from '../../shared/sfx.ts';
 import { onEvent } from './net.ts';
 import { Toggle } from './toggle.tsx';
+import { audio, noise, setSfxVolume, sfxVolume } from './audio/ctx.ts';
+import { sfxInput } from './audio/bank.ts';
 
-const VOL = 'verge.sfxVol';
-const read = (k: string, d: number) => {
-  try {
-    const v = localStorage.getItem(k);
-    return v === null ? d : Number(v);
-  } catch {
-    return d;
-  }
-};
-const write = (k: string, v: number) => {
-  try {
-    localStorage.setItem(k, String(v));
-  } catch {}
-};
-let volume = read(VOL, 0.6); // 0 = muted
-
-let ctx: AudioContext | null = null;
-export function audio() {
-  ctx ??= new AudioContext();
-  if (ctx.state === 'suspended') void ctx.resume(); // browsers start it suspended until a click
-  return ctx;
-}
-
-/** White noise, 2 s, made once per context. */
-let noiseBuf: AudioBuffer | null = null;
-export function noise(a: AudioContext) {
-  if (!noiseBuf || noiseBuf.sampleRate !== a.sampleRate) {
-    noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  }
-  const s = a.createBufferSource();
-  s.buffer = noiseBuf;
-  return s;
-}
+export { audio, noise } from './audio/ctx.ts';
 
 /** An envelope: up to `peak` in `att` s, down to silence by `len` s. */
 function env(a: AudioContext, out: AudioNode, at: number, peak: number, att: number, len: number) {
@@ -135,12 +104,12 @@ const SOUNDS: Record<SfxName, (a: AudioContext, out: AudioNode, at: number) => v
 };
 
 export function playSfx(name: SfxName) {
-  if (!volume || !SOUNDS[name]) return;
+  if (!sfxVolume() || !SOUNDS[name]) return;
   try {
     const a = audio();
     const out = a.createGain();
-    out.gain.value = volume * 0.8;
-    out.connect(a.destination);
+    out.gain.value = 0.8;
+    out.connect(sfxInput()); // the sound-effects bus: this viewer's volume, the compressor and the room
     SOUNDS[name](a, out, a.currentTime + 0.02);
   } catch (e) {
     console.warn('[sfx]', e);
@@ -154,11 +123,10 @@ export function useSfx() {
 
 /** Volume slider with mute, for the options menu and the DM settings. */
 export function SoundPicker() {
-  const [v, setV] = useState(volume);
+  const [v, setV] = useState(sfxVolume);
   const set = (x: number) => {
-    volume = x;
+    setSfxVolume(x);
     setV(x);
-    write(VOL, x);
   };
   return (
     <label className="row" style={{ gap: 6 }}>

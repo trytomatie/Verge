@@ -13,6 +13,7 @@ import { english, errorText, msg, setLang, t, tm, tr } from '../shared/i18n/inde
 import { SKILLS } from '../shared/spells.ts';
 import { ABILITIES } from '../shared/types.ts';
 import { makeState } from './fixture.ts';
+import { isCue } from '../client/src/audio/cues.ts'; // sound cue names (dice.roll, ui.click) are no text keys
 
 const root = join(import.meta.dirname, '..');
 const holes = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
@@ -42,7 +43,7 @@ test('i18n: every key used in client/, server/ and shared/ exists in en.ts', () 
     // t('key'), msg('key'), refuse('key'), and any 'ns.key' literal (ternaries, "_" params)
     for (const m of src.matchAll(/\b(?:t|tr|msg|refuse)\(\s*['"]([^'"]+)['"]/g)) if (!Object.hasOwn(en, m[1])) unknown.push(`${file}: ${m[1]}`);
     for (const m of src.matchAll(/['"]([a-z]+\.[\w.\- ]+)['"]/g)) {
-      if (spaces.has(m[1].split('.')[0]) && !/\.(tsx?|json|css|png)$/.test(m[1]) && !Object.hasOwn(en, m[1])) unknown.push(`${file}: ${m[1]}`);
+      if (spaces.has(m[1].split('.')[0]) && !/\.(tsx?|json|css|png)$/.test(m[1]) && !isCue(m[1]) && !Object.hasOwn(en, m[1])) unknown.push(`${file}: ${m[1]}`);
     }
   }
   assert.deepEqual(unknown, []);
