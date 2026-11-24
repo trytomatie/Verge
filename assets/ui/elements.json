@@ -2169,6 +2169,54 @@
    "w": 39,
    "h": 40
   },
+  "icon_lib_tool_anvil": {
+   "w": 39,
+   "h": 34
+  },
+  "icon_lib_tool_tongs": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_lib_tool_chisel": {
+   "w": 38,
+   "h": 40
+  },
+  "icon_lib_tool_needle_thread": {
+   "w": 38,
+   "h": 39
+  },
+  "icon_lib_tool_scissors": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_tool_bucket": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_lib_tool_pot": {
+   "w": 38,
+   "h": 38
+  },
+  "icon_lib_tool_frying_pan": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_tool_lute": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_tool_drum": {
+   "w": 39,
+   "h": 37
+  },
+  "icon_lib_tool_flute": {
+   "w": 39,
+   "h": 39
+  },
+  "icon_lib_tool_dice_bone": {
+   "w": 37,
+   "h": 36
+  },
   "icon_lib_weapon_longbow": {
    "w": 37,
    "h": 40
