@@ -137,7 +137,7 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   // Blade Ward; resistances don't stack, so not on top of Rage's
   if (has(c, 'blade ward') && !has(c, 'raging') && !o.spell && (!o.type || /bludg|pierc|slash/.test(o.type))) n = Math.floor(n / 2); // weapon attacks only
   const type = o.type ? ` ${o.type}` : ''; // shortcut: damage types stay English in every language, translate when it bothers anyone
-  if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: n, crit: o.crit || undefined });
+  if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: n, crit: o.crit || undefined, ...(o.type ? { kind: o.type } : {}) });
   if (c.kind === 'pc' && hp.cur <= 0) {
     const ds = (c.deathSaves ??= { ok: 0, fail: 0 });
     ds.fail = Math.min(3, ds.fail + (o.crit ? 2 : 1));

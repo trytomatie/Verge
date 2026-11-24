@@ -17,7 +17,7 @@ export type GameEvent =
   | { type: 'narrate'; text: string; banner: boolean }
   | { type: 'roll'; who: string; label: string; expr: string; dice: number[]; total: number; secret?: boolean; token?: Id }
   | { type: 'anim'; token: Id; anim: string; target?: Id; at?: [number, number] }
-  | { type: 'damage'; token: Id; amount: number; heal?: boolean; crit?: boolean; miss?: boolean; noNum?: boolean } // noNum: table rule hides the number
+  | { type: 'damage'; token: Id; amount: number; heal?: boolean; crit?: boolean; miss?: boolean; noNum?: boolean; kind?: string } // noNum: table rule hides the number; kind: the damage type (fire, slashing...), for the hit sound
   | { type: 'fx'; fx: string; from?: Id; to?: Id; at?: [number, number] }
   | { type: 'ping'; x: number; y: number; who: string }
   | { type: 'measure'; a: [number, number]; b: [number, number]; ft: number; who: string } // a shared measure (squares; not from/to: those name tokens)
