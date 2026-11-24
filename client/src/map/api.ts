@@ -2,6 +2,7 @@
 import type { Action } from '../../../shared/protocol.ts';
 import type { GameState, Id } from '../../../shared/types.ts';
 import type { Me } from '../net.ts';
+import type { SurfaceKind } from '../../../shared/surfaces.ts';
 
 /** Targeting mode, set by the action bar while the player picks targets for an action. */
 export type Aim =
@@ -37,10 +38,11 @@ export interface MapViewProps {
   draw?: DrawTool | null;
 }
 
-/** spawn: a one-square brush that places library NPC `npc` where it's clicked; low: low furniture walls;
+/** surface: puts `surface` on the ground, or clears it (optional rule Settings.surfaces);
+ *  spawn: a one-square brush that places library NPC `npc` where it's clicked; low: low furniture walls;
  *  door: door cells (touching cells make one door, shared/doors.ts). `shape` (wall / low / erase only): the
  *  wall line or box tool instead of free painting (map/wallshape.ts); its cells go to onBrush in one call. */
-export type Brush = { mode: 'reveal' | 'hide' | 'wall' | 'low' | 'erase' | 'spawn' | 'light' | 'door'; size: number; npc?: Id; shape?: 'line' | 'rect' };
+export type Brush = { mode: 'reveal' | 'hide' | 'wall' | 'low' | 'erase' | 'spawn' | 'light' | 'door' | 'surface'; size: number; npc?: Id; shape?: 'line' | 'rect'; surface?: SurfaceKind | 'clear' };
 export const NPC_DRAG = 'application/x-verge-npc';
 
 /** A drawing tool and its options (client/src/draw). sizeFt 0 = a template sized by the drag. */

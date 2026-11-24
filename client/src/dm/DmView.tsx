@@ -100,7 +100,8 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
       if (brush.npc) send({ type: 'placeToken', libraryId: brush.npc, x, y, hidden: spawnHidden || undefined });
       return setBrush(null);
     }
-    if (brush.mode === 'light') send({ type: 'light', toggle: squares }); // place / remove lights (server/light.ts)
+    if (brush.mode === 'surface') send(brush.surface === 'clear' ? { type: 'surface', remove: squares } : { type: 'surface', kind: brush.surface || 'fire', cells: squares }); // the ground (server/rules/surfaces.ts)
+    else if (brush.mode === 'light') send({ type: 'light', toggle: squares }); // place / remove lights (server/light.ts)
     else if (brush.mode === 'reveal' || brush.mode === 'hide') send({ type: 'fog', [brush.mode]: squares });
     else if (brush.mode === 'door') send({ type: 'doors', add: squares }); // touching cells make one door
     else if (brush.mode === 'erase') send({ type: 'walls', remove: squares, doors: true }); // walls and doors, one undo step

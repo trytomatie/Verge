@@ -6,6 +6,7 @@ import type { Slot } from './items.ts';
 import type { AudioState, Voice } from './audio.ts';
 import type { SheetFeat } from './feats.ts';
 import type { Applied } from './magic.ts';
+import type { SurfaceMap } from './surfaces.ts';
 
 export type Id = string;
 export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
@@ -297,6 +298,11 @@ export interface Scene {
   difficult?: string[];
   obscured?: { dark?: string[]; fog?: string[] };
   winds?: { cells: string[]; at: [number, number] }[];
+  // Surfaces on the ground (optional rule Settings.surfaces; shared/surfaces.ts, server/rules/surfaces.ts): "x,y" -> fire,
+  // water, ice, grease, oil, acid or steam with its rounds left. surfaceHits: "charId|kind" -> the turn stamp a creature
+  // was last hurt or tripped by that kind (once a turn in a fight).
+  surfaces?: SurfaceMap;
+  surfaceHits?: Record<string, number>;
   // Blocked squares "x,y" (walls, pillars, deep water): tokens can't stand on or walk through them; every
   // other square is walkable. Part of the map, so players see them too. Rules: shared/collision.ts.
   walls?: string[];
@@ -560,6 +566,7 @@ export interface Settings {
   playersRollInit?: boolean; // true: online players roll their PC's initiative themselves (default: engine rolls)
   feats?: boolean; // false: no feats at Ability Score Improvement levels (default: the optional feat rule is on)
   playerHints?: boolean; // false: the AI DM gets no player hints and nothing is tracked (server/dmtools.ts; default on)
+  surfaces?: boolean; // optional rule (BG3): spells leave fire, water, ice, grease, oil, acid on the ground that react (default off)
 }
 
 /** A shop the DM sets up; players it is open to trade with it (server/shop.ts). */

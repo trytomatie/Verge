@@ -115,8 +115,10 @@ const SOUNDS = SFX.map(s => `sfx:${s}`);
 export const MUSIC = [...MUSIC_MOODS.map(m => `music:${m}`), 'music:stop', ...AMBIENCES.map(m => `amb:${m}`), 'amb:stop', 'music:mixer'];
 // map drawing (client/src/draw): the tools, then the layer switch (everyone / DM only); page 1, row 3
 const DRAW = ['draw_pen', 'draw_line', 'draw_rect', 'draw_circle', 'draw_text', 'draw_template', 'draw_measure', 'draw_erase', 'draw_layer'];
+// surfaces on the ground (optional rule): the brush and what it puts down; page 1, row 3 after the drawing tools
+const SURFACE = ['surface', 'surfaceKind'];
 /** Every DM tool (the "All tools" drawer's order). */
-export const DM_TOOLS = [...ROW1, ...ROW2, ...DRAW, ...SOUNDS, ...MUSIC];
+export const DM_TOOLS = [...ROW1, ...ROW2, ...DRAW, ...SURFACE, ...SOUNDS, ...MUSIC];
 export type ToolPages = Layout[];
 
 /** The drawer's groups. A whole group can go onto a slot as `group:<id>`: a dropdown slot that opens its tools.
@@ -129,6 +131,7 @@ export const TOOL_GROUPS: { id: string; tools: string[] }[] = [
   { id: 'rest', tools: ['shortRest', 'longRest'] },
   { id: 'light', tools: ['light', 'lightLevel', 'vision'] },
   { id: 'draw', tools: DRAW },
+  { id: 'surface', tools: SURFACE },
   { id: 'sfx', tools: SOUNDS },
   { id: 'music', tools: MUSIC.filter(m => m.startsWith('music:')) },
   { id: 'amb', tools: MUSIC.filter(m => m.startsWith('amb:')) },
@@ -146,7 +149,7 @@ const fit = (l: unknown): Layout => empty(TOOL_SLOTS).map((_, i) => (Array.isArr
 
 /** Saved pages, fitted to the current size (unknown ids dropped); nothing saved = the default pages. */
 export function toolPages(saved?: unknown): ToolPages {
-  if (!Array.isArray(saved)) return [fit([...ROW1, ...ROW2, ...empty(TOOL_COLS - ROW2.length), ...DRAW]), fit(SOUNDS), fit(MUSIC), ...Array.from({ length: TOOL_PAGES - 3 }, () => empty(TOOL_SLOTS))];
+  if (!Array.isArray(saved)) return [fit([...ROW1, ...ROW2, ...empty(TOOL_COLS - ROW2.length), ...DRAW, ...SURFACE]), fit(SOUNDS), fit(MUSIC), ...Array.from({ length: TOOL_PAGES - 3 }, () => empty(TOOL_SLOTS))];
   return Array.from({ length: TOOL_PAGES }, (_, p) => fit(saved[p]));
 }
 

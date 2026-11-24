@@ -16,6 +16,7 @@ import { use as featUse } from './feats.ts';
 import { useDoor } from './doors.ts';
 import { recordStep } from '../replay.ts';
 import { addRuling, gambitRuling } from '../dmtools.ts';
+import { surfaceFightOver, surfaceRound, surfaceThrow } from './surfaces.ts';
 import { backMsg, charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import { moveFeet, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
 import { boxesSee } from '../../shared/vision.ts';
@@ -69,6 +70,7 @@ export function advance(ctx: Ctx) {
       cb.turn = 0;
       cb.round++;
       ctx.log('sys', msg('log.round', { round: cb.round }));
+      surfaceRound(ctx); // surfaces on the ground count down, fire burns out (optional rule)
     }
     const next = current(ctx);
     if (next.tok && !(next.c && (has(next.c, 'dead') || has(next.c, 'banished')))) break; // banished: no turns until it returns
@@ -175,6 +177,7 @@ function throwIt(ctx: Ctx, c: Character, me: Token, o: Throwable, targets: Token
   if (o.consumed) useUpItem(c.sheet.inventory, Number(o.id.slice(4)));
   // shortcut: a thrown weapon stays in hand (no pick-up tracking), track it when inventory has quantities
   settle(ctx, `${name(c)}: ${o.name} -> ${name(r.c)}`, [hit]);
+  if (o.consumed) surfaceThrow(ctx, c, o.name, r.t); // alchemist's fire burns, oil and acid spill (optional rule)
   return { data: { target: name(r.c), item: o.name, hit: !hit.miss, crit: !!hit.crit, damage: hit.damage } };
 }
 
@@ -431,6 +434,7 @@ export const combatHandlers: Record<string, Handler> = {
     for (const c of Object.values(s.characters)) dropConds(c, isFightCond);
     for (const t of Object.values(scene(s)?.tokens || {})) delete t.seenAt; // squares given away by attacking
     spellFightOver(ctx);
+    surfaceFightOver(ctx); // fire and steam are gone
     ctx.log('sys', msg('log.fightOver'));
   },
 
@@ -573,6 +577,7 @@ export const combatHandlers: Record<string, Handler> = {
       hooks.rest(ctx, c, a.kind); // Pact Magic slots, Arcane Recovery...
     }
     spellRested(ctx, rested, a.kind);
+    surfaceFightOver(ctx, true); // an hour or more: the ground is clear
     ctx.log('sys', msg(a.kind === 'long' ? 'log.longRest' : 'log.shortRest', { names: rested.map(name).join(', ') }));
     return { data: { rested: rested.map(name), kind: a.kind } };
   },

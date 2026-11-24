@@ -142,6 +142,24 @@ Open the link, type your name and the table password, pick your character. If th
   with **Hellish Rebuke**), a box asks you; unanswered by the end of the turn means no. The same box offers
   an **opportunity attack** when an enemy walks out of your reach (it waits where it left your reach until
   you answer); walking out of an enemy's reach draws theirs, unless you Disengage first.
+- **Fire, water and ice on the ground** (only when the DM switches the table rule on): spells and thrown flasks
+  leave fire, water, ice, grease, oil or acid on the ground, and they react:
+  1. Fire lights grease and oil (the whole patch catches); creatures standing in it burn at once.
+  2. Fire on water or ice makes steam, which blocks sight like fog for a couple of rounds.
+  3. Cold freezes water (the whole pool): creatures in it make a DEX save or are stuck until the end of their
+     next turn. Cold puts fire out.
+  4. Lightning runs through water: everyone standing in the pool makes a CON save (2d6 lightning and no
+     reactions on a fail, half on a success).
+  5. Water poured on fire puts it out (steam).
+
+  Walking into fire (1d6) or acid (1d4), or starting your turn there, hurts, once a turn. Ice and grease cost
+  double to cross and make you save (DEX) or fall prone. Fire burns out after 3 rounds, acid after 3, steam
+  after 2, the rest after 10; the end of a fight puts fire and steam out, a rest clears the ground.
+  What leaves what: Grease (grease), Create or Destroy Water (water, aimed: a 30 ft cube), Sleet Storm (ice),
+  Ice Storm (ice for 2 rounds), Acid Splash and Melf's Acid Arrow (acid under the target); thrown alchemist's
+  fire (fire), a flask of oil (oil), acid (acid), a torch (sets grease or oil alight). Every fire, cold or
+  lightning spell (Fireball, Fire Bolt, Burning Hands, Ray of Frost, Cone of Cold, Lightning Bolt, Call
+  Lightning, Chromatic Orb...) reacts with what lies in its area or under its target.
 - **Doors:** click a door next to you (within 5 ft) to open or close it, or use **Open door** in the bar's
   Free tab or your token's right-click menu. It's a free action; in a fight only on your turn. A locked door
   doesn't open: the log says so, a padlock shows on it from then on, and the DM decides how you get through.
@@ -306,6 +324,10 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   - **Light:** the Light slot cycles the scene bright / dim / dark; the Lights brush places a light (20 ft
     bright + 20 ft dim, a gold diamond only you see) or removes one; Vision previews what a PC sees (click
     through the PCs, then off). You always see everything. The AI uses `set_light`.
+  - **Ground** (page 1, row 3; only while the table rule "Fire, water, ice, grease, oil and acid on the
+    ground" is on): the Ground brush puts the picked surface on the squares you drag over; the slot next to it
+    picks what (click for the next: fire, water, ice, grease, oil, acid, steam, clear ground). It reacts like a
+    spell would: fire on grease lights the patch. The brush size slot sets its size. The AI uses `set_surface`.
   - **Spawn:** drag an NPC from the library list onto a slot to make a quick-spawn slot: click it, then a
     square, to place one there, or drag the slot onto the map. Dragging any library NPC onto the map places
     it too; Alt or Shift (or the "place hidden" slot) places it hidden.
@@ -426,7 +448,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   aiming, everyone sees death saves, flanking (optional rule: melee advantage with an ally opposite),
   players roll their own initiative (a Roll initiative button; until then they wait at the end of the
   order), DM rulings instead of the engine, enemy HP for players (percent / bar only / hidden), critical
-  hits (double dice / max dice + a roll), feats (optional rule, on by default), gambits per fight.
+  hits (double dice / max dice + a roll), feats (optional rule, on by default), fire, water, ice, grease,
+  oil and acid on the ground (optional rule like BG3, off by default; see Players), gambits per fight.
   Defaults are the normal behaviour.
 - **Campaigns** tab: open (switch: saves this one, players at the table follow), **Copy**, **Export** (one
   JSON with the maps and pictures), **Delete** (two clicks; never the open one; a campaign with its own
@@ -464,6 +487,11 @@ and the walls, furniture, doors and tokens tinted on top (`region=` zooms in on 
 with lines and rectangles (`set_walls add=["2,1-20,1"]`, `{x,y,w,h,outline:true}`, `remove=` to erase), puts
 doors on the gaps (`set_doors add=["10,4"] locked=true`) and checks the result with `view_map`. During play
 it opens, closes, locks and unlocks doors with `set_doors door=<id or "x,y">`.
+
+**The ground** (only while you have the surfaces table rule on): `look_at_table` lists the surfaces on the scene
+(kind, how many squares, where, rounds left). `set_surface` puts them down (`kind=oil around={x,y,radius_ft}`,
+or cells and rectangles like `set_walls`), sets the ground off without leaving anything (`element=fire` lights
+oil, `cold` freezes a pool, `lightning` hits everyone in it) and takes them away (`remove=`, `clear=true`).
 
 **Is the AI DM there?** While the AI has a role, a small badge shows everyone how fast it will react: top
 left on the player screen, in the DM screen's top bar (hover it for more). It reads only the AI's MCP traffic:
