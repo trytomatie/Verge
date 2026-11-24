@@ -35,7 +35,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
     // easy things: sounds, windows (handouts, shops), items, rewards, a token, a fight's start
     'sfx', 'music', 'ambience', 'emote', 'handout', 'shop', 'list_shops', 'list_items',
     'give_item', 'give_gold', 'grant_item', 'ungrant_item', 'equip', 'attune', 'reward', 'grant_level',
-    'place_token', 'remove_token', 'reveal', 'start_combat', 'list_npcs', 'list_scenes', 'encounter', 'note',
+    'place_token', 'remove_token', 'reveal', 'start_combat', 'start_encounter', 'list_encounters', 'list_npcs', 'list_scenes', 'encounter', 'note',
     'approve_player', 'deny_player', 'list_campaigns', 'remember', 'feel', 'recall', 'forget',
   ]),
   live: new Set([
@@ -45,6 +45,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
     'start_combat', 'set_tactics', 'monster_turn', 'next_turn', 'end_combat', 'hotbar', 'use_action',
     'set_hp', 'death_save', 'rest', 'rule', 'reward', 'encounter', 'list_npcs', 'list_scenes', 'note', 'read_log', 'act',
     'remember', 'feel', 'recall', 'forget', // what characters remember (server/memory.ts)
+    'set_area', 'start_encounter', 'list_encounters', // named areas, prepared fights (server/areas-mcp.ts, encounter-mcp.ts)
   ]),
   worker: new Set([
     ...COMMON, 'job_take', 'job_done', 'job_fail', 'job_list',
@@ -52,6 +53,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
     'create_npc', 'ai_request_done', 'list_npcs', 'create_pc', 'create_scene', 'set_walls', 'set_doors', 'suggest_walls', 'view_map', 'set_entry', 'list_scenes',
     'shop', 'list_shops', 'list_items', 'reward_draft', 'handout', 'add_quest', 'update_quest', 'complete_objective',
     'journal_entry', 'read_log', 'note', 'encounter',
+    'set_area', 'remove_area', 'prepare_encounter', 'edit_encounter', 'list_encounters', 'remove_encounter', // a scene's areas and prepared fights
   ]),
 };
 
@@ -66,7 +68,7 @@ export function roleRefusal(s: GameState, role: SessionRole, tool: string): stri
 /* ------------------------------------------------------------------- the board lock */
 
 // Tools that change the map. While the board is locked only the live DM may call them.
-export const MAP_TOOLS = new Set(['move_token', 'place_token', 'remove_token', 'reveal', 'scene', 'set_walls', 'set_doors', 'suggest_walls', 'set_fog', 'set_light', 'set_entry', 'start_combat', 'loot_pile', 'act']);
+export const MAP_TOOLS = new Set(['move_token', 'place_token', 'remove_token', 'reveal', 'scene', 'set_walls', 'set_doors', 'suggest_walls', 'set_fog', 'set_light', 'set_entry', 'start_combat', 'start_encounter', 'loot_pile', 'act']);
 // Live tools that run a creature's turn: the board is locked while one is in flight.
 export const TURN_TOOLS = new Set(['monster_turn', 'use_action', 'move_token', 'next_turn']);
 

@@ -90,6 +90,13 @@ Automate every chore; never ask players to roll initiative or change HP.
   medium/hard; level-1 parties drop fast); `encounter` alone rates the enemies already on the map.
 - Start: `start_combat` (the engine rolls initiative for everyone), then `set_tactics` once
   ("kobolds swarm the weakest, the shaman stays back, flee at half HP").
+- Better: prepare fights before the party gets there (see "Named areas and prepared fights"); then one
+  `start_encounter` (or its trigger) places the monsters, rolls initiative, sets the tactics and narrates.
+- **Read the `Where` lines in `look_at_table` every turn instead of working out distance, sight and cover
+  from coordinates** (and instead of a slow `view_map`): per creature its area, who is next to it, its
+  nearest foes with the distance, whether each foe sees it and its cover from that foe, and the light. They
+  come from the engine, so they match what the rules will do: "full cover" = no line of sight (attacks are
+  refused), "can't see it" = the foe attacks at disadvantage and is attacked with advantage.
 - Monster turns: `monster_turn` (the engine moves, attacks and applies damage from the tactics), an
   optional one-line `say` taunt, `next_turn` if the turn didn't advance.
 - Damage or healing you resolved yourself (potion, trap): `set_hp` with `delta`. Conditions and
@@ -155,6 +162,26 @@ or by the library name. When a character with a memory speaks or is spoken to, `
 the `talk` result add a short `Memory of <name>` block (once per conversation, again after a change):
 play them by it. `look_at_table` lists who has a memory. The human DM sees each change in the log and
 can edit it on the character card. Plot and quest flags still go in `note`.
+
+## Named areas and prepared fights
+
+Name the places that matter on a scene so you and the human DM can talk about them: `set_area name="the bar"
+cells=[{x:12,y:3,w:7,h:6}]` (rectangles, lines or cells like `set_walls`; `add` / `remove` / `rename` change
+one, `remove_area` deletes it). Players never see areas. `look_at_table` lists them and says who stands in
+which; `move_token token=Goblin area="the bar"` walks to a free spot in one.
+
+Prepare the scene's fights while you set it up (DM-only, players see nothing):
+`prepare_encounter name="Ridge ambush" creatures=[{creature:"Goblin", count:3, area:"the ridge"},
+{creature:"Goblin boss", area:"the cave mouth"}] hidden=true tactics="archers stay on the ridge, the boss
+charges the weakest" trigger_area="the road" narration="Arrows hiss down from the ridge."`. Its answer
+gives the difficulty for the party (as `encounter` rates it). Triggers: `trigger_area` (a PC walks in),
+`trigger_door` (a door opens: its id or "x,y"), neither = you start it with `start_encounter`. A trigger
+fires once, from the move or door that set it off, and you hear it in `wait_for_events` (initiative and the
+opening line). Starting places the creatures, rolls initiative (or they join a fight going on), sets the
+tactics and narrates, all in one step; the DM's one Undo takes it all back. `look_at_table` lists the
+prepared fights with their triggers; `list_encounters` shows details, `edit_encounter` changes one (only
+what you give; `by_hand=true` drops the trigger, `again=true` arms a started one again), `remove_encounter`
+deletes one. Hidden ones stay unseen by the players until you `reveal` them.
 
 ## Maps: walls and doors
 

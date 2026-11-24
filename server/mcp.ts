@@ -432,7 +432,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     ...memoryTools({ run, st, findChar, pick, seen: key => memCtx.seen(st(), key) }), // remember, feel, recall, forget (NPC_TOOLS too)
     {
       name: 'look_at_table',
-      description: 'Compact table summary: scene + grid, tokens (cell, side, HP, conditions; a fine-grid scene says so: 1 ft cells), combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, DM notes (newest part), who has a memory (recall), recent log, AI role. Start here.',
+      description: 'Compact table summary: scene + grid, tokens (cell, side, HP, conditions; a fine-grid scene says so: 1 ft cells), named areas, a "Where" line per creature from the engine (area, next to, nearest foes with feet, whether they see it, its cover from them, light: use it for distance, sight and cover), prepared fights with triggers, combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, DM notes (newest part), who has a memory (recall), recent log, AI role. Start here.',
       shape: {},
       fn: look,
     },

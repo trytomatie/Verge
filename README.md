@@ -356,6 +356,19 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   searchable grid with a rarity filter and **Magic only**; pick a quantity, tick **Equip** / **Attune**
   and **Give** (a name that isn't in the list is given as written). The character's bag below it removes
   items again (✕).
+- **Named areas and prepared fights** (the **Fights** tab; only you and the AI DM see them, never the
+  players):
+  1. **Areas:** type a name ("the bar", "the ridge") and click **Mark on the map**: the DM tools open with an
+     area box ready. Drag a box on the map; every box you drag adds to the area, so an L-shaped room is two
+     boxes. **Stop** (or Esc, or a right-click) ends it. Areas show on your map as a faint outline with the
+     name. **Add more** marks more boxes for an area, **Remove** deletes it (not while a prepared fight uses it).
+  2. **Prepared fights:** **New fight** opens a small form: a name, the creatures from the library with how
+     many and the area they stand in, **Hidden at first** (players see them only once you show them), when it
+     starts (**By hand**, **A hero enters** an area, **A door opens**), the tactics and an opening line. **Save**.
+  3. **Start** (or the trigger) does it all at once: the creatures appear in their area, the fight starts with
+     initiative rolled (during a fight they join it), the tactics are set and the opening line is read out.
+     One **Undo** takes the whole start back, also when a hero's step set it off. A trigger fires only once;
+     **Start again** starts a fight by hand once more. Nothing fires while **Prepare scene** is on.
 - **Scenes (Map Creator):** in the **scenes** tab, **+ New scene** opens the scene editor over the map.
   Drop a map picture on it or click to pick one (PNG, JPG or WEBP, up to 25 MB; stored in
   `saves/<campaign>/maps/`), name it, then line the grid up on the picture: square size (type it, -/+, or
@@ -456,6 +469,21 @@ and the walls, furniture, doors and tokens tinted on top (`region=` zooms in on 
 with lines and rectangles (`set_walls add=["2,1-20,1"]`, `{x,y,w,h,outline:true}`, `remove=` to erase), puts
 doors on the gaps (`set_doors add=["10,4"] locked=true`) and checks the result with `view_map`. During play
 it opens, closes, locks and unlocks doors with `set_doors door=<id or "x,y">`.
+
+**The map in words.** `look_at_table` also tells the AI, from the engine itself, where everyone stands: one
+short line per creature with its named area, who is next to it (or in its reach), its nearest foes with the
+distance in feet, whether each foe can see it, its cover from that foe (half, three-quarters, full) and the
+light (dim, darkness). For example: `- Mop (in the bar): next to Goblin 2; Archer 25 ft, sees it, half cover;
+dim light`. In a fight everyone near the action gets the full line; out of a fight it is shorter. Because these
+are the same functions the rules use, the AI's idea of the battlefield matches what the dice will do, without a
+slow `view_map`. It works on fine-grid scenes too.
+
+**Areas and prepared fights for the AI.** `set_area` / `remove_area` mark named areas (rectangles, lines or
+cells, like walls); `move_token area="the bar"` walks a token to a free spot in one. `prepare_encounter` sets up
+a fight like the Fights tab does (creatures, where, hidden, tactics, `trigger_area` / `trigger_door`, an opening
+line) and answers with its difficulty for the party; `edit_encounter`, `list_encounters`, `remove_encounter`
+and `start_encounter` do the rest. `look_at_table` lists the scene's areas and prepared fights with their
+triggers.
 
 **Is the AI DM there?** While the AI has a role, a small badge shows everyone how fast it will react: top
 left on the player screen, in the DM screen's top bar (hover it for more). It reads only the AI's MCP traffic:

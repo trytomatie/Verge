@@ -191,7 +191,16 @@ other PCs and runs the table).
   (`strictInput`): unknown argument names are refused with the valid ones listed. Party tools in
   `server/party-mcp.ts`: `create_pc`, `grant_level`, `encounter` (DMG XP thresholds, CR XP and group
   multipliers in `shared/encounter.ts`; CR from the library entry, creatures without one aren't counted),
-  `assign_battle {char, player?}` (battle extras, below).
+  `assign_battle {char, player?}` (battle extras, below). Areas and prepared fights: `server/areas-mcp.ts`
+  (`set_area`, `remove_area`, `areaSpot` for `move_token area=`), `server/encounter-mcp.ts` (`prepare_encounter`
+  with the `assess` rating, `edit_encounter`, `list_encounters`, `remove_encounter`, `start_encounter`; also in
+  heavy.ts `ROLE_TOOLS`, `start_encounter` in `MAP_TOOLS`). **The map in words** (`server/mapwords.ts`,
+  `tests/mapwords.test.ts`): `look()` calls `sceneWords(s)` once (areas line, `whereLines`, prepared fights), so
+  look() itself stays put. `whereLines`: per living creature on the active scene its areas, `next to` (core `gap`
+  <= `adjFt`), `in reach` (opportunity `reachOf`), the nearest foes (`hostile`, not out; 3 in a fight, 1 out of
+  one) with `gap` feet, `sees` (foe -> it), cover = core `coverAc` (the attack roll's), no `boxesSee` = full cover
+  (the noSight refusal), light from `lightLevels` / `Scene.obscured`. In a fight only creatures with a foe within
+  60 ft (or the turn's) get the full line, the rest area + light; empty lines are dropped.
   Tests: `tests/mcp.test.ts`, `tests/mcp-party.test.ts`. `wait_for_events` long-polls the
   hub (`server/events.ts`). Connect texts: `shared/connect.ts`; DM skill: `.claude/skills/dm/SKILL.md`.
   AI presence (`server/presence.ts`, badge `client/src/aipresence.tsx`): here / dozing / waking / away from
@@ -324,6 +333,26 @@ other PCs and runs the table).
   5 ft; closed leaf, open posts + swung leaf, padlock), a click opens/closes (stage `toggleDoor`), right-click
   `onDoorMenu` -> `doorItems` (DM: lock/unlock/remove), DM brush `door` (ToolsBar, walls group), Erase also
   removes doors. Not built: thieves' tools / checks on locks, secret doors, doors that block only one way.
+- **Named areas and prepared fights** (DM-only; view.ts drops `Scene.areas` / `Scene.encounters` for players;
+  tests `tests/areas.test.ts`, `tests/encounters.test.ts`, `tests/mcp-areas.test.ts`, e2e `fights.spec.ts`):
+  `Scene.areas` = `Area {id, name, cells}` (`shared/areas.ts`: `areaOf` loose name match, `areasAt`, `boxInArea`,
+  `spotsIn` = free spots in a cell set, wholly inside if they fit, else around via `arrivalSquares`; `clipAreas`
+  for a smaller grid; `convertScene` scales them). Actions `area {scene?, id|name, cells?, add?, remove?, rename?}`
+  (exact id/name edits, else creates; no cells left = removed) and `areaRemove` (refused while a waiting fight
+  uses it) in `server/areas.ts`. `Scene.encounters` = `PreparedFight {id, name, groups [{libraryId, count, area |
+  cells}], hidden?, tactics?, trigger? {area} | {door}, narration?, done?}`; `server/encounters.ts`:
+  `encounterPrep` (new, or merge into `id`), `encounterRemove`, `encounterStart` (active scene only; checks
+  everything first, then `core.placeToken` per creature (table.ts exports `core`), `startCombat` with the visible
+  living bodies + the new ones (hidden ones too), or `joinFight` during a fight, `tactics` (appended to a running
+  fight's), `narrate`, `done`, a secret `log.fightStarts`). Triggers: table.ts `act` takes `triggerSnap` before
+  the handler and runs `fireTriggers` (as the DM) after it: a PC newly inside the area, or the door newly open;
+  only fights armed with the same trigger before the action (preparing one with PCs inside doesn't fire it), not
+  while `settings.prep`; a scene switch counts arrivals as entering. A fired trigger forces an undo step even for
+  `move` (NO_UNDO), so one undo takes back the move and the fight. Client: `client/src/dm/FightsPanel.tsx` (the
+  Fights tab in `Browse`), Brush mode `area` (+ `area` name, shape `rect`: wallshape.ts accepts it, no
+  thickening), `client/src/map/areas.ts` `AreaLayer` (outline of border edges + name, DM only, over the doors).
+  Texts `shared/i18n/fight.{en,de}.ts`. Shortcuts: the trigger reason in the log is English; the DM editor only
+  places groups in areas (cells per group come from the AI and are kept as they are).
 - **Opportunity attacks** (`server/rules/opportunity.ts`): `provokingWalk` walks a token and splits the
   path where the creature whose turn it is leaves a hostile's reach (not Disengaged; pushes/teleports don't
   go through it). Used by `move` (click and WASD; free positions count by the square they're on), `approach`
