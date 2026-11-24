@@ -74,6 +74,9 @@ for (const t of tiles) {
     if (quarter(x, y) === 2) { if (c[3] > 0) solid[i] = 1; continue; } // the wall face
     if (!cs.includes(1)) continue;
     if (c[3] > 0) mask[i] = 1;
+    // a tile with no floor corner (rock over a wall face, an inner corner): its rim blocks too, or sight and
+    // movement would slip along the strip between the rock top and the face
+    if (!cs.includes(0)) { solid[i] = 1; continue; }
     // the rock top: dark with dark all round (the thin outline alone is not: it has stones or floor next to it)
     let all = true;
     for (let dy = -1; dy <= 1 && all; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -91,6 +94,22 @@ for (const t of tiles) {
   }
   t.img = await sharp(img, { raw: { width: T, height: T, channels: 4 } }).png().toBuffer();
   t.ov = mask.some(Boolean) ? await sharp(ov, { raw: { width: T, height: T, channels: 4 } }).png().toBuffer() : null;
+}
+
+// the collision per kit tile, editable: <name>-collision.png lies over the kit sheet (same size, same places):
+// any non-transparent pixel is solid. Written from the traced masks the first time; once it exists (edit it in
+// any pixel editor, e.g. paint red over the sheet in a layer) it is used instead of the tracing.
+const colFile = sheet.replace('-tileset15.png', '-collision.png');
+if (fs.existsSync(colFile)) {
+  const cm = await sharp(colFile).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  if (cm.info.width !== raw.info.width || cm.info.height !== raw.info.height) throw new Error(`${colFile} must be ${raw.info.width}x${raw.info.height} like the kit sheet`);
+  for (const t of tiles) for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) t.solid[y * T + x] = cm.data[((t.bb.y + y) * cm.info.width + t.bb.x + x) * 4 + 3] > 0 ? 1 : 0;
+  console.log('collision from', colFile);
+} else {
+  const cm = Buffer.alloc(raw.info.width * raw.info.height * 4);
+  for (const t of tiles) for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) if (t.solid[y * T + x]) cm.set([255, 0, 0, 160], ((t.bb.y + y) * raw.info.width + t.bb.x + x) * 4);
+  await sharp(cm, { raw: { width: raw.info.width, height: raw.info.height, channels: 4 } }).png().toFile(colFile);
+  console.log('wrote', colFile, '(edit it to change the collision; it is used from now on)');
 }
 
 const base = [], over = [], walls = [], placed = [], miss = new Set();

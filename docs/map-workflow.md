@@ -27,7 +27,13 @@ character both ways.
   transparent elsewhere. Verge draws it above the tokens (`Scene.map.over`), so a character standing on the
   rim is partly behind the rock;
 - `<out>.json`: `{ grid, walls }` for a fine scene (1 ft cells, `size` 6.4 px): the wall face and the dark rock
-  top block; the stone rim is walkable.
+  top block; the stone rim is walkable where it borders floor (it blocks over a wall face, or sight would slip
+  along the strip between rock top and face).
+
+The collision is per kit tile. The first run writes `<name>-collision.png` next to the kit: the size of the kit
+sheet, red where a tile is solid. Edit it in any pixel editor (paint on a layer over the sheet, any
+non-transparent pixel is solid) and every later map from that kit uses it. Single spots on one map: the DM's
+wall brushes in Verge (1 ft).
 
 ## 4. Into Verge
 
