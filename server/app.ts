@@ -219,8 +219,10 @@ export async function startServer(opts: ServerOptions = {}) {
     return 'Unknown campaign operation';
   }
 
-  /** assets/sprites/index.json plus the open campaign's sprites/index.json (built-in ids win). */
-  function spriteIndex(): { id: string }[] {
+  /** assets/sprites/index.json plus the open campaign's sprites/index.json (built-in ids win). Each entry gets
+   *  `v` = its PNG's file time: the PNGs are cached for an hour, so a redrawn sheet loads as `<id>.png?v=` and
+   *  never pairs the new index (cell sizes) with an old cached image. */
+  function spriteIndex(): { id: string; v?: string }[] {
     const read = (f: string): { id: string }[] => {
       try {
         const l = JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -229,9 +231,17 @@ export async function startServer(opts: ServerOptions = {}) {
         return [];
       }
     };
+    const own = path.join(campaignDir(cfg.campaign, seeds), 'sprites');
     const base = read(path.join(assetsDir, 'sprites', 'index.json'));
     const have = new Set(base.map(s => s.id));
-    return [...base, ...read(path.join(campaignDir(cfg.campaign, seeds), 'sprites', 'index.json')).filter(s => s && typeof s.id === 'string' && !have.has(s.id))];
+    const version = (dir: string) => (s: { id: string }) => {
+      try {
+        return { ...s, v: fs.statSync(path.join(dir, `${s.id}.png`)).mtimeMs.toString(36).replace('.', '') };
+      } catch {
+        return s;
+      }
+    };
+    return [...base.map(version(path.join(assetsDir, 'sprites'))), ...read(path.join(own, 'index.json')).filter(s => s && typeof s.id === 'string' && !have.has(s.id)).map(version(own))];
   }
 
   const actorOf = (who: Exclude<Who, { role: 'stream' }>): Actor => (who.role === 'dm' ? { role: 'dm' } : { role: 'player', id: who.id });

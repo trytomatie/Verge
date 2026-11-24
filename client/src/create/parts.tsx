@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { hasKey, t, tm } from '../../../shared/i18n/index.ts';
 import type { ClassFeature } from '../../../shared/classes/types.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
-import { animOf, type SpriteInfo } from '../map/anim.ts';
+import { animOf, sheetUrl, type SpriteInfo } from '../map/anim.ts';
 import { loadLooks, lookSheet } from '../map/looks.ts';
 import { isLook } from '../../../shared/look.ts';
 import { iconFor } from '../icons.ts';
@@ -116,7 +116,7 @@ const frameOf = (s: SpriteInfo) => animOf(s.anims, 'idle', 'down')?.[0] || animO
 export function SpriteThumb({ s, size = 64 }: { s: SpriteInfo; size?: number }) {
   const c = frameOf(s);
   const k = Math.max(1, Math.floor(size / Math.max(s.w, s.h)));
-  return <span className="cc-sprite" style={{ width: s.w, height: s.h, zoom: k, backgroundImage: `url(/assets/sprites/${s.id}.png)`, backgroundPosition: `${-c[0]}px ${-c[1]}px` }} />;
+  return <span className="cc-sprite" style={{ width: s.w, height: s.h, zoom: k, backgroundImage: `url(${sheetUrl(s)})`, backgroundPosition: `${-c[0]}px ${-c[1]}px` }} />;
 }
 
 /** A square portrait cut from the sprite's head (top middle of its first frame), as a small PNG data url.
@@ -139,6 +139,6 @@ export async function spritePortrait(s: SpriteInfo): Promise<string> {
     const img = new Image();
     img.onload = () => cut(img);
     img.onerror = () => res('');
-    img.src = `/assets/sprites/${s.id}.png`;
+    img.src = sheetUrl(s);
   });
 }

@@ -7,7 +7,11 @@ export type Cell = [number, number]; // top-left of a frame in the atlas, in px
 export type Anims = Record<string, Cell[]>;
 // fps: frames per second per anim (idle, walk, atk, cast, wave...) for sheets with many frames (PixelLab, 8 per
 // anim); those play every frame in order. Without it the hand-timed 3-frame rules below apply.
-export interface SpriteInfo { id: string; name: string; kind: 'player' | 'npc' | 'fx'; w: number; h: number; anims: Anims; fps?: Record<string, number> }
+// v: the PNG's version from the server (file time), appended to its URL so a redrawn sheet is never a stale cached image.
+export interface SpriteInfo { id: string; name: string; kind: 'player' | 'npc' | 'fx'; w: number; h: number; anims: Anims; fps?: Record<string, number>; v?: string }
+
+/** URL of a sprite sheet's PNG, versioned when the index gives one. */
+export const sheetUrl = (s: { id: string; v?: string }) => `/assets/sprites/${s.id}.png${s.v ? `?v=${s.v}` : ''}`;
 
 export const EMOTES = ['wave', 'laugh', 'angry', 'cheer', 'beer', 'bow', 'shrug', 'cry', 'think', 'heart', 'sleep', 'point', 'dance', 'emote']; // sheet anims that loop for 3 s
 
@@ -70,16 +74,17 @@ export function actFrame(a: string, n: number, t: number, fps?: number): number 
 
 /** The atlas cell: a running action wins over walking, walking over idle. Walking plays 1,2,3,2
  *  (`stepMs` per frame), idle breathes 1,2 at ~1.2 fps (t = clock + a per-token offset). With `fps` (per anim)
- *  walk and idle loop through all their frames at that rate. */
-export function cellFor(anims: Anims, walking: boolean, dir: Dir, t: number, act?: { a: string; t: number; d?: Dir } | null, stepMs = 125, fps?: Record<string, number>): Cell | null {
+ *  walk and idle loop through all their frames at that rate. `run`: run_* (at fps.run) when the sheet has it, else walk_*. */
+export function cellFor(anims: Anims, walking: boolean, dir: Dir, t: number, act?: { a: string; t: number; d?: Dir } | null, stepMs = 125, fps?: Record<string, number>, run = false): Cell | null {
   if (act) {
     const arr = animOf(anims, act.a, act.d || dir);
     const i = arr ? actFrame(act.a, arr.length, act.t, fps?.[act.a]) : null;
     if (arr && i !== null) return arr[i % arr.length];
   }
-  const a = anims[(walking ? 'walk_' : 'idle_') + dir] || anims.idle_down;
+  const base = walking ? (run && anims['run_' + dir]?.length ? 'run' : 'walk') : 'idle';
+  const a = anims[base + '_' + dir] || anims.idle_down;
   if (!a || !a.length) return null;
-  const r = fps?.[walking ? 'walk' : 'idle'];
+  const r = fps?.[base] ?? (base === 'run' ? fps?.walk : undefined);
   if (r) return a[Math.floor((t * r) / 1000) % a.length];
   if (walking) return a[[0, 1, 2, 1][Math.floor(t / stepMs) % 4] % a.length];
   return a[Math.floor(t / 830) % a.length];

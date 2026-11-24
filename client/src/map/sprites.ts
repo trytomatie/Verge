@@ -4,7 +4,7 @@
 // 1 sprite px = token width / 40; textures use nearest scaling. Shared by every MapView. Built looks
 // ("look:..." ids, map/looks.ts) are baked into a canvas on first use and then work like any sheet.
 import { CanvasSource, Texture } from 'pixi.js';
-import { animOf, fxFrame, fxLen, type Cell, type SpriteInfo } from './anim.ts';
+import { animOf, fxFrame, fxLen, sheetUrl, type Cell, type SpriteInfo } from './anim.ts';
 import { loadLooks, lookSheet } from './looks.ts';
 
 const BASE = '/assets/sprites/';
@@ -53,7 +53,7 @@ export class SpriteKit {
     let im = this.imgs.get(s.id);
     if (!im) {
       im = new Image();
-      im.src = BASE + s.id + '.png';
+      im.src = sheetUrl(s);
       this.imgs.set(s.id, im);
     }
     return im instanceof HTMLCanvasElement || (im.complete && im.naturalWidth) ? im : null;

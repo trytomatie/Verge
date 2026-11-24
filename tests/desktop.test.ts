@@ -165,6 +165,11 @@ test('startServer: custom campaigns are listed, opened and served like built-in 
     assert.ok(sprites.some((x: { id: string }) => x.id === 'grim-hero'));
     assert.equal(await (await fetch(`${v.url}/assets/sprites/grim-hero.png`)).text(), 'sprite!');
     assert.equal((await fetch(`${v.url}/assets/sprites/john.png`)).status, 200);
+    // every sheet carries its PNG's version, and the versioned URL serves the same file (cache busting)
+    const john = sprites.find((x: { id: string }) => x.id === 'john'), hero = sprites.find((x: { id: string }) => x.id === 'grim-hero');
+    assert.match(john.v, /^[0-9a-z]+$/);
+    assert.match(hero.v, /^[0-9a-z]+$/);
+    assert.equal(await (await fetch(`${v.url}/assets/sprites/grim-hero.png?v=${hero.v}`)).text(), 'sprite!');
   } finally {
     await v.stop();
   }

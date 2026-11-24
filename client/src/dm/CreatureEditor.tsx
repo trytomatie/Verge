@@ -10,7 +10,7 @@ import {
   avgHp, BARK_KINDS, blankTemplate, CONDITIONS, CRS, DAMAGE_TYPES, DICE_RE, joinFeat, parseCreature, profByCr, SIZES, splitFeat, TACTICS,
 } from '../../../shared/statblock.ts';
 import { ABILITIES, type Ability, type GameState, type Id, type NpcTemplate } from '../../../shared/types.ts';
-import { animOf, type SpriteInfo } from '../map/anim.ts';
+import { animOf, sheetUrl, type SpriteInfo } from '../map/anim.ts';
 import { isLook, lookId, randomLook } from '../../../shared/look.ts';
 import { LookBuilder } from '../create/LookBuilder.tsx';
 import { Segmented } from '../toggle.tsx';
@@ -397,7 +397,7 @@ function SpriteThumb({ s, size = 80 }: { s: SpriteInfo; size?: number }) {
   const c = animOf(s.anims, 'idle', 'down')?.[0] || animOf(s.anims, 'walk', 'down')?.[0] || [0, 0];
   // one frame of the atlas at an integer scale (zoom keeps the background crop in step), nearest-neighbour
   const k = Math.max(1, Math.floor(size / Math.max(s.w, s.h)));
-  return <span className="ce-sprite" style={{ width: s.w, height: s.h, zoom: k, backgroundImage: `url(/assets/sprites/${s.id}.png)`, backgroundPosition: `${-c[0]}px ${-c[1]}px` }} />;
+  return <span className="ce-sprite" style={{ width: s.w, height: s.h, zoom: k, backgroundImage: `url(${sheetUrl(s)})`, backgroundPosition: `${-c[0]}px ${-c[1]}px` }} />;
 }
 
 function LookPicker({ state, portrait, sprite, onPortrait, onSprite }: { state: GameState; portrait?: string; sprite?: string; onPortrait: (v: string) => void; onSprite: (v: string) => void }) {
