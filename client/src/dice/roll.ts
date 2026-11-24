@@ -47,7 +47,8 @@ export function shownRoll(expr: string, dice: number[], total: number): ShownRol
 
 /** Is this roll mine? A player: rolled as their character (or their name without one). The DM: any roll
  *  that isn't a player character's. */
-export function isMine(state: GameState, me: { role: 'dm' | 'player'; id?: Id }, who: string): boolean {
+export function isMine(state: GameState, me: { role: 'dm' | 'player' | 'stream'; id?: Id }, who: string): boolean {
+  if (me.role === 'stream') return true; // the stream page shows every roll big
   if (me.role === 'dm') return !Object.values(state.characters).some(c => c.kind === 'pc' && c.sheet.name === who);
   const pl = me.id ? state.players[me.id] : undefined;
   if (!pl) return false;

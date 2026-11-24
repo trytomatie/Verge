@@ -21,12 +21,16 @@ const fogged = (s: GameState, t: Token) => {
   return !keySet(fog.revealed).has(m ? `${Math.round(t.x) + m},${Math.round(t.y) + m}` : `${t.x},${t.y}`);
 };
 
+/** The party as the stream page sees it: every PC and the creatures a PC commands (summons, thralls). */
+export const partyIds = (s: GameState): Id[] =>
+  Object.values(s.characters).filter(c => c.kind === 'pc' || (c.owner && s.characters[c.owner]?.kind === 'pc')).map(c => c.id);
+
 /** What this player's PCs on the scene see together (shared/vision.ts), or null: no limit (the DM, no PC
- *  on the map, or a scene without walls in bright light). */
+ *  on the map, or a scene without walls in bright light). The stream page sees what the whole party sees. */
 export function visionOf(s: GameState, who?: Who) {
   const sc = s.scenes[s.activeScene];
-  if (!who || who.role !== 'player' || !visionMatters(sc)) return null;
-  const vis = visionFor(s, heldBy(s, who.id).map(c => c.id)); // their own PC and their battle extras
+  if (!who || who.role === 'dm' || !visionMatters(sc)) return null;
+  const vis = visionFor(s, who.role === 'stream' ? partyIds(s) : heldBy(s, who.id).map(c => c.id)); // their own PC and their battle extras
   if (!vis || !sc.fog) return vis;
   // fog the DM keeps (manual, or not lifted yet) stays black: no grey darkvision map or dim squares under it
   const open = keySet(sc.fog.revealed), cols = sc.grid.cols;
@@ -75,7 +79,7 @@ const fightList = (s: GameState): FightInfo[] | undefined => {
 export function fightFor(s: GameState, id: Id, who: Who): Fight | undefined {
   const f = s.fights?.find(x => x.id === id && x.end);
   if (!f || who.role === 'dm') return f;
-  if (s.settings.prep) return undefined;
+  if (s.settings.prep || who.role === 'stream') return undefined; // the stream page watches the live table only
   const seen = new Set<Id>();
   const frames: FightFrame[] = [];
   let last = '';
@@ -128,11 +132,56 @@ function playerShops(s: GameState, playerId: Id | undefined) {
   return open.length ? Object.fromEntries(open.map(sh => [sh.id, { ...sh, for: undefined }])) : undefined;
 }
 
+/** The stream page (OBS on Twitch): what the whole party sees, read-only. Built from an allowlist, not by
+ *  dropping DM fields, so nothing added to GameState later reaches the audience by accident: the active scene
+ *  with the tokens some PC sees (no hidden tokens, nothing under the fog, no named areas, prepared fights,
+ *  scene notes or DM drawings), PCs in full, seen NPCs as name / looks / AC / HP by the enemyHp rule, the
+ *  fight's order of seen creatures (no tactics), and the newest public log lines. */
+export function partyView(s: GameState): GameState {
+  const who: Who = { role: 'stream' };
+  const sc = s.scenes[s.activeScene];
+  const vis = visionOf(s, who);
+  const tokens = Object.fromEntries(Object.entries(sc?.tokens || {}).filter(([id]) => tokenVisible(s, id, who, vis)));
+  const seen = new Set(Object.values(tokens).map(t => t.charId).filter(Boolean) as Id[]);
+  const characters = Object.fromEntries(
+    Object.values(s.characters)
+      .filter(c => c.kind === 'pc' || seen.has(c.id))
+      .map(c => {
+        if (c.kind !== 'pc') return [c.id, { id: c.id, kind: c.kind, side: c.side, libraryId: c.libraryId, owner: c.owner, conditions: c.conditions, sheet: { ...publicSheet(c.sheet, s.settings.enemyHp), voice: voiceOf(s, c) } }];
+        const { ask: _ask, levelUps: _lv, ...pc } = c;
+        return [c.id, s.settings.deathSavesPublic === false ? { ...pc, deathSaves: undefined } : pc];
+      }),
+  );
+  const order = s.combat ? s.combat.order.filter(c => tokens[c.tokenId]) : [];
+  return {
+    v: 1,
+    campaign: s.campaign,
+    settings: { ...s.settings, allowNames: undefined },
+    activeScene: s.activeScene,
+    scenes: sc && !s.settings.prep ? { [sc.id]: { id: sc.id, name: sc.name, grid: sc.grid, map: sc.map, tokens, light: sc.light, walls: sc.walls, low: sc.low, fog: sc.fog, fogManual: sc.fogManual, zones: sc.zones, difficult: sc.difficult, obscured: sc.obscured, winds: sc.winds, surfaces: sc.surfaces, doors: playerDoors(sc.doors), drawings: playerDrawings(sc), vis: vis ? visToString(vis) : undefined } } : {},
+    characters,
+    library: {},
+    players: Object.fromEntries(Object.values(s.players).filter(p => !p.lobby).map(p => [p.id, { id: p.id, name: p.name, charId: p.charId, online: p.online }])),
+    combat: s.combat && {
+      round: s.combat.round,
+      order,
+      turn: order.findIndex(c => c.tokenId === s.combat!.order[s.combat!.turn]?.tokenId), // -1 while an unseen creature has its turn
+      economy: Object.fromEntries(Object.entries(s.combat.economy).filter(([id]) => characters[id])),
+    },
+    log: s.log.filter(e => !e.secret).slice(-40),
+    queue: [],
+    narration: s.narration,
+    audio: s.audio,
+    logN: s.logN,
+  };
+}
+
 export function viewFor(s: GameState, who: Who): GameState {
   if (who.role === 'dm') {
     // players' private notes stay theirs; the fights' steps come on request (fightFor)
     return { ...s, journal: journalFor(s, who), fights: undefined, fightList: fightList(s) };
   }
+  if (who.role === 'stream') return partyView(s);
   const sc = s.scenes[s.activeScene];
   const vis = visionOf(s, who);
   const tokens = Object.fromEntries(Object.entries(sc?.tokens || {}).filter(([id]) => tokenVisible(s, id, who, vis)));

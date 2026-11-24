@@ -32,9 +32,10 @@ export type ClientMsg =
   | { t: 'ping' };
 
 export type ServerMsg =
-  | { t: 'hello'; you: { role: 'dm' | 'player'; id?: Id; name?: string } }
+  | { t: 'hello'; you: { role: 'dm' | 'player' | 'stream'; id?: Id; name?: string } } // stream: the read-only spectator page (/stream)
   | { t: 'state'; s: GameState }
   | { t: 'ev'; e: GameEvent }
   | { t: 'pos'; token: Id; x: number; y: number; facing?: string } // a token moved (out of combat: no full state)
+  | { t: 'pong' } // the answer to a client's ping (net.ts: a link that stays silent is dropped and dialled again)
   | { t: 'lobby'; status: 'waiting' | 'denied' } // instead of the state while the DM hasn't let this player in (server/lobby.ts)
   | { t: 'res'; id: number; ok: boolean; error?: string; errorKey?: string; errorParams?: Record<string, string | number>; data?: unknown };

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ClientMsg, ServerMsg } from '../shared/protocol.ts';
 import type { Actor, GameState } from '../shared/types.ts';
-import { clientIp, COOKIE, loadConfig, loginBlocked, makeAuth, originOk, recordFailure, type Who } from './auth.ts';
+import { clientIp, COOKIE, loadConfig, loginBlocked, makeAuth, newStreamKey, originOk, recordFailure, type Who } from './auth.ts';
 import { campaignStore } from './campaigns.ts';
 import { admitted, joinPlayer } from './lobby.ts';
 import { createHub } from './events.ts';
@@ -65,8 +65,8 @@ export async function startServer(opts: ServerOptions = {}) {
   // shortcut: in memory only; after a restart a player of another campaign logs in again.
   const moved = new Map<string, string>();
   const resolve = (who: Who): Who => (who.role === 'player' && !table.state.players[who.id] && moved.has(who.id) ? { role: 'player', id: moved.get(who.id)! } : who);
-  /** Does this client get the table? The DM always; players once the DM let them in (server/lobby.ts). */
-  const seated = (who: Who) => who.role === 'dm' || admitted(table.state.players[who.id]);
+  /** Does this client get the table? The DM and the stream page always; players once the DM let them in (server/lobby.ts). */
+  const seated = (who: Who) => who.role !== 'player' || admitted(table.state.players[who.id]);
 
   const send = (ws: WebSocket, m: ServerMsg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m));
   let aiLink: GameState['aiLink']; // is an AI connected over MCP (listening / busy)? Not saved; the DM's view gets it
@@ -188,7 +188,22 @@ export async function startServer(opts: ServerOptions = {}) {
     return [...base, ...read(path.join(campaignDir(cfg.campaign, seeds), 'sprites', 'index.json')).filter(s => s && typeof s.id === 'string' && !have.has(s.id))];
   }
 
-  const actorOf = (who: Who): Actor => (who.role === 'dm' ? { role: 'dm' } : { role: 'player', id: who.id });
+  const actorOf = (who: Exclude<Who, { role: 'stream' }>): Actor => (who.role === 'dm' ? { role: 'dm' } : { role: 'player', id: who.id });
+
+  /* ------------------------------------------------------------------------- stream */
+
+  /** A new stream key: saved to the config file, and every open stream page is let go (its link is dead). */
+  function rotateStreamKey() {
+    cfg.streamKey = newStreamKey();
+    try {
+      const j = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+      fs.writeFileSync(cfgFile, JSON.stringify({ ...j, streamKey: cfg.streamKey }, null, 2) + '\n');
+    } catch (e) {
+      console.error('[stream] could not save the new stream key:', e);
+    }
+    for (const [ws, w] of clients) if (w.role === 'stream') ws.close(4002, 'stream link changed');
+    return cfg.streamKey;
+  }
 
   /* --------------------------------------------------------------------------- http */
 
@@ -285,6 +300,22 @@ export async function startServer(opts: ServerOptions = {}) {
         return;
       }
 
+      // the stream page (OBS): the right key sets its own cookie (STREAM_COOKIE, next to any DM / player login)
+      // and serves the app, which shows the party view (client/src/stream/); a wrong key gets nothing
+      if (p === '/stream') {
+        const ip = clientIp(req);
+        const key = url.searchParams.get('key');
+        if (key !== null ? loginBlocked(ip) || !auth.checkStreamKey(key) : !auth.streamOk(req)) {
+          if (key !== null) recordFailure(ip);
+          res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('Wrong stream key');
+          return;
+        }
+        res.setHeader('set-cookie', auth.streamCookie(req));
+        if (vite) return vite.middlewares(req, res);
+        if (!serveFile(res, distDir, 'index.html')) res.writeHead(500).end('Run `npm run build` first (or start with --dev)');
+        return;
+      }
+
       const login = auth.who(req);
       const who = login && resolve(login);
       if (p === '/api/session') {
@@ -324,8 +355,14 @@ export async function startServer(opts: ServerOptions = {}) {
         const r = storeAudio(dir, await rawBody(req, AUDIO_MAX_BYTES), url.searchParams.get('name') || 'track');
         return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, r);
       }
+      // the stream link (DM only): read the key, or make a new one (the old link stops working)
+      if (p === '/api/stream') {
+        if (who?.role !== 'dm' || !originOk(req)) return json(res, 403, { error: 'DM only' });
+        const b = req.method === 'POST' ? await body(req, 10_000) : {};
+        return json(res, 200, { key: b.op === 'rotate' ? rotateStreamKey() : cfg.streamKey, publicUrl });
+      }
       if (p.startsWith('/c/')) {
-        if (!who || !seated(who)) return void res.writeHead(401).end();
+        if (!(who && seated(who)) && !auth.streamOk(req)) return void res.writeHead(401).end();
         // pictures and sound only: the folders also hold state.json, campaign.json and the DM's notes (.md)
         if (!PUBLIC_MEDIA.test(p)) return void res.writeHead(404).end();
         // seed files (campaigns/<id>/), then uploads (saves/<id>/)
@@ -352,10 +389,12 @@ export async function startServer(opts: ServerOptions = {}) {
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
   server.on('upgrade', (req, socket, head) => {
-    if (new URL(req.url || '/', 'http://x').pathname !== '/ws') return; // vite's HMR socket handles its own
-    const login = auth.who(req);
+    const u = new URL(req.url || '/', 'http://x');
+    if (u.pathname !== '/ws') return; // vite's HMR socket handles its own
+    // ?as=stream: the stream page, by its own cookie (the same browser may also be signed in as DM)
+    const login = u.searchParams.get('as') === 'stream' ? (auth.streamOk(req) ? ({ role: 'stream' } as const) : null) : auth.who(req);
     if (!login || !originOk(req)) return void socket.destroy();
-    const who = resolve(login);
+    const who: Who = login.role === 'stream' ? login : resolve(login);
     wss.handleUpgrade(req, socket, head, ws => {
       clients.set(ws, who);
       const pl = who.role === 'player' ? table.state.players[who.id] : undefined;
@@ -368,16 +407,19 @@ export async function startServer(opts: ServerOptions = {}) {
         let m: ClientMsg;
         try {
           m = JSON.parse(String(raw));
+          if (!m || typeof m !== 'object') return;
         } catch {
           return;
         }
         const w = clients.get(ws); // may change with a campaign switch
+        if (m.t === 'ping') return void send(ws, { t: 'pong' }); // net.ts keeps the link alive with these
         if (m.t === 'fight' && typeof m.id === 'number') {
           // fight replay: reading only, so not an action (nothing changes, nobody else gets a state)
           const f = w && seated(w) ? fightFor(table.state, String(m.fight), w) : undefined;
           return void send(ws, f ? { t: 'res', id: m.id, ok: true, data: f } : { t: 'res', id: m.id, ok: false, error: 'That fight is no longer kept', errorKey: 'replay.gone' });
         }
         if (m.t !== 'act' || !m.a || typeof m.a.type !== 'string') return;
+        if (w?.role === 'stream') return void (m.id !== undefined && send(ws, { t: 'res', id: m.id, ok: false, error: 'The stream only watches' })); // read-only
         if (!w || !seated(w)) return void (m.id !== undefined && send(ws, { t: 'res', id: m.id, ok: false, error: 'Waiting for the DM', errorKey: 'lobby.waiting' })); // in the lobby: no actions
         const r = table.act(actorOf(w), m.a);
         if (r.ok) hub.push('action', { who: w.role === 'player' ? table.state.players[w.id]?.name : 'DM', role: w.role, action: m.a });
