@@ -14,6 +14,7 @@ import type { Aim, AimResult } from '../map/api.ts';
 import { iconFor, throwIconFor } from '../icons.ts';
 import { metaEntry, metaFor, metaSlotOk, pointsLeft, toggleMeta } from './meta.ts';
 import { charOfToken, HpBar, Portrait, send, tokenOfChar } from '../ui.tsx';
+import { cue } from '../audio/bank.ts';
 
 /** A hotbar entry's name in the viewer's language (spell and weapon names stay as they are). */
 export const nameOf = (e: HotbarEntry) => (e.nameMsg ? tm(e.nameMsg) : e.name);
@@ -171,7 +172,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
               const gem = x !== 'custom' && x !== 'free';
               const lit = !gem || !eco || eco[x]; // out of combat nothing is spent
               return (
-                <button key={x} role="tab" aria-selected={tab === x} className={`bartab ${tab === x ? 'on' : ''}`} onClick={() => setTab(x)}
+                <button key={x} role="tab" aria-selected={tab === x} className={`bartab ${tab === x ? 'on' : ''}`} onClick={() => (tab !== x && cue('ui.click'), setTab(x))}
                   title={x === 'custom' ? t('pl.tabCustomTip') : `${t(`pl.tab.${x}`)}${lit ? '' : ` ${t('pl.spent')}`}`}
                   {...(x === 'custom' ? { onDragOver: accept, onDrop: (ev: DragEvent) => { ev.preventDefault(); const d = dragOf(ev); if (d) commit(add(bar, d.id)); } } : {})}>
                   {gem && <img className="gem" src={`/assets/ui/1x/pip_${x}${lit ? '' : '_off'}.png`} alt="" draggable={false} />}
@@ -208,6 +209,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
                     if (ev.pointerType === 'touch' && tip?.id !== e.id) return setTip(e);
                     setTip(null);
                     if (e.disabled) return;
+                    cue('ui.click');
                     aim === e.id ? onCancel() : pick(e);
                   }}>
                   {(ic => <img src={ic.src} className={ic.big ? 'big' : ''} alt="" draggable={false} />)(iconFor(e))}

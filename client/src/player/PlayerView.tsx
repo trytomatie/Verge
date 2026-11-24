@@ -30,6 +30,7 @@ import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, Lang
 import { AdvSwitch, DieButton, UiIcon } from '../toggle.tsx';
 import { condIcon } from '../icons.ts';
 import { noSend, ReplayBar, ReplayOffer, useReplay } from '../replay/Replay.tsx';
+import { usePanelSound } from '../audio/ui.tsx';
 
 export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   // the PCs this player plays: their own and, during a fight, battle extras (Combat.extra). `mine` is the one
@@ -48,6 +49,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   const [invOpen, setInvOpen] = useState(false);
   const [optsOpen, setOptsOpen] = useState(false);
   const [diceOpen, setDiceOpen] = useState(false);
+  usePanelSound(sheetOpen, invOpen, optsOpen, diceOpen); // a soft open / close sound
   const [emoteOpen, setEmoteOpen] = useState(false); // the emote wheel (E)
   const [talkTo, setTalkTo] = useState<{ id: Id; name: string } | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null); // the token right-click menu

@@ -25,6 +25,8 @@ import { WallShape } from './wallshape.ts';
 import { onPreview, previewAs, VisionLayer, visionToDraw } from './vision.ts';
 import { emoteGrid, isEmote, PALETTE as EMOTE_PALETTE } from '../audio/emotes.ts';
 import { blipLetter, tokenVoice } from '../audio/voice.ts';
+import { cue, setSpace } from '../audio/bank.ts';
+import { animCue, armoredOf, damageCues, elementOf, onView, placeOf, spaceOf, surfaceOf, turnCue, type CueName, type Element, type HitBy, type Space } from '../audio/cues.ts';
 
 type Drag =
   | { kind: 'maybe'; target: Id | null; sx: number; sy: number }
@@ -102,6 +104,11 @@ export class MapStage {
   private incoming = new Map<Id, number>(); // token -> when a spell on its way hits it
   private lastCast: { from?: Id; t: number; n: number } | null = null;
   private areaLand: { at: number; now: number } | null = null; // an area spell just cast: its damage numbers wait for this
+  // sounds (audio/bank.ts): what each target was last attacked with, the doors' open state, the scene's room
+  private hitBy = new Map<Id, { by: HitBy; t: number }>();
+  private doorsOpen = new Map<Id, boolean>();
+  private doorScene = '';
+  private room: Space = 'indoor';
   private ro: ResizeObserver | null = null;
   private off: (() => void)[] = [];
 
@@ -264,6 +271,9 @@ export class MapStage {
       this.doorSig = ds;
       drawDoors(this.doorG.clear(), sc, dm);
     }
+    this.doorSounds(sc);
+    this.room = spaceOf(sc, (this.state.audio?.ambience || []).map(x => x.src));
+    setSpace(this.room);
     this.areasL.update(sc, dm); // named areas: a faint outline and the name, the DM only
     // darkness and line of sight (vision.ts): the player's vision, or the DM's "preview as" a PC
     this.vision.update(sc, visionToDraw(this.state, dm), dm ? `dm:${previewAs() || ''}` : this.p.me.id || '', this.mapSprite.visible ? this.mapSprite.texture : null, dm);
@@ -277,12 +287,14 @@ export class MapStage {
       // down pose, conditions) until they have played: no dropping dead before the blow lands
       const held = this.holding(t.id, now) && this.shown.has(t.id);
       const c = held ? this.shown.get(t.id) : this.charOf(t);
+      const was = this.shown.get(t.id);
       if (!held) this.shown.set(t.id, c);
       const d = { t, c, selected: this.p.selected === t.id, showHp: showHp || (!!c && c.sheet.hp.cur < c.sheet.hp.max), animMs: this.state.settings.animMs, turn: turnId === t.id };
       let v = this.tokens.get(t.id);
       const first = !v;
       if (!v) this.tokens.set(t.id, (v = new TokenView(this.tokenLayer, d)));
       v.update(d, g, this.kit, now, first || force);
+      if (!held && !first && was !== c) this.heard(t.id, v, was, c);
     }
     for (const [id, v] of this.tokens) if (!seen.has(id) && !this.holding(id, now)) v.destroy(), this.tokens.delete(id), this.shown.delete(id);
     // aim changed: start over
@@ -1024,6 +1036,7 @@ export class MapStage {
         if (e.token && view(e.token)) {
           const sides = Number(/d(\d+)/.exec(e.expr)?.[1]) || 20;
           this.effects.dieRoll(e.total, sides, now, headOf(e.token));
+          this.sound('dice.roll', view(e.token)!.centre(g), { n: 1, gain: 0.6 });
         }
         return;
       }
@@ -1038,6 +1051,9 @@ export class MapStage {
         const to = tv ? [tv.dx + tv.size / 2, tv.dy + tv.size / 2] : e.at ? [e.at[0] + 0.5, e.at[1] + 0.5] : null;
         const d = to ? facingTo(to[0] - (v.dx + v.size / 2), to[1] - (v.dy + v.size / 2), v.facing) : undefined;
         v.play(a, d, now);
+        const ac = animCue(a, v.size / v.cellsPerSq);
+        if (ac) this.sound(ac, v.centre(g));
+        if (e.target && (a === 'atk' || a === 'shoot' || a === 'cast')) this.hitBy.set(e.target, { by: a === 'atk' ? 'melee' : a === 'shoot' ? 'ranged' : 'spell', t: now });
         if (a === 'atk' && tv && gapFeet({ x: v.x, y: v.y, size: v.size }, { x: tv.x, y: tv.y, size: tv.size }, g.feet) <= nearFt(g)) {
           // melee: the slash in front of the attacker at the strike
           const vec = VEC[d || v.facing], c = v.centre(g);
@@ -1052,6 +1068,8 @@ export class MapStage {
         // a spell on its way: the number and the flinch wait for the impact, which draws its own hit
         const arrive = (this.areaLand && now - this.areaLand.now < 100 ? this.areaLand.at : undefined) ?? this.incoming.get(e.token);
         const spell = !!arrive && arrive > now - 100, at = spell ? Math.max(now, arrive) : now;
+        const hb = this.hitBy.get(e.token), by = hb && now - hb.t < 4000 ? hb.by : undefined;
+        for (const name of damageCues(e, { by, armored: armoredOf(this.charOf(this.scene?.tokens[e.token])), landing: spell })) this.sound(name, c, { at });
         if (e.miss) this.effects.float(t('map.miss'), 0xe5e7eb, h.x, h.y, at, 18, 1200);
         else if (e.noNum) this.effects.at(e.crit ? 'fx_crit' : 'fx_hit', c.x, c.y, at, this.unit, 0, e.crit ? 1.3 : 1); // table rule: no numbers
         else if (e.heal) this.effects.float(`+${e.amount}`, 0x4ade80, h.x, h.y, at, 22);
@@ -1072,8 +1090,8 @@ export class MapStage {
         const at = e.at ? { x: g.offsetX + (e.at[0] + 0.5) * g.size, y: g.offsetY + (e.at[1] + 0.5) * g.size } : null;
         const from = pos(e.from), to = pos(e.to) || at;
         const name = e.fx.toLowerCase();
-        const look = spellFxOf(name);
-        if (look && look.s !== 'sheet') return this.spellFx(look, e, from, to, now);
+        const look = spellFxOf(name), el = elementOf(name);
+        if (look && look.s !== 'sheet') return void this.spellSound(el, from, to, now, this.spellFx(look, e, from, to, now));
         const fire = !!look || /fire|flame|burn|ember/.test(name);
         const known = this.kit.fxHas(name) ? name : null;
         if (look && from) this.effects.at('fire_charge', from.x, from.y - this.unit * 0.2, now, this.unit); // the fire sheet's wind-up
@@ -1092,6 +1110,7 @@ export class MapStage {
           this.effects.at(name2, p.x, p.y, now, this.unit, 0, name2 === 'fire_explode' ? 1.4 : 1);
           if (name2 === 'fire_explode') this.effects.at('fire_ember', p.x, p.y, now + 120, this.unit);
         }
+        this.spellSound(el, from, to, now, e.to ? this.incoming.get(e.to) : undefined);
         return;
       }
       case 'ping': {
@@ -1104,18 +1123,82 @@ export class MapStage {
         return;
       case 'turn':
         this.effects.flash(t('map.turn', { name: e.name }), now);
+        {
+          const tc = this.charOf(this.scene?.tokens[e.token]);
+          this.sound(turnCue(this.p.me.role === 'player' && !!tc && holderOf(this.state, tc) === this.p.me.id));
+        }
         return;
     }
   }
 
   /** A spell drawn in particles: its look from the spellfx.ts table; the damage number waits for it to land. */
-  private spellFx(look: SpellFx, e: Extract<GameEvent, { type: 'fx' }>, from: P | null, to: P | null, now: number) {
+  private spellFx(look: SpellFx, e: Extract<GameEvent, { type: 'fx' }>, from: P | null, to: P | null, now: number): number | undefined {
     // several darts / targets of one cast arrive together: stagger them
     const k = this.lastCast && this.lastCast.from === e.from && now - this.lastCast.t < 60 ? this.lastCast.n + 1 : 0;
     this.lastCast = { from: e.from, t: k ? this.lastCast!.t : now, n: k };
     const hit = castFx(this.effects, look, { u: this.unit, from, to, t0: now + k * 130, k, point: !e.to && !!e.at });
     if (hit !== undefined && e.to) this.incoming.set(e.to, hit);
     else if (hit !== undefined && !e.to) this.areaLand = { at: hit, now };
+    return hit;
+  }
+
+  /* ------------------------------------------------------------------- sound */
+
+  /** A game sound placed where it happens (world point p): panned across the view, quieter far from my token
+   *  (or the view's middle). No point: centred. */
+  private sound(name: CueName, p?: P | null, o: { at?: number; gain?: number; n?: number } = {}) {
+    let pan = 0, gain = o.gain ?? 1;
+    if (p) {
+      const w = this.app.screen.width, s = this.toScreen(p.x, p.y), me = this.p.myToken ? this.tokens.get(this.p.myToken) : undefined;
+      const mc = me?.centre(this.grid), l = mc ? this.toScreen(mc.x, mc.y) : { x: w / 2, y: this.app.screen.height / 2 };
+      const pl = placeOf(s.x, s.y, l.x, l.y, w, this.unit * this.zoom);
+      pan = pl.pan;
+      gain *= pl.gain;
+    }
+    cue(name, { pan, gain, at: o.at, n: o.n });
+  }
+
+  /** A spell's sounds: its element's charge at the caster now, its impact where it lands when it lands (healing
+   *  has no impact: the heal itself chimes). Plain missiles (thrown things) sound with their attack anim. */
+  private spellSound(el: Element | null, from: P | null, to: P | null, now: number, hit?: number) {
+    if (!el) return;
+    if (from) this.sound(`spell.charge.${el}`, from);
+    if (el !== 'healing' && (to || from)) this.sound(`spell.impact.${el}`, to || from, { at: Math.max(now + 60, hit ?? now + 250) });
+  }
+
+  /** A token's state changed: going down, dying, my own gold. */
+  private heard(id: Id, v: TokenView, was: Character | undefined, c: Character | undefined) {
+    if (!was || !c) return;
+    const at = v.centre(this.grid);
+    if (c.conditions.includes('dead') && !was.conditions.includes('dead')) this.sound('death', at);
+    else if (isDown(c) && !isDown(was)) this.sound('down', at);
+    if (id === this.p.myToken && c.sheet.gold !== was.sheet.gold) this.sound('coin', at);
+  }
+
+  /** Doors that opened or closed since the last state (not on arriving at a scene). */
+  private doorSounds(sc: Scene) {
+    const fresh = sc.id !== this.doorScene, g = this.grid;
+    this.doorScene = sc.id;
+    for (const d of sc.doors || []) {
+      const was = this.doorsOpen.get(d.id);
+      if (fresh || was === undefined || was === !!d.open || !d.cells.length) continue;
+      const [x, y] = d.cells[0].split(',').map(Number);
+      this.sound('door', { x: g.offsetX + (x + 0.5) * g.size, y: g.offsetY + (y + 0.5) * g.size });
+    }
+    this.doorsOpen = new Map((sc.doors || []).map(d => [d.id, !!d.open]));
+  }
+
+  /** Footsteps on the walk cycle's contact frames: quiet, only for tokens on view, my own a little louder. */
+  private footsteps(now: number) {
+    const sc = this.scene, w = this.app.screen.width, h = this.app.screen.height, g = this.grid;
+    if (!sc) return;
+    for (const v of this.tokens.values()) {
+      if (!v.stepped(now) || v.down) continue;
+      const c = v.centre(g), s = this.toScreen(c.x, c.y);
+      if (!onView(s.x, s.y, w, h, 40)) continue;
+      const surf = surfaceOf(sc, v.dx + (v.size - 1) / 2, v.dy + v.size - 1, this.room);
+      this.sound(`step.${surf}`, c, { gain: (v.id === this.p.myToken ? 1.3 : 0.8) * (v.running ? 1.15 : 1) });
+    }
   }
 
   /* ------------------------------------------------------------------- frame */
@@ -1145,6 +1228,7 @@ export class MapStage {
     // condition icons: 40 px art at half size in device px when that is whole (2x screens), else 20 css px
     const icon = (res >= 2 ? Math.round(res / 2) / res : 0.5) / this.zoom;
     for (const v of this.tokens.values()) v.tick(now, g, this.kit, icon);
+    this.footsteps(now);
     if (this.p.aim?.kind === 'token' && this.ptr.inside) this.drawPointer(); // targets may be walking
     this.effects.tick(now, this.unit, this.toScreen, this.app.screen.width, this.app.screen.height);
     this.drawL.tick(now);
