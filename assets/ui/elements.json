@@ -2553,6 +2553,54 @@
    "w": 38,
    "h": 39
   },
+  "icon_lib_element_fire": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_element_water": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_element_earth": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_element_air": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_element_lightning": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_element_ice": {
+   "w": 40,
+   "h": 37
+  },
+  "icon_lib_element_poison_cloud": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_element_acid": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_element_shadow": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_element_light_ray": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_element_thunder": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_element_lava": {
+   "w": 40,
+   "h": 38
+  },
   "icon_lib_armor_leather_armor": {
    "w": 36,
    "h": 38
