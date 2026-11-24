@@ -2121,6 +2121,54 @@
    "w": 40,
    "h": 39
   },
+  "icon_lib_tool_lantern": {
+   "w": 29,
+   "h": 40
+  },
+  "icon_lib_tool_torch_lit": {
+   "w": 35,
+   "h": 40
+  },
+  "icon_lib_tool_candle_lit": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_lib_tool_tinderbox": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_tool_spyglass": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_tool_compass": {
+   "w": 37,
+   "h": 40
+  },
+  "icon_lib_tool_hourglass": {
+   "w": 31,
+   "h": 40
+  },
+  "icon_lib_tool_magnifier": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_lib_tool_mirror": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_lib_tool_bell": {
+   "w": 34,
+   "h": 40
+  },
+  "icon_lib_tool_horn": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_tool_fishing_rod": {
+   "w": 39,
+   "h": 40
+  },
   "icon_lib_weapon_longbow": {
    "w": 37,
    "h": 40
