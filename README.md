@@ -348,7 +348,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
     still shows up for the players on its square. The AI uses `set_fog` (`auto=false` for manual) and is
     warned (`look_at_table`, at a fight's start, and when it changes during a fight) when enemies see the
     party but no PC sees them.
-  - **Walls:** blocked squares, tokens walk around them and they block sight. Wall / Erase brushes; you
+  - **Walls:** blocked squares, tokens walk around them and they block sight. When you move a token to a
+    square no path leads to (behind a closed door, inside a sealed room), your hand picks it up and sets it
+    down there; tokens without a sprite are always carried like that. WASD never goes through walls. Wall / Erase brushes; you
     see them as red squares (the AI uses `set_walls`). **Furniture** brush: low walls (tables, counters,
     crates) block movement and give half cover but never block sight; you see them teal (`set_walls low=true`).
   - **Line and Box** (walls group, switches with a lamp): while one is on, Wall, Furniture and Erase draw
