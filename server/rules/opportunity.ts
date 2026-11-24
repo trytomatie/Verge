@@ -70,7 +70,7 @@ function strike(ctx: Ctx, c: Character, me: Token, target: Token) {
   if (isRefusal(r)) eco.reaction = true; // couldn't swing after all (no line of sight): keep it
 }
 
-export type WalkOpts = { free?: boolean; count?: boolean; then?: OpportunityPause['then']; done?: string[] }; // done: had their chance on this walk
+export type WalkOpts = { free?: boolean; run?: boolean; count?: boolean; then?: OpportunityPause['then']; done?: string[] }; // done: had their chance on this walk
 
 /** Walks token `t` along `path` (path[0] = where it stands), stopping wherever it leaves a hostile's reach
  *  for the opportunity attack. Returns { data: { paused } } while a player decides, { data: { stopped } }
@@ -82,7 +82,7 @@ export function provokingWalk(ctx: Ctx, t: Token, path: Sq[], o: WalkOpts = {}):
   if (spellHooks.fence) path = spellHooks.fence(ctx, t, path); // Antilife Shell: it stops at the barrier
   if (o.count && eco) eco.moved += moveFeet(scene(s), path, undefined, t.size); // difficult terrain costs double
   const end = path[path.length - 1];
-  const plain = () => void walk(ctx, t, end[0], end[1], false, path);
+  const plain = () => void walk(ctx, t, end[0], end[1], false, path, o.run);
   if (!s.combat || !c || path.length < 2) return plain();
   // Disengaged: only Sentinels still swing; Mobile: no swing from foes it attacked in melee this turn (server/rules/feats.ts)
   const free = (f: Character) => (!has(c, 'disengaged') || sentinelIgnoresDisengage(f)) && !mobileSafe(ctx, c, f);
@@ -106,7 +106,7 @@ export function provokingWalk(ctx: Ctx, t: Token, path: Sq[], o: WalkOpts = {}):
   // off-grid walks (WASD, approach) stop on the square they leave the reach from: the swing must reach them
   const stop = { x: Math.round(pts[at].x), y: Math.round(pts[at].y), seg: pts[at].seg };
   const walked: Sq[] = [...path.slice(0, stop.seg), [stop.x, stop.y]];
-  if (walked.length > 1) walk(ctx, t, stop.x, stop.y, false, walked);
+  if (walked.length > 1) walk(ctx, t, stop.x, stop.y, false, walked, o.run);
   const tail = path.slice(Math.max(1, stop.seg));
   if (tail[0] && tail[0][0] === stop.x && tail[0][1] === stop.y) tail.shift();
   const pause: OpportunityPause = { id: newId('oa'), token: t.id, path: [[stop.x, stop.y], ...tail], ...(o.free ? { free: true } : {}), ...(o.then ? { then: o.then } : {}), done: [...(o.done || []), ...who.map(f => f.c.id)] };

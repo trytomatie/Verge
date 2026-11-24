@@ -12,7 +12,7 @@ export interface Action {
 
 /** One-off things that happened, for animations and sounds. State changes come separately as state. */
 export type GameEvent =
-  | { type: 'walk'; token: Id; path: [number, number][] }
+  | { type: 'walk'; token: Id; path: [number, number][]; run?: true } // run: Shift held (run animation; faster out of a fight)
   | { type: 'say'; token?: Id; who: string; text: string; ms: number }
   | { type: 'narrate'; text: string; banner: boolean }
   | { type: 'roll'; who: string; label: string; expr: string; dice: number[]; total: number; secret?: boolean; token?: Id }

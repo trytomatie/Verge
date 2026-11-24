@@ -89,6 +89,8 @@ Open the link, type your name and the table password, pick your character. If th
 
 - **Move:** click the square to walk to (or drag your token, or WASD / arrow keys). In a fight you move on your
   turn, within your speed, by clicking or dragging (no WASD in a fight); the squares you can still reach are shown, with the cost in feet.
+- **Run:** hold Shift while you click a square or walk with WASD. Your character runs: twice as fast outside a fight,
+  your normal pace in one (it costs the same feet either way).
 - **More PCs in a fight:** the DM (or the AI DM) can give you other party members for one fight. A row
   under the plaque shows your PCs; the screen switches to the one whose turn it is (marked "turn") or the
   one asked for a reaction ("reaction"), and you can click another to look at its bar and sheet. You see

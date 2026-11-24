@@ -458,7 +458,7 @@ export function route(s: GameState, t: Token, x: number, y: number): Sq[] | null
 
 /** Moves a token (walking animation) along `path` (default: straight) and counts the feet against the
  *  turn's movement. */
-export function walk(ctx: Ctx, t: Token, x: number, y: number, count = true, path: Sq[] = [[t.x, t.y], [x, y]]) {
+export function walk(ctx: Ctx, t: Token, x: number, y: number, count = true, path: Sq[] = [[t.x, t.y], [x, y]], run = false) {
   if (spellHooks.fence) {
     path = spellHooks.fence(ctx, t, path); // Antilife Shell: it stops at the barrier
     [x, y] = path[path.length - 1];
@@ -468,7 +468,7 @@ export function walk(ctx: Ctx, t: Token, x: number, y: number, count = true, pat
   const c = t.charId ? s.characters[t.charId] : undefined;
   const eco = c && s.combat?.economy[c.id];
   if (eco && count) eco.moved += moveFeet(scene(s), path, undefined, t.size); // difficult terrain costs double
-  ctx.emit({ type: 'walk', token: t.id, path });
+  ctx.emit({ type: 'walk', token: t.id, path, ...(run ? { run: true as const } : {}) });
   const [lx, ly] = path.at(-2)!;
   t.facing = Math.abs(x - lx) >= Math.abs(y - ly) ? (x > lx ? 'right' : 'left') : y > ly ? 'down' : 'up';
   t.x = x;

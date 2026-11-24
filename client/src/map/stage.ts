@@ -37,6 +37,7 @@ const DRAG_PX = 5;
 const STRIKE_MS = 110; // an attack's wind-up before the hit lands (the slash effect starts here too)
 const FONT = '"Trebuchet MS", system-ui, sans-serif';
 const WASD: Record<string, [number, number]> = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
+const RUN_PACE = 2; // Shift: running covers ground twice as fast (out of a fight; in one it is only the look)
 const WASD_SEND_MS = 120; // position updates while walking with WASD (the walk animation fills the gaps)
 const typing = () => {
   const el = document.activeElement as HTMLElement | null;
@@ -87,6 +88,7 @@ export class MapStage {
   // WASD: free movement off the grid while keys are held; wasd = where the token is meant to be
   private held = new Set<string>();
   private wasd: { x: number; y: number; last: number; sent: number; sx: number; sy: number } | null = null;
+  private shift = false; // Shift held: WASD runs
   private pending: { id: Id; ghost: Container } | null = null;
   private reach = new Map<string, number>(); // "x,y" -> feet, my token's turn only
   private reachSig = '';
@@ -622,18 +624,18 @@ export class MapStage {
     if (door) return void this.toggleDoor(door);
     // click on an empty square: walk there (players: their token; the DM: the selected token)
     const mover = this.p.myToken ?? this.p.selected ?? undefined;
-    if (!d.target && mover && this.canControl(mover) && !this.pending) return void this.clickMove(mover, d.sx, d.sy);
+    if (!d.target && mover && this.canControl(mover) && !this.pending) return void this.clickMove(mover, d.sx, d.sy, e.shiftKey);
     this.p.onSelect?.(d.target);
   }
 
-  private async clickMove(id: Id, sx: number, sy: number) {
+  private async clickMove(id: Id, sx: number, sy: number, run = false) {
     const v = this.tokens.get(id), g = this.grid, w = this.toWorld(sx, sy);
     if (!v) return;
     const cx = Math.floor((w.x - g.offsetX) / g.size), cy = Math.floor((w.y - g.offsetY) / g.size);
     if (cx < 0 || cy < 0 || cx >= g.cols || cy >= g.rows) return;
     const [x, y] = this.cornerAt(v, cx, cy);
     if (x < 0 || y < 0 || x + v.size > g.cols || y + v.size > g.rows || (x === v.x && y === v.y)) return;
-    const r = await this.p.send({ type: 'move', token: id, x, y });
+    const r = await this.p.send({ type: 'move', token: id, x, y, ...(run ? { run: true } : {}) });
     if (!this.dead && !r.ok) this.error(id, errorText(r) || t('err.refused'));
   }
 
@@ -696,6 +698,7 @@ export class MapStage {
   }
 
   private key(e: KeyboardEvent, down: boolean) {
+    this.shift = e.key === 'Shift' ? down : e.shiftKey;
     if (typing()) return;
     if (this.drawL.key(e, down)) return;
     if (e.key === ' ') {
@@ -742,12 +745,13 @@ export class MapStage {
     const per = this.state.settings.animMs || 280, dt = Math.min(100, now - w.last), g = this.grid, size = tok.size || 1;
     w.last = now;
     const ox = w.x, oy = w.y;
-    const k = perSquare(g); // walking pace: a square (5 ft) per animMs, also on fine scenes
+    const run = this.shift && !this.state.combat;
+    const k = perSquare(g) * (run ? RUN_PACE : 1); // walking pace: a square (5 ft) per animMs, also on fine scenes; Shift runs
     w.x = Math.max(0, Math.min(g.cols - size, w.x + (vx / len) * (dt / per) * k));
     w.y = Math.max(0, Math.min(g.rows - size, w.y + (vy / len) * (dt / per) * k));
     // our own token follows the keys at once; against the map edge it stands (no walking on the spot)
     const moved = w.x !== ox || w.y !== oy;
-    if (moved || !dt) this.tokens.get(id)?.steerTo(w.x, w.y, moved ? w.x - ox : vx, moved ? w.y - oy : vy, now);
+    if (moved || !dt) this.tokens.get(id)?.steerTo(w.x, w.y, moved ? w.x - ox : vx, moved ? w.y - oy : vy, now, this.shift);
     else this.tokens.get(id)?.steerStop(now);
     if (now - w.sent >= WASD_SEND_MS && !this.keyBusy) this.wasdSend(id);
   }
@@ -759,7 +763,7 @@ export class MapStage {
     w.sx = w.x;
     w.sy = w.y;
     this.keyBusy = true;
-    void this.p.send({ type: 'move', token: id, x: w.x, y: w.y, free: true }).then(r => {
+    void this.p.send({ type: 'move', token: id, x: w.x, y: w.y, free: true, ...(this.shift ? { run: true } : {}) }).then(r => {
       this.keyBusy = false;
       if (r.ok || this.dead) return;
       this.error(id, errorText(r) || t('err.refused'));
@@ -994,8 +998,8 @@ export class MapStage {
         const end = e.path[e.path.length - 1];
         if (v.steering) return void ((v.x = end[0]), (v.y = end[1])); // our own WASD walk: the keys lead, echoes only update the truth
         const running = v.walkingTo();
-        if (running && running[0] === end[0] && running[1] === end[1] && e.path.length === 2) return; // already walking there
-        v.walkPath(e.path, this.state.settings.animMs, now);
+        if (running && running[0] === end[0] && running[1] === end[1] && e.path.length === 2 && v.running === !!e.run) return; // already walking there
+        v.walkPath(e.path, this.state.settings.animMs / (e.run && !this.state.combat ? RUN_PACE : 1), now, !!e.run);
         v.x = end[0];
         v.y = end[1];
         return;

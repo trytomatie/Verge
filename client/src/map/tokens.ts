@@ -54,13 +54,13 @@ export class TokenView {
   cellsPerSq = 1;
   facing: Dir = 'down';
   private stateFacing?: Dir;
-  private walk: { path: Sq[]; t0: number; dur: number; stepMs: number } | null = null;
+  private walk: { path: Sq[]; t0: number; dur: number; stepMs: number; run?: boolean } | null = null;
   // one walk clock across back-to-back segments (WASD sends ~8 a second): the legs keep their rhythm
   private walkClock0 = 0;
   private walkEnd = -1e9;
   private walkedAt = -1e9; // last frame drawn walking
   // the local player's own WASD walk: drawn where the keys say, server echoes ignored meanwhile
-  private steer: { x: number; y: number; until: number } | null = null;
+  private steer: { x: number; y: number; until: number; run?: boolean } | null = null;
   act: { a: string; d?: Dir; t0: number } | null = null;
   private shakeT0 = -1e9;
   private downT0: number | null = null;
@@ -105,21 +105,21 @@ export class TokenView {
     }
   }
 
-  /** Walk along a path (squares) at `perSq` ms per square, capped; 0 = jump. */
-  walkPath(path: Sq[], perSq: number, now: number) {
+  /** Walk along a path (squares) at `perSq` ms per square, capped; 0 = jump. `run`: the run animation. */
+  walkPath(path: Sq[], perSq: number, now: number, run = false) {
     // start where the token is drawn now: a new move during a walk continues from mid-way, no jump
     if (path.length) path = [[this.dx, this.dy], ...path.slice(1)];
     const dur = walkDur(path, perSq / this.cellsPerSq);
     if (!dur) return void (this.walk = null);
     if (!this.walk && !this.steer && now - this.walkEnd > 200) this.walkClock0 = now; // a fresh walk; else keep the rhythm
-    this.walk = { path, t0: now, dur, stepMs: Math.max(90, Math.min(150, perSq * 0.45)) };
+    this.walk = { path, t0: now, dur, stepMs: Math.max(60, Math.min(150, perSq * 0.45)), run };
     if (this.act && this.act.a !== 'atk' && this.act.a !== 'hurt') this.act = null; // moving stops emotes and casting
   }
 
   /** The local player's WASD walk: draw the token at (x, y) walking toward (vx, vy) this frame. */
-  steerTo(x: number, y: number, vx: number, vy: number, now: number) {
+  steerTo(x: number, y: number, vx: number, vy: number, now: number, run = false) {
     if (!this.steer && !this.walk && now - this.walkEnd > 200) this.walkClock0 = now;
-    this.steer = { x, y, until: now + 150 };
+    this.steer = { x, y, until: now + 150, run };
     this.walk = null;
     this.facing = facingTo(vx, vy, this.facing);
   }
@@ -143,6 +143,9 @@ export class TokenView {
 
   /** When the running walk animation ends (0: not walking). */
   walkEndsAt() { return this.walk ? this.walk.t0 + this.walk.dur : 0; }
+
+  /** Running (Shift) rather than walking right now. */
+  get running() { return !!(this.steer ? this.steer.run : this.walk?.run); }
 
   walkingTo(): Sq | null {
     return this.walk ? this.walk.path[this.walk.path.length - 1] : null;
@@ -283,7 +286,7 @@ export class TokenView {
     // second, they may arrive a little late) doesn't flicker to idle and back
     const hold = !walking && !act && now - this.walkedAt < HOLD_MS;
     if (this.spr && this.info && !hold) {
-      const c = cellFor(this.info.anims, walking, this.facing, walking ? now - this.walkClock0 : now + this.idleOff, act, this.walk?.stepMs ?? Math.max(90, Math.min(150, this.data.animMs * 0.45)), this.info.fps);
+      const c = cellFor(this.info.anims, walking, this.facing, walking ? now - this.walkClock0 : now + this.idleOff, act, this.walk?.stepMs ?? Math.max(90, Math.min(150, this.data.animMs * 0.45)), this.info.fps, walking && this.running);
       this.cell = c;
       const tex = c && kit.frame(this.info, c);
       if (tex && this.spr.texture !== tex) this.spr.texture = tex;

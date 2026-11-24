@@ -143,7 +143,7 @@ export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(
 /* ------------------------------------------------------------------- core handlers */
 
 export const core: Record<string, Handler> = { // also run by prepared fights (server/encounters.ts)
-  move(ctx, a: { token: Id; x: number; y: number; free?: boolean }) {
+  move(ctx, a: { token: Id; x: number; y: number; free?: boolean; run?: boolean }) {
     const s = ctx.state;
     const t = tokenOf(s, a.token);
     if (!t) return refuse('err.noToken');
@@ -177,10 +177,10 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
       if (eco) eco.moved += dist;
     }
     // in a fight, the creature whose turn it is provokes opportunity attacks when it leaves a reach
-    if (s.combat && ch && turnChar(s)?.id === ch.id) return provokingWalk(ctx, t, path, { free: !!a.free });
+    if (s.combat && ch && turnChar(s)?.id === ch.id) return provokingWalk(ctx, t, path, { free: !!a.free, run: !!a.run });
     const [lx, ly] = path.at(-2)!; // face the way the last step goes
     const facing = Math.abs(x - lx) >= Math.abs(y - ly) ? (x > lx ? 'right' : 'left') : y > ly ? 'down' : 'up';
-    ctx.emit({ type: 'walk', token: t.id, path });
+    ctx.emit({ type: 'walk', token: t.id, path, ...(a.run ? { run: true as const } : {}) });
     Object.assign(t, { x, y, facing });
   },
 

@@ -417,6 +417,10 @@ other PCs and runs the table).
   thickening), `client/src/map/areas.ts` `AreaLayer` (outline of border edges + name, DM only, over the doors).
   Texts `shared/i18n/fight.{en,de}.ts`. Shortcuts: the trigger reason in the log is English; the DM editor only
   places groups in areas (cells per group come from the AI and are kept as they are).
+- **Running** (Shift): `move {run}` adds `run: true` to the `walk` event (also through `provokingWalk` / `walk()`).
+  Clients play `run_*` at `fps.run` (`cellFor`, falling back to `walk_*`); out of a fight they draw it at
+  `RUN_PACE` (2x, `client/src/map/stage.ts`), WASD included. Rules unchanged: no speed limit out of a fight, same feet in one
+  (the user chose "look + faster outside fights", 2026-11-24). Test `tests/run.test.ts`.
 - **Opportunity attacks** (`server/rules/opportunity.ts`): `provokingWalk` walks a token and splits the
   path where the creature whose turn it is leaves a hostile's reach (not Disengaged; pushes/teleports don't
   go through it). Used by `move` (click and WASD; free positions count by the square they're on), `approach`
