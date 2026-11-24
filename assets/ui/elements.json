@@ -3369,6 +3369,54 @@
    "w": 34,
    "h": 40
   },
+  "icon_item_talking_doll": {
+   "w": 39,
+   "h": 40
+  },
+  "icon_item_tankard_of_sobriety": {
+   "w": 37,
+   "h": 36
+  },
+  "icon_item_potion_supreme_healing": {
+   "w": 36,
+   "h": 40
+  },
+  "icon_item_potion_animal_friendship": {
+   "w": 34,
+   "h": 39
+  },
+  "icon_item_potion_clairvoyance": {
+   "w": 33,
+   "h": 40
+  },
+  "icon_item_potion_climbing": {
+   "w": 36,
+   "h": 39
+  },
+  "icon_item_potion_diminution": {
+   "w": 20,
+   "h": 25
+  },
+  "icon_item_potion_fire_breath": {
+   "w": 33,
+   "h": 40
+  },
+  "icon_item_potion_flying": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_item_potion_gaseous_form": {
+   "w": 33,
+   "h": 39
+  },
+  "icon_item_potion_hill_giant_strength": {
+   "w": 35,
+   "h": 40
+  },
+  "icon_item_potion_frost_giant_strength": {
+   "w": 33,
+   "h": 39
+  },
   "icon_item_trident_of_fish_command": {
    "w": 37,
    "h": 40
