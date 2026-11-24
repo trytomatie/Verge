@@ -14,6 +14,7 @@ import { toolIcon, type DrawState, type ToolId } from '../draw/tool.ts';
 import { MusicPanel, musicTool } from '../audio/ui.tsx';
 import { lightTool, usePreview } from '../map/vision.ts';
 import { toolMatches } from './toolKeywords.ts';
+import { SURFACE_KINDS } from '../../../shared/surfaces.ts';
 
 /** Party (the action bar) or DM tools: the tab pair that sits on top of the dock. */
 export function DockTabs({ mode, setMode }: { mode: 'party' | 'tools'; setMode: (m: 'party' | 'tools') => void }) {
@@ -49,6 +50,7 @@ const dragOf = (ev: DragEvent): Drag | undefined => {
   }
 };
 const SIZES = [1, 3, 5];
+const SURF_CYCLE: NonNullable<Brush['surface']>[] = [...SURFACE_KINDS, 'clear']; // the ground brush's kinds, in click order
 const FINE_SIZES = [1, 5, 15]; // fine scenes (1 ft cells): 1, 5 or 15 ft brushes
 
 /** `target`: the creature the DM has selected (Restore actions works on it). */
@@ -77,6 +79,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
   const cells = (n: number) => (fine ? FINE_SIZES[Math.max(0, SIZES.indexOf(n))] : n); // brush cells for a size step
   // the Line / Box switches: the Wall, Furniture and Erase brushes draw that shape instead of painting (map/wallshape.ts)
   const [shape, setShape] = useState<Brush['shape']>(brush?.shape);
+  const [surfKind, setSurfKind] = useState<NonNullable<Brush['surface']>>(brush?.surface || 'fire'); // what the ground brush puts down
   const walled = (m: Brush['mode']) => m === 'wall' || m === 'low' || m === 'erase';
   const shapeTool = (s: 'line' | 'rect', icon: string): Def => ({
     icon, label: t(s === 'line' ? 'dm.tool.wallLine' : 'dm.tool.wallRect'), tip: t(s === 'line' ? 'dm.tool.wallLineTip' : 'dm.tool.wallRectTip'), on: shape === s, toggle: true,
@@ -148,6 +151,24 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       case 'draw_layer': {
         const l = draw?.opts.layer === 'dm' ? 'dm' : 'players';
         return { icon: 'icon_draw_layer', label: t('draw.layer'), short: t(`draw.layer.${l}`), on: l === 'dm', toggle: true, tip: `${t('draw.layerTip')} (${t(`draw.layer.${l}`)})`, run: () => draw?.patch({ layer: l === 'dm' ? 'players' : 'dm' }) };
+      }
+      case 'surface':
+      case 'surfaceKind': {
+        // the ground brush (optional rule): puts the picked surface down where it's dragged, or clears the ground
+        const live = !!state.settings.surfaces, k = surfKind, kn = t(k === 'clear' ? 'surf.clear' : `surf.${k}`);
+        if (id === 'surfaceKind') return {
+          icon: 'icon_dm_surface_kind', label: t('dm.tool.surfaceKind'), short: kn, off: !live, tip: live ? t('dm.tool.surfaceKindTip', { kind: kn }) : t('dm.tool.surfaceOff'),
+          run: () => {
+            const n = SURF_CYCLE[(SURF_CYCLE.indexOf(k) + 1) % SURF_CYCLE.length];
+            setSurfKind(n);
+            if (brush?.mode === 'surface') setBrush({ ...brush, surface: n });
+          },
+        };
+        return {
+          icon: 'icon_dm_surface', label: t('dm.tool.surface'), short: `${t('dm.tool.surface')}: ${kn}`, off: !live, on: brush?.mode === 'surface',
+          tip: !live ? t('dm.tool.surfaceOff') : k === 'clear' ? t('dm.tool.surfaceClearTip') : t('dm.tool.surfaceTip', { kind: kn }),
+          run: () => setBrush(brush?.mode === 'surface' ? null : { mode: 'surface', size: cells(size), surface: k }),
+        };
       }
       case 'restore': return {
         icon: 'icon_dm_restore', label: t('dm.tool.restore'), off: !target,

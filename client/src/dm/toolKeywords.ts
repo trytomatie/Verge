@@ -32,6 +32,8 @@ const K: Record<string, string> = {
   draw_measure: 'measure ruler distance feet messen lineal entfernung',
   draw_erase: 'draw erase delete clear zeichnung löschen radieren',
   draw_layer: 'draw layer dm only everyone private ebene nur sl alle',
+  surface: 'surface ground fire water ice grease oil acid steam brush boden feuer wasser eis fett öl säure dampf pinsel',
+  surfaceKind: 'surface ground fire water ice grease oil acid steam kind boden feuer wasser eis fett öl säure dampf art',
   'music:stop': 'music stop silence mute musik stopp stille',
   'amb:stop': 'ambience stop silence mute atmosphäre stopp stille',
   'music:mixer': 'music volume mixer levels musik lautstärke mischpult',
