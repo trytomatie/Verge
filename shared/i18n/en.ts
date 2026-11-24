@@ -11,6 +11,7 @@ import { heavyEn } from './heavy.en.ts';
 import { classTexts } from '../classes/index.ts';
 import { createEn } from './create.en.ts';
 import { rewardEn } from './reward.en.ts';
+import { fightEn } from './fight.en.ts';
 import { magicEn } from './magic.en.ts';
 import { magicTexts } from '../magic/texts.ts';
 import { desktopEn } from './desktop.en.ts';
@@ -18,6 +19,7 @@ import { desktopEn } from './desktop.en.ts';
 export const en: Record<string, string> = {
   ...createEn, // character creation, level-up, races, backgrounds
   ...rewardEn, // reward popups
+  ...fightEn, // named areas, prepared fights
   ...magicEn, // magic items: attunement, charges, the DM's item list (texts: shared/magic/text-*.ts)
   ...magicTexts.en,
   ...classTexts.en,

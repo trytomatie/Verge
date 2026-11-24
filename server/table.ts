@@ -19,6 +19,8 @@ import { shopHandlers } from './shop.ts';
 import { lobbyHandlers } from './lobby.ts';
 import { audioHandlers } from './audio.ts';
 import { lightHandlers } from './light.ts';
+import { areaHandlers } from './areas.ts';
+import { encounterHandlers, fireTriggers, triggerSnap } from './encounters.ts';
 import { provokingWalk } from './rules/opportunity.ts';
 import { sizeSquares } from '../shared/statblock.ts';
 import { cellFeet, cellsToSquares, sizeCells } from '../shared/grid.ts';
@@ -133,7 +135,7 @@ export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(
 
 /* ------------------------------------------------------------------- core handlers */
 
-const core: Record<string, Handler> = {
+export const core: Record<string, Handler> = { // also run by prepared fights (server/encounters.ts)
   move(ctx, a: { token: Id; x: number; y: number; free?: boolean }) {
     const s = ctx.state;
     const t = tokenOf(s, a.token);
@@ -498,7 +500,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
   const redoStack: string[] = []; // what undo took back; any new change clears it
-  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...askHandlers, ...jobHandlers, ...memoryHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...askHandlers, ...jobHandlers, ...memoryHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...areaHandlers, ...encounterHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
     return {
@@ -543,9 +545,13 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
     const h = Object.hasOwn(handlers, action.type) ? handlers[action.type] : undefined;
     if (!h) return { ok: false, error: `Unknown action "${action.type}"` };
     const before = JSON.stringify(state);
+    const snap = triggerSnap(state); // prepared fights' triggers compare against this (server/encounters.ts)
     let r: Result;
+    let fired = false;
     try {
       r = h(makeCtx(actor), action);
+      // a PC walked into a prepared fight's area, or its door opened: it starts now, as part of this action
+      if (typeof r !== 'string') fired = fireTriggers(makeCtx({ role: 'dm' }), snap);
       if (typeof r !== 'string') for (const c of Object.values(state.characters)) syncItems(c); // magic items' AC, scores, speed (shared/magic.ts)
       if (typeof r !== 'string') syncZones(state); // spell areas on the scene: drawn, difficult terrain, darkness (server/rules/zones.ts)
     } catch (err) {
@@ -558,7 +564,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       const m = parseMsg(r);
       return m ? { ok: false, error: english(r), errorKey: m.key, ...(m.params ? { errorParams: m.params } : {}) } : { ok: false, error: r };
     }
-    if (!NO_UNDO.has(action.type)) {
+    if (!NO_UNDO.has(action.type) || fired) { // a move that started a fight: one undo takes back both
       undoStack.push(before);
       if (undoStack.length > UNDO_KEEP) undoStack.shift();
       redoStack.length = 0; // a new change: what was undone can't come back on top of it

@@ -317,6 +317,38 @@ export interface Scene {
   packed?: { walls?: string; low?: string; fog?: string; vis?: string };
   drawings?: Drawing[]; // pen, shapes, spell templates, text labels (shared/drawings.ts); layer 'dm' is DM-only
   notes?: string; // DM-only
+  // Named areas ("the bar", "the ridge"): DM-only sets of cells the AI and the DM talk about (shared/areas.ts).
+  areas?: Area[];
+  // Prepared fights for this scene (server/encounters.ts): DM-only, started by hand or by a trigger.
+  encounters?: PreparedFight[];
+}
+
+/** A named area of a scene: cells "x,y" (DM-only; players never get it). */
+export interface Area {
+  id: Id;
+  name: string;
+  cells: string[];
+}
+
+/** One group of a prepared fight: `count` copies of a library creature, placed in an area or on given cells. */
+export interface FightGroup {
+  libraryId: Id;
+  count: number;
+  area?: Id;
+  cells?: string[];
+}
+
+/** A prepared fight (server/encounters.ts): what, where, hidden or seen, tactics, when it starts, an opening line.
+ *  `trigger`: a PC entering an area, or a door opening; none = started by hand. A trigger fires once (`done`). */
+export interface PreparedFight {
+  id: Id;
+  name: string;
+  groups: FightGroup[];
+  hidden?: boolean;
+  tactics?: string;
+  trigger?: { area: Id } | { door: Id };
+  narration?: string;
+  done?: boolean;
 }
 
 /** A door: the cells it fills ("x,y"; a 5 ft door on a fine scene is a row of 5 cells), open or closed, and

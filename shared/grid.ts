@@ -172,7 +172,8 @@ const scaleKeys = (keys: readonly string[], k: number, cols: number, rows: numbe
 
 /** Turns a scene into a fine one (to: 'fine', every square becomes 5 x 5 cells) or back (to: 'normal',
  *  5 x 5 cells become one square; a square is a wall / revealed when any of its cells was). Tokens, walls,
- *  low furniture, doors, fog, entry, lights and drawings follow; the map picture stays where it is. */
+ *  low furniture, doors, fog, named areas, prepared fights' cells, entry, lights and drawings follow; the map
+ *  picture stays where it is. */
 export function convertScene(sc: Scene, to: 'fine' | 'normal'): void {
   const fine = isFine(sc.grid);
   if ((to === 'fine') === fine) return;
@@ -197,6 +198,9 @@ export function convertScene(sc: Scene, to: 'fine' | 'normal'): void {
     sc.doors = sc.doors.map(d => ({ ...d, cells: scaleKeys(d.cells, k, cols, rows).filter(c => !taken.has(c) && !!taken.add(c)) })).filter(d => d.cells.length);
     if (!sc.doors.length) delete sc.doors;
   }
+  // named areas and the cells of prepared fights follow (a square -> 5 x 5 cells, cells -> the squares they touched)
+  if (sc.areas) sc.areas = sc.areas.map(a => ({ ...a, cells: scaleKeys(a.cells, k, cols, rows) }));
+  for (const e of sc.encounters || []) for (const gr of e.groups) if (gr.cells) gr.cells = scaleKeys(gr.cells, k, cols, rows);
   if (sc.entry) {
     const [x, y] = sc.entry.split(',').map(Number);
     sc.entry = to === 'fine' ? `${Math.min(cols - 1, x * 5 + 2)},${Math.min(rows - 1, y * 5 + 2)}` : `${Math.min(cols - 1, Math.floor(x / 5))},${Math.min(rows - 1, Math.floor(y / 5))}`;

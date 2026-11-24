@@ -110,7 +110,7 @@ export function viewFor(s: GameState, who: Who): GameState {
   return {
     ...s,
     // while the DM prepares, players get no map at all (the client shows a curtain)
-    scenes: sc && !s.settings.prep ? { [sc.id]: { ...sc, tokens, notes: undefined, drawings: playerDrawings(sc), doors: playerDoors(sc.doors), vis: vis ? visToString(vis) : undefined } } : {},
+    scenes: sc && !s.settings.prep ? { [sc.id]: { ...sc, tokens, notes: undefined, areas: undefined, encounters: undefined /* DM-only: named areas, prepared fights */, drawings: playerDrawings(sc), doors: playerDoors(sc.doors), vis: vis ? visToString(vis) : undefined } } : {},
     characters,
     players: Object.fromEntries(Object.entries(s.players).filter(([, p]) => !p.lobby)), // not the ones waiting in the lobby
     library: {},

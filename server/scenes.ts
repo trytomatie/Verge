@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { GRID_LIMITS, gridFit, type Grid } from '../shared/scenes.ts';
 import { convertScene, isFine } from '../shared/grid.ts';
+import { clipAreas } from '../shared/areas.ts';
 import type { Scene } from '../shared/types.ts';
 import { isDmSide, switchScene, tidyLow, type Handler } from './table.ts';
 import { requestFinished } from './jobs.ts';
@@ -164,6 +165,7 @@ export const sceneHandlers: Record<string, Handler> = {
       tidyLow(sc);
       if (sc.doors) sc.doors = sc.doors.map(d => ({ ...d, cells: d.cells.filter(k => inGrid(g, k)) })).filter(d => d.cells.length);
       if (sc.doors && !sc.doors.length) delete sc.doors;
+      clipAreas(sc, k => inGrid(g, k));
       if (sc.entry && !inGrid(g, sc.entry)) delete sc.entry;
       if (sc.fog) sc.fog.revealed = sc.fog.revealed.filter(k => inGrid(g, k));
     }
