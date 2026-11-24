@@ -299,13 +299,13 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
       },
       {
         name: 'use_item',
-        description: 'Use an item you carry: drink a potion, read a scroll, use a magic item (look lists them under your actions). targets = who it is for, if anyone else.',
-        shape: { item: z.string(), targets: tgt },
+        description: 'Use an item you carry: drink a potion, read a scroll, use a magic item and its charges (look lists them under your actions). targets = who it is for, if anyone else; at = [x,y] for an area or a square; pick = an option look shows as "pick:" (Ring of the Ram: charges 1-3, Cube of Force: face).',
+        shape: { item: z.string(), targets: tgt, at, pick: z.string().optional() },
         fn: a => {
           const list = entries().filter(e => e.id.startsWith('item:'));
           if (!list.length) return 'Refused: you carry nothing you can use like that';
           const e = pick(list, a.item, x => x.id, x => x.name, 'usable item');
-          return typeof e === 'string' ? e : useEntry(e, { targets: a.targets });
+          return typeof e === 'string' ? e : useEntry(e, { targets: a.targets, at: a.at, item: a.pick });
         },
       },
       {

@@ -198,7 +198,7 @@ export function viewFor(s: GameState, who: Who): GameState {
     characters,
     players: Object.fromEntries(Object.entries(s.players).filter(([, p]) => !p.lobby)), // not the ones waiting in the lobby
     library: {},
-    log: s.log.filter(e => !e.secret),
+    log: s.log.filter(e => !e.secret || e.for === who.id),
     queue: s.queue.filter(q => q.from === who.id),
     combat: s.combat && {
       ...s.combat,

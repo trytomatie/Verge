@@ -498,7 +498,7 @@ export const combatHandlers: Record<string, Handler> = {
       if (interrupted(moved)) return moved; // an opportunity attack: waits for a player, or dropped the walker
     }
     // attacks and spells at a creature need line of sight to it (shared/vision.ts)
-    const aimed = kindOf(a.action) === 'w' || kindOf(a.action) === 'spell' || !!thrown || (kindOf(a.action) === 'item' && a.action.includes('|')); // item spells too
+    const aimed = kindOf(a.action) === 'w' || kindOf(a.action) === 'spell' || !!thrown || (kindOf(a.action) === 'item' && (a.action.includes('|') || entry.hit !== undefined || !!entry.save)); // item spells and powers too
     const unseen = aimed && entry.target === 'token' ? tl.find(x => x.id !== me.id && !boxesSee(scene(s), me, x)) : undefined;
     if (unseen) return refuse('err.noSight', { name: nameOfTok(ctx, unseen) });
     const [kind, id] = [a.action.slice(0, a.action.indexOf(':')), a.action.slice(a.action.indexOf(':') + 1)];
@@ -508,7 +508,7 @@ export const combatHandlers: Record<string, Handler> = {
       r = weaponAttack(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]);
     } else if (kind === 'spell') r = castSpell(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, ritual: a.ritual, meta: a.meta, pick: a.item }); else if (thrown) r = throwIt(ctx, c, me, thrown, tl);
     else if (kind === 'act') r = common(ctx, c, me, id, tl, { at: a.at });
-    else if (kind === 'item') r = useItem(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot });
+    else if (kind === 'item') r = useItem(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, item: a.item });
     else r = feature(ctx, c, me, id, tl, { at: a.at, dir: a.dir, item: a.item });
     if (isRefusal(r)) return r;
     if (note && !(r && (r.data as { countered?: boolean } | undefined)?.countered)) castNote(ctx, c, spellKey, note);

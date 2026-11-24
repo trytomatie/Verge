@@ -1,13 +1,16 @@
 // The BG3-style bag (the Inventory in the player's drawer and on the DM's cards): gold and weight on top,
 // a grid of square slots (the bar's slot frames) with item icons and stack counts, the item tooltip,
-// a right-click menu (drink, equip, give, drop) and drag: onto the bar's Custom page (potions), onto the
+// a right-click menu (drink, use, equip, give, drop) and drag: onto the bar's Custom page (potions), onto the
 // paper doll (equip). `doll` adds the Equipment panel beside it.
 import { type DragEvent, useState } from 'react';
-import { t } from '../../../shared/i18n/index.ts';
+import { t, tm } from '../../../shared/i18n/index.ts';
 import { defOf, parseLine, weightOf, SLOTS } from '../../../shared/items.ts';
 import { equipOf, fits, slotFor, wornCount } from '../../../shared/equip.ts';
-import { isAttuned } from '../../../shared/magic.ts';
+import { isAttuned, scrollSpell } from '../../../shared/magic.ts';
+import { itemEntries } from '../../../shared/hotbar.ts';
+import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import type { Character, GameState } from '../../../shared/types.ts';
+import { nameOf, USE_EVENT } from '../player/bar.tsx';
 import { TokenMenu, type MenuItem } from '../tokenmenu.tsx';
 import { send } from '../ui.tsx';
 import { Equipment } from './Equipment.tsx';
@@ -24,6 +27,17 @@ export function itemMenu(state: GameState, c: Character, line: string): MenuItem
   const d = defOf(line), { n } = parseLine(line), out: MenuItem[] = [];
   const eq = equipOf(c.sheet);
   if (d?.heal || d?.potion) out.push({ id: 'drink', label: t('inv.drink'), icon: itemSrc(line).src, on: () => void send({ type: 'use', char: c.id, action: `item:${d.key}` }) });
+  // Use: the item's bar entries (a charged item's powers, its spells, a scroll's spell); one with a target or a
+  // "which one?" goes to the owner's bar to be aimed there, the others are used right away
+  const uses = d ? itemEntries(c, state).filter(e => (e.id === `item:${d.key}` && !d.heal && !d.potion) || e.id.startsWith(`item:${d.key}@`) || (e.id.startsWith(`item:${d.key}|`) && (d.type !== 'scroll' || e.id === `item:${d.key}|${scrollSpell(line)}`))) : [];
+  const run = (e: HotbarEntry) => {
+    const ask = new CustomEvent<{ char: string; id: string; done?: boolean }>(USE_EVENT, { detail: { char: c.id, id: e.id } });
+    if (e.target !== 'self' || e.picks) dispatchEvent(ask);
+    if (!ask.detail.done) void send({ type: 'use', char: c.id, action: e.id });
+  };
+  const useItem = (e: HotbarEntry): MenuItem => ({ id: `use:${e.id}`, label: nameOf(e), hint: e.uses ? `${e.uses.left}/${e.uses.max}` : undefined, disabled: e.disabledMsg ? tm(e.disabledMsg) : e.disabled, on: () => run(e) });
+  if (uses.length === 1) out.push({ ...useItem(uses[0]), label: t('inv.use'), icon: itemSrc(line).src });
+  else if (uses.length) out.push({ id: 'use', label: t('inv.use'), icon: itemSrc(line).src, sub: uses.map(useItem) });
   if (d?.attune) {
     const on = isAttuned(c.sheet, line);
     out.push({ id: 'attune', label: on ? t('inv.unattune') : t('inv.attune'), hint: `${c.sheet.attuned?.length || 0}/3`, on: () => void send({ type: 'attune', char: c.id, item: line, on: !on }) });

@@ -8,6 +8,8 @@ import { SPELLS, dayKey, innateOf, innateSpells, mod, rangeOf, ridersOf, spellCo
 import { CLASSES, FEATURES, alwaysPrepared, type Feature } from './classes/index.ts';
 import { defOf, parseLine, type ItemDef } from './items.ts';
 import { activeItems, chargesLeft, scrollDc, scrollSpell } from './magic.ts';
+import { POWERS, type Power } from './magic/powers.ts';
+import type { PickOption } from './classes/types.ts';
 import { featActionsOf } from './feats.ts';
 import { doorsNear } from './doors.ts';
 import { SURFACE_SPELLS } from './surfaces.ts';
@@ -434,12 +436,42 @@ export function itemEntries(c: Character, s?: GameState): HotbarEntry[] {
       const k = scrollSpell(nm);
       if (k) spellFrom(d, k, { scroll: true, ...scrollDc(SPELLS[k].lvl) });
     }
+    if (POWERS[d.key] && active.has(d.key) && !seen.has(d.key)) {
+      seen.add(d.key);
+      for (const p of POWERS[d.key]) out.push(powerEntry(c, d, p));
+    }
     if (!d.spells) continue;
     const potion = d.mtype === 'potion';
     if (!potion && !active.has(d.key)) continue;
     for (const is of d.spells) spellFrom(d, is.key, { ...is, cost: is.per || potion ? 0 : (is.cost ?? 1), potion });
   }
   return out;
+}
+
+/** A charged item's own power (shared/magic/powers.ts): `item:<key>` or `item:<key>@<mode>`, its charges as `uses`;
+ *  an arm toggle (Staff of Striking) shows how many charges wait for the next hit. */
+function powerEntry(c: Character, d: ItemDef, p: Power): HotbarEntry {
+  const _item = `item.${d.key}`, left = chargesLeft(c, d), armed = used(c, `arm:${d.key}`);
+  const nameMsg = p.arm && armed ? msg('hb.itemArmed', { _item, n: armed }) : p.arm ? msg('hb.itemArm', { _item }) : p.mode ? msg('hb.itemMode', { _item, _mode: `pw.${p.mode}` }) : msg('hb.itemUse', { _item });
+  const e: HotbarEntry = { id: `item:${d.key}${p.mode ? `@${p.mode}` : ''}`, name: english(nameMsg), nameMsg, kind: 'action', cost: p.time || 'action', target: p.target || 'self', ...text(msg(`${_item}.text`)), uses: { left, max: d.charges?.max || left } };
+  if (p.range) e.rangeFt = p.range;
+  if (p.area) e.area = { shape: p.area.shape, sizeFt: p.area.size };
+  if (p.hit !== undefined) e.hit = p.hit;
+  if (p.save) e.save = { ability: p.save.ab, dc: p.save.dc };
+  if (p.damage) e.damage = p.damage;
+  if (p.picks) e.picks = p.picks.map(k => pickOf(d, p, k));
+  const need = p.arm ? (armed ? 0 : 1) : p.pickCost ? 1 : (p.cost ?? 1);
+  if (left < need) Object.assign(e, block(msg('err.noCharges', { _item, n: left })));
+  return e;
+}
+
+/** One option of a power's "which one?" menu: charges (Ring of the Ram), a face (Cube of Force), a creature... */
+function pickOf(d: ItemDef, p: Power, k: string): PickOption {
+  const n = Number(k);
+  const nameMsg = k === 'off' ? msg('pw.off') : d.key === 'cube-of-force' ? msg(`pw.face${k}`) : n ? msg('pw.charges', { n }) : msg(`pw.pick.${k}`);
+  const m = n && p.damage ? /^(\d+)d(\d+) (\w+)$/.exec(p.damage) : null;
+  const hint = d.key === 'cube-of-force' && n ? msg('pw.charges', { n }) : m ? `${Number(m[1]) * n}d${m[2]} ${m[3]}` : undefined;
+  return { id: k, name: english(nameMsg), nameMsg, ...(hint ? { hint } : {}) };
 }
 
 export function hotbarOf(s: GameState, charId: Id): Hotbar {

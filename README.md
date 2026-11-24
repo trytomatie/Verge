@@ -204,7 +204,17 @@ Open the link, type your name and the table password, pick your character. If th
   saves, ability scores (Gauntlets of Ogre Power make STR 19, and your attacks follow), resistances,
   darkvision, extra weapon damage (Flame Tongue, Dragon Slayer, Holy Avenger, Vorpal Sword...). Wands,
   staffs, rings and other items that cast spells show those spells on the bar with their charges (back
-  at dawn, after a long rest; some items crumble on a 1 after their last charge). Potions are drunk from
+  at dawn, after a long rest; some items crumble on a 1 after their last charge). Items with charges but
+  no spell have their own entry (**Use ...**, the charges left on the icon), also under **Use** in the
+  bag's right-click menu: Ring of the Ram (pick 1-3 charges: attack, force damage, push), Wand of
+  Paralysis, Gem of Brightness (beam or cone), Pipes of Haunting, Robe of Scintillating Colors, the
+  talismans, Wands of Scowls / Smiles, Gem of Seeing, Cube of Force (pick a face), Chime of Opening (the
+  nearest locked door), Bag of Tricks / Hat of Vermin / Pipes of the Sewers (real creatures appear),
+  Wand of Wonder (a d100, the spells go off), Wand of Enemy Detection (only you see the direction).
+  Staff of Striking and Staff of Withering: press their entry (no action) to ready charges; your next
+  hit with the staff spends them for the extra damage. Simple ones (Staff of Flowers, Wand of
+  Pyrotechnics...) spend the charge and the log says what happens; wishes, teleports and gates are
+  logged for the DM to rule on. Potions are drunk from
   the bar or the bag (healing, giant strength, resistance, speed, invisibility, flying...). A spell scroll
   ("Spell scroll: Fireball") works if the spell is on your class list; a spell above what you can cast
   needs a check. Items too strange for the engine (Deck of Many Things, Bag of Holding's space, sentient

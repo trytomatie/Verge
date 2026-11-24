@@ -348,14 +348,28 @@ other PCs and runs the table).
   proficiency, `darkvisionOf` item darkvision. `server/rules/items.ts` = item use (potions as an effect
   `item:<key>` on the drinker, item spells via `castSpell` `fromItem` {level, dc, atk, noConc}, scrolls, Pearl of
   Power, manuals) + a hook module after the feats (riders / slayer dice / crits, resistances, save and check
-  bonuses, condition immunity, Ring of Evasion, dawn recharge on a long rest; combat.ts keeps `chg:`
-  resources). Hotbar `itemEntries`: `item:<key>` and `item:<key>|<spell>`. Actions grantItem / ungrantItem /
+  bonuses, condition immunity, Ring of Evasion, Scarab of Protection, armed Staff of Striking / Withering
+  charges spent in `hit`, dawn recharge on a long rest; combat.ts keeps `chg:` resources). `charges.gone` = the
+  last charge always ends the item, `charges.into` = what it turns into (Wand of Scowls <-> Smiles, Ring of
+  Three Wishes -> "Plain ring"). Charged items without a spell: `shared/magic/powers.ts` (POWERS: one Power
+  per bar entry `item:<key>` or `item:<key>@<mode>`; picks sent as `item`, `pickCost` = the pick is the
+  charges, `arm` = a free toggle storing `arm:<key>` for the next hit) resolved by `server/rules/item-powers.ts`
+  (attack + push, saves -> conditions as an `item:<key>` SpellEffect with repeat saves, summons through
+  control.ts `summon` with item groups in shared/summons.ts, Wand of Wonder's d100 through `castSpell`,
+  Cube of Force faces as `cube:<n>` conditions checked in spells.ts `spellHooks.block`, Wand of Enemy
+  Detection as a secret log line with `LogEntry.for` = the user's player, who sees it in viewFor; the
+  rest logs for the DM). `saveRoll(..., from {spell, by})` tells hooks what a save is against
+  (RollInfo / SavedInfo `spell`, `by`). Hotbar `itemEntries`: `item:<key>`, `item:<key>@<mode>` and
+  `item:<key>|<spell>`; the bag's **Use** lists an item's entries and sends the targeted / picked ones to the
+  owner's bar (window event `USE_EVENT`, client/src/player/bar.tsx). Actions grantItem / ungrantItem /
   attune, shop `addMagic`; MCP `grant_item`, `ungrant_item`, `attune`, `list_items` (magic, rarity, details);
   client `client/src/dm/GiveItem.tsx` (token menu, card) and `dm/DmInventory.tsx` (the DM's "Inventory..."
   window: the player's Bag + doll for any character; the server's `controls()` already lets the DM act), tooltip in `shop/itemui.tsx`. Description-only (the DM
   adjudicates): items without mechanics fields (Bag of Holding, Deck of Many Things, Sphere of Annihilation,
   sentient weapons, summoning items, most artifacts) and parts of others. Shortcuts: charges and daily uses
-  count per creature and item kind (`chg:<key>`, `iday:<key>|<spell>`); flying, gaseous form, growth etc. are
+  count per creature and item kind (`chg:<key>`, `iday:<key>|<spell>`); Pipes of Haunting and the Robe of
+  Scintillating Colors only touch the user's foes; the talismans don't know alignment (a secret line asks the
+  DM); no secret doors or traps (Wand of Secrets asks the DM); flying, gaseous form, growth etc. are
   conditions the engine doesn't move by; items casting spells above 6th level only describe them;
   Adamantine also stops a natural 20 from auto-hitting; a manual's raised maximum is 22.
 - **Fine grid** (`shared/grid.ts`, tests `tests/fine-grid.test.ts`, e2e `fine-grid.spec.ts`): a scene with

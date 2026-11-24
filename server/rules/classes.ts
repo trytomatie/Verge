@@ -93,6 +93,8 @@ export interface RollInfo {
   bonus: string; // extra terms, e.g. '+1d4' or '+1'
   against?: string[]; // a save: the conditions a failure brings, when the caller knows them (spell saves: 'charmed', 'frightened')
   min?: number; // checks: a lower natural d20 counts as this (Reliable Talent: 10); core.ts checkRoll applies it
+  spell?: string; // a save against this spell (or 'item:<key>'), when the caller knows it
+  by?: Id; // the creature behind the save, when the caller knows it
 }
 
 /** A saving throw failed against a DC the caller knew (core.ts saveRoll with `dc`): return the new total.
@@ -105,6 +107,8 @@ export interface SavedInfo {
   dc: number;
   again(): number;
   nat(): number; // the natural d20 of the latest roll (Bountiful Luck: a 1)
+  spell?: string; // as in RollInfo
+  by?: Id;
 }
 
 /** Damage from an effect that allowed a saving throw (spells.ts saves), after the save: return the new
