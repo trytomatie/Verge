@@ -872,6 +872,10 @@ other PCs and runs the table).
   `kitOverlay` -> a new map picture -> `sceneUpdate {over}`; sharp loads lazily via mapview.ts `loadSharp`, the
   desktop bundle has none). The editor has a reticle and a bucket fill (tolerance, inside the tile); the map's
   painting brushes draw a reticle too (stage `drawBrushReticle`).
+  On the map: the DM tool `kitTile` (Brush mode `kit`, barLayout walls group) opens the editor in map mode
+  (`openKitEditor({scene, sx, sy})`, KitEditor `mapView`: 5 x 5 squares, view pixel -> kit tile -> sheet pixel), so a
+  stroke edits that kit tile everywhere. The brush footprint is drawn above the tokens and overlay (`brushG`,
+  from `drawPointer`); the old outline in `aimG` was hidden under rock tops.
 - **Streaming on Twitch** (`server/twitch-irc.ts`, `server/stream.ts`, `server/stream-mcp.ts`, `shared/stream.ts`,
   `server/rules/cheer.ts`, UI `client/src/dm/StreamPanel.tsx` (the DM's **stream** tab), overlay `client/overlay.html` +
   `client/src/overlay/`, texts `shared/i18n/stream.{en,de}.ts`; tests `tests/twitch-irc.test.ts`, `tests/stream.test.ts`,

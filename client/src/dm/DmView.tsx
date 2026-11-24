@@ -107,6 +107,13 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
       if (brush.npc) send({ type: 'placeToken', libraryId: brush.npc, x, y, hidden: spawnHidden || undefined });
       return setBrush(null);
     }
+    if (brush.mode === 'kit') {
+      // tile collision: the 5 ft square clicked opens the kit editor on the map there (dm/KitEditor.tsx)
+      const sc = state.scenes[state.activeScene], F = sc?.grid.feet === 1 ? 5 : 1;
+      const [x, y] = squares[0].split(',').map(Number);
+      if (sc?.kit) openKitEditor({ scene: sc.id, sx: Math.floor(x / F), sy: Math.floor(y / F) });
+      return;
+    }
     if (brush.mode === 'surface') send(brush.surface === 'clear' ? { type: 'surface', remove: squares } : { type: 'surface', kind: brush.surface || 'fire', cells: squares }); // the ground (server/rules/surfaces.ts)
     else if (brush.mode === 'light') send({ type: 'light', toggle: squares }); // place / remove lights (server/light.ts)
     else if (brush.mode === 'reveal' || brush.mode === 'hide') send({ type: 'fog', [brush.mode]: squares });
@@ -178,7 +185,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           )}
           <DockTabs mode={dock} setMode={setDockMode} />
           <SceneEditorHost state={state} />
-          <KitEditorHost />
+          <KitEditorHost state={state} />
           <GrantSpellHost state={state} />
           <GiveItemHost state={state} />
           <DmInventoryHost state={state} />
@@ -510,7 +517,7 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
       {tab === 'scenes' && (
         <div className="col">
           <button className="btn" onClick={() => openSceneEditor('new')}>{t('scn.new')}</button>
-          <button className="btn" onClick={openKitEditor}>{t('kit.open')}</button>
+          <button className="btn" onClick={() => openKitEditor()}>{t('kit.open')}</button>
           {Object.values(state.scenes).map(s => (
             <button key={s.id} className={`row chip ${s.id === state.activeScene ? 'on' : ''}`} onClick={() => open({ kind: 'scene', id: s.id })}>{s.name}</button>
           ))}

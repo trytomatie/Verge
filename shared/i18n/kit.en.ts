@@ -2,6 +2,9 @@
 export const kitEn: Record<string, string> = {
   'kit.open': 'Tile kits',
   'kit.title': 'Tile kits',
+  'kit.mapTitle': 'Tile collision: {name}',
+  'kit.missing': 'The tile kit of this map is not in the campaign any more.',
+  'kit.hintMap': 'The gold square is the one you clicked. Each stroke changes the tile under it, everywhere it is used.',
   'kit.pick': 'Kit',
   'kit.none': 'This campaign has no tile kits yet. Import one with tools/pixellab/kit.mjs (see docs/map-workflow.md).',
   'kit.collision': 'Collision',

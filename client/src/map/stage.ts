@@ -196,7 +196,7 @@ export class MapStage {
     on(c, 'pointermove', e => this.move(e));
     on(c, 'pointerup', e => this.up(e));
     on(c, 'pointercancel', () => this.cancelDrag());
-    on(c, 'pointerleave', () => ((this.ptr.inside = false), this.drawPointer(), this.brushG.clear()));
+    on(c, 'pointerleave', () => ((this.ptr.inside = false), this.drawPointer()));
     on(c, 'wheel', e => this.wheel(e), { passive: false });
     on(c, 'contextmenu', e => e.preventDefault());
     // the DM drops an NPC from the library onto a square
@@ -480,19 +480,28 @@ export class MapStage {
     }
   }
 
-  /** The reticle of a painting brush (walls, fog, surfaces, areas...): the outline of the squares one dab covers
-   *  around the pointer. Not for the line / box shapes or the one-click tools (spawn, light, door). */
+  /** The brush's footprint under the pointer, above the tokens and a map's overlay (rock tops hid it there): the
+   *  squares one dab covers (the brush's colour on a dark edge), the whole 5 ft square for the tile collision tool.
+   *  Not for the line / box shapes, which preview their own cells. */
   private drawBrushReticle(sx: number, sy: number) {
     const g = this.brushG.clear(), b = this.p.brush;
-    if (!b || b.shape || b.mode === 'spawn' || b.mode === 'light' || b.mode === 'door') return;
-    const sq = this.brushSquares(...this.sqAt(sx, sy), b.size);
-    if (!sq.length) return;
-    const { size, offsetX: ox, offsetY: oy } = this.grid;
-    const xs = sq.map(k => Number(k.split(',')[0])), ys = sq.map(k => Number(k.split(',')[1]));
-    const x0 = ox + Math.min(...xs) * size, y0 = oy + Math.min(...ys) * size;
-    const w = (Math.max(...xs) - Math.min(...xs) + 1) * size, h = (Math.max(...ys) - Math.min(...ys) + 1) * size;
-    g.rect(x0, y0, w, h).stroke({ width: 3, color: 0x000000, alpha: 0.6, pixelLine: false });
-    g.rect(x0, y0, w, h).stroke({ width: 1, color: 0xffffff, alpha: 0.95, pixelLine: true });
+    if (!b || b.shape) return;
+    const { size, offsetX: ox, offsetY: oy, cols, rows } = this.grid;
+    let [x, y] = this.sqAt(sx, sy), n = b.size;
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+    if (b.mode === 'kit') {
+      const F = perSquare(this.grid);
+      x = Math.floor(x / F) * F;
+      y = Math.floor(y / F) * F;
+      n = F;
+    } else {
+      const r = Math.floor(n / 2);
+      x -= r;
+      y -= r;
+    }
+    const col = { reveal: 0xfde68a, hide: 0x8ea0e0, wall: 0xef4444, low: 0x46c8be, erase: 0xd1d5db, spawn: 0x86efac, light: 0xffc44d, door: 0xd08a3c, surface: 0x60a5fa, area: 0xc4b5fd, kit: 0xf2c058 }[b.mode];
+    g.rect(ox + x * size, oy + y * size, n * size, n * size).stroke({ width: 4, color: 0x000000, alpha: 0.55, pixelLine: false });
+    g.rect(ox + x * size, oy + y * size, n * size, n * size).stroke({ width: 2, color: col, alpha: 0.95, pixelLine: false });
   }
 
   /** The squares a brush of `size` covers around a square, inside the grid. */
@@ -691,7 +700,6 @@ export class MapStage {
     this.ptr = { sx, sy, inside: true };
     if (this.drawL.move(sx, sy, e)) return;
     this.wallT.move(this.sqAt(sx, sy), e);
-    this.drawBrushReticle(sx, sy);
     const d = this.drag;
     if (d?.kind === 'maybe' && Math.hypot(sx - d.sx, sy - d.sy) > DRAG_PX) {
       if (d.target && !this.p.aim && this.canControl(d.target) && !this.pending) this.startTokenDrag(d.target);
@@ -984,6 +992,8 @@ export class MapStage {
     if (this.dead) return;
     const g = this.grid, aim = this.p.aim, sc = this.scene;
     this.aimG.clear();
+    if (this.ptr.inside && !aim) this.drawBrushReticle(this.ptr.sx, this.ptr.sy);
+    else this.brushG.clear();
     let text = '';
     const square = (x: number, y: number) => this.aimG.rect(g.offsetX + x * g.size, g.offsetY + y * g.size, g.size, g.size);
     const from = aim && sc?.tokens[aim.from];
@@ -1039,7 +1049,7 @@ export class MapStage {
       this.app.canvas.style.cursor = 'crosshair';
     } else if (this.p.brush) {
       // the brush: what this drag painted so far, and the footprint under the pointer
-      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, low: 0x46c8be, erase: 0x9ca3af, spawn: 0x86efac, light: 0xffc44d, door: 0xd08a3c, surface: 0x60a5fa, area: 0xc4b5fd }[b.mode];
+      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, low: 0x46c8be, erase: 0x9ca3af, spawn: 0x86efac, light: 0xffc44d, door: 0xd08a3c, surface: 0x60a5fa, area: 0xc4b5fd, kit: 0xf2c058 }[b.mode];
       const d = this.drag;
       if (d?.kind === 'brush') {
         for (const k of d.painted) square(...(k.split(',').map(Number) as [number, number]));
@@ -1051,10 +1061,7 @@ export class MapStage {
         this.aimG.fill({ color: col, alpha: 0.35 });
         text = this.wallT.label();
       }
-      if (this.ptr.inside) {
-        const [x, y] = this.sqAt(this.ptr.sx, this.ptr.sy), r = Math.floor(b.size / 2);
-        this.aimG.rect(g.offsetX + (x - r) * g.size, g.offsetY + (y - r) * g.size, b.size * g.size, b.size * g.size).stroke({ width: 2, color: col, alpha: 0.9, pixelLine: true });
-      }
+      // the footprint under the pointer: drawBrushReticle (above the tokens and a map's overlay)
       this.app.canvas.style.cursor = this.drag?.kind === 'pan' ? 'grabbing' : 'crosshair';
     } else this.app.canvas.style.cursor = this.drag?.kind === 'pan' ? 'grabbing' : 'default';
     // feet: while dragging a token, or hovering my reachable squares

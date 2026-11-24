@@ -10,6 +10,7 @@ const K: Record<string, string> = {
   erase: 'walls remove delete eraser mauer löschen radieren',
   wallLine: 'wall line straight polyline room draw mauer wand linie gerade zeichnen',
   wallRect: 'wall box rectangle room outline square mauer wand rechteck raum kasten',
+  kitTile: 'tile kit collision fix correct mask tileset kachel satz kollision korrigieren',
   low: 'furniture table half cover obstacle low wall möbel tisch deckung hindernis',
   prep: 'prepare scene curtain hide map setup vorbereiten szene vorhang',
   hidden: 'place hidden invisible secret spawn versteckt unsichtbar geheim',

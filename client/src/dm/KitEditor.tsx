@@ -1,29 +1,38 @@
-// The tile kit editor (DM, scenes tab): a campaign's tile kits (server/kits.ts, docs/map-workflow.md) with their two
-// masks painted over the sheet: collision (red: solid for walls and sight) and "covers characters" (blue: drawn
-// above the tokens). Left button paints, right button erases; saved masks are used by every map built from the kit
-// afterwards (tools/pixellab/map.mjs). Opened through openKitEditor(); KitEditorHost is mounted on the DM screen.
+// The tile kit editor (DM): a campaign's tile kits (server/kits.ts, docs/map-workflow.md) with their two masks
+// painted over the tiles: collision (red: solid for walls and sight) and "covers characters" (blue: drawn above the
+// tokens). Two views: the kit's sheet (scenes tab, "Tile kits"), or a piece of a kit scene's map around a clicked
+// square (DM tools, "Tile collision"): there each stroke lands on the kit tile under it, so every copy of that tile
+// follows. Left button paints, right button erases; Save stores the masks and the server rebuilds every scene built
+// from the kit. Opened through openKitEditor(); KitEditorHost is mounted on the DM screen.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../../../shared/i18n/index.ts';
+import { perSquare } from '../../../shared/grid.ts';
+import type { GameState, Id, Scene } from '../../../shared/types.ts';
 
 type Layer = 'collision' | 'over';
 interface KitTile { x: number; y: number; corners: number[] }
 interface Kit { id: string; name: string; tile: number; w: number; h: number; tiles: KitTile[]; sheet: string; collision: string; over: string }
+/** Where the editor opens on a map: the scene and the 5 ft square clicked. */
+export interface KitSpot { scene: Id; sx: number; sy: number }
 
 const COLOR: Record<Layer, [number, number, number]> = { collision: [255, 60, 60], over: [60, 200, 255] };
 const UNDO_MAX = 30;
+const AROUND = 2; // map view: this many squares each side of the clicked one (5 x 5)
 
-let opener: ((v: boolean) => void) | null = null;
-/** Opens the tile kit editor. */
-export const openKitEditor = () => opener?.(true);
+let opener: ((v: { at?: KitSpot } | null) => void) | null = null;
+/** Opens the tile kit editor: on the kit sheets, or on a kit scene's map around a square. */
+export const openKitEditor = (at?: KitSpot) => opener?.({ at });
 
-export function KitEditorHost() {
-  const [open, setOpen] = useState(false);
+export function KitEditorHost({ state }: { state: GameState }) {
+  const [open, setOpen] = useState<{ at?: KitSpot } | null>(null);
   useEffect(() => {
     opener = setOpen;
     return () => void (opener = null);
   }, []);
-  return open ? <KitEditor onClose={() => setOpen(false)} /> : null;
+  if (!open) return null;
+  const sc = open.at ? state.scenes[open.at.scene] : undefined;
+  return <KitEditor key={open.at ? `${open.at.scene}:${open.at.sx}:${open.at.sy}` : 'sheet'} spot={sc?.kit && open.at ? { ...open.at, sc } : undefined} onClose={() => setOpen(null)} />;
 }
 
 const loadImg = (src: string) =>
@@ -43,20 +52,70 @@ async function maskCanvas(src: string, w: number, h: number) {
   return c;
 }
 
-function KitEditor({ onClose }: { onClose: () => void }) {
+/** What the canvas shows: pieces of the sheet placed in view pixels, and view pixel -> sheet pixel. */
+interface View {
+  w: number;
+  h: number;
+  blits: { sx: number; sy: number; dx: number; dy: number; w: number; h: number }[]; // sheet pixels at (sx,sy) to (dx,dy)
+  frames: { x: number; y: number; n: number }[]; // tile outlines
+  focus?: { x: number; y: number; n: number }; // the clicked square
+  toSheet: (x: number, y: number) => [number, number] | null;
+}
+
+function sheetView(k: Kit): View {
+  return {
+    w: k.w,
+    h: k.h,
+    blits: [{ sx: 0, sy: 0, dx: 0, dy: 0, w: k.w, h: k.h }],
+    frames: k.tiles.map(t => ({ x: t.x, y: t.y, n: k.tile })),
+    toSheet: (x, y) => (x >= 0 && y >= 0 && x < k.w && y < k.h ? [x, y] : null),
+  };
+}
+
+function mapView(k: Kit, sc: Scene, sx: number, sy: number): View {
+  const F = perSquare(sc.grid), cols = Math.ceil(sc.grid.cols / F), rows = Math.ceil(sc.grid.rows / F), T = k.tile;
+  const n = 2 * AROUND + 1;
+  const ox = Math.max(0, Math.min(sx - AROUND, cols - n)), oy = Math.max(0, Math.min(sy - AROUND, rows - n));
+  const tileAt = (i: number, j: number) => {
+    const x = ox + i, y = oy + j;
+    return x < cols && y < rows ? k.tiles[sc.kit!.tiles[y * cols + x]] : undefined;
+  };
+  const blits: View['blits'] = [], frames: View['frames'] = [];
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const tl = tileAt(i, j);
+      if (!tl) continue;
+      blits.push({ sx: tl.x, sy: tl.y, dx: i * T, dy: j * T, w: T, h: T });
+      frames.push({ x: i * T, y: j * T, n: T });
+    }
+  return {
+    w: n * T,
+    h: n * T,
+    blits,
+    frames,
+    focus: { x: (sx - ox) * T, y: (sy - oy) * T, n: T },
+    toSheet: (x, y) => {
+      if (x < 0 || y < 0) return null;
+      const tl = tileAt(Math.floor(x / T), Math.floor(y / T));
+      return tl ? [tl.x + (x % T), tl.y + (y % T)] : null;
+    },
+  };
+}
+
+function KitEditor({ spot, onClose }: { spot?: KitSpot & { sc: Scene }; onClose: () => void }) {
   const [kits, setKits] = useState<Kit[] | null>(null);
-  const [sel, setSel] = useState('');
+  const [sel, setSel] = useState(spot?.sc.kit?.id || '');
   const [layer, setLayer] = useState<Layer>('collision');
   const [brush, setBrush] = useState(2);
   const [tool, setTool] = useState<'brush' | 'bucket'>('brush');
   const [tol, setTol] = useState(20); // bucket: how different a colour may be and still fill (0-100)
-  const [zoom, setZoom] = useState(4);
+  const [zoom, setZoom] = useState(spot ? 3 : 4);
   const [dirty, setDirty] = useState<Record<Layer, boolean>>({ collision: false, over: false });
   const [msg, setMsg] = useState('');
   const [sure, setSure] = useState(false); // close with unsaved changes: click again
-  const view = useRef<HTMLCanvasElement>(null);
-  const data = useRef<{ kit: Kit; sheet: HTMLImageElement; px: Uint8ClampedArray; masks: Record<Layer, HTMLCanvasElement> } | null>(null);
-  const hover = useRef<[number, number] | null>(null); // the pixel under the pointer: the reticle
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const data = useRef<{ kit: Kit; view: View; sheet: HTMLImageElement; px: Uint8ClampedArray; masks: Record<Layer, HTMLCanvasElement> } | null>(null);
+  const hover = useRef<[number, number] | null>(null); // the view pixel under the pointer: the reticle
   const undo = useRef<{ layer: Layer; img: ImageData }[]>([]);
   const painting = useRef<{ erase: boolean; last: [number, number] | null } | null>(null);
   const kit = kits?.find(k => k.id === sel);
@@ -65,28 +124,34 @@ function KitEditor({ onClose }: { onClose: () => void }) {
     const r = await fetch('/api/kits');
     const list: Kit[] = r.ok ? await r.json() : [];
     setKits(list);
-    setSel(s => (list.some(k => k.id === s) ? s : list[0]?.id || ''));
-  }, []);
+    setSel(s => (list.some(k => k.id === s) ? s : spot ? '' : list[0]?.id || ''));
+  }, [spot]);
   useEffect(() => void refresh(), [refresh]);
 
   const draw = useCallback(() => {
-    const d = data.current, cv = view.current;
+    const d = data.current, cv = canvas.current;
     if (!d || !cv) return;
-    const { kit: k, sheet, masks } = d;
-    cv.width = k.w * zoom;
-    cv.height = k.h * zoom;
+    const { view: v, sheet, masks } = d;
+    cv.width = v.w * zoom;
+    cv.height = v.h * zoom;
     const g = cv.getContext('2d')!;
     g.imageSmoothingEnabled = false;
-    g.drawImage(sheet, 0, 0, cv.width, cv.height);
-    const other: Layer = layer === 'collision' ? 'over' : 'collision';
+    const paint = (src: CanvasImageSource) => { for (const b of v.blits) g.drawImage(src, b.sx, b.sy, b.w, b.h, b.dx * zoom, b.dy * zoom, b.w * zoom, b.h * zoom); };
+    paint(sheet);
     g.globalAlpha = 0.18;
-    g.drawImage(masks[other], 0, 0, cv.width, cv.height);
+    paint(masks[layer === 'collision' ? 'over' : 'collision']);
     g.globalAlpha = 0.6;
-    g.drawImage(masks[layer], 0, 0, cv.width, cv.height);
+    paint(masks[layer]);
     g.globalAlpha = 1;
-    g.strokeStyle = 'rgba(255,255,255,.35)';
     g.lineWidth = 1;
-    for (const tl of k.tiles) g.strokeRect(tl.x * zoom + 0.5, tl.y * zoom + 0.5, k.tile * zoom - 1, k.tile * zoom - 1);
+    g.strokeStyle = 'rgba(255,255,255,.35)';
+    for (const f of v.frames) g.strokeRect(f.x * zoom + 0.5, f.y * zoom + 0.5, f.n * zoom - 1, f.n * zoom - 1);
+    if (v.focus) {
+      g.strokeStyle = 'rgba(242,192,88,.95)';
+      g.lineWidth = 2;
+      g.strokeRect(v.focus.x * zoom + 1, v.focus.y * zoom + 1, v.focus.n * zoom - 2, v.focus.n * zoom - 2);
+      g.lineWidth = 1;
+    }
     // the reticle: the brush's square (the bucket: the one pixel it starts from), dark and light so it shows anywhere
     const h = hover.current;
     if (h) {
@@ -117,7 +182,8 @@ function KitEditor({ onClose }: { onClose: () => void }) {
       sc.height = kit.h;
       const sg = sc.getContext('2d')!;
       sg.drawImage(sheet, 0, 0);
-      data.current = { kit, sheet, px: sg.getImageData(0, 0, kit.w, kit.h).data, masks: { collision: col, over } };
+      const view = spot ? mapView(kit, spot.sc, spot.sx, spot.sy) : sheetView(kit);
+      data.current = { kit, view, sheet, px: sg.getImageData(0, 0, kit.w, kit.h).data, masks: { collision: col, over } };
       undo.current = [];
       setDirty({ collision: false, over: false });
       draw();
@@ -137,20 +203,26 @@ function KitEditor({ onClose }: { onClose: () => void }) {
     return () => removeEventListener('keydown', esc, true);
   });
 
+  /** One dab of the brush at view pixel (x, y): each of its pixels lands on the sheet pixel under it. */
   const stamp = (x: number, y: number, erase: boolean) => {
     const d = data.current!;
     const g = d.masks[layer].getContext('2d')!, [r, gr, b] = COLOR[layer];
+    g.fillStyle = `rgb(${r},${gr},${b})`;
     const r0 = Math.floor((brush - 1) / 2);
-    if (erase) g.clearRect(x - r0, y - r0, brush, brush);
-    else {
-      g.fillStyle = `rgb(${r},${gr},${b})`;
-      g.fillRect(x - r0, y - r0, brush, brush);
-    }
+    for (let j = 0; j < brush; j++)
+      for (let i = 0; i < brush; i++) {
+        const p = d.view.toSheet(x - r0 + i, y - r0 + j);
+        if (!p) continue;
+        if (erase) g.clearRect(p[0], p[1], 1, 1);
+        else g.fillRect(p[0], p[1], 1, 1);
+      }
   };
-  /** The bucket: from (x, y), every pixel of the same tile whose colour on the sheet is within the tolerance of
-   *  the start pixel's, reached through such pixels (4 neighbours), is painted (or erased). */
-  const fill = (x: number, y: number, erase: boolean) => {
-    const d = data.current!, k = d.kit, tl = k.tiles.find(t => x >= t.x && y >= t.y && x < t.x + k.tile && y < t.y + k.tile);
+  /** The bucket: from the sheet pixel under (x, y), every pixel of the same tile whose colour on the sheet is within
+   *  the tolerance of the start pixel's, reached through such pixels (4 neighbours), is painted (or erased). */
+  const fill = (vx: number, vy: number, erase: boolean) => {
+    const d = data.current!, k = d.kit, p = d.view.toSheet(vx, vy);
+    if (!p) return;
+    const [x, y] = p, tl = k.tiles.find(t => x >= t.x && y >= t.y && x < t.x + k.tile && y < t.y + k.tile);
     if (!tl) return;
     const g = d.masks[layer].getContext('2d')!, img = g.getImageData(0, 0, k.w, k.h), [r, gr, b] = COLOR[layer];
     const i0 = (y * k.w + x) * 4, c0 = [d.px[i0], d.px[i0 + 1], d.px[i0 + 2], d.px[i0 + 3]];
@@ -170,7 +242,7 @@ function KitEditor({ onClose }: { onClose: () => void }) {
     g.putImageData(img, 0, 0);
   };
   const at = (e: React.PointerEvent): [number, number] => {
-    const rc = view.current!.getBoundingClientRect();
+    const rc = canvas.current!.getBoundingClientRect();
     return [Math.floor((e.clientX - rc.left) / zoom), Math.floor((e.clientY - rc.top) / zoom)];
   };
   const down = (e: React.PointerEvent) => {
@@ -189,8 +261,6 @@ function KitEditor({ onClose }: { onClose: () => void }) {
     }
     painting.current = { erase: e.button === 2, last: null };
     move(e);
-    setDirty(v => ({ ...v, [layer]: true }));
-    setSure(false);
   };
   const move = (e: React.PointerEvent) => {
     const p = painting.current;
@@ -233,20 +303,23 @@ function KitEditor({ onClose }: { onClose: () => void }) {
   };
 
   const changed = dirty.collision || dirty.over;
+  const title = spot ? t('kit.mapTitle', { name: spot.sc.name }) : t('kit.title');
   return createPortal(
     <div className="ce-back" onMouseDown={e => e.target === e.currentTarget && tryClose()}>
-      <div className="win col kit-dlg" role="dialog" aria-label={t('kit.title')}>
+      <div className="win col kit-dlg" role="dialog" aria-label={title}>
         <div className="row">
-          <span className="ttl grow">{t('kit.title')}</span>
+          <span className="ttl grow">{title}</span>
           <button className="icon-btn" onClick={tryClose} aria-label={t('ui.close')}>✕</button>
         </div>
-        {kits && !kits.length && <p className="muted">{t('kit.none')}</p>}
+        {kits && !kit && <p className="muted">{t(spot ? 'kit.missing' : 'kit.none')}</p>}
         {kit && (
           <>
             <div className="row kit-bar">
-              <select value={sel} onChange={e => setSel(e.target.value)} aria-label={t('kit.pick')}>
-                {kits!.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
-              </select>
+              {!spot && (
+                <select value={sel} onChange={e => setSel(e.target.value)} aria-label={t('kit.pick')}>
+                  {kits!.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
+                </select>
+              )}
               <button className={`btn ${layer === 'collision' ? 'on' : ''}`} onClick={() => setLayer('collision')} aria-pressed={layer === 'collision'}>{t('kit.collision')}</button>
               <button className={`btn ${layer === 'over' ? 'on' : ''}`} onClick={() => setLayer('over')} aria-pressed={layer === 'over'}>{t('kit.over')}</button>
               <span className="muted">{t('kit.brush')}</span>
@@ -262,9 +335,11 @@ function KitEditor({ onClose }: { onClose: () => void }) {
               <button className="btn" onClick={() => setZoom(z => Math.max(2, z - 1))} aria-label={t('kit.zoomOut')}>−</button>
               <button className="btn" onClick={() => setZoom(z => Math.min(10, z + 1))} aria-label={t('kit.zoomIn')}>+</button>
             </div>
-            <p className="muted kit-hint">{t(layer === 'collision' ? 'kit.hintCollision' : 'kit.hintOver')} {tool === 'bucket' && t('kit.hintBucket')}</p>
+            <p className="muted kit-hint">
+              {spot && t('kit.hintMap')} {t(layer === 'collision' ? 'kit.hintCollision' : 'kit.hintOver')} {tool === 'bucket' && t('kit.hintBucket')}
+            </p>
             <div className="scroll kit-view">
-              <canvas ref={view} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => ((hover.current = null), draw())} onContextMenu={e => e.preventDefault()} />
+              <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => ((hover.current = null), draw())} onContextMenu={e => e.preventDefault()} />
             </div>
           </>
         )}

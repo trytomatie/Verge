@@ -34,6 +34,11 @@ Undo (also Ctrl+Z), Save. Saving rebuilds every scene built from the kit (`Scene
 collision, its overlay from "covers characters" (hand-made wall changes on those scenes are replaced). Maps built
 afterwards use the saved masks too.
 
+On the map: the DM tool **Tile collision** (walls group; only on a scene built from a kit) outlines the 5 ft square
+under the pointer; a click opens the same editor on a 5 x 5 piece of the map around that square (the clicked one
+in gold). Each stroke or fill lands on the kit tile under it, so every copy of the tile, in every map from the kit,
+follows.
+
 ## 4. Layout and build
 
 A text file, one character per tile corner: `#` rock, `.` floor. Wall steps must be at least 2 squares (the kit

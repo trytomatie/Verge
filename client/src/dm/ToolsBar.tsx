@@ -125,6 +125,9 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       case 'erase': return brushTool('erase', 'icon_dm_wall_erase');
       case 'wallLine': return shapeTool('line', 'icon_dm_wall_line'); // labels until their icons are drawn
       case 'wallRect': return shapeTool('rect', 'icon_dm_wall_box');
+      case 'kitTile': // a scene built from a tile kit: click a square to edit its kit tile's collision (dm/KitEditor.tsx)
+        return { label: t('dm.tool.kitTile'), tip: t(sc?.kit ? 'dm.tool.kitTileTip' : 'dm.tool.kitTileNone'), on: brush?.mode === 'kit', off: !sc?.kit,
+          run: () => sc?.kit && setBrush(brush?.mode === 'kit' ? null : { mode: 'kit', size: 1 }) };
       case 'light':
       case 'lightLevel':
       case 'vision': return lightTool(id, state, preview, brushTool('light', 'icon_dm_light'), send);

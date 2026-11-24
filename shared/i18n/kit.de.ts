@@ -2,6 +2,9 @@
 export const kitDe: Record<string, string> = {
   'kit.open': 'Kachelsätze',
   'kit.title': 'Kachelsätze',
+  'kit.mapTitle': 'Kachel-Kollision: {name}',
+  'kit.missing': 'Der Kachelsatz dieser Karte ist nicht mehr in der Kampagne.',
+  'kit.hintMap': 'Das goldene Feld ist das angeklickte. Jeder Strich ändert die Kachel darunter, überall wo sie benutzt wird.',
   'kit.pick': 'Satz',
   'kit.none': 'Diese Kampagne hat noch keine Kachelsätze. Importiere einen mit tools/pixellab/kit.mjs (siehe docs/map-workflow.md).',
   'kit.collision': 'Kollision',

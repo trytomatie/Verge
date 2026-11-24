@@ -27,7 +27,8 @@ async function dm<T>(send: object | null): Promise<T> {
   });
 }
 
-test('the DM paints a kit\'s masks; a scene built from the kit follows when saved', async ({ page }) => {
+/** A kit of two 32 px tiles (one colour, no masks yet) in the campaign's save folder. */
+async function makeKit() {
   fs.mkdirSync(dir, { recursive: true });
   for (const f of ['collision.png', 'over.png']) fs.rmSync(path.join(dir, f), { force: true });
   await sharp({ create: { width: 64, height: 32, channels: 4, background: { r: 120, g: 90, b: 60, alpha: 1 } } }).png().toFile(path.join(dir, 'sheet.png'));
@@ -36,6 +37,10 @@ test('the DM paints a kit\'s masks; a scene built from the kit follows when save
     tile_size: { width: 32, height: 32 },
     tileset_data: { tiles: [0, 32].map(x => ({ bounding_box: { x, y: 0, width: 32, height: 32 }, corners: { NW: 'lower', NE: 'lower', SW: 'lower', SE: 'lower' } })) },
   }));
+}
+
+test('the DM paints a kit\'s masks; a scene built from the kit follows when saved', async ({ page }) => {
+  await makeKit();
   // a fine scene of 2 x 1 squares built from the kit (tile 0, tile 1)
   const up = await (await fetch(`${base}/dm?key=${cfg.dmKey}`, { redirect: 'manual' })).headers.get('set-cookie')!.split(';')[0];
   const map = await (await fetch(`${base}/api/maps?name=kit-test`, { method: 'POST', headers: { cookie: up, origin: base, 'content-type': 'image/png' }, body: fs.readFileSync(path.join(dir, 'sheet.png')) })).json();
@@ -81,5 +86,41 @@ test('the DM paints a kit\'s masks; a scene built from the kit follows when save
   expect(sc.walls).toEqual(expect.arrayContaining(['0,0', '1,0', '2,0', '3,0']));
   expect(sc.walls!.some(k => Number(k.split(',')[1]) >= 2)).toBe(false);
   expect(sc.walls!.some(k => Number(k.split(',')[0]) >= 5)).toBe(false); // square 1 (tile 1) has no collision
+  expect(errors).toEqual([]);
+});
+
+test('Tile collision on the map: click a square, paint its kit tile there, the scene\'s walls follow', async ({ page }) => {
+  // a 2 x 1 square scene from the kit (tile 1 on both squares), made the active scene (switched back at the end:
+  // later specs expect the campaign's own scene)
+  await makeKit();
+  const before = (await dm<GameState>(null)).activeScene;
+  const up = (await fetch(`${base}/dm?key=${cfg.dmKey}`, { redirect: 'manual' })).headers.get('set-cookie')!.split(';')[0];
+  const map = await (await fetch(`${base}/api/maps?name=kit-map`, { method: 'POST', headers: { cookie: up, origin: base, 'content-type': 'image/png' }, body: fs.readFileSync(path.join(dir, 'sheet.png')) })).json();
+  const add = await dm<{ ok: boolean; data: { scene: string } }>({ type: 'sceneAdd', name: 'Kit map', map, grid: { feet: 1, size: 6.4, cols: 10, rows: 5 }, kit: { id: 'test-cave', tiles: [1, 1] }, activate: true, party: false });
+  expect(add.ok).toBe(true);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(`/dm?key=${cfg.dmKey}`);
+  await page.waitForFunction(() => !!(window as any).__vergeMap);
+  await page.getByRole('tab', { name: 'DM tools' }).click();
+  await page.locator('.toolsbar [data-slot][data-tool="kitTile"]').click();
+  // click the second square (cells 5-9): the editor opens on the map there
+  const at = await page.evaluate(() => (window as any).__vergeMap.square(7, 2));
+  await page.mouse.click(at.x, at.y);
+  const dlg = page.getByRole('dialog', { name: 'Tile collision: Kit map' });
+  await expect(dlg).toBeVisible();
+  // the map view: 2 squares of tile 1 side by side; fill the clicked one (tile 1) with the bucket
+  await dlg.getByRole('button', { name: 'Fill' }).click();
+  const box = (await dlg.locator('canvas').boundingBox())!;
+  await page.mouse.click(box.x + 40 * 3, box.y + 16 * 3); // zoom 3: the second square's pixel (8, 16)
+  await dlg.getByRole('button', { name: 'Save' }).click();
+  await expect(dlg.getByText(/^Saved\. \d scene\(s\) built from this kit now use it\.$/)).toBeVisible(); // this one and the earlier test's
+  const col = await sharp(path.join(dir, 'collision.png')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  expect(col.data[(16 * 64 + 40) * 4 + 3]).toBeGreaterThan(0); // tile 1 on the sheet (x 32-63) is solid
+  expect(col.data[(16 * 64 + 8) * 4 + 3]).toBe(0); // tile 0 untouched
+  // both squares use tile 1: every cell of the scene is a wall now
+  const s = await dm<GameState>(null);
+  expect(s.scenes[add.data.scene].walls?.length).toBe(50);
+  expect((await dm<{ ok: boolean }>({ type: 'scene', id: before, party: false })).ok).toBe(true);
   expect(errors).toEqual([]);
 });

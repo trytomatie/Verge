@@ -454,8 +454,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   partly behind it. Their walls follow the rock in the picture on 1 ft cells. **Tile kits** (scenes tab) shows a
   kit's tiles: paint what blocks (**Collision**, red) and what is drawn over characters (**Covers characters**,
   blue); left button paints, right button erases, or **Fill** an area of similar colour (**Tolerance**); **Save**.
-  Scenes built from the kit follow at once (their walls and overlay are rebuilt). The wall brushes on the map show
-  their size under the pointer.
+  Scenes built from the kit follow at once (their walls and overlay are rebuilt). On such a map the DM tool **Tile
+  collision** (walls group) opens the same editor on the map around the square you click: what you paint there
+  changes that tile everywhere it is used. The map's brushes show their size under the pointer.
 - **Scenes (Map Creator):** in the **scenes** tab, **+ New scene** opens the scene editor over the map.
   Drop a map picture on it or click to pick one (PNG, JPG or WEBP, up to 25 MB; stored in
   `saves/<campaign>/maps/`), name it, then line the grid up on the picture: square size (type it, -/+, or
