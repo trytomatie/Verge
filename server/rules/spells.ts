@@ -149,7 +149,7 @@ export function spellTurnEnd(ctx: Ctx, c: Character) {
       if (!e.save || !e.targets.includes(c.id) || has(c, 'dead')) continue;
       const sp0 = SPELLS[e.spell];
       if (sp0?.unseen && seesIt(ctx, c, x)) continue; // Fear: only out of the caster's sight
-      const sv = saveRoll(ctx, c, e.save.ab, e.conds, e.save.dc);
+      const sv = saveRoll(ctx, c, e.save.ab, e.conds, e.save.dc, 0, { spell: e.spell, by: x.id });
       const ok = sv >= e.save.dc;
       if (sp0?.tally) {
         // three successes end it, three failures make it last (Flesh to Stone: petrified, Contagion: the disease)
@@ -1040,7 +1040,7 @@ export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: 
     }
     const fighting = sp.fightAdv && !!ctx.state.combat && hostile(c, x); // Charm Person: advantage while you fight it
     const circle = has(x, 'circle of power'); // advantage against spells, and a save takes no damage
-    const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','), dc, (fighting ? 1 : 0) + (circle ? 1 : 0));
+    const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','), dc, (fighting ? 1 : 0) + (circle ? 1 : 0), { spell: key, by: c.id });
     const ok = sv >= dc;
     const dmg = classHooks.saveDamage({ ctx, c: x, ab: sp.save!, saved: ok, half: !!sp.half, rolled, amount: ok ? (sp.half && !circle ? Math.floor(rolled / 2) : 0) : rolled }); // Evasion
     const dealt = sp.noKill ? Math.min(dmg, Math.max(0, x.sheet.hp.cur + x.sheet.hp.temp - 1)) : dmg; // Harm leaves 1 HP
@@ -1157,6 +1157,13 @@ spellHooks.block = (ctx, att, atok, tgt, ttok, a) => {
   const s = ctx.state;
   if ((a.melee && (reachBlock(att, tgt) || shellBlocks(ctx, att, tgt))) || sealed(att, tgt)) {
     ctx.log('act', msg('log.outOfReach', { name: name(att), target: name(tgt) }));
+    return true;
+  }
+  // Cube of Force (server/rules/item-powers.ts): face 2 stops weapons and other objects, 4 spells, 5 everything,
+  // from outside the 15 ft cube (shortcut: everyone not next to its holder is outside)
+  const face = Number(tgt.conditions.find(k => k.startsWith('cube:'))?.slice(5)) || 0;
+  if (face && gap(s, atok, ttok) > adjFt(s) && (face === 5 || (face === 2 && !a.spell) || (face === 4 && a.spell))) {
+    ctx.log('act', msg('pw.cubeStops', { name: name(att), target: name(tgt) }));
     return true;
   }
   if (has(att, 'sanctuary') && hostile(att, tgt)) {

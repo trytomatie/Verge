@@ -50,6 +50,20 @@ export const SUMMONS: Summonable[] = [
     { id: 'satyr', name: 'Satyr', cr: 0.5, size: 1, ac: 14, hp: 31, speed: 40, str: 12, dex: 16, con: 11, int: 12, wis: 10, cha: 14, attacks: [atk('Ram', 3, '2d4+1 bludgeoning'), atk('Shortsword', 5, '1d6+3 piercing')], type: 'fey' },
     { id: 'dryad', name: 'Dryad', cr: 1, size: 1, ac: 11, hp: 22, speed: 30, str: 10, dex: 12, con: 11, int: 14, wis: 15, cha: 18, attacks: [atk('Club', 2, '1d4 bludgeoning')], type: 'fey' },
   ]),
+  // magic items (server/rules/item-powers.ts): the gray Bag of Tricks' beasts the druid list lacks, the Hat of
+  // Vermin's frog, the Pipes of the Sewers' rats
+  ...of('tricks', [
+    { id: 'weasel', name: 'Weasel', cr: 0, size: 0.5, ac: 13, hp: 1, speed: 30, str: 3, dex: 16, con: 8, attacks: [atk('Bite', 5, '1 piercing')], skills: { perception: 3, stealth: 5 }, type: 'beast' },
+    { id: 'giant-rat', name: 'Giant Rat', cr: 0.125, size: 1, ac: 12, hp: 7, speed: 30, str: 7, dex: 15, con: 11, attacks: [atk('Bite', 4, '1d4+2 piercing')], pack: true, type: 'beast' },
+    { id: 'badger', name: 'Badger', cr: 0, size: 0.5, ac: 10, hp: 3, speed: 20, str: 4, dex: 11, con: 12, attacks: [atk('Bite', 2, '1 piercing')], type: 'beast' },
+    { id: 'giant-elk', name: 'Giant Elk', cr: 2, size: 3, ac: 14, hp: 42, speed: 60, str: 19, dex: 16, con: 14, attacks: [atk('Ram', 6, '2d6+4 bludgeoning')], type: 'beast' },
+  ]),
+  ...of('vermin', [
+    { id: 'frog', name: 'Frog', cr: 0, size: 0.5, ac: 11, hp: 1, speed: 20, swim: true, str: 1, dex: 13, con: 8, attacks: [], skills: { perception: 1, stealth: 3 }, type: 'beast' },
+  ]),
+  ...of('rats', [
+    { id: 'swarm-of-rats', name: 'Swarm of Rats', cr: 0.25, size: 1, ac: 10, hp: 24, speed: 30, str: 9, dex: 11, con: 9, attacks: [atk('Bites', 2, '2d6 piercing')], resist: ['bludgeoning', 'piercing', 'slashing'], type: 'beast' },
+  ]),
   ...of('insect', [
     { id: 'giant-centipede', name: 'Giant Centipede', cr: 0.25, size: 0.5, ac: 13, hp: 4, speed: 30, str: 5, dex: 14, con: 12, attacks: [atk('Bite', 4, '1d4+2 piercing')], type: 'beast' },
     { id: 'giant-wasp', name: 'Giant Wasp', cr: 0.5, size: 1, ac: 12, hp: 13, speed: 50, fly: true, str: 10, dex: 14, con: 10, attacks: [atk('Sting', 4, '1d6+2 piercing')], type: 'beast' },
@@ -63,6 +77,8 @@ export function summonable(group: string): Summonable[] {
   const list = group === 'beast' ? beasts
     : group === 'elemental' ? ELEMENTALS.map(b => ({ ...b, group: 'elemental', type: 'elemental' }))
     : group === 'fey' ? [...SUMMONS.filter(x => x.group === 'fey'), ...beasts]
+    : group === 'tricks' ? [...SUMMONS.filter(x => x.group === 'tricks'), ...beasts.filter(b => ['boar', 'panther', 'giant-badger', 'brown-bear'].includes(b.id))]
+    : group === 'vermin' ? SUMMONS.filter(x => x.group === 'vermin' || x.id === 'bat' || x.id === 'rat')
     : group === 'insect' ? [...SUMMONS.filter(x => x.group === 'insect'), ...BEASTS.filter(b => /spider|scorpion/.test(b.id)).map(b => ({ ...b, group: 'insect', type: 'beast' }))]
     : SUMMONS.filter(x => x.group === group);
   return list.sort((a, b) => b.cr - a.cr || b.hp - a.hp);

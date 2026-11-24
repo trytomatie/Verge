@@ -37,6 +37,8 @@ export interface Fx {
   hpPerLevel?: number; // maximum HP per level (Berserker Axe)
   bowDmg?: number; // damage with longbows and shortbows (Bracers of Archery)
   dexSaveCharge?: boolean; // a failed DEX save succeeds instead, for a charge (Ring of Evasion)
+  spellSaveAdv?: boolean; // advantage on saving throws against spells (Scarab of Protection)
+  necroSaveCharge?: boolean; // a failed save against necromancy or an undead succeeds, for a charge (Scarab of Protection)
   prof?: number; // proficiency bonus (Ioun Stone of Mastery)
 }
 
@@ -71,7 +73,9 @@ export interface MagicOpts {
   rider?: string; // extra damage on every hit: "2d6 fire"
   vs?: { types: string[]; dmg: string; type?: string }; // extra damage against creature types (no type: the weapon's)
   crit?: { dmg?: string; type?: string; temp?: number; behead?: boolean }; // on a natural 20
-  charges?: { max: number; regain?: string; destroy?: boolean }; // regain at dawn; destroy: a 1 on the d20 after the last charge
+  // regain at dawn; destroy: a 1 on the d20 after the last charge; gone: the last charge always ends it;
+  // into: what it turns into then instead of vanishing (an item key or a plain name)
+  charges?: { max: number; regain?: string; destroy?: boolean; gone?: boolean; into?: string };
   spells?: ItemSpell[];
   potion?: PotionFx;
   use?: 'slot' | 'pact-slot' | 'book'; // an action of its own: regain a spell slot (Pearl of Power), read a manual/tome
@@ -137,7 +141,7 @@ r('sun-blade', 'Sun blade', 'Sonnenklinge', R, 'weapon', true, { base: 'longswor
 r('sword-of-life-stealing', 'Sword of life stealing', 'Schwert des Lebensraubs', R, 'weapon', true, { base: 'longsword', crit: { dmg: '10', type: 'necrotic', temp: 10 } });
 r('sword-of-sharpness', 'Sword of sharpness', 'Schwert der Schärfe', V, 'weapon', true, { base: 'longsword', crit: { dmg: '4d6', type: 'slashing' } });
 r('sword-of-wounding', 'Sword of wounding', 'Schwert der Verwundung', R, 'weapon', true, { base: 'longsword' });
-r('trident-of-fish-command', 'Trident of fish command', 'Dreizack der Fischbeherrschung', U, 'weapon', true, { base: 'trident', charges: { max: 3, regain: '1d3' } });
+r('trident-of-fish-command', 'Trident of fish command', 'Dreizack der Fischbeherrschung', U, 'weapon', true, { base: 'trident', charges: { max: 3, regain: '1d3' }, spells: [{ key: 'dominate beast', dc: 15 }] });
 r('vicious-weapon', 'Vicious weapon', 'Bösartige Waffe', R, 'weapon', false, { base: 'longsword', crit: { dmg: '7' } });
 r('vorpal-sword', 'Vorpal sword', 'Vorpalschwert', L, 'weapon', true, { base: 'longsword', plus: 3, crit: { dmg: '6d8', type: 'slashing', behead: true } });
 r('weapon-of-warning', 'Weapon of warning', 'Waffe der Warnung', U, 'weapon', true, { base: 'longsword', fx: { adv: ['init'] } });
@@ -223,7 +227,7 @@ ring('ring-of-spell-turning', 'Ring of spell turning', 'Ring der Zauberumkehr', 
 ring('ring-of-swimming', 'Ring of swimming', 'Ring des Schwimmens', U, false);
 ring('ring-of-telekinesis', 'Ring of telekinesis', 'Ring der Telekinese', V, true, { spells: [{ key: 'telekinesis', cost: 0 }] });
 ring('ring-of-the-ram', 'Ring of the ram', 'Ring des Widders', R, true, { charges: { max: 3, regain: '1d3' } });
-ring('ring-of-three-wishes', 'Ring of three wishes', 'Ring der drei Wünsche', L, false, { charges: { max: 3 } });
+ring('ring-of-three-wishes', 'Ring of three wishes', 'Ring der drei Wünsche', L, false, { charges: { max: 3, gone: true, into: 'Plain ring' } });
 ring('ring-of-warmth', 'Ring of warmth', 'Ring der Wärme', U, true, { fx: { resist: ['cold'] } });
 ring('ring-of-water-walking', 'Ring of water walking', 'Ring des Wasserwandelns', U, false, { spells: [{ key: 'water walk', cost: 0 }] });
 ring('ring-of-x-ray-vision', 'Ring of X-ray vision', 'Ring des Röntgenblicks', R, true);
@@ -248,7 +252,7 @@ staff('staff-of-fire', 'Staff of fire', 'Stab des Feuers', V, 'cls:druid,sorcere
 staff('staff-of-frost', 'Staff of frost', 'Stab des Frosts', V, 'cls:druid,sorcerer,warlock,wizard', { charges: { max: 10, regain: '1d6+4', destroy: true }, fx: { resist: ['cold'] }, spells: [{ key: 'cone of cold', cost: 5 }, { key: 'fog cloud', cost: 1 }, { key: 'ice storm', cost: 4 }, { key: 'wall of ice', cost: 4 }] });
 staff('staff-of-healing', 'Staff of healing', 'Stab der Heilung', R, 'cls:bard,cleric,druid', { charges: { max: 10, regain: '1d6+4', destroy: true }, spells: [{ key: 'cure wounds', cost: 1, maxLevel: 4 }, { key: 'lesser restoration', cost: 2 }, { key: 'mass cure wounds', cost: 5 }] });
 staff('staff-of-power', 'Staff of power', 'Stab der Macht', V, 'cls:sorcerer,warlock,wizard', { plus: 2, fx: { ac: 2, save: 2, spellAtk: 2 }, charges: { max: 20, regain: '2d8+4', destroy: true }, spells: [{ key: 'cone of cold', cost: 5 }, { key: 'fireball', cost: 5, level: 5 }, { key: 'globe of invulnerability', cost: 6 }, { key: 'hold monster', cost: 5 }, { key: 'levitate', cost: 2 }, { key: 'lightning bolt', cost: 5, level: 5 }, { key: 'magic missile', cost: 1 }, { key: 'ray of enfeeblement', cost: 1 }, { key: 'wall of force', cost: 5 }] });
-staff('staff-of-striking', 'Staff of striking', 'Stab des Schlagens', V, true, { plus: 3, charges: { max: 10, regain: '1d6+4', destroy: true } });
+staff('staff-of-striking', 'Staff of striking', 'Stab des Schlagens', V, true, { plus: 3, charges: { max: 10, regain: '1d6+4', destroy: true, into: 'quarterstaff' } });
 staff('staff-of-swarming-insects', 'Staff of swarming insects', 'Stab der Insektenschwärme', R, 'cls:bard,cleric,druid,sorcerer,warlock,wizard', { charges: { max: 10, regain: '1d6+4', destroy: true }, spells: [{ key: 'giant insect', cost: 4 }, { key: 'insect plague', cost: 5 }] });
 staff('staff-of-the-magi', 'Staff of the magi', 'Stab des Magus', L, 'cls:sorcerer,warlock,wizard', { plus: 2, fx: { spellAtk: 2 }, charges: { max: 50, regain: '4d6+2' }, spells: [{ key: 'conjure elemental', cost: 7 }, { key: 'dispel magic', cost: 3 }, { key: 'fireball', cost: 7, level: 7 }, { key: 'flaming sphere', cost: 2 }, { key: 'ice storm', cost: 4 }, { key: 'invisibility', cost: 2 }, { key: 'knock', cost: 2 }, { key: 'lightning bolt', cost: 7, level: 7 }, { key: 'passwall', cost: 5 }, { key: 'telekinesis', cost: 5 }, { key: 'wall of fire', cost: 4 }, { key: 'web', cost: 2 }, { key: 'arcane lock', cost: 0 }, { key: 'detect magic', cost: 0 }, { key: 'enlarge/reduce', cost: 0 }, { key: 'light', cost: 0 }, { key: 'mage hand', cost: 0 }, { key: 'protection from evil and good', cost: 0 }] });
 staff('staff-of-the-python', 'Staff of the python', 'Stab der Python', U, 'cls:cleric,druid,warlock');
@@ -280,8 +284,8 @@ wand('wand-of-wonder', 'Wand of wonder', 'Zauberstab der Wunder', R, caster, { c
 // Xanathar's common wands
 wand('wand-of-conducting', 'Wand of conducting', 'Zauberstab des Dirigierens', C, false, { charges: { max: 3, destroy: true } });
 wand('wand-of-pyrotechnics', 'Wand of pyrotechnics', 'Zauberstab der Pyrotechnik', C, false, { charges: { max: 7, regain: '1d6+1', destroy: true } });
-wand('wand-of-scowls', 'Wand of scowls', 'Zauberstab des Stirnrunzelns', C, false, { charges: { max: 3, regain: '1d3', destroy: true } });
-wand('wand-of-smiles', 'Wand of smiles', 'Zauberstab des Lächelns', C, false, { charges: { max: 3, regain: '1d3', destroy: true } });
+wand('wand-of-scowls', 'Wand of scowls', 'Zauberstab des Stirnrunzelns', C, false, { charges: { max: 3, regain: '1d3', destroy: true, into: 'wand-of-smiles' } });
+wand('wand-of-smiles', 'Wand of smiles', 'Zauberstab des Lächelns', C, false, { charges: { max: 3, regain: '1d3', destroy: true, into: 'wand-of-scowls' } });
 
 /* --------------------------------------------------------------- wondrous items */
 const wo = (key: string, name: string, de: string, rar: Rarity, att: boolean | string, o: MagicOpts = {}) => r(key, name, de, rar, 'wondrous', att, o);
@@ -340,13 +344,13 @@ wo('robe-of-scintillating-colors', 'Robe of scintillating colors', 'Robe der sch
 wo('robe-of-stars', 'Robe of stars', 'Sternenrobe', V, true, { wear: 'cloak', fx: { save: 1 }, charges: { max: 6, regain: '1d6' }, spells: [{ key: 'magic missile', cost: 1, level: 5 }] });
 wo('robe-of-the-archmagi', 'Robe of the archmagi', 'Robe des Erzmagiers', L, 'cls:sorcerer,warlock,wizard', { wear: 'cloak', fx: { acNoArmor: 5, spellDc: 2, spellAtk: 2 } });
 wo('robe-of-useful-items', 'Robe of useful items', 'Robe der nützlichen Dinge', U, false, { wear: 'cloak' });
-wo('scarab-of-protection', 'Scarab of protection', 'Skarabäus des Schutzes', L, true, { wear: 'amulet', charges: { max: 12 } });
+wo('scarab-of-protection', 'Scarab of protection', 'Skarabäus des Schutzes', L, true, { wear: 'amulet', charges: { max: 12, gone: true }, fx: { spellSaveAdv: true, necroSaveCharge: true } });
 wo('slippers-of-spider-climbing', 'Slippers of spider climbing', 'Pantoffeln des Spinnenkletterns', U, true, { wear: 'feet' });
 wo('winged-boots', 'Winged boots', 'Geflügelte Stiefel', U, true, { wear: 'feet' });
 wo('wings-of-flying', 'Wings of flying', 'Flügel des Fliegens', R, true, { wear: 'cloak' });
-wo('talisman-of-pure-good', 'Talisman of pure good', 'Talisman des reinen Guten', L, 'align:good', { wear: 'amulet', charges: { max: 7 } });
+wo('talisman-of-pure-good', 'Talisman of pure good', 'Talisman des reinen Guten', L, 'align:good', { wear: 'amulet', charges: { max: 7, gone: true }, fx: { spellAtk: 2 } });
 wo('talisman-of-the-sphere', 'Talisman of the sphere', 'Talisman der Sphäre', L, true, { wear: 'amulet' });
-wo('talisman-of-ultimate-evil', 'Talisman of ultimate evil', 'Talisman des ultimativen Bösen', L, 'align:evil', { wear: 'amulet', charges: { max: 6 } });
+wo('talisman-of-ultimate-evil', 'Talisman of ultimate evil', 'Talisman des ultimativen Bösen', L, 'align:evil', { wear: 'amulet', charges: { max: 6, gone: true }, fx: { spellAtk: 2 } });
 // Ioun stones (orbit the head: carried, no slot)
 const ioun = (key: string, name: string, de: string, rar: Rarity, o: MagicOpts = {}) => wo(`ioun-stone-${key}`, `Ioun stone of ${name}`, `Ioun-Stein (${de})`, rar, true, o);
 ioun('absorption', 'absorption', 'Absorption', V);
@@ -369,7 +373,7 @@ wo('apparatus-of-kwalish', 'Apparatus of Kwalish', 'Apparat von Kwalish', L, fal
 wo('bag-of-beans', 'Bag of beans', 'Bohnenbeutel', R, false, { wt: 0.5 });
 wo('bag-of-devouring', 'Bag of devouring', 'Verschlingender Beutel', V, false, { wt: 0.5 });
 wo('bag-of-holding', 'Bag of holding', 'Nimmervoller Beutel', U, false, { wt: 15 });
-wo('bag-of-tricks', 'Bag of tricks', 'Trickbeutel', U, false, { wt: 0.5, charges: { max: 3 } });
+wo('bag-of-tricks', 'Bag of tricks', 'Trickbeutel', U, false, { wt: 0.5, charges: { max: 3, regain: '3' } });
 wo('bead-of-force', 'Bead of force', 'Kraftperle', R, false, { cost: 2000 });
 wo('bowl-of-commanding-water-elementals', 'Bowl of commanding water elementals', 'Schale der Wasserelementarbeherrschung', R, false, { wt: 3 });
 wo('brazier-of-commanding-fire-elementals', 'Brazier of commanding fire elementals', 'Kohlenbecken der Feuerelementarbeherrschung', R, false, { wt: 5 });
@@ -377,7 +381,7 @@ wo('broom-of-flying', 'Broom of flying', 'Fliegender Besen', U, false, { wt: 3 }
 wo('candle-of-invocation', 'Candle of invocation', 'Kerze der Anrufung', V, true);
 wo('carpet-of-flying', 'Carpet of flying', 'Fliegender Teppich', V, false);
 wo('censer-of-controlling-air-elementals', 'Censer of controlling air elementals', 'Räuchergefäß der Luftelementarbeherrschung', R, false, { wt: 1 });
-wo('chime-of-opening', 'Chime of opening', 'Glockenspiel des Öffnens', R, false, { charges: { max: 10 } });
+wo('chime-of-opening', 'Chime of opening', 'Glockenspiel des Öffnens', R, false, { charges: { max: 10, gone: true } });
 wo('crystal-ball', 'Crystal ball', 'Kristallkugel', V, true, { wt: 3, spells: [{ key: 'scrying', cost: 0, dc: 17 }] });
 wo('crystal-ball-of-mind-reading', 'Crystal ball of mind reading', 'Kristallkugel des Gedankenlesens', L, true, { wt: 3, spells: [{ key: 'scrying', cost: 0, dc: 17 }, { key: 'detect thoughts', cost: 0, dc: 17 }] });
 wo('crystal-ball-of-telepathy', 'Crystal ball of telepathy', 'Kristallkugel der Telepathie', L, true, { wt: 3, spells: [{ key: 'scrying', cost: 0, dc: 17 }, { key: 'suggestion', per: 1, dc: 17 }] });
@@ -406,7 +410,7 @@ wo('figurine-onyx-dog', 'Figurine of wondrous power (onyx dog)', 'Statuette wund
 wo('figurine-serpentine-owl', 'Figurine of wondrous power (serpentine owl)', 'Statuette wundersamer Kraft (Serpentineule)', R, false, { also: ['serpentine owl'] });
 wo('figurine-silver-raven', 'Figurine of wondrous power (silver raven)', 'Statuette wundersamer Kraft (Silberrabe)', U, false, { also: ['silver raven'] });
 wo('folding-boat', 'Folding boat', 'Faltboot', R, false, { wt: 4 });
-wo('gem-of-brightness', 'Gem of brightness', 'Juwel der Helligkeit', U, false, { charges: { max: 50 } });
+wo('gem-of-brightness', 'Gem of brightness', 'Juwel der Helligkeit', U, false, { charges: { max: 50, gone: true, into: 'Plain jewel' } });
 wo('gem-of-seeing', 'Gem of seeing', 'Juwel des Sehens', R, true, { charges: { max: 3, regain: '1d3' } });
 wo('handy-haversack', 'Handy haversack', 'Praktischer Tornister', R, false, { wt: 5, also: ["heward's handy haversack"] });
 wo('horn-of-blasting', 'Horn of blasting', 'Horn der Zerstörung', R, false, { wt: 2 });

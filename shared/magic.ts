@@ -87,7 +87,7 @@ export function itemFx(c: Character): Fx {
     for (const [ab, n] of Object.entries(f.upAb || {})) out.upAb = { ...out.upAb, [ab]: (out.upAb?.[ab as Ability] || 0) + n };
     if (f.speedMin) out.speedMin = Math.max(out.speedMin || 0, f.speedMin);
     if (f.darkvision) out.darkvision = Math.max(out.darkvision || 0, f.darkvision);
-    for (const k of ['attackedDis', 'spellAttackedDis', 'noCrit', 'dexSaveCharge'] as const) if (f[k]) out[k] = true;
+    for (const k of ['attackedDis', 'spellAttackedDis', 'noCrit', 'dexSaveCharge', 'spellSaveAdv', 'necroSaveCharge'] as const) if (f[k]) out[k] = true;
   }
   for (const cond of c.conditions) {
     const [k, a, b] = cond.split(':');

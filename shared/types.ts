@@ -556,6 +556,7 @@ export interface LogEntry {
   params?: Record<string, string | number>;
   who?: string; // speaker / actor name
   secret?: boolean; // DM-only
+  for?: Id; // a secret line this player sees too (what a magic item tells its user alone)
   ai?: boolean; // made by the AI (labelled)
   ruling?: { queue: Id; char: Id; allowed: boolean }; // a line of the DM's ruling on a gambit (the player's screen shows it)
 }
