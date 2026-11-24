@@ -84,8 +84,9 @@ test('irc: the connection logs in anonymously, answers PING, reports chat and re
   const st: TwitchStatus[] = [];
   const tw = createTwitchChat({ ...net.opts, onChat: m => chat.push(m), onStatus: s => st.push(s) });
   assert.equal(tw.connect('x!'), 'Not a Twitch channel name');
+  const state = (): string => tw.status.state;
   tw.connect('#Verge_Live');
-  assert.equal(tw.status.state, 'connecting');
+  assert.equal(state(), 'connecting');
   const s1 = net.socks[0];
   s1.on.open();
   assert.equal(s1.sent[0], 'CAP REQ :twitch.tv/tags');
@@ -101,24 +102,24 @@ test('irc: the connection logs in anonymously, answers PING, reports chat and re
   // the server asks for a reconnect: wait 1 s, then a fresh socket
   s1.on.message(':tmi.twitch.tv RECONNECT');
   assert.equal(s1.closed, true);
-  assert.equal(tw.status.state, 'retry');
+  assert.equal(state(), 'retry');
   net.fire(1000);
   const s2 = net.socks[1];
   s2.on.error(new Error('boom')); // fails at once: the wait grows
-  assert.equal(tw.status.state, 'retry');
+  assert.equal(state(), 'retry');
   assert.equal((tw.status as { error?: string }).error, 'boom');
   net.fire(2000);
   net.socks[2].on.close();
   net.fire(4000);
   // an old socket's late events change nothing
   s1.on.message(':justinfan1!x@x JOIN #verge_live');
-  assert.equal(tw.status.state, 'connecting');
+  assert.equal(state(), 'connecting');
   net.socks[3].on.open();
   net.socks[3].on.message(':x 366 justinfan1 #verge_live :End of /NAMES list');
-  assert.equal(tw.status.state, 'connected');
+  assert.equal(state(), 'connected');
   // a silent link is dropped after the idle time
   net.fire(6 * 60_000);
-  assert.equal(tw.status.state, 'retry');
+  assert.equal(state(), 'retry');
   assert.equal(net.socks[3].closed, true);
   tw.disconnect();
   assert.deepEqual(tw.status, { state: 'off' });
