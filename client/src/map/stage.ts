@@ -8,7 +8,7 @@ import { holderOf } from '../../../shared/hotbar.ts';
 import { type MapViewProps, NPC_DRAG } from './api.ts';
 import { eventTokens, normAnim, releaseAt } from './anim.ts';
 import { areaSquares, facingTo, fitStep, gapFeet, key, stepFrom, zoomSteps, type Sq } from './geometry.ts';
-import { reachable } from '../../../shared/collision.ts';
+import { reachable, segmentClear } from '../../../shared/collision.ts';
 import { doorAt } from '../../../shared/doors.ts';
 import { drawDoors } from './doors.ts';
 import { AreaLayer } from './areas.ts';
@@ -89,8 +89,9 @@ export class MapStage {
   private keyBusy = false;
   // WASD: free movement off the grid while keys are held; wasd = where the token is meant to be
   private held = new Set<string>();
-  private wasd: { x: number; y: number; last: number; sent: number; sx: number; sy: number } | null = null;
+  private wasd: { x: number; y: number; last: number; sent: number; sx: number; sy: number; slid?: boolean } | null = null;
   private shift = false; // Shift held: WASD runs
+  private wasdRefused = false; // the server refused a WASD step: key repeats don't restart the walk
   private pending: { id: Id; ghost: Container } | null = null;
   private reach = new Map<string, number>(); // "x,y" -> feet, my token's turn only
   private reachSig = '';
@@ -722,10 +723,10 @@ export class MapStage {
     const fighting = !!this.p.myToken && !!this.state.combat?.order.some(o => o.tokenId === this.p.myToken);
     if (dir && this.p.myToken && !fighting && !this.p.aim &&!e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
-      if (down) this.held.add(e.key.toLowerCase());
+      if (down) { if (!(e.repeat && this.wasdRefused)) this.held.add(e.key.toLowerCase()); } // refused: held-down keys don't start again, a new press does
       else {
         this.held.delete(e.key.toLowerCase());
-        if (!this.held.size) this.wasdFlush();
+        if (!this.held.size) (this.wasdRefused = false), this.wasdFlush();
       }
       return;
     }
@@ -759,12 +760,22 @@ export class MapStage {
     const ox = w.x, oy = w.y;
     const run = this.shift && !this.state.combat;
     const k = perSquare(g) * (run ? RUN_PACE : 1); // walking pace: a square (5 ft) per animMs, also on fine scenes; Shift runs
-    w.x = Math.max(0, Math.min(g.cols - size, w.x + (vx / len) * (dt / per) * k));
-    w.y = Math.max(0, Math.min(g.rows - size, w.y + (vy / len) * (dt / per) * k));
+    const nx = Math.max(0, Math.min(g.cols - size, w.x + (vx / len) * (dt / per) * k));
+    const ny = Math.max(0, Math.min(g.rows - size, w.y + (vy / len) * (dt / per) * k));
+    // walls (and closed doors): the same straight-line check as the server; slide along a wall, else stand
+    const sc = this.scene!, clear = (x: number, y: number) => segmentClear(sc, { x: ox, y: oy }, { x, y }, size);
+    const slid = !clear(nx, ny);
+    if (!slid) (w.x = nx), (w.y = ny);
+    else if (nx !== ox && clear(nx, oy)) w.x = nx;
+    else if (ny !== oy && clear(ox, ny)) w.y = ny;
     // our own token follows the keys at once; against the map edge it stands (no walking on the spot)
     const moved = w.x !== ox || w.y !== oy;
     if (moved || !dt) this.tokens.get(id)?.steerTo(w.x, w.y, moved ? w.x - ox : vx, moved ? w.y - oy : vy, now, this.shift);
     else this.tokens.get(id)?.steerStop(now);
+    // starting or ending a slide bends the path: send the corner now, so each sent leg is a straight line the server accepts
+    const corner = slid !== !!w.slid;
+    w.slid = slid;
+    if (corner) w.sent = 0; // due now, or as soon as the last send is answered
     if (now - w.sent >= WASD_SEND_MS && !this.keyBusy) this.wasdSend(id);
   }
 
@@ -780,6 +791,7 @@ export class MapStage {
       if (r.ok || this.dead) return;
       this.error(id, errorText(r) || t('err.refused'));
       this.held.clear(); // refused (out of movement, not your turn): stop and snap back to the truth
+      this.wasdRefused = true;
       this.wasd = null;
       this.tokens.get(id)?.steerEnd(this.state.settings.animMs || 280, performance.now());
     });

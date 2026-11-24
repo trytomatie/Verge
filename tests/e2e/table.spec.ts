@@ -63,6 +63,39 @@ test('a player joins, claims Wen and walks freely with WASD', async ({ page }) =
   expect(errors).toEqual([]);
 });
 
+test('WASD into a wall: the token stops at it, on screen too, with no refusal', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/'); // a new browser context: join again (Chris already plays Wen)
+  await page.getByLabel('Your name').fill('Chris');
+  await page.getByLabel('Table password').fill(cfg.password);
+  await page.getByRole('button', { name: /join/i }).click();
+  await page.waitForFunction(() => !!(window as any).__vergeMap);
+  const s0 = await dmState(), t0 = wen(s0), sc = s0.scenes[s0.activeScene];
+  const x0 = Math.round(t0.x), y0 = Math.round(t0.y);
+  expect((await dmAct({ type: 'move', token: t0.id, x: x0, y: y0 })).ok).toBe(true);
+  const wallX = Math.min(x0 + 2, sc.grid.cols - 1);
+  expect((await dmAct({ type: 'walls', set: Array.from({ length: sc.grid.rows }, (_, j) => `${wallX},${j}`) })).ok).toBe(true);
+  try {
+    await page.locator('canvas').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.down('d');
+    await page.waitForTimeout(1500); // long enough to have walked well past the wall
+    const drawn = await page.evaluate(id => (window as any).__vergeMap.token(id).dx, t0.id);
+    await page.keyboard.up('d');
+    expect(drawn).toBeLessThan(wallX - 0.5); // the picture stopped at the wall (positions count by the square they're on)
+    await page.waitForTimeout(500);
+    const t1 = wen(await dmState());
+    expect(t1.x).toBeGreaterThan(x0 + 0.3); // it did walk up to the wall
+    expect(Math.abs(t1.x - drawn)).toBeLessThan(0.05); // the server took the same position: nothing refused, no snap back
+    const after = await page.evaluate(id => (window as any).__vergeMap.token(id).dx, t0.id);
+    expect(Math.abs(after - t1.x)).toBeLessThan(0.05);
+    expect(errors).toEqual([]);
+  } finally {
+    await page.keyboard.up('d');
+    await dmAct({ type: 'walls', set: [] });
+  }
+});
+
 test('a player clicks a square and their token walks there', async ({ page }) => {
   await page.goto('/'); // a new browser context: join again (Chris already plays Wen)
   await page.getByLabel('Your name').fill('Chris');
