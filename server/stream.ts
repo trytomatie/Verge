@@ -519,6 +519,7 @@ export function createStream(d: StreamDeps) {
     switch (a.type) {
       case 'streamConfig': {
         if (a.cfg) saved.cfg = cleanCfg(saved.cfg, a.cfg);
+        chaosCool = Math.min(chaosCool, now() + saved.cfg.chaosCooldownS * 1000); // a shorter rest counts at once
         if (a.paused !== undefined) saved.paused = !!a.paused || undefined;
         const words = (v: unknown, max: number, len: number): string[] | null => (Array.isArray(v) ? [...new Set(v.map(w => cleanChat(w, len)).filter(Boolean))].slice(0, max) : typeof v === 'string' ? words(v.split(/\r?\n/), max, len) : null);
         const f = words(a.filter, LIMITS.filterWords, 60);

@@ -28,6 +28,7 @@ import { useDrawTool } from '../draw/tool.ts';
 import { HandoutsPanel } from '../handouts/Handouts.tsx';
 import { RewardPanel } from '../rewards/RewardPanel.tsx';
 import { FightsPanel } from './FightsPanel.tsx';
+import { StreamPanel } from './StreamPanel.tsx';
 import type { Brush } from '../map/api.ts';
 import { SoundPicker } from '../sfx.tsx';
 import { AudioSettings } from '../audio/ui.tsx';
@@ -469,7 +470,7 @@ function placeNear(state: GameState, libraryId: Id) {
 }
 
 function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: CardRef) => void; onMark: (name: string) => void; marking?: string }) {
-  const [tab, setTab] = useState<'npcs' | 'scenes' | 'fights' | 'party' | 'notes' | 'handouts' | 'rewards' | 'ai' | 'settings' | 'campaigns' | 'trade'>('npcs');
+  const [tab, setTab] = useState<'npcs' | 'scenes' | 'fights' | 'party' | 'notes' | 'handouts' | 'rewards' | 'ai' | 'stream' | 'settings' | 'campaigns' | 'trade'>('npcs');
   useEffect(() => {
     const go = (e: Event) => {
       const r = (e as CustomEvent<JobRef>).detail;
@@ -486,7 +487,7 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
   return (
     <div className="win col" style={{ flex: 'none' }}>
       <div className="row wrap" style={{ gap: 0 }}>
-        {(['npcs', 'scenes', 'fights', 'party', 'notes', 'handouts', 'rewards', 'ai', 'settings', 'campaigns', 'trade'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
+        {(['npcs', 'scenes', 'fights', 'party', 'notes', 'handouts', 'rewards', 'ai', 'stream', 'settings', 'campaigns', 'trade'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
       </div>
       {tab === 'npcs' && (
         <div className="col">
@@ -549,6 +550,7 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
       )}
       {tab === 'fights' && <FightsPanel state={state} onMark={onMark} marking={marking} />}
       {tab === 'ai' && <div className="col"><PaceReadout state={state} /><HintsToggle state={state} /><ConnectAi state={state} /></div>}
+      {tab === 'stream' && <StreamPanel state={state} />}
       {tab === 'handouts' && <HandoutsPanel state={state} />}
       {tab === 'rewards' && <RewardPanel state={state} />}
       {tab === 'settings' && <SettingsPanel state={state} />}
