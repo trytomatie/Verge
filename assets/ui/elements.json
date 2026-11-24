@@ -2601,6 +2601,54 @@
    "w": 40,
    "h": 38
   },
+  "icon_lib_nature_tree_oak": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_nature_tree_pine": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_nature_tree_dead": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_nature_leaf": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_nature_log": {
+   "w": 40,
+   "h": 35
+  },
+  "icon_lib_nature_rock_boulder": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_nature_mountain": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_nature_cave": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_nature_sun": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_nature_moon": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_nature_cloud_rain": {
+   "w": 40,
+   "h": 40
+  },
+  "icon_lib_nature_snowflake": {
+   "w": 40,
+   "h": 40
+  },
   "icon_lib_armor_leather_armor": {
    "w": 36,
    "h": 38
