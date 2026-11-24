@@ -17,6 +17,7 @@ import { magicEn } from './magic.en.ts';
 import { magicTexts } from '../magic/texts.ts';
 import { desktopEn } from './desktop.en.ts';
 import { dmtoolsEn } from './dmtools.en.ts';
+import { seatsEn } from './seats.en.ts';
 
 export const en: Record<string, string> = {
   ...createEn, // character creation, level-up, races, backgrounds
@@ -32,6 +33,7 @@ export const en: Record<string, string> = {
   ...jobEn, // background jobs, AI mode
   ...desktopEn, // the Windows app: tray and dialogs
   ...dmtoolsEn, // note topics, rulings, pacing, player hints
+  ...seatsEn, // AI players (seat keys)
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
   'app.connecting': 'Connecting...',

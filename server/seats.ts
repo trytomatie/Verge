@@ -23,7 +23,7 @@ export interface SeatStatus {
   status: 'waiting' | 'playing' | 'idle'; // a wait/peek open; a turn handed over (the model plays); nothing open
   runner?: string; // the runner's own word: waiting / thinking / acted / error ...
   runnerNote?: string; // e.g. the error text
-  last?: string; // the last game tool it used, with a short summary
+  last?: { tool: string; what?: string; refused?: boolean }; // the last game tool it used, on what
   lastAt?: number;
   seenAt?: number; // the last request of any kind
 }

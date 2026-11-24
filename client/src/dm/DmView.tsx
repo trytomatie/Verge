@@ -11,6 +11,7 @@ import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
 import { charOfToken, CharCard, condName, currentTokenId, Dice, HpBar, LangPicker, LogList, logText, Portrait, Section, send, Toasts, tokensOf } from '../ui.tsx';
 import { ConnectAi } from './ConnectAi.tsx';
+import { AiPlayers } from './AiPlayers.tsx';
 import { AiPresenceBadge } from '../aipresence.tsx';
 import { AiChat, AiLink } from './AiChat.tsx';
 import { DmTrade } from '../shop/DmTrade.tsx';
@@ -549,6 +550,7 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
       )}
       {tab === 'fights' && <FightsPanel state={state} onMark={onMark} marking={marking} />}
       {tab === 'ai' && <div className="col"><PaceReadout state={state} /><HintsToggle state={state} /><ConnectAi state={state} /></div>}
+      {tab === 'ai' && <AiPlayers state={state} />}
       {tab === 'handouts' && <HandoutsPanel state={state} />}
       {tab === 'rewards' && <RewardPanel state={state} />}
       {tab === 'settings' && <SettingsPanel state={state} />}

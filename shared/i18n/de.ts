@@ -16,6 +16,7 @@ import { desktopDe } from './desktop.de.ts';
 import { rewardDe } from './reward.de.ts';
 import { dmtoolsDe } from './dmtools.de.ts';
 import { fightDe } from './fight.de.ts';
+import { seatsDe } from './seats.de.ts';
 
 export const de: Record<string, string> = {
   ...createDe, // character creation, level-up, races, backgrounds
@@ -31,6 +32,7 @@ export const de: Record<string, string> = {
   ...desktopDe, // the Windows app: tray and dialogs
   ...jobDe, // background jobs, AI mode
   ...dmtoolsDe, // Themen, Entscheidungen, Tempo, Spielerhinweise
+  ...seatsDe, // KI-Spieler (Schlüssel)
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
   'app.connecting': 'Verbinde...',

@@ -27,6 +27,7 @@ import { seatJoin, seatLeave, type Seat, type SeatStatus, type SeatStore } from 
 
 const OFFLINE_MS = 120_000; // no request for this long (and none open): the seat's player goes offline
 const BANTER = 4; // AI seats wake each other by speaking at most this many lines in a row
+export const RUNNER_WORDS = ['waiting', 'thinking', 'acted', 'error']; // what a runner may report (the DM's card translates them)
 const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 3) + '...' : s);
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -397,7 +398,7 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
       const out = await def.fn(args || {});
       if (!waiting && def.name !== 'look' && def.name !== 'recall') {
         const x = statusOf(pid), what = [args?.target, args?.spell, args?.action, args?.item, args?.text, args?.toward].find(v => typeof v === 'string' && v);
-        x.last = `${def.name}${what ? `: ${cut(String(what), 60)}` : ''}${out.startsWith('Refused') ? ' (refused)' : ''}`;
+        x.last = { tool: def.name, ...(what ? { what: cut(String(what), 60) } : {}), ...(out.startsWith('Refused') ? { refused: true } : {}) };
         x.lastAt = Date.now();
       }
       return out;
@@ -436,7 +437,7 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
   async function peek(seat: Seat, req: http.IncomingMessage, res: http.ServerResponse) {
     const b = await readBody(req);
     const pid = seat.player, x = statusOf(pid);
-    if (typeof b.status === 'string') x.runner = cut(b.status, 20);
+    if (RUNNER_WORDS.includes(b.status)) x.runner = b.status;
     x.runnerNote = typeof b.note === 'string' && b.note ? cut(b.note, 200) : undefined;
     if (b.skip) consume(pid);
     if (!seated(seat)) return json(res, 200, { seated: false, wake: [], turn: { mine: false, open: false, stamp: -1 } });
