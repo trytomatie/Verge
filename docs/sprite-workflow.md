@@ -19,7 +19,8 @@ the repo, never printed).
 
 `<work>/<id>/spec.json`: `id`, `name`, `kind` (player / npc), `subj` (what it looks like, one noun phrase:
 clothes, colours, the weapon and which hand), `base` (the three PNGs), `actions` (`atk`, `cast`, and optionally
-`wave`, `laugh`, `angry`, `cheer` as short motion descriptions; defaults exist).
+`wave`, `laugh`, `angry`, `cheer` as short motion descriptions; defaults exist), `emotes: false` for monsters
+(no wave / laugh / angry / cheer, cast stays).
 
 ## 3. Animate
 
@@ -30,7 +31,7 @@ each, about 1 generation per animation and facing (about 21 per character):
 - walk, run, atk (melee) and shoot (ranged) facing down, right and up (left = right mirrored). Atk and shoot
   facing up use `skeleton-v3` (about 3 generations): PixMiniMax kept turning the character toward the camera
   there, the skeleton mode keeps the back view;
-- cast, wave, laugh, angry, cheer facing down;
+- cast, wave, laugh, angry, cheer facing down (monsters: cast only);
 - idle = the still base frame per facing (no idle animation, the user's rule).
 
 One shared queue, 3 jobs at a time (`CONC`), resumable: `<work>/<id>/state.json` keeps the character id and every

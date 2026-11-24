@@ -22,8 +22,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = (...m) => console.log(new Date().toISOString().slice(11, 19), ...m);
 async function api(p, body) {
   for (let tries = 0; ; tries++) {
-    const r = await fetch(API + p, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-    const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = { raw: t.slice(0, 300) }; }
+    // a request PixelLab never answers would hang the whole run: time out after 60 s and retry
+    let r, t;
+    try {
+      r = await fetch(API + p, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(60000) });
+      t = await r.text();
+    } catch (e) { if (tries < 20) { log('retry', p, e.name); await sleep(5000); continue; } throw e; } let j; try { j = JSON.parse(t); } catch { j = { raw: t.slice(0, 300) }; }
     if (r.ok) return j;
     if ((r.status === 429 || /parallel|concurren/i.test(t)) && tries < 60) { await sleep(10000); continue; }
     throw new Error(`${p} HTTP ${r.status} ${t.slice(0, 500)}`);
@@ -47,11 +51,12 @@ const DEFAULTS = {
   shoot: 'pulls a small throwing knife and throws it forward, then returns to a ready stance',
 };
 // the standard set: walk / run / atk (melee) / shoot (ranged) per facing (east mirrors to west), cast + emotes facing down
+// (emotes skipped when spec.emotes === false: monsters do not need them)
 const plan = spec => [
   ...['walk', 'run'].flatMap(n => ['south', 'east', 'north'].map(d => ({ n, d, body: { template_action: n === 'walk' ? 'walking' : 'running' } }))),
   ...['south', 'east', 'north'].map(d => ({ n: 'atk', d, body: { action_description: (d === 'north' ? 'seen from behind with the back to the viewer the whole time and the feet planted, ' : '') + (spec.actions?.atk || DEFAULTS.atk), frame_count: 8 } })),
   ...['south', 'east', 'north'].map(d => ({ n: 'shoot', d, body: { action_description: (d === 'north' ? 'seen from behind: the back of the head and the back face the viewer in every frame, feet planted, the throw or shot goes straight away from the viewer (up the screen); never turns around or sideways, the face is never visible; ' : '') + (spec.actions?.shoot || DEFAULTS.shoot), frame_count: 8 } })),
-  ...['cast', 'wave', 'laugh', 'angry', 'cheer'].map(n => ({ n, d: 'south', body: { action_description: spec.actions?.[n] || DEFAULTS[n], frame_count: 8 } })),
+  ...['cast', ...(spec.emotes === false ? [] : ['wave', 'laugh', 'angry', 'cheer'])].map(n => ({ n, d: 'south', body: { action_description: spec.actions?.[n] || DEFAULTS[n], frame_count: 8 } })),
 ];
 
 const chars = specFiles.map(f => {
@@ -122,7 +127,7 @@ log('generations used', used);
 async function png(u) {
   for (let tries = 0; ; tries++) {
     try {
-      const r = await fetch(u);
+      const r = await fetch(u, { signal: AbortSignal.timeout(60000) });
       const b = Buffer.from(await r.arrayBuffer());
       if (r.ok && b.subarray(0, 4).toString('hex') === '89504e47') return b;
       if (tries >= 20) throw new Error(`no PNG from ${u}: HTTP ${r.status} ${b.subarray(0, 80)}`);
