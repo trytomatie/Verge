@@ -57,6 +57,8 @@ export function surfaceLine(s: GameState): string {
 import { areaSpot, areaTools } from './areas-mcp.ts';
 import { encounterTools } from './encounter-mcp.ts';
 import { sceneWords } from './mapwords.ts';
+import { streamTools } from './stream-mcp.ts';
+import type { Stream } from './stream.ts';
 
 const AI = { role: 'ai' } as const;
 type Auth = { checkMcp(token: string): boolean };
@@ -190,6 +192,7 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
       const args = Object.keys(rest).length ? ' ' + cut(JSON.stringify(rest), 160) : '';
       out.push(`${h.who || '?'}: ${type}${args}`);
     } else if (h.kind === 'pass') out.push(`${PASSED}: "${cut(String(h.text ?? ''), 2000)}"`);
+    else if (h.kind === 'stream') continue; // the Twitch chat hooks only wake the wait: their log line says what happened (server/stream.ts)
     else out.push(cut(`${h.kind}: ${JSON.stringify({ ...h, n: undefined, t: undefined, kind: undefined })}`, 200));
   }
   return out.filter(l => l !== '');
@@ -198,7 +201,7 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
 /* ------------------------------------------------------------------------ the tools */
 
 type StoreMap = (bytes: Buffer, name: string) => { url: string; w: number; h: number } | string;
-export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLink, onPresence }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; mapFile?: MapFile; campaigns?: CampaignApi; onLink?: (l: AiSession[]) => void; onPresence?: (p: AiPresence) => void }) {
+export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLink, onPresence, stream }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; mapFile?: MapFile; campaigns?: CampaignApi; onLink?: (l: AiSession[]) => void; onPresence?: (p: AiPresence) => void; stream?: Stream }) {
   // Which AI sessions are connected (role, name), listening (a wait_for_events open), busy or gone, and what
   // each does (server/heavy.ts). Told to onLink when it changes.
   const sessions = createSessions({ onChange: onLink, state: () => table.state });
@@ -360,6 +363,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open${v ? `; talks: ${cut(v.voice, 100)}` : ''}`);
     }
     L.push(...questLines(s));
+    L.push(...(stream?.lookLines() || [])); // Twitch chat: hooks, the running vote, chaos, viewer suggestions, name pool (server/stream.ts)
     const pace = paceLine(s); // time since the last fight, NPC talk, discovery (server/dmtools.ts)
     if (pace) L.push(pace);
     L.push(...hintLines(s)); // what each player enjoys (server/dmtools.ts; off with settings.playerHints)
@@ -466,6 +470,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     ...askTools({ run, st, hub, mine: n => own.add(n) }), // ask_dm (every AI role: NPC_TOOLS)
     ...memoryTools({ run, st, findChar, pick, seen: key => memCtx.seen(st(), key) }), // remember, feel, recall, forget (NPC_TOOLS too)
     ...dmTools({ run, st, pick }), // read_topic, close_topic, ruling, search_rulings
+    ...streamTools({ stream, st, findChar }), // chat_vote, chat_name (Twitch chat, server/stream.ts)
     {
       name: 'look_at_table',
       description: 'Compact table summary: scene + grid, tokens (cell, side, HP, conditions; a fine-grid scene says so: 1 ft cells), named areas, a "Where" line per creature from the engine (area, next to, nearest foes with feet, whether they see it, its cover from them, light: use it for distance, sight and cover), prepared fights with triggers, combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, note topics (title + newest line) and DM notes (newest part), who has a memory (recall), recent log, AI role. Start here.',
@@ -474,7 +479,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'wait_for_events',
-      description: 'Long-poll what players and the DM do (speech, moves, rolls, hotbar uses, gambits (creative actions), talk replies, turns, damage, rules results, and "DM tells you" instructions from the human DM: do those first, then reply_dm; "DM answered your question" for ask_dm). Pass the `since` from the previous answer; returns as soon as something happens or after timeout_s. Your own actions are left out. Loop on it between your actions.',
+      description: 'Long-poll what players and the DM do (speech, moves, rolls, hotbar uses, gambits (creative actions), talk replies, turns, damage, rules results, and "DM tells you" instructions from the human DM: do those first, then reply_dm; "DM answered your question" for ask_dm; "Twitch chat ..." lines when streaming: vote results, cheers, a complication to weave in). Pass the `since` from the previous answer; returns as soon as something happens or after timeout_s. Your own actions are left out. Loop on it between your actions.',
       shape: {
         since: z.union([z.string(), z.number()]).optional().describe('Cursor "hub:log" from the last answer or look_at_table; omit on the first call'),
         timeout_s: z.number().optional().describe('1-50, default 25'),
@@ -537,13 +542,18 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'place_token',
-      description: 'Put an NPC library entry (copies are numbered, each with own HP) or an existing character (PC) on the map at x,y. hidden = only the DM sees it. See list_npcs.',
-      shape: { libraryId: z.string().optional().describe('Library id or name'), charId: z.string().optional().describe('Character id or name'), x: z.number().int(), y: z.number().int(), hidden: z.boolean().optional() },
+      description: 'Put an NPC library entry (copies are numbered, each with own HP) or an existing character (PC) on the map at x,y. hidden = only the DM sees it. name_from_chat = name the new copy after a Twitch viewer from the !join pool (background NPCs only). See list_npcs.',
+      shape: { libraryId: z.string().optional().describe('Library id or name'), charId: z.string().optional().describe('Character id or name'), x: z.number().int(), y: z.number().int(), hidden: z.boolean().optional(), name_from_chat: z.boolean().optional() },
       fn: a => {
         const s = st();
         if (a.libraryId) {
           const tpl = pick(Object.values(s.library), a.libraryId, t => t.id, t => t.sheet.name, 'NPC');
-          return err(tpl) ? tpl : run('placeToken', { libraryId: tpl.id, x: a.x, y: a.y, hidden: a.hidden });
+          if (err(tpl)) return tpl;
+          const r = run('placeToken', { libraryId: tpl.id, x: a.x, y: a.y, hidden: a.hidden });
+          if (!a.name_from_chat || r.startsWith('Refused')) return r;
+          const made = Object.values(st().characters).filter(c => c.libraryId === tpl.id).at(-1);
+          const named = stream && made ? stream.takeName(made.id, 'ai') : 'Twitch chat is not set up on this server';
+          return `${r}\n${typeof named === 'string' ? `No name from chat: ${named}` : `Named ${named.name} (a viewer's name from the pool)`}`;
         }
         if (!a.charId) return 'Give libraryId or charId';
         const c = findChar(a.charId);

@@ -16,8 +16,10 @@ import { desktopDe } from './desktop.de.ts';
 import { rewardDe } from './reward.de.ts';
 import { dmtoolsDe } from './dmtools.de.ts';
 import { fightDe } from './fight.de.ts';
+import { streamDe } from './stream.de.ts';
 
 export const de: Record<string, string> = {
+  ...streamDe, // Streamen auf Twitch: Chat-Befehle, Overlay
   ...createDe, // character creation, level-up, races, backgrounds
   ...rewardDe, // Belohnungs-Fenster
   ...fightDe, // benannte Bereiche, vorbereitete Kämpfe

@@ -261,6 +261,8 @@ export function dmTokenItems(state: GameState, tokenId: Id, h: { openCard: () =>
   if (c) {
     out.push({ id: 'side', label: t('tm.side'), icon: uiIcon('icon_stat_ac'), hint: t(`side.${c.side}`), sub: SIDES.map(s => ({ id: `side:${s}`, label: t(`side.${s}`), checked: c.side === s, on: () => send({ type: 'setSide', char: c.id, side: s }) })) });
     out.push({ id: 'speak', label: t('tm.speak', { name: c.sheet.name }), icon: uiIcon('icon_talk'), on: h.speak });
+    // a background NPC named after a Twitch viewer from the !join pool (server/stream.ts)
+    if (c.kind === 'npc' && state.stream?.cfg.names && state.stream.pool.length) out.push({ id: 'chatName', label: t('stream.nameFromChat'), icon: uiIcon('icon_talk'), hint: String(state.stream.pool.length), on: () => send({ type: 'streamName', char: c.id }) });
     if (c.kind === 'pc' && c.sheet.classId && c.sheet.level < 20) out.push({ id: 'grantLevel', label: t('lv.grant'), icon: uiIcon('icon_stat_prof'), hint: c.levelUps ? `+${c.levelUps}` : undefined, on: () => send({ type: 'grantLevel', char: c.id }) });
     out.push({ id: 'giveItem', label: t('tm.giveItem'), icon: uiIcon('icon_item_backpack'), hint: c.sheet.inventory.length ? String(c.sheet.inventory.length) : undefined, on: () => openGiveItem(c.id) });
     if (c.kind === 'pc') out.push({ id: 'grantSpell', label: t('gs.menu'), icon: uiIcon('icon_item_spellbook'), hint: c.sheet.granted?.length ? String(c.sheet.granted.length) : undefined, on: () => openGrantSpell(c.id) });

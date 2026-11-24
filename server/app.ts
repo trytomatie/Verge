@@ -18,6 +18,8 @@ import { MAP_MAX_BYTES, storeMap } from './scenes.ts';
 import { campaignDir, load, makeSaver, ROOT } from './store.ts';
 import { createTable } from './table.ts';
 import { startTunnel, type Tunnel } from './tunnel.ts';
+import { createStream } from './stream.ts';
+import { createTwitchChat, type TwitchChat } from './twitch-irc.ts';
 import { eventFor, fightFor, tokenVisible, viewFor } from './view.ts';
 import { packScene } from '../shared/grid.ts';
 import { visionMatters } from '../shared/vision.ts';
@@ -35,6 +37,7 @@ export interface ServerOptions {
   tunnel?: boolean; // start the Cloudflare tunnel right away
   dev?: boolean; // Vite middleware with live reload instead of distDir
   fresh?: boolean; // drop the campaign's save first (start from the seed)
+  noTwitch?: boolean; // never connect to Twitch (tests; also env VERGE_NO_TWITCH=1): the test chat still works
 }
 
 export type Verge = Awaited<ReturnType<typeof startServer>>;
@@ -73,7 +76,7 @@ export async function startServer(opts: ServerOptions = {}) {
   let aiPresence: GameState['aiPresence'] = 'away'; // here / dozing / waking / away (server/presence.ts); everyone sees it
   const stateFor = (who: Who): GameState => {
     const p = table.state.settings.aiRole === 'off' ? undefined : aiPresence;
-    const v = who.role === 'dm' ? { ...viewFor(table.state, who), aiLink, aiPresence: p } : { ...viewFor(table.state, who), aiPresence: p };
+    const v = who.role === 'dm' ? { ...viewFor(table.state, who), aiLink, aiPresence: p, stream: stream.view() } : { ...viewFor(table.state, who), aiPresence: p };
     return { ...v, scenes: Object.fromEntries(Object.entries(v.scenes).map(([id, sc]) => [id, packScene(sc)])) }; // big cell lists as run lengths (net.ts unpacks)
   };
   let broadcastQueued = false;
@@ -99,8 +102,46 @@ export async function startServer(opts: ServerOptions = {}) {
     });
   }
 
+  /** Only the DM's screens get a new state (the Twitch chat hooks change often; players see none of it). */
+  let dmQueued = false;
+  function broadcastDm() {
+    if (dmQueued || broadcastQueued) return;
+    dmQueued = true;
+    setImmediate(() => {
+      dmQueued = false;
+      for (const [ws, who] of clients) if (who.role === 'dm') send(ws, { t: 'state', s: stateFor(who) });
+    });
+  }
+
+  // Streaming on Twitch (server/stream.ts): the chat hooks, and the read-only chat connection
+  const noTwitch = !!opts.noTwitch || process.env.VERGE_NO_TWITCH === '1';
+  let twitch: TwitchChat | null = null;
+  const stream = createStream({
+    table: () => table,
+    hub,
+    file: () => path.join(savesDir, cfg.campaign, 'stream.json'),
+    onChange: broadcastDm,
+    twitch: {
+      connect: ch => {
+        if (noTwitch) return 'Twitch is switched off on this server (test mode); use the test chat';
+        return (twitch ||= createTwitchChat({ onChat: m => stream.chat(m), onStatus: () => stream.touch() })).connect(ch);
+      },
+      disconnect: () => twitch?.disconnect(),
+      status: () => twitch?.status || { state: 'off' },
+    },
+  });
+  /** Reads the campaign's channel if the DM left it connected; else lets go of Twitch. */
+  function autoConnect() {
+    const ch = table.state.settings.twitchChannel;
+    if (!ch || !stream.saved.want || noTwitch) return void twitch?.disconnect();
+    const now = twitch?.status;
+    if (now && now.state !== 'off' && now.channel === ch) return; // reading it already
+    stream.act({ role: 'dm' }, { type: 'streamConnect', channel: ch });
+  }
+
   const table = createTable(load(cfg.campaign, savesDir, seeds), {
     onChange(s, action) {
+      stream.observe(s, action); // fights for the chat's bets and cheers
       // Out of combat a move changes only that token: send its position, not every client's whole state
       // (WASD walking sends several moves a second).
       if (action?.type === 'move' && !s.combat && !visionMatters(s.scenes[s.activeScene])) {
@@ -145,6 +186,7 @@ export async function startServer(opts: ServerOptions = {}) {
       clients.set(ws, { role: 'player', id: p.id });
       send(ws, { t: 'hello', you: { role: 'player', id: p.id, name: p.name } });
     }
+    stream.flush(); // the old campaign's stream.json, before the path changes
     cfg.campaign = id;
     saver = makeSaver(id, savesDir);
     try {
@@ -154,6 +196,8 @@ export async function startServer(opts: ServerOptions = {}) {
       console.error('[campaigns] could not save the active campaign:', e);
     }
     table.replace(s); // saves and broadcasts
+    stream.reload(); // its own chat hooks, leaderboard and channel
+    autoConnect();
     hub.push('action', { who: 'DM', action: { type: 'switchCampaign', id } });
     console.log(`Verge: switched to ${s.campaign.name}`);
     return { id };
@@ -241,7 +285,7 @@ export async function startServer(opts: ServerOptions = {}) {
     if (!url.startsWith('/c/') || rel.split(/[\\/]/).includes('..')) return undefined;
     return [campaignDir(cfg.campaign, seeds), path.join(savesDir, cfg.campaign)].map(d => path.join(d, rel)).find(f => fs.existsSync(f) && fs.statSync(f).isFile());
   };
-  const mcp = createMcp({ table, hub, auth, mapFile, campaigns:{ list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name), onLink: l => ((aiLink = l), broadcastState()), onPresence: p => ((aiPresence = p), broadcastState()) });
+  const mcp = createMcp({ table, hub, auth, mapFile, stream, campaigns:{ list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name), onLink: l => ((aiLink = l), broadcastState()), onPresence: p => ((aiPresence = p), broadcastState()) });
   // Heavy AI mode: a job whose worker disconnected or went quiet goes back to waiting (server/heavy.ts).
   const staleTimer = setInterval(() => {
     for (const id of staleJobIds(table.state, n => mcp.sessions.lastOfWorker(n), Date.now())) table.act({ role: 'dm' }, { type: 'jobRetry', id });
@@ -272,6 +316,16 @@ export async function startServer(opts: ServerOptions = {}) {
           saver.save(s);
         }
         return json(res, 200, { ok: true, waiting: !!player.lobby }, { 'set-cookie': auth.cookie(req, { role: 'player', id: player.id }) });
+      }
+      // the OBS overlay (no login: a browser source has none): only what the stream shows anyway (server/stream.ts)
+      if (p === '/api/overlay') return json(res, 200, stream.overlay());
+      if (p === '/overlay') {
+        if (vite) {
+          req.url = '/overlay.html' + url.search;
+          return vite.middlewares(req, res);
+        }
+        if (!serveFile(res, distDir, 'overlay.html')) res.writeHead(500).end('Run `npm run build` first (or start with --dev)');
+        return;
       }
       if (p === '/api/logout' && req.method === 'POST') return json(res, 200, { ok: true }, { 'set-cookie': `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` });
 
@@ -379,6 +433,11 @@ export async function startServer(opts: ServerOptions = {}) {
         }
         if (m.t !== 'act' || !m.a || typeof m.a.type !== 'string') return;
         if (!w || !seated(w)) return void (m.id !== undefined && send(ws, { t: 'res', id: m.id, ok: false, error: 'Waiting for the DM', errorKey: 'lobby.waiting' })); // in the lobby: no actions
+        if (stream.owns(m.a.type)) { // the Stream tab: the chat hooks, not the table (and not news for the AI)
+          const r = stream.act(actorOf(w), m.a);
+          if (m.id !== undefined) send(ws, { t: 'res', id: m.id, ...r });
+          return;
+        }
         const r = table.act(actorOf(w), m.a);
         if (r.ok) hub.push('action', { who: w.role === 'player' ? table.state.players[w.id]?.name : 'DM', role: w.role, action: m.a });
         if (m.id !== undefined) send(ws, { t: 'res', id: m.id, ...r });
@@ -442,6 +501,7 @@ export async function startServer(opts: ServerOptions = {}) {
     publicUrl = '';
   }
   if (cfg.tunnel) openTunnel();
+  autoConnect(); // the Twitch chat, if the DM left it connected
 
   let stopped: Promise<void> | null = null;
   return {
@@ -463,6 +523,8 @@ export async function startServer(opts: ServerOptions = {}) {
       stopped ??= (async () => {
         closeTunnel();
         clearInterval(staleTimer);
+        twitch?.disconnect();
+        stream.stop(); // writes its stream.json
         saver.flush();
         for (const ws of clients.keys()) ws.terminate();
         wss.close();

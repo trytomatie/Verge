@@ -1,0 +1,72 @@
+/* The OBS overlay (/overlay): a transparent page with pixel-art boxes from the game's UI kit
+   (assets/ui/1x/panel_main.png, 9-sliced), drawn at a whole-number scale (--s, from ?scale=, default 2) so every
+   art pixel stays square. Text has a dark outline to read over any game footage. */
+:root {
+  --s: 2px;
+  --ink: #efe6d2;
+  --dim: #b0a48c;
+  --gold: #f2c058;
+  --party: #4f7fd6;
+  --enemy: #e0483c;
+  --react: #9a4ae0;
+}
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; background: transparent; }
+body {
+  overflow: hidden;
+  color: var(--ink);
+  font-family: 'DotGothic16', ui-monospace, monospace;
+  font-size: calc(10 * var(--s));
+  line-height: 1.25;
+  -webkit-font-smoothing: none;
+  text-shadow: calc(.5 * var(--s)) calc(.5 * var(--s)) 0 #000, calc(-.5 * var(--s)) calc(.5 * var(--s)) 0 #000, calc(.5 * var(--s)) calc(-.5 * var(--s)) 0 #000, calc(-.5 * var(--s)) calc(-.5 * var(--s)) 0 #000;
+}
+.ov { position: fixed; inset: 0; pointer-events: none; }
+.box {
+  position: absolute;
+  border-style: solid;
+  border-width: calc(7 * var(--s));
+  border-image: url('/assets/ui/1x/panel_main.png') 7 fill / calc(7 * var(--s)) stretch;
+  image-rendering: pixelated;
+  padding: calc(2 * var(--s)) calc(4 * var(--s));
+  min-width: calc(90 * var(--s));
+  max-width: 44vw;
+}
+.ttl { color: var(--gold); font-size: calc(11 * var(--s)); }
+.dim { color: var(--dim); font-size: calc(8 * var(--s)); }
+.row { display: flex; align-items: center; gap: calc(4 * var(--s)); }
+
+/* the vote: top left */
+.vote { top: calc(8 * var(--s)); left: calc(8 * var(--s)); }
+.opt { margin-top: calc(2 * var(--s)); }
+.opt .lbl { display: flex; justify-content: space-between; gap: calc(6 * var(--s)); }
+.bar { height: calc(4 * var(--s)); background: #0c0b0f; margin-top: calc(1 * var(--s)); box-shadow: 0 0 0 var(--s) #000; }
+.bar > i { display: block; height: 100%; background: var(--party); transition: width .3s steps(6); }
+.opt.won .bar > i { background: var(--gold); }
+.opt.won .lbl { color: var(--gold); }
+
+/* the chaos meter: top right */
+.chaos { top: calc(8 * var(--s)); right: calc(8 * var(--s)); min-width: calc(110 * var(--s)); }
+.meter { display: flex; gap: var(--s); margin-top: calc(2 * var(--s)); }
+.meter > i { flex: 1; height: calc(6 * var(--s)); background: #0c0b0f; box-shadow: 0 0 0 var(--s) #000; }
+.meter > i.on { background: var(--react); }
+.chaos.full .meter > i.on { background: var(--enemy); }
+
+/* cheers: a pop in the lower middle */
+.cheer { left: 50%; bottom: calc(40 * var(--s)); transform: translateX(-50%); text-align: center; animation: pop 6s steps(12) forwards; }
+.cheer .ttl { font-size: calc(14 * var(--s)); }
+@keyframes pop {
+  0% { transform: translate(-50%, calc(20 * var(--s))); opacity: 0; }
+  8% { transform: translate(-50%, 0); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate(-50%, calc(-8 * var(--s))); opacity: 0; }
+}
+
+/* the latest complication: bottom left */
+.comp { left: calc(8 * var(--s)); bottom: calc(8 * var(--s)); animation: slide .6s steps(6); }
+@keyframes slide { from { transform: translateX(calc(-40 * var(--s))); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* the prediction leaderboard after a fight: right, under the meter */
+.board { right: calc(8 * var(--s)); top: calc(60 * var(--s)); animation: slide .6s steps(6); }
+.board ol { margin: calc(2 * var(--s)) 0 0; padding: 0; list-style: none; }
+.board li { display: flex; justify-content: space-between; gap: calc(8 * var(--s)); }
