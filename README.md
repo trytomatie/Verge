@@ -214,7 +214,20 @@ Open the link, type your name and the table password, pick your character. If th
   Staff of Striking and Staff of Withering: press their entry (no action) to ready charges; your next
   hit with the staff spends them for the extra damage. Simple ones (Staff of Flowers, Wand of
   Pyrotechnics...) spend the charge and the log says what happens; wishes, teleports and gates are
-  logged for the DM to rule on. Potions are drunk from
+  logged for the DM to rule on. Items with daily uses instead of charges (back after a long rest):
+  Staff of Thunder and Lightning (Lightning, Thunder, or both: ready them like the Staff of Striking for
+  your next melee hit; Lightning Strike: aim a 120 ft line; Thunderclap: everyone within 60 ft, allies
+  too), Javelin of Lightning (pick the target: everyone in the line between saves, then the javelin
+  hits with 4d6 lightning more), Boots of Speed (Bonus actions tab: double speed, opportunity attacks
+  against you have disadvantage, for 10 minutes; click again to stop, but the boots are then spent until
+  a long rest). Staff of the Python: throw it at a square within 10 ft and it becomes a giant
+  constrictor snake you command; **call back** (a bonus action) puts the staff back in your bag; if the
+  snake dies, the staff is gone. Staff of Adornment: a trinket floats above the tip. Without a button:
+  Sword of Wounding (a hit, once a turn, wounds: 1d4 necrotic per wound at the start of the creature's
+  turn until it makes a CON save; what the sword takes comes back only with a rest), Ring of
+  Regeneration (1d6 HP at the end of every fight and on each short rest; regrowing lost body parts is
+  up to the DM). Pipes of Haunting and the Robe of Scintillating Colors touch every creature in range,
+  your friends too. Potions are drunk from
   the bar or the bag (healing, giant strength, resistance, speed, invisibility, flying...). A spell scroll
   ("Spell scroll: Fireball") works if the spell is on your class list; a spell above what you can cast
   needs a check. Items too strange for the engine (Deck of Many Things, Bag of Holding's space, sentient

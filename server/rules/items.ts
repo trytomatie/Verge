@@ -7,7 +7,8 @@
 // and the magic items' hook module (run after the classes' and feats', server/rules/classes.ts): attack
 // riders and slayer dice, crit effects, displacement, resistances, save / check bonuses and advantage,
 // condition immunity, the Ring of Evasion, the Scarab of Protection, Staff of Striking / Withering charges
-// spent on a hit, and the dawn recharge on a long rest.
+// spent on a hit, Staff of Thunder and Lightning's on-hit powers, Boots of Speed against opportunity attacks,
+// Sword of Wounding (wounds, healing held back), Ring of Regeneration, and the dawn recharge on a long rest.
 // shortcut: charges and daily uses are counted per creature and item kind (Character.resources `chg:<key>`,
 // `iday:<key>|<spell>`), so two wands of the same kind share them and a traded wand arrives full.
 import { msg } from '../../shared/i18n/index.ts';

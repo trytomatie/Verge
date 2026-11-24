@@ -361,12 +361,26 @@ other PCs and runs the table).
   last charge always ends the item, `charges.into` = what it turns into (Wand of Scowls <-> Smiles, Ring of
   Three Wishes -> "Plain ring"). Charged items without a spell: `shared/magic/powers.ts` (POWERS: one Power
   per bar entry `item:<key>` or `item:<key>@<mode>`; picks sent as `item`, `pickCost` = the pick is the
-  charges, `arm` = a free toggle storing `arm:<key>` for the next hit) resolved by `server/rules/item-powers.ts`
-  (attack + push, saves -> conditions as an `item:<key>` SpellEffect with repeat saves, summons through
-  control.ts `summon` with item groups in shared/summons.ts, Wand of Wonder's d100 through `castSpell`,
-  Cube of Force faces as `cube:<n>` conditions checked in spells.ts `spellHooks.block`, Wand of Enemy
-  Detection as a secret log line with `LogEntry.for` = the user's player, who sees it in viewFor; the
-  rest logs for the DM). `saveRoll(..., from {spell, by})` tells hooks what a save is against
+  charges, `arm` = a free toggle storing `arm:<key>[@<mode>]` for the next hit, `per` = daily uses instead of
+  charges in `iday:<key>[@<mode>]` (an arm spends it on the hit), `toggle` = a second use ends it for free,
+  `cost: 0` = free, `out` = an entry only while the item is a creature, listed from the user's effects) resolved
+  by `server/rules/item-powers.ts` (attack + push, saves -> conditions as an `item:<key>` SpellEffect with repeat
+  saves, `blast` = one roll, save for half, optional condition, summons through control.ts `summon` with item
+  groups in shared/summons.ts, Wand of Wonder's d100 through `castSpell`, Cube of Force faces as `cube:<n>`
+  conditions checked in spells.ts `spellHooks.block`, Wand of Enemy Detection as a secret log line with
+  `LogEntry.for` = the user's player, who sees it in viewFor; the rest logs for the DM). Daily / free ones:
+  Staff of Thunder and Lightning (Lightning / Thunder / both armed per mode, spent in items.ts `hit` on a melee
+  hit, Thunder's CON 17 stun as a `timed` condition ending at the end of the wielder's next turn; Lightning
+  Strike = `inArea` line 120, Thunderclap = 60 ft, deafened as an effect), Javelin of Lightning (line to the
+  target, then `attackRoll` + 4d6 lightning), Boots of Speed (condition `speedy`: speedOf doubles, not stacking
+  with haste; items.ts `attack` gives opportunity attacks disadvantage), Staff of the Python (a Giant Constrictor
+  Snake from group `python`; the staff leaves the bag, `pythonBack` = bonus action, re-attuned if it was;
+  `itemsAfter` in table.act destroys it when the snake dies), Staff of Adornment (log + sheet). Hook module
+  extras: Sword of Wounding (`wounds` / `woundHp` in the target's resources: `turnStart` bleeds 1d4 per wound
+  then CON 15 ends them; core `heal` stops at max - woundHp; rests clear both, the end of a fight clears the
+  wounds), Ring of Regeneration (`itemsFightOver` from combat.ts endCombat and short rests heal 1d6). Staff
+  sheets as `fx` events: `staff_thunder` on each creature struck (plus the `lightning bolt` line look),
+  `staff_python` on the snake, `staff_adornment` on the user. `saveRoll(..., from {spell, by})` tells hooks what a save is against
   (RollInfo / SavedInfo `spell`, `by`). Hotbar `itemEntries`: `item:<key>`, `item:<key>@<mode>` and
   `item:<key>|<spell>`; the bag's **Use** lists an item's entries and sends the targeted / picked ones to the
   owner's bar (window event `USE_EVENT`, client/src/player/bar.tsx). Actions grantItem / ungrantItem /
@@ -378,7 +392,11 @@ other PCs and runs the table).
   count per creature and item kind (`chg:<key>`, `iday:<key>|<spell>`); the talismans don't know alignment (a secret line asks the
   DM); no secret doors or traps (Wand of Secrets asks the DM); flying, gaseous form, growth etc. are
   conditions the engine doesn't move by; items casting spells above 6th level only describe them;
-  Adamantine also stops a natural 20 from auto-hitting; a manual's raised maximum is 22.
+  Adamantine also stops a natural 20 from auto-hitting; a manual's raised maximum is 22; Boots of Speed run their
+  10 minutes in one go (stopping early loses the rest); the python's staff comes back into the bag (not dropped
+  where the snake was), Constrict's grapple is the DM's; Sword of Wounding counts the rolled damage (up to the HP
+  left) and wounds stop bleeding when a fight ends; Ring of Regeneration heals at the end of a fight and on short
+  rests (no clock), lost body parts are the DM's; a thrown Javelin of Lightning stays in hand.
 - **Fine grid** (`shared/grid.ts`, tests `tests/fine-grid.test.ts`, e2e `fine-grid.spec.ts`): a scene with
   `grid.feet = 1` has 1 ft cells (the scene editor's Fine grid switch, `sceneUpdate {fine}`, MCP
   `create_scene fine`). `Token.size` is in cells of the scene: `sizeCells(squares, grid)` (medium 5, large
