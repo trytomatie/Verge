@@ -2,7 +2,7 @@
 // Rebuilt only when what it shows changes (signature); position, walking and actions update per frame.
 import { Assets, ColorMatrixFilter, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import type { Character, Side, Token } from '../../../shared/types.ts';
-import { actLen, along, animOf, cellFor, walkDur, type Cell, type SpriteInfo } from './anim.ts';
+import { actLen, along, animOf, cellFor, liftDur, liftPose, walkDur, type Cell, type SpriteInfo } from './anim.ts';
 import { footfalls, stepCycle } from '../audio/cues.ts';
 import { facingTo, type Dir, type Sq } from './geometry.ts';
 import { unitPx } from '../../../shared/grid.ts';
@@ -64,6 +64,8 @@ export class TokenView {
   private falls = 0; // footfalls of the current walk heard so far (stepped)
   // the local player's own WASD walk: drawn where the keys say, server echoes ignored meanwhile
   private steer: { x: number; y: number; until: number; run?: boolean } | null = null;
+  // picked up and set down (the DM moving it where no path leads, and every move of a token without a sprite)
+  private lift: { from: Sq; to: Sq; t0: number; dur: number } | null = null;
   act: { a: string; d?: Dir; t0: number } | null = null;
   private shakeT0 = -1e9;
   private downT0: number | null = null;
@@ -92,7 +94,11 @@ export class TokenView {
     if (t.facing && t.facing !== this.stateFacing) (this.stateFacing = t.facing), !this.walk && !this.steer && (this.facing = t.facing);
     if (t.x !== this.x || t.y !== this.y) {
       const end = this.walk?.path[this.walk.path.length - 1];
-      if (!this.steer && (!end || end[0] !== t.x || end[1] !== t.y)) this.walkPath([[this.dx, this.dy], [t.x, t.y]], d.animMs, now);
+      const lifted = this.lift && this.lift.to[0] === t.x && this.lift.to[1] === t.y;
+      if (!this.steer && !lifted && (!end || end[0] !== t.x || end[1] !== t.y)) {
+        if (!kit.info(c?.sheet.sprite) && !firstSeen) this.liftTo([t.x, t.y], now);
+        else this.walkPath([[this.dx, this.dy], [t.x, t.y]], d.animMs, now);
+      }
       this.x = t.x;
       this.y = t.y;
     }
@@ -118,6 +124,16 @@ export class TokenView {
     this.walk = { path, t0: now, dur, stepMs: Math.max(60, Math.min(150, perSq * 0.45)), run };
     if (this.act && !['atk', 'shoot', 'hurt'].includes(this.act.a)) this.act = null; // moving stops emotes and casting
   }
+
+  /** Picked up where it is drawn now and set down at `to` (an arc, the ground ring staying on the floor). */
+  liftTo(to: Sq, now: number) {
+    const from: Sq = [this.dx, this.dy];
+    this.walk = null;
+    this.steer = null;
+    this.lift = { from, to, t0: now, dur: liftDur(Math.hypot(to[0] - from[0], to[1] - from[1])) };
+  }
+  get hasSprite() { return !!this.info; }
+  get lifting() { return !!this.lift; }
 
   /** The local player's WASD walk: draw the token at (x, y) walking toward (vx, vy) this frame. */
   steerTo(x: number, y: number, vx: number, vy: number, now: number, run = false) {
@@ -265,8 +281,14 @@ export class TokenView {
   /** Per frame: walking, actions, death pose, position. */
   /** `icon`: world units per condition-icon pixel (keeps the icons a fixed, crisp size on screen). */
   tick(now: number, g: Grid, kit: SpriteKit, icon = 0.5) {
-    let walking = false;
-    if (this.steer && now < this.steer.until) {
+    let walking = false, lifted = { h: 0, sway: 0, squash: 1 };
+    if (this.lift) {
+      const k = (now - this.lift.t0) / this.lift.dur, p = liftPose(k), { from, to } = this.lift;
+      this.dx = from[0] + (to[0] - from[0]) * p.t;
+      this.dy = from[1] + (to[1] - from[1]) * p.t;
+      lifted = p;
+      if (k >= 1) (this.lift = null), (this.dx = this.x), (this.dy = this.y), (this.walkEnd = now);
+    } else if (this.steer && now < this.steer.until) {
       this.dx = this.steer.x;
       this.dy = this.steer.y;
       walking = true;
@@ -281,7 +303,7 @@ export class TokenView {
         walking = true;
       }
     }
-    if (!walking && !this.steer) (this.dx = this.x), (this.dy = this.y);
+    if (!walking && !this.steer && !this.lift) (this.dx = this.x), (this.dy = this.y);
     this.walkingNow = walking;
     let ox = 0, oy = 0;
     // running action
@@ -315,7 +337,9 @@ export class TokenView {
     }
     // no death frames: tip over and lie there
     if (downT !== null && !this.hasAnim('death') && this.spr) this.body.rotation = (this.facing === 'left' ? -1 : 1) * (Math.PI / 2) * Math.min(1, downT / 300);
-    else this.body.rotation = 0;
+    else this.body.rotation = lifted.sway;
+    this.body.y = -lifted.h * unitPx(g);
+    this.body.scale.y = lifted.squash;
     // hit shake
     const st = now - this.shakeT0;
     if (st >= 0 && st < 320) ox += Math.sin(st / 16) * unitPx(g) * 0.07 * (1 - st / 320);

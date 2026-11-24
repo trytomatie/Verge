@@ -161,13 +161,15 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     if (a.free && !isDmSide(ctx.actor) && s.combat?.order.some(o => o.tokenId === t.id)) return refuse('err.noWasdInCombat');
     if (ch && (ch.conditions.includes('down') || ch.conditions.includes('dead')) && !isDmSide(ctx.actor)) return refuse('err.isDown', { name: ch.sheet.name });
     // walls: WASD slides in a straight line and stops at one (the client tries another key); clicks walk
-    // around them on the shortest path. The DM may still drag a token anywhere.
+    // around them on the shortest path. Where no path leads, the DM's hand picks the token up and sets it down
+    // there (`lift`: drawn as a carry, provokes nothing); WASD never goes through, not even for the DM.
     const sc = scene(s), from = { x: t.x, y: t.y };
-    let path: [number, number][] = [[t.x, t.y], [x, y]];
+    let path: [number, number][] = [[t.x, t.y], [x, y]], lift = false;
     if (!segmentClear(sc, from, { x, y }, t.size)) {
       const p = a.free ? null : findPath(sc, from, { x, y }, t.size);
       if (p) path = p;
-      else if (ctx.actor.role !== 'dm') return refuse('err.blocked');
+      else if (ctx.actor.role !== 'dm' || a.free) return refuse('err.blocked');
+      else lift = true;
     }
     const dist = a.free ? Math.hypot(x - t.x, y - t.y) * (g.feet || 5) : moveFeet(sc, path, g.feet || 5, t.size); // difficult terrain costs double
     // In combat players move on their own turn, within their speed (the rules may add Dash etc.).
@@ -179,10 +181,10 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
       if (eco) eco.moved += dist;
     }
     // in a fight, the creature whose turn it is provokes opportunity attacks when it leaves a reach
-    if (s.combat && ch && turnChar(s)?.id === ch.id) return provokingWalk(ctx, t, path, { free: !!a.free, run: !!a.run });
+    if (s.combat && ch && turnChar(s)?.id === ch.id && !lift) return provokingWalk(ctx, t, path, { free: !!a.free, run: !!a.run });
     const [lx, ly] = path.at(-2)!; // face the way the last step goes
     const facing = Math.abs(x - lx) >= Math.abs(y - ly) ? (x > lx ? 'right' : 'left') : y > ly ? 'down' : 'up';
-    ctx.emit({ type: 'walk', token: t.id, path, ...(a.run ? { run: true as const } : {}) });
+    ctx.emit({ type: 'walk', token: t.id, path, ...(a.run ? { run: true as const } : {}), ...(lift ? { lift: true as const } : {}) });
     Object.assign(t, { x, y, facing });
   },
 

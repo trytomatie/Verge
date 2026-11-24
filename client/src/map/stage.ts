@@ -151,7 +151,7 @@ export class MapStage {
       // where a token is drawn this frame and which sprite cell it shows (frame-by-frame checks)
       token: (id: Id) => {
         const v = this.tokens.get(id);
-        return v && { x: v.root.x, y: v.root.y, dx: v.dx, dy: v.dy, facing: v.facing, cell: v.cell?.join(',') ?? '', zoom: this.zoom };
+        return v && { x: v.root.x, y: v.root.y, dx: v.dx, dy: v.dy, facing: v.facing, cell: v.cell?.join(',') ?? '', zoom: this.zoom, lifting: v.lifting };
       },
       // leak checks (the stream page runs for hours): textures on the GPU and display objects on the stage
       stats: () => {
@@ -1122,7 +1122,8 @@ export class MapStage {
         if (v.steering) return void ((v.x = end[0]), (v.y = end[1])); // our own WASD walk: the keys lead, echoes only update the truth
         const running = v.walkingTo();
         if (running && running[0] === end[0] && running[1] === end[1] && e.path.length === 2 && v.running === !!e.run) return; // already walking there
-        v.walkPath(e.path, this.state.settings.animMs / (e.run && !this.state.combat ? RUN_PACE : 1), now, !!e.run);
+        if (e.lift || !v.hasSprite) v.liftTo(end, now); // picked up and set down (also every token without a sprite)
+        else v.walkPath(e.path, this.state.settings.animMs / (e.run && !this.state.combat ? RUN_PACE : 1), now, !!e.run);
         v.x = end[0];
         v.y = end[1];
         return;
