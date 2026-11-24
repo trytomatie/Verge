@@ -14,6 +14,7 @@ import type { Feature } from '../../shared/classes/index.ts';
 import { FEAT_ACTIONS } from '../../shared/feats.ts';
 import { use as featUse } from './feats.ts';
 import { useDoor } from './doors.ts';
+import { recordStep } from '../replay.ts';
 import { backMsg, charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import { moveFeet, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
 import { boxesSee } from '../../shared/vision.ts';
@@ -48,11 +49,13 @@ function startTurn(ctx: Ctx) {
     spellTurnStart(ctx, c); // durations count down, auras
   }
   ctx.emit({ type: 'turn', token: tok.id, name: c ? name(c) : tok.name || '?' });
+  recordStep(s); // fight replay: the new turn is a step of its own (server/replay.ts)
 }
 
 /** Ends the current turn and moves on, skipping the dead and tokens no longer on the map. */
 export function advance(ctx: Ctx) {
   const s = ctx.state, cb = s.combat!;
+  recordStep(s); // fight replay: how the turn ended, before the next one starts (a monster's turn and the next in one action)
   const { c } = current(ctx);
   if (c) {
     dropConds(c, x => x === 'dashing' || x === 'disengaged');

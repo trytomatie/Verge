@@ -31,6 +31,7 @@ import { liftFog } from './sight.ts';
 import { editDoors } from '../shared/doors.ts';
 import { syncItems } from '../shared/magic.ts';
 import { syncZones } from './rules/zones.ts';
+import { beginFight, finishFight, openFight, recordStep } from './replay.ts';
 
 export interface Ctx {
   state: GameState;
@@ -542,6 +543,8 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
     }
     const h = Object.hasOwn(handlers, action.type) ? handlers[action.type] : undefined;
     if (!h) return { ok: false, error: `Unknown action "${action.type}"` };
+    if (!state.combat && openFight(state)) finishFight(state); // a recording left open (no fight any more)
+    const hadFight = !!state.combat, logFrom = state.logN;
     const before = JSON.stringify(state);
     let r: Result;
     try {
@@ -564,6 +567,10 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       redoStack.length = 0; // a new change: what was undone can't come back on top of it
     }
     liftFog(state); // the fog follows the party's sight (server/sight.ts)
+    // fight replay (server/replay.ts): a step after every action, a new recording when a fight starts
+    if (!hadFight && state.combat) beginFight(state, logFrom);
+    else if (state.combat) recordStep(state);
+    else if (hadFight) finishFight(state);
     opts.onChange?.(state, action);
     return { ok: true, data: r && typeof r === 'object' ? r.data : undefined };
   }

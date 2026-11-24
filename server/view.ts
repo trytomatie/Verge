@@ -3,7 +3,7 @@
 import { voiceOf } from '../shared/audio.ts';
 import { heldBy, holderOf } from '../shared/hotbar.ts';
 import type { GameEvent } from '../shared/protocol.ts';
-import type { GameState, Id, Sheet, Token } from '../shared/types.ts';
+import type { Fight, FightFrame, FightInfo, GameState, Id, Sheet, Token } from '../shared/types.ts';
 import type { Who } from './auth.ts';
 import { playerDrawings } from './drawings.ts';
 import { playerHandouts } from './handouts.ts';
@@ -57,10 +57,45 @@ export function eventFor(s: GameState, e: GameEvent, who?: Who): GameEvent | nul
 }
 
 /** NPC HP for players (table rule enemyHp): a percentage, a coarse bar (quarters) or nothing (max 0). */
-function publicHp(sh: Sheet, mode: GameState['settings']['enemyHp']): Sheet['hp'] {
-  if (mode === 'hidden' || !sh.hp.max) return { cur: 0, max: 0, temp: 0 };
-  const pct = Math.ceil((100 * sh.hp.cur) / sh.hp.max);
+function publicHp(hp: { cur: number; max: number }, mode: GameState['settings']['enemyHp']): Sheet['hp'] {
+  if (mode === 'hidden' || !hp.max) return { cur: 0, max: 0, temp: 0 };
+  const pct = Math.ceil((100 * hp.cur) / hp.max);
   return { cur: mode === 'bar' ? Math.ceil(pct / 25) * 25 : pct, max: 100, temp: 0 };
+}
+
+/** The finished fights (server/replay.ts) as every view lists them; the steps come with fightFor. */
+const fightList = (s: GameState): FightInfo[] | undefined => {
+  const done = (s.fights || []).filter(f => f.end);
+  return done.length ? done.map(f => ({ id: f.id, name: f.name, start: f.start, end: f.end!, rounds: f.frames.at(-1)?.round || 1 })) : undefined;
+};
+
+/** A finished fight as this viewer may watch it, or undefined. The DM gets all of it; a player only the tokens
+ *  they saw in each step (FightToken.see), NPC HP as the table rule shows it, no secret log lines, no turn of
+ *  an unseen creature, only the creatures they saw at some point, and no steps where nothing they see happens. */
+export function fightFor(s: GameState, id: Id, who: Who): Fight | undefined {
+  const f = s.fights?.find(x => x.id === id && x.end);
+  if (!f || who.role === 'dm') return f;
+  if (s.settings.prep) return undefined;
+  const seen = new Set<Id>();
+  const frames: FightFrame[] = [];
+  let last = '';
+  for (const fr of f.frames) {
+    const tokens = fr.tokens.filter(t => t.see === undefined || (t.see !== 0 && t.see.includes(who.id))).map(t => {
+      seen.add(t.id);
+      const { see: _, ...rest } = t;
+      if (f.cast[t.id]?.kind === 'pc' || t.max === undefined) return rest;
+      const hp = publicHp({ cur: t.hp || 0, max: t.max }, s.settings.enemyHp);
+      return { ...rest, hp: hp.cur, max: hp.max };
+    });
+    const turn = fr.turn && tokens.some(t => t.id === fr.turn) ? fr.turn : undefined;
+    const log = fr.log.filter(e => !e.secret);
+    const sig = JSON.stringify([fr.round, turn, tokens]);
+    if (!log.length && sig === last) continue;
+    last = sig;
+    frames.push({ round: fr.round, ...(turn ? { turn } : {}), tokens, log });
+  }
+  const cast = Object.fromEntries(Object.entries(f.cast).filter(([tid]) => seen.has(tid)));
+  return { ...f, cast, frames };
 }
 
 /** NPC sheet as players see it: name, looks, HP as a percentage and AC (for the BG3-style hit chance). */
@@ -74,7 +109,7 @@ function publicSheet(sh: Sheet, hpMode?: GameState['settings']['enemyHp']): Shee
     ac: sh.ac,
     speed: 0,
     initBonus: 0,
-    hp: publicHp(sh, hpMode),
+    hp: publicHp(sh.hp, hpMode),
     saves: {},
     saveProf: [],
     skills: {},
@@ -95,8 +130,8 @@ function playerShops(s: GameState, playerId: Id | undefined) {
 
 export function viewFor(s: GameState, who: Who): GameState {
   if (who.role === 'dm') {
-    const j = journalFor(s, who); // players' private notes stay theirs
-    return j === s.journal ? s : { ...s, journal: j };
+    // players' private notes stay theirs; the fights' steps come on request (fightFor)
+    return { ...s, journal: journalFor(s, who), fights: undefined, fightList: fightList(s) };
   }
   const sc = s.scenes[s.activeScene];
   const vis = visionOf(s, who);
@@ -135,5 +170,7 @@ export function viewFor(s: GameState, who: Who): GameState {
     jobs: undefined, // background jobs for the AI (server/jobs.ts)
     aiLink: undefined,
     shops: playerShops(s, who.id), // only open ones this player's PC may trade with
+    fights: undefined, // the fights' steps come on request, filtered (fightFor)
+    fightList: s.settings.prep ? undefined : fightList(s),
   };
 }

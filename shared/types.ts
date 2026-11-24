@@ -454,6 +454,57 @@ export interface Combat {
   extra?: Record<Id, Id>; // battle extras: PC id -> the player who plays it for this fight (shared/hotbar.ts holderOf)
 }
 
+/** Fight replay (server/replay.ts records, view.ts fightFor filters, shared/replay.ts draws): one creature's
+ *  token in a step. `see`: which players saw it then (unset = all, 0 = none: hidden, fogged, out of sight). */
+export interface FightToken {
+  id: Id;
+  x: number;
+  y: number;
+  f?: Token['facing'];
+  hp?: number;
+  max?: number;
+  c?: string[]; // conditions
+  see?: Id[] | 0;
+}
+/** One step of a fight: after an action or at a turn change. `turn`: the token whose turn it is (unset after the end). */
+export interface FightFrame {
+  round: number;
+  turn?: Id;
+  tokens: FightToken[];
+  log: LogEntry[]; // the lines this step added
+}
+/** How a token in a fight looks (enough to draw it after the creature is gone). */
+export interface FightCast {
+  name: string;
+  kind: 'pc' | 'npc';
+  side: Side;
+  size: number;
+  sprite?: string;
+  portrait?: string;
+}
+/** A recorded fight: the scene's map (it may not be the active one later), who was in it, and the steps. */
+export interface Fight {
+  id: Id;
+  scene: Id;
+  name: string; // the scene's name
+  map?: Scene['map'];
+  grid: Scene['grid'];
+  fog?: string; // the fog at the end, packed (shared/grid.ts packKeys); unset = no fog
+  start: number; // ms epoch
+  end?: number; // unset while the fight is on
+  logN: number; // the last log line taken into a step
+  cast: Record<Id, FightCast>;
+  frames: FightFrame[];
+}
+/** A finished fight as every view lists it (the steps come on request: view.ts fightFor). */
+export interface FightInfo {
+  id: Id;
+  name: string;
+  start: number;
+  end: number;
+  rounds: number;
+}
+
 export interface LogEntry {
   n: number;
   t: number; // ms epoch
@@ -608,6 +659,8 @@ export interface GameState {
   rewardDrafts?: RewardDraft[]; // prepared rewards (server/rewards.ts), DM-only
   journal?: Journal; // quests, party notes, people & places, recaps (server/journal.ts; filtered in view.ts)
   audio?: AudioState; // the music and ambience every client plays (server/audio.ts)
+  fights?: Fight[]; // the last few fights, step by step (server/replay.ts); views get only fightList
+  fightList?: FightInfo[]; // view only: the finished fights in `fights` (view.ts)
   logN: number;
 }
 

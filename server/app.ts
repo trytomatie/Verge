@@ -18,7 +18,7 @@ import { MAP_MAX_BYTES, storeMap } from './scenes.ts';
 import { campaignDir, load, makeSaver, ROOT } from './store.ts';
 import { createTable } from './table.ts';
 import { startTunnel, type Tunnel } from './tunnel.ts';
-import { eventFor, tokenVisible, viewFor } from './view.ts';
+import { eventFor, fightFor, tokenVisible, viewFor } from './view.ts';
 import { packScene } from '../shared/grid.ts';
 import { visionMatters } from '../shared/vision.ts';
 
@@ -371,8 +371,13 @@ export async function startServer(opts: ServerOptions = {}) {
         } catch {
           return;
         }
-        if (m.t !== 'act' || !m.a || typeof m.a.type !== 'string') return;
         const w = clients.get(ws); // may change with a campaign switch
+        if (m.t === 'fight' && typeof m.id === 'number') {
+          // fight replay: reading only, so not an action (nothing changes, nobody else gets a state)
+          const f = w && seated(w) ? fightFor(table.state, String(m.fight), w) : undefined;
+          return void send(ws, f ? { t: 'res', id: m.id, ok: true, data: f } : { t: 'res', id: m.id, ok: false, error: 'No such fight', errorKey: 'err.noFight' });
+        }
+        if (m.t !== 'act' || !m.a || typeof m.a.type !== 'string') return;
         if (!w || !seated(w)) return void (m.id !== undefined && send(ws, { t: 'res', id: m.id, ok: false, error: 'Waiting for the DM', errorKey: 'lobby.waiting' })); // in the lobby: no actions
         const r = table.act(actorOf(w), m.a);
         if (r.ok) hub.push('action', { who: w.role === 'player' ? table.state.players[w.id]?.name : 'DM', role: w.role, action: m.a });
