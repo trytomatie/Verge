@@ -2793,6 +2793,54 @@
    "w": 35,
    "h": 39
   },
+  "icon_lib_emote_happy": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_lib_emote_sad": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_lib_emote_angry": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_lib_emote_surprised": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_lib_emote_love": {
+   "w": 37,
+   "h": 37
+  },
+  "icon_lib_emote_sleepy": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_emote_confused": {
+   "w": 40,
+   "h": 39
+  },
+  "icon_lib_emote_laugh": {
+   "w": 40,
+   "h": 38
+  },
+  "icon_lib_emote_scared": {
+   "w": 39,
+   "h": 38
+  },
+  "icon_lib_emote_thinking": {
+   "w": 37,
+   "h": 39
+  },
+  "icon_lib_emote_speech_bubble": {
+   "w": 39,
+   "h": 36
+  },
+  "icon_lib_emote_music_note": {
+   "w": 34,
+   "h": 37
+  },
   "icon_lib_armor_leather_armor": {
    "w": 36,
    "h": 38
