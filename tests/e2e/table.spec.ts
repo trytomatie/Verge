@@ -116,9 +116,9 @@ test('the DM sees the table, opens an NPC card and starts a fight', async ({ pag
   await page.getByRole('button', { name: 'npcs' }).click();
   await page.getByRole('button', { name: /Snikkle/ }).first().click();
   await expect(page.getByRole('button', { name: 'Place on map' })).toBeVisible();
-  await page.getByRole('button', { name: 'Start fight' }).click();
+  await page.getByRole('button', { name: 'Start fight' }).first().click(); // the initiative panel's (the quick bar has one too)
   await expect.poll(async () => (await dmState()).combat?.order.length || 0).toBeGreaterThan(5);
-  await expect(page.getByRole('button', { name: /Next turn/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Next turn/ }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -126,10 +126,10 @@ test('the language picker switches the DM screen to German at once; ?lang=de wor
   await page.goto(`/dm?key=${cfg.dmKey}`);
   await page.getByRole('button', { name: 'settings' }).click();
   await page.getByLabel('Language').selectOption('de');
-  await expect(page.getByRole('button', { name: /Nächster Zug/ })).toBeVisible(); // the fight from the test before
+  await expect(page.getByRole('button', { name: /Nächster Zug/ }).first()).toBeVisible(); // the fight from the test before (first: the initiative panel's, the quick bar has one too)
   await expect(page.getByRole('button', { name: 'Einstellungen' })).toBeVisible();
   await page.reload(); // the choice is remembered
-  await expect(page.getByRole('button', { name: 'Kampf beenden' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Kampf beenden' }).first()).toBeVisible();
   // the login page in a fresh browser (no DM cookie), English browser, ?lang=de wins
   const fresh = await page.context().browser()!.newPage({ locale: 'en-US' });
   await fresh.goto('/?lang=de');

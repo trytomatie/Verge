@@ -15,6 +15,8 @@ import { MusicPanel, musicTool } from '../audio/ui.tsx';
 import { lightTool, usePreview } from '../map/vision.ts';
 import { toolMatches } from './toolKeywords.ts';
 import { SURFACE_KINDS } from '../../../shared/surfaces.ts';
+import { setShowCollision, useShowCollision } from '../map/showCollision.ts';
+import { QuickBar } from './QuickBar.tsx';
 
 /** Party (the action bar) or DM tools: the tab pair that sits on top of the dock. */
 export function DockTabs({ mode, setMode }: { mode: 'party' | 'tools'; setMode: (m: 'party' | 'tools') => void }) {
@@ -53,8 +55,10 @@ const SIZES = [1, 3, 5];
 const SURF_CYCLE: NonNullable<Brush['surface']>[] = [...SURFACE_KINDS, 'clear']; // the ground brush's kinds, in click order
 const FINE_SIZES = [1, 5, 15]; // fine scenes (1 ft cells): 1, 5 or 15 ft brushes
 
-/** `target`: the creature the DM has selected (Restore actions works on it). */
-export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setHidden, target, draw }: { state: GameState; dm: string; brush: Brush | null; setBrush: (b: Brush | null) => void; hidden: boolean; setHidden: (h: boolean) => void; target?: Character; draw?: DrawState }) {
+/** `target`: the creature the DM has selected (Restore actions works on it). `bar` false: only the quick bar
+ *  (QuickBar.tsx, always shown) while the dock shows the Party tab. */
+export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setHidden, target, draw, bar = true }: { state: GameState; dm: string; brush: Brush | null; setBrush: (b: Brush | null) => void; hidden: boolean; setHidden: (h: boolean) => void; target?: Character; draw?: DrawState; bar?: boolean }) {
+  const coll = useShowCollision();
   // a brush and a drawing tool exclude each other
   const setBrush = (b: Brush | null) => (b && draw?.setTool(null), setBrushRaw(b));
   const drawTool = (x: ToolId): Def => ({
@@ -128,6 +132,8 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       case 'kitTile': // a scene built from a tile kit: click a square to edit its kit tile's collision (dm/KitEditor.tsx)
         return { label: t('dm.tool.kitTile'), tip: t(sc?.kit ? 'dm.tool.kitTileTip' : 'dm.tool.kitTileNone'), on: brush?.mode === 'kit', off: !sc?.kit,
           run: () => sc?.kit && setBrush(brush?.mode === 'kit' ? null : { mode: 'kit', size: 1 }) };
+      case 'showCollision': // label until icon_dm_collision is drawn
+        return { icon: 'icon_dm_collision', label: t('dm.tool.showCollision'), short: t('dm.tool.showCollisionShort'), tip: t('dm.tool.showCollisionTip'), on: coll, toggle: true, run: () => setShowCollision(!coll) };
       case 'light':
       case 'lightLevel':
       case 'vision': return lightTool(id, state, preview, brushTool('light', 'icon_dm_light'), send);
@@ -190,8 +196,8 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
     setTip(null);
     setFly(f => (f?.group === g ? null : { group: g, left: r && bar ? r.left - bar.left : 0 }));
   };
-  const latest = useRef({ slots, def, toggleFly });
-  latest.current = { slots, def, toggleFly };
+  const latest = useRef({ slots, def, toggleFly, bar });
+  latest.current = { slots, def, toggleFly, bar };
   useEffect(() => {
     if (!fly) return;
     const esc = (ev: KeyboardEvent) => ev.key === 'Escape' && setFly(null);
@@ -202,7 +208,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
   }, [fly]);
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
-      if ((ev.target as HTMLElement)?.closest('input, textarea, select') || ev.ctrlKey || ev.altKey || ev.metaKey || !/^[1-8]$/.test(ev.key)) return;
+      if (!latest.current.bar || (ev.target as HTMLElement)?.closest('input, textarea, select') || ev.ctrlKey || ev.altKey || ev.metaKey || !/^[1-8]$/.test(ev.key)) return;
       const { slots, def } = latest.current;
       const d = def(slots[Number(ev.key) - 1]);
       if (d?.group) latest.current.toggleFly(d.group, document.querySelector(`.toolsbar [data-slot="${Number(ev.key) - 1}"]`));
@@ -224,7 +230,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       ro.disconnect();
       document.documentElement.style.removeProperty('--bar-h');
     };
-  }, []);
+  }, [bar]);
 
   // drops: a tool from this page (swap), from the drawer, or an NPC from the library (a spawn slot)
   const over = (ev: DragEvent) => {
@@ -290,7 +296,9 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
     </div>
   );
 
-  return (
+  const quick = <QuickBar dm={dm} def={def} icon={icon} slotProps={slotProps} lamp={lamp} drawn={drawn} toolDrag={TOOL_DRAG} />;
+  if (!bar) return quick;
+  return (<>{quick}
     <div ref={ref} className="win row actionbar compact toolsbar" aria-label={t('dm.dock.tools')}>
       {tip && !drawer && !fly && tipWin}
       <div className="col grow barmain">
@@ -367,5 +375,5 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
         </div>
       )}
     </div>
-  );
+  </>);
 }

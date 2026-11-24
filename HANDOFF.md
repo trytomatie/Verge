@@ -682,6 +682,20 @@ other PCs and runs the table).
   `shared/sfx.ts` names, `client/src/sfx.tsx` synthesizes them with WebAudio into the game-sound bus (see Game
   sounds); volume in localStorage `verge.sfxVol`, `client/src/audio/ctx.ts`), fight/rest/`restoreEconomy` (on the selected creature) slots. MapView `onGroundMenu`:
   right-click on empty ground (DM: drop the brush, else deselect; player: stop looking).
+  **Quick bar** (`client/src/dm/QuickBar.tsx`): 8 slots in a column on the map's left edge, always shown.
+  DmView mounts ToolsBar on both dock tabs (`bar={dock === 'tools'}`; false renders only the quick bar, and
+  the 1-8 keys and `--bar-h` belong to the tools bar), so the quick bar gets the same `def()` / slot drawing;
+  arming a brush or drawing tool from it on the Party tab switches the dock to DM tools (DmView effect). Rows
+  fit between the frame top and the dock (ResizeObserver + `--bar-h` via MutationObserver), the rest wraps to
+  a second column; tooltip `.quickbar-tip` is fixed to the right. Layout `quickBar` / `setQuick` (a tool once:
+  dropping one already there swaps) / `clearQuick`, localStorage `verge.dmquick.<dmId>` (barLayout.ts, tested
+  in `tests/quickbar.test.ts`); drags carry `{tool, q}` (`q` = quick slot) in ToolsBar's `TOOL_DRAG` type;
+  groups are refused. **Show collision** (`showCollision` tool, walls group, page 1 last slot, quick bar
+  default; `client/src/map/showCollision.ts`, localStorage `verge.showCollision`, on by default):
+  `collisionShown(on, brush)` (pure, tested) = on or a wall / low / door / erase / kit brush armed; stage.ts
+  sets `wallG.visible` and passes it as drawDoors' door-cell outline flag (DM only, players never get them);
+  test hook `__vergeMap.collision()`. A future map overlay of tile-kit collision should follow the same flag.
+  e2e `tests/e2e/quickbar.spec.ts`.
 - **Drawing, measuring, handouts:** `Scene.drawings` (`Drawing`: owner, layer players|dm, kind pen/line/rect/
   circle/text/template, points in squares, palette colour, width in sprite px, 5e template shape + sizeFt);
   geometry, palette, limits and `measureFeet` (Chebyshev, the movement rule) in `shared/drawings.ts`;

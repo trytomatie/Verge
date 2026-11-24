@@ -117,15 +117,17 @@ export const MUSIC = [...MUSIC_MOODS.map(m => `music:${m}`), 'music:stop', ...AM
 const DRAW = ['draw_pen', 'draw_line', 'draw_rect', 'draw_circle', 'draw_text', 'draw_template', 'draw_measure', 'draw_erase', 'draw_layer'];
 // surfaces on the ground (optional rule): the brush and what it puts down; page 1, row 3 after the drawing tools
 const SURFACE = ['surface', 'surfaceKind'];
+// the Show collision switch (map/showCollision.ts); page 1, row 3's last slot
+const COLLISION = ['showCollision'];
 /** Every DM tool (the "All tools" drawer's order). */
-export const DM_TOOLS = [...ROW1, ...ROW2, ...DRAW, ...SURFACE, ...SOUNDS, ...MUSIC];
+export const DM_TOOLS = [...ROW1, ...ROW2, ...DRAW, ...SURFACE, ...COLLISION, ...SOUNDS, ...MUSIC];
 export type ToolPages = Layout[];
 
 /** The drawer's groups. A whole group can go onto a slot as `group:<id>`: a dropdown slot that opens its tools.
  *  `npc` lists the NPC library (filled in by the tools bar). */
 export const TOOL_GROUPS: { id: string; tools: string[] }[] = [
   { id: 'fog', tools: ['reveal', 'hide', 'size', 'revealAll', 'fogAll', 'fogAuto'] },
-  { id: 'walls', tools: ['wall', 'low', 'door', 'erase', 'wallLine', 'wallRect', 'kitTile'] },
+  { id: 'walls', tools: ['wall', 'low', 'door', 'erase', 'wallLine', 'wallRect', 'kitTile', ...COLLISION] },
   { id: 'scene', tools: ['prep', 'hidden'] },
   { id: 'fight', tools: ['startFight', 'nextTurn', 'endFight', 'restore'] },
   { id: 'rest', tools: ['shortRest', 'longRest'] },
@@ -149,7 +151,7 @@ const fit = (l: unknown): Layout => empty(TOOL_SLOTS).map((_, i) => (Array.isArr
 
 /** Saved pages, fitted to the current size (unknown ids dropped); nothing saved = the default pages. */
 export function toolPages(saved?: unknown): ToolPages {
-  if (!Array.isArray(saved)) return [fit([...ROW1, ...ROW2, ...empty(TOOL_COLS - ROW2.length), ...DRAW, ...SURFACE]), fit(SOUNDS), fit(MUSIC), ...Array.from({ length: TOOL_PAGES - 3 }, () => empty(TOOL_SLOTS))];
+  if (!Array.isArray(saved)) return [fit([...ROW1, ...ROW2, ...empty(TOOL_COLS - ROW2.length), ...DRAW, ...SURFACE, ...COLLISION]),fit(SOUNDS), fit(MUSIC), ...Array.from({ length: TOOL_PAGES - 3 }, () => empty(TOOL_SLOTS))];
   return Array.from({ length: TOOL_PAGES }, (_, p) => fit(saved[p]));
 }
 
@@ -173,3 +175,32 @@ export const loadTools = (dm: string) => toolPages(load(`verge.dmtools.${dm}`));
 export const saveTools = (dm: string, pages: ToolPages) => save(`verge.dmtools.${dm}`, pages);
 export const loadToolPage = (dm: string) => (n => (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < TOOL_PAGES ? n : 0))(load<number>(`verge.dmtoolpage.${dm}`));
 export const saveToolPage = (dm: string, p: number) => save(`verge.dmtoolpage.${dm}`, p);
+
+/* The DM's quick bar (dm/QuickBar.tsx): QUICK_SLOTS slots down the map's left edge, always on screen
+   whatever the dock shows. A slot is a tool id or `npc:<libraryId>` (no group dropdowns); a tool sits on
+   it at most once. Saved per DM in localStorage `verge.dmquick.<dmId>`. */
+export const QUICK_SLOTS = 8;
+const QUICK = ['showCollision', 'revealAll', 'fogAll', 'prep', 'hidden', 'startFight', 'nextTurn', 'endFight'];
+/** Can this id sit on the quick bar? Any tool or spawn slot, not a whole group. */
+export const quickable = (id: unknown): id is string => isTool(id) && !id.startsWith('group:');
+
+/** The saved quick bar fitted to its size (unknown ids and doubles dropped); nothing saved = the defaults. */
+export function quickBar(saved?: unknown): Layout {
+  if (!Array.isArray(saved)) return QUICK.slice();
+  return empty(QUICK_SLOTS).map((_, i) => (quickable(saved[i]) && saved.indexOf(saved[i]) === i ? saved[i] : null));
+}
+
+/** Puts `id` into quick slot `to`: a tool already on the bar (or from slot `from`) swaps places, otherwise it replaces what was there. */
+export function setQuick(l: Layout, to: number, id: string, from?: number): Layout {
+  if (!quickable(id) || to < 0 || to >= l.length) return l;
+  const n = l.slice(), at = from !== undefined && n[from] === id ? from : n.indexOf(id);
+  if (at >= 0) [n[at], n[to]] = [n[to], id];
+  else n[to] = id;
+  return n;
+}
+
+/** Empties quick slot `i`. */
+export const clearQuick = (l: Layout, i: number): Layout => l.map((x, j) => (j === i ? null : x));
+
+export const loadQuick = (dm: string) => quickBar(load(`verge.dmquick.${dm}`));
+export const saveQuick = (dm: string, l: Layout) => save(`verge.dmquick.${dm}`, l);

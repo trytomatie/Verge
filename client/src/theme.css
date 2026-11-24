@@ -256,11 +256,21 @@ button.gambit { cursor: pointer; }
 .toolsbar .bartabs .palbtn { margin-top: 4px; font-size: 11px; line-height: 1.1; padding: 1px 4px; min-height: 0; white-space: nowrap; }
 .toolsbar .islot.off .lbl, .toolpanel .islot.off .lbl { opacity: .45; }
 /* sound slots: a tiny pixel music note badge in the bottom-right corner (10 x 10 pixels at 1x) */
-.toolsbar .sfxbadge, .toolpanel .sfxbadge { position: absolute; right: 1px; bottom: 1px; width: 10px; height: 10px; pointer-events: none; image-rendering: pixelated;
+.toolsbar .sfxbadge, .toolpanel .sfxbadge, .quickbar .sfxbadge { position: absolute; right: 1px; bottom: 1px; width: 10px; height: 10px; pointer-events: none; image-rendering: pixelated;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%23100c08' d='M1 0h8v1h1v8h-1v1h-8v-1h-1v-8h1z'/%3E%3Cpath fill='%23f2c058' d='M5 1h1v5h-1zM6 1h1v1h1v1h1v2h-1v-1h-1v-1h-1zM2 5h3v3h-3zM3 8h1v1h-1z'/%3E%3C/svg%3E") 0 0 / 100% 100%; }
 .toolsbar .tip { min-width: 220px; }
 .toolsbar .tip b { font-size: 16px; padding-right: 0; }
 .toolsbar .tip-foot { font-size: 12px; }
+/* the DM's quick bar (dm/QuickBar.tsx): 8 tools-bar slots in a column on the map's left edge, under the map
+   frame's top and above the dock (on a short map the slots go on in a second column); its tooltip opens to the right */
+.win.quickbar { --s: 1px; position: absolute; left: 8px; top: 8px; z-index: 4; display: grid; grid-auto-flow: column; gap: 2px; padding: 3px; } /* rows and columns: QuickBar.tsx fits them */
+.quickbar .islot { width: 44px; height: 44px; flex: none; }
+.quickbar .islot .lbl { font-size: 10px; line-height: 1.05; text-align: center; color: var(--ink); overflow: hidden; max-height: 36px; max-width: 40px; word-break: break-word; pointer-events: none; }
+.quickbar .islot.off .lbl { opacity: .45; }
+.quickbar-tip.tip { position: fixed; bottom: auto; transform: none; min-width: 220px; --s: 1px; }
+.quickbar-tip.tip::after { display: none; }
+.quickbar-tip.tip b { font-size: 16px; padding-right: 0; }
+.quickbar-tip .tip-foot { font-size: 12px; }
 .tooldrawer { position: fixed; top: 8px; right: 8px; bottom: 8px; width: max-content; gap: 6px; z-index: 30; }
 .toolpanelhead { align-items: center; gap: 8px; }
 .tooldrawer .dim { font-size: 12px; }
