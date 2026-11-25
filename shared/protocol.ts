@@ -3,8 +3,9 @@ import type { Emote } from './audio.ts';
 import type { SfxName } from './sfx.ts';
 import type { GameState, Id } from './types.ts';
 
-/** An action a client (or the AI through MCP) asks the server to do. `type` picks the handler
- *  (server/table.ts + server/rules); the rest are its arguments. */
+/** An action a client (or the AI through MCP) asks the server to do, as it arrives (unchecked). `type` picks the
+ *  handler (server/table.ts + server/rules); the rest are its arguments. Each type's schema and the typed union
+ *  the client sends are in shared/actions; act() checks every action against its schema (server/validate.ts). */
 export interface Action {
   type: string;
   [k: string]: unknown;

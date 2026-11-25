@@ -2,7 +2,8 @@
 // buttons that fire every animation event and aim mode. Not part of the app.
 import { useCallback, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Action, GameEvent } from '../../../shared/protocol.ts';
+import type { GameEvent } from '../../../shared/protocol.ts';
+import type { ClientAction as Action } from '../../../shared/actions/index.ts';
 import { SPELLS } from '../../../shared/spells.ts';
 import type { Character, GameState, Id, Sheet, Side } from '../../../shared/types.ts';
 import type { Me } from '../net.ts';

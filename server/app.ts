@@ -29,6 +29,7 @@ import { packScene } from '../shared/grid.ts';
 import { visionMatters } from '../shared/vision.ts';
 import { sfxManifest } from './sfxbank.ts';
 import { reviewRoute } from './review.ts';
+import { cleaned } from './validate.ts';
 
 export interface ServerOptions {
   root?: string; // the folder the defaults below are in (the repo)
@@ -573,7 +574,7 @@ export async function startServer(opts: ServerOptions = {}) {
           return;
         }
         const r = table.act(actorOf(w), m.a);
-        if (r.ok) hub.push('action', { who: w.role === 'player' ? table.state.players[w.id]?.name : 'DM', role: w.role, action: m.a });
+        if (r.ok) hub.push('action', { who: w.role === 'player' ? table.state.players[w.id]?.name : 'DM', role: w.role, action: cleaned(m.a) }); // as the handler saw it (server/validate.ts)
         if (m.id !== undefined) send(ws, { t: 'res', id: m.id, ...r });
       });
       ws.on('close', () => {

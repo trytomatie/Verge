@@ -5,6 +5,7 @@
 // { t: 'lobby' } instead of the state and ignores their actions.
 import type { GameState, Id, Player } from '../shared/types.ts';
 import { msg } from '../shared/i18n/index.ts';
+import { clean } from '../shared/actions/base.ts';
 import { isDmSide, newId, type Handler } from './table.ts';
 
 /** May this player see the table? (Players saved before the lobby existed have no `lobby` field.) */
@@ -16,7 +17,7 @@ const allowed = (s: GameState, name: string) => (s.settings.allowNames || []).so
 /** A login with the right password: finds or adds the player by name; new names wait for approval when
  *  the table asks for it. Mutates the state (outside act(), like the old join; no undo step). */
 export function joinPlayer(s: GameState, rawName: string): Player {
-  const name = rawName.trim().slice(0, 30) || 'Player';
+  const name = clean(String(rawName)).trim().slice(0, 30) || 'Player'; // no control characters (shared/actions/base.ts)
   const ok = !s.settings.approval || allowed(s, name);
   let p = Object.values(s.players).find(pl => same(pl.name, name));
   if (!p) {

@@ -1110,6 +1110,7 @@ export const de: Record<string, string> = {
   'err.alreadyExtra': '{player} spielt {name} schon',
   'err.onlyPlayersRelease': 'Nur Spieler geben Charaktere ab',
   'err.noCharacter': 'Du hast keinen Charakter',
+  'err.badAction': 'Ungültige Aktion {action}: {why}',
   'err.notAllowed': 'Nicht erlaubt',
   'err.actionUsed': 'Aktion schon verbraucht',
   'err.bonusUsed': 'Bonusaktion schon verbraucht',

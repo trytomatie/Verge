@@ -25,7 +25,7 @@ export function ConnectAi({ state }: { state: GameState }) {
     <div className="col">
       <label className="row">
         {t('ai.roleLabel')}
-        <select className="field" value={role} onChange={e => send({ type: 'settings', patch: { aiRole: e.target.value } })}>
+        <select className="field" value={role} onChange={e => send({ type: 'settings', patch: { aiRole: e.target.value as GameState['settings']['aiRole'] } })}>
           {(['off', 'full', 'codm', 'npcs'] as const).map(r => <option key={r} value={r}>{t(`ai.role.${r}`)}</option>)}
         </select>
       </label>

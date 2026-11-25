@@ -41,6 +41,7 @@ import { syncZones } from './rules/zones.ts';
 import { itemsAfter } from './rules/items.ts';
 import { beginFight, finishFight, openFight, recordStep } from './replay.ts';
 import { carryOf, carryOver } from './undo.ts';
+import { checkAction } from './validate.ts';
 
 export interface Ctx {
   state: GameState;
@@ -589,7 +590,10 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
     }
   }
 
-  function run(actor: Actor, action: Action): ActResult {
+  function run(actor: Actor, input: Action): ActResult {
+    const checked = checkAction(input); // types, sizes, control characters (server/validate.ts)
+    if ('refused' in checked) return checked.refused;
+    const action = checked.action;
     if (action.type === 'undo') {
       if (actor.role !== 'dm') return { ok: false, error: 'Only the DM can undo' };
       if (!undoStack.length) return { ok: false, error: 'Nothing to undo' };

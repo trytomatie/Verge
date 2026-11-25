@@ -1111,6 +1111,7 @@ export const en: Record<string, string> = {
   'err.alreadyExtra': '{player} already plays {name}',
   'err.onlyPlayersRelease': 'Only players release characters',
   'err.noCharacter': 'You have no character',
+  'err.badAction': 'Invalid {action}: {why}',
   'err.notAllowed': 'Not allowed',
   'err.actionUsed': 'Action already used',
   'err.bonusUsed': 'Bonus action already used',

@@ -2,7 +2,8 @@
 // the AI tools (server/mcp.ts).
 import type { PickOption } from './classes/types.ts';
 //
-// Rules actions (send with table.act / the websocket, `type` = the name):
+// Rules actions (send with table.act / the websocket, `type` = the name; the checked argument types are the
+// schemas in shared/actions):
 //   startCombat  { tokens?: Id[] }             roll initiative (sheet bonus) for the listed tokens or every visible one; round 1
 //   setInitiative{ order: {token, init}[] }    DM edits the order
 //   nextTurn     {}                             end the current turn (players: only their own); skips the dead

@@ -20,6 +20,7 @@ import {
 import type { Hub } from './events.ts';
 import type { ActResult, Handler, Table } from './table.ts';
 import { cleanChannel, type ChatMsg } from './twitch-irc.ts';
+import { STREAM_ACTIONS as STREAM_ACTION_TYPES } from '../shared/actions/index.ts';
 
 const MIN = 60_000;
 const VOTE_SHOW_MS = 15_000; // an ended vote stays on the overlay this long
@@ -107,7 +108,7 @@ export interface StreamDeps {
 
 type Note = string; // a message key packed with msg() (the DM's chat list shows it translated)
 
-const STREAM_ACTIONS = new Set(['streamConfig', 'streamConnect', 'streamDisconnect', 'streamChat', 'streamVote', 'streamVoteEnd', 'streamApprove', 'streamSuggestRemove', 'streamPoolClear', 'streamBoardReset', 'streamName']);
+const STREAM_ACTIONS = new Set<string>(STREAM_ACTION_TYPES); // shared/actions: the client types its sends with the same list
 const DM: Actor = { role: 'dm' };
 const AI: Actor = { role: 'ai' };
 

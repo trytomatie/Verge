@@ -13,6 +13,9 @@ Working rules:
   `server/rules/` (via `table.act`). Clients and the AI only send actions. Dice roll on the server.
 - Handlers validate first and return an error string to refuse; a refused or crashing action is
   rolled back automatically, so don't emit events before you know the action succeeds.
+- Every action type has a zod schema in `shared/actions/` (checked in `table.act` by `server/validate.ts`;
+  unknown fields are dropped, strings lose control characters). A new handler or a new field it reads
+  needs its schema entry too; `tests/actions.test.ts` fails on a handler without one.
 - Players see `viewFor()` (server/view.ts): never send DM-only data (notes, secrets, hidden tokens,
   NPC stats, secret rolls) to a player. Add a test when you add a field that may be secret.
 - TypeScript runs natively in Node 24 (type stripping): only erasable syntax (no enums, namespaces or
