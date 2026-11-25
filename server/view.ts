@@ -173,6 +173,7 @@ export function partyView(s: GameState): GameState {
     narration: s.narration,
     audio: s.audio,
     time: s.time,
+    clock: s.clock,
     logN: s.logN,
   };
 }
@@ -225,6 +226,7 @@ export function viewFor(s: GameState, who: Who): GameState {
     journal: journalFor(s, who), // no hidden quests/entries, DM notes or others' private notes
     audio: s.audio,
     time: s.time,
+    clock: s.clock,
     fightList: s.settings.prep ? undefined : fightList(s), // the fights' steps come on request, filtered (fightFor)
     sceneChange: s.sceneChange,
     rest: s.rest,

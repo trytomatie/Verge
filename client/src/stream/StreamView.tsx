@@ -18,7 +18,8 @@ import { condIcon } from '../icons.ts';
 import { uiHave } from '../player/bar.tsx';
 import { charOfToken, condName, HpBar, isDown, logText, Portrait, tokensOf } from '../ui.tsx';
 import { TimeAnnounce, TimePlaque } from '../time.tsx';
-import { hasTime } from '../../../shared/time.ts';
+import { clockShown, hasTime } from '../../../shared/time.ts';
+import { CalendarClock } from '../clock.tsx';
 import './stream.css';
 
 const noSend = async () => ({ ok: false });
@@ -38,19 +39,20 @@ function StreamView({ state, me }: { state: GameState; me: Me }) {
   return (
     <div className="stream" data-ui={opts.ui ? '1' : '0'}>
       {scene && !state.settings.prep ? (
-        <MapView state={state} me={me} send={noSend} watch={{ follow: followOf(state), scale: opts.scale, top: opts.ui ? (state.combat ? 180 : 0) + (hasTime(state.time) ? 56 : 0) : 0, bottom: opts.ui ? 130 : 0 }} />
+        <MapView state={state} me={me} send={noSend} watch={{ follow: followOf(state), scale: opts.scale, top: opts.ui ? (state.combat ? 180 : 0) + (hasTime(state.time) && !clockShown(state) ? 56 : 0) : 0, bottom: opts.ui ? 130 : 0 }} />
       ) : (
         <div className="curtain"><span className="win ttl">{t('pl.preparing')}</span></div>
       )}
       {opts.ui && (
         <>
-          {(state.combat || hasTime(state.time)) && (
+          {(state.combat || (hasTime(state.time) && !clockShown(state))) && (
             <div className="stream-top hud-top">
-              <TimePlaque time={state.time} className="streamtime" />
+              {!clockShown(state) && <TimePlaque time={state.time} className="streamtime" />}
               {state.combat && <TurnOrder state={state} />}
             </div>
           )}
           <TimeAnnounce time={state.time} />
+          <CalendarClock state={state} where="stream" />
           <Subtitles log={state.log} />
           <PartyRow state={state} />
           <DiceOverlay state={state} me={me} />

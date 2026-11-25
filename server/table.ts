@@ -70,7 +70,9 @@ const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'redo', 'sfx', '
   // the AI's topic notes (server/dmtools.ts), same reason
   'topicNote', 'ruling',
   // the Twitch chat hooks (server/stream.ts): chat must not fill the undo list
-  'streamLog', 'cheer']);
+  'streamLog', 'cheer',
+  // moving the calendar clock widget (server/time.ts): layout, not a game step
+  'placeClock']);
 
 /* ------------------------------------------------------------ helpers (used by rules too) */
 

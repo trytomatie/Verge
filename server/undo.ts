@@ -10,7 +10,7 @@ import type { GameState } from '../shared/types.ts';
 
 /** The parts of the state the NO_UNDO actions write. Undoable actions write some of them too (an AI request makes
  *  a job, a gambit adds a ruling, topicRemove): the merge takes back only what the undone step changed. */
-export const CARRY = ['chat', 'asks', 'jobs', 'memory', 'topics', 'rulings', 'requests', 'log'] as const;
+export const CARRY = ['chat', 'asks', 'jobs', 'memory', 'topics', 'rulings', 'requests', 'log', 'clock'] as const;
 
 /** These parts of the state, as JSON (kept next to each undo snapshot). */
 export const carryOf = (s: GameState): string => JSON.stringify(Object.fromEntries(CARRY.map(k => [k, s[k]])));

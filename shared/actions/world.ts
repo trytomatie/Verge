@@ -144,8 +144,18 @@ export const worldActions = [
     text: str(TEXT).nullish(),
     day: z.union([num(), str(NAME)]).nullish(),
     addDays: num().optional(),
+    step: num().optional(),
+    date: z.object({ month: z.union([num(), str(NAME)]), date: num(), year: num().optional() }).nullish(),
     clear: bool().optional(),
   }),
+  act('setCalendar', {
+    weekdays: arr(str(NAME), 100).optional(),
+    months: arr(z.object({ name: str(NAME), days: num() }), 100).optional(),
+    year: z.union([num(), str(NAME)]).nullish(),
+    era: str(NAME).nullish(),
+    clear: bool().optional(),
+  }),
+  act('placeClock', { x: num().optional(), y: num().optional(), size: str(NAME).optional(), hidden: bool().optional() }),
 
   // sceneready.ts
   act('sceneReady', { ready: bool().optional() }),

@@ -41,6 +41,8 @@ import { AudioSettings } from '../audio/ui.tsx';
 import { StreamLink } from '../stream/StreamLink.tsx';
 import { TimePicker } from './TimePicker.tsx';
 import { TimeAnnounce, TimePlaque } from '../time.tsx';
+import { CalendarClock } from '../clock.tsx';
+import { clockShown } from '../../../shared/time.ts';
 import { Toggle } from '../toggle.tsx';
 import { SceneReadyDm } from '../sceneready.tsx';
 import { RestDm } from '../restcard.tsx';
@@ -179,8 +181,9 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           {!rv && <SceneReadyDm state={state} />}
           {!rv && <RestDm state={state} />}
           {/* hud-top: the narration banner goes under the time plaque (map/stage.ts) */}
-          <TimePlaque time={state.time} className="dmtime hud-top" />
+          {!clockShown(state) && <TimePlaque time={state.time} className="dmtime hud-top" />}
           <TimeAnnounce time={state.time} />
+          {!rv && <CalendarClock state={state} where="dm" dm />}
           {menu && (
             <TokenMenu key={`${menu.token}:${menu.x}:${menu.y}`} at={menu} title={charOfToken(state, menu.token)?.sheet.name || state.scenes[state.activeScene]?.tokens[menu.token]?.name || ''}
               onClose={() => setMenu(null)} items={dmTokenItems(state, menu.token, {

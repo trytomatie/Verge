@@ -41,7 +41,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
   ]),
   live: new Set([
     ...COMMON, 'reply_dm', 'job_create',
-    'say', 'narrate', 'set_time', 'talk', 'talk_end', 'emote', 'sfx', 'music', 'ambience', 'roll_dice',
+    'say', 'narrate', 'set_time', 'set_calendar', 'talk', 'talk_end', 'emote', 'sfx', 'music', 'ambience', 'roll_dice',
     'move_token', 'place_token', 'remove_token', 'reveal', 'scene', 'set_fog', 'set_light', 'set_surface', 'set_doors', 'view_map',
     'start_combat', 'set_tactics', 'monster_turn', 'next_turn', 'end_combat', 'hotbar', 'use_action',
     'set_hp', 'death_save', 'rest', 'spend_hit_dice', 'rule', 'reward', 'encounter', 'list_npcs', 'list_scenes', 'note', 'read_log', 'act',
@@ -55,7 +55,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
     // creation: creatures, scenes and maps, shops, quests, handouts, items
     'create_npc', 'update_npc', 'ai_request_done', 'list_npcs', 'create_pc', 'create_scene', 'set_walls', 'set_doors', 'suggest_walls', 'view_map', 'set_entry', 'list_scenes',
     'shop', 'list_shops', 'list_items', 'reward_draft', 'handout', 'add_quest', 'update_quest', 'complete_objective',
-    'journal_entry', 'read_log', 'note', 'read_topic', 'encounter',
+    'journal_entry', 'read_log', 'note', 'read_topic', 'encounter', 'set_calendar',
     'set_area', 'remove_area', 'prepare_encounter', 'edit_encounter', 'list_encounters', 'remove_encounter', 'scale_fight', // a scene's areas and prepared fights
   ]),
 };
