@@ -86,6 +86,10 @@ export const SPELL_FX: Record<string, SpellFx> = {
   'acid splash': L('splash', ACID, { hit: 'drops' }),
   'word of radiance': L('nova', GOLD, { r: 1, n: 1 }),
   'thunderclap': L('nova', THUNDER, { r: 1, n: 2 }),
+  'sword burst': L('nova', FORCE, { r: 1, n: 3 }), // Xanathar's / Tasha's: the cheap ones; the rest derive
+  'lightning lure': L('lash', SHOCK),
+  'green-flame blade': L('zap', GREEN),
+  'frostbite': L('puff', ICE),
   'guidance': L('aura', [0xfde68a, 0xffffff]),
   'spare the dying': L('rise', [0xcbd5e1, 0xffffff], { hit: 'cloud' }),
   'light': L('glow', [0xfde68a, 0xffffff]),
