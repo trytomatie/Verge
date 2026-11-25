@@ -312,7 +312,14 @@ other PCs and runs the table).
   contract in `map/api.ts`; `map/post.ts` = post-processing: bloom, colour grade, vignette, off with
   localStorage `verge.fx=off`; the bloom strength follows `map/bloom.ts` (localStorage `verge.bloom`, 0-2, 1 =
   bloomScale 0.8, 0 drops the filter; read each frame, set by the Bloom slider `BloomRow` in `audio/ui.tsx`'s
-  `AudioSettings`, so player menu and DM settings both have it)); spell looks: `map/spellfx.ts` = one table of ~140 hand-tuned looks
+  `AudioSettings`, so player menu and DM settings both have it); game juice on the map: `client/juice.ts`
+  (`juiceLevel()` 'full' | 'reduced', `onJuice`, `useJuice`; localStorage `verge.juice`, default from
+  prefers-reduced-motion; toggle `JuiceRow` in `AudioSettings`; the HUD reads it too) gates hit-stop, white
+  flash, knockback, crit screen shake, dodge sway, turn hop, camera ease to the acting token (only off-screen /
+  near the edge, never while dragging, aiming, painting, WASD or zooming), landing squash and step puffs;
+  numbers/tags (`Effects.pop`), the swoosh turn banner (`Effects.flash`) and the planned path line (hover a
+  reachable square) show at both levels. All curves are pure in `map/anim.ts` (tests/map-juice.test.ts); the
+  server's `save` event (saveRoll against a DC) gives the Saved / Failed tags); spell looks: `map/spellfx.ts` = one table of ~140 hand-tuned looks
   (recipe + colours: beam, rays, tether, cone, cloud, vines, sigil, ward, chains, glyphs like hearts/z's/notes...),
   every other SPELLS key gets `derivedFx` from its data (type, shape, school; tested); drawn with the pixel-particle
   primitives in `effects.ts` (spark, burst, beam, trail, glyph, cloud...); 'sheet' = the fire sprite sheet. The 22

@@ -293,6 +293,14 @@ Open the link, type your name and the table password, pick your character. If th
   (no glow) to 200%; 100% is the normal look. It changes the map at once and is kept in this browser.
   For slow computers, `localStorage.setItem('verge.fx', 'off')` in the browser console switches every map
   effect off (then the slider is greyed out).
+- **Hits feel like hits:** a blow freezes attacker and target for a split second, the target flashes white
+  and is knocked back a little; the number pops out and arcs away (crits: bigger, with a short screen shake);
+  heals float up green; a miss whooshes and the target sways aside with a "Miss"; saving throws show
+  "Saved" or "Failed". At a turn's start a banner swooshes in ("Your turn" on your own), the token hops once,
+  and the camera glides to it if it is off-screen (never while you drag, aim or zoom). Walks end with a
+  little squash, steps kick up dust, and hovering a square you can reach draws your path.
+- **Reduce effects** (Menu, and the DM's Settings): no screen shake, hit pauses, knockback or camera moves;
+  numbers and text still show. On by default when your system asks for reduced motion; kept in this browser.
 - **Handouts:** a letter, a note or a picture the DM shows you pops up (pictures zoom with the wheel or
   +/-; Esc closes); **Menu > Handouts** opens them again.
 - **Rewards:** loot and quest rewards pop up in a reward window (items, spells, gold, XP, levels; hover an
