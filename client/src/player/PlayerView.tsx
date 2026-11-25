@@ -170,7 +170,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
         </div>
       )}
       {selected && selected !== myToken?.id && charOfToken(state, selected) && (
-        <div className="win col scroll" style={{ position: 'absolute', right: 8, top: 52, width: 260, maxHeight: 'calc(100vh - 210px)', zIndex: 4 }}>
+        <div className="win col scroll lookpanel" style={{ position: 'absolute', right: 106, top: 52, width: 260, maxHeight: 'calc(100vh - 60px - var(--bar-h, 188px))', zIndex: 4 }}> {/* left of the Dice / Draw / Emote column, above the action bar */}
           <div className="row" style={{ justifyContent: 'space-between' }}><span className="ttl">{t('pl.look')}</span><button className="icon-btn" onClick={() => setSelected(null)} aria-label={t('ui.close')}>✕</button></div>
           <CharCard state={state} c={charOfToken(state, selected)!} readOnly />
         </div>
