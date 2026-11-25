@@ -10,6 +10,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { createHub } from '../server/events.ts';
 import { createMcp } from '../server/mcp.ts';
 import { createTable } from '../server/table.ts';
+import { connectPrompt, heavyPrompt } from '../shared/connect.ts';
 import { makeState, sheet } from './fixture.ts';
 
 const DM = { role: 'dm' } as const;
@@ -72,6 +73,12 @@ test('start_combat rates the fight; scale_fight brings it on target; look_at_tab
   assert.match(scaled, /Cellar scaled: .*Kobold foreman.* added \(113 to \d+ adjusted XP, now (Medium|Hard)\)/);
   assert.match(await text('look_at_table'), /Difficulty: (MEDIUM|HARD) .*: on target\./);
   assert.match(await text('scale_fight'), /^Refused: The fight already reaches Normal/);
+});
+
+test('the connect prompts tell the DM roles to check difficulty and scale fights below the target', () => {
+  assert.match(connectPrompt({ url: 'u', token: 't', role: 'full' }), /encounter before you place them.*below the target.*scale_fight/);
+  assert.match(heavyPrompt({ url: 'u', role: 'live' }), /below the target", scale_fight/);
+  assert.match(heavyPrompt({ url: 'u', role: 'worker' }), /scale_fight fight=<id>/);
 });
 
 test("an NPC's turn comes with a tactics hint", async () => {

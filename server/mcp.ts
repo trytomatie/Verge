@@ -868,7 +868,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'set_tactics',
-      description: 'Monster tactics for this fight, once at the start ("kobolds swarm the weakest, flee at half HP; the shaman stays back and casts"). The engine plays monster turns from it.',
+      description: 'Monster tactics for this fight, once at the start ("kobolds swarm the weakest, flee at half HP; the shaman stays back and casts"). The engine plays monster turns from it; without "weakest" or "casters" it already goes for a foe it reaches that is bloodied or concentrating before the nearest. Keywords: casters first, weakest, flee at half / below 30%, keep distance, hold, finish the downed, aggressive, skirmisher, support, boss.',
       shape: { text: z.string() },
       fn: a => run('tactics', { text: a.text }),
     },

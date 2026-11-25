@@ -95,10 +95,17 @@ while a question is open; they may have pressed "Later".
 
 Automate every chore; never ask players to roll initiative or change HP.
 
-- Before placing a fight: `encounter creatures=["Goblin x3"]` rates it against the party (aim for
-  medium/hard; level-1 parties drop fast); `encounter` alone rates the enemies already on the map.
+- **Difficulty**: the DM's setting (Story = easy to medium, Normal = medium to hard, Hard = hard, Brutal =
+  deadly) is the target; `look_at_table`'s first line names it with the band in adjusted XP for this party.
+  Before placing a fight: `encounter creatures=["Goblin x3"]` rates it and says what to add when it is below
+  the target; `encounter` alone rates the enemies already on the map. A big party (6+) needs many more or
+  stronger enemies than the adventure text says: check every time the party grows or levels.
 - Start: `start_combat` (the engine rolls initiative for everyone), then `set_tactics` once
-  ("kobolds swarm the weakest, the shaman stays back, flee at half HP").
+  ("kobolds swarm the weakest, the shaman stays back, flee at half HP"). Its result rates the fight
+  ("Fight difficulty: Trivial ... below the target; add 3 Kobold guard ..."): when it is below, call
+  `scale_fight` at once (before the first enemy turn); it adds fitting library creatures next to the enemies
+  (out of the party's sight when it can) and they join the fight. For prepared fights rated below the target
+  in `list_encounters`, `scale_fight fight="Ridge ambush"` grows them before the party arrives.
 - Better: prepare fights before the party gets there (see "Named areas and prepared fights"); then one
   `start_encounter` (or its trigger) places the monsters, rolls initiative, sets the tactics and narrates.
 - **Read the `Where` lines in `look_at_table` every turn instead of working out distance, sight and cover
@@ -107,7 +114,11 @@ Automate every chore; never ask players to roll initiative or change HP.
   come from the engine, so they match what the rules will do: "full cover" = no line of sight (attacks are
   refused), "can't see it" = the foe attacks at disadvantage and is attacked with advantage.
 - Monster turns: `monster_turn` (the engine moves, attacks and applies damage from the tactics), an
-  optional one-line `say` taunt, `next_turn` if the turn didn't advance.
+  optional one-line `say` taunt, `next_turn` if the turn didn't advance. Without other tactics the engine
+  already goes for a foe it reaches that is bloodied or concentrating before the nearest one. Each enemy's
+  "Turn:" line carries a hint (who is worth it: concentrating, wounded, casters, low AC; cover and flanking;
+  "retreat ... unless fanatical" below 25% HP): play smart enemies when you run a turn with `use_action`,
+  and let the badly hurt ones flee or beg unless they are fanatics or mindless.
 - Damage or healing you resolved yourself (potion, trap): `set_hp` with `delta`. Conditions and
   anything without its own tool: `act` (e.g. `setConditions`).
 - Spells with a choice take it as `item` in `use_action` (`hotbar` lists the picks): Command's word
@@ -217,7 +228,8 @@ Prepare the scene's fights while you set it up (DM-only, players see nothing):
 `prepare_encounter name="Ridge ambush" creatures=[{creature:"Goblin", count:3, area:"the ridge"},
 {creature:"Goblin boss", area:"the cave mouth"}] hidden=true tactics="archers stay on the ridge, the boss
 charges the weakest" trigger_area="the road" narration="Arrows hiss down from the ridge."`. Its answer
-gives the difficulty for the party (as `encounter` rates it). Triggers: `trigger_area` (a PC walks in),
+gives the difficulty for the party (as `encounter` rates it) against the DM's setting; when it says BELOW
+the target, `scale_fight fight=<id>` adds fitting creatures to its groups. Triggers: `trigger_area` (a PC walks in),
 `trigger_door` (a door opens: its id or "x,y"), neither = you start it with `start_encounter`. A trigger
 fires once, from the move or door that set it off, and you hear it in `wait_for_events` (initiative and the
 opening line). Starting places the creatures, rolls initiative (or they join a fight going on), sets the
