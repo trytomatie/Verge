@@ -333,6 +333,11 @@ export const combatHandlers: Record<string, Handler> = {
       ? a.tokens.map(id => tokenOf(s, id))
       : bodies(s).filter(b => !b.t.hidden && !has(b.c, 'dead')).map(b => b.t);
     if (list.some(t => !t)) return 'No such token';
+    // a hand-picked list (the AI's start_combat) also brings what the listed creatures own: a familiar, a summon, a steed
+    if (a.tokens?.length) {
+      const owners = new Set((list as Token[]).map(t => t.charId).filter(Boolean));
+      for (const b of bodies(s)) if (b.c.owner && owners.has(b.c.owner) && !b.t.hidden && !has(b.c, 'dead') && !list.includes(b.t)) list.push(b.t);
+    }
     const fighters = (list as Token[]).flatMap(t => {
       const c = charOfToken(s, t.id);
       return c ? [{ t, c }] : [];
