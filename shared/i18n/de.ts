@@ -191,6 +191,8 @@ export const de: Record<string, string> = {
   'invite.title': 'Spieler beitreten',
   'invite.link': 'Link',
   'invite.linkWeb': 'Internet-Link',
+  'invite.linkHome': 'Heimnetz',
+  'invite.preparing': 'Vorbereitung: Spieler können noch nicht beitreten. Wähle zuerst „Für Spieler öffnen“ im Menü des Tray-Symbols.',
   'invite.show': 'Zeigen',
   'invite.hide': 'Verbergen',
   'invite.web.off': 'Internet-Link: aus (nur Spieler im Heimnetz)',

@@ -22,6 +22,7 @@ import { campaignDir, load, makeSaver, ROOT } from './store.ts';
 import { createTable } from './table.ts';
 import { settleSceneChange } from './sceneready.ts';
 import { startTunnel, type Tunnel } from './tunnel.ts';
+import { lanUrl } from './lan.ts';
 import { createStream } from './stream.ts';
 import { createTwitchChat, type TwitchChat } from './twitch-irc.ts';
 import { eventFor, fightFor, tokenVisible, viewFor } from './view.ts';
@@ -487,7 +488,7 @@ export async function startServer(opts: ServerOptions = {}) {
           player: who.role === 'player' ? s.players[who.id] : undefined,
           campaign: s.campaign.name,
           // DM extras: the links to hand out
-          ...(who.role === 'dm' ? { mcpToken: cfg.mcpToken, password: cfg.password, publicUrl } : {}),
+          ...(who.role === 'dm' ? { mcpToken: cfg.mcpToken, password: cfg.password, publicUrl, lanUrl: homeLink(), localOnly } : {}),
         });
       }
       // the DM uploads a map picture (raw body, ?name=); it lands in the save folder and is served under /c/maps/
@@ -651,10 +652,11 @@ export async function startServer(opts: ServerOptions = {}) {
     const { createServer } = await import('vite');
     vite = await createServer({ configFile: path.join(root, 'vite.config.ts'), server: { middlewareMode: true, hmr: { server } }, appType: 'spa' });
   }
+  const loopbackOnly = !!(cfg.tunnel || localOnly); // nobody else in the home network reaches it then
   try {
     await new Promise<void>((ok, fail) => {
       server.once('error', fail);
-      server.listen(cfg.port, cfg.tunnel || localOnly ? '127.0.0.1' : '0.0.0.0', () => {
+      server.listen(cfg.port, loopbackOnly ? '127.0.0.1' : '0.0.0.0', () => {
         server.off('error', fail);
         ok();
       });
@@ -670,8 +672,12 @@ export async function startServer(opts: ServerOptions = {}) {
   }
   const port = (server.address() as import('node:net').AddressInfo).port;
   const local = `http://localhost:${port}`;
+  /** The link for players in the home network ('' when they can't reach the table), read again each time: a laptop may change networks. */
+  const homeLink = () => lanUrl(port, loopbackOnly);
   console.log(`Verge: ${table.state.campaign.name}`);
-  console.log(`  Players: ${local}   password: ${cfg.password}`);
+  if (localOnly) console.log(`  Preparing: this PC only, players can't join yet`);
+  else if (homeLink()) console.log(`  Players: ${homeLink()}   password: ${cfg.password}   (on this PC: ${local})`);
+  else console.log(`  Players: ${local}   password: ${cfg.password}`);
   console.log(`  DM:      ${local}/dm?key=${cfg.dmKey}`);
   console.log(`  AI MCP:  ${local}/mcp   (Bearer token in verge.config.json, shown on the DM's Connect AI page)`);
   campaigns.list(); // warns about an id that is both built-in and custom
@@ -717,6 +723,8 @@ export async function startServer(opts: ServerOptions = {}) {
     customCampaignsDir: customDir,
     /** The internet link while the tunnel runs, else ''. */
     publicUrl: () => publicUrl,
+    /** The home-network link for players, '' when they can't reach it there (server/lan.ts). */
+    lanUrl: homeLink,
     tunnel: { open: openTunnel, close: closeTunnel, running: () => !!tunnel },
     campaigns: { list: () => campaigns.list(), active: () => cfg.campaign, switchTo: switchCampaign },
     /** The DM's login cookie value (cookie name: COOKIE), for a window that should open signed in. */

@@ -1096,7 +1096,9 @@ other PCs and runs the table).
   (password + name -> player, cookie), `/dm?key=`, `/stream?key=` (above), `/c/*` campaign files, `/assets/*` sprites, websocket
   `/ws`, MCP, Vite middleware in `--dev`, cloudflared with `--tunnel`. Every folder is an option (config,
   saves, built-in and custom seeds, dist, assets; defaults = the repo); port 0 = any free port. Returns
-  `{ url, port, cfg, publicUrl(), tunnel.open/close/running, campaigns.list/active/switchTo, dmCookie(), stop() }`;
+  `{ url, port, cfg, publicUrl(), lanUrl(), tunnel.open/close/running, campaigns.list/active/switchTo, dmCookie(), stop() }`;
+  `lanUrl()` (`server/lan.ts`, also in the DM's `/api/session` and the tray's Copy player link) is the home-network
+  player link, '' while it listens on 127.0.0.1 only (Prepare, or `--tunnel` at start);
   `stop()` flushes the save first, then closes sockets and the port; a busy port rejects with EADDRINUSE.
   Saves: `saves/<campaign>/state.json` (atomic) + history; seed `<seeds>/<id>/campaign.json`.
 - **Dev review tool** (`client/src/review/`, `server/review.ts`, tests `tests/review.test.ts`, e2e `review.spec.ts`):

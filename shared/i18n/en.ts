@@ -192,6 +192,8 @@ export const en: Record<string, string> = {
   'invite.title': 'Players join',
   'invite.link': 'Link',
   'invite.linkWeb': 'Internet link',
+  'invite.linkHome': 'Home network',
+  'invite.preparing': "Preparing: players can't join yet. Choose \"Open to players\" in the tray icon's menu first.",
   'invite.show': 'Show',
   'invite.hide': 'Hide',
   'invite.web.off': 'Internet link: off (players on your home network only)',

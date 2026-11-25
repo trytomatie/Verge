@@ -1,5 +1,6 @@
 // The DM's "Players join" card (the Settings tab): the link players open and the table password from
-// verge.config.json (/api/session hands both to the DM only). The password stays hidden until Show (the DM may be
+// verge.config.json (/api/session hands both to the DM only). The link is this PC's home-network address
+// (server/lan.ts), not localhost, which only works on the DM's own PC; while preparing there is no link at all. The password stays hidden until Show (the DM may be
 // streaming this screen); Copy works either way. The internet link (a Cloudflare tunnel, /api/tunnel) starts and
 // stops here: its address arrives a few seconds after Start and changes if cloudflared restarts, so the card asks
 // again while it runs.
@@ -7,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { t } from '../../../shared/i18n/index.ts';
 import { toast } from '../ui.tsx';
 
-type Info = { password?: string; publicUrl?: string };
+type Info = { password?: string; publicUrl?: string; lanUrl?: string; localOnly?: boolean };
 type Tunnel = { running: boolean; url: string; missing: boolean };
 
 const tunnelApi = (op?: 'open' | 'close'): Promise<Tunnel | null> =>
@@ -31,7 +32,9 @@ export function TableInvite() {
   if (!info.password) return null;
   const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast(t('ui.copied')));
   const web = tun ? tun.url : info.publicUrl || '';
-  const links = [location.origin, ...(web && web !== location.origin ? [web] : [])];
+  // localhost only as the fallback: no network, or the table listens on this PC only
+  const home = info.lanUrl || location.origin;
+  const links = info.localOnly ? [] : [home, ...(web && web !== home ? [web] : [])];
   const toggle = async () => {
     setBusy(true);
     const v = await tunnelApi(tun?.running ? 'close' : 'open');
@@ -45,12 +48,13 @@ export function TableInvite() {
       <span className="ttl">{t('invite.title')}</span>
       {links.map((l, i) => (
         <div key={l} className="row">
-          <span>{t(i ? 'invite.linkWeb' : 'invite.link')}</span>
+          <span>{t(i ? 'invite.linkWeb' : info.lanUrl ? 'invite.linkHome' : 'invite.link')}</span>
           <code className="grow dim" style={{ overflowWrap: 'anywhere' }}>{l}</code>
           <button className="chip" onClick={() => copy(l)}>{t('ui.copy')}</button>
         </div>
       ))}
-      {tun && (
+      {info.localOnly && <span className="dim">{t('invite.preparing')}</span>}
+      {tun && !info.localOnly && (
         <div className="row">
           <span className="grow dim">
             {tun.missing ? t('invite.web.missing') : tun.running ? (tun.url ? t('invite.web.on') : t('invite.web.starting')) : t('invite.web.off')}

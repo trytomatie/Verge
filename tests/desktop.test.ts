@@ -14,6 +14,7 @@ import { dataPaths, defaultDataDir, importTable, isVergeFolder, onScreen, prepar
 import { startServer } from '../server/app.ts';
 import { COOKIE } from '../server/auth.ts';
 import { emptyState } from '../server/campaigns.ts';
+import { lanAddress } from '../server/lan.ts';
 import { configuredCampaign, configuredPort, tableControl } from '../desktop/table.ts';
 import { t } from '../shared/i18n/index.ts';
 
@@ -251,7 +252,6 @@ async function freePort(): Promise<number> {
   await new Promise(ok => s.close(ok));
   return p;
 }
-const lanAddress = () => Object.values(os.networkInterfaces()).flat().find(a => a && a.family === 'IPv4' && !a.internal)?.address;
 
 test('desktop launcher: the port field is checked, saved to the config and used by Start', async () => {
   const res = tmp();
@@ -305,6 +305,10 @@ test('desktop launcher: Prepare listens on this PC only with the curtain up; Ope
     assert.equal(ctl.mode(), 'prep');
     assert.equal(ctl.info().mode, 'prep');
     assert.equal(ctl.verge!.localOnly, true);
+    assert.equal(ctl.verge!.lanUrl(), '', 'no player link for the home network while preparing');
+    const dmSession = await (await fetch(`http://127.0.0.1:${port}/api/session`, { headers: { cookie: `${COOKIE}=${ctl.verge!.dmCookie()}` } })).json();
+    assert.equal(dmSession.localOnly, true, 'the Settings card says preparing instead of a link');
+    assert.equal(dmSession.lanUrl, '');
     assert.equal((await fetch(`http://127.0.0.1:${port}/api/session`)).status, 401, 'this PC gets in');
     if (lan) await assert.rejects(fetch(`http://${lan}:${port}/api/session`), 'nobody in the home network');
     const l = await login();
@@ -322,6 +326,7 @@ test('desktop launcher: Prepare listens on this PC only with the curtain up; Ope
     assert.equal(ctl.verge!.flush(), true);
     assert.equal(saved().prep, false, 'the curtain is down');
     if (lan) assert.equal((await fetch(`http://${lan}:${port}/api/session`)).status, 401, 'the home network gets in now');
+    assert.equal(ctl.verge!.lanUrl(), lan ? `http://${lan}:${port}` : '', 'the player link is the home-network address');
     assert.equal((await login()).status, 200);
     assert.deepEqual(await ctl.openToPlayers(), { ok: true, url: ctl.verge!.url }, 'already open: nothing');
 
