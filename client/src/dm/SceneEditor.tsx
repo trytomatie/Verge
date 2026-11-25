@@ -7,7 +7,7 @@
 // over something of known length; switching an existing scene converts it on save (server sceneUpdate).
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../../../shared/i18n/index.ts';
-import { autoWalls, gridFit, gridFromBox, GRID_LIMITS, scaleFromLine, splitFurniture } from '../../../shared/scenes.ts';
+import { autoWalls, gridFit, gridFromBox, GRID_LIMITS, onlyBlankScene, scaleFromLine, splitFurniture } from '../../../shared/scenes.ts';
 import type { GameState, Id } from '../../../shared/types.ts';
 import { send, toast } from '../ui.tsx';
 import { Segmented, Toggle, UiIcon } from '../toggle.tsx';
@@ -59,7 +59,8 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
   const [name, setName] = useState(sc?.name || '');
   const [g, setG] = useState<G>(sc?.grid || { size: 100, offsetX: 0, offsetY: 0, feet: 5, cols: 20, rows: 15 });
   const [fog, setFog] = useState(false);
-  const [activate, setActivate] = useState(false);
+  // a new campaign's first real scene (only the blank Start scene so far) opens right away
+  const [activate, setActivate] = useState(() => id === 'new' && onlyBlankScene(state));
   const [helper, setHelper] = useState<Helper>(0); // squares across the box the DM drags, or 'line' (fine scale)
   const [lineFt, setLineFt] = useState(5); // how long the dragged line is (fine grid)
   const [sugg, setSugg] = useState<Sugg>(new Map());

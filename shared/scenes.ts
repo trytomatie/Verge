@@ -1,9 +1,18 @@
 // Scene helpers shared by the DM's scene editor and the server: fitting a grid on a map picture and
 // auto-wall suggestions sampled from it (walls vs low furniture), and where the party arrives. Pure functions (no DOM), tested in tests/scenes.test.ts.
-import type { Scene } from './types.ts';
+import type { GameState, Scene } from './types.ts';
 import { isBlocked, reachable } from './collision.ts';
 
 export type Grid = Scene['grid'];
+
+/** No map picture and no tile kit: an empty grid (a new campaign's Start scene). */
+export const blankScene = (sc: Scene | undefined) => !!sc && !sc.map && !sc.kit;
+
+/** The campaign has only one scene and it is blank: the next scene made should open at once. */
+export const onlyBlankScene = (s: Pick<GameState, 'scenes'>) => {
+  const all = Object.values(s.scenes);
+  return all.length === 1 && blankScene(all[0]);
+};
 
 /** Limits for a scene's grid (the server refuses anything outside). */
 // Fine scenes (feet = 1, shared/grid.ts) have 1 ft cells: a smaller cell size in px and more of them.

@@ -19,6 +19,8 @@ import { Campaigns } from './Campaigns.tsx';
 import { TableRules } from './TableRules.tsx';
 import { JoinActions, JoinToast, LobbySettings, StuckCards, StuckNotice } from '../lobby/Lobby.tsx';
 import { stuckPlayers } from '../../../shared/lobby.ts';
+import { blankScene } from '../../../shared/scenes.ts';
+import './flow.css';
 import { CreatureButtons, NewCreatureButton } from './CreatureEditor.tsx';
 import { bringParty, openSceneEditor, SceneEditorHost, switchToScene } from './SceneEditor.tsx';
 import { KitEditorHost, openKitEditor } from './KitEditor.tsx';
@@ -179,6 +181,13 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
               onDropNpc={(libraryId, x, y, hidden) => send({ type: 'placeToken', libraryId, x, y, hidden: hidden || spawnHidden || undefined })} />
           )}
           <ReplayBar rp={rp} over />
+          {!rv && blankScene(state.scenes[state.activeScene]) && (
+            <div className="map-empty-hint" role="note">
+              <span className="dim">{t('flow.noMap')}</span>
+              {/* a picture comes with a new scene (the editor makes it, and opens it when this one is a new campaign's blank Start) */}
+              <button className="chip on" onClick={() => openSceneEditor('new')}>{t('flow.addMap')}</button>
+            </div>
+          )}
           {!rv && <SceneReadyDm state={state} />}
           {!rv && <RestDm state={state} />}
           {/* hud-top: the narration banner goes under the time plaque (map/stage.ts) */}
@@ -604,7 +613,7 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
       {tab === 'rewards' && <RewardPanel state={state} />}
       {tab === 'settings' && <SettingsPanel state={state} />}
       {tab === 'trade' && <DmTrade state={state} />}
-      {tab === 'campaigns' && <Campaigns />}
+      {tab === 'campaigns' && <Campaigns online={Object.values(state.players).filter(p => p.online).length} />}
     </div>
   );
 }

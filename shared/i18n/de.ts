@@ -23,8 +23,10 @@ import { kitDe } from './kit.de.ts';
 import { timeDe } from './time.de.ts';
 import { romanceDe } from './romance.de.ts';
 import { restDe } from './rest.de.ts';
+import { flowDe } from './flow.de.ts';
 
 export const de: Record<string, string> = {
+  ...flowDe, // Ablauf für die SL: neue Kampagne, Einladen, Gespeichert, Verbindung, Desktop, DM-Link-Seite
   ...streamDe, // Streamen auf Twitch: Chat-Befehle, Overlay
   ...createDe, // character creation, level-up, races, backgrounds
   ...rewardDe, // Belohnungs-Fenster

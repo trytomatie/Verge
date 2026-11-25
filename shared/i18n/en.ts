@@ -24,8 +24,10 @@ import { kitEn } from './kit.en.ts';
 import { timeEn } from './time.en.ts';
 import { romanceEn } from './romance.en.ts';
 import { restEn } from './rest.en.ts';
+import { flowEn } from './flow.en.ts';
 
 export const en: Record<string, string> = {
+  ...flowEn, // the DM's flow: new campaign, invite, saved, connection, desktop controls, DM link page
   ...streamEn, // streaming on Twitch: chat hooks, overlay
   ...createEn, // character creation, level-up, races, backgrounds
   ...rewardEn, // reward popups

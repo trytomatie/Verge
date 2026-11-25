@@ -1,0 +1,6 @@
+/* DM-flow bits (DmView.tsx): the empty-map hint, the save indicator, the Invite players popup, the desktop app's
+   "preparing" banner. Kept here so the DM screen's layout CSS (theme.css) stays untouched. */
+
+/* a scene without a map picture: a small hint in the middle of the empty grid */
+.map-empty-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; display: flex; flex-direction: column;
+  align-items: center; gap: 6px; padding: 10px 14px; background: rgba(12, 11, 15, .82); border: 2px solid var(--edge-in); text-align: center; max-width: calc(100% - 32px); }
