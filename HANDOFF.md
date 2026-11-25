@@ -529,6 +529,21 @@ other PCs and runs the table).
   behind a wall, never on walls or other tokens, big tokens fit. NPCs stay. DM: **Bring the party** checkbox
   in the top bar (localStorage `verge.bringParty`, used by every switch button via `switchToScene`); MCP
   `scene bring_party`. shortcut: the entry shows only in the scene editor, not on the DM's map.
+- **Scene ready check** (`server/sceneready.ts`, client `client/src/sceneready.tsx`, tests `tests/scene-ready.test.ts`,
+  e2e `scene-ready.spec.ts`): `scene` and `sceneAdd activate` call `askSceneChange` first: with
+  `Settings.readyCheck` not false and at least one `waitedFor` player (online, let in, `charId` of an existing
+  character, not an AI `seat`), the switch is stored as `GameState.sceneChange {to, name, by, party, ready,
+  startedAt}` (log `log.sceneAsk`) instead; otherwise it switches as before and drops any waiting change
+  (`now: true` forces that; switching to the active scene does nothing). Actions: `sceneReady {ready?}` (players,
+  always for themselves; the last one switches), `sceneGo` / `sceneCancel` (DM side), `sceneSettle` (DM side, used
+  by `settleSceneChange`, which app.ts `broadcastState` runs before every broadcast: presence changes - socket
+  close, seat timeout, kick - finish a change nobody unready is left for; a removed target scene drops it). The
+  switch itself is `core.scene` with `now` as the asker (log `log.sceneGo` then `log.scene`); while a fight runs it
+  keeps waiting. Players get `sceneChange` through view.ts's `...s` (name only, no scene); the stream's allowlist
+  leaves it out. UI: player card in `.hud-top` under the status plaque; DM card over the top centre of the map;
+  Settings switch "Players confirm scene changes". MCP `scene` / `create_scene` take `now` and append "Waiting for
+  the players to be ready: ..." (`withWait`); `look_at_table` has a "Scene change waiting" line. app.ts clears every
+  saved `Player.online` at start, so a change left waiting over a restart switches on the first broadcast.
 - **Creatures as content** (`server/library.ts`, `server/library-mcp.ts`, `shared/statblock.ts`,
   `client/src/dm/CreatureEditor.tsx`): actions `libraryAdd` (`request` marks an `aiRequest` done) /
   `libraryUpdate` / `libraryRemove` (DM side), all through `cleanTemplate` (known fields only, clamped).
