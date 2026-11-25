@@ -9,7 +9,7 @@ import type { ClientMsg, ServerMsg } from '../shared/protocol.ts';
 import type { Actor, GameState } from '../shared/types.ts';
 import { clientIp, COOKIE, loadConfig, loginBlocked, makeAuth, newStreamKey, originOk, recordFailure, writeConfig, type Who } from './auth.ts';
 import { campaignStore } from './campaigns.ts';
-import { admitted, joinPlayer, loginPlayer } from './lobby.ts';
+import { admitted, joinPlayer, leaveLobby, loginPlayer, requestJoin } from './lobby.ts';
 import { createHub } from './events.ts';
 import { createMcp } from './mcp.ts';
 import { createSeatMcp } from './seat-mcp.ts';
@@ -602,6 +602,7 @@ export async function startServer(opts: ServerOptions = {}) {
       const pl = who.role === 'player' ? table.state.players[who.id] : undefined;
       if (who.role === 'player' && !pl) return void ws.close(4001, 'unknown player');
       if (pl) pl.online = true;
+      if (pl && requestJoin(table.state, pl)) saver.save(table.state); // still waiting: their request is back in the queue
       send(ws, { t: 'hello', you: { role: who.role, id: pl?.id, name: pl?.name } });
       if (seated(who)) send(ws, { t: 'state', s: stateFor(who) });
       broadcastState(); // a waiting player gets the lobby view from here
@@ -637,7 +638,10 @@ export async function startServer(opts: ServerOptions = {}) {
         clients.delete(ws);
         if (w?.role === 'dm') dmLeftAt = Date.now();
         const p = w?.role === 'player' ? table.state.players[w.id] : undefined;
-        if (p && ![...clients.values()].some(x => x.role === 'player' && x.id === p.id)) p.online = false;
+        if (p && ![...clients.values()].some(x => x.role === 'player' && x.id === p.id)) {
+          p.online = false;
+          if (leaveLobby(table.state, p.id)) saver.save(table.state); // gone while waiting: no Let in for a closed page
+        }
         broadcastState();
       });
     });

@@ -664,7 +664,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Lobby** (settings): **Players need my approval to join**. A new name lands in the DM queue and a
   popup with **Let in / Always allow / Deny**; known players walk in from their own browser (a known name
   from another browser always asks: "<name> logs in from a new browser"; letting it in hands that browser the
-  player and their PC). The player list there has **Kick**
+  player and their PC). One request per name: a player who closes the browser while waiting takes the request
+  (and the popup) along, it comes back if they reload, and a new try from another browser replaces the old one. The player list there has **Kick**
   (two clicks: disconnects, frees their PC, needs approval again). **The AI may let players in** allows
   the MCP tools `approve_player` / `deny_player`. The lobby is per campaign.
 - **Table rules** (settings): fight difficulty (see above), damage numbers for players, players end their own turn, hit chance when

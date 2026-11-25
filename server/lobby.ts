@@ -1,6 +1,8 @@
 // The lobby: who may sit at the table. With `settings.approval` on, a new name that logs in with the
 // password waits (Player.lobby = 'waiting', a 'join' item in the DM's queue) until the DM (or the AI, when
 // `settings.aiApproves`) lets them in. Known players get in directly; denied or kicked ones may ask again.
+// One request per name: a newer login of a waiting name replaces the older one, and a request leaves the queue
+// when the page that asked closes (it comes back if that page connects again), so Let in never admits a closed browser.
 // Players live in the game state, so the lobby is per campaign. main.ts sends a waiting player only
 // { t: 'lobby' } instead of the state and ignores their actions.
 import type { GameState, Id, Player } from '../shared/types.ts';
@@ -16,7 +18,29 @@ const allowed = (s: GameState, name: string) => (s.settings.allowNames || []).so
 
 const cleanName = (raw: string) => clean(String(raw)).trim().slice(0, 30) || 'Player'; // no control characters (shared/actions/base.ts)
 /** The player who owns this name (a pending claim on it doesn't count). */
-const byName = (s: GameState, name: string) => Object.values(s.players).find(pl => same(pl.name, name) && !pl.claims);
+const byName = (s: GameState, name: string) => Object.values(s.players).find(pl => same(pl.name, name) && !pl.claims);/** A record that only waits (or was turned away) goes with its request; its open page gets "gone" (app.ts closes
+ *  the sockets of unknown players). */
+const forget = (s: GameState, id: Id) => {
+  delete s.players[id];
+  dropRequest(s, id);
+};
+
+/** Puts a waiting player's request in the DM's queue unless it is there (a login, or their page connecting again).
+ *  True when it added one. */
+export function requestJoin(s: GameState, p: Player): boolean {
+  if (p.lobby !== 'waiting' || s.queue.some(q => q.kind === 'join' && q.from === p.id)) return false;
+  s.queue.push({ id: newId('q'), kind: 'join', from: p.id, text: p.claims ? `${p.name} (a known name, from a new browser)` : p.name });
+  return true;
+}
+
+/** A waiting player's last page closed: their request leaves the queue (it comes back when they connect again).
+ *  True when it removed one. */
+export function leaveLobby(s: GameState, id: Id): boolean {
+  if (s.players[id]?.lobby !== 'waiting') return false;
+  const n = s.queue.length;
+  dropRequest(s, id);
+  return s.queue.length !== n;
+}
 
 /** A login with the right password from a browser that may carry a player's cookie (`cookieId`, resolved).
  *  A new name, or a known name with that player's own cookie, joins as joinPlayer does. A known name without
@@ -26,16 +50,22 @@ const byName = (s: GameState, name: string) => Object.values(s.players).find(pl 
 export function loginPlayer(s: GameState, rawName: string, cookieId?: Id): Player | 'taken' {
   const name = cleanName(rawName);
   const known = byName(s, name);
+  if (known?.lobby === 'waiting' && known.id !== cookieId) {
+    // nobody let this name in yet: the newest login replaces the older one (a closed browser, a second try)
+    for (const o of Object.values(s.players)) if (o.claims === known.id) forget(s, o.id);
+    forget(s, known.id);
+    return joinPlayer(s, name);
+  }
   if (!known || known.id === cookieId) return joinPlayer(s, name);
   if (known.online || known.seat) return 'taken';
   let p = cookieId ? s.players[cookieId] : undefined;
   if (p?.claims !== known.id) {
-    // a new claim; older turned-away claims on this name go
-    for (const o of Object.values(s.players)) if (o.claims === known.id && o.lobby === 'denied') delete s.players[o.id];
+    // a new claim; older claims on this name go (one request per name: the newest)
+    for (const o of Object.values(s.players)) if (o.claims === known.id) forget(s, o.id);
     p = { id: newId('p'), name: known.name, lobby: 'waiting', claims: known.id };
     s.players[p.id] = p;
   } else if (p.lobby === 'denied') p.lobby = 'waiting'; // asks again
-  if (!s.queue.some(q => q.kind === 'join' && q.from === p.id)) s.queue.push({ id: newId('q'), kind: 'join', from: p.id, text: `${p.name} (a known name, from a new browser)` });
+  requestJoin(s, p);
   return p;
 }
 
@@ -51,8 +81,7 @@ export function joinPlayer(s: GameState, rawName: string): Player {
     s.players[p.id] = p;
   } else if (p.lobby === 'denied') p.lobby = ok ? undefined : 'waiting'; // asks again
   else if (p.lobby === 'waiting' && ok) p.lobby = undefined;
-  if (p.lobby === 'waiting' && !s.queue.some(q => q.kind === 'join' && q.from === p.id))
-    s.queue.push({ id: newId('q'), kind: 'join', from: p.id, text: name });
+  requestJoin(s, p);
   return p;
 }
 
@@ -67,6 +96,7 @@ export const lobbyHandlers: Record<string, Handler> = {
     const s = ctx.state, p = s.players[a.player];
     if (!mayDecide(s, ctx.actor.role)) return 'Only the DM lets players in (Settings: AI may approve)';
     if (!p) return 'No such player';
+    if (!p.lobby) return `${p.name} is already at the table`; // a second Let in: no second "joins the table"
     const known = p.claims ? s.players[p.claims] : undefined;
     if (known) {
       // a claim on a known name: this login plays as that player from now on (app.ts resolves the alias)

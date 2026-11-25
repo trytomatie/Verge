@@ -108,6 +108,8 @@ export function LobbySettings({ state }: { state: GameState }) {
           <span className="grow">{p.name}</span>
           <span className="dim">{p.lobby ? t(`lobby.st.${p.lobby}`) : p.online ? t('lobby.st.online') : t('lobby.st.offline')}</span>
           {p.lobby === 'waiting' ? (
+            // only while they ask (their page is open): a closed browser waits with no Let in (server/lobby.ts leaveLobby)
+            state.queue.some(q => q.kind === 'join' && q.from === p.id) &&
             <button className="chip on" onClick={() => send({ type: 'approve', player: p.id })}>{t('lobby.approve')}</button>
           ) : !p.lobby && (
             // two clicks: the first arms it

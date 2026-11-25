@@ -964,7 +964,9 @@ other PCs and runs the table).
   new name `Player.lobby = 'waiting'` + a 'join' queue item; handlers `approve` (`always` ->
   `settings.allowNames`), `deny`, `kick` (DM; the AI only with `settings.aiApproves`). main.ts sends a
   player who isn't let in only `{t:'lobby'}` (no state, events, /c/ files or actions; 'denied' closes the
-  socket with 4003); `viewFor` hides waiting players.
+  socket with 4003); `viewFor` hides waiting players. One request per name: `loginPlayer` drops older waiting
+  records/claims of the name (their sockets get 4001), app.ts drops a waiting player's request when their last
+  socket closes (`leaveLobby`) and puts it back on connect (`requestJoin`); `approve` refuses a player already in.
   `shared/lobby.ts` `stuckPlayers` (let in, online, no PC, nothing pickable, `allowCreate` off): the player's
   Claim screen says so and the DM gets `StuckNotice` (one click sets `allowCreate`); `emptyState` (new empty
   campaign) has `allowCreate: true`. Client: `client/src/lobby/Lobby.tsx`.
