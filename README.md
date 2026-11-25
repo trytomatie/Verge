@@ -143,8 +143,8 @@ Open the link, type your name and the table password, pick your character. If th
   Spells whose effect is up to you (Minor Illusion, Mage Hand, Prestidigitation, Message, Silent Image, Disguise Self,
   Suggestion, Augury, Fabricate and others) first ask in a small box what you make or do ("What does the illusion look
   or sound like?", "What do you say, and to whom?"): type a few words (up to 200 characters), Enter casts, Esc cancels
-  without spending anything. Your words go into the log and to the DM, who decides what happens (like a gambit: a card
-  above the bar waits for the ruling). When a foe within 60 ft casts a spell and you
+  without spending anything. Your words go into the log and to the DM, who decides what happens. A card above the bar
+  says "sent to the DM" for a few seconds (click it to close it sooner); the DM's answer comes in the story or as a ruling. When a foe within 60 ft casts a spell and you
   could **Counterspell**, a box asks you; the spell waits for your answer. A spell that does more with a higher slot
   asks "Cast at which level?" first; ritual spells can be cast without a slot outside a fight. A sorcerer's
   cast menu also shows their Metamagic (sorcery point cost; greyed when it doesn't fit or points are short),

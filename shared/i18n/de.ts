@@ -734,6 +734,7 @@ export const de: Record<string, string> = {
   'pl.gambitPh': 'Dem Kobold Mehl in die Augen werfen',
   'pl.gambitWait': 'Gambit gesendet: der SL entscheidet',
   'pl.castWait': 'Zauber gewirkt: der SL entscheidet',
+  'pl.castSent': 'Zauber gewirkt: an den SL geschickt',
   'pl.gambitYes': 'Gambit erlaubt',
   'pl.gambitNo': 'Gambit abgelehnt',
   'pl.askDm': 'Den SL fragen',

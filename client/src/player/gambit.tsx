@@ -8,11 +8,22 @@ import { logText } from '../ui.tsx';
 
 const SHOW_MS = 12000;
 
+const CAST_MS = 6000; // how long a cast note's card shows
+
 export function GambitStatus({ state, held }: { state: GameState; held: Id[] }) {
   const since = useRef(state.log.at(-1)?.n ?? 0); // older rulings stay in the log
   const [gone, setGone] = useState<Id[]>([]); // rulings closed by click or time
   // a player only gets their own queue items (view.ts)
-  const waiting = state.queue.filter(q => (q.kind === 'creative' || q.kind === 'cast') && held.includes((q.data as { char?: Id } | undefined)?.char || ''));
+  // a cast note (the spell is already cast) only shows a moment, or until clicked: the DM may answer it in the story
+  // and never rule on it; a gambit waits for its ruling
+  const waiting = state.queue.filter(q => (q.kind === 'creative' || q.kind === 'cast') && held.includes((q.data as { char?: Id } | undefined)?.char || '') && !gone.includes(q.id));
+  const castKey = waiting.filter(q => q.kind === 'cast').map(q => q.id).join();
+  useEffect(() => {
+    const ids = castKey ? castKey.split(',') : [];
+    if (!ids.length) return;
+    const timer = setTimeout(() => setGone(g => [...g, ...ids]), CAST_MS);
+    return () => clearTimeout(timer);
+  }, [castKey]);
   const groups = new Map<Id, LogEntry[]>();
   for (const e of state.log) {
     if (!e.ruling || e.n <= since.current || !held.includes(e.ruling.char) || gone.includes(e.ruling.queue)) continue;
@@ -29,9 +40,14 @@ export function GambitStatus({ state, held }: { state: GameState; held: Id[] }) 
   if (!waiting.length && !shown.length) return null;
   return (
     <div className="col gambits" role="status" aria-live="polite">
-      {waiting.map(q => (
+      {waiting.map(q => q.kind === 'cast' ? (
+        <button key={q.id} className="win col gambit wait" onClick={() => setGone(g => [...g, q.id])} title={t('ui.close')}>
+          <span className="ttl">{t('pl.castSent')}</span>
+          <span className="dim">{q.text}</span>
+        </button>
+      ) : (
         <div key={q.id} className="win col gambit wait">
-          <span className="ttl">{t(q.kind === 'cast' ? 'pl.castWait' : 'pl.gambitWait')}<span className="gambit-dots" aria-hidden="true"><i /><i /><i /></span></span>
+          <span className="ttl">{t('pl.gambitWait')}<span className="gambit-dots" aria-hidden="true"><i /><i /><i /></span></span>
           <span className="dim">{q.text}</span>
         </div>
       ))}

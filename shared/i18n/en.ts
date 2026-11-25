@@ -735,6 +735,7 @@ export const en: Record<string, string> = {
   'pl.gambitPh': "Throw flour in the kobold's eyes",
   'pl.gambitWait': 'Gambit sent: waiting for the DM',
   'pl.castWait': 'Spell cast: waiting for the DM',
+  'pl.castSent': 'Spell cast: sent to the DM',
   'pl.gambitYes': 'Gambit allowed',
   'pl.gambitNo': 'Gambit refused',
   'pl.askDm': 'Ask the DM',
