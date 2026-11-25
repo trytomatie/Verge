@@ -377,7 +377,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   on level-ups) or "Innate" (1-3 per long rest or at will), then Grant (or double-click the spell). The card
   lists the granted spells under "Granted spells"; ✕ takes one away.
 - **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Auto turn" runs a
-  monster's turn) and **DM queue** (gambits and "spell" cards, what a player says their Minor Illusion, Message...
+  monster's turn and then ends it, unless a player is still deciding on a reaction) and **DM queue** (gambits and "spell" cards, what a player says their Minor Illusion, Message...
   makes or does, to rule on: allow, optionally with a check and DC, or no). Out of a fight, **Past fights** under the initiative opens a replay of one of the last
   three fights on the map (everything, hidden creatures shown faded; the same controls as the players').
 - **Centre:** the map (drag any token), the log, dice (one click per die; the Dis | Normal | Adv switch and the Secret switch; or type `2d6+3`), narration
