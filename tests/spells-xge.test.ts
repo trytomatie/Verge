@@ -93,17 +93,25 @@ test('Booming Blade at level 5: 1d8 thunder on the hit, 2d8 when the target walk
 test('Booming Blade: a push is not walking away; the sheath ends at the start of the caster\'s next turn', () => {
   const { place, cast, q, hp, ch, table, nextUntil } = setup({ spells: ['Booming Blade', 'Thunderwave'] });
   const k = place(3, 1);
+  q.push(1, 15, 1);
+  table.act(DM, { type: 'startCombat' }); // Zib first
   q.push(15, 2);
   cast('booming blade', { targets: [k.token] });
+  table.state.combat!.economy.zib.action = true; // a second action, for the test
   q.push(4, 4, 1); // Thunderwave 2d8 = 8, the kobold's CON save fails: pushed 10 ft
   cast('thunderwave', { dir: 'right' });
   assert.equal(hp(k.char), 18);
   assert.ok(ch(k.char).conditions.includes('booming'), 'still sheathed after the push');
-  q.push(1, 15, 1);
-  table.act(DM, { type: 'startCombat' });
-  nextUntil('tz');
   table.act(DM, { type: 'nextTurn' });
   nextUntil('tz');
+  assert.ok(!ch(k.char).conditions.includes('booming'));
+});
+
+test('Booming Blade out of a fight: the hit only (nothing lasts without turns)', () => {
+  const { place, cast, q, ch } = setup({ spells: ['Booming Blade'] });
+  const k = place(3, 1);
+  q.push(15, 2);
+  cast('booming blade', { targets: [k.token] });
   assert.ok(!ch(k.char).conditions.includes('booming'));
 });
 

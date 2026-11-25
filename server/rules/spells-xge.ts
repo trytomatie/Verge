@@ -46,7 +46,7 @@ export function bladeStrike(ctx: Ctx, c: Character, me: Token, key: string, sp: 
     settle(ctx, `${name(c)}: ${title(key)}`, [{ char: tc.id, damage: n, type, by: c.id, spell: true }]);
     out.extra = n;
   }
-  if (sp.blade === 'boom' && !isOut(tc)) {
+  if (sp.blade === 'boom' && !isOut(tc) && s.combat) { // out of a fight the caster's next turn is at once: nothing lasts
     if (addCond(tc, 'booming', ctx)) spellHooks.timed?.(ctx, tc, 'booming', { end: 'start', of: c.id });
     ctx.log('act', msg('log.isCond', { name: name(tc), _cond: 'cond.booming' }));
   }
