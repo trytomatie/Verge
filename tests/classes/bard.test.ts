@@ -157,17 +157,19 @@ test('bard: Combat Inspiration (Valor) adds the die to weapon damage or, as a re
   assert.equal((l.table.act(DM, { type: 'use', char: 'zib', action: 'w:0', targets: [l.foe.token] }).data as { damage: number }).damage, 2);
 });
 
-test('bard: Song of Rest heals the hurt on a short rest (level 2), Font of Inspiration needs level 5', () => {
-  const hurt = (s: GameState) => (s.characters.zib.sheet.hp.cur = 3);
+test('bard: Song of Rest adds its die to hit dice spent on a short rest (level 2), Font of Inspiration needs level 5', () => {
+  // Zib: an unplayed level 1 fighter (d10, CON +1) at 3/30: spends hit dice by himself
+  const hurt = (s: GameState) => Object.assign(s.characters.zib.sheet, { classId: 'fighter', level: 1, hp: { cur: 3, max: 30, temp: 0 } });
   const { q, ch, hero, table } = fight('bard', 2, { noFight: true, mut: hurt });
   hero().resources = { 'bardic-inspiration': 2 };
-  q.push(4);
+  q.push(4, 4); // hit die 4 (+1 CON), song d6 4
   table.act(DM, { type: 'rest', kind: 'short' });
-  assert.equal(ch('zib').sheet.hp.cur, 7);
+  assert.equal(ch('zib').sheet.hp.cur, 3 + 5 + 4);
+  assert.ok(table.state.log.some(e => e.key === 'log.hd.song'));
   assert.equal(hero().resources?.['bardic-inspiration'], 2); // long rest only before level 5
   const one = fight('bard', 1, { noFight: true, mut: hurt });
   one.table.act(DM, { type: 'rest', kind: 'short' });
-  assert.equal(one.ch('zib').sheet.hp.cur, 3);
+  assert.equal(one.ch('zib').sheet.hp.cur, 3 + 5 + 1, 'no song at level 1: only the hit die (the middle, 5)');
   const five = fight('bard', 5, { noFight: true });
   five.hero().resources = { 'bardic-inspiration': 2 };
   five.table.act(DM, { type: 'rest', kind: 'short' });

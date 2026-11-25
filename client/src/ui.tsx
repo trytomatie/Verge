@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
 import { SKILLS, spellKey, spellOf, title } from '../../shared/spells.ts';
 import { holderOf } from '../../shared/hotbar.ts';
+import { hdText, hitDice } from '../../shared/hitdice.ts';
 import { grantHow, openGrantSpell, spellIcon } from './dm/GrantSpell.tsx';
 import { openGiveItem } from './dm/GiveItem.tsx';
 import { openInventory } from './dm/DmInventory.tsx';
@@ -245,6 +246,7 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
   const holder = holderOf(state, c), player = holder ? state.players[holder]?.name : undefined; // a battle extra: who plays it this fight
 
   const prof = 2 + Math.floor((Math.max(1, s.level || 1) - 1) / 4);
+  const pool = isNpcView ? undefined : hitDice(state, c); // hit dice (shared/hitdice.ts)
   const skillKeys = c.kind === 'pc' ? Object.keys(SKILLS) : Object.keys(s.skills); // stat blocks list only theirs
   const tip = useTip();
   const click = (expr: string) => (readOnly ? undefined : t('sh.click', { expr }));
@@ -295,6 +297,7 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
           <Stat icon="icon_stat_speed" label={t('card.speed')} value={distNum(s.speed)} on={statTip('speed', t('card.ft', { n: s.speed }))} />
           <Stat icon="icon_stat_init" label={t('card.init')} value={sign(s.initBonus)} on={statTip('init', sign(s.initBonus))} />
           {c.kind === 'pc' && <Stat icon="icon_stat_prof" label={t('card.prof')} value={sign(prof)} on={statTip('prof', sign(prof))} />}
+          {pool && <Stat icon={`icon_dice_d${pool.die}`} label={t('hd.sheet')} value={`${pool.left}/${pool.total}`} on={tip.on({ title: `${t('hd.sheet')} ${hdText(pool)}`, icon: `icon_dice_d${pool.die}`, lines: [t('hd.sheetTip')] })} />}
         </div>
       )}
       {dm && !readOnly && (

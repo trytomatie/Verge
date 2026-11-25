@@ -783,7 +783,21 @@ export interface GameState {
   fights?: Fight[]; // the last few fights, step by step (server/replay.ts); views get only fightList
   fightList?: FightInfo[]; // view only: the finished fights in `fights` (view.ts)
   sceneChange?: SceneChange; // a scene switch waiting for the online players to be ready (server/sceneready.ts)
+  rest?: RestWindow; // a short rest whose players are still spending hit dice (server/rules/hitdice.ts); public
   logN: number;
+}
+
+/** The short rest's hit dice moment: `chars` = the creatures online players spend for (a card each), `done` = the
+ *  ones finished; `song` = the Song of Rest die (0 = no singer), `sang` = who already got it, `spent` = dice and HP
+ *  per creature so far. Ends when every one is done, the DM ends it, a fight starts or another rest is called. */
+export interface RestWindow {
+  kind: 'short';
+  chars: Id[];
+  done: Id[];
+  song: number;
+  sang: Id[];
+  spent: Record<Id, { dice: number; hp: number }>;
+  startedAt: number;
 }
 
 /** Who is acting: the DM, the AI (as DM-side), or a player. */

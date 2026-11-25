@@ -22,6 +22,7 @@ import { seatsDe } from './seats.de.ts';
 import { kitDe } from './kit.de.ts';
 import { timeDe } from './time.de.ts';
 import { romanceDe } from './romance.de.ts';
+import { restDe } from './rest.de.ts';
 
 export const de: Record<string, string> = {
   ...streamDe, // Streamen auf Twitch: Chat-Befehle, Overlay
@@ -43,6 +44,7 @@ export const de: Record<string, string> = {
   ...kitDe, // der Kachelsatz-Editor
   ...timeDe, // die Tageszeit
   ...romanceDe, // Beziehungen: Romanze, Vorlieben, Stufen
+  ...restDe, // Trefferwürfel, die Karte der kurzen Rast
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
   'app.connecting': 'Verbinde...',

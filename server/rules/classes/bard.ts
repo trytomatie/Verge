@@ -11,7 +11,7 @@
 // Countercharm (6): condition 'countercharm' on the bard until the end of its next turn (resources._cc counts
 // the turn ends); friendly creatures within 30 ft get advantage on saves whose failure charms or frightens
 // (RollInfo.against). Valor Extra Attack (6): hooks.attacks. Magical Secrets: level-up picks only.
-import { COUNTERCHARM_FT, inspirationDie, songDie } from '../../../shared/classes/bard.ts';
+import { COUNTERCHARM_FT, inspirationDie } from '../../../shared/classes/bard.ts';
 import { mod } from '../../../shared/classes/common.ts';
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import { msg, nest } from '../../../shared/i18n/index.ts';
@@ -21,7 +21,7 @@ import type { Ability, Character, Token } from '../../../shared/types.ts';
 import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { spendUse, type HitInfo, type RolledInfo, type RollInfo } from '../classes.ts';
 import { isRefusal, target, tooFar } from '../combat.ts';
-import { addCond, bodies, dropConds, gap, has, heal, hostile, isOut, name, rollEv } from '../core.ts';
+import { addCond, bodies, dropConds, gap, has, hostile, isOut, name, rollEv } from '../core.ts';
 
 const BI = () => FEATURES.find(f => f.id === 'bardic-inspiration')!;
 const STUCK = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious'];
@@ -207,17 +207,11 @@ export function attacks(c: Character) {
   return hasFeature(c, 'extra-attack-valor') ? 2 : 1;
 }
 
-/** Song of Rest on a short rest; Font of Inspiration (level 5): inspiration back on a short rest. */
-export function rest(ctx: Ctx, c: Character, kind: 'short' | 'long') {
+/** Font of Inspiration (level 5): inspiration back on a short rest. Song of Rest goes with spent hit dice
+ *  (server/rules/hitdice.ts). */
+export function rest(_ctx: Ctx, c: Character, kind: 'short' | 'long') {
   if (c.resources) delete c.resources._cut;
   endCountercharm(c);
   if (kind !== 'short') return;
   if (hasFeature(c, 'font-of-inspiration') && c.resources) delete c.resources['bardic-inspiration'];
-  // shortcut: the engine spends no hit dice yet, so everyone resting below full HP counts as healing with them;
-  // a conscious friendly PC bard counts as singing (the rest list isn't passed to the hook)
-  const hp = c.sheet.hp;
-  if (hp.cur >= hp.max) return;
-  const singers = Object.values(ctx.state.characters).filter(b => b.kind === 'pc' && !hostile(b, c) && !isOut(b) && hasFeature(b, 'song-of-rest'));
-  const die = Math.max(0, ...singers.map(b => songDie(statsOf(b).level)));
-  if (die) heal(ctx, c, rollEv(ctx, name(c), 'Song of Rest', `1d${die}`).total, 'Song of Rest');
 }

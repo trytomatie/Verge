@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { GameState } from '../shared/types.ts';
 import { migrateSheet } from '../shared/classes/index.ts';
+import { migrateHitDice } from '../shared/hitdice.ts';
 import { cleanTimeText, isTimeOf, TIME_DAY_MAX } from '../shared/time.ts';
 import { migrateFeeling } from './romance.ts';
 
@@ -30,7 +31,7 @@ export function load(id: string, savesDir = path.join(ROOT, 'saves'), seeds?: Se
  *  between squares (an older walk-into-range, WASD) go to the nearest square, which their box already
  *  covers, so it can't land in a wall. */
 export function migrate(s: GameState): GameState {
-  for (const c of Object.values(s.characters)) if (c.kind === 'pc') migrateSheet(c.sheet);
+  for (const c of Object.values(s.characters)) if (c.kind === 'pc') migrateSheet(c.sheet), migrateHitDice(c.sheet); // no hit dice count yet = all there
   for (const sc of Object.values(s.scenes || {})) {
     for (const t of Object.values(sc.tokens || {})) Object.assign(t, { x: Math.round(t.x), y: Math.round(t.y) });
     // doors (shared/doors.ts): older saves have none; drop broken ones from a hand-edited save

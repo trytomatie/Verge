@@ -58,6 +58,8 @@ export function surfaceLine(s: GameState): string {
 import { areaSpot, areaTools } from './areas-mcp.ts';
 import { encounterTools } from './encounter-mcp.ts';
 import { sceneWords } from './mapwords.ts';
+import { restLine } from './rules/hitdice.ts';
+import { hdText, hitDice } from '../shared/hitdice.ts';
 import { notReady, waitedFor } from './sceneready.ts';
 import { streamTools } from './stream-mcp.ts';
 import { timeLine } from './time.ts';
@@ -307,6 +309,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       const ready = waitedFor(s).filter(p => s.sceneChange!.ready.includes(p.id)), wait = notReady(s);
       L.push(`Scene change waiting: to ${s.sceneChange.name} (${s.sceneChange.to}); ready: ${ready.map(p => p.name).join(', ') || 'nobody yet'}; waiting for: ${wait.map(p => p.name).join(', ') || 'nobody'} (it changes by itself when all are ready; scene now=true goes at once)`);
     }
+    const resting = restLine(s);
+    if (resting) L.push(resting);
     if (!sc) L.push('No scene open.');
     else {
       const fine = isFine(sc.grid), unit = fine ? 'cells' : 'squares';
@@ -324,7 +328,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         const c = charOf(s, t);
         const tpl = templateOf(s, c?.id), voice = tpl?.voice?.trim() && !voiced.has(tpl.id) ? ` talks: ${cut(tpl.voice!.trim(), 70)}` : '';
         if (voice) voiced.add(tpl!.id);
-        const hp = c ? ` ${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}hp AC${c.sheet.ac}` : '';
+        const pool = c && (c.kind === 'pc' || c.side === 'party') ? hitDice(s, c) : undefined; // hit dice: the party's only
+        const hp = c ? ` ${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}hp AC${c.sheet.ac}${pool ? ` HD ${hdText(pool)}` : ''}` : '';
         const side = c ? ` ${c.kind === 'pc' ? 'PC' : c.side}` : ' marker';
         const cond = c?.conditions.length ? ` [${c.conditions.join(', ')}]` : '';
         // a summon or dominated creature: whose orders it follows, and who plays its turns
@@ -901,9 +906,10 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'rest',
-      description: 'Short or long rest: slots, feature uses, HP (long) come back. chars default: the whole party.',
-      shape: { kind: z.enum(['short', 'long']), chars: z.array(charArg).optional() },
+      description: 'Short or long rest: slots, feature uses come back; long: full HP and half the hit dice back. Short: creatures no human plays spend hit dice at once (until about full; listed in the result), online players get a card to spend theirs; the rest stays open until they are done (kind=end closes it). chars default: the whole party.',
+      shape: { kind: z.enum(['short', 'long', 'end']), chars: z.array(charArg).optional() },
       fn: a => {
+        if (a.kind === 'end') return run('restEnd');
         let chars: string[] | undefined;
         if (a.chars?.length) {
           chars = [];
@@ -914,7 +920,18 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
           }
         }
         const r = run('rest', { kind: a.kind, chars });
-        return a.kind === 'long' && !r.startsWith('Refused') ? `${r}\n${timeLine(st().time)} (set_time if the rest moved it on)` : r;
+        if (r.startsWith('Refused')) return r;
+        if (a.kind === 'long') return `${r}\n${timeLine(st().time)} (set_time if the rest moved it on)`;
+        return `${r}\n${restLine(st()) || 'Hit dice: the short rest is done (nobody left to spend).'}`;
+      },
+    },
+    {
+      name: 'spend_hit_dice',
+      description: 'Spend hit dice for a creature out of a fight (any time; during a short rest also gets Song of Rest): each die heals die + CON. Players spend their own on the rest card.',
+      shape: { char: charArg, n: z.number().int().min(1).max(20).optional().describe('dice to spend (default 1)') },
+      fn: a => {
+        const c = findChar(a.char);
+        return err(c) ? c : run('spendHitDice', { char: c.id, n: a.n ?? 1 });
       },
     },
     // ---- dialogue
