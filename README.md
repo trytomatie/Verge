@@ -185,7 +185,7 @@ Open the link, type your name and the table password, pick your character. If th
   at someone) from the dark gives its square away: its token appears so you can see who hit you and strike
   back (still at disadvantage while you can't see it), until it moves or hides. The fog of war lifts by
   itself where your party sees.
-- **End turn** when you're done. At 0 HP the bar turns into death saves.
+- **End turn** (or **Space**) when you're done. At 0 HP the bar turns into death saves.
 - **Moving on:** when the DM wants to change the scene, a card at the top says "The DM wants to move to ...".
   Press **Ready** when you are (press again to take it back); it then shows who the table still waits for.
   The scene changes when everyone online is ready (or when the DM says go).
