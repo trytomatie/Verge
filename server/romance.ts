@@ -59,9 +59,11 @@ export function aiFeel(s: GameState, m: Memory, f: Feeling, want: number, label:
     notes.push(`-${DROP_MAX} at most per change (asked ${d})`);
     d = -DROP_MAX;
   }
+  let capped = false;
   if (d > 0) {
     const left = Math.max(0, DAY_GAIN_MAX - (f.gained ?? 0));
     if (d > left) {
+      capped = true;
       notes.push(left ? `+${DAY_GAIN_MAX} per ${s.time?.day ? 'day' : 'scene (no day set)'} toward ${who}: only ${left} left ${periodWord(s)}` : `no more approval toward ${who} ${periodWord(s)} (+${DAY_GAIN_MAX} per ${s.time?.day ? 'day' : 'scene, no day set'}); let it grow later`);
       d = left;
     }
@@ -71,7 +73,7 @@ export function aiFeel(s: GameState, m: Memory, f: Feeling, want: number, label:
   d = f.score - before;
   if (d > 0) {
     f.gained = (f.gained ?? 0) + d;
-    notes.push(`${DAY_GAIN_MAX - f.gained} left ${periodWord(s)} toward ${who}`);
+    if (!capped) notes.push(`${DAY_GAIN_MAX - f.gained} left ${periodWord(s)} toward ${who}`);
   }
   const asStage = stageOfLabel(label);
   if (asStage) {
