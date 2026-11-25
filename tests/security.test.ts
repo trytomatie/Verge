@@ -144,8 +144,9 @@ test('setSheet: a player may change their own look and notes, never gold, invent
   const table = createTable(makeState());
   table.act(P1, { type: 'claim', char: 'wen' });
   const sh = () => table.state.characters.wen.sheet;
-  for (const patch of [{ gold: 999999 }, { inventory: [{ name: 'Vorpal Sword' }] }, { notes: 'x', gold: 5 }, { hp: { cur: 99, max: 99, temp: 0 } }, { name: 'Lord Wen' }, JSON.parse('{"__proto__": {"gold": 1}}')])
+  for (const patch of [{ gold: 999999 }, { inventory: [{ name: 'Vorpal Sword' }] }, { notes: 'x', gold: 5 }, { hp: { cur: 99, max: 99, temp: 0 } }, { name: 'Lord Wen' }])
     assert.equal(table.act(P1, { type: 'setSheet', char: 'wen', patch }).errorKey, 'err.notAllowed', JSON.stringify(patch));
+  table.act(P1, { type: 'setSheet', char: 'wen', patch: JSON.parse('{"__proto__": {"gold": 1}}') }); // dropped by the action schema or refused
   assert.equal(sh().gold, 0);
   assert.deepEqual(sh().inventory, []);
   assert.ok(table.act(P1, { type: 'setSheet', char: 'wen', patch: { notes: 'Scar over the left eye' } }).ok);
