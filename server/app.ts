@@ -175,6 +175,7 @@ export async function startServer(opts: ServerOptions = {}) {
   });
 
   if (cfg.tunnel && table.state.settings.approval === undefined) table.state.settings.approval = true; // over the internet: ask first
+  for (const p of Object.values(table.state.players)) p.online = false; // nobody is connected yet (a saved flag would hold up scene changes)
 
   /* ---------------------------------------------------------------------- campaigns */
 
