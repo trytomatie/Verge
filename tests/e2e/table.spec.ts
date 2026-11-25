@@ -189,7 +189,7 @@ test('a player changes their own look from the token menu; the DM sees the new s
   await page.getByLabel('Table password').fill(cfg.password);
   await page.getByRole('button', { name: /join/i }).click();
   const claim = page.getByRole('button', { name: /^Wen Thistlewick/ }).first();
-  await expect(page.locator('canvas').or(claim)).toBeVisible();
+  await expect(page.locator('canvas').or(claim).first()).toBeVisible(); // claimed already: the map and the status plaque both match
   if (!(await page.locator('canvas').isVisible())) await claim.click();
   await page.waitForFunction(() => !!(window as any).__vergeMap);
   let s0 = await dmState();
