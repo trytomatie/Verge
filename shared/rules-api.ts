@@ -15,7 +15,10 @@ import type { PickOption } from './classes/types.ts';
 //   creative     { char, text }                 a creative action: spends a charge, queues a ruling for the DM
 //   rule         { queue, allow, check?: {skill|ability, dc}, damage?, text? }  DM/AI rules on a queued creative action
 //   deathSave    { char }
-//   rest         { kind: 'short' | 'long', chars?: Id[] }
+//   rest         { kind: 'short' | 'long', chars?: Id[] }   a short one may open GameState.rest (server/rules/hitdice.ts)
+//   spendHitDice { char?, n? }                  spend hit dice (players: own creature, inside the short rest; DM: any, out of a fight)
+//   restDone     { char? }                      done spending in the short rest
+//   restEnd      {}                             DM ends the short rest's hit dice moment
 //   tactics      { text }                       AI/DM sets this fight's monster tactics
 //   monsterTurn  { token? }                     the engine plays the current (or given) NPC's turn from the tactics
 //   talk         { npc, token?, line, to?, options: {text, skill?, dc?}[] }   start/continue a conversation line

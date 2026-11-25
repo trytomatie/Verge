@@ -168,9 +168,10 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   else if (c.kind === 'npc' && bloodied) bark(ctx, c, 'hurt');
 }
 
-export function heal(ctx: Ctx, c: Character, amount: number, why: string) {
-  if (c.conditions.includes('dead')) return; // healing does not raise the dead (Revivify does)
-  if (c.conditions.includes('unhealing')) return void ctx.log('act', msg('log.noHeal', { name: name(c) })); // Chill Touch
+/** Heals up to max HP and returns the HP gained; `quiet`: no log line (the caller writes its own). */
+export function heal(ctx: Ctx, c: Character, amount: number, why: string, quiet = false): number {
+  if (c.conditions.includes('dead')) return 0; // healing does not raise the dead (Revivify does)
+  if (c.conditions.includes('unhealing')) return (ctx.log('act', msg('log.noHeal', { name: name(c) })), 0); // Chill Touch
   const hp = c.sheet.hp;
   const top = hp.max - (c.resources?.woundHp || 0); // Sword of Wounding: those hit points only come back with a rest
   const n = Math.max(0, Math.min(top - hp.cur, Math.round(amount)));
@@ -179,8 +180,9 @@ export function heal(ctx: Ctx, c: Character, amount: number, why: string) {
   dropConds(c, x => x === 'stable');
   const tok = tokenOfChar(ctx.state, c.id);
   if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: n, heal: true });
-  ctx.log('act', c.kind === 'pc' ? msg('log.healsPc', { name: name(c), n, why, cur: hp.cur, max: hp.max }) : msg('log.heals', { name: name(c), n, why }));
+  if (!quiet) ctx.log('act', c.kind === 'pc' ? msg('log.healsPc', { name: name(c), n, why, cur: hp.cur, max: hp.max }) : msg('log.heals', { name: name(c), n, why }));
   markDown(ctx, c);
+  return n;
 }
 
 /** One outcome on one creature: applied at once, or queued for the DM when settings.dmCalcs is on. */

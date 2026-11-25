@@ -32,6 +32,7 @@ import { TimeAnnounce, TimePlaque } from '../time.tsx';
 import { condIcon } from '../icons.ts';
 import { noSend, ReplayBar, ReplayOffer, useReplay } from '../replay/Replay.tsx';
 import { SceneReadyCard } from '../sceneready.tsx';
+import { RestCard } from '../restcard.tsx';
 import { usePanelSound } from '../audio/ui.tsx';
 import { LookHost } from '../LookDialog.tsx';
 
@@ -132,6 +133,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
         {rp.fight ? <ReplayBar rp={rp} /> : <StatusBar state={state} c={charOfToken(state, currentTokenId(state)) || mine} onClick={() => setSheetOpen(o => !o)} />}
         <ReplayOffer state={state} rp={rp} />
         {me.id && <SceneReadyCard state={state} me={me.id} />}
+        {me.id && <RestCard state={state} me={me.id} />}
         {held.length > 1 && <PcSwitch state={state} held={held} active={mine.id} onPick={id => setPick({ id, stamp })} />}
         <div ref={setPromptSlot} />
       </div>

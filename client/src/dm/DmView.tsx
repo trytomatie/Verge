@@ -42,6 +42,7 @@ import { TimePicker } from './TimePicker.tsx';
 import { TimeAnnounce, TimePlaque } from '../time.tsx';
 import { Toggle } from '../toggle.tsx';
 import { SceneReadyDm } from '../sceneready.tsx';
+import { RestDm } from '../restcard.tsx';
 import { dmTokenItems, doorItems, doorTitle, TokenMenu, type DoorMenuAt, type MenuAt } from '../tokenmenu.tsx';
 import { DmJournalButton } from '../journal/DmJournal.tsx';
 import { JobCards, OPEN_REF, type JobRef } from './Jobs.tsx';
@@ -175,6 +176,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           )}
           <ReplayBar rp={rp} over />
           {!rv && <SceneReadyDm state={state} />}
+          {!rv && <RestDm state={state} />}
           {/* hud-top: the narration banner goes under the time plaque (map/stage.ts) */}
           <TimePlaque time={state.time} className="dmtime hud-top" />
           <TimeAnnounce time={state.time} />

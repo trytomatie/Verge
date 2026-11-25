@@ -199,6 +199,12 @@ Open the link, type your name and the table password, pick your character. If th
 - **Moving on:** when the DM wants to change the scene, a card at the top says "The DM wants to move to ...".
   Press **Ready** when you are (press again to take it back); it then shows who the table still waits for.
   The scene changes when everyone online is ready (or when the DM says go).
+- **Short rest: hit dice.** Your sheet shows your hit dice under the HP bar (one per level, d6 to d12 by class).
+  When the DM calls a short rest and you are hurt with dice left, a card says "Short rest: spend hit dice": pick
+  how many with − / +, it shows what they can heal, then **Spend** (each die heals the roll + your CON modifier,
+  at least 0, up to your max HP). Spend again or press **Done**. The card closes when you are done, full or out
+  of dice, when the DM ends the rest, or when a fight starts. A bard's Song of Rest adds its die once if you
+  spend at least one. A long rest gives back half your hit dice (at least one).
 - **Watch the fight again:** after a fight a button at the top offers the replay (also **Watch the last fight**
   in the menu). The map shows the fight step by step (after every action and at every turn): where everyone
   stood, their HP and conditions, whose turn it was, and that step's log lines. **Back**, **Play** / **Pause**,
@@ -414,7 +420,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
     it too; Alt or Shift (or the "place hidden" slot) places it hidden.
   - **Table:** Prepare scene (lit while the players see a curtain), Start fight / Next turn / End fight,
     Short / Long rest, Restore actions (gives the selected creature its action, bonus action, reaction
-    and movement back).
+    and movement back). On a short rest, creatures no player has online (unclaimed PCs, companions, AI
+    players) spend hit dice by themselves until about full (the log says how many and how much they healed);
+    online players get a card. A card at the top shows who is still spending, with **End rest**.
   - **Sounds** (a note in the corner): door, thunder, clash, coin, magic, growl, bell, played for everyone
     (made in the browser, no sound files; the AI uses `sfx`). Volume and mute: Settings (DM) or the menu
     (players).
@@ -654,6 +662,10 @@ triggers.
 with `set_time` when time passes in the story (travel, rests, the next day): `of` = a preset, `text` = its own
 words instead, `day` = the day number, `add_days=1` = the next day, `clear=true` = no banner. A long rest doesn't
 change the time by itself; the `rest` tool's answer reminds the AI what time it is.
+
+**Hit dice.** `look_at_table` shows the party's hit dice (`HD 2/3 d8`). The `rest` tool's answer for a short rest
+lists who spent how many dice and healed how much, and whose player still spends on their card; `rest kind=end`
+closes that. `spend_hit_dice {char, n}` spends for any creature out of a fight.
 
 **Is the AI DM there?** While the AI has a role, a small badge shows everyone how fast it will react: top
 left on the player screen, in the DM screen's top bar (hover it for more). It reads only the AI's MCP traffic:

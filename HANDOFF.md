@@ -552,6 +552,25 @@ other PCs and runs the table).
   Settings switch "Players confirm scene changes". MCP `scene` / `create_scene` take `now` and append "Waiting for
   the players to be ready: ..." (`withWait`); `look_at_table` has a "Scene change waiting" line. app.ts clears every
   saved `Player.online` at start, so a change left waiting over a restart switches on the first broadcast.
+- **Hit dice and the short rest** (`shared/hitdice.ts` pool + healing math, `server/rules/hitdice.ts` handlers, client
+  `client/src/restcard.tsx`, texts `shared/i18n/rest.*.ts`, tests `tests/hitdice.test.ts`, e2e `hit-dice.spec.ts`):
+  one pool per sheet (no multiclassing in Verge): class hit die x level, or a library template's `hpDice` ("4d8+4")
+  for an NPC copy without a class; none while in a `form`. Spent = `Sheet.hitDiceUsed` (store.ts `migrate`: missing =
+  0, clamped). A die heals roll + CON, at least 0 (Durable: at least 2 x CON, min 2; an attuned Periapt of Wound
+  Closure doubles), capped by core `heal` (which now returns the HP gained and takes `quiet`). combat.ts `rest` ends
+  with `restDice`: long = half the total back (min 1); short = creatures without an online human holder (`holderOf`
+  + online, not lobby, not a `seat`) auto-spend one die at a time while the next die's average overheals by at most
+  half a die; each hurt creature with dice that an online player holds goes into `GameState.rest {chars, done, song,
+  sang, spent, startedAt}` (public, through view.ts `...s`). Actions: `spendHitDice {char?, n?}` (players: only
+  creatures they hold, only inside the window; DM side: anyone, any time out of a fight), `restDone {char?}`,
+  `restEnd` (DM side). The window closes when every char is done (Done, full or out of dice), on `restEnd`, on
+  `startCombat` or the next rest. Song of Rest: the best resting singer's `songDie`, rolled once per creature on its
+  first spent die in that rest (bard.ts' stand-in is gone). Log `log.hd.spend1/spend` ("Haruhiro spends 2 hit dice:
+  +11 HP (14/20)."), `log.hd.song`, `log.hd.waiting`, `log.hd.over`. UI: player card in `.hud-top` (− / +, dice left,
+  range from `dieRange`, Spend / Done), DM card under the scene ready card (who spends, End rest), sheet line under
+  the HP bar. MCP: `rest` answers with the spent dice and `restLine` (also in `look_at_table`), `rest kind=end`,
+  `spend_hit_dice {char, n}` (heavy: live role); `look_at_table` token lines show `HD 2/3 d8` for the party, the
+  seat look shows the AI player's dice (seats auto-spend).
 - **Time of day** (`shared/time.ts`, `server/time.ts`, client `client/src/time.tsx` + `dm/TimePicker.tsx`, texts
   `shared/i18n/time.{en,de}.ts`, tests `tests/time.test.ts`, e2e `time.spec.ts`): `GameState.time = {of?, text?, day?,
   n?}` (`of` one of `TIME_OF`: dawn ... midnight; `text` the DM's words, max 40, one plain line, shown instead of

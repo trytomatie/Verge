@@ -15,6 +15,7 @@ import type { Feature } from '../../shared/classes/index.ts';
 import { FEAT_ACTIONS } from '../../shared/feats.ts';
 import { use as featUse } from './feats.ts';
 import { useDoor } from './doors.ts';
+import { restDice } from './hitdice.ts';
 import { recordStep } from '../replay.ts';
 import { addRuling, gambitRuling } from '../dmtools.ts';
 import { CONDITIONS } from '../../shared/statblock.ts';
@@ -343,6 +344,7 @@ export const combatHandlers: Record<string, Handler> = {
       return c ? [{ t, c }] : [];
     });
     if (!fighters.length) return 'Nobody to fight';
+    delete s.rest; // a fight ends the short rest's hit dice moment (server/rules/hitdice.ts)
     // table rule: PCs of online players wait at the end of the order until their player rolls (rollInitiative)
     const self = (c: Character) => !!s.settings.playersRollInit && humanPlays(s, c);
     const rolled = fighters.map(({ t, c }) => {
@@ -599,7 +601,8 @@ export const combatHandlers: Record<string, Handler> = {
     spellRested(ctx, rested, a.kind);
     surfaceFightOver(ctx, true); // an hour or more: the ground is clear
     ctx.log('sys', msg(a.kind === 'long' ? 'log.longRest' : 'log.shortRest', { names: rested.map(name).join(', ') }));
-    return { data: { rested: rested.map(name), kind: a.kind } };
+    const hd = restDice(ctx, rested, a.kind); // hit dice: half back on a long rest; spent on a short one (server/rules/hitdice.ts)
+    return { data: { rested: rested.map(name), kind: a.kind, ...(a.kind === 'short' ? { hitDice: hd.spent, spending: hd.waiting } : {}) } };
   },
 
   creative(ctx, a: { char?: Id; text: string }) {

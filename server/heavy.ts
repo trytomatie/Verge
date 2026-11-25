@@ -44,7 +44,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
     'say', 'narrate', 'set_time', 'talk', 'talk_end', 'emote', 'sfx', 'music', 'ambience', 'roll_dice',
     'move_token', 'place_token', 'remove_token', 'reveal', 'scene', 'set_fog', 'set_light', 'set_surface', 'set_doors', 'view_map',
     'start_combat', 'set_tactics', 'monster_turn', 'next_turn', 'end_combat', 'hotbar', 'use_action',
-    'set_hp', 'death_save', 'rest', 'rule', 'reward', 'encounter', 'list_npcs', 'list_scenes', 'note', 'read_log', 'act',
+    'set_hp', 'death_save', 'rest', 'spend_hit_dice', 'rule', 'reward', 'encounter', 'list_npcs', 'list_scenes', 'note', 'read_log', 'act',
     'remember', 'feel', 'moment', 'stage_check', 'recall', 'forget', // what characters remember (server/memory.ts)
     'update_npc', 'read_topic', 'close_topic', 'ruling', 'search_rulings', // NPC voices, note topics, rulings (server/dmtools.ts)
     'set_area', 'start_encounter', 'list_encounters', // named areas, prepared fights (server/areas-mcp.ts, encounter-mcp.ts)

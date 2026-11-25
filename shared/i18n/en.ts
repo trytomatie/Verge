@@ -23,6 +23,7 @@ import { seatsEn } from './seats.en.ts';
 import { kitEn } from './kit.en.ts';
 import { timeEn } from './time.en.ts';
 import { romanceEn } from './romance.en.ts';
+import { restEn } from './rest.en.ts';
 
 export const en: Record<string, string> = {
   ...streamEn, // streaming on Twitch: chat hooks, overlay
@@ -44,6 +45,7 @@ export const en: Record<string, string> = {
   ...kitEn, // the tile kit editor
   ...timeEn, // the time of day banner
   ...romanceEn, // relationships: romance setting, likes, stages
+  ...restEn, // hit dice, the short rest card
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
   'app.connecting': 'Connecting...',

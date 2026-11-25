@@ -164,7 +164,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 ### Bard
 - [tested] Bardic Inspiration (60 ft; BG3-style: added by itself to an attack that misses by no more than the
   die, else to the next save/check; Font of Inspiration at 5) - [tested] Jack of All Trades (initiative too)
-  - [tested] Song of Rest (no hit dice spending yet: everyone hurt counts) - [tested] Expertise (pick)
+  - [tested] Song of Rest (once per creature that spends a hit die on the short rest: server/rules/hitdice.ts) - [tested] Expertise (pick)
   - [tested] spellcasting (CHA, known spells, full slots)
 - Lore: [tested] Bonus Proficiencies (pick 3), [tested] Cutting Words (readied from the bar on a creature: off its
   next attack roll or check; NPC / AI bards by themselves when it turns a hit into a miss).

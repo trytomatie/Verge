@@ -13,6 +13,9 @@
 .sh-sub { color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-hp { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .sh-hp .bar { flex: 1 1 auto; min-width: 30px; }
+/* hit dice left under the HP bar (shared/hitdice.ts) */
+.sh-hd { display: flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--dim, #b8b0a0); cursor: help; }
+.sh-hd img { width: 16px; height: 16px; }
 .sh-tag { color: var(--ink-dim); white-space: nowrap; }
 .sh-conds { display: flex; flex-wrap: wrap; gap: 4px; }
 
