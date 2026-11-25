@@ -20,7 +20,10 @@ the password behind Show). For the tunnel, install cloudflared once: `winget ins
 
 `verge.config.json` holds passwords: never share or commit it. The game saves itself to `saves/` (a copy
 goes to `saves/<campaign>/history/` every few minutes). Delete `saves/<campaign>` to start over from the
-campaign as ported.
+campaign as ported. If `state.json` ever can't be read, Verge moves it aside (`state.json.broken-<time>`) and
+starts from the newest good copy in `history/`, saying so in its console. If `verge.config.json` or
+`saves/ai-seats.json` can't be read, Verge does not start and names the file: fix it, or move it away to get a
+new one (a new config means new links, password and AI token).
 
 ## Windows app
 
@@ -634,7 +637,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   in the installer; to delete one, remove its folder. Campaigns you make in the app (New, Copy, Import)
   live in `saves/` and count as custom too.
 - **Undo** (top, or Ctrl+Z) takes back the last change; **Redo** (Ctrl+Y or Ctrl+Shift+Z) brings it back until
-  you change something new.
+  you change something new. Undo never takes back chat with the AI DM, its questions, jobs, what characters
+  remember, topic notes, rulings, or what was said and rolled after that change: those stay.
 
 ## The AI DM
 

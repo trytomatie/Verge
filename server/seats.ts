@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { GameState, Id, Player } from '../shared/types.ts';
+import { writeAtomic } from './store.ts';
 
 export interface Seat {
   char: Id; // the PC it plays
@@ -43,15 +44,19 @@ function same(a: string, b: string) {
 /** The seats of every campaign, in one file next to the saves (never inside a campaign's folder). */
 export function createSeatStore(file: string) {
   let all: Record<string, Seat[]> = {};
-  try {
-    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (j && typeof j === 'object' && j.campaigns && typeof j.campaigns === 'object') all = j.campaigns;
-  } catch {}
+  // a file that can't be read stops the start (it is never overwritten with no seats: their keys would be lost)
+  if (fs.existsSync(file)) {
+    try {
+      const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (!j || typeof j !== 'object' || !j.campaigns || typeof j.campaigns !== 'object') throw new Error('no "campaigns" in it');
+      all = j.campaigns;
+    } catch (e) {
+      throw new Error(`The AI seats file ${file} could not be read (${(e as Error).message}). Fix it, or move it away to start without AI seats.`);
+    }
+  }
   const save = () => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const tmp = file + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify({ campaigns: all }, null, 2) + '\n');
-    fs.renameSync(tmp, file);
+    writeAtomic(file, JSON.stringify({ campaigns: all }, null, 2) + '\n');
   };
   const list = (campaign: string) => (all[campaign] ||= []);
   return {

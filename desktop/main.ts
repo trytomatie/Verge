@@ -9,6 +9,7 @@ import path from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, Menu, screen, session, shell, Tray, type MenuItemConstructorOptions } from 'electron';
 import { startServer, type Verge } from '../server/app.ts';
 import { COOKIE } from '../server/auth.ts';
+import { installCrashGuards } from '../server/crash.ts';
 import { connectSteps } from '../shared/connect.ts';
 import { setLang, t } from '../shared/i18n/index.ts';
 import { dataPaths, defaultDataDir, importTable, onScreen, prepareDataDir, readBounds, readLocation, writeBounds, writeLocation, type DataPaths } from './data.ts';
@@ -32,6 +33,15 @@ let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let quitting = false;
 let hintShown = false;
+
+// errors nothing caught: logged and the game saved; an uncaught exception then says so and quits (server/crash.ts)
+installCrashGuards(
+  () => verge?.flush(),
+  (code, err) => {
+    dialog.showErrorBox(t('desk.fail.title'), String((err as Error)?.stack || err));
+    app.exit(code);
+  },
+);
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

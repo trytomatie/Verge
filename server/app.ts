@@ -7,7 +7,7 @@ import path from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ClientMsg, ServerMsg } from '../shared/protocol.ts';
 import type { Actor, GameState } from '../shared/types.ts';
-import { clientIp, COOKIE, loadConfig, loginBlocked, makeAuth, newStreamKey, originOk, recordFailure, type Who } from './auth.ts';
+import { clientIp, COOKIE, loadConfig, loginBlocked, makeAuth, newStreamKey, originOk, recordFailure, writeConfig, type Who } from './auth.ts';
 import { campaignStore } from './campaigns.ts';
 import { admitted, joinPlayer } from './lobby.ts';
 import { createHub } from './events.ts';
@@ -96,16 +96,20 @@ export async function startServer(opts: ServerOptions = {}) {
       broadcastQueued = false;
       settleSceneChange(table); // a player left: a scene change may wait for nobody now (server/sceneready.ts)
       for (const [ws, who] of clients) {
-        if (seated(who)) {
-          send(ws, { t: 'state', s: stateFor(who) });
-          continue;
-        }
-        // the lobby view: nothing of the table until the DM lets them in; denied or kicked = disconnected
-        const p = who.role === 'player' ? table.state.players[who.id] : undefined;
-        if (!p?.lobby) ws.close(4001, 'unknown player');
-        else {
-          send(ws, { t: 'lobby', status: p.lobby });
-          if (p.lobby === 'denied') ws.close(4003, 'not let in');
+        try {
+          if (seated(who)) {
+            send(ws, { t: 'state', s: stateFor(who) });
+            continue;
+          }
+          // the lobby view: nothing of the table until the DM lets them in; denied or kicked = disconnected
+          const p = who.role === 'player' ? table.state.players[who.id] : undefined;
+          if (!p?.lobby) ws.close(4001, 'unknown player');
+          else {
+            send(ws, { t: 'lobby', status: p.lobby });
+            if (p.lobby === 'denied') ws.close(4003, 'not let in');
+          }
+        } catch (e) {
+          console.error(`[ws] could not send the state to ${who.role === 'player' ? `player ${who.id}` : who.role}:`, e); // the others still get theirs
         }
       }
     });
@@ -118,7 +122,13 @@ export async function startServer(opts: ServerOptions = {}) {
     dmQueued = true;
     setImmediate(() => {
       dmQueued = false;
-      for (const [ws, who] of clients) if (who.role === 'dm') send(ws, { t: 'state', s: stateFor(who) });
+      for (const [ws, who] of clients)
+        if (who.role === 'dm')
+          try {
+            send(ws, { t: 'state', s: stateFor(who) });
+          } catch (e) {
+            console.error('[ws] could not send the state to the DM:', e);
+          }
     });
   }
 
@@ -164,13 +174,18 @@ export async function startServer(opts: ServerOptions = {}) {
       saver.save(s);
       broadcastState();
     },
-    onEvent(e) {
+    // per player: what their PCs see as it happens; sent only once the action went through (a refused one is silent)
+    seeEvent(e) {
+      const out: [WebSocket, ServerMsg][] = [];
       for (const [ws, who] of clients) {
         if (!seated(who)) continue;
-        const out = who.role === 'dm' ? e : eventFor(table.state, e, who); // per player: what their PCs see
-        if (out) send(ws, { t: 'ev', e: out });
+        const ev = who.role === 'dm' ? e : eventFor(table.state, e, who);
+        if (ev) out.push([ws, { t: 'ev', e: ev }]);
       }
-      hub.push('event', { event: e });
+      return () => {
+        for (const [ws, m] of out) send(ws, m);
+        hub.push('event', { event: e });
+      };
     },
   });
 
@@ -200,8 +215,7 @@ export async function startServer(opts: ServerOptions = {}) {
     cfg.campaign = id;
     saver = makeSaver(id, savesDir);
     try {
-      const j = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
-      fs.writeFileSync(cfgFile, JSON.stringify({ ...j, campaign: id }, null, 2) + '\n'); // the next start opens it too
+      writeConfig(cfgFile, { campaign: id }, true); // the next start opens it too
     } catch (e) {
       console.error('[campaigns] could not save the active campaign:', e);
     }
@@ -252,6 +266,16 @@ export async function startServer(opts: ServerOptions = {}) {
     return [...base.map(version(path.join(assetsDir, 'sprites'))), ...read(path.join(own, 'index.json')).filter(s => s && typeof s.id === 'string' && !have.has(s.id)).map(version(own))];
   }
 
+  /** Writes the game and the stream's file now; false when the game save failed (logged; it is retried). */
+  function flush() {
+    try {
+      stream.flush();
+    } catch (e) {
+      console.error('[stream] could not write stream.json:', e);
+    }
+    return saver.flush();
+  }
+
   const actorOf = (who: Exclude<Who, { role: 'stream' }>): Actor => (who.role === 'dm' ? { role: 'dm' } : { role: 'player', id: who.id });
 
   /* ------------------------------------------------------------------------- stream */
@@ -260,8 +284,7 @@ export async function startServer(opts: ServerOptions = {}) {
   function rotateStreamKey() {
     cfg.streamKey = newStreamKey();
     try {
-      const j = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
-      fs.writeFileSync(cfgFile, JSON.stringify({ ...j, streamKey: cfg.streamKey }, null, 2) + '\n');
+      writeConfig(cfgFile, { streamKey: cfg.streamKey }, true);
     } catch (e) {
       console.error('[stream] could not save the new stream key:', e);
     }
@@ -284,7 +307,12 @@ export async function startServer(opts: ServerOptions = {}) {
     const file = path.resolve(base, '.' + path.posix.normalize('/' + decodeURIComponent(rel)));
     if (!file.startsWith(path.resolve(base) + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
     res.writeHead(200, { 'content-type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': cache });
-    fs.createReadStream(file).pipe(res);
+    fs.createReadStream(file)
+      .on('error', e => {
+        console.error('[http] could not read', file, e);
+        res.destroy(); // headers are out: cut the response short
+      })
+      .pipe(res);
     return true;
   }
 
@@ -361,9 +389,8 @@ export async function startServer(opts: ServerOptions = {}) {
       if (p === '/api/dev/flush') {
         const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '');
         if (!dev || !local || req.method !== 'POST') return json(res, 404, { error: 'Not found' });
-        saver.flush();
-        stream.flush();
-        return json(res, 200, { ok: true });
+        const ok = flush();
+        return json(res, ok ? 200 : 500, { ok });
       }
       if (p === '/api/dev/review') return await reviewRoute(req, res, { enabled: dev, dir: reviewsDir, originOk, repo: root, loggedIn: r => !!auth.who(r) || auth.streamOk(r) });
       // the OBS overlay (no login: a browser source has none): only what the stream shows anyway (server/stream.ts)
@@ -625,6 +652,8 @@ export async function startServer(opts: ServerOptions = {}) {
     campaigns: { list: () => campaigns.list(), active: () => cfg.campaign, switchTo: switchCampaign },
     /** The DM's login cookie value (cookie name: COOKIE), for a window that should open signed in. */
     dmCookie: () => auth.token({ role: 'dm' }),
+    /** Writes the save (and stream.json) now; false when the save failed. The crash handlers call it. */
+    flush,
     /** Saves the game, then closes every connection and the port. */
     stop(): Promise<void> {
       stopped ??= (async () => {

@@ -40,6 +40,7 @@ import { syncItems } from '../shared/magic.ts';
 import { syncZones } from './rules/zones.ts';
 import { itemsAfter } from './rules/items.ts';
 import { beginFight, finishFight, openFight, recordStep } from './replay.ts';
+import { carryOf, carryOver } from './undo.ts';
 
 export interface Ctx {
   state: GameState;
@@ -522,14 +523,28 @@ export function markDown(ctx: Ctx, c: Character, revive = false) {
 export interface TableOpts {
   rng?: Rng;
   onChange?: (s: GameState, action?: Action) => void; // action: what changed it (undefined after undo)
+  /** An action's events, in order, once it went through (a refused or crashed action's events are dropped). */
   onEvent?: (e: GameEvent) => void;
+  /** Optional: called the moment an event is emitted (the state as it is mid-action); what it returns runs once the
+   *  action went through, right after onEvent. server/app.ts filters each player's copy here: what their PCs see
+   *  at that moment (a token walking out of sight is still seen leaving). */
+  seeEvent?: (e: GameEvent) => (() => void) | void;
 }
+
+/** An undo or redo entry: the state to go back to, and server/undo.ts carryOf right after the step. */
+type UndoEntry = { snap: string; after: string };
 
 export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
-  const undoStack: string[] = [];
-  const redoStack: string[] = []; // what undo took back; any new change clears it
+  const undoStack: UndoEntry[] = [];
+  const redoStack: UndoEntry[] = []; // what undo took back; any new change clears it
+  // log lines of moves (no undo step of their own): an opportunity attack's damage goes back with the step before
+  // the move, so its line must not be kept by carryOver (server/undo.ts)
+  const moveLog = new Set<number>();
   const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...askHandlers, ...jobHandlers, ...memoryHandlers, ...dmToolHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...areaHandlers, ...encounterHandlers, ...streamHandlers, ...sceneReadyHandlers, ...timeHandlers, ...rulesHandlers };
+
+  /** Events of the action running now: sent only once it went through (act). */
+  let pendingEvents: [GameEvent, (() => void) | void][] = [];
 
   function makeCtx(actor: Actor): Ctx {
     return {
@@ -538,7 +553,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       },
       actor,
       rng: opts.rng || cryptoRng,
-      emit: e => opts.onEvent?.(e),
+      emit: e => void pendingEvents.push([e, opts.seeEvent?.(e)]),
       log(kind, text, extra = {}) {
         const m = parseMsg(text);
         const e: LogEntry = { n: ++state.logN, t: Date.now(), kind, text: m ? english(text) : text, ...(m ? { key: m.key, ...(m.params ? { params: m.params } : {}) } : {}), ...extra };
@@ -550,26 +565,40 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
     };
   }
 
+  /** Undo / redo: back to `from`'s top snapshot, keeping what the NO_UNDO actions did since (server/undo.ts);
+   *  the state left behind goes on `to`. */
+  function travel(from: UndoEntry[], to: UndoEntry[]) {
+    const e = from.pop()!;
+    const now = state, nowText = JSON.stringify(now);
+    const next: GameState = JSON.parse(e.snap);
+    carryOver(next, e.after, now, moveLog, LOG_KEEP);
+    to.push({ snap: nowText, after: carryOf(next) });
+    if (to.length > UNDO_KEEP) to.shift();
+    state = next;
+    opts.onChange?.(state);
+    return { ok: true };
+  }
+
   function act(actor: Actor, action: Action): ActResult {
+    const outer = pendingEvents; // an act() from inside another one (onChange) keeps its own events
+    pendingEvents = [];
+    try {
+      return run(actor, action);
+    } finally {
+      pendingEvents = outer;
+    }
+  }
+
+  function run(actor: Actor, action: Action): ActResult {
     if (action.type === 'undo') {
       if (actor.role !== 'dm') return { ok: false, error: 'Only the DM can undo' };
-      const prev = undoStack.pop();
-      if (!prev) return { ok: false, error: 'Nothing to undo' };
-      redoStack.push(JSON.stringify(state));
-      if (redoStack.length > UNDO_KEEP) redoStack.shift();
-      state = JSON.parse(prev);
-      opts.onChange?.(state);
-      return { ok: true };
+      if (!undoStack.length) return { ok: false, error: 'Nothing to undo' };
+      return travel(undoStack, redoStack);
     }
     if (action.type === 'redo') {
       if (actor.role !== 'dm') return { ok: false, error: 'Only the DM can redo' };
-      const next = redoStack.pop();
-      if (!next) return { ok: false, error: 'Nothing to redo' };
-      undoStack.push(JSON.stringify(state));
-      if (undoStack.length > UNDO_KEEP) undoStack.shift();
-      state = JSON.parse(next);
-      opts.onChange?.(state);
-      return { ok: true };
+      if (!redoStack.length) return { ok: false, error: 'Nothing to redo' };
+      return travel(redoStack, undoStack);
     }
     const h = Object.hasOwn(handlers, action.type) ? handlers[action.type] : undefined;
     if (!h) return { ok: false, error: `Unknown action "${action.type}"` };
@@ -596,10 +625,10 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       const m = parseMsg(r);
       return m ? { ok: false, error: english(r), errorKey: m.key, ...(m.params ? { errorParams: m.params } : {}) } : { ok: false, error: r };
     }
-    if (!NO_UNDO.has(action.type) || fired) { // a move that started a fight: one undo takes back both
-      undoStack.push(before);
-      if (undoStack.length > UNDO_KEEP) undoStack.shift();
-      redoStack.length = 0; // a new change: what was undone can't come back on top of it
+    const step = !NO_UNDO.has(action.type) || fired; // a move that started a fight: one undo takes back both
+    if (!step && action.type === 'move') {
+      for (const e of state.log) if (e.n > logFrom) moveLog.add(e.n);
+      if (moveLog.size > LOG_KEEP) for (const n of moveLog) if (n < (state.log[0]?.n ?? 0)) moveLog.delete(n); // scrolled out of the log
     }
     liftFog(state); // the fog follows the party's sight (server/sight.ts)
     // fight replay (server/replay.ts): a step after every action, a new recording when a fight starts
@@ -608,6 +637,18 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
     else if (hadFight) finishFight(state);
     trackPace(state, action); // the AI's pacing meter (server/dmtools.ts)
     trackHints(state, action, actor, r && typeof r === 'object' ? r.data : undefined); // what each player enjoys (server/dmtools.ts)
+    if (step) {
+      undoStack.push({ snap: before, after: carryOf(state) });
+      if (undoStack.length > UNDO_KEEP) undoStack.shift();
+      redoStack.length = 0; // a new change: what was undone can't come back on top of it
+    }
+    // the action went through: now its events go out (a refusal or crash above dropped them)
+    const evs = pendingEvents;
+    pendingEvents = [];
+    for (const [e, send] of evs) {
+      opts.onEvent?.(e);
+      send?.();
+    }
     opts.onChange?.(state, action);
     return { ok: true, data: r && typeof r === 'object' ? r.data : undefined };
   }

@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage } from 'node:http';
-import { ROOT } from './store.ts';
+import { ROOT, writeAtomic } from './store.ts';
 
 export interface Config {
   port: number;
@@ -23,12 +23,18 @@ function randomPassword() {
   return `${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8, 12)}`;
 }
 
-/** Reads verge.config.json, filling in and saving anything missing (so passwords stay the same). */
+/** Reads verge.config.json, filling in and saving anything missing (so passwords stay the same). A missing file
+ *  is made; one that can't be read throws and is left alone (never new keys over the DM's links and tokens). */
 export function loadConfig(file = path.join(ROOT, 'verge.config.json')): Config {
   let saved: Partial<Config> = {};
-  try {
-    saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {}
+  if (fs.existsSync(file)) {
+    try {
+      saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw new Error('not a JSON object');
+    } catch (e) {
+      throw new Error(`The config file ${file} could not be read (${(e as Error).message}). Fix it, or move it away to start with new keys and password.`);
+    }
+  }
   const cfg: Config = {
     port: 8090,
     password: randomPassword(),
@@ -41,8 +47,15 @@ export function loadConfig(file = path.join(ROOT, 'verge.config.json')): Config 
     cloudflared: '',
     ...saved,
   };
-  if (JSON.stringify(cfg) !== JSON.stringify(saved)) fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + '\n');
+  if (JSON.stringify(cfg) !== JSON.stringify(saved)) writeConfig(file, cfg);
   return cfg;
+}
+
+/** Writes the config file atomically (server/store.ts writeAtomic). `patch` = fields to change in what is on disk
+ *  now (the active campaign, a new stream key); throws when the file can't be read or written. */
+export function writeConfig(file: string, cfg: object, patch = false) {
+  const next = patch ? { ...JSON.parse(fs.readFileSync(file, 'utf8')), ...cfg } : cfg;
+  writeAtomic(file, JSON.stringify(next, null, 2) + '\n');
 }
 
 /** A fresh stream key (the DM's "New link" makes another; the old link stops working). */
