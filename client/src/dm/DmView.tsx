@@ -27,6 +27,7 @@ import { KitEditorHost, openKitEditor } from './KitEditor.tsx';
 import { GrantSpellHost } from './GrantSpell.tsx';
 import { GiveItemHost } from './GiveItem.tsx';
 import { TableInvite } from './TableInvite.tsx';
+import { InviteButton, PrepControls, SavedBadge, StopTable, useDmSession } from './TableControls.tsx';
 import { DmInventoryHost } from './DmInventory.tsx';
 import { LookHost } from '../LookDialog.tsx';
 import { AskDmHost, AskQueueCards, openAskCount } from './AskDm.tsx';
@@ -362,6 +363,7 @@ function TopBar({ state }: { state: GameState }) {
   const scenes = Object.values(state.scenes);
   const online = Object.values(state.players).filter(p => p.online);
   const [party, setParty] = useState(() => bringParty());
+  const session = useDmSession();
   // Ctrl+Z undoes, Ctrl+Y / Ctrl+Shift+Z redoes (Cmd on a Mac); typing in a field keeps the field's own undo
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -382,8 +384,14 @@ function TopBar({ state }: { state: GameState }) {
       </select>
       <Toggle on={party} onChange={on => setParty(bringParty(on))} title={t('dm.bringPartyTip')} label={t('dm.bringParty')} />
       <TimePicker state={state} />
-      <span className="dim">{online.length ? t('dm.online', { names: online.map(p => p.name).join(', ') }) : t('dm.nobodyOnline')}</span>
+      {session.localOnly ? <PrepControls /> : (
+        <>
+          {online.length ? <span className="dim">{t('dm.online', { names: online.map(p => p.name).join(', ') })}</span> : <InviteButton label={t('dm.nobodyOnline')} />}
+          <InviteButton />
+        </>
+      )}
       <span className="grow" />
+      <SavedBadge />
       <span className="dim" style={{ color: state.settings.aiRole === 'off' ? undefined : '#9cf09c' }}>{t('dm.ai', { _role: `ai.short.${state.settings.aiRole}` })}</span>
       <AiPresenceBadge state={state} />
       <Toggle on={!!state.settings.prep} onChange={on => send({ type: 'settings', patch: { prep: on } })} title={t('dm.prepTip')}
@@ -624,6 +632,7 @@ function SettingsPanel({ state }: { state: GameState }) {
   return (
     <div className="col">
       <LangPicker />
+      <StopTable />
       <TableInvite />
       <LobbySettings state={state} />
       <TableRules state={state} />

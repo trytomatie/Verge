@@ -136,8 +136,9 @@ const HISTORY_MS = 5 * 60_000;
 const HISTORY_KEEP = 50;
 
 /** Saves the game a moment after the last change. A failed write (disk full, a file held on Windows) never throws
- *  out of a timer: it is logged, the state stays pending and is tried again after `retryMs`. */
-export function makeSaver(id: string, savesDir = path.join(ROOT, 'saves'), delayMs = 1000, retryMs = 2000) {
+ *  out of a timer: it is logged, the state stays pending and is tried again after `retryMs`. `onWrite(ok)` hears
+ *  each write of a pending state (the DM's "Saved" indicator). */
+export function makeSaver(id: string, savesDir = path.join(ROOT, 'saves'), delayMs = 1000, retryMs = 2000, onWrite?: (ok: boolean) => void) {
   const dir = path.join(savesDir, id);
   const hist = path.join(dir, 'history');
   const file = path.join(dir, 'state.json');
@@ -162,9 +163,11 @@ export function makeSaver(id: string, savesDir = path.join(ROOT, 'saves'), delay
       console.error(`[save] could not write ${file} (failed ${failures}x, trying again in ${retryMs / 1000} s):`, e);
       timer = setTimeout(writeNow, retryMs);
       timer.unref?.();
+      onWrite?.(false);
       return false;
     }
     if (pending === state) pending = null;
+    onWrite?.(true);
     if (failures) console.error(`[save] ${file} written again after ${failures} failed tries`);
     failures = 0;
     if (Date.now() - lastHistory > HISTORY_MS) {

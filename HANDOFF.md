@@ -968,8 +968,10 @@ other PCs and runs the table).
   records/claims of the name (their sockets get 4001), app.ts drops a waiting player's request when their last
   socket closes (`leaveLobby`) and puts it back on connect (`requestJoin`); `approve` refuses a player already in.
   `shared/lobby.ts` `stuckPlayers` (let in, online, no PC, nothing pickable, `allowCreate` off): the player's
-  Claim screen says so and the DM gets `StuckNotice` (one click sets `allowCreate`); `emptyState` (new empty
-  campaign) has `allowCreate: true`. Client: `client/src/lobby/Lobby.tsx`.
+  Claim screen says so and the DM gets `StuckNotice` (a popup, one click sets `allowCreate`) plus `StuckCards` in
+  the DM queue (derived from the state, not a queue item: it goes when solved; counted in the queue title);
+  look_at_table names them. The join popup and StuckNotice stack in the map's top-right corner (`.join-stack`,
+  absolute in the map window). `emptyState` (new empty campaign) has `allowCreate: true`. Client: `client/src/lobby/Lobby.tsx`.
 - **Table rules**: optional `Settings` fields, unset = default behaviour (`shared/types.ts`): showDamage
   (view.ts eventFor: `noNum`), playerEndTurn (nextTurn), enemyHp (view.ts publicHp), hitChance (bar.tsx),
   critRule (rollEv -> dice `critMax`), flanking (core.ts `flanked`), deathSavesPublic (viewFor),
@@ -987,7 +989,10 @@ other PCs and runs the table).
   its `sprites/`); .gitignore also blocks `campaigns/grimgar/`, `assets/sprites/grim-*`, `tools/grimgar-*`. app.ts: `/api/campaigns`
   (DM, POST `{op}`), `/api/campaigns/export?id=`, `switchCampaign` (flush, `table.replace`, new saver,
   players follow by name via `joinPlayer`, old cookie ids mapped in memory, config file updated). MCP
-  tools in `server/lobby-mcp.ts`. UI `client/src/dm/Campaigns.tsx`.
+  tools in `server/lobby-mcp.ts`. UI `client/src/dm/Campaigns.tsx` (Create = create + switch). A new campaign:
+  `shared/scenes.ts onlyBlankScene` ticks the scene editor's "Set as active scene"; `blankScene` shows the DM's
+  "Add a map picture" hint (opens the new-scene editor: `sceneUpdate` takes no picture); `createCharacter` places
+  the token with `arrivalSquares` (party entry, else the middle).
 - **Built looks** (`shared/look.ts`; idea from Dimraeth, `docs/dimraeth-character-customization-handoff.md`):
   a sprite made from parts, carried as the sprite id `look:race=..,outfit=..,hair=..,beard=..,skin=..,hairColor=..,eyes=..`
   (normal form from `lookId`; `cleanSpriteId` keeps it on create, the library sanitiser and `create_npc`, whose
@@ -1105,7 +1110,13 @@ other PCs and runs the table).
   `lanUrl()` (`server/lan.ts`, also in the DM's `/api/session` and the tray's Copy player link) is the home-network
   player link, '' while it listens on 127.0.0.1 only (Prepare, or `--tunnel` at start);
   `stop()` flushes the save first, then closes sockets and the port; a busy port rejects with EADDRINUSE.
-  Saves: `saves/<campaign>/state.json` (atomic) + history; seed `<seeds>/<id>/campaign.json`.
+  Saves: `saves/<campaign>/state.json` (atomic) + history; seed `<seeds>/<id>/campaign.json`. `makeSaver(...,
+  onWrite)`: each write (ok / failed) goes to DM sockets only as `{t:'saved', ok, at}` (also the last one on
+  connect); net.ts `useGame().saved` drives the top bar's Saved badge (`dm/TableControls.tsx`). Opening the
+  tunnel (`openTunnel`) sets `settings.approval` true through the settings action every time; a campaign switch
+  while it runs does too. `/dm` without the right key: `server/dmpage.ts` (Accept-Language en/de, static HTML,
+  CSP `default-src 'none'`, nothing from the table; a missing key is no failed try). Client: lost connection ->
+  App.tsx `.table-root[inert]` under a dim layer + a banner (`conn.css`), DM and players alike.
 - **Dev review tool** (`client/src/review/`, `server/review.ts`, tests `tests/review.test.ts`, e2e `review.spec.ts`):
   the developer marks things on any page and Claude reads them from disk. main.tsx imports `Review.tsx` only when
   `import.meta.env.DEV` (Vite middleware = `--dev`), so a build has none of it; `POST /api/dev/review` answers 404
@@ -1133,7 +1144,11 @@ other PCs and runs the table).
   launcher with no table quits. The launcher's Port field is validated (1024-65535) and patched into the
   config (`writeConfig`); `--port` wins until the DM saves one. Prepare = `startServer({ localOnly, prep })`:
   listens on 127.0.0.1, no tunnel, `/api/login` refuses (`err.preparing`), `settings.prep` on via the
-  settings action; tray Open to players saves, stops and restarts on 0.0.0.0 with `prep: false`.
+  settings action; tray Open to players saves, stops and restarts on 0.0.0.0 with `prep: false`. The DM window
+  loads the same preload: `window.vergeDesk` (openToPlayers / stopTable, IPC `dm:*`, answered only for the DM
+  window on the table's address, `desktop/data.ts fromTable`); the DM screen shows them (`dm/TableControls.tsx`:
+  PrepControls in the top bar while `/api/session` says `localOnly`, StopTable in Settings) only when the bridge
+  exists. The first close of the DM window in a run asks Keep running / Stop table; tray Copy DM link.
   Tray menu (fewer items with no table or while preparing), single instance,
   window bounds (`%LOCALAPPDATA%\Verge\window.json`). Electron's userData is `%LOCALAPPDATA%\Verge`
   (cache, `location.json` = the chosen data folder); the data folder (default `%APPDATA%\Verge`) holds only
