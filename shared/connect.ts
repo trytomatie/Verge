@@ -49,7 +49,8 @@ export type AiMode = 'budget' | 'light' | 'heavy';
 
 /** Characters remember only what the AI records (server/memory.ts). */
 const MEMORY_TEXT =
-  'Memory: NPCs and the companions you play remember only what you record, as it happens: remember char= text= about=[PCs] (romance, promises, betrayals, gifts, secrets told; pin=true for the big ones) and feel char= toward=<PC> delta= label= (approval -100..100). recall char= before a big talk. A "Memory of <name>" block in wait_for_events and talk results tells you what they remember: play them by it.';
+  'Memory: NPCs and the companions you play remember only what you record, as it happens: remember char= text= about=[PCs] (romance, promises, betrayals, gifts, secrets told; pin=true for the big ones) and feel char= toward=<PC> delta= label= (approval -100..100). recall char= before a big talk. A "Memory of <name>" block in wait_for_events and talk results tells you what they remember: play them by it. ' +
+  "Relationships are slow: NPCs have their own lives and say \"not yet\" or \"no\" in character. Follow each NPC's romance setting, likes, dislikes and boundaries (in their memory block; set them with create_npc / update_npc). The engine limits approval (+10 per change, +25 a day) and gates the stages friend, interested, romance (days known, a private moment: moment tool, then stage_check when feel says it is ready).";
 
 /** DM notes by topic (server/dmtools.ts). */
 const NOTES_TEXT =
