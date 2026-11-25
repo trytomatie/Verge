@@ -644,13 +644,23 @@ export async function startServer(opts: ServerOptions = {}) {
     const { createServer } = await import('vite');
     vite = await createServer({ configFile: path.join(root, 'vite.config.ts'), server: { middlewareMode: true, hmr: { server } }, appType: 'spa' });
   }
-  await new Promise<void>((ok, fail) => {
-    server.once('error', fail);
-    server.listen(cfg.port, cfg.tunnel ? '127.0.0.1' : '0.0.0.0', () => {
-      server.off('error', fail);
-      ok();
+  try {
+    await new Promise<void>((ok, fail) => {
+      server.once('error', fail);
+      server.listen(cfg.port, cfg.tunnel ? '127.0.0.1' : '0.0.0.0', () => {
+        server.off('error', fail);
+        ok();
+      });
     });
-  });
+  } catch (e) {
+    // not listening (e.g. the port is taken): let go of what started already, the Windows app may try again
+    clearInterval(staleTimer);
+    stream.stop();
+    seatMcp.stop();
+    wss.close();
+    await vite?.close();
+    throw e;
+  }
   const port = (server.address() as import('node:net').AddressInfo).port;
   const local = `http://localhost:${port}`;
   console.log(`Verge: ${table.state.campaign.name}`);
