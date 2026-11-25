@@ -28,6 +28,7 @@ import { LevelUp } from '../create/LevelUp.tsx';
 import { TradeLayer } from '../shop/Trade.tsx';
 import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, LangPicker, LogList, Portrait, send, skillLabel, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
 import { AdvSwitch, DieButton, UiIcon } from '../toggle.tsx';
+import { TimeAnnounce, TimePlaque } from '../time.tsx';
 import { condIcon } from '../icons.ts';
 import { noSend, ReplayBar, ReplayOffer, useReplay } from '../replay/Replay.tsx';
 import { usePanelSound } from '../audio/ui.tsx';
@@ -121,9 +122,11 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       )}
 
       <AiPresenceBadge state={state} framed />
+      <TimeAnnounce time={state.time} />
       <LookHost state={state} />
       {/* .hud-top: the narration banner goes under it (map/stage.ts); the shop / loot prompt sits in it */}
       <div className="col hud-top" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', alignItems: 'center', gap: 6 }}>
+        <TimePlaque time={state.time} />
         {state.combat && <div className="win" style={{ padding: '5px 10px' }}><TurnStrip state={state} size={34} onPick={setSelected} /></div>}
         {rp.fight ? <ReplayBar rp={rp} /> : <StatusBar state={state} c={charOfToken(state, currentTokenId(state)) || mine} onClick={() => setSheetOpen(o => !o)} />}
         <ReplayOffer state={state} rp={rp} />

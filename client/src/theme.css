@@ -834,3 +834,25 @@ input[type='checkbox']:disabled { opacity: .45; cursor: default; }
 .replay-log { max-height: 132px; min-height: 0; }
 .replay-step { white-space: nowrap; }
 .replay-offer { gap: 4px; }
+
+/* the DM's top bar (DmView.tsx TopBar): a narrow screen (1440 px) breaks it into two clean rows instead of squeezing
+   the scene list and wrapping words */
+.dmtopbar { flex-wrap: wrap; row-gap: 4px; }
+.dmtopbar > .dim { white-space: nowrap; }
+/* the DM's time picker in the top bar (client/src/dm/TimePicker.tsx) */
+.timepick { gap: 4px; flex: none; }
+.timepick > select { width: 118px; } /* a long custom text must not widen the bar */
+.timepick-day { gap: 2px; }
+.timepick-day .chip { min-width: 0; padding: 0 5px; }
+.timepick-day .dim { white-space: nowrap; min-width: 44px; text-align: center; }
+
+/* the time of day (client/src/time.tsx): a small plaque at the top centre, the big announcement of a new time */
+.timeplaque { --s: 1px; gap: 6px; padding: 0 8px 0 4px; width: max-content; max-width: 100%; pointer-events: auto; }
+.timeplaque .uiico { margin: -9px 0; flex: none; }
+.timeplaque .ttl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 22px; }
+.timeplaque.dmtime { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 4; max-width: calc(100% - 16px); }
+.timeannounce { --s: 2px; position: absolute; left: 50%; top: 34%; transform: translateX(-50%); z-index: 9; gap: 10px; padding: 4px 18px 4px 10px; width: max-content; max-width: calc(100% - 32px);
+  pointer-events: none; animation: time-announce 2.6s steps(26) forwards; }
+.timeannounce .ttl { font-size: 32px; line-height: 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.timeannounce .uiico { flex: none; width: 40px; height: 40px; }
+@keyframes time-announce { 0% { opacity: 0; margin-top: 10px; } 10% { opacity: 1; margin-top: 0; } 80% { opacity: 1; } 100% { opacity: 0; } }
