@@ -6,6 +6,7 @@ import WebSocket from 'ws';
 import cfg from './test-config.json' with { type: 'json' };
 import type { GameState } from '../../shared/types.ts';
 import { rateTable } from '../../shared/difficulty.ts';
+import { isBlocked } from '../../shared/collision.ts';
 
 const base = `http://localhost:${cfg.port}`;
 const SHOT = 'C:\\Users\\Chris\\AppData\\Local\\Temp\\claude\\5ae0eb266b172ca3\\1a2bac78-0d77-4a91-9b5e-c1c9b6017b17\\scratchpad\\difficulty-tag.png';
@@ -45,14 +46,17 @@ test('difficulty: the DM sets Hard, starts a fight, sees the rating tag and scal
   await dm.act({ type: 'libraryUpdate', id: kob.id, npc: { ...kob, cr: '1/8', type: 'humanoid (kobold)' } });
   if (!Object.values(dm.state().library).some(t => t.sheet.name === 'Kobold Brute'))
     await dm.act({ type: 'libraryAdd', npc: { ...kob, id: undefined, cr: '1', type: 'humanoid (kobold)', sheet: { ...kob.sheet, name: 'Kobold Brute' } } });
-  // only two kobolds as enemies on the map
+  // only two kobolds as enemies in the fight: the others hide meanwhile (later specs need them back)
   const st = () => dm.state(), sc = () => sceneOf(st());
+  const had = new Set(Object.keys(sc().tokens)), hid: string[] = [];
   for (const t of Object.values(sc().tokens)) {
     const c = t.charId ? st().characters[t.charId] : undefined;
-    if (c?.kind === 'npc' && c.side === 'enemy') await dm.act({ type: 'removeToken', token: t.id });
+    if (c?.kind === 'npc' && c.side === 'enemy' && !t.hidden) {
+      await dm.act({ type: 'updateToken', token: t.id, hidden: true });
+      hid.push(t.id);
+    }
   }
-  await dm.act({ type: 'walls', set: [] });
-  const free = (x: number, y: number) => !Object.values(sc().tokens).some(t => x < t.x + t.size && t.x <= x && y < t.y + t.size && t.y <= y);
+  const free = (x: number, y: number) => !isBlocked(sc(), x, y) && !Object.values(sc().tokens).some(t => x < t.x + t.size && t.x <= x && y < t.y + t.size && t.y <= y);
   let placed = 0;
   for (let y = 2; y < sc().grid.rows && placed < 2; y++) for (let x = sc().grid.cols - 4; x < sc().grid.cols - 1 && placed < 2; x++) {
     if (!free(x, y)) continue;
@@ -92,8 +96,11 @@ test('difficulty: the DM sets Hard, starts a fight, sees the rating tag and scal
   expect(rateTable(st())!.verdict).toBe('on');
   await page.locator('.diff').locator('xpath=ancestor::div[contains(@class,"win")][1]').screenshot({ path: SHOT.replace('.png', '-scaled.png') });
 
+  // leave the table as it was: our kobolds go, the hidden enemies come back
   await dm.act({ type: 'endCombat' });
   await dm.act({ type: 'settings', patch: { difficulty: 'normal' } });
+  for (const tid of Object.keys(sc().tokens)) if (!had.has(tid)) await dm.act({ type: 'removeToken', token: tid });
+  for (const tid of hid) await dm.act({ type: 'updateToken', token: tid, hidden: false });
   dm.close();
   expect(errors).toEqual([]);
 });
