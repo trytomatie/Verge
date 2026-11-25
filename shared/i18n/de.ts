@@ -20,6 +20,7 @@ import { streamDe } from './stream.de.ts';
 import { streampageDe } from './streampage.de.ts';
 import { seatsDe } from './seats.de.ts';
 import { kitDe } from './kit.de.ts';
+import { timeDe } from './time.de.ts';
 
 export const de: Record<string, string> = {
   ...streamDe, // Streamen auf Twitch: Chat-Befehle, Overlay
@@ -39,6 +40,7 @@ export const de: Record<string, string> = {
   ...streampageDe, // die Stream-Seite (/stream) und ihre Link-Karte
   ...seatsDe, // KI-Spieler (Schlüssel)
   ...kitDe, // der Kachelsatz-Editor
+  ...timeDe, // die Tageszeit
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
   'app.connecting': 'Verbinde...',
