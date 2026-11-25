@@ -10,6 +10,7 @@ import { SPELLS, speedOf, spellDice } from '../../shared/spells.ts';
 import { en } from '../../shared/i18n/en.ts';
 import { makeState } from '../fixture.ts';
 import { sees } from '../../shared/vision.ts';
+import { phbOf } from './books.ts';
 
 const DM = { role: 'dm' } as const;
 
@@ -125,6 +126,7 @@ test('group d: 67 spells of levels 4 and 6, all in the data', () => {
   for (const k of LIST) assert.ok(SPELLS[k], k);
   assert.equal(LIST.filter(k => SPELLS[k].lvl === 4).length, 35);
   assert.equal(LIST.filter(k => SPELLS[k].lvl === 6).length, 32);
+  assert.deepEqual([...phbOf(4), ...phbOf(6)].sort(), [...LIST].sort(), 'exactly these, plus the listed Xanathar\'s / Tasha\'s ones (books.ts)');
 });
 
 test('group d data: school, cast time, ritual, range, components, duration, concentration, classes match the PHB', () => {

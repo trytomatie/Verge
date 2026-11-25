@@ -8,9 +8,10 @@ import { classSpells, SPELLS, spellDice } from '../shared/spells.ts';
 import { en } from '../shared/i18n/en.ts';
 import { de } from '../shared/i18n/de.ts';
 import { makeState } from './fixture.ts';
+import { phbOf } from './spell-audit/books.ts';
 
 const DM = { role: 'dm' } as const;
-const HIGH = Object.keys(SPELLS).filter(k => SPELLS[k].lvl >= 4 && SPELLS[k].lvl <= 6);
+const HIGH = [...phbOf(4), ...phbOf(5), ...phbOf(6)]; // the PHB ones (Xanathar's / Tasha's: tests/spell-audit/xge-tce.test.ts)
 
 /** Zib (a 17th-level caster with every slot) at 2,1, Wen at 1,1; kobolds with 40 HP. Dice from `q`. */
 function setup(zib: Partial<Sheet>, mut?: (s: GameState) => void) {

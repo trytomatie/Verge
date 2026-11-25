@@ -10,6 +10,7 @@ import { hotbarOf } from '../../shared/hotbar.ts';
 import { acOf, SPELLS, speedOf, spellDice, spellCount, title } from '../../shared/spells.ts';
 import { spell as S, type SpellDef } from '../../shared/spells/def.ts';
 import { makeState } from '../fixture.ts';
+import { phbOf } from './books.ts';
 
 const DM = { role: 'dm' } as const;
 const ALL9 = [9, 9, 9, 9, 9, 9, 9, 9, 9];
@@ -130,6 +131,7 @@ test('group c: the list has 50 third-level spells, all in the data', () => {
   assert.equal(LIST.length, 50);
   for (const k of LIST) assert.ok(SPELLS[k], k);
   for (const k of LIST) assert.equal(SPELLS[k].lvl, 3, k);
+  assert.deepEqual(phbOf(3), [...LIST].sort(), 'exactly these, plus the listed Xanathar\'s / Tasha\'s ones (books.ts)');
 });
 
 for (const k of LIST) {
