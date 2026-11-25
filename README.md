@@ -129,6 +129,9 @@ pick yet"): wait there, the DM is told and can let you create one.
 
 - **Move:** click the square to walk to (or drag your token, or WASD / arrow keys). In a fight you move on your
   turn, within your speed, by clicking or dragging (no WASD in a fight); the squares you can still reach are shown, with the cost in feet.
+  Your speed there is the one that counts (Haste and Dash double it, grappled or restrained make it 0). You walk
+  through allies but around enemies (through one only when it is two sizes bigger or smaller, a Huge ogre for
+  you), and you can't stop on another creature's square.
 - **Run:** hold Shift while you click a square or walk with WASD. Your character runs: twice as fast outside a fight,
   your normal pace in one (it costs the same feet either way).
 - **Time of day:** when the DM sets it, the **calendar clock** (top-left corner unless the DM moved it) shows the
@@ -157,7 +160,7 @@ pick yet"): wait there, the DM is told and can let you create one.
   on your sheet (no picking it up yet). Holy water only hurts fiends and undead.
 - **Gambit** (gold button): anything not on the bar ("throw flour in the kobold's eyes"). The DM rules
   on it; you have 2 per fight (on your turn) unless the DM changes that. Out of a fight, or while your PC
-  isn't in the running one, gambits are free and unlimited. A card above the bar (bottom left) shows
+  isn't in the running one, gambits are free and unlimited. While your turn waits for your initiative roll, roll first. A card above the bar (bottom left) shows
   "waiting for the DM" until the ruling comes, then the ruling: allowed (green) or refused (red), with
   the DM's words and the check; click it to close. A refused gambit gives the charge back. In a fight an allowed gambit also uses up your action, worked or not
   (the DM can make it a bonus action, a reaction or free), and what the DM rules happens on the map: a tackle
@@ -233,9 +236,15 @@ pick yet"): wait there, the DM is told and can let you create one.
   the log line names the reasons. Paralyzed, stunned, asleep, unconscious, petrified or incapacitated (Hypnotic
   Pattern) you can't move or act; at 0 HP, paralyzed, stunned, petrified or unconscious you fail STR and DEX saves.
 - **Prone:** **Stand up** (Free tab, while you lie prone) costs half your speed; it's refused when less movement is
-  left. Monsters on Auto turn get up by themselves, and everyone stands up when the fight ends.
+  left, or while your speed is 0 (grappled, restrained). Monsters on Auto turn get up by themselves, and everyone stands up when the fight ends.
 - **End turn** (or **Space**) when you're done. At 0 HP the bar turns into death saves. Damage at 0 HP of at least
-  your HP maximum kills outright (massive damage), as does dropping to 0 with that much damage left over.
+  your HP maximum kills outright (massive damage), as does dropping to 0 with that much damage left over (temporary
+  HP soak the hit first; only what gets through counts).
+- **Help** (action, an ally next to an enemy near you): the ally has advantage on their next attack, until your next turn starts.
+- **Racial traits:** Gnome Cunning gives advantage on INT, WIS and CHA saves against spells and magic items (also
+  Sanctuary's save and the repeat saves of Hideous Laughter, Otto's dance, Eyebite); Fey Ancestry (elves, half-elves)
+  against being charmed, and magic can't put them to sleep. The race text counts too ("Elven", "Eladrin",
+  "Shadar-kai", "Svirfneblin", "Deep Gnome"); when it names another race than the one picked at creation, the text wins.
 - **Moving on:** when the DM wants to change the scene, a card at the top says "The DM wants to move to ...".
   Press **Ready** when you are (press again to take it back); it then shows who the table still waits for.
   The scene changes when everyone online is ready (or when the DM says go).
@@ -422,7 +431,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   look...** (its map sprite and portrait), roll an
   ability check or save for it, move to the front of the initiative or out of the fight (whoever already had
   their turn this round keeps their place until the round ends, so nobody acts twice; taking out the creature
-  whose turn it is, or removing its token, ends its turn and the next one's starts), duplicate (another
+  whose turn it is, or removing its token, ends its turn and the next one's starts; when nobody left can take a
+  turn, Next turn says so: end the fight), duplicate (another
   copy of that library NPC next to it), remove (click twice). In a fight a PC also has **Give to player
   (this fight)**: pick a player and they play that PC too until the fight ends (pick them again to take it
   back). The Party tab has the same as a second dropdown per PC ("this fight: <name>") while a fight is on.
