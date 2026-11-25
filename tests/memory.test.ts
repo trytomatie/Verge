@@ -56,14 +56,18 @@ after(async () => {
 test('remember, feel, recall, forget over MCP; the AI\'s changes leave a secret log line for the DM', async () => {
   assert.match(await call('remember', { char: 'Zib', text: 'Wen gave her a silver locket', about: ['Wen'], pin: true }), /Zib remembers \[f1\]\* Wen gave her a silver locket/);
   assert.match(await call('remember', { char: 'zib', text: 'Promised to keep the map secret' }), /\[f2\]/);
-  assert.match(await call('feel', { char: 'Zib', toward: 'Wen', delta: 15, label: 'friend' }), /Zib toward Wen: 15 \(friend\)/);
-  assert.match(await call('feel', { char: 'Zib', toward: 'Wen', delta: 200 }), /Zib toward Wen: 100 \(friend\)/, 'clamped, label kept');
-  assert.match(await call('feel', { char: 'Zib', toward: 'Wen', score: 40, label: 'romance' }), /40 \(romance\)/);
+  // the AI is held to the relationship rules (server/romance.ts; more in tests/romance.test.ts)
+  assert.match(await call('feel', { char: 'Zib', toward: 'Wen', delta: 10, label: 'grateful' }), /Zib toward Wen: 10 \(grateful\)/);
+  assert.match(await call('feel', { char: 'Zib', toward: 'Wen', delta: 200 }), /Zib toward Wen: 20 \(grateful\)\nNote: \+10 at most per change/, 'clamped, label kept');
+  const capped = await call('feel', { char: 'Zib', toward: 'Wen', score: 40, label: 'romance' });
+  assert.match(capped, /Zib toward Wen: 25 \(grateful\)/);
+  assert.match(capped, /only 5 left in this scene/);
+  assert.match(capped, /label "romance" not set/);
   assert.match(await call('feel', { char: 'Zib', toward: 'Wen', delta: 1, score: 3 }), /not both/);
   assert.match(await call('remember', { char: 'Zib', summary: 'Wen\'s quiet admirer' }), /Summary of Zib: Wen's quiet admirer/);
   const r = await call('recall', { char: 'Zib' });
   assert.match(r, /Summary: Wen's quiet admirer/);
-  assert.match(r, /Feelings: Wen \+40 romance/);
+  assert.match(r, /Feelings: Wen \+25 grateful/);
   assert.match(r, /\[f1\]\* \d{4}-\d\d-\d\d Wen gave her a silver locket \(about Wen\)/);
   assert.match(r, /\[f2\] .*Promised to keep the map secret/);
   assert.match(await call('forget', { char: 'Zib', fact: 'f2' }), /Zib forgot f2/);
@@ -74,7 +78,7 @@ test('remember, feel, recall, forget over MCP; the AI\'s changes leave a secret 
   const lines = table.state.log.filter(e => e.text.startsWith('Memory:'));
   assert.ok(lines.length >= 3 && lines.every(e => e.secret), 'secret DM-only lines');
   assert.ok(lines.some(e => e.text === 'Memory: Zib remembers: Wen gave her a silver locket' && e.key === 'log.memory'));
-  assert.ok(lines.some(e => /Memory: Zib → Wen: 15 \(\+15\), friend/.test(e.text)));
+  assert.ok(lines.some(e => /Memory: Zib → Wen: 10 \(\+10\), grateful/.test(e.text)));
   assert.ok(!viewFor(table.state, { role: 'player', id: 'p1' }).log.some(e => e.text.startsWith('Memory:')));
   // the DM's own edits through the card leave no log line
   const n = table.state.log.length;

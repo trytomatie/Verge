@@ -9,7 +9,19 @@ type Run = (type: string, args?: Record<string, unknown>) => string;
 type Pick = <T>(items: T[], query: string, id: (x: T) => string, name: (x: T) => string, what: string) => T | string;
 type Tool = { name: string; description: string; shape: z.ZodRawShape; fn: (a: any) => string };
 
-const SHEET_KEYS = ['name', 'ac', 'speed', 'abilities', 'attacks', 'features', 'skills', 'saves', 'spells', 'inventory', 'sprite', 'portrait', 'role', 'notes', 'resist', 'immune', 'vulnerable'];
+// Relationship traits (shared/romance.ts): kept on the NPC's memory (memoryTraits), shown in its memory block.
+const TRAIT_KEYS = ['romance', 'likes', 'dislikes', 'boundaries'];
+const TRAIT_SHAPE = {
+  romance: z.enum(['no', 'slow', 'open', 'fast', '']).optional().describe('How they take to romance: no (never past friend), slow (default), open, fast; "" = not set (slow). Fit it to who they are'),
+  likes: z.string().optional().describe('What wins their approval, a short list ("honesty, music")'),
+  dislikes: z.string().optional().describe('What loses it ("flattery, cruelty")'),
+  boundaries: z.string().optional().describe('Lines they won\'t cross ("won\'t court a thief")'),
+};
+const hasTraits = (a: Record<string, unknown>) => TRAIT_KEYS.some(k => a[k] !== undefined);
+const traitsOf = (a: Record<string, unknown>) => Object.fromEntries(TRAIT_KEYS.filter(k => a[k] !== undefined).map(k => [k, a[k]]));
+const traitsSay = (a: Record<string, unknown>) => TRAIT_KEYS.filter(k => a[k] !== undefined).map(k => `${k}: ${a[k] || '(cleared)'}`).join(', ');
+
+const SHEET_KEYS =['name', 'ac', 'speed', 'abilities', 'attacks', 'features', 'skills', 'saves', 'spells', 'inventory', 'sprite', 'portrait', 'role', 'notes', 'resist', 'immune', 'vulnerable'];
 
 export function libraryTools({ run, st, pick, findChar }: { run: Run; st: () => GameState; pick: Pick; findChar?: (q: string) => Character | string }): Tool[] {
   return [
@@ -44,6 +56,7 @@ export function libraryTools({ run, st, pick, findChar }: { run: Run; st: () => 
         voice: z.string().optional().describe('How they talk, one short line ("gruff, short sentences"); shown whenever they speak'),
         secrets: z.string().optional(),
         sprite: z.string().optional().describe(`Sprite id from assets/sprites (e.g. "guard", "archer"), or ${LOOK_HELP}; optional`),
+        ...TRAIT_SHAPE,
         request: z.string().optional().describe('The DM request id this answers ("r-3")'),
       },
       fn: a => {
@@ -52,7 +65,7 @@ export function libraryTools({ run, st, pick, findChar }: { run: Run; st: () => 
         const top: Record<string, unknown> = { ...base };
         const sheet: Record<string, unknown> = { ...base.sheet };
         for (const [k, v] of Object.entries(a)) {
-          if (v === undefined || k === 'statblock' || k === 'request') continue;
+          if (v === undefined || k === 'statblock' || k === 'request' || TRAIT_KEYS.includes(k)) continue;
           if (k === 'abilities') sheet.abilities = { ...base.sheet.abilities, ...(v as object) };
           else if (k === 'hp') sheet.hp = { max: v };
           else if (k === 'sprite') sheet.sprite = cleanSpriteId(v);
@@ -64,14 +77,17 @@ export function libraryTools({ run, st, pick, findChar }: { run: Run; st: () => 
         if (r.startsWith('Refused')) return r;
         const id = /"id":"([^"]+)"/.exec(r)?.[1];
         const t = id ? st().library[id] : undefined;
-        return t ? `Created ${t.sheet.name} (${t.id}): ${t.side} AC${t.sheet.ac} HP${t.sheet.hp.max}, ${t.sheet.attacks.length} attacks${a.request ? `; request ${a.request} done` : ''}` : r;
+        const tr = t && hasTraits(a) ? run('memoryTraits', { char: t.id, ...traitsOf(a) }) : '';
+        if (tr.startsWith('Refused')) return `Created ${t?.sheet.name} (${t?.id}), but the relationship traits were ${tr}`;
+        return t ? `Created ${t.sheet.name} (${t.id}): ${t.side} AC${t.sheet.ac} HP${t.sheet.hp.max}, ${t.sheet.attacks.length} attacks${a.request ? `; request ${a.request} done` : ''}${tr ? `; ${traitsSay(a)}` : ''}` : r;
       },
     },
     {
       name: 'update_npc',
       description:
         'Change a library NPC; placed copies follow for voice, description and secrets (they read their template), new copies for everything. ' +
-        'voice = how they talk, one short line ("gruff, short sentences", "uses big words", "stutters when nervous"): it comes back whenever they speak (say, talk, look_at_table), so they sound the same every session. "" clears a field.',
+        'voice = how they talk, one short line ("gruff, short sentences", "uses big words", "stutters when nervous"): it comes back whenever they speak (say, talk, look_at_table), so they sound the same every session. "" clears a field. ' +
+        'romance / likes / dislikes / boundaries also work for an NPC or companion without a library entry.',
       shape: {
         npc: z.string().describe('Library id or name, or a placed copy (token or character)'),
         voice: z.string().optional(),
@@ -79,21 +95,32 @@ export function libraryTools({ run, st, pick, findChar }: { run: Run; st: () => 
         secrets: z.string().optional(),
         tactics: z.string().optional(),
         side: z.enum(['enemy', 'neutral', 'ally']).optional(),
+        ...TRAIT_SHAPE,
       },
       fn: a => {
         const s = st();
         let tpl: NpcTemplate | string = pick(Object.values(s.library), a.npc, t => t.id, t => t.sheet.name, 'library NPC');
+        let own: Character | undefined; // a character without a template: only its traits can change here
         if (typeof tpl === 'string' && findChar) {
           const c = findChar(a.npc);
           if (typeof c !== 'string' && c.libraryId && s.library[c.libraryId]) tpl = s.library[c.libraryId];
+          else if (typeof c !== 'string') own = c;
         }
-        if (typeof tpl === 'string') return tpl;
-        const patch = Object.fromEntries(Object.entries(a).filter(([k, v]) => k !== 'npc' && v !== undefined));
-        if (!Object.keys(patch).length) return 'Give voice, description, secrets, tactics or side';
-        const r = run('libraryUpdate', { id: tpl.id, npc: { ...tpl, ...patch } });
-        if (r.startsWith('Refused')) return r;
-        const t = st().library[tpl.id];
-        return `Updated ${t.sheet.name} (${t.id})${t.voice ? `; talks: ${t.voice}` : ''}`;
+        const patch = Object.fromEntries(Object.entries(a).filter(([k, v]) => k !== 'npc' && !TRAIT_KEYS.includes(k) && v !== undefined));
+        if (typeof tpl === 'string' && !(own && hasTraits(a) && !Object.keys(patch).length)) return own ? `${own.sheet.name} has no library entry: only romance, likes, dislikes and boundaries can change` : tpl;
+        if (!Object.keys(patch).length && !hasTraits(a)) return 'Give voice, description, secrets, tactics, side, romance, likes, dislikes or boundaries';
+        const id = typeof tpl === 'string' ? own!.id : tpl.id;
+        if (typeof tpl !== 'string' && Object.keys(patch).length) {
+          const r = run('libraryUpdate', { id: tpl.id, npc: { ...tpl, ...patch } });
+          if (r.startsWith('Refused')) return r;
+        }
+        if (hasTraits(a)) {
+          const r = run('memoryTraits', { char: id, ...traitsOf(a) });
+          if (r.startsWith('Refused')) return r;
+        }
+        const t = typeof tpl === 'string' ? undefined : st().library[tpl.id];
+        const name = t ? `${t.sheet.name} (${t.id})` : own!.sheet.name;
+        return `Updated ${name}${t?.voice ? `; talks: ${t.voice}` : ''}${hasTraits(a) ? `; ${traitsSay(a)}` : ''}`;
       },
     },
     {

@@ -62,7 +62,7 @@ const UNDO_KEEP = 40;
 // Frequent, harmless actions don't get an undo step each.
 const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'redo', 'sfx', 'emote', 'measure', 'dmChat', 'aiReply', 'askDm', 'answerAsk', 'jobAdd', 'jobClaim', 'jobDone', 'jobFail', 'jobCancel', 'jobRetry',
   // memory: the AI writes it often, and its steps must not stand between the DM and the fight's undo
-  'memoryRemember', 'memoryFeel', 'memoryForget', 'memoryEdit', 'memorySummary',
+  'memoryRemember', 'memoryFeel', 'memoryForget', 'memoryEdit', 'memorySummary', 'memoryMoment', 'memoryStageCheck', 'memoryTraits',
   // the AI's topic notes (server/dmtools.ts), same reason
   'topicNote', 'ruling',
   // the Twitch chat hooks (server/stream.ts): chat must not fill the undo list

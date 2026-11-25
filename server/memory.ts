@@ -16,6 +16,10 @@ import { memKey } from '../shared/memory.ts';
 import type { HubEvent } from './events.ts';
 import type { GameEvent } from '../shared/protocol.ts';
 import { isDmSide, type Ctx, type Handler } from './table.ts';
+import { isRomance, isStage, SETBACK, STAGES, TRAIT_MAX, nextStage, type NpcTraits, type Stage } from '../shared/romance.ts';
+import { aiFeel, checkDc, missingFor, readyStage, stageDetails, touch, traitsLine } from './romance.ts';
+import { checkRoll, skillMsg } from './rules/core.ts';
+import { skillKey, skillLabel } from '../shared/spells.ts';
 
 export const MAX_FACTS = 40; // more and the oldest unpinned ones fold into `earlier`
 export const MAX_PINS = 20;
@@ -53,7 +57,7 @@ export function memTarget(s: GameState, id: unknown): { key: string; name: strin
 export const memoryOf = (s: GameState, c: Character): Memory | undefined => s.memory?.[memKey(c)];
 
 /** Does this memory hold anything? */
-export const hasMemory = (m: Memory | undefined): m is Memory => !!m && (m.facts.length > 0 || Object.keys(m.feelings).length > 0 || !!m.summary || !!m.earlier);
+export const hasMemory = (m: Memory | undefined): m is Memory => !!m && (m.facts.length > 0 || Object.keys(m.feelings).length > 0 || !!m.summary || !!m.earlier || !!m.traits);
 
 function ensure(s: GameState, key: string, name: string): Memory {
   const all = (s.memory ??= {});
@@ -128,31 +132,139 @@ export const memoryHandlers: Record<string, Handler> = {
   },
 
   /** Feelings toward another character: delta (added) or score (set), -100..100; label free text ('' clears
-   *  it); clear drops the feeling. */
-  memoryFeel(ctx, a: { char: Id; toward: Id; delta?: number; score?: number; label?: string; clear?: boolean }) {
+   *  it); clear drops the feeling. The AI is held to server/romance.ts (speed limits, stage labels, stages);
+   *  the human DM is not and may also set `stage` ('' clears) and `moment` ('' clears) directly. */
+  memoryFeel(ctx, a: { char: Id; toward: Id; delta?: number; score?: number; label?: string; clear?: boolean; stage?: string; moment?: string }) {
     const no = gate(ctx);
     if (no) return no;
     const s = ctx.state, tg = memTarget(s, a.char), other = s.characters[String(a.toward ?? '')];
     if (!tg) return 'No such character';
     if (!other) return 'No such character to feel about';
+    const ai = ctx.actor.role === 'ai';
     const m = ensure(s, tg.key, tg.name);
     if (a.clear) {
       delete m.feelings[other.id];
       m.changed++;
       return { data: { key: tg.key } };
     }
+    if (ai && (a.stage !== undefined || a.moment !== undefined)) return 'The stage follows approval, time and a check (stage_check); a private moment goes through the moment tool';
+    if (a.stage !== undefined && a.stage !== '' && !isStage(a.stage)) return `stage: ${STAGES.join(', ')} or ''`;
     const hasDelta = typeof a.delta === 'number' && Number.isFinite(a.delta), hasScore = typeof a.score === 'number' && Number.isFinite(a.score);
     if (hasDelta && hasScore) return 'Give delta or score, not both';
-    if (!hasDelta && !hasScore && a.label === undefined) return 'Give a delta, a score or a label';
+    if (!hasDelta && !hasScore && a.label === undefined && a.stage === undefined && a.moment === undefined) return 'Give a delta, a score or a label';
     const old = m.feelings[other.id];
-    const before = old?.score ?? 0;
-    const score = clamp(hasScore ? Number(a.score) : before + (hasDelta ? Number(a.delta) : 0));
-    const label = a.label === undefined ? old?.label : clean(a.label, LABEL_MAX) || undefined;
-    m.feelings[other.id] = { score, ...(label ? { label } : {}) };
+    const f = (m.feelings[other.id] = { ...(old || { score: 0 }) });
+    touch(s, f);
+    const before = f.score;
+    let label = a.label === undefined ? old?.label : clean(a.label, LABEL_MAX) || undefined;
+    let notes: string[] = [], advanced: Stage | undefined, lost: Stage | undefined, ready: Stage | undefined;
+    if (ai) {
+      const want = hasScore ? clamp(Number(a.score)) - before : hasDelta ? Number(a.delta) : 0;
+      const r = aiFeel(s, m, f, want, label, tg.name, other.sheet.name);
+      ({ label, notes, advanced, lost, ready } = r);
+    } else {
+      f.score = clamp(hasScore ? Number(a.score) : before + (hasDelta ? Number(a.delta) : 0));
+      if (a.stage !== undefined) {
+        if (a.stage) f.stage = a.stage as Stage;
+        else delete f.stage;
+      }
+      if (a.moment !== undefined) {
+        const mo = clean(a.moment, FACT_MAX);
+        if (mo) f.moment = mo;
+        else delete f.moment;
+      }
+    }
+    if (label) f.label = label;
+    else delete f.label;
     m.changed++;
-    const d = score - before;
-    if (d || label !== old?.label) tell(ctx, label ? 'log.memoryFeelL' : 'log.memoryFeel', { name: tg.name, who: other.sheet.name, score, delta: d >= 0 ? `+${d}` : String(d), ...(label ? { label } : {}) });
-    return { data: { key: tg.key, score, label } };
+    const d = f.score - before;
+    if (d || label !== old?.label) tell(ctx, label ? 'log.memoryFeelL' : 'log.memoryFeel', { name: tg.name, who: other.sheet.name, score: f.score, delta: d >= 0 ? `+${d}` : String(d), ...(label ? { label } : {}) });
+    if (advanced) tell(ctx, 'log.memoryStage', { name: tg.name, who: other.sheet.name, _stage: `rom.stage.${advanced}` });
+    return { data: { key: tg.key, d, score: f.score, label, stage: f.stage, ...(advanced ? { advanced } : {}), ...(lost ? { lost } : {}), ...(ready ? { ready } : {}), notes: notes.join('; ') } };
+  },
+
+  /** A private moment between the two (a long rest talk, a walk alone): needed for romance. Kept on the feeling
+   *  and as a fact. */
+  memoryMoment(ctx, a: { char: Id; toward: Id; text: string }) {
+    const no = gate(ctx);
+    if (no) return no;
+    const s = ctx.state, tg = memTarget(s, a.char), other = s.characters[String(a.toward ?? '')];
+    if (!tg) return 'No such character';
+    if (!other) return 'No such character to share it with';
+    const text = clean(a.text, 200);
+    if (!text) return 'Say what happened between them';
+    const m = ensure(s, tg.key, tg.name);
+    const f = (m.feelings[other.id] ??= { score: 0 });
+    touch(s, f);
+    f.moment = text;
+    m.facts.push({ id: `f${++m.n}`, t: Date.now(), text: `Private moment with ${other.sheet.name}: ${text}`, about: [other.id] });
+    fold(m);
+    m.changed++;
+    tell(ctx, 'log.memoryMoment', { name: tg.name, who: other.sheet.name, text });
+    return { data: { key: tg.key, ready: readyStage(s, m, f) } };
+  },
+
+  /** The check to reach the next stage (interested, romance), rolled for the character felt about (a PC):
+   *  success = the stage; failure = a setback (-10). Either way that stage's check is done. */
+  memoryStageCheck(ctx, a: { char: Id; toward: Id; skill?: string }) {
+    const no = gate(ctx);
+    if (no) return no;
+    const s = ctx.state, tg = memTarget(s, a.char), other = s.characters[String(a.toward ?? '')];
+    if (!tg) return 'No such character';
+    if (!other) return 'No such character to roll for';
+    const m = s.memory?.[tg.key], f = m?.feelings[other.id];
+    if (!m || !f) return `${tg.name} has no feeling toward ${other.sheet.name} yet`;
+    const next = nextStage(f.stage);
+    if (!next) return `${tg.name} is at the last stage ('${f.stage}') toward ${other.sheet.name}`;
+    if (next === 'friend') return "'friend' needs no check: it comes with approval (feel)";
+    if (f.checked?.includes(next)) return `The check for '${next}' was made already: the stage comes when approval climbs back (feel)`;
+    const miss = missingFor(s, m, f, next);
+    if (!miss) return `${tg.name}'s romance setting is 'no': never more than friend`;
+    if (miss.length) return `Not ready for '${next}': needs ${miss.join(', ')}`;
+    const key = skillKey(a.skill || 'persuasion');
+    if (!key) return `Unknown skill "${a.skill}"`;
+    const dc = checkDc(m, next);
+    const total = checkRoll(ctx, other, key, `${skillLabel(key)} (DC ${dc})`).total;
+    const ok = total >= dc;
+    ctx.log('roll', msg('log.checkDc', { total, dc, _skill: skillMsg(key), _res: ok ? 'frag.success' : 'frag.failure' }), { who: other.sheet.name });
+    f.checked = [...(f.checked || []), next];
+    if (ok) {
+      f.stage = next;
+      tell(ctx, 'log.memoryStage', { name: tg.name, who: other.sheet.name, _stage: `rom.stage.${next}` });
+    } else {
+      f.score = clamp(f.score - SETBACK);
+      m.facts.push({ id: `f${++m.n}`, t: Date.now(), text: `${other.sheet.name} pressed for more too soon; ${tg.name} pulled back (not yet)`, about: [other.id] });
+      fold(m);
+      tell(ctx, 'log.memorySetback', { name: tg.name, who: other.sheet.name, score: f.score });
+    }
+    m.changed++;
+    return { data: { key: tg.key, ok, total, dc, stage: next, score: f.score } };
+  },
+
+  /** The NPC's personality for relationships: romance setting (no, slow, open, fast; '' = not set = slow),
+   *  likes, dislikes, boundaries ('' clears). On the memory, so every copy of a library NPC shares it. */
+  memoryTraits(ctx, a: { char: Id; romance?: string; likes?: string; dislikes?: string; boundaries?: string }) {
+    const no = gate(ctx);
+    if (no) return no;
+    const s = ctx.state, tg = memTarget(s, a.char);
+    if (!tg) return 'No such character';
+    if (a.romance !== undefined && a.romance !== '' && !isRomance(a.romance)) return "romance: no, slow, open, fast or ''";
+    const m = ensure(s, tg.key, tg.name);
+    const t: NpcTraits = { ...m.traits };
+    if (a.romance !== undefined) {
+      if (a.romance) t.romance = a.romance as NpcTraits['romance'];
+      else delete t.romance;
+    }
+    for (const k of ['likes', 'dislikes', 'boundaries'] as const) {
+      if (a[k] === undefined) continue;
+      const v = clean(a[k], TRAIT_MAX[k]);
+      if (v) t[k] = v;
+      else delete t[k];
+    }
+    if (Object.keys(t).length) m.traits = t;
+    else delete m.traits;
+    m.changed++;
+    return { data: { key: tg.key, traits: m.traits || {} } };
   },
 
   /** Drops a fact by id. */
@@ -222,8 +334,11 @@ const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 export const feelingsLine = (s: GameState, m: Memory) =>
   Object.entries(m.feelings)
     .sort((a, b) => Math.abs(b[1].score) - Math.abs(a[1].score))
-    .map(([id, f]) => `${nameOfId(s, id)} ${signed(f.score)}${f.label ? ` ${f.label}` : ''}`)
+    .map(([id, f]) => `${nameOfId(s, id)} ${signed(f.score)}${f.stage ? ` [${f.stage}]` : ''}${f.label ? ` ${f.label}` : ''}`)
     .join(', ');
+
+/** Is this memory an NPC's (a library NPC, or a character that isn't a PC)? */
+const isNpcKey = (s: GameState, key: string) => key.startsWith('lib:') || s.characters[key]?.kind === 'npc';
 
 /** A compact block for the AI's context (wait_for_events, talk): summary, feelings, pinned and newest facts. */
 export function memoryBlock(s: GameState, key: string, facts = 4): string {
@@ -238,6 +353,8 @@ export function memoryBlock(s: GameState, key: string, facts = 4): string {
   const list = [...pinned, ...recent].sort((a, b) => a.t - b.t || Number(a.id.slice(1)) - Number(b.id.slice(1)));
   if (list.length) parts.push(`remembers: ${list.map(f => `[${f.id}]${f.pin ? '*' : ''} ${short(f.text, 90)}`).join('; ')}`);
   if (m.facts.length > list.length) parts.push(`(${m.facts.length - list.length} more)`);
+  const traits = traitsLine(m.traits, isNpcKey(s, key));
+  if (traits) parts.push(traits);
   return parts.join(' ');
 }
 
@@ -251,6 +368,12 @@ export function recallText(s: GameState, key: string): string {
   if (m.summary) L.push(`Summary: ${m.summary}`);
   const feel = feelingsLine(s, m);
   L.push(`Feelings: ${feel || 'none'}`);
+  for (const [id, f] of Object.entries(m.feelings)) {
+    const ready = readyStage(s, m, f);
+    L.push(`  ${nameOfId(s, id)}: ${stageDetails(s, f)}${ready ? `; ready for the '${ready}' check (stage_check)` : ''}`);
+  }
+  const traits = traitsLine(m.traits, isNpcKey(s, key));
+  if (traits) L.push(traits);
   if (m.earlier) L.push(`Earlier (folded): ${m.earlier}`);
   L.push(m.facts.length ? `Facts (oldest first; * = pinned):` : 'Facts: none');
   for (const f of m.facts) L.push(`  [${f.id}]${f.pin ? '*' : ''} ${day(f.t)} ${f.text}${f.about?.length ? ` (about ${f.about.map(id => nameOfId(s, id)).join(', ')})` : ''}`);

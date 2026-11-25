@@ -9,6 +9,7 @@ import type { Applied } from './magic.ts';
 import type { SurfaceMap } from './surfaces.ts';
 import type { StreamView } from './stream.ts';
 import type { TimeOfDay } from './time.ts';
+import type { NpcTraits, Stage } from './romance.ts';
 
 export type Id = string;
 export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
@@ -707,10 +708,18 @@ export interface PlayerHints {
   npcs: Record<string, number>; // NPC name -> times spoken to
 }
 
-/** How a character feels about another (BG3-style approval): -100..100 and a free label ("friend", "romance"). */
+/** How a character feels about another (BG3-style approval): -100..100, a free label ("rival", "owes a debt")
+ *  and the relationship stage, which the AI reaches only through the rules in server/romance.ts. */
 export interface Feeling {
   score: number;
   label?: string;
+  stage?: Stage; // friend / interested / romance
+  since?: number; // the in-game day (state.time.day) it began
+  visits?: number; // allowance periods (days, or scene visits without a day) it was touched in: days known without a day
+  per?: string; // the current allowance period: "d3" (day 3) or "s:<sceneId>"
+  gained?: number; // the AI's gains in `per` (at most DAY_GAIN_MAX)
+  moment?: string; // the private moment the two had (needed for romance)
+  checked?: Stage[]; // stages whose check was rolled (pass or fail): no second check
 }
 
 /** A character's memory, DM-only (GameState.memory, keyed by memKey: library NPC copies share their
@@ -719,6 +728,7 @@ export interface Memory {
   name: string; // whose memory, for lists (the template or character name when it was first written)
   facts: MemoryFact[]; // oldest first
   feelings: Record<Id, Feeling>; // by character id (mostly PCs)
+  traits?: NpcTraits; // romance setting, likes, dislikes, boundaries (shared/romance.ts)
   summary?: string; // who this character is to the party, in short
   earlier?: string; // old facts folded together when there were too many
   n: number; // the last fact number used
