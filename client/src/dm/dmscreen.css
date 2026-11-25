@@ -10,7 +10,7 @@
 }
 .dmscreen > .dmtopbar { grid-area: top; }
 .dmscreen .dm-left { grid-area: left; gap: var(--gap); min-height: 0; }
-.dmscreen .dm-left :is(.btn, .chip) { white-space: nowrap; }
+.dmscreen .dm-left .chip { white-space: nowrap; }
 .dmscreen .dm-main { grid-area: main; min-width: 0; }
 .dmscreen .dm-right { grid-area: right; gap: var(--gap); min-height: 0; }
 .dmscreen .dm-map { padding: 0; overflow: hidden; position: relative; }
@@ -25,6 +25,7 @@
 .dmscreen .dm-cards > .win { flex: none; }
 .dmscreen .dm-browse { flex: 1 1 0; min-height: 160px; }
 .dmscreen .dm-tabbody { gap: 6px; padding-right: 2px; }
+.dmscreen .dm-tabbody > * { flex: none; } /* the body scrolls; a panel never shrinks into the next one */
 
 @media (max-width: 1599px) {
   .dmscreen { --gap: 8px; --left: 250px; --right: 310px; }
@@ -88,10 +89,20 @@
    cuts the names short, so nothing moves with a long scene name; too narrow for one row: two clean rows. */
 .dmscreen .dmtopbar { gap: 8px; flex-wrap: wrap; row-gap: 4px; }
 .dmscreen .dmtopbar > .dim { white-space: nowrap; }
-.dmscreen .dmtopbar > .dm-online { flex: 0 1 auto; min-width: 60px; overflow: hidden; text-overflow: ellipsis; }
 .dmscreen .dmtopbar :is(.linkish, .chip, .tog) { white-space: nowrap; }
+/* counted as 56 px when the bar decides where to break, then as wide as the room allows up to the whole text */
+.dmscreen .dmtopbar > :is(.dm-online, .linkish) { flex: 1 1 56px; max-width: max-content; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dmscreen .dmtopbar > .grow { min-width: 0; }
 .dmscreen .dm-scenepick { width: 240px; flex: none; text-overflow: ellipsis; }
 @media (max-width: 1599px) {
+  .dmscreen .dmtopbar { column-gap: 6px; }
   .dmscreen .dm-scenepick { width: 160px; }
 }
+@media (max-width: 999px) {
+  /* "No players online" opens the same popup as Invite players right next to it: the button alone saves a row */
+  .dmscreen .dmtopbar > .linkish { display: none; }
+  .dmscreen .dm-scenepick { width: 130px; }
+  .dmscreen .dmtopbar .timepick > select { width: 100px; }
+}
+/* on a short map the action bar wins over the calendar clock (the quick bar keeps clear of the bar by itself) */
+.dmscreen .dm-map .actionbar.compact { z-index: 4; }
