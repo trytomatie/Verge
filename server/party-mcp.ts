@@ -12,6 +12,7 @@ import { FEATS } from '../shared/feats.ts';
 import { english } from '../shared/i18n/index.ts';
 import { SPELLS, statsOf, title } from '../shared/spells.ts';
 import { assess, DIFFICULTIES, multiplier, partyBudget, xpOfCr } from '../shared/encounter.ts';
+import { bandName, difficultyOf, SETTING_NAME, suggestion, targetOf } from '../shared/difficulty.ts';
 import type { Character, GameState } from '../shared/types.ts';
 
 type Run = (type: string, args?: Record<string, unknown>) => string;
@@ -156,7 +157,7 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
     },
     {
       name: 'encounter',
-      description: 'Encounter difficulty (5e DMG XP rules) for the party: the easy/medium/hard/deadly XP budget, and a rating of creatures: library names/ids with a count ("Goblin x3", "2 Wolf") or a bare CR ("CR 1/2 x4"). Without creatures it rates the enemies on the active scene. party = PCs to count (default every PC). Check before every fight: level-1 parties die fast.',
+      description: 'Encounter difficulty (5e DMG XP rules) for the party: the easy/medium/hard/deadly XP budget, and a rating of creatures: library names/ids with a count ("Goblin x3", "2 Wolf") or a bare CR ("CR 1/2 x4"). Without creatures it rates the enemies on the active scene. party = PCs to count (default every PC). Also says what the table\'s difficulty setting aims for and, when the group is below it, what to add from the library. Check before every fight: too easy bores a big party, level-1 parties die fast.',
       shape: {
         creatures: z.array(z.string()).optional(),
         party: z.array(z.string()).optional().describe('PC ids or names (default: all PCs)'),
@@ -174,7 +175,7 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
         }
         if (!party.length) return 'No PCs to measure against (give party, or create PCs first)';
         const levels = party.map(c => c.sheet.level || 1);
-        const group: { name: string; cr?: string }[] = [];
+        const group: { name: string; cr?: string; libraryId?: string }[] = [];
         if (a.creatures?.length) {
           for (const raw of a.creatures) {
             const m = /^\s*(?:(\d+)\s*x?\s+)?(.+?)(?:\s*[x*]\s*(\d+))?\s*$/i.exec(String(raw))!;
@@ -188,18 +189,19 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
             }
             const t = pick(Object.values(s.library), what, x => x.id, x => x.sheet.name, 'library creature');
             if (err(t)) return t;
-            for (let i = 0; i < count; i++) group.push({ name: t.sheet.name, cr: t.cr });
+            for (let i = 0; i < count; i++) group.push({ name: t.sheet.name, cr: t.cr, libraryId: t.id });
           }
         } else {
           const sc = s.scenes[s.activeScene];
           for (const tk of Object.values(sc?.tokens || {})) {
             const c = tk.charId ? s.characters[tk.charId] : undefined;
             if (!c || c.kind !== 'npc' || c.side !== 'enemy' || c.sheet.hp.cur <= 0) continue;
-            group.push({ name: c.sheet.name, cr: c.libraryId ? s.library[c.libraryId]?.cr : undefined });
+            group.push({ name: c.sheet.name, cr: c.libraryId ? s.library[c.libraryId]?.cr : undefined, libraryId: c.libraryId });
           }
         }
-        const b = partyBudget(levels);
+        const b = partyBudget(levels), tg = targetOf(b, difficultyOf(s));
         const L = [`Party: ${party.length} PCs, levels ${levels.join(', ')}. Budget (adjusted XP): ${DIFFICULTIES.map(d => `${d} ${b[d]}`).join(', ')}.`];
+        L.push(`Table difficulty: ${SETTING_NAME[tg.setting]} = aim for ${bandName(tg)}, ${tg.lo}-${tg.hi} adjusted XP.`);
         L.push(`Multiplier for that party: 1 monster x${multiplier(1, party.length)}, 2 x${multiplier(2, party.length)}, 3-6 x${multiplier(3, party.length)}, 7-10 x${multiplier(7, party.length)}.`);
         if (!group.length) {
           L.push(a.creatures?.length ? 'No creatures given.' : 'No living enemies on the active scene (give creatures to rate a plan).');
@@ -210,6 +212,10 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
         for (const g of group) counts.set(g.name, (counts.get(g.name) || 0) + 1);
         L.push(`Creatures: ${[...counts].map(([nm, k]) => `${nm}${k > 1 ? ` x${k}` : ''}`).join(', ')}.`);
         L.push(`XP ${r.xp} x${r.mult} = ${r.adjusted} adjusted -> ${r.rating.toUpperCase()}${r.rating === 'trivial' ? ' (below easy)' : ''}.`);
+        if (r.adjusted < tg.lo) {
+          const tip = suggestion(levels, group, Object.values(s.library), tg.setting);
+          L.push(`Below the target${tip ? `: ${tip}` : ''} (scale_fight does it for placed enemies or a prepared fight).`);
+        } else L.push(r.adjusted > tg.hi ? 'Above the target: fine for a boss or a fight they can flee or parley.' : 'On target.');
         if (r.unknown.length) L.push(`No CR (not counted; set one in the creature editor): ${[...new Set(r.unknown)].join(', ')}.`);
         for (const w of r.warnings) L.push(`Warning: ${w}.`);
         return L.join('\n');

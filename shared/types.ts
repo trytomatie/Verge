@@ -614,6 +614,7 @@ export interface Settings {
   surfaces?: boolean; // optional rule (BG3): spells leave fire, water, ice, grease, oil, acid on the ground that react (default off)
   twitchChannel?: string; // the Twitch channel whose chat the stream hooks read (server/stream.ts); not secret, no token
   readyCheck?: boolean; // false: scene switches happen at once (default: online players confirm first, server/sceneready.ts)
+  difficulty?: 'story' | 'normal' | 'hard' | 'brutal'; // the fights' target (shared/difficulty.ts; default 'normal' = medium to hard)
 }
 
 /** A shop the DM sets up; players it is open to trade with it (server/shop.ts). */
