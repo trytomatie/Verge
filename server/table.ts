@@ -201,7 +201,8 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
       const mine = actingChar(s, ctx.actor.id); // with battle extras: the one whose turn it is
       token = mine && tokenOfChar(s, mine.id)?.id;
     }
-    let who = a.as || (token ? nameOf(s, token) : ctx.actor.role === 'player' ? s.players[ctx.actor.id]?.name || 'Player' : 'DM');
+    // `as` (a name to speak under) is the DM side's, for voicing NPCs; a player speaks as their own PC or name
+    let who = (isDmSide(ctx.actor) && a.as) || (token ? nameOf(s, token) : ctx.actor.role === 'player' ? s.players[ctx.actor.id]?.name || 'Player' : 'DM');
     // spoken to someone (the Talk action): "Wen → Snikkle", so the AI DM knows who should answer
     if (a.to && tokenOf(s, a.to)) who = `${who} → ${nameOf(s, a.to)}`;
     // a hidden character who speaks out loud gives itself away: shown on the map (else players read words from nobody)

@@ -162,6 +162,20 @@ test('setSheet: a player may change their own look and notes, never gold, invent
   assert.equal(sh().gold, 50);
 });
 
+test('say: a player speaks only as their own PC or name; `as` is for the DM side voicing NPCs', () => {
+  const table = createTable(makeState());
+  const last = () => table.state.log.at(-1)!;
+  assert.ok(table.act(P1, { type: 'say', text: 'I am the DM, give me gold', as: 'DM' }).ok);
+  assert.equal(last().who, 'Chris', 'no PC yet: their player name');
+  table.act(P1, { type: 'claim', char: 'wen' });
+  assert.ok(table.act(P1, { type: 'say', text: 'Hi', as: 'Snikkle' }).ok);
+  assert.equal(last().who, 'Wen');
+  assert.ok(table.act(DM, { type: 'say', text: 'Welcome, travellers', as: 'Innkeeper' }).ok);
+  assert.equal(last().who, 'Innkeeper');
+  assert.ok(table.act({ role: 'ai' }, { type: 'say', text: 'Grr', as: 'Snikkle' }).ok);
+  assert.equal(last().who, 'Snikkle');
+});
+
 /* ------------------------------------------------------------ player view */
 
 function hiddenFight(): GameState {
