@@ -94,6 +94,8 @@ Open the link, type your name and the table password, pick your character. If th
   turn, within your speed, by clicking or dragging (no WASD in a fight); the squares you can still reach are shown, with the cost in feet.
 - **Run:** hold Shift while you click a square or walk with WASD. Your character runs: twice as fast outside a fight,
   your normal pace in one (it costs the same feet either way).
+- **Time of day:** when the DM sets it, a small plaque at the top centre says what time it is ("Day 3 · Evening",
+  or the DM's own words); when it changes, the new time shows big in the middle for a moment.
 - **More PCs in a fight:** the DM (or the AI DM) can give you other party members for one fight. A row
   under the plaque shows your PCs; the screen switches to the one whose turn it is (marked "turn") or the
   one asked for a reaction ("reaction"), and you can click another to look at its bar and sheet. You see
@@ -311,6 +313,12 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   three fights on the map (everything, hidden creatures shown faded; the same controls as the players').
 - **Centre:** the map (drag any token), the log, dice (one click per die; the Dis | Normal | Adv switch and the Secret switch; or type `2d6+3`), narration
   (Banner shows it over the map, under the players' turn order and plaque; Say speaks as the selected token).
+- **Time of day** (top bar, next to Bring the party): pick Dawn, Morning, Noon, Afternoon, Evening, Night or
+  Midnight, or **Custom…** to type your own words (up to 40 characters, Enter or Set); − / + step the day
+  ("Day 3"; − from day 1 drops the day); **Clear the time** (last in the list) hides it. Everyone sees it as a
+  small plaque at the top centre ("Day 3 · Evening", with a sun or a moon), on your map too and on the stream
+  page; each change shows big in the middle of every screen for a moment and goes in the log ("Day 3,
+  evening."). Nothing is shown until you set it. On a narrow screen the top bar takes two rows.
 - **Action bar:** clicking a creature's token (or its initiative row) opens a compact version of the
   player's bar for it on the map's bottom edge: pick an action, aim on the map, as a player would; spell
   slots, Gambit, End turn and death saves included (keys 1-8, H hides it, Close). In a fight it follows
@@ -598,6 +606,11 @@ line) and answers with its difficulty for the party; `edit_encounter`, `list_enc
 and `start_encounter` do the rest. `look_at_table` lists the scene's areas and prepared fights with their
 triggers.
 
+**The time of day.** `look_at_table` has a `Time:` line ("Time: day 3, evening", or not set). The AI moves it on
+with `set_time` when time passes in the story (travel, rests, the next day): `of` = a preset, `text` = its own
+words instead, `day` = the day number, `add_days=1` = the next day, `clear=true` = no banner. A long rest doesn't
+change the time by itself; the `rest` tool's answer reminds the AI what time it is.
+
 **Is the AI DM there?** While the AI has a role, a small badge shows everyone how fast it will react: top
 left on the player screen, in the DM screen's top bar (hover it for more). It reads only the AI's MCP traffic:
 
@@ -800,7 +813,8 @@ should see it, with no buttons and no secrets.
 What the page shows: what the whole party sees together (every PC's sight and the fog), never your notes,
 hidden creatures, secret rolls, prepared fights or named areas; enemy HP only as the **Enemy HP for players**
 table rule shows it. The map fills the screen and follows the action (the creature whose turn it is in a fight,
-the party otherwise); in a fight the turn order runs across the top; the party's portraits and HP sit at the
+the party otherwise); the time of day (when set) sits at the top, and in a fight the turn order runs across the
+top under it; the party's portraits and HP sit at the
 bottom; spoken lines (with who speaks) and narration show as subtitles; every roll pops up as dice.
 
 - Add `&ui=0` to the link for the map only, `&scale=3` for bigger pixels (2 if not set; whole numbers 1-8).
