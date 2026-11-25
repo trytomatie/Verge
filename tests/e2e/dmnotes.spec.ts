@@ -35,6 +35,8 @@ async function dmAct(a: Record<string, unknown>) {
 }
 
 test('DM notes: rulings show newest first and can be deleted', async ({ page }) => {
+  // earlier specs may have saved rulings (a ruled gambit or cast note): start from none
+  for (const r of (await dmState()).rulings || []) await dmAct({ type: 'rulingRemove', id: r.id });
   await page.goto(`/dm?key=${cfg.dmKey}`);
   await page.waitForFunction(() => !!(window as any).__vergeMap);
   await page.getByRole('button', { name: 'notes', exact: true }).click();
