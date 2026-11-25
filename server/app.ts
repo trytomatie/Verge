@@ -356,6 +356,15 @@ export async function startServer(opts: ServerOptions = {}) {
         return json(res, 200, { ok: true, waiting: !!player.lobby }, { 'set-cookie': auth.cookie(req, { role: 'player', id: player.id }) });
       }
       // dev review tool (server/review.ts): screenshot + marks into reviews/; 404 without --dev
+      // dev only, from this machine only: write the save now (a restart script calls it before stopping the server, which
+      // on Windows can't catch a kill; the save is otherwise written 1 s after the last change)
+      if (p === '/api/dev/flush') {
+        const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '');
+        if (!dev || !local || req.method !== 'POST') return json(res, 404, { error: 'Not found' });
+        saver.flush();
+        stream.flush();
+        return json(res, 200, { ok: true });
+      }
       if (p === '/api/dev/review') return await reviewRoute(req, res, { enabled: dev, dir: reviewsDir, originOk, repo: root, loggedIn: r => !!auth.who(r) || auth.streamOk(r) });
       // the OBS overlay (no login: a browser source has none): only what the stream shows anyway (server/stream.ts)
       if (p === '/api/overlay') return json(res, 200, stream.overlay());

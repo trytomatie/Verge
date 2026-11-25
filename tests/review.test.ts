@@ -97,6 +97,7 @@ test('the real server without --dev has no review endpoint', async () => {
     const res = await fetch(`${v.url}/api/dev/review`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ shot: PNG, review: {} }) });
     assert.equal(res.status, 404);
     assert.ok(!fs.existsSync(reviewsDir));
+    assert.equal((await fetch(`${v.url}/api/dev/flush`, { method: 'POST' })).status, 404, 'no save flush endpoint without --dev either');
   } finally {
     await v.stop();
   }
