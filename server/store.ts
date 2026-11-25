@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { GameState } from '../shared/types.ts';
 import { migrateSheet } from '../shared/classes/index.ts';
 import { cleanTimeText, isTimeOf, TIME_DAY_MAX } from '../shared/time.ts';
+import { migrateFeeling } from './romance.ts';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -50,6 +51,7 @@ export function migrate(s: GameState): GameState {
   const time = migrateTime(s.time);
   if (time) s.time = time;
   else delete s.time;
+  for (const m of Object.values(s.memory || {})) for (const f of Object.values(m.feelings)) migrateFeeling(f, s.time?.day); // relationships (server/romance.ts)
   return s;
 }
 

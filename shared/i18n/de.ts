@@ -21,6 +21,7 @@ import { streampageDe } from './streampage.de.ts';
 import { seatsDe } from './seats.de.ts';
 import { kitDe } from './kit.de.ts';
 import { timeDe } from './time.de.ts';
+import { romanceDe } from './romance.de.ts';
 
 export const de: Record<string, string> = {
   ...streamDe, // Streamen auf Twitch: Chat-Befehle, Overlay
@@ -41,6 +42,7 @@ export const de: Record<string, string> = {
   ...seatsDe, // KI-Spieler (Schlüssel)
   ...kitDe, // der Kachelsatz-Editor
   ...timeDe, // die Tageszeit
+  ...romanceDe, // Beziehungen: Romanze, Vorlieben, Stufen
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
   'app.connecting': 'Verbinde...',
@@ -532,7 +534,7 @@ export const de: Record<string, string> = {
   'mem.feelings': 'Gefühle',
   'mem.score': 'Wie {name} zu {who} steht',
   'mem.feelLabel': 'Bezeichnung für {who}',
-  'mem.feelLabelPh': 'Freund, Rivale, Romanze',
+  'mem.feelLabelPh': 'Rivale, Mentor',
   'mem.feelClear': 'Gefühl zu {who} löschen',
   'mem.facts': 'Erinnert sich an',
   'mem.none': 'Noch nichts.',

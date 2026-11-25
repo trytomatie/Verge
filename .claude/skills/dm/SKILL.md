@@ -172,8 +172,31 @@ and the log keeps only the last 300 lines. So record as it happens, BG3-style, w
   made or broken, betrayals, gifts, secrets told, favours owed, insults, a life saved. `pin=true` for the
   big ones (never folded away). `summary="<who they are to the party now>"` when the relationship turns.
 - `feel char=<who> toward=<PC> delta=<n> label=<word>`: approval, -100 (hates) to 100 (devoted).
-  +5 small kindness, +10-15 a choice they love or a good gift, -10-20 a choice they hate, -30 or worse a
-  betrayal. Label in a word: friend, rival, romance, distrust, devoted.
+  +3 small kindness, +5 a choice they like, +10 a choice they love or a good gift, -10-20 a choice they
+  hate, -30 a betrayal. Label in a word: rival, mentor, distrust, owes a debt (not friend / interested /
+  romance: those are stages, below).
+
+### Relationships (romance is slow)
+
+NPCs have their own lives: they say "not yet" or "no" in character, and a few nice words never make a
+romance. Follow each NPC's romance setting, likes, dislikes and boundaries (the `Romance: ... Likes: ...`
+line in their memory block): flattery to someone who dislikes it loses approval; a `no` NPC stays a friend
+at most and turns advances down kindly. Give new NPCs these with `create_npc` / `update_npc romance=slow
+likes="honesty, music" dislikes="flattery" boundaries="won't court a thief"` (romance no / slow / open /
+fast; not set = slow).
+
+The engine holds you to it, and `feel` says what it clamped and why: one change at most +10 (or -30),
++25 a day toward one character (per scene when no day is set). Stages: friend (30+, by itself),
+interested (50+, known 2+ days), romance (70+, known 5+ days, after a private moment); slow = +10 approval
+and twice the days, fast = -10 and half. When `feel` says "Ready for 'interested'", ask that PC for a
+check when the moment fits and roll it with `stage_check char=<NPC> toward=<PC> skill=persuasion`
+(performance, insight... whatever fits; DC 12 interested, 15 romance; slow +2, fast -2). A failure is a
+-10 setback: play a "not yet"; the stage then comes without another check once approval climbs back.
+`moment char=<NPC> toward=<PC> text="..."` records a scene the two had alone (a talk by the fire at the
+long rest, a walk): only when it happened in play. After a new stage or a big change, `feel` /
+`stage_check` name the party members on the scene and how they feel about the two: they react (jealous,
+happy, teasing) only if they saw it or can reasonably find out, through `feel` like any change. The human
+DM is not limited and can set any stage on the card.
 - `recall char=<who>`: everything, with fact ids. Read it before a big talk with a companion or a
   returning NPC; `forget char= fact=f3` drops a fact that is wrong or no longer true.
 

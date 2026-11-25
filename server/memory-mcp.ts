@@ -3,12 +3,33 @@
 import { z } from 'zod';
 import type { Character, GameState, NpcTemplate } from '../shared/types.ts';
 import { memTarget, recallText } from './memory.ts';
+import { readyNote, witnessHint } from './romance.ts';
 
 type Run = (type: string, args?: Record<string, unknown>) => string;
 type Tool = { name: string; description: string; shape: z.ZodRawShape; fn: (a: any) => string };
 type Pick = <T>(items: T[], query: string, id: (x: T) => string, name: (x: T) => string, what: string) => T | string;
 
-export const MEMORY_TOOLS = ['remember', 'feel', 'recall', 'forget'];
+export const MEMORY_TOOLS = ['remember', 'feel', 'moment', 'stage_check', 'recall', 'forget'];
+
+/** The handler's data from a run() answer: its last JSON line. */
+function dataOf(r: string): Record<string, any> {
+  for (const line of r.split('\n').reverse()) {
+    if (!line.startsWith('{')) continue;
+    try {
+      return JSON.parse(line);
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+/** How relationships work, for the feel / moment / stage_check descriptions. */
+export const RELATIONSHIP_RULES =
+  'Relationships are slow (BG3 style), and the engine enforces it: one change at most +10 or -30, gains toward one character at most +25 per in-game day (per scene when no day is set). ' +
+  'Stages follow approval: friend (30+), interested (50+, known 2+ days, then a check), romance (70+, known 5+ days, a private moment (moment tool), then a check). ' +
+  "Each NPC's romance setting shifts this: no = never past friend, slow (the default) = +10 approval, twice the days, DC +2; fast = -10, half the days, DC -2. " +
+  'Labels friend / interested / romance are not yours to set; other labels (rival, mentor, owes a debt) are free.';
 
 export function memoryTools({ run, st, findChar, pick, seen }: { run: Run; st: () => GameState; findChar: (q: string) => Character | string; pick: Pick; seen: (key: string) => void }): Tool[] {
   /** A character (id, name, token) or, failing that, a library NPC by name: its memory target. */
@@ -60,7 +81,10 @@ export function memoryTools({ run, st, findChar, pick, seen }: { run: Run; st: (
     {
       name: 'feel',
       description:
-        'Change how a character feels about another (mostly a PC), BG3-style approval from -100 (hates) to 100 (devoted): delta = change it (+5 small, +15 big, -30 betrayal), or score = set it; label = free text such as friend, rival, romance, distrust ("" clears). Record it whenever a choice or gift wins or loses their approval.',
+        'Change how a character feels about another (mostly a PC), BG3-style approval from -100 (hates) to 100 (devoted): delta = change it (+3 small, +5 clear, +10 big; -30 a betrayal), or score = set it; label = free text such as rival, mentor, distrust ("" clears). ' +
+        "Record it whenever a choice or gift wins or loses their approval, following the NPC's likes, dislikes and boundaries (shown in their memory block). " +
+        RELATIONSHIP_RULES +
+        ' The answer says what was clamped and why, what the next stage still needs, and when a check is due; after a stage or a big change it names who of the party could witness it.',
       shape: {
         char: z.string().describe(charDesc),
         toward: z.string().describe('The character they feel about (name or id)'),
@@ -76,8 +100,59 @@ export function memoryTools({ run, st, findChar, pick, seen }: { run: Run; st: (
         const r = run('memoryFeel', { char: tg.id, toward: o.id, delta: a.delta, score: a.score, label: a.label });
         if (r.startsWith('Refused')) return r;
         seen(tg.key);
+        const d = dataOf(r);
         const f = st().memory?.[tg.key]?.feelings[o.id];
-        return `${tg.name} toward ${o.sheet.name}: ${f?.score ?? 0}${f?.label ? ` (${f.label})` : ''}`;
+        const head = `${tg.name} toward ${o.sheet.name}: ${f?.score ?? 0}${f?.label ? ` (${f.label})` : ''}${f?.stage ? ` [${f.stage}]` : ''}`;
+        const big = d.advanced || Math.abs(Number(d.d) || 0) >= 10;
+        const m = st().memory?.[tg.key];
+        return [head, d.notes ? `Note: ${d.notes}.` : '', d.ready && m ? readyNote(m, tg.name, o.sheet.name, d.ready) : '', big ? witnessHint(st(), tg.id, o.id) : ''].filter(Boolean).join('\n');
+      },
+    },
+    {
+      name: 'moment',
+      description:
+        'Record a private moment between two characters: they had a scene alone (a talk at the long rest fire, a walk, a confidence shared). Romance needs one. Call it only when it really happened in play; text = what happened, one short sentence.',
+      shape: {
+        char: z.string().describe(charDesc),
+        toward: z.string().describe('The other character (name or id), mostly a PC'),
+        text: z.string().describe('What happened, one short sentence'),
+      },
+      fn: a => {
+        const tg = target(a.char);
+        if (typeof tg === 'string') return tg;
+        const o = findChar(a.toward);
+        if (typeof o === 'string') return o;
+        const r = run('memoryMoment', { char: tg.id, toward: o.id, text: a.text });
+        if (r.startsWith('Refused')) return r;
+        seen(tg.key);
+        const d = dataOf(r);
+        const m = st().memory?.[tg.key];
+        return [`${tg.name} and ${o.sheet.name} shared a private moment.`, d.ready && m ? readyNote(m, tg.name, o.sheet.name, d.ready) : ''].filter(Boolean).join('\n');
+      },
+    },
+    {
+      name: 'stage_check',
+      description:
+        "Roll the check to reach the next relationship stage (interested DC 12, romance DC 15; slow +2, fast -2), for the PC (toward) when feel said it is ready and the moment fits: skill = persuasion, or performance / insight / another that fits what they do. " +
+        'Success: the stage advances. Failure: a setback (-10); play it in character as a "not yet", and the check for that stage is done: the stage comes without another check once approval climbs back.',
+      shape: {
+        char: z.string().describe(charDesc),
+        toward: z.string().describe('The PC who tries (name or id)'),
+        skill: z.string().optional().describe('persuasion (default), performance, insight, ...'),
+      },
+      fn: a => {
+        const tg = target(a.char);
+        if (typeof tg === 'string') return tg;
+        const o = findChar(a.toward);
+        if (typeof o === 'string') return o;
+        const r = run('memoryStageCheck', { char: tg.id, toward: o.id, skill: a.skill });
+        if (r.startsWith('Refused')) return r;
+        seen(tg.key);
+        const d = dataOf(r);
+        const res = d.ok
+          ? `Success (${d.total} vs DC ${d.dc}): ${tg.name} is now '${d.stage}' toward ${o.sheet.name}. Play it warmly, at the pace of the moment.`
+          : `Failure (${d.total} vs DC ${d.dc}): a setback, ${tg.name} toward ${o.sheet.name} is now ${d.score}. Play it in character as a "not yet" (not a cruel no). The '${d.stage}' check is done: the stage comes when approval climbs back.`;
+        return [res, d.ok ? witnessHint(st(), tg.id, o.id) : ''].filter(Boolean).join('\n');
       },
     },
     {

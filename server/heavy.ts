@@ -36,7 +36,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
     'sfx', 'music', 'ambience', 'emote', 'handout', 'shop', 'list_shops', 'list_items',
     'give_item', 'give_gold', 'grant_item', 'ungrant_item', 'equip', 'attune', 'reward', 'grant_level',
     'place_token', 'remove_token', 'reveal', 'start_combat', 'start_encounter', 'list_encounters', 'list_npcs', 'list_scenes', 'encounter', 'note',
-    'approve_player', 'deny_player', 'list_campaigns', 'remember', 'feel', 'recall', 'forget',
+    'approve_player', 'deny_player', 'list_campaigns', 'remember', 'feel', 'moment', 'stage_check', 'recall', 'forget',
     'read_topic', 'close_topic', 'search_rulings',
   ]),
   live: new Set([
@@ -45,7 +45,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
     'move_token', 'place_token', 'remove_token', 'reveal', 'scene', 'set_fog', 'set_light', 'set_surface', 'set_doors', 'view_map',
     'start_combat', 'set_tactics', 'monster_turn', 'next_turn', 'end_combat', 'hotbar', 'use_action',
     'set_hp', 'death_save', 'rest', 'rule', 'reward', 'encounter', 'list_npcs', 'list_scenes', 'note', 'read_log', 'act',
-    'remember', 'feel', 'recall', 'forget', // what characters remember (server/memory.ts)
+    'remember', 'feel', 'moment', 'stage_check', 'recall', 'forget', // what characters remember (server/memory.ts)
     'update_npc', 'read_topic', 'close_topic', 'ruling', 'search_rulings', // NPC voices, note topics, rulings (server/dmtools.ts)
     'set_area', 'start_encounter', 'list_encounters', // named areas, prepared fights (server/areas-mcp.ts, encounter-mcp.ts)
     'chat_vote', 'chat_name', // the Twitch chat (server/stream-mcp.ts)

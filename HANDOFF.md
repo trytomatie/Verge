@@ -670,6 +670,35 @@ other PCs and runs the table).
   scene notes show their newest part (`tail`). Saves: `migrate` fixes fields and `n`. The library card passes
   `libraryId` so its Memory section edits the template's memory. Connect prompts carry `MEMORY_TEXT`
   (`shared/connect.ts`). Tests: `tests/memory.test.ts`, `tests/e2e/memory.spec.ts`.
+- **Relationships** (`shared/romance.ts` rules + numbers, `server/romance.ts` the AI's path, handlers in
+  `server/memory.ts`, MCP in `server/memory-mcp.ts`, texts `rom.*` / `log.memoryMoment|Stage|Setback` in
+  `shared/i18n/romance.{en,de}.ts`): `Feeling` gained stage? (friend / interested / romance), since? (in-game
+  day it began), visits? (allowance periods touched in), per? ("d3" or "s:<sceneId>"), gained? (the AI's gains
+  in `per`), moment?, checked? (stages whose check was rolled). `Memory.traits` = `NpcTraits` {romance? no /
+  slow / open / fast (unset = slow), likes?, dislikes?, boundaries?}: on the memory, not the template, so
+  copies share it, it stays DM-only without touching view.ts, and NPCs without a template have it too
+  (shortcut: library JSON export of a template doesn't carry it; a campaign export does). `memoryFeel` from the
+  AI (`aiFeel`): +10 / -30 per change, +25 per period toward one character (period = `state.time.day`, else
+  the scene of the gain: gains in another scene reset it; each new period touched = one day known when no
+  day is set, `daysKnown`), stage labels refused (`stageOfLabel`, English + German words), `stage` / `moment`
+  params refused; `stageStep`: friend comes by itself at its line, a checked stage on a gain, a drop that
+  crosses 10 under a stage's line loses it, else notes say what is missing or `ready` (check due). Rules per
+  setting `stageRule`: open friend 30 / interested 50, 2 days, DC 12 / romance 70, 5 days, moment, DC 15;
+  slow +10 score, days x2, DC +2; fast -10, days /2 up, DC -2; no = friend only. The human DM bypasses all
+  (score, label, `stage` '' clears, `moment` '' clears). `memoryMoment {char, toward, text}` (sets
+  `moment`, adds a fact), `memoryStageCheck {char, toward, skill?}` (`checkRoll` for the PC, public roll +
+  `log.checkDc`; fail = -10, a "not yet" fact; either way `checked`), `memoryTraits {char, romance?, likes?,
+  dislikes?, boundaries?}`; all three in `NO_UNDO`. MCP `feel` prints clamps (`notes`), `readyNote` and
+  `witnessHint` (party PCs + party NPCs with memory on the active scene, their feelings toward both, "only
+  if they witness it or can reasonably find out") after a stage or |change| >= 10; `moment`, `stage_check`
+  (in `MEMORY_TOOLS`, heavy live / dispatch); `create_npc` / `update_npc` take romance / likes / dislikes /
+  boundaries (`memoryTraits`; update_npc also for a character without a template). `memoryBlock` and
+  `recallText` add `traitsLine` (NPCs always, "slow (not set)" by default) and per-feeling `stageDetails`;
+  `hasMemory` counts traits. Saves: `migrateFeeling` (run once per feeling, marks `visits`): a stage label is
+  grandfathered as the stage with its checks done, unlabelled 40+ = friend. Guidance: `MEMORY_TEXT`, the dm
+  skill's "Relationships" part, `RELATIONSHIP_RULES` in the feel tool. UI: `Traits` and the stage line in
+  `MemorySection` (stage select, days known, Private moment switch, checks made, ready). Tests:
+  `tests/romance.test.ts`, `tests/e2e/romance.spec.ts`.
 - **DM consistency tools** (`server/dmtools.ts` state + handlers, `server/dmtools-mcp.ts` tools, UI
   `client/src/dm/DmNotes.tsx` in the Notes tab, texts `dmt.*` in `shared/i18n/dmtools.{en,de}.ts`; all DM-only,
   view.ts drops them): NPC voices (see Creatures). **Note topics** `GameState.topics` (`NoteTopic` {id t<N>, title,
@@ -1040,6 +1069,7 @@ other PCs and runs the table).
 | Streaming on Twitch (chat hooks, stream tab, OBS overlay) | unit-tested (IRC lines, fake socket, every hook, MCP over HTTP); e2e with the test chat and the overlay; never connected to real Twitch yet |
 | Stream page (/stream for OBS, party view, stream key) | unit-tested (party view leaks, key auth, rotation); e2e with 1920 x 1080 screenshots; soak run in Chrome; not tried in OBS itself yet |
 | Time of day (banner, announcement, DM picker, MCP set_time) | unit-tested; e2e on the DM, player and stream pages, screenshots checked (1440 x 900 DM and player, 1920 x 1080 stream) |
+| Relationships (approval limits, stages, moment, stage check, NPC traits, witness hint) | unit-tested + MCP-tested; e2e on the DM card (traits, stage), screenshot checked; not yet played live with the AI DM |
 | AI player seats (player MCP, runner, DM card) | unit-tested + runner end to end with a fake CLI; live: Claude Code (Sonnet) played a fight turn, shell/file/web refused; Codex flags parse but its live turn is untested (the login on this machine was revoked); gemini/qwen/copilot/cursor adapters untested |
 | Dev review tool (F9: marks, screenshot, review.json) | unit-tested (endpoint, helpers); e2e on the DM page at 2x, shot checked by eye (fonts, frames, map) |
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |

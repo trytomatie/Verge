@@ -22,6 +22,7 @@ import { streampageEn } from './streampage.en.ts';
 import { seatsEn } from './seats.en.ts';
 import { kitEn } from './kit.en.ts';
 import { timeEn } from './time.en.ts';
+import { romanceEn } from './romance.en.ts';
 
 export const en: Record<string, string> = {
   ...streamEn, // streaming on Twitch: chat hooks, overlay
@@ -42,6 +43,7 @@ export const en: Record<string, string> = {
   ...seatsEn, // AI players (seat keys)
   ...kitEn, // the tile kit editor
   ...timeEn, // the time of day banner
+  ...romanceEn, // relationships: romance setting, likes, stages
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
   'app.connecting': 'Connecting...',
@@ -533,7 +535,7 @@ export const en: Record<string, string> = {
   'mem.feelings': 'Feelings',
   'mem.score': 'How {name} feels about {who}',
   'mem.feelLabel': 'Label for {who}',
-  'mem.feelLabelPh': 'friend, rival, romance',
+  'mem.feelLabelPh': 'rival, mentor',
   'mem.feelClear': 'Clear the feeling about {who}',
   'mem.facts': 'Remembers',
   'mem.none': 'Nothing yet.',
