@@ -310,7 +310,7 @@ other PCs and runs the table).
   memory (a server restart re-reads nothing: old lines are no news); an undo past a seat's creation drops its
   Player (the seat then refuses until the DM makes it again); the banter cap counts by PC name.
 - **Client** (`client/`): React + Vite; `net.ts` (websocket store, `act`), `ui.tsx` (shared pieces, the
-  info card), `dm/DmView.tsx` (GM screen with pinnable cards; the compact action bar of the creature it acts for, following the turn), `player/bar.tsx` (the BG3 bar + `useAim`, shared by both screens), `player/PlayerView.tsx` (sheet
+  info card), `dm/DmView.tsx` (GM screen with pinnable cards; layout in `dm/dmscreen.css`: a grid with the top bar across, left rail + map, log/dice under both, side panel full height; breakpoints 1600 / 1440 px narrow the rails, max-height 900 / 620 px shrink the bottom panel, under 1200 / 1000 px the side panel / left rail are drawers (`drawer` state, toggles in the top bar, one at a time; `open()` shows the sidebar, a token click on the map uses `select()` and doesn't); the side panel's tabs are `TabStrip` (one scrolling row + ▾ menu); the clock's left inset follows the quick bar's width; e2e `dm-layout.spec.ts` at 1366x768 and 800x500; the compact action bar of the creature it acts for, following the turn), `player/bar.tsx` (the BG3 bar + `useAim`, shared by both screens), `player/PlayerView.tsx` (sheet
   drawer, talk panel, claim screen), `map/` (PixiJS renderer: `MapView` + stage/tokens/effects/sprites;
   contract in `map/api.ts`; `map/post.ts` = post-processing: bloom, colour grade, vignette, off with
   localStorage `verge.fx=off`; the bloom strength follows `map/bloom.ts` (localStorage `verge.bloom`, 0-2, 1 =
@@ -645,7 +645,7 @@ other PCs and runs the table).
   under it) and in the stream's `.stream-top` (the camera band's `top` grows by 56); `TimeAnnounce` = the new
   time big at 34% height for 2.6 s (CSS animation), on all three. DM picker in the top bar after Bring the party
   (select 118 px wide: presets, the current own words, Custom… = a text field, Clear the time; Day - / +); the
-  top bar (`.dmtopbar`) wraps into two rows at 1440 px (it overflowed there before), one row at 1912.
+  top bar (`.dmtopbar`) is one row from about 1280 px (two rows below; see DM screen layout).
 - **Creatures as content** (`server/library.ts`, `server/library-mcp.ts`, `shared/statblock.ts`,
   `client/src/dm/CreatureEditor.tsx`): actions `libraryAdd` (`request` marks an `aiRequest` done) /
   `libraryUpdate` / `libraryRemove` (DM side), all through `cleanTemplate` (known fields only, clamped).

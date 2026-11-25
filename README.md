@@ -410,6 +410,12 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   by level and class, tooltip on hover); pick "With spell slots" (learned for good: always prepared, kept
   on level-ups) or "Innate" (1-3 per long rest or at will), then Grant (or double-click the spell). The card
   lists the granted spells under "Granted spells"; ✕ takes one away.
+- **Layout:** the top bar across the screen; the left rail and the map, with the log, dice and narration
+  under both; the side panel (cards and tabs) on the right. On a laptop the rails get narrower and the bottom
+  panel only as tall as the dice need. Below 1200 px wide the side panel, and below 1000 px the left rail too,
+  becomes a drawer over the map: **Sidebar** and **Initiative** in the top bar open and close them (one at a
+  time; the number on Initiative counts what waits in the DM queue). Opening a card from a list opens the
+  sidebar; clicking a token on the map doesn't.
 - **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Auto turn" runs a
   monster's turn and then ends it, unless a player is still deciding on a reaction) and **DM queue** (gambits and "spell" cards, what a player says their Minor Illusion, Message...
   makes or does, to rule on: allow, optionally with a check and DC, or no). Out of a fight, **Past fights** under the initiative opens a replay of one of the last
@@ -421,7 +427,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   ("Day 3"; − from day 1 drops the day); **Clear the time** (last in the list) hides it. Everyone sees it as a
   small plaque at the top centre ("Day 3 · Evening", with a sun or a moon), on your map too and on the stream
   page; each change shows big in the middle of every screen for a moment and goes in the log ("Day 3,
-  evening."). Nothing is shown until you set it. On a narrow screen the top bar takes two rows.
+  evening."). Nothing is shown until you set it. If the top bar doesn't fit in one row it takes two.
 - **Top bar, right side:** **Saved** lights up green each time the game is written to disk (about a second after a
   change; hover for the time); **Not saved!** in orange means the save failed and Verge keeps trying. **Invite
   players** (see Quick start). **Curtain**: lower it while you set up a scene; players who are in see a waiting
@@ -445,7 +451,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   slots, Gambit, End turn and death saves included (keys 1-8, H hides it, Close). In a fight it follows
   the turn to every creature you run (monsters, and PCs no online player has); a player's turn closes it.
 - **Right:** cards. Clicking a token, an initiative row, a log line or an NPC opens its card (HP change,
-  conditions, hide/reveal, rollable stat block). **Pin** keeps a card on the side. Below: NPC library (Place
+  conditions, hide/reveal, rollable stat block). **Pin** keeps a card on the side. Cards scroll by themselves, so the tabs below stay on screen. The tabs
+  are one row (scroll it sideways, or **▾** lists them all): NPC library (Place
   on map), scenes, party (who plays which PC), campaign notes (with **Topics** below: one secret or plot
   thread each, which you or the AI DM add; open one to edit it, **Resolved** when it's done, Delete asks
   twice; and **Rulings**: the calls made at the table, newest first, ✕ deletes one), the AI, settings (language English /
@@ -676,7 +683,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   **Go now** (switch at once) and **Cancel**. When the last one presses Ready, or the last one not ready
   leaves, the scene changes by itself. A new switch replaces the waiting one. With nobody online, or with
   **Players confirm scene changes** off (Settings), switches happen at once. AI player seats don't count.
-- **Creatures (Creature Creator):** in the **npcs** tab, **+ New creature**; an NPC's card has **Edit** and
+- **Creatures (Creature Creator):** in the **NPCs** tab, **+ New creature**; an NPC's card has **Edit** and
   **Duplicate**. The editor shows the stat block live on the right while you fill in name, side, size
   (Large and up make bigger tokens), type, CR (sets the proficiency bonus), AC, HP (hit dice with **Roll**,
   rolled secretly, or **Average**), speed, the six abilities, saves and skills, damage resistances /
@@ -945,7 +952,7 @@ Stream your game and let the viewers take part: they vote at story forks, cheer 
 trouble and suggest ideas, all by typing in your Twitch chat. Verge only **reads** the chat (no Twitch
 login, no token); it never writes there.
 
-**Set it up** in the DM screen's **stream** tab: type your channel name (or paste the channel link) and
+**Set it up** in the DM screen's **Stream** tab: type your channel name (or paste the channel link) and
 **Connect**. The line under it says whether Verge reads the chat, is connecting, or lost the connection and
 tries again by itself. The channel is kept with the campaign, and Verge connects again on the next start if
 you left it connected. **Pause all chat commands** stops every command at once (your moderators can too).
