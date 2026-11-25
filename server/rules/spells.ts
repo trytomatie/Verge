@@ -5,7 +5,7 @@
 // Areas that stay (Moonbeam, Cloudkill, Spirit Guardians, the walls...) are zones: server/rules/zones.ts.
 // shortcut: sheets' known/prepared limits aren't checked; upgrade with the class framework's spell lists.
 import type { Character, Id, ReactionAsk, SpellEffect, Token } from '../../shared/types.ts';
-import { SPELLS, checkBonus, weaponInfo, dayKey, innateOf, rangeOf, spellCount, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
+import { SPELLS, acOf, checkBonus, weaponInfo, dayKey, innateOf, rangeOf, spellCount, spellDice, statsOf, title, type SpellDef } from '../../shared/spells.ts';
 import { holdingSpell, used, humanPlays, weaponsOf } from '../../shared/hotbar.ts';
 import { weaponAttack } from './combat.ts';
 import { answerFeature, hooks as classHooks, type CastingInfo } from './classes.ts';
@@ -325,7 +325,7 @@ function castReaction(ctx: Ctx, c: Character, key: string, targets: Token[], pic
   if (isRefusal(r)) return;
   const eco = ctx.state.combat?.economy[c.id];
   if (eco) eco.reaction = false;
-  if (key === 'shield') ctx.log('act', msg('log.shieldUp', { _sp: spKey(key), ac: acNow(c) }), { who: name(c) });
+  if (key === 'shield') ctx.log('act', msg('log.shieldUp', { _sp: spKey(key), ac: acOf(c) }), { who: name(c) });
   if (key === 'absorb elements') {
     // resistance to that element until its next turn starts (spell-conds.ts); the mark waits for its melee hit
     const e = activeOf(c, key);
@@ -348,7 +348,6 @@ spellHooks.absorb = (ctx, c, n, type, by) => {
   castReaction(ctx, c, 'absorb elements', [], type);
   return Math.floor(n / 2);
 };
-const acNow = (c: Character) => c.sheet.ac + (has(c, 'shield') ? 5 : 0); // only for the log line
 
 /** The foe that may counter a spell: hostile, Counterspell ready, within 60 ft, seeing the caster. */
 function counterer(ctx: Ctx, c: Character, me: Token) {

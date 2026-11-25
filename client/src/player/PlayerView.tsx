@@ -31,6 +31,7 @@ import { AdvSwitch, DieButton, UiIcon } from '../toggle.tsx';
 import { TimeAnnounce, TimePlaque } from '../time.tsx';
 import { CalendarClock } from '../clock.tsx';
 import { clockShown } from '../../../shared/time.ts';
+import { acOf } from '../../../shared/spells.ts';
 import { condIcon } from '../icons.ts';
 import { noSend, ReplayBar, ReplayOffer, useReplay } from '../replay/Replay.tsx';
 import { SceneReadyCard } from '../sceneready.tsx';
@@ -241,7 +242,7 @@ function StatusBar({ state, c, onClick }: { state: GameState; c: Character; onCl
           ? <img key={x} className="cond" src={`/assets/ui/1x/${id}.png`} alt={condName(x)} title={condName(x)} />
           : <span key={x} className="pip" style={{ background: '#5a3a8a' }}>{condName(x)}</span>;
       })}
-      {state.combat && !enemy && c.sheet.ac > 0 && <span className="dim">{t('pl.ac', { ac: c.sheet.ac })}</span>}
+      {state.combat && !enemy && c.sheet.ac > 0 && <span className="dim">{t('pl.ac', { ac: acOf(c) })}</span>}
     </button>
   );
 }

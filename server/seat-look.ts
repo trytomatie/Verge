@@ -9,7 +9,7 @@ import { noteAsk } from '../shared/spells/notes.ts';
 import { en } from '../shared/i18n/en.ts';
 import { boxesSee } from '../shared/vision.ts';
 import { cellFeet, isFine } from '../shared/grid.ts';
-import { speedOf, statsOf } from '../shared/spells.ts';
+import { acOf, speedOf, statsOf } from '../shared/spells.ts';
 import { memKey } from '../shared/memory.ts';
 import { hdText, hitDice } from '../shared/hitdice.ts';
 import { adjFt, coverAc, gap } from './rules/core.ts';
@@ -61,7 +61,7 @@ function entryText(e: HotbarEntry): string {
 export function askLine(c: Character): string {
   const a = c.ask;
   if (!a) return '';
-  const what = a.oa ? `an opportunity attack on ${a.byName}, who is leaving your reach` : a.counter ? `${a.spell || a.feature || 'a reaction'} against ${a.byName}'s spell` : `${a.spell || a.feature || 'a reaction'} against ${a.byName}${a.total !== undefined ? ` (attack roll ${a.total} vs your AC ${a.ac ?? c.sheet.ac})` : ''}${a.hit ? ` (${a.hit.damage} damage coming)` : ''}`;
+  const what = a.oa ? `an opportunity attack on ${a.byName}, who is leaving your reach` : a.counter ? `${a.spell || a.feature || 'a reaction'} against ${a.byName}'s spell` : `${a.spell || a.feature || 'a reaction'} against ${a.byName}${a.total !== undefined ? ` (attack roll ${a.total} vs your AC ${a.ac ?? acOf(c)})` : ''}${a.hit ? ` (${a.hit.damage} damage coming)` : ''}`;
   return `Reaction offered: ${what}. Answer with react use=true or use=false.`;
 }
 
@@ -102,7 +102,7 @@ export function seatLook(s: GameState, pid: Id, label: string): string {
   const hp = me.sheet.hp;
   const conds = me.conditions.filter(x => !x.startsWith('mark:'));
   const pool = hitDice(s, me);
-  L.push(`HP ${hp.cur}/${hp.max}${hp.temp ? ` +${hp.temp} temp` : ''}${pool ? ` (hit dice ${hdText(pool)}, spent by the engine on a short rest)` : ''}, AC ${me.sheet.ac}, speed ${me.sheet.speed} ft${conds.length ? `, conditions: ${conds.join(', ')}` : ''}${me.conditions.includes('down') ? ` | DOWN: death saves ${me.deathSaves?.ok || 0} ok / ${me.deathSaves?.fail || 0} failed (death_save on your turn)` : ''}`);
+  L.push(`HP ${hp.cur}/${hp.max}${hp.temp ? ` +${hp.temp} temp` : ''}${pool ? ` (hit dice ${hdText(pool)}, spent by the engine on a short rest)` : ''}, AC ${acOf(me)}, speed ${me.sheet.speed} ft${conds.length ? `, conditions: ${conds.join(', ')}` : ''}${me.conditions.includes('down') ? ` | DOWN: death saves ${me.deathSaves?.ok || 0} ok / ${me.deathSaves?.fail || 0} failed (death_save on your turn)` : ''}`);
   const ab = me.sheet.abilities;
   L.push(`${(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map(k => `${k.toUpperCase()} ${ab[k]} (${mod(ab[k])})`).join(', ')} | proficiency +${st.prof}`);
   const hb = hotbarOf(v, me.id);

@@ -15,7 +15,7 @@ import type { GameEvent } from '../shared/protocol.ts';
 import type { Hotbar } from '../shared/rules-api.ts';
 import { SFX } from '../shared/sfx.ts';
 import { isFine } from '../shared/grid.ts';
-import { SPELLS } from '../shared/spells.ts';
+import { SPELLS, acOf } from '../shared/spells.ts';
 import { entrySpell, holderOf, humanHolder } from '../shared/hotbar.ts';
 import { NOTE_MAX, noteAsk } from '../shared/spells/notes.ts';
 import { EMOTES, MAX_AMBIENCE, PROCS } from '../shared/audio.ts';
@@ -333,7 +333,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         const tpl = templateOf(s, c?.id), voice = tpl?.voice?.trim() && !voiced.has(tpl.id) ? ` talks: ${cut(tpl.voice!.trim(), 70)}` : '';
         if (voice) voiced.add(tpl!.id);
         const pool = c && (c.kind === 'pc' || c.side === 'party') ? hitDice(s, c) : undefined; // hit dice: the party's only
-        const hp = c ? ` ${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}hp AC${c.sheet.ac}${pool ? ` HD ${hdText(pool)}` : ''}` : '';
+        const hp = c ? ` ${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}hp AC${acOf(c)}${pool ? ` HD ${hdText(pool)}` : ''}` : '';
         const side = c ? ` ${c.kind === 'pc' ? 'PC' : c.side}` : ' marker';
         const cond = c?.conditions.length ? ` [${c.conditions.join(', ')}]` : '';
         // a summon or dominated creature: whose orders it follows, and who plays its turns
