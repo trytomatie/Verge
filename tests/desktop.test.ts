@@ -324,6 +324,15 @@ test('desktop launcher: Prepare listens on this PC only with the curtain up; Ope
     if (lan) assert.equal((await fetch(`http://${lan}:${port}/api/session`)).status, 401, 'the home network gets in now');
     assert.equal((await login()).status, 200);
     assert.deepEqual(await ctl.openToPlayers(), { ok: true, url: ctl.verge!.url }, 'already open: nothing');
+
+    // prepared, then stopped without opening: the next Start table still lowers the curtain
+    await ctl.stop();
+    assert.ok((await ctl.start('seed-a', true)).ok);
+    await ctl.stop();
+    assert.equal(saved().prep, true);
+    assert.ok((await ctl.start('seed-a')).ok);
+    assert.equal(ctl.verge!.flush(), true);
+    assert.equal(saved().prep, false, 'Start table: curtain down');
   } finally {
     await ctl.stop();
   }

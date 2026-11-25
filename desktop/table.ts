@@ -86,7 +86,9 @@ export function tableControl(o: TableOptions) {
     return null;
   }
 
-  async function doStart(campaign: string | undefined, prepare: boolean, prep?: boolean): Promise<StartResult> {
+  /** prepare: this PC only with the curtain up; otherwise the table opens to players with the curtain down (a
+   *  Prepare session that was stopped without opening must not leave the next Start table behind a curtain). */
+  async function doStart(campaign: string | undefined, prepare: boolean): Promise<StartResult> {
     if (verge) return { ok: true, url: verge.url };
     if (campaign && !store().exists(campaign)) return { ok: false, title: t('desk.fail.title'), error: `No campaign "${campaign}"` };
     try {
@@ -101,7 +103,7 @@ export function tableControl(o: TableOptions) {
         port: port(),
         campaign,
         localOnly: prepare,
-        prep: prepare ? true : prep,
+        prep: prepare,
       });
     } catch (err) {
       const e = err as NodeJS.ErrnoException & { port?: number };
@@ -130,7 +132,7 @@ export function tableControl(o: TableOptions) {
     if (!verge.localOnly) return { ok: true, url: verge.url };
     const campaign = verge.campaigns.active();
     await doStop();
-    return doStart(campaign, false, false);
+    return doStart(campaign, false);
   }
 
   /** One start or stop at a time: a second click waits for the first one. */

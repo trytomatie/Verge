@@ -43,7 +43,8 @@ still only need the link and the password in their browser.
   in `verge.config.json` when you start), then **Start table** or **Prepare**. Nothing runs and no port is
   open before that, so players can't join yet. The launcher also opens the campaigns, saves and data
   folders; closing it quits Verge.
-- **Start table** starts the table and opens the DM screen, already signed in as DM. The window remembers
+- **Start table** starts the table and opens the DM screen, already signed in as DM, with the curtain down
+  (also after a Prepare that was stopped without opening). The window remembers
   its size and place. Closing it keeps the table running in the tray (the d20 icon by the clock); click the
   icon to open the DM screen again. **Stop table** in the tray saves, stops the table and brings the
   launcher back. Starting Verge a second time brings the launcher or the DM screen to the front. If the port
