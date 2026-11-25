@@ -207,3 +207,15 @@ test('equipment: the campaign PCs keep their numbers when their equipment is gue
     assert.equal(JSON.stringify([c.sheet.ac, c.sheet.speed, c.sheet.attacks.slice().sort((a, b) => a.name.localeCompare(b.name))]), JSON.stringify(JSON.parse(before).map((x: unknown, i: number) => (i === 2 ? (x as { name: string }[]).slice().sort((a, b) => a.name.localeCompare(b.name)) : x))), c.sheet.name);
   }
 });
+
+test('loot: a pile that is taken empty (last item and coin) leaves the map', () => {
+  const t = setup();
+  const pile = (t.act(DM, { type: 'lootPile', x: 2, y: 2, name: 'Pouch', items: ['Gem'], gold: 1 }).data as { token: string }).token;
+  assert.ok(t.act(P1, { type: 'takeItem', from: pile, to: 'wen', item: 'gem' }).ok);
+  assert.ok(t.state.scenes.s1.tokens[pile], 'coin still in it');
+  assert.ok(t.act(P1, { type: 'takeGold', from: pile, to: 'wen' }).ok);
+  assert.equal(t.state.scenes.s1.tokens[pile], undefined, 'empty: gone');
+  // an empty chest the DM places stays until something is taken out of it
+  const chest = (t.act(DM, { type: 'lootPile', x: 3, y: 2, name: 'Empty chest' }).data as { token: string }).token;
+  assert.ok(t.state.scenes.s1.tokens[chest]);
+});

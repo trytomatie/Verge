@@ -35,6 +35,13 @@ function holderOf(s: GameState, id: unknown): Holder | undefined {
   }
 }
 
+/** A loot pile with nothing left (the last item or coin taken) leaves the map; a character never does. */
+function clearIfEmpty(s: GameState, h: Holder | undefined) {
+  const p = h?.pile;
+  if (!p?.loot || p.loot.items.length || p.loot.gold > 0) return;
+  for (const sc of Object.values(s.scenes)) if (sc.tokens[p.id] === p) delete sc.tokens[p.id];
+}
+
 const qtyOf = (q: unknown) => (q === undefined ? 1 : Math.floor(Number(q)));
 const shopOf = (s: GameState, id: unknown) => s.shops?.[String(id ?? '')];
 const tokOf = (s: GameState, h: Holder) => h.pile || (h.char && tokenOfChar(s, h.char.id));
@@ -291,6 +298,7 @@ export const shopHandlers: Record<string, Handler> = {
       if (!(n >= 1) || !takeItem(from.inv, i, n)) return refuse('err.notEnough', { item: name });
       if (from.char) dropMissing(from.char);
       ctx.log('act', msg('log.loses', { name: from.name, n, item: name }));
+      clearIfEmpty(s, from);
       return;
     }
     const to = holderOf(s, a.to);
@@ -303,6 +311,7 @@ export const shopHandlers: Record<string, Handler> = {
     const r = move(from, to, a.item, n);
     if (typeof r === 'string') return r;
     ctx.log('act', msg('log.loot', { name: to.name, n, item: r.item, pile: from.name }));
+    clearIfEmpty(s, from);
   },
 
   /** Gold (gp, decimals = sp/cp) to a character or pile: from nowhere (DM) or from a character (its controller). */
@@ -343,6 +352,7 @@ export const shopHandlers: Record<string, Handler> = {
     const g = moveGold(from, to, amount);
     if (typeof g === 'string') return g;
     ctx.log('act', to ? msg('log.lootGold', { name: to.name, amount: coinText(g), pile: from.name }) : msg('log.losesGold', { name: from.name, amount: coinText(g) }));
+    clearIfEmpty(s, from);
   },
 
   /** Splits gold evenly among the party's PCs (or `chars`), in copper; the odd coppers go to the first ones.
@@ -363,6 +373,7 @@ export const shopHandlers: Record<string, Handler> = {
     const copper = Math.round(total * 100), each = Math.floor(copper / pcs.length);
     pcs.forEach((c, i) => (c.sheet.gold = cp((c.sheet.gold || 0) + (each + (i < copper % pcs.length ? 1 : 0)) / 100)));
     ctx.log('act', msg('log.split', { amount: coinText(total), each: coinText(each / 100), n: pcs.length }));
+    clearIfEmpty(s, from);
     return { data: { each: each / 100 } };
   },
 
