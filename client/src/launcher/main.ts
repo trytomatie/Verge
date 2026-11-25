@@ -9,14 +9,15 @@ interface Info {
   lang: string;
   campaigns: { id: string; name: string }[];
   active: string;
-  running: boolean;
+  port: number;
+  mode: 'off' | 'prep' | 'live';
   dataDir: string;
   configFile: string;
 }
 type StartResult = { ok: true; url: string } | { ok: false; title: string; error: string };
 interface Bridge {
   info(): Promise<Info>;
-  start(campaign: string): Promise<StartResult>;
+  start(campaign: string, port: number, prepare: boolean): Promise<StartResult>;
   open(what: 'campaigns' | 'saves' | 'data'): Promise<void>;
   quit(): Promise<void>;
 }
@@ -64,11 +65,24 @@ async function render() {
   if (!info.campaigns.length) list.append(el('div', 'dim', t('desk.launch.none')));
   card.append(list);
 
+  // the port (saved to verge.config.json on Start), e.g. 8091 while another Verge holds 8090
+  const portRow = el('label', 'row launcher-port');
+  const portIn = el('input', 'field');
+  portIn.type = 'number';
+  portIn.min = '1024';
+  portIn.max = '65535';
+  portIn.value = String(info.port);
+  portRow.append(el('span', 'ttl', t('desk.launch.port')), portIn);
+  card.append(portRow);
+
   const go = el('button', 'btn gold launcher-start', t('desk.launch.start'));
-  go.disabled = !info.campaigns.length;
+  const prep = el('button', 'btn launcher-prep', t('desk.launch.prepare'));
+  go.disabled = prep.disabled = !info.campaigns.length;
+  const buttons = el('div', 'row launcher-buttons');
+  buttons.append(go, prep);
   const status = el('div', 'dim launcher-status');
   status.setAttribute('role', 'status');
-  card.append(go, status);
+  card.append(buttons, el('div', 'dim launcher-hint', t('desk.launch.prepareHint')), status);
 
   const more = el('div', 'row wrap launcher-more');
   const folder = (key: string, what: 'campaigns' | 'saves' | 'data') => {
@@ -84,18 +98,19 @@ async function render() {
   more.append(quit);
   card.append(more, el('div', 'dim launcher-where', t('desk.launch.where', { dir: info.dataDir })));
 
-  async function start() {
+  async function start(prepare = false) {
     if (go.disabled) return;
-    go.disabled = true;
+    go.disabled = prep.disabled = true;
     status.className = 'dim launcher-status';
-    status.textContent = t('desk.launch.starting');
-    const r = await bridge!.start(pick).catch((e: Error) => ({ ok: false as const, title: t('desk.fail.title'), error: String(e?.message || e) }));
+    status.textContent = t(prepare ? 'desk.launch.preparing' : 'desk.launch.starting');
+    const r = await bridge!.start(pick, Number(portIn.value), prepare).catch((e: Error) => ({ ok: false as const, title: t('desk.fail.title'), error: String(e?.message || e) }));
     if (r.ok) return; // the main process opens the DM screen and closes this window
-    go.disabled = false;
+    go.disabled = prep.disabled = false;
     status.className = 'launcher-status launcher-error';
     status.replaceChildren(el('div', 'ttl', r.title), el('div', '', r.error));
   }
   go.onclick = () => void start();
+  prep.onclick = () => void start(true);
 
   page.append(card);
   root.replaceChildren(page);

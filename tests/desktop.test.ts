@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -13,7 +14,7 @@ import { dataPaths, defaultDataDir, importTable, isVergeFolder, onScreen, prepar
 import { startServer } from '../server/app.ts';
 import { COOKIE } from '../server/auth.ts';
 import { emptyState } from '../server/campaigns.ts';
-import { configuredCampaign, tableControl } from '../desktop/table.ts';
+import { configuredCampaign, configuredPort, tableControl } from '../desktop/table.ts';
 import { t } from '../shared/i18n/index.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -198,7 +199,8 @@ test('desktop launcher: lists campaigns with no server, Start listens, Stop save
   const info = ctl.info();
   assert.deepEqual(info.campaigns, [{ id: 'mine', name: 'My Own' }, { id: 'seed-a', name: 'Seed A' }]);
   assert.equal(info.active, 'mine', 'no config yet: the first campaign');
-  assert.equal(info.running, false);
+  assert.equal(info.mode, 'off');
+  assert.equal(info.port, 0, 'the --port flag wins over the config');
   assert.ok(!fs.existsSync(data.configFile), 'the launcher writes nothing');
   assert.equal(ctl.verge, null, 'no server until Start');
   assert.doesNotMatch(JSON.stringify(info), /password|token|key|secret/i, 'no secrets in the launcher');
@@ -210,7 +212,7 @@ test('desktop launcher: lists campaigns with no server, Start listens, Stop save
   try {
     assert.equal((await fetch(`${v.url}/api/session`)).status, 401, 'listening');
     assert.equal(v.campaigns.active(), 'seed-a');
-    assert.equal(ctl.info().running, true);
+    assert.equal(ctl.info().mode, 'live');
     assert.equal(configuredCampaign(data.configFile), 'seed-a', 'the next launch preselects it');
     assert.deepEqual(v.campaigns.switchTo('mine'), { id: 'mine' });
   } finally {
@@ -227,7 +229,7 @@ test('desktop launcher: lists campaigns with no server, Start listens, Stop save
   const ctl2 = tableControl({ data, resources: res, port: busy.port });
   try {
     const fail = await ctl2.start('seed-a');
-    assert.ok(!fail.ok && fail.title === t('desk.port.title', { port: busy.port }) && fail.error.includes(data.configFile), JSON.stringify(fail));
+    assert.ok(!fail.ok && fail.title === t('desk.port.title', { port: busy.port }) && fail.error.includes(t('desk.launch.port')), JSON.stringify(fail));
     assert.equal(ctl2.verge, null);
   } finally {
     await busy.stop();
@@ -239,6 +241,93 @@ test('desktop launcher: lists campaigns with no server, Start listens, Stop save
   } finally {
     await ctl2.stop();
   }
+});
+
+/** A free port (>= 1024: the OS hands those out). */
+async function freePort(): Promise<number> {
+  const s = net.createServer().listen(0);
+  await new Promise(ok => s.once('listening', ok));
+  const p = (s.address() as net.AddressInfo).port;
+  await new Promise(ok => s.close(ok));
+  return p;
+}
+const lanAddress = () => Object.values(os.networkInterfaces()).flat().find(a => a && a.family === 'IPv4' && !a.internal)?.address;
+
+test('desktop launcher: the port field is checked, saved to the config and used by Start', async () => {
+  const res = tmp();
+  write(path.join(res, 'dist', 'index.html'), '<!doctype html><title>Verge test</title>');
+  write(path.join(res, 'campaigns', 'seed-a', 'campaign.json'), JSON.stringify(emptyState('seed-a', 'Seed A')));
+  const data = prepareDataDir(path.join(tmp(), 'data'));
+  const ctl = tableControl({ data, resources: res });
+  assert.equal(ctl.info().port, 8090, 'no config: the default');
+  for (const bad of [80, 1023, 65536, 8091.5, Number.NaN, '8091', null]) assert.equal(ctl.setPort(bad), t('desk.launch.portBad'), String(bad));
+  assert.ok(!fs.existsSync(data.configFile), 'a refused port writes nothing');
+  const port = await freePort();
+  assert.equal(ctl.setPort(port), null);
+  assert.equal(configuredPort(data.configFile), port);
+  assert.equal(ctl.info().port, port);
+  const r = await ctl.start('seed-a');
+  try {
+    assert.ok(r.ok && r.url === `http://localhost:${port}`, JSON.stringify(r));
+    const cfg = JSON.parse(fs.readFileSync(data.configFile, 'utf8'));
+    assert.equal(cfg.port, port);
+    assert.ok(cfg.password && cfg.dmKey, 'the first start filled in the rest');
+  } finally {
+    await ctl.stop();
+  }
+  // a later change patches the file: passwords and keys stay
+  const before = JSON.parse(fs.readFileSync(data.configFile, 'utf8'));
+  assert.equal(ctl.setPort(port === 65535 ? port - 1 : port + 1), null);
+  const after = JSON.parse(fs.readFileSync(data.configFile, 'utf8'));
+  assert.notEqual(after.port, before.port);
+  assert.deepEqual({ ...after, port: before.port }, before);
+  // --port wins until the DM saves one
+  const flagged = tableControl({ data, resources: res, port: 0 });
+  assert.equal(flagged.info().port, 0);
+  assert.equal(flagged.setPort(port), null);
+  assert.equal(flagged.info().port, port);
+});
+
+test('desktop launcher: Prepare listens on this PC only with the curtain up; Open to players restarts it for everyone', async () => {
+  const res = tmp();
+  write(path.join(res, 'dist', 'index.html'), '<!doctype html><title>Verge test</title>');
+  write(path.join(res, 'campaigns', 'seed-a', 'campaign.json'), JSON.stringify(emptyState('seed-a', 'Seed A')));
+  const data = prepareDataDir(path.join(tmp(), 'data'));
+  const port = await freePort();
+  const ctl = tableControl({ data, resources: res, port });
+  const lan = lanAddress();
+  const saved = () => JSON.parse(fs.readFileSync(path.join(data.savesDir, 'seed-a', 'state.json'), 'utf8')).settings;
+  const login = () =>
+    fetch(`http://127.0.0.1:${port}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify({ name: 'Wen', password: ctl.verge!.cfg.password }) });
+  try {
+    const r = await ctl.start('seed-a', true);
+    assert.ok(r.ok);
+    assert.equal(ctl.mode(), 'prep');
+    assert.equal(ctl.info().mode, 'prep');
+    assert.equal(ctl.verge!.localOnly, true);
+    assert.equal((await fetch(`http://127.0.0.1:${port}/api/session`)).status, 401, 'this PC gets in');
+    if (lan) await assert.rejects(fetch(`http://${lan}:${port}/api/session`), 'nobody in the home network');
+    const l = await login();
+    assert.equal(l.status, 403, 'players are refused, even with the password');
+    assert.equal((await l.json()).errorKey, 'err.preparing');
+    ctl.verge!.tunnel.open();
+    assert.equal(ctl.verge!.tunnel.running(), false, 'no internet link while preparing');
+    assert.equal(ctl.verge!.flush(), true);
+    assert.equal(saved().prep, true, 'the curtain is up (settings.prep, the DM toggle)');
+
+    const o = await ctl.openToPlayers();
+    assert.ok(o.ok);
+    assert.equal(ctl.mode(), 'live');
+    assert.equal(ctl.verge!.campaigns.active(), 'seed-a');
+    assert.equal(ctl.verge!.flush(), true);
+    assert.equal(saved().prep, false, 'the curtain is down');
+    if (lan) assert.equal((await fetch(`http://${lan}:${port}/api/session`)).status, 401, 'the home network gets in now');
+    assert.equal((await login()).status, 200);
+    assert.deepEqual(await ctl.openToPlayers(), { ok: true, url: ctl.verge!.url }, 'already open: nothing');
+  } finally {
+    await ctl.stop();
+  }
+  assert.equal(ctl.mode(), 'off');
 });
 
 test('bundled server (esbuild, as in the app) starts outside the repo and answers HTTP', { timeout: 60_000 }, async () => {

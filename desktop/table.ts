@@ -1,5 +1,6 @@
-// The Windows app's table: what the launcher shows before a game (campaigns, folders) and starting/stopping
-// the server (server/app.ts) when the DM wants to play. No Electron in here, so tests run it under plain Node.
+// The Windows app's table: what the launcher shows before a game (campaigns, port, folders) and starting/stopping
+// the server (server/app.ts) when the DM wants to play, or to prepare (this PC only, curtain up, no players).
+// No Electron in here, so tests run it under plain Node.
 import fs from 'node:fs';
 import path from 'node:path';
 import { startServer, type Verge } from '../server/app.ts';
@@ -11,7 +12,7 @@ import type { DataPaths } from './data.ts';
 export interface TableOptions {
   data: DataPaths;
   resources: string; // dist/, assets/ and campaigns/ (the built-in seeds)
-  port?: number;
+  port?: number; // --port: wins over the config until the DM saves a port in the launcher
 }
 
 /** What the launcher page gets: no passwords, keys or tokens. */
@@ -19,36 +20,73 @@ export interface LauncherInfo {
   lang: string;
   campaigns: { id: string; name: string }[];
   active: string;
-  running: boolean;
+  port: number;
+  mode: Mode;
   dataDir: string;
   configFile: string;
 }
 
+/** off: the launcher waits; prep: preparing (127.0.0.1 only, curtain up); live: open to players. */
+export type Mode = 'off' | 'prep' | 'live';
 export type StartResult = { ok: true; url: string } | { ok: false; title: string; error: string };
+
+const DEFAULT_PORT = 8090; // server/auth.ts loadConfig
+
+function readConfig(configFile: string): Record<string, unknown> {
+  try {
+    const c = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+    return c && typeof c === 'object' && !Array.isArray(c) ? c : {};
+  } catch {
+    return {};
+  }
+}
 
 /** The campaign the config file names (the last one played), without creating or rewriting the file. */
 export function configuredCampaign(configFile: string): string {
-  try {
-    const c = JSON.parse(fs.readFileSync(configFile, 'utf8')).campaign;
-    if (typeof c === 'string' && c) return c;
-  } catch {}
-  return 'guild-of-last-resort';
+  const c = readConfig(configFile).campaign;
+  return typeof c === 'string' && c ? c : 'guild-of-last-resort';
 }
+
+/** The port the config file names (8090 when it names none). */
+export function configuredPort(configFile: string): number {
+  const p = readConfig(configFile).port;
+  return typeof p === 'number' && Number.isInteger(p) ? p : DEFAULT_PORT;
+}
+
+/** A port the DM may type: a whole number 1024-65535 (lower ones need admin rights on many systems). */
+export const validPort = (p: unknown): p is number => typeof p === 'number' && Number.isInteger(p) && p >= 1024 && p <= 65535;
 
 export function tableControl(o: TableOptions) {
   const builtInDir = path.join(o.resources, 'campaigns');
   const store = () => campaignStore(o.data.savesDir, builtInDir, o.data.customCampaignsDir);
   let verge: Verge | null = null;
+  let portFlag = o.port;
   let busy: Promise<unknown> | null = null; // a start or stop in progress
+
+  const mode = (): Mode => (!verge ? 'off' : verge.localOnly ? 'prep' : 'live');
+  const port = () => portFlag ?? configuredPort(o.data.configFile);
 
   function info(): LauncherInfo {
     const campaigns = store().list().map(c => ({ id: c.id, name: c.name }));
     const want = verge ? verge.campaigns.active() : configuredCampaign(o.data.configFile);
     const active = campaigns.some(c => c.id === want) ? want : campaigns[0]?.id || want;
-    return { lang: getLang(), campaigns, active, running: !!verge, dataDir: o.data.dir, configFile: o.data.configFile };
+    return { lang: getLang(), campaigns, active, port: verge ? verge.port : port(), mode: mode(), dataDir: o.data.dir, configFile: o.data.configFile };
   }
 
-  async function doStart(campaign?: string): Promise<StartResult> {
+  /** Saves the port in verge.config.json (atomic write); the next Start uses it. Returns an error text to refuse. */
+  function setPort(p: unknown): string | null {
+    if (!validPort(p)) return t('desk.launch.portBad');
+    try {
+      // a patch of what is there (passwords and keys stay); no file yet: just the port, the first start adds the rest
+      writeConfig(o.data.configFile, { port: p }, fs.existsSync(o.data.configFile));
+    } catch (e) {
+      return String((e as Error)?.message || e);
+    }
+    portFlag = undefined;
+    return null;
+  }
+
+  async function doStart(campaign: string | undefined, prepare: boolean, prep?: boolean): Promise<StartResult> {
     if (verge) return { ok: true, url: verge.url };
     if (campaign && !store().exists(campaign)) return { ok: false, title: t('desk.fail.title'), error: `No campaign "${campaign}"` };
     try {
@@ -60,12 +98,14 @@ export function tableControl(o: TableOptions) {
         customCampaignsDir: o.data.customCampaignsDir,
         distDir: path.join(o.resources, 'dist'),
         assetsDir: path.join(o.resources, 'assets'),
-        port: o.port,
+        port: port(),
         campaign,
+        localOnly: prepare,
+        prep: prepare ? true : prep,
       });
     } catch (err) {
       const e = err as NodeJS.ErrnoException & { port?: number };
-      if (e?.code === 'EADDRINUSE') return { ok: false, title: t('desk.port.title', { port: e.port ?? '' }), error: t('desk.port.text', { port: e.port ?? '', file: o.data.configFile }) };
+      if (e?.code === 'EADDRINUSE') return { ok: false, title: t('desk.port.title', { port: e.port ?? '' }), error: t('desk.port.text', { port: e.port ?? '' }) };
       return { ok: false, title: t('desk.fail.title'), error: String(e?.message || e) };
     }
     // the next launch preselects it (a switch inside the game writes it the same way)
@@ -84,6 +124,15 @@ export function tableControl(o: TableOptions) {
     await v?.stop(); // saves first
   }
 
+  /** Preparing -> open to players: saves, stops and starts again on every network card, curtain down. */
+  async function doOpen(): Promise<StartResult> {
+    if (!verge) return { ok: false, title: t('desk.fail.title'), error: 'No table' };
+    if (!verge.localOnly) return { ok: true, url: verge.url };
+    const campaign = verge.campaigns.active();
+    await doStop();
+    return doStart(campaign, false, false);
+  }
+
   /** One start or stop at a time: a second click waits for the first one. */
   const serial = <T>(f: () => Promise<T>): Promise<T> => {
     const next = (busy || Promise.resolve()).catch(() => {}).then(f);
@@ -93,11 +142,15 @@ export function tableControl(o: TableOptions) {
 
   return {
     info,
+    mode,
+    setPort,
     /** The running server, or null while the launcher waits. */
     get verge() {
       return verge;
     },
-    start: (campaign?: string) => serial(() => doStart(campaign)),
+    /** Starts the table for the players (prepare: false) or for preparing only (this PC, curtain up, no logins). */
+    start: (campaign?: string, prepare = false) => serial(() => doStart(campaign, prepare)),
+    openToPlayers: () => serial(doOpen),
     /** Saves the game and closes the port (nothing when no table runs). */
     stop: () => serial(doStop),
   };

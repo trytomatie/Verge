@@ -38,22 +38,29 @@ still only need the link and the password in their browser.
   `verge.config.json`) is used as it is. Otherwise it offers to copy an existing table in (pick the folder
   you ran Verge from before): `verge.config.json` (the table password, DM key and AI token stay the same),
   your custom campaigns and `saves/`. Nothing is ever kept in the install folder.
-- **Starting** Verge opens the launcher: pick the campaign (the last one played is selected), then
-  **Start table**. Nothing runs and no port is open before that, so players can't join yet. The launcher
-  also opens the campaigns, saves and data folders; closing it quits Verge.
+- **Starting** Verge opens the launcher: pick the campaign (the last one played is selected), check the
+  **Port** (8090 by default; type another, e.g. 8091 while another Verge uses 8090: 1024 to 65535, saved
+  in `verge.config.json` when you start), then **Start table** or **Prepare**. Nothing runs and no port is
+  open before that, so players can't join yet. The launcher also opens the campaigns, saves and data
+  folders; closing it quits Verge.
 - **Start table** starts the table and opens the DM screen, already signed in as DM. The window remembers
   its size and place. Closing it keeps the table running in the tray (the d20 icon by the clock); click the
   icon to open the DM screen again. **Stop table** in the tray saves, stops the table and brings the
   launcher back. Starting Verge a second time brings the launcher or the DM screen to the front. If the port
-  (8090) is taken, for example by a Verge started from a terminal, the launcher says so; change `port` in
-  `verge.config.json` in the data folder or close the other program, then press Start table again.
+  is taken, for example by a Verge started from a terminal, the launcher says so; type another port in
+  the Port field or close the other program, then start again.
+- **Prepare** starts the table for you alone: only this PC can reach it (not your home network, no
+  internet link), players can't log in, and Prepare scene (the curtain) is on. The window title and the
+  tray icon say "preparing". The AI DM can connect as usual (`http://localhost:<port>/mcp`). When you are
+  ready, pick **Open to players** in the tray: Verge saves, starts the table again for everyone with the
+  curtain down and reopens the DM screen.
 - **Tray menu** (right-click the icon) while a table runs: Open DM screen; Copy player link (the internet
   link while it runs, else this PC's address in your home network; the balloon shows the table password
   too); Start / Stop internet link (needs cloudflared: `winget install --id Cloudflare.cloudflared`; Verge
   tells you if it is missing); Campaign (switch); Open campaigns folder (your custom campaigns); Open saves
   folder; Connect AI (the MCP URL and token, with buttons to copy them or the Claude Code command); Stop
-  table; Quit Verge (saves first, then stops the table). With no table: Open launcher, the two folders, Quit
-  Verge.
+  table; Quit Verge (saves first, then stops the table). While preparing, Open to players replaces the
+  player link and internet link items. With no table: Open launcher, the two folders, Quit Verge.
 - **Data folder** (default `%APPDATA%\Verge`): `verge.config.json`, `campaigns\` (custom campaigns) and
   `saves\`, all plain files: back them up by copying the folder. The built-in campaigns come with the app.
 - **AI DM:** the MCP endpoint and token are the same as with `npm start` (`http://localhost:8090/mcp`,

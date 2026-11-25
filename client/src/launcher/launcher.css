@@ -3,7 +3,12 @@
 .launcher-title { font-size: 28px; letter-spacing: 2px; }
 .launcher-list { width: 100%; max-height: 220px; gap: 4px; }
 .launcher-list .chip { width: 100%; text-align: left; padding: 2px 8px; }
-.launcher-start { width: 100%; min-height: 40px; font-size: 20px; }
+.launcher-port { width: 100%; justify-content: center; }
+.launcher-port input { width: 110px; text-align: center; }
+.launcher-buttons { width: 100%; gap: 6px; }
+.launcher-start { flex: 2 1 0; min-height: 40px; font-size: 20px; }
+.launcher-prep { flex: 1 1 0; min-height: 40px; }
+.launcher-hint { font-size: 13px; }
 .launcher-status { min-height: 20px; white-space: pre-line; }
 .launcher-error { color: #ff9a8a; text-align: left; width: 100%; }
 .launcher-error .ttl { color: #ff9a8a; }

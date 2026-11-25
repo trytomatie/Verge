@@ -1,6 +1,7 @@
 // The Windows app (desktop/): tray menu and its dialogs. For the DM only.
 export const desktopEn: Record<string, string> = {
-  'desk.tip': 'Verge: {campaign}',
+  'desk.tip': 'Verge: table running, {campaign}',
+  'desk.tipPrep': "Verge: preparing {campaign}, players can't join yet",
   'desk.open': 'Open DM screen',
   'desk.copyLink': 'Copy player link',
   'desk.copied': 'Player link copied',
@@ -23,7 +24,7 @@ export const desktopEn: Record<string, string> = {
   'desk.missing.title': 'cloudflared is not installed',
   'desk.missing.text': 'The internet link needs cloudflared. Install it once in a terminal:\n\nwinget install --id Cloudflare.cloudflared\n\nThen start the internet link again.',
   'desk.port.title': 'Port {port} is in use',
-  'desk.port.text': 'Another program uses port {port}, maybe Verge started from a terminal. Close it, or set another "port" in {file}, then start the table again.',
+  'desk.port.text': 'Another program uses port {port}, maybe Verge started from a terminal. Close it, or enter another port in the Port field, then start again.',
   'desk.fail.title': 'Verge could not start',
   'desk.hidden': 'The table keeps running here. Right-click the icon to stop it or quit Verge.',
   'desk.first.title': 'Welcome to Verge',
@@ -52,4 +53,12 @@ export const desktopEn: Record<string, string> = {
   'desk.launch.dataFolder': 'Open data folder',
   'desk.launch.where': 'Data folder: {dir}',
   'desk.launch.noApp': 'This page belongs to the Verge Windows app.',
+  'desk.launch.port': 'Port',
+  'desk.launch.portBad': 'The port must be a whole number from 1024 to 65535.',
+  'desk.launch.prepare': 'Prepare',
+  'desk.launch.preparing': 'Starting preparation...',
+  'desk.launch.prepareHint': 'Prepare: only you, on this PC. Players can join once you open the table.',
+  'desk.openPlayers': 'Open to players',
+  'desk.prepHint': 'When you are ready, right-click the Verge icon by the clock and pick Open to players.',
+  'desk.titlePrep': "Verge - preparing (players can't join yet)",
 };

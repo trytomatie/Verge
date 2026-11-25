@@ -1,6 +1,7 @@
 // Die Windows-App (desktop/): Tray-Menü und seine Dialoge. Nur für die SL.
 export const desktopDe: Record<string, string> = {
-  'desk.tip': 'Verge: {campaign}',
+  'desk.tip': 'Verge: Tisch läuft, {campaign}',
+  'desk.tipPrep': 'Verge: {campaign} wird vorbereitet, Spieler können noch nicht beitreten',
   'desk.open': 'SL-Bildschirm öffnen',
   'desk.copyLink': 'Spieler-Link kopieren',
   'desk.copied': 'Spieler-Link kopiert',
@@ -23,7 +24,7 @@ export const desktopDe: Record<string, string> = {
   'desk.missing.title': 'cloudflared ist nicht installiert',
   'desk.missing.text': 'Der Internet-Link braucht cloudflared. Einmal in einem Terminal installieren:\n\nwinget install --id Cloudflare.cloudflared\n\nDann den Internet-Link erneut starten.',
   'desk.port.title': 'Port {port} ist belegt',
-  'desk.port.text': 'Ein anderes Programm nutzt Port {port}, vielleicht ein Verge aus einem Terminal. Schließe es oder trage einen anderen "port" in {file} ein und starte den Tisch erneut.',
+  'desk.port.text': 'Ein anderes Programm nutzt Port {port}, vielleicht ein Verge aus einem Terminal. Schließe es oder trage im Feld Port einen anderen ein und starte erneut.',
   'desk.fail.title': 'Verge konnte nicht starten',
   'desk.hidden': 'Der Tisch läuft hier weiter. Rechtsklick auf das Symbol, um ihn oder Verge zu beenden.',
   'desk.first.title': 'Willkommen bei Verge',
@@ -52,4 +53,12 @@ export const desktopDe: Record<string, string> = {
   'desk.launch.dataFolder': 'Daten-Ordner öffnen',
   'desk.launch.where': 'Daten-Ordner: {dir}',
   'desk.launch.noApp': 'Diese Seite gehört zur Verge-Windows-App.',
+  'desk.launch.port': 'Port',
+  'desk.launch.portBad': 'Der Port muss eine ganze Zahl von 1024 bis 65535 sein.',
+  'desk.launch.prepare': 'Vorbereiten',
+  'desk.launch.preparing': 'Vorbereitung startet...',
+  'desk.launch.prepareHint': 'Vorbereiten: nur du, auf diesem PC. Spieler können beitreten, sobald du den Tisch öffnest.',
+  'desk.openPlayers': 'Für Spieler öffnen',
+  'desk.prepHint': 'Wenn du so weit bist: Rechtsklick auf das Verge-Symbol bei der Uhr und Für Spieler öffnen wählen.',
+  'desk.titlePrep': 'Verge - Vorbereitung (Spieler können noch nicht beitreten)',
 };

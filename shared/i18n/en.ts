@@ -1178,6 +1178,7 @@ export const en: Record<string, string> = {
   'err.noAnswer': 'No such answer',
   'err.saySomething': 'Say something',
   'err.wrongPassword': 'Wrong password',
+  'err.preparing': 'The DM is still preparing. The table opens soon.',
   'err.nameTaken': 'That name is already at the table',
   'err.tooManyTries': 'Too many tries, wait a few minutes',
   'err.notConnected': 'Not connected',
