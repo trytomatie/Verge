@@ -442,10 +442,33 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   newest first; add one in the field below, click a fact's text to edit it (Enter saves, Esc cancels),
   **Pinned** keeps an important one (pinned facts are never folded away), âœ• deletes it. After 40 facts the
   oldest unpinned ones fold into one **Earlier** line. **Feelings**: a slider from -100 to +100 and a label
-  (friend, rival, romance) for each PC. **Who they are to the party**: a short summary, saved when you leave
-  the field. Every copy of a library NPC shares one memory (the library card shows it too), so "Snikkle"
-  remembers across scenes. Players never see any of it. What the AI records shows in the log as a DM-only
-  line ("Memory: Snikkle remembers: ...").
+  (rival, mentor, owes a debt) for each PC; under it the relationship **stage** (see Relationships below),
+  how many days they have known each other, the **Private moment** switch, which stage checks were made
+  and "ready for a check" when one is due. **Who they are to the party**: a short summary, saved when you
+  leave the field. Every copy of a library NPC shares one memory (the library card shows it too), so
+  "Snikkle" remembers across scenes. Players never see any of it. What the AI records shows in the log as a
+  DM-only line ("Memory: Snikkle remembers: ...").
+- **Relationships** (in the Memory section): each NPC's **Romance** setting (**No romance**: a friend at
+  most; **Slow**, the default when not set; **Open**; **Fast**), **Likes**, **Dislikes** and
+  **Boundaries** ("won't court a thief"). The AI DM sees them every conversation and must follow them
+  (flattery to someone who dislikes it loses approval). The AI is held to these limits; you are not (your
+  slider, stage and moment changes go through as they are):
+  1. Speed: one change at most +10 (a betrayal may drop up to -30); at most +25 a day toward one
+     character. The day is the time of day's day count; with no day set, the +25 counts per scene (gains in
+     another scene start a new allowance, and each new scene visit counts as one day known).
+  2. Stages: **Friend** at 30, by itself. **Interested** at 50, known 2 days, then a check (DC 12).
+     **Romance** at 70, known 5 days, after a private moment (a scene the two had alone, which the AI
+     records), then a check (DC 15). Slow: +10 approval, twice the days, DC +2. Fast: -10 approval, half
+     the days (rounded up), DC -2, the moment still needed. No romance: never past Friend.
+  3. The check: the AI asks the PC for Persuasion (or Performance, Insight, whatever fits) and the engine
+     rolls it in the log. A failure is a setback (-10 approval, remembered as a "not yet"), and that stage's
+     check is then done: when approval climbs back to the line, the stage comes without another check.
+  4. A drop of 10 or more under a stage's line loses that stage.
+  5. After a new stage or a big change the AI is told which party members on the scene could have seen it
+     and how they feel about the two; it decides whether they react (jealous, happy, teasing), within the
+     same limits. Nothing changes by itself.
+  Old saves keep their labels: a feeling labelled romance, interested or friend gets that stage, with its
+  checks counted as done.
 - **Trade** tab: **New shop** from a starting stock (general store, blacksmith, alchemist), then edit name,
   keeper, prices x, buys at %, the stock (item, quantity or empty = endless, price or empty = book price)
   and who it's open to (no PC picked = everyone); **Open it** / **Open** (click to close). **Loot:** pick a
@@ -664,6 +687,16 @@ its memory. When a character with a memory speaks or is spoken to (a say, "Wen â
 replies), `wait_for_events` and the `talk` result add a short "Memory of ..." block, once per conversation
 and again after a change. `look_at_table` lists who has a memory and shows the newest part of long DM and
 scene notes.
+
+**Relationships:** `feel` is limited for the AI (+10 / -30 per change, +25 per day toward one character, per
+scene without a day) and answers what it clamped and why ("+10 at most per change; 7 left today toward
+Haruhiro"), what the next stage still needs and when a check is due. The labels friend / interested /
+romance (and German ones) are stages the AI can't set; other labels are free. `moment {char, toward, text}`
+records a private moment (needed for romance); `stage_check {char, toward, skill?}` rolls the PC's check
+for the next stage (success: the stage; failure: -10, and no second check for that stage). After a new
+stage or a big change the answer names the party members on the scene and their feelings toward the two.
+`create_npc` / `update_npc` take `romance` (no, slow, open, fast), `likes`, `dislikes`, `boundaries`
+(update_npc also for a companion without a library entry); the "Memory of ..." block shows them.
 
 **NPC voices:** each library NPC can have one short line on how it talks ("gruff, short sentences", "uses
 big words"), set in the creature editor (**How they talk**) or by the AI (`create_npc voice=`, `update_npc
