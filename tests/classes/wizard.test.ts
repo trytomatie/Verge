@@ -172,13 +172,13 @@ test('Divination: Portent dice after a long rest replace a roll (low on foes, hi
   assert.equal(f.q[0], 15, 'the real d20 was not used');
   f.q.length = 0;
   assert.deepEqual(entry(f.table, 'feat:portent')!.uses, { left: 1, max: 2 });
-  // on yourself: the 18, for the next attack, even with advantage
+  // on yourself: the 18, for the next attack (advantage and the kobold next to the caster cancel: one d20)
   f.use('feat:portent', ['th']);
   f.hero().conditions.push('helped');
-  f.ch(f.foe.char).conditions.push('outlined'); // advantage despite the kobold next to the caster
+  f.ch(f.foe.char).conditions.push('outlined'); // two advantages, one disadvantage: still a straight roll (5e)
   f.events.length = 0;
   assert.ok(f.use('spell:fire bolt', [f.foe.token]).ok);
-  assert.deepEqual(d20s(f.events, /Fire Bolt ->/), [[18, 18]]);
+  assert.deepEqual(d20s(f.events, /Fire Bolt ->/), [[18]]);
   assert.equal(f.use('feat:portent', ['th']).ok, false);
   // pick a die by its value
   f.q.push(7, 12);

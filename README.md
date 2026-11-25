@@ -224,7 +224,13 @@ approval off. When the DM lets it in, that browser plays as the known player.
   at someone) from the dark gives its square away: its token appears so you can see who hit you and strike
   back (still at disadvantage while you can't see it), until it moves or hides. The fog of war lifts by
   itself where your party sees.
-- **End turn** (or **Space**) when you're done. At 0 HP the bar turns into death saves.
+- **Advantage and disadvantage** cancel out: one reason for each (however many of either) makes a straight roll;
+  the log line names the reasons. Paralyzed, stunned, asleep, unconscious, petrified or incapacitated (Hypnotic
+  Pattern) you can't move or act; at 0 HP, paralyzed, stunned, petrified or unconscious you fail STR and DEX saves.
+- **Prone:** **Stand up** (Free tab, while you lie prone) costs half your speed; it's refused when less movement is
+  left. Monsters on Auto turn get up by themselves, and everyone stands up when the fight ends.
+- **End turn** (or **Space**) when you're done. At 0 HP the bar turns into death saves. Damage at 0 HP of at least
+  your HP maximum kills outright (massive damage), as does dropping to 0 with that much damage left over.
 - **Moving on:** when the DM wants to change the scene, a card at the top says "The DM wants to move to ...".
   Press **Ready** when you are (press again to take it back); it then shows who the table still waits for.
   The scene changes when everyone online is ready (or when the DM says go).

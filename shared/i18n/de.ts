@@ -1042,6 +1042,7 @@ export const de: Record<string, string> = {
   'log.attack': '{atk} -> {target}: {total}{_adv}{_ac}, {_res}{_dmg}{_extra}',
   'frag.adv': ' (Vorteil: {_why})',
   'frag.dis': ' (Nachteil: {_why})',
+  'frag.even': ' (Vorteil und Nachteil heben sich auf: {_why})',
   'frag.vsAc': ' gegen RK {ac}',
   'frag.crit': 'KRITISCH',
   'frag.hit': 'Treffer',

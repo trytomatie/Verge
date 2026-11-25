@@ -261,7 +261,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     if (a.temp !== undefined) hp.temp = Math.max(0, a.temp);
     const tok = tokenOfChar(ctx.state, c.id);
     if (tok && hp.cur !== before) ctx.emit({ type: 'damage', token: tok.id, amount: Math.abs(hp.cur - before), heal: hp.cur > before });
-    markDown(ctx, c, true); // the DM may bring the dead back
+    markDown(ctx, c, hp.cur > 0); // the DM may bring the dead back with HP (temp HP or 0 HP leaves them dead)
   },
 
   claim(ctx, a: { char: Id }) {

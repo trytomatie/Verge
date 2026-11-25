@@ -51,6 +51,7 @@ export interface AttackInfo {
   dist: number; // feet between them
   helpless: boolean; // target down, asleep or paralyzed
   adv(d: 1 | -1, why: string): void; // why: a key `why.<why>` (shown in the log line)
+  cancel(why: string, all?: boolean): void; // takes back one reason of that name (all: every one): Sharpshooter vs long range
   bonus: string; // extra to-hit terms, e.g. '+1d4'
   critOn: number; // lowest natural d20 that crits (20; Improved Critical 19)
   critHit?: boolean; // every hit is a crit (Assassinate against a surprised creature)

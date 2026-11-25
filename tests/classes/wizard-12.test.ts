@@ -152,7 +152,9 @@ test('Divination: Expert Divination gives back a lower slot; The Third Eye sees 
   assert.equal(entry(f.table, 'feat:third-eye')!.uses!.left, 0);
   f.ch(f.foe.char).conditions.push('invisible');
   f.use('spell:fire bolt', [f.foe.token]);
-  assert.match(logs(f.table).filter(x => /Fire Bolt ->/.test(x)).pop()!, /sees the invisible/, 'the hidden target is cancelled');
+  const bolt = logs(f.table).filter(x => /Fire Bolt ->/.test(x)).pop()!;
+  assert.doesNotMatch(bolt, /hidden target/, 'the hidden target is cancelled');
+  assert.match(bolt, /disadvantage: enemy next to you/); // the other reason stays
   f.table.act(DM, { type: 'rest', kind: 'short' });
   assert.ok(!f.hero().conditions.some(x => x.startsWith('third-eye')));
   assert.equal(entry(f.table, 'feat:third-eye')!.uses!.left, 1);

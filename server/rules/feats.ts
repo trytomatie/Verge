@@ -88,12 +88,12 @@ export function attack(x: AttackInfo) {
   luck(att, x.adv);
   if (powerOn(x)) x.bonus += '-5';
   if (!x.a.spell && !x.a.melee) {
-    if (x.a.longRange && hasFeat(att, 'sharpshooter')) x.adv(1, 'sharpshooter'); // cancels the long-range disadvantage
+    if (x.a.longRange && hasFeat(att, 'sharpshooter')) x.cancel('long range'); // Sharpshooter: no long-range disadvantage
     const pressed = bodies(s).some(b => b.c.id !== att.id && hostile(att, b.c) && !isOut(b.c) && gap(s, x.atok, b.t) <= adjFt(s));
-    if (pressed && hasFeat(att, 'crossbow-expert')) x.adv(1, 'crossbow-expert'); // cancels "enemy next to you"
+    if (pressed && hasFeat(att, 'crossbow-expert')) x.cancel('enemy next to you'); // Crossbow Expert
   }
   // Alert: a creature it can't see gets no advantage for being unseen
-  if (hasFeat(x.tgt, 'alert') && !x.helpless && (!sees(s, x.tgt, x.ttok, x.atok) || has(att, 'hidden') || has(att, 'invisible'))) x.adv(-1, 'alert');
+  if (hasFeat(x.tgt, 'alert') && !x.helpless && (!sees(s, x.tgt, x.ttok, x.atok) || has(att, 'hidden') || has(att, 'invisible'))) x.cancel('unseen', true);
   if (!x.a.spell && !x.opportunity) {
     res(att)._featAtk = st; // Shield Master: attacked this turn
     if (POLEARM.test(x.a.name)) res(att)._pole = st;
