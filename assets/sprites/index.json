@@ -1,7 +1,7 @@
 [
  {
   "id": "john",
-  "name": "John",
+  "name": "Dwarf",
   "kind": "player",
   "w": 86,
   "h": 76,
@@ -760,7 +760,7 @@
  },
  {
   "id": "chris",
-  "name": "Chris",
+  "name": "Wanderer",
   "kind": "player",
   "w": 96,
   "h": 93,
@@ -1519,7 +1519,7 @@
  },
  {
   "id": "david",
-  "name": "David",
+  "name": "Goblin Warrior",
   "kind": "player",
   "w": 94,
   "h": 75,
@@ -2278,7 +2278,7 @@
  },
  {
   "id": "jannika",
-  "name": "Jannika",
+  "name": "Sorceress",
   "kind": "player",
   "w": 82,
   "h": 66,
@@ -3037,7 +3037,7 @@
  },
  {
   "id": "doodle",
-  "name": "Doodle",
+  "name": "Fire Witch",
   "kind": "player",
   "w": 110,
   "h": 83,
@@ -3796,7 +3796,7 @@
  },
  {
   "id": "shaina",
-  "name": "Shaina",
+  "name": "Pink Doll",
   "kind": "player",
   "w": 94,
   "h": 78,
@@ -4683,7 +4683,7 @@
  },
  {
   "id": "puppet",
-  "name": "Tiny Shaina",
+  "name": "Tiny Doll",
   "kind": "player",
   "w": 50,
   "h": 38,
