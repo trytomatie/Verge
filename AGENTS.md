@@ -5,7 +5,7 @@ settled decisions is `docs/plan.md`.
 
 Working rules:
 
-- Run `npm test` (and `npm run typecheck`) before and after changes; add tests with new behaviour.
+- Run `npm run check` (oxlint, typecheck, tests) before and after changes; add tests with new behaviour. Lint errors fail it; warnings are a backlog (fix the ones in code you touch). Rules live in `.oxlintrc.json`; React hook rules apply to client/ only (the engine has game functions called `use`, `useItem`).
   Tests live in `tests/*.test.ts` (node:test, no framework). `tests/fixture.ts` has a small game state.
 - Smallest complete change: reuse the code, libraries and platform features already here before
   writing new code; no new dependency for a few lines. Mark known limits with `// shortcut: <limit>, <when to upgrade>`.

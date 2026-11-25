@@ -35,9 +35,9 @@ export function itemMenu(state: GameState, c: Character, line: string): MenuItem
     if (e.target !== 'self' || e.picks) dispatchEvent(ask);
     if (!ask.detail.done) void send({ type: 'use', char: c.id, action: e.id });
   };
-  const useItem = (e: HotbarEntry): MenuItem => ({ id: `use:${e.id}`, label: nameOf(e), hint: e.uses ? `${e.uses.left}/${e.uses.max}` : undefined, disabled: e.disabledMsg ? tm(e.disabledMsg) : e.disabled, on: () => run(e) });
-  if (uses.length === 1) out.push({ ...useItem(uses[0]), label: t('inv.use'), icon: itemSrc(line).src });
-  else if (uses.length) out.push({ id: 'use', label: t('inv.use'), icon: itemSrc(line).src, sub: uses.map(useItem) });
+  const itemUse = (e: HotbarEntry): MenuItem => ({ id: `use:${e.id}`, label: nameOf(e), hint: e.uses ? `${e.uses.left}/${e.uses.max}` : undefined, disabled: e.disabledMsg ? tm(e.disabledMsg) : e.disabled, on: () => run(e) });
+  if (uses.length === 1) out.push({ ...itemUse(uses[0]), label: t('inv.use'), icon: itemSrc(line).src });
+  else if (uses.length) out.push({ id: 'use', label: t('inv.use'), icon: itemSrc(line).src, sub: uses.map(itemUse) });
   if (d?.attune) {
     const on = isAttuned(c.sheet, line);
     out.push({ id: 'attune', label: on ? t('inv.unattune') : t('inv.attune'), hint: `${c.sheet.attuned?.length || 0}/3`, on: () => void send({ type: 'attune', char: c.id, item: line, on: !on }) });

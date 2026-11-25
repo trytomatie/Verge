@@ -298,7 +298,6 @@ test('stream: mods pause the hooks and ignore viewers; viewers cannot; the DM pa
   assert.equal(stream.saved.paused, undefined);
   assert.match(note('mia', '!hooks off', { mod: true }), /stream\.n\.paused/);
   assert.match(note('bob', '!join'), /pausedNow/);
-  stream.startVote; // votes can't start while paused
   assert.match(String(stream.startVote({ question: 'q', options: ['a', 'b'] }, 'ai')), /paused/);
   assert.match(note('boss', '!hooks on', { broadcaster: true }), /resumed/);
   assert.match(note('mia', '!ignore @Bob', { mod: true }), /ignoring/);

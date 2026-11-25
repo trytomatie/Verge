@@ -320,7 +320,7 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
   const me = tokenOfChar(state, mine.id);
   if (!tk) return [];
   const hb = hotbarOf(state, mine.id);
-  const use = (e: HotbarEntry, targets?: Id[]) => () => void send({ type: 'use', char: mine.id, action: e.id, ...(targets ? { targets } : {}) }).then(res => h.after(e, res));
+  const fire = (e: HotbarEntry, targets?: Id[]) => () => void send({ type: 'use', char: mine.id, action: e.id, ...(targets ? { targets } : {}) }).then(res => h.after(e, res));
   const item = (e: HotbarEntry, extra: Partial<MenuItem>): MenuItem => {
     const ic = iconFor(e);
     return { id: e.id, label: entryName(e), icon: ic.src, small: !ic.big, disabled: e.disabled ? tm(e.disabled) : undefined, ...extra };
@@ -332,7 +332,7 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
       { id: 'inv', label: t('pl.inventory'), icon: uiIcon('icon_stat_gold'), on: h.inventory },
       { id: 'lookEdit', label: t('look.change'), icon: uiIcon('icon_skill_investigation'), on: () => openLook(mine.id) },
       { id: 'emote', label: t('emote.title'), icon: emoteIconUrl('wave'), hint: 'E', sub: emoteItems(tk.id, send) },
-      ...self.map((e, i) => item(e, { on: use(e), sep: i === 0 })),
+      ...self.map((e, i) => item(e, { on: fire(e), sep: i === 0 })),
     ];
   }
   const c = charOfToken(state, tk.id);
@@ -341,7 +341,7 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
   if (!c || !me) return out;
   const talk = hb.entries.find(e => e.id === 'act:talk');
   const ft = gapFt(state, me, tk);
-  if (talk) out.push(item(talk, { on: use(talk, [tk.id]), disabled: talk.disabled ? tm(talk.disabled) : talk.rangeFt && ft > talk.rangeFt ? t('tm.tooFar', { ft }) : undefined }));
+  if (talk) out.push(item(talk, { on: fire(talk, [tk.id]), disabled: talk.disabled ? tm(talk.disabled) : talk.rangeFt && ft > talk.rangeFt ? t('tm.tooFar', { ft }) : undefined }));
   // how far the engine would still walk to get in range (it approaches a single target by itself)
   const eco = state.combat?.economy[mine.id];
   const speed = mine.sheet.speed * (mine.conditions.includes('dashing') ? 2 : 1);
@@ -360,7 +360,7 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
       return;
     }
     const far = e.rangeFt !== undefined && ft > e.rangeFt;
-    out.push(item(e, { sep: i === 0, on: use(e, [tk.id]), hint: far ? t('tm.walk', { ft }) : undefined,
+    out.push(item(e, { sep: i === 0, on: fire(e, [tk.id]), hint: far ? t('tm.walk', { ft }) : undefined,
       disabled: e.disabled ? tm(e.disabled) : far && ft > e.rangeFt! + budget ? t('tm.tooFar', { ft }) : undefined }));
   });
   return out;
