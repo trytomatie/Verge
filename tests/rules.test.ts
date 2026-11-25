@@ -250,11 +250,13 @@ test('spells: attack spell, magic missile spends a slot, refusals refund it, no 
 });
 
 test('area spells: everyone inside the cone saves, half on a save, nobody outside is touched', () => {
-  const { table, q, place, ch } = setup();
+  const { table, q, place, ch, events } = setup();
   const a = place('kob', 3, 1), b = place('kob', 4, 2), c = place('kob', 2, 4);
   q.push(3, 3, 3, 5, 15); // 9 fire; A saves 7 (fails), B 17 (saves) vs DC 13
   const r = table.act(DM, { type: 'use', char: 'zib', action: 'spell:burning hands', at: [5, 1] });
   assert.deepEqual(r.data, { saves: { Kobold: 'failed', 'Kobold 2': 'saved' }, damage: 9 });
+  // the map tags each save (Saved / Failed) on the token that rolled it
+  assert.deepEqual(events.filter(e => e.type === 'save'), [{ type: 'save', token: a.token, ok: false }, { type: 'save', token: b.token, ok: true }]);
   assert.deepEqual([a, b, c].map(x => ch(x.char).sheet.hp.cur), [11, 16, 20]);
   assert.equal(ch('wen').sheet.hp.cur, 10); // behind Zib
   assert.equal(ch('zib').resources?.slot1, 1);

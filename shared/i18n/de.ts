@@ -499,6 +499,8 @@ export const de: Record<string, string> = {
   'set.bloomTip': 'Schein um Fackeln, Feuer und Zauber auf der Karte (nur in diesem Browser)',
   'set.bloomFxOff': 'Karteneffekte sind in diesem Browser aus (verge.fx)',
   'set.bloomOff': 'aus',
+  'set.reduceFx': 'Effekte reduzieren',
+  'set.reduceFxTip': 'Kein Bildschirmwackeln, keine Treffer-Pausen und Kamerafahrten auf der Karte; Zahlen und Text bleiben (nur in diesem Browser)',
   'emote.title': 'Emote',
   'emote.btn': 'Emote',
   'emote.btnTip': 'Emote-Rad (E): winken, jubeln, lachen...',
@@ -837,6 +839,9 @@ export const de: Record<string, string> = {
   'map.tooFar': '{ft} ft - zu weit',
   'map.miss': 'Daneben',
   'map.turn': '{name} ist am Zug',
+  'map.yourTurn': 'Du bist am Zug',
+  'map.saved': 'Gerettet',
+  'map.failed': 'Fehlgeschlagen',
 
   /* ------------------------------------------------------------ hotbar (shared/hotbar.ts) */
   'hb.dash': 'Spurt',

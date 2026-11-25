@@ -6,7 +6,8 @@ import type { GameEvent } from '../../../shared/protocol.ts';
 import type { Character, GameState, Id, Scene, Token } from '../../../shared/types.ts';
 import { holderOf } from '../../../shared/hotbar.ts';
 import { type MapViewProps, NPC_DRAG } from './api.ts';
-import { eventTokens, missileFor, normAnim, releaseAt } from './anim.ts';
+import { camEase, camNeeded, drawIn, dustDue, eventTokens, HITSTOP_MS, missileFor, normAnim, releaseAt, shake } from './anim.ts';
+import { juiceFull } from '../juice.ts';
 import { areaSquares, facingTo, fitStep, gapFeet, key, stepFrom, zoomSteps, type Sq } from './geometry.ts';
 import { reachable, segmentClear } from '../../../shared/collision.ts';
 import { doorAt } from '../../../shared/doors.ts';
@@ -70,6 +71,11 @@ export class MapStage {
   private doorG = new Graphics(); // doors (doors.ts), for everyone, over the darkness
   private doorSig = '';
   private aimG = new Graphics();
+  private pathG = new Graphics(); // the planned path to the hovered reachable square, drawing itself in
+  private path: { sig: string; pts: P[]; t0: number } | null = null;
+  private reachPath = new Map<string, () => Sq[]>(); // "x,y" -> its path (from reachable), my token's turn only
+  private camGo: { x0: number; y0: number; x1: number; y1: number; t0: number } | null = null; // easing to the acting token
+  private shakeJ = { t0: -1e9, dur: 0, amp: 0 }; // screen shake (crits), screen px
   private tokenLayer = new Container({ sortableChildren: true });
   private effects = new Effects(this.kit);
   private zonesL = new ZoneLayer(); // spell areas that stay (Scene.zones)
@@ -117,7 +123,7 @@ export class MapStage {
   private lastCast: { from?: Id; t: number; n: number } | null = null;
   private areaLand: { at: number; now: number } | null = null; // an area spell just cast: its damage numbers wait for this
   // sounds (audio/bank.ts): what each target was last attacked with, the doors' open state, the scene's room
-  private hitBy = new Map<Id, { by: HitBy; t: number }>();
+  private hitBy = new Map<Id, { by: HitBy; t: number; from: Id }>();
   private doorsOpen = new Map<Id, boolean>();
   private doorScene = '';
   private room: Space = 'indoor';
@@ -182,7 +188,7 @@ export class MapStage {
     this.host.appendChild(app.canvas);
     this.off.push(onPreview(() => this.update()));
     this.off.push(onCollision(() => this.update()));
-    this.world.addChild(this.mapSprite, this.gridG, this.surfL.root, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.areasL.root, this.groundG, this.aimG, this.drawL.world, this.tokenLayer, this.overSprite, this.overMask, this.wallG, this.brushG, this.effects.world);
+    this.world.addChild(this.mapSprite, this.gridG, this.surfL.root, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.areasL.root, this.groundG, this.pathG, this.aimG, this.drawL.world, this.tokenLayer, this.overSprite, this.overMask, this.wallG, this.brushG, this.effects.world);
     this.overlay.addChild(this.drawL.screen, this.effects.screen, this.label);
     // bloom and grade on the map and its overlay; the speech bubbles go on top, clean, so they stay readable
     const scene = new Container();
@@ -542,6 +548,9 @@ export class MapStage {
     if (sig === this.reachSig) return;
     this.reachSig = sig;
     this.reach.clear();
+    this.reachPath.clear();
+    this.path = null;
+    this.pathG.clear();
     this.groundG.clear();
     if (!sig || !t || !sc) return;
     const g = sc.grid, size = t.size || 1;
@@ -553,6 +562,7 @@ export class MapStage {
     for (const p of reachable(sc, t, size, left)) {
       if ((p.x === t.x && p.y === t.y) || overlaps(p.x, p.y)) continue;
       this.reach.set(key(p.x, p.y), p.ft);
+      this.reachPath.set(key(p.x, p.y), p.path);
       // the area the token's middle can reach (fine scenes: the cell under its centre, so the patch is round)
       const m = fine ? Math.floor(size / 2) : 0;
       ends.add(key(p.x + m, p.y + m));
@@ -636,6 +646,7 @@ export class MapStage {
     const dir = this.wheelAcc < 0 ? 1 : -1;
     this.wheelAcc = 0;
     const { sx, sy } = this.local(e);
+    this.camGo = null;
     this.zoomTo = this.zoomOf(stepFrom(this.steps().steps, this.spx(this.zoomTo), dir));
     this.zoomAt = { sx, sy, ...this.toWorld(sx, sy) };
   }
@@ -690,6 +701,7 @@ export class MapStage {
 
   private down(e: PointerEvent) {
     const { sx, sy } = this.local(e);
+    this.camGo = null; // the viewer's hand beats the turn's camera ease
     this.app.canvas.setPointerCapture?.(e.pointerId);
     if (e.button === 1 || (e.button === 0 && this.space)) {
       e.preventDefault();
@@ -1082,6 +1094,7 @@ export class MapStage {
       this.app.canvas.style.cursor = this.drag?.kind === 'pan' ? 'grabbing' : 'crosshair';
     } else this.app.canvas.style.cursor = this.drag?.kind === 'pan' ? 'grabbing' : 'default';
     // feet: while dragging a token, or hovering my reachable squares
+    let planned = '';
     if (!aim) {
       const d = this.drag;
       if (d?.kind === 'token') {
@@ -1101,14 +1114,65 @@ export class MapStage {
           if (me && isFine(g)) this.aimG.rect(g.offsetX + c[0] * g.size, g.offsetY + c[1] * g.size, me.size * g.size, me.size * g.size);
           else square(sq[0], sq[1]);
           this.aimG.fill({ color: 0x93c5fd, alpha: 0.25 });
+          planned = key(c[0], c[1]);
         }
       }
     }
+    this.planPath(planned);
     if (aim || this.drag?.kind !== 'token') this.label.style.fill = 0xffffff;
     this.label.text = text;
     this.label.visible = !!text && this.ptr.inside;
     this.label.position.set(Math.round(this.ptr.sx + 16), Math.round(this.ptr.sy + 12));
   }
+
+  /** The planned path to the hovered reachable square ("x,y", '' = none): a line from my token that draws itself in. */
+  private planPath(sq: string) {
+    if (sq === (this.path?.sig ?? '')) return;
+    const f = sq ? this.reachPath.get(sq) : undefined, me = this.p.myToken ? this.tokens.get(this.p.myToken) : undefined;
+    if (!f || !me) return void ((this.path = null), this.pathG.clear());
+    const g = this.grid, m = me.size / 2;
+    const pts = f().map(([x, y]) => ({ x: g.offsetX + (x + m) * g.size, y: g.offsetY + (y + m) * g.size }));
+    this.path = { sig: sq, pts, t0: juiceFull() ? performance.now() : -1e9 };
+    this.drawPath(performance.now());
+  }
+
+  /** The path line up to how far it has drawn in (redrawn per frame only while drawing in). */
+  private drawPath(now: number) {
+    const p = this.path, gr = this.pathG.clear();
+    if (!p || p.pts.length < 2) return;
+    let total = 0;
+    for (let i = 1; i < p.pts.length; i++) total += Math.hypot(p.pts[i].x - p.pts[i - 1].x, p.pts[i].y - p.pts[i - 1].y);
+    const shown = total * drawIn(now - p.t0);
+    const line = () => { // the line up to `shown` px; returns where it ends
+      let left = shown, ex = p.pts[0].x, ey = p.pts[0].y;
+      gr.moveTo(ex, ey);
+      for (let i = 1; i < p.pts.length && left > 0; i++) {
+        const a = p.pts[i - 1], b = p.pts[i], l = Math.hypot(b.x - a.x, b.y - a.y), k = l > left ? left / l : 1;
+        (ex = a.x + (b.x - a.x) * k), (ey = a.y + (b.y - a.y) * k);
+        gr.lineTo(ex, ey);
+        left -= l;
+      }
+      return { ex, ey };
+    };
+    const w = Math.max(2, this.unit * 0.05);
+    line();
+    gr.stroke({ width: w * 2.2, color: 0x000000, alpha: 0.35, cap: 'round', join: 'round' });
+    const { ex, ey } = line();
+    gr.stroke({ width: w, color: 0xbfdbfe, alpha: 0.9, cap: 'round', join: 'round' });
+    gr.circle(ex, ey, w * 1.4).fill({ color: 0xbfdbfe, alpha: 0.95 });
+  }
+
+  /** The camera eases to a token whose turn starts, when it is off-screen or near the edge, and never while the
+   *  viewer is busy: dragging, aiming, painting, walking with the keys, zooming; not on the stream page (its own camera). */
+  private easeTo(v: TokenView, now: number) {
+    if (this.p.watch || this.drag || this.p.aim || this.p.brush || this.held.size || this.zoomAt) return;
+    const c = v.centre(this.grid), s = this.toScreen(c.x, c.y), W = this.app.screen.width, H = this.app.screen.height;
+    if (!camNeeded(s.x, s.y, W, H)) return;
+    this.camGo = { x0: this.panX, y0: this.panY, x1: W / 2 - c.x * this.zoom, y1: H * 0.42 - c.y * this.zoom, t0: now };
+  }
+
+  /** Screen shake (crits): `amp` screen px for `dur` ms from `at`. */
+  private shakeScreen(at: number, dur: number, amp: number) { this.shakeJ = { t0: at, dur, amp }; }
 
   /* ------------------------------------------------------------------ events */
 
@@ -1189,7 +1253,7 @@ export class MapStage {
         v.play(a, d, now);
         const ac = animCue(a, v.size / v.cellsPerSq);
         if (ac) this.sound(ac, v.centre(g));
-        if (e.target && (a === 'atk' || a === 'shoot' || a === 'cast')) this.hitBy.set(e.target, { by: a === 'atk' ? 'melee' : a === 'shoot' ? 'ranged' : 'spell', t: now });
+        if (e.target && (a === 'atk' || a === 'shoot' || a === 'cast')) this.hitBy.set(e.target, { by: a === 'atk' ? 'melee' : a === 'shoot' ? 'ranged' : 'spell', t: now, from: e.token });
         if (a === 'atk' && tv && gapFeet({ x: v.x, y: v.y, size: v.size }, { x: tv.x, y: tv.y, size: tv.size }, g.feet) <= nearFt(g)) {
           // melee: the slash in front of the attacker at the strike
           const vec = VEC[d || v.facing], c = v.centre(g);
@@ -1206,16 +1270,54 @@ export class MapStage {
         const spell = !!arrive && arrive > now - 100, at = spell ? Math.max(now, arrive) : now;
         const hb = this.hitBy.get(e.token), by = hb && now - hb.t < 4000 ? hb.by : undefined;
         for (const name of damageCues(e, { by, armored: armoredOf(this.charOf(this.scene?.tokens[e.token])), landing: spell })) this.sound(name, c, { at });
-        if (e.miss) this.effects.float(t('map.miss'), 0xe5e7eb, h.x, h.y, at, 18, 1200);
-        else if (e.noNum) this.effects.at(e.crit ? 'fx_crit' : 'fx_hit', c.x, c.y, at, this.unit, 0, e.crit ? 1.3 : 1); // table rule: no numbers
-        else if (e.heal) this.effects.float(`+${e.amount}`, 0x4ade80, h.x, h.y, at, 22);
+        const full = juiceFull(), reduced = !full;
+        // where the blow came from (the attacker, else straight at its front) and who to freeze with it
+        const attacker = hb && now - hb.t < 4000 ? hb.from : undefined;
+        const dir = (): [number, number] => {
+          const a = attacker ? this.tokens.get(attacker) : undefined, b = v.centre(this.grid), p = a?.centre(this.grid);
+          return p && (p.x !== b.x || p.y !== b.y) ? [b.x - p.x, b.y - p.y] : [-VEC[v.facing][0], -VEC[v.facing][1]];
+        };
+        const later = (f: (t: number) => void) => {
+          const go = () => !this.dead && this.tokens.has(e.token) && f(performance.now());
+          if (at > now) setTimeout(go, at - now);
+          else go();
+        };
+        // a damaging hit: the flinch; full juice adds the white flash, a hit-stop of target and attacker, the
+        // knockback after it, and on a crit a short small screen shake
+        const hit = (t1: number) => {
+          if (v.down) v.shake(t1);
+          else v.play('hurt', undefined, t1);
+          if (!full) return;
+          const stop = e.crit ? HITSTOP_MS + 30 : HITSTOP_MS;
+          v.flash(t1);
+          v.hitStop(t1, stop);
+          if (attacker && by !== 'spell') this.tokens.get(attacker)?.hitStop(t1, stop);
+          const [dx, dy] = dir();
+          v.knockBack(dx, dy, !!e.crit, t1 + stop);
+          if (e.crit) this.shakeScreen(t1 + stop, 170, 5);
+        };
+        if (e.miss) {
+          this.effects.pop(t('map.miss'), 0xe5e7eb, h.x, h.y, at, 18, 800, { tag: true, reduced });
+          if (full) later(t1 => v.dodge(...dir(), t1));
+        } else if (e.noNum) {
+          this.effects.at(e.crit ? 'fx_crit' : 'fx_hit', c.x, c.y, at, this.unit, 0, e.crit ? 1.3 : 1); // table rule: no numbers
+          later(hit);
+        } else if (e.heal) this.effects.pop(`+${e.amount}`, 0x4ade80, h.x, h.y, at, 22, 1000, { heal: true, reduced });
         else {
-          this.effects.float(e.crit ? `${e.amount}!` : `${e.amount}`, e.crit ? 0xff4d4d : 0xf87171, h.x, h.y, at, e.crit ? 32 : 22, e.crit ? 1700 : 1400);
+          this.effects.pop(e.crit ? `${e.amount}!` : `${e.amount}`, e.crit ? 0xff4d4d : 0xf87171, h.x, h.y, at, e.crit ? 32 : 22, e.crit ? 1100 : 900, { crit: e.crit, reduced });
           if (!spell || e.crit) this.effects.at(e.crit ? 'fx_crit' : 'fx_hit', c.x, c.y, at, this.unit, 0, e.crit ? 1.3 : 1);
-          const flinch = () => (this.dead || !this.tokens.has(e.token) ? undefined : v.down ? v.shake(performance.now()) : v.play('hurt', undefined, performance.now()));
-          if (at > now) setTimeout(flinch, at - now);
-          else flinch();
+          if (e.amount > 0) later(hit);
         }
+        return;
+      }
+      case 'save': {
+        // a saving throw's outcome: a small tag over the head, when the spell lands (like its damage number)
+        const v = view(e.token);
+        if (!v) return;
+        const h = v.head(g, this.kit);
+        const arrive = (this.areaLand && now - this.areaLand.now < 100 ? this.areaLand.at : undefined) ?? this.incoming.get(e.token);
+        const at = arrive && arrive > now - 100 ? Math.max(now, arrive) : now;
+        this.effects.pop(t(e.ok ? 'map.saved' : 'map.failed'), e.ok ? 0x93c5fd : 0xfca5a5, h.x, h.y - this.unit * 0.25, at, 14, 900, { tag: true, reduced: !juiceFull() });
         return;
       }
       case 'fx': {
@@ -1267,13 +1369,20 @@ export class MapStage {
       case 'measure':
         this.drawL.showMeasure(e, now);
         return;
-      case 'turn':
-        this.effects.flash(t('map.turn', { name: e.name }), now);
-        {
-          const tc = this.charOf(this.scene?.tokens[e.token]);
-          this.sound(turnCue(this.p.me.role === 'player' && !!tc && holderOf(this.state, tc) === this.p.me.id));
+      case 'turn': {
+        // the banner: "Your turn" for the player whose creature it is, whose turn for everyone else; full juice
+        // also hops the token once and eases the camera to it when it is off-screen
+        const tc = this.charOf(this.scene?.tokens[e.token]);
+        const mine = this.p.me.role === 'player' && !!tc && holderOf(this.state, tc) === this.p.me.id, full = juiceFull();
+        this.effects.flash(mine ? t('map.yourTurn') : t('map.turn', { name: e.name }), now, { mine, reduced: !full });
+        this.sound(turnCue(mine));
+        const v = view(e.token);
+        if (v && full) {
+          v.bounce(now);
+          this.easeTo(v, now);
         }
         return;
+      }
     }
   }
 
@@ -1349,7 +1458,7 @@ export class MapStage {
 
   /** Footsteps on the walk cycle's contact frames: quiet, only for tokens on view, my own a little louder. */
   private footsteps(now: number) {
-    const sc = this.scene, w = this.app.screen.width, h = this.app.screen.height, g = this.grid;
+    const sc = this.scene, w = this.app.screen.width, h = this.app.screen.height, g = this.grid, full = juiceFull();
     if (!sc) return;
     for (const v of this.tokens.values()) {
       const lift = v.takeLift();
@@ -1359,6 +1468,10 @@ export class MapStage {
       if (!onView(s.x, s.y, w, h, 40)) continue;
       const surf = surfaceOf(sc, v.dx + (v.size - 1) / 2, v.dy + v.size - 1, this.room);
       this.sound(`step.${surf}`, c, { gain: (v.id === this.p.myToken ? 1.3 : 0.8) * (v.running ? 1.15 : 1) });
+      if (full && v.hasSprite && dustDue(now, v.dustAt)) { // a small puff at the feet, throttled
+        v.dustAt = now;
+        this.effects.puff(g.offsetX + (v.dx + v.size / 2) * g.size, g.offsetY + (v.dy + v.size * 0.9) * g.size, now, this.unit, Math.sqrt(v.size));
+      }
     }
   }
 
@@ -1376,7 +1489,21 @@ export class MapStage {
     // and the grid fades out before its lines turn into moire
     this.kit.smooth(this.spx(this.zoom) < 0.999);
     this.gridG.alpha = Math.max(0, Math.min(1, (this.zoom * g.size * perSquare(g) - 14) / 26));
-    this.world.position.set(Math.round(this.panX * res) / res, Math.round(this.panY * res) / res); // whole device pixels
+    const cg = this.camGo; // easing to the acting token; the viewer grabbing the map or zooming takes over
+    if (cg) {
+      if (this.drag || this.zoomAt) this.camGo = null;
+      else {
+        const k = camEase(now - cg.t0);
+        this.panX = cg.x0 + (cg.x1 - cg.x0) * k;
+        this.panY = cg.y0 + (cg.y1 - cg.y0) * k;
+        if (k >= 1) this.camGo = null;
+      }
+    }
+    let shx = 0, shy = 0;
+    const st = now - this.shakeJ.t0;
+    if (st >= 0 && st < this.shakeJ.dur) ({ x: shx, y: shy } = shake(st, this.shakeJ.dur, this.shakeJ.amp));
+    this.world.position.set(Math.round((this.panX + shx) * res) / res, Math.round((this.panY + shy) * res) / res); // whole device pixels
+    if (this.path && now - this.path.t0 < 200) this.drawPath(now); // the path line drawing itself in
     if (this.queue.length) {
       const due = this.queue.filter(q => q.at <= now);
       if (due.length) (this.queue = this.queue.filter(q => q.at > now)), due.forEach(q => this.play(q.e));

@@ -118,7 +118,7 @@ export function fxFrame(name: string, n: number, t: number, s?: FxTiming) {
 
 /** Tokens an event shows something on (walks themselves are not held back, nor speech). */
 export function eventTokens(e: GameEvent): string[] {
-  const ids = e.type === 'anim' ? [e.token, e.target] : e.type === 'fx' ? [e.from, e.to] : e.type === 'damage' ? [e.token] : []; // not 'say': talking while walking is fine
+  const ids = e.type === 'anim' ? [e.token, e.target] : e.type === 'fx' ? [e.from, e.to] : e.type === 'damage' || e.type === 'save' ? [e.token] : []; // not 'say': talking while walking is fine
   return [...new Set(ids.filter((x): x is string => !!x))];
 }
 
@@ -194,3 +194,93 @@ export function missileFor(name: string): { fx: string; speed: number } {
   if (/sling|stone|pebble|rock/.test(n)) return { fx: 'fx_pebble', speed: 18 };
   return { fx: 'fx_dagger', speed: 14 };
 }
+
+/* ---- game juice (hits, misses, turns, landings): pure curves, all in ms and squares ---- */
+
+export const HITSTOP_MS = 60; // attacker and target freeze on a damaging hit (full juice only)
+export const FLASH_MS = 50; // the target flashes white for about a frame (3 frames at 60 fps would read as a blink)
+
+const clamp01 = (u: number) => (u < 0 ? 0 : u > 1 ? 1 : u);
+export const easeOutCubic = (u: number) => 1 - (1 - clamp01(u)) ** 3;
+export const easeOutBack = (u: number, s = 1.7) => ((u = clamp01(u) - 1), 1 + u * u * ((s + 1) * u + s));
+
+/** Knockback distance (squares) `t` ms after a hit: out fast (60 ms), eased back (crit: further and longer). */
+export function knockback(t: number, crit = false): number {
+  const out = 60, back = crit ? 260 : 200, amp = crit ? 0.16 : 0.08;
+  if (!(t >= 0) || t >= out + back) return 0;
+  return t < out ? amp * easeOutCubic(t / out) : amp * (1 - easeOutCubic((t - out) / back));
+}
+
+/** A miss: the target's quick sideways dodge (squares), out and back in 260 ms. */
+export function dodge(t: number): number {
+  const D = 260;
+  if (!(t >= 0) || t >= D) return 0;
+  return 0.14 * Math.sin((t / D) * Math.PI) * (1 - (t / D) * 0.3);
+}
+
+/** Screen shake offset (screen px) `t` ms into a shake of `dur` ms and `amp` px: fast wobble, decaying. */
+export function shake(t: number, dur = 160, amp = 4): { x: number; y: number } {
+  if (!(t >= 0) || t >= dur) return { x: 0, y: 0 };
+  const k = amp * (1 - t / dur) ** 2;
+  return { x: Math.sin(t * 0.11) * k, y: Math.cos(t * 0.13 + 1) * k * 0.7 };
+}
+
+/** The active token's hop at its turn start (squares up), once, 320 ms. */
+export function turnBounce(t: number): number {
+  const D = 320;
+  if (!(t >= 0) || t >= D) return 0;
+  const u = t / D;
+  return u < 0.6 ? 0.14 * Math.sin((u / 0.6) * Math.PI) : 0.03 * Math.sin(((u - 0.6) / 0.4) * Math.PI); // a hop and a little second one
+}
+
+/** Squash on landing at the end of a walk (scale x, y), 180 ms. */
+export function landSquash(t: number): { x: number; y: number } {
+  const D = 180;
+  if (!(t >= 0) || t >= D) return { x: 1, y: 1 };
+  const s = Math.sin((t / D) * Math.PI) * (1 - t / D / 2);
+  return { x: 1 + 0.07 * s, y: 1 - 0.1 * s };
+}
+
+/** A floating number's pose `t` ms in, of `dur` ms: pops in (overshoot), arcs up and a little sideways (`side`
+ *  = -1 or 1), then fades. y/x in squares (up is negative), s = scale, a = alpha. `heal`: floats straight up.
+ *  `reduced`: no pop or arc, a plain rise and fade. */
+export function numberPose(t: number, dur: number, side: number, o: { crit?: boolean; heal?: boolean; reduced?: boolean } = {}): { x: number; y: number; s: number; a: number } {
+  const u = clamp01(t / dur), a = u > 0.65 ? (1 - u) / 0.35 : 1;
+  if (o.reduced) return { x: 0, y: -0.6 * u, s: 1, a: Math.min(a, clamp01(t / 80)) };
+  if (o.heal) return { x: 0, y: -0.9 * easeOutCubic(u), s: t < 140 ? 0.7 + 0.3 * easeOutBack(t / 140) : 1, a };
+  const m = clamp01(t / 380); // the arc itself is quick; then it hangs and fades
+  const pop = o.crit ? 1.7 : 1.35;
+  const s = t < 90 ? 0.5 + (pop - 0.5) * (t / 90) : t < 220 ? pop - (pop - 1) * easeOutCubic((t - 90) / 130) : 1;
+  return { x: side * (o.crit ? 0.32 : 0.25) * easeOutCubic(m), y: -(o.crit ? 0.75 : 0.55) * Math.sin(m * Math.PI * 0.62) - 0.15 * u, s, a };
+}
+
+/** A word tag ("Miss", "Saved") drifting off sideways and up while it fades. */
+export function tagPose(t: number, dur: number, side: number, reduced = false): { x: number; y: number; s: number; a: number } {
+  const u = clamp01(t / dur), a = u > 0.6 ? (1 - u) / 0.4 : Math.min(1, t / 60);
+  return reduced ? { x: 0, y: -0.4 * u, s: 1, a } : { x: side * 0.45 * easeOutCubic(u), y: -0.35 * easeOutCubic(u), s: t < 100 ? 0.8 + 0.2 * (t / 100) : 1, a };
+}
+
+/** The turn banner `t` ms in, of `dur` ms: swooshes in from the left (180 ms), holds, swooshes out right. x = offset
+ *  in screen widths, a = alpha. `reduced`: fades in and out in place. */
+export function bannerPose(t: number, dur: number, reduced = false): { x: number; a: number } {
+  const IN = 180, OUT = 220;
+  if (!(t >= 0) || t >= dur) return { x: 0, a: 0 };
+  if (reduced) return { x: 0, a: Math.min(1, t / 150, (dur - t) / 250) };
+  if (t < IN) return { x: -0.6 * (1 - easeOutCubic(t / IN)), a: t / IN };
+  if (t > dur - OUT) { const u = (t - (dur - OUT)) / OUT; return { x: 0.6 * u * u, a: 1 - u }; }
+  return { x: 0.012 * ((t - IN) / (dur - IN - OUT)), a: 1 }; // a slow drift while it holds
+}
+
+/** Camera ease (0..1) toward an acting token, `t` ms into a `dur` ms move. */
+export const camEase = (t: number, dur = 380) => easeOutCubic(t / dur);
+
+/** Should the camera ease to a point at screen (x, y) on a W x H view: off-screen, or in the outer `edge` share of it. */
+export function camNeeded(x: number, y: number, W: number, H: number, edge = 0.15): boolean {
+  return x < W * edge || x > W * (1 - edge) || y < H * edge || y > H * (1 - edge);
+}
+
+/** How much of a path line shows `t` ms after it appeared (0..1): drawn in over `dur` ms. */
+export const drawIn = (t: number, dur = 160) => easeOutCubic(t / dur);
+
+/** Footstep dust: at most one puff per token every `gap` ms (and none in reduced). */
+export const dustDue = (now: number, last: number, gap = 260) => now - last >= gap;

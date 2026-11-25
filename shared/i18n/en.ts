@@ -500,6 +500,8 @@ export const en: Record<string, string> = {
   'set.bloomTip': 'Glow around torches, fire and spells on the map (this browser only)',
   'set.bloomFxOff': 'Map effects are off in this browser (verge.fx)',
   'set.bloomOff': 'off',
+  'set.reduceFx': 'Reduce effects',
+  'set.reduceFxTip': 'No screen shake, hit pauses or camera moves on the map; numbers and text still show (this browser only)',
   'emote.title': 'Emote',
   'emote.btn': 'Emote',
   'emote.btnTip': 'Emote wheel (E): wave, cheer, laugh...',
@@ -838,6 +840,9 @@ export const en: Record<string, string> = {
   'map.tooFar': '{ft} ft - too far',
   'map.miss': 'Miss',
   'map.turn': "{name}'s turn",
+  'map.yourTurn': 'Your turn',
+  'map.saved': 'Saved',
+  'map.failed': 'Failed',
 
   /* ------------------------------------------------------------ hotbar (shared/hotbar.ts) */
   'hb.dash': 'Dash',

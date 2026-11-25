@@ -409,7 +409,11 @@ export function saveRoll(ctx: Ctx, c: Character, ab: Ability, against?: string[]
     return r.total;
   };
   const total = again();
-  return dc !== undefined && total < dc ? hooks.saved({ ctx, c, ab, total, dc, again, nat: () => nat, ...from }) : total;
+  if (dc === undefined) return total;
+  const final = total < dc ? hooks.saved({ ctx, c, ab, total, dc, again, nat: () => nat, ...from }) : total;
+  const tok = tokenOfChar(ctx.state, c.id);
+  if (tok) ctx.emit({ type: 'save', token: tok.id, ok: final >= dc }); // the map's "Saved" / "Failed" tag
+  return final;
 }
 
 /** An ability check everyone sees (skill or ability key), with class hooks (Jack of All Trades, Rage). */

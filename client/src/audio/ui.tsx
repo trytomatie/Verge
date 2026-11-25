@@ -8,6 +8,7 @@ import type { GameState, Id } from '../../../shared/types.ts';
 import { onEvent } from '../net.ts';
 import { bloomLevel, BLOOM_MAX, setBloom } from '../map/bloom.ts';
 import { fxOn } from '../map/post.ts';
+import { setJuiceLevel, useJuice } from '../juice.ts';
 import { audio } from './ctx.ts';
 import { cue } from './bank.ts';
 import { Toggle } from '../toggle.tsx';
@@ -87,7 +88,13 @@ export function BloomRow() {
   );
 }
 
-/** Music, ambience and voice volumes plus the narrator toggle, for the player menu and the DM settings. */
+/** Reduce effects (this browser only, juice.ts): no screen shake, hit-stop or camera moves on the map. */
+export function JuiceRow() {
+  const lvl = useJuice();
+  return <Toggle on={lvl === 'reduced'} onChange={on => setJuiceLevel(on ? 'reduced' : 'full')} label={t('set.reduceFx')} title={t('set.reduceFxTip')} className="juice-toggle" />;
+}
+
+/** Music, ambience and voice volumes, bloom, reduce effects and the narrator toggle, for the player menu and the DM settings. */
 export function AudioSettings() {
   const [narr, setNarr] = useState(narratorOn);
   return (
@@ -96,6 +103,7 @@ export function AudioSettings() {
       <VolumeRow ch="ambience" />
       <VolumeRow ch="voices" />
       <BloomRow />
+      <JuiceRow />
       <label className="row"><input type="checkbox" checked={narr} onChange={e => (setNarratorOn(e.target.checked), setNarr(e.target.checked))} /> {t('set.narrator')}</label>
     </>
   );
