@@ -15,7 +15,9 @@ import { giveAway } from '../sight.ts';
 import { adeptIgnores } from './feats.ts';
 import { boxFeet, cellFeet, isFine, nearFt, sizeCells, cellsToSquares } from '../../shared/grid.ts';
 
-/** Events are held back until the handler succeeds: a refusal halfway through must not animate anything. */
+/** Events are held back until the handler succeeds: a refusal halfway through must not animate anything. table.ts act()
+ *  does the same for every action; this one still matters when a handler calls another (placeToken -> joinFight)
+ *  and carries on after that one refused. */
 export const buffered = (h: Handler): Handler => (ctx, a) => {
   const evs: GameEvent[] = [];
   const inner: Ctx = Object.assign(Object.create(ctx), { emit: (e: GameEvent) => void evs.push(e) });

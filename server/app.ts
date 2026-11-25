@@ -164,13 +164,18 @@ export async function startServer(opts: ServerOptions = {}) {
       saver.save(s);
       broadcastState();
     },
-    onEvent(e) {
+    // per player: what their PCs see as it happens; sent only once the action went through (a refused one is silent)
+    seeEvent(e) {
+      const out: [WebSocket, ServerMsg][] = [];
       for (const [ws, who] of clients) {
         if (!seated(who)) continue;
-        const out = who.role === 'dm' ? e : eventFor(table.state, e, who); // per player: what their PCs see
-        if (out) send(ws, { t: 'ev', e: out });
+        const ev = who.role === 'dm' ? e : eventFor(table.state, e, who);
+        if (ev) out.push([ws, { t: 'ev', e: ev }]);
       }
-      hub.push('event', { event: e });
+      return () => {
+        for (const [ws, m] of out) send(ws, m);
+        hub.push('event', { event: e });
+      };
     },
   });
 
