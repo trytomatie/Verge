@@ -373,9 +373,15 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
   setSheet(ctx, a: { char: Id; patch: Record<string, unknown> }) {
     const c = ctx.state.characters[a.char];
     if (!c) return 'No such character';
-    // Players may edit their own notes, inventory and look (sprite, portrait); everything else is the DM's.
-    const own = ['notes', 'inventory', 'gold', 'sprite', 'portrait'];
-    if (!isDmSide(ctx.actor) && !(controls(ctx, c.id) && Object.keys(a.patch).every(k => own.includes(k)))) return refuse('err.notAllowed');
+    // Players may edit their own notes and look (sprite, portrait); everything else (gold, inventory too) is the DM's.
+    if (!a.patch || typeof a.patch !== 'object') return 'Nothing to change';
+    if (!isDmSide(ctx.actor)) {
+      const own = ['notes', 'sprite', 'portrait'], { notes, portrait } = a.patch;
+      if (!(controls(ctx, c.id) && Object.keys(a.patch).every(k => own.includes(k)))) return refuse('err.notAllowed');
+      if (notes != null && (typeof notes !== 'string' || notes.length > 5000)) return 'Notes are text, up to 5000 characters';
+      // a picture path on this server (/c/..., /assets/...) or an http(s) link, nothing that could run or break out
+      if (portrait && (typeof portrait !== 'string' || portrait.length > 500 || !/^(\/(?![/\\])|https?:\/\/)[^\s"'<>\\`()]*$/i.test(portrait))) return 'A portrait is a picture path or an http(s) link';
+    }
     for (const [k, v] of Object.entries(a.patch)) {
       if (k === 'hp') continue;
       if (k === 'sprite') {

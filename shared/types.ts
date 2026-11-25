@@ -586,6 +586,7 @@ export interface Player {
   lobby?: 'waiting' | 'denied'; // not at the table yet (server/lobby.ts); unset = let in
   rolls?: number[]; // character creation: the server's 4d6-drop-lowest scores, until the character is made
   seat?: boolean; // an AI player seat (server/seats.ts): a model plays this PC over the player MCP endpoint
+  claims?: Id; // a login for this known player's name from a browser without their cookie: waits for the DM (server/lobby.ts)
 }
 
 export interface Settings {
@@ -787,6 +788,7 @@ export interface GameState {
   fightList?: FightInfo[]; // view only: the finished fights in `fights` (view.ts)
   sceneChange?: SceneChange; // a scene switch waiting for the online players to be ready (server/sceneready.ts)
   rest?: RestWindow; // a short rest whose players are still spending hit dice (server/rules/hitdice.ts); public
+  aliases?: Record<Id, Id>; // approved name claims: the claimant's login id -> the player it plays as (server/lobby.ts); server only
   logN: number;
 }
 

@@ -3,7 +3,7 @@
 import { voiceOf } from '../shared/audio.ts';
 import { heldBy, holderOf } from '../shared/hotbar.ts';
 import type { GameEvent } from '../shared/protocol.ts';
-import type { Fight, FightFrame, FightInfo, GameState, Id, Sheet, Token } from '../shared/types.ts';
+import type { Character, Fight, FightFrame, FightInfo, GameState, Id, Settings, Sheet, Token } from '../shared/types.ts';
 import type { Who } from './auth.ts';
 import { playerDrawings } from './drawings.ts';
 import { playerHandouts } from './handouts.ts';
@@ -190,42 +190,56 @@ export function viewFor(s: GameState, who: Who): GameState {
   const characters = Object.fromEntries(
     Object.values(s.characters)
       .filter(c => c.kind === 'pc' || visibleChars.has(c.id))
-      .map(c => [c.id, c.kind === 'pc' || (c.owner && holderOf(s, c) === who.id) ? (s.settings.deathSavesPublic === false && holderOf(s, c) !== who.id ? { ...c, deathSaves: undefined } : c) : { ...c, sheet: { ...publicSheet(c.sheet, s.settings.enemyHp), voice: voiceOf(s, c) }, resources: undefined, effects: undefined, form: undefined }]), // an NPC's spells (DCs, targets) stay secret; a summon or thrall the player commands shows in full
+      .map(c => [c.id, c.kind === 'pc' || (c.owner && holderOf(s, c) === who.id) ? (s.settings.deathSavesPublic === false && holderOf(s, c) !== who.id ? { ...c, deathSaves: undefined } : c) : publicNpc(s, c)]), // an NPC's spells (DCs, targets) stay secret; a summon or thrall the player commands shows in full
   );
+  const order = s.combat ? s.combat.order.filter(c => tokens[c.tokenId]) : [];
+  const seen = <T>(rec: Record<Id, T> | undefined) => rec && Object.fromEntries(Object.entries(rec).filter(([id]) => characters[id]));
+  // An allowlist, like partyView: a field added to GameState later stays DM-only until it is named here.
   return {
-    ...s,
-    // while the DM prepares, players get no map at all (the client shows a curtain)
-    scenes: sc && !s.settings.prep ? { [sc.id]: { ...sc, tokens, notes: undefined, areas: undefined, encounters: undefined /* DM-only: named areas, prepared fights */, drawings: playerDrawings(sc), doors: playerDoors(sc.doors), vis: vis ? visToString(vis) : undefined } } : {},
+    v: 1,
+    campaign: s.campaign,
+    settings: playerSettings(s.settings),
+    activeScene: s.activeScene,
+    // while the DM prepares, players get no map at all (the client shows a curtain); no scene notes, named areas,
+    // prepared fights, DM drawings, placed lights, kit tiles or entry point
+    scenes: sc && !s.settings.prep ? { [sc.id]: { id: sc.id, name: sc.name, map: sc.map, grid: sc.grid, tokens, fog: sc.fog, fogManual: sc.fogManual, zones: sc.zones, difficult: sc.difficult, obscured: sc.obscured, winds: sc.winds, surfaces: sc.surfaces, walls: sc.walls, low: sc.low, doors: playerDoors(sc.doors), light: sc.light, space: sc.space, drawings: playerDrawings(sc), vis: vis ? visToString(vis) : undefined } } : {},
     characters,
-    players: Object.fromEntries(Object.entries(s.players).filter(([, p]) => !p.lobby)), // not the ones waiting in the lobby
+    // not the ones waiting in the lobby; the creation dice only for this player
+    players: Object.fromEntries(Object.values(s.players).filter(p => !p.lobby).map(p => [p.id, { id: p.id, name: p.name, charId: p.charId, online: p.online, seat: p.seat, rolls: p.id === who.id ? p.rolls : undefined }])),
     library: {},
+    combat: s.combat && {
+      round: s.combat.round,
+      order,
+      // index into the filtered order; -1 while a hidden creature has its turn
+      turn: order.findIndex(c => c.tokenId === s.combat!.order[s.combat!.turn]?.tokenId),
+      economy: seen(s.combat.economy)!, // only the creatures the player sees
+      extra: seen(s.combat.extra),
+    },
     log: s.log.filter(e => !e.secret || e.for === who.id),
     queue: s.queue.filter(q => q.from === who.id),
-    combat: s.combat && {
-      ...s.combat,
-      tactics: undefined,
-      order: s.combat.order.filter(c => tokens[c.tokenId]),
-      // index into the filtered order; -1 while a hidden creature has its turn
-      turn: s.combat.order.filter(c => tokens[c.tokenId]).findIndex(c => c.tokenId === s.combat!.order[s.combat!.turn]?.tokenId),
-    },
-    notes: undefined,
-    topics: undefined, // DM notes by topic (server/dmtools.ts)
-    rulings: undefined, // the DM's past calls (server/dmtools.ts)
-    pace: undefined, // the pacing meter (server/dmtools.ts)
-    hints: undefined, // what each player tends to do (server/dmtools.ts)
-    memory: undefined, // what characters remember (server/memory.ts) is DM-only
+    narration: s.narration,
+    talk: s.talk,
+    shops: playerShops(s, who.id), // only open ones this player's PC may trade with
     handouts: playerHandouts(s, who), // only the ones shown to this player
     rewards: playerRewards(s, who), // only the ones for the party or this player's PCs
     journal: journalFor(s, who), // no hidden quests/entries, DM notes or others' private notes
-    rewardDrafts: undefined, // prepared rewards are DM-only
-    requests: undefined, // DM -> AI requests
-    chat: undefined, // the DM <-> AI DM chat
-    asks: undefined, // the AI DM's questions to the DM
-    jobs: undefined, // background jobs for the AI (server/jobs.ts)
-    aiLink: undefined,
-    stream: undefined, // the Twitch chat hooks (server/stream.ts): approval queue, word filter, viewers are DM-only
-    shops: playerShops(s, who.id), // only open ones this player's PC may trade with
-    fights: undefined, // the fights' steps come on request, filtered (fightFor)
-    fightList: s.settings.prep ? undefined : fightList(s),
+    audio: s.audio,
+    time: s.time,
+    fightList: s.settings.prep ? undefined : fightList(s), // the fights' steps come on request, filtered (fightFor)
+    sceneChange: s.sceneChange,
+    rest: s.rest,
+    logN: s.logN,
   };
+}
+
+/** A visible NPC as players see it: who it is, its side and conditions, the public sheet; no spells, resources or forms. */
+const publicNpc = (s: GameState, c: Character): Character => ({
+  id: c.id, kind: c.kind, side: c.side, libraryId: c.libraryId, owner: c.owner, player: c.player, ai: c.ai, conditions: c.conditions, timed: c.timed, deathSaves: c.deathSaves,
+  sheet: { ...publicSheet(c.sheet, s.settings.enemyHp), voice: voiceOf(s, c) },
+});
+
+/** The table rules and switches the player's screen follows; not the lobby (names let in), AI setup or Twitch channel. */
+function playerSettings(st: Settings): Settings {
+  const { creativeCharges, aiRole, dmCalcs, animMs, potionBonus, prep, allowCreate, noPlayerDraw, showDamage, playerEndTurn, enemyHp, hitChance, critRule, flanking, deathSavesPublic, playersRollInit, feats, surfaces, readyCheck } = st;
+  return { creativeCharges, aiRole, dmCalcs, animMs, potionBonus, prep, allowCreate, noPlayerDraw, showDamage, playerEndTurn, enemyHp, hitChance, critRule, flanking, deathSavesPublic, playersRollInit, feats, surfaces, readyCheck };
 }

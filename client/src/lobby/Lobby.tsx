@@ -54,7 +54,7 @@ export function JoinToast({ state }: { state: GameState }) {
   return (
     <div className="win col join-toast" role="alert">
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="ttl">{t('lobby.asks', { name: q.text })}</span>
+        <span className="ttl">{playerOf(state, q)?.claims ? t('lobby.asksBack', { name: playerOf(state, q)!.name }) : t('lobby.asks', { name: q.text })}</span>
         <button className="icon-btn" onClick={() => setClosed([...closed, q.id])} aria-label={t('ui.close')}>✕</button>
       </div>
       <JoinActions state={state} q={q} />

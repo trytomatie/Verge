@@ -153,14 +153,22 @@ export function loginBlocked(ip: string) {
   const now = Date.now();
   globalFailures = globalFailures.filter(t => now - t < WINDOW);
   const mine = (failures.get(ip) || []).filter(t => now - t < WINDOW);
-  failures.set(ip, mine);
+  if (mine.length) failures.set(ip, mine);
+  else failures.delete(ip);
   return mine.length >= 5 || globalFailures.length >= 50;
 }
 export function recordFailure(ip: string) {
   const now = Date.now();
-  failures.set(ip, [...(failures.get(ip) || []), now]);
+  // forget IPs whose tries are all older than the window, so the map can't grow forever
+  if (failures.size >= 1000) for (const [k, ts] of failures) if (!ts.some(t => now - t < WINDOW)) failures.delete(k);
+  failures.set(ip, [...(failures.get(ip) || []), now].slice(-10));
   globalFailures.push(now);
+  if (globalFailures.length > 100) globalFailures = globalFailures.slice(-100);
 }
+/** Tests: start without any recorded failures. */
+export const resetFailures = () => (failures.clear(), (globalFailures = []));
+/** How many IPs have failures on record (tests). */
+export const failureCount = () => failures.size;
 
 /** WebSockets must come from a page on this same site (stops other sites riding the cookie). */
 export function originOk(req: IncomingMessage) {
