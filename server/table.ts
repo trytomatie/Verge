@@ -179,7 +179,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
       if (turnChar(s)?.id !== ch.id) return refuse('err.notYourTurn');
       const eco = s.combat.economy[ch.id];
       const speed = speedOf(ch) * (ch.conditions.includes('dashing') ? 2 : 1);
-      if (eco && eco.moved + dist > speed + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, Math.floor(speed - eco.moved)) });
+      if (eco && eco.moved + dist > speed + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, speed - eco.moved) });
       if (eco) eco.moved += dist;
     }
     // in a fight, the creature whose turn it is provokes opportunity attacks when it leaves a reach

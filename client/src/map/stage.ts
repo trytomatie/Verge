@@ -615,13 +615,14 @@ export class MapStage {
     const r = this.app.canvas.getBoundingClientRect();
     return { sx: e.clientX - r.left, sy: e.clientY - r.top };
   }
-  /** Topmost token under a screen point (its square plus the sprite's head above it). */
+  /** The token under a screen point (its square plus the sprite's head above it): a living one before a body lying
+   *  there (an enemy standing on a corpse is the one you click), then the topmost. */
   private tokenAt(sx: number, sy: number): TokenView | null {
     const g = this.grid, w = this.toWorld(sx, sy);
     let best: TokenView | null = null;
     for (const v of this.tokens.values()) {
       const left = g.offsetX + v.dx * g.size, top = g.offsetY + v.dy * g.size, u = v.size * g.size;
-      if (w.x >= left && w.x < left + u && w.y >= top - (v.info ? u * 0.35 : 0) && w.y < top + u && (!best || v.root.zIndex > best.root.zIndex)) best = v;
+      if (w.x >= left && w.x < left + u && w.y >= top - (v.info ? u * 0.35 : 0) && w.y < top + u && (!best || (best.down && !v.down) || (best.down === v.down && v.root.zIndex > best.root.zIndex))) best = v;
     }
     return best;
   }

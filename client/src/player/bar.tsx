@@ -150,6 +150,19 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
     };
   }, [hidden]);
   const myTurnNow = !!state.combat && hb.myTurn;
+  // Space ends your turn in a fight (not while typing or aiming; a held key doesn't repeat it)
+  useEffect(() => {
+    if (!myTurnNow) return;
+    const key = (ev: KeyboardEvent) => {
+      if (ev.code !== 'Space' || ev.repeat || aim || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      if ((ev.target as HTMLElement)?.closest('input, textarea, select, [contenteditable]')) return;
+      ev.preventDefault(); // no page scroll, and no click on a focused button
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      void send({ type: 'nextTurn' });
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [myTurnNow, aim]);
   useEffect(() => {
     if (myTurnNow) setHidden(false);
   }, [myTurnNow]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -257,7 +270,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
       )}
       <div className="col barbtns" style={{ gap: 6, flex: 'none' }}>
         <button className="btn gold" disabled={gambitOff} onClick={() => setAskCreative(true)} title={t('pl.gambitTip')}>{gambitLabel}</button>
-        <button className="btn" disabled={!state.combat || !hb.myTurn} onClick={() => send({ type: 'nextTurn' })}>{t('pl.endTurn')}</button>
+        <button className="btn" disabled={!state.combat || !hb.myTurn} onClick={() => send({ type: 'nextTurn' })} title={t('pl.endTurnTip')}>{t('pl.endTurn')}</button>
         {onInventory && <button className="btn" onClick={onInventory} title={t('pl.inventoryTip')}>{t('pl.inventory')}</button>}
         {onClose && <button className="btn" onClick={onClose} title={t('dm.barCloseTip')}>{t('ui.close')}</button>}
       </div>

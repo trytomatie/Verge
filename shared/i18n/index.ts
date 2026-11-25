@@ -55,7 +55,7 @@ export function tr(l: Lang, key: string, params?: Params): string {
   return tpl.replace(/\{(\w+)\}/g, (m, name: string) => {
     const v = params?.[name];
     if (v === undefined) return m;
-    if (!name.startsWith('_')) return String(v);
+    if (!name.startsWith('_')) return typeof v === 'number' && !Number.isInteger(v) ? String(Math.round(v * 100) / 100) : String(v); // 22.750000000000004 ft -> 22.75
     return String(v)
       .split(',')
       .filter(Boolean)

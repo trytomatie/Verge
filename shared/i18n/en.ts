@@ -726,6 +726,7 @@ export const en: Record<string, string> = {
   'pl.reaction': '◆ Reaction',
   'pl.react.feature': '{name} attacks you. Use {feat} as your reaction?',
   'pl.ftLeft': '{ft} ft left',
+  'pl.endTurnTip': 'End your turn (Space)',
   'pl.slotLevel': 'L{level}',
   'pl.notYourTurn': '(not your turn)',
   'pl.gambit': 'Gambit',

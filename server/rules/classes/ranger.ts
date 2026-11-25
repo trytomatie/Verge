@@ -249,7 +249,7 @@ function moveBeast(ctx: Ctx, b: Character, t: Token, x: number, y: number): Resu
   const path = route(s, t, x, y);
   if (!path) return refuse('err.blocked');
   const feet = pathFeet(path, ftPer(s)), left = moveLeft(ctx, b);
-  if (feet > left + 0.01) return refuse('err.ranger.companionTooFar', { name: name(b), ft: Math.max(0, Math.floor(left)) });
+  if (feet > left + 0.01) return refuse('err.ranger.companionTooFar', { name: name(b), ft: Math.max(0, left) });
   spendMove(ctx, b, feet);
   walk(ctx, t, x, y, false, path);
 }

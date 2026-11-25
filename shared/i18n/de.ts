@@ -725,6 +725,7 @@ export const de: Record<string, string> = {
   'pl.reaction': '◆ Reaktion',
   'pl.react.feature': '{name} greift dich an. {feat} als Reaktion nutzen?',
   'pl.ftLeft': 'noch {ft} ft',
+  'pl.endTurnTip': 'Zug beenden (Leertaste)',
   'pl.slotLevel': 'G{level}',
   'pl.notYourTurn': '(nicht dein Zug)',
   'pl.gambit': 'Gambit',

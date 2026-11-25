@@ -313,7 +313,7 @@ function spellEntry(c: Character, key: string, sp: SpellDef, s?: GameState): Hot
 /** Every entry with only its resource limits checked (slots, uses); the turn and economy come on top. */
 export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
   const st = statsOf(c);
-  const out: HotbarEntry[] = weaponsOf(c).map((w, i) => {
+  const out: HotbarEntry[] = weaponsOf(c).map((w, i): HotbarEntry => {
     const wi = weaponInfo(w);
     const { expr, type } = splitDmg(w.damage);
     // a melee weapon stays melee (reach); throwing it is the Throw action
@@ -323,7 +323,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
       damage: [{ expr, type }, ...ridersOf(w.damage)].map(d => `${d.expr}${d.type ? ' ' + d.type : ''}`).join(' + '),
       ...text(wi.range && !wi.reach ? msg('hb.ranged', { near: wi.range[0], far: wi.range[1] }) : msg('hb.melee', { reach: wi.reach })),
     };
-  });
+  }).filter((e, i, all) => all.findIndex(x => x.name === e.name && x.cost === e.cost && x.hit === e.hit && x.damage === e.damage && x.rangeFt === e.rangeFt) === i); // the same attack twice on a sheet (an item given twice): one button, ids stay w:<index>
   const spells = [...new Set([...c.sheet.spells, ...alwaysPrepared(c.sheet)].map(spellKey).concat(innateSpells(c.sheet)))].filter(k => SPELLS[k]).sort((a, b) => SPELLS[a].lvl - SPELLS[b].lvl || a.localeCompare(b));
   // prepared casters with a prepared list (Sheet.prepared): unprepared leveled spells stay off the bar, but a
   // spellbook caster (known + prepared: the wizard) keeps its book's rituals, to cast as rituals only
