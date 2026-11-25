@@ -24717,5 +24717,62 @@
    "fx_summon_elemental": 12
   },
   "loops": []
+ },
+ {
+  "id": "fx-missiles",
+  "name": "Fx Missiles",
+  "kind": "fx",
+  "w": 24,
+  "h": 24,
+  "anims": {
+   "fx_arrow": [
+    [
+     0,
+     0
+    ]
+   ],
+   "fx_bolt": [
+    [
+     0,
+     24
+    ]
+   ],
+   "fx_javelin": [
+    [
+     0,
+     48
+    ]
+   ],
+   "fx_dart": [
+    [
+     0,
+     72
+    ]
+   ],
+   "fx_axe": [
+    [
+     0,
+     96
+    ],
+    [
+     24,
+     96
+    ],
+    [
+     48,
+     96
+    ],
+    [
+     72,
+     96
+    ]
+   ]
+  },
+  "fps": {
+   "fx_axe": 16
+  },
+  "loops": [
+   "fx_axe"
+  ]
  }
 ]

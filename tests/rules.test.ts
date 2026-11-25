@@ -387,6 +387,9 @@ test('monster turn: ranged monsters keep distance and shoot; taunt bark; next tu
   assert.equal(r.at, undefined);
   assert.deepEqual([r.attack.name, r.attack.target, r.next.name], ['Sling', 'Zib', 'Wen']);
   assert.ok(events.some(e => e.type === 'say' && e.text === 'You die now!'));
+  // the sling shot sends its projectile once (fx 'shot:sling'), from the slinger to its target
+  const shots = events.filter(e => e.type === 'fx' && (e as { fx: string }).fx.startsWith('shot:'));
+  assert.deepEqual(shots.map(e => (e as { fx: string; from?: string }).fx), ['shot:sling']);
   // next to an enemy: steps away first
   table.act(DM, { type: 'move', token: sl.token, x: 3, y: 1 });
   Object.assign(table.state.combat!.economy[sl.char], { moved: 0, action: true });

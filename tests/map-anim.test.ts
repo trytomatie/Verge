@@ -86,3 +86,12 @@ test('event order: what involves a walking token waits for the walk, then plays 
   assert.equal(releaseAt(['c'], busy, 1001), 1001); // others play at once
   assert.equal(releaseAt(['a'], () => 99999, 1000), 4000); // capped
 });
+
+test('projectiles: bows fire arrows, crossbows bolts, javelins and spears fly as javelins, axes spin, the rest a dagger', async () => {
+  const { missileFor } = await import('../client/src/map/anim.ts');
+  assert.deepEqual(['Longbow', 'Shortbow', 'Light crossbow', 'Javelin', 'Spear', 'Handaxe', 'Dart', 'Sling', 'Dagger', 'Flask of oil'].map(n => missileFor(n).fx),
+    ['fx_arrow', 'fx_arrow', 'fx_bolt', 'fx_javelin', 'fx_javelin', 'fx_axe', 'fx_dart', 'fx_pebble', 'fx_dagger', 'fx_dagger']);
+  const idx = JSON.parse((await import('node:fs')).readFileSync(new URL('../assets/sprites/index.json', import.meta.url), 'utf8')) as { kind: string; anims: Record<string, unknown> }[];
+  const fx = new Set(idx.filter(s => s.kind === 'fx').flatMap(s => Object.keys(s.anims)));
+  for (const n of ['fx_arrow', 'fx_bolt', 'fx_javelin', 'fx_dart', 'fx_axe', 'fx_pebble', 'fx_dagger']) assert.ok(fx.has(n), n);
+});

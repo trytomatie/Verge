@@ -175,7 +175,7 @@ function throwIt(ctx: Ctx, c: Character, me: Token, o: Throwable, targets: Token
   if (dist > o.longFt) return refuse('err.outOfRange', { name: name(r.c), d: dist, what: o.name, near: o.rangeFt, far: o.longFt });
   const { expr, type } = splitDmg(o.dmg);
   const harmless = o.undeadOnly && !isUndead(r.c); // holy water only burns fiends and undead
-  const hit = attackRoll(ctx, c, me, r.c, r.t, { name: o.name, bonus: o.hit, dmg: harmless ? '0' : expr, type, melee: false, longRange: dist > o.rangeFt });
+  const hit = attackRoll(ctx, c, me, r.c, r.t, { name: o.name, bonus: o.hit, dmg: harmless ? '0' : expr, type, melee: false, longRange: dist > o.rangeFt, noShot: true });
   ctx.emit({ type: 'fx', fx: o.fx, from: me.id, to: r.t.id });
   if (o.consumed) useUpItem(c.sheet.inventory, Number(o.id.slice(4)));
   // shortcut: a thrown weapon stays in hand (no pick-up tracking), track it when inventory has quantities

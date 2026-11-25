@@ -6,7 +6,7 @@ import type { GameEvent } from '../../../shared/protocol.ts';
 import type { Character, GameState, Id, Scene, Token } from '../../../shared/types.ts';
 import { holderOf } from '../../../shared/hotbar.ts';
 import { type MapViewProps, NPC_DRAG } from './api.ts';
-import { eventTokens, normAnim, releaseAt } from './anim.ts';
+import { eventTokens, missileFor, normAnim, releaseAt } from './anim.ts';
 import { areaSquares, facingTo, fitStep, gapFeet, key, stepFrom, zoomSteps, type Sq } from './geometry.ts';
 import { reachable, segmentClear } from '../../../shared/collision.ts';
 import { doorAt } from '../../../shared/doors.ts';
@@ -1226,6 +1226,14 @@ export class MapStage {
         const at = e.at ? { x: g.offsetX + (e.at[0] + 0.5) * g.size, y: g.offsetY + (e.at[1] + 0.5) * g.size } : null;
         const from = pos(e.from), to = pos(e.to) || at;
         const name = e.fx.toLowerCase();
+        // a ranged weapon attack (server: fx 'shot:<weapon>'): its projectile flies, the hit number waits for it
+        if (name.startsWith('shot:')) {
+          if (!from || !to || (from.x === to.x && from.y === to.y)) return;
+          const m = missileFor(name.slice(5));
+          if (e.to) this.incoming.set(e.to, now + Math.max(120, (Math.hypot(to.x - from.x, to.y - from.y) / this.unit / m.speed) * 1000));
+          this.effects.shot(m.fx, { x: from.x, y: from.y - this.unit * 0.2 }, to, now, this.unit, m.speed, (p, t) => this.effects.at('fx_hit', p.x, p.y, t, this.unit, 0, 0.6));
+          return;
+        }
         const look = spellFxOf(name), el = elementOf(name);
         if (look && look.s !== 'sheet') return void this.spellSound(el, from, to, now, this.spellFx(look, e, from, to, now));
         const fire = !!look || /fire|flame|burn|ember/.test(name);
@@ -1233,8 +1241,10 @@ export class MapStage {
         if (look && from) this.effects.at('fire_charge', from.x, from.y - this.unit * 0.2, now, this.unit); // the fire sheet's wind-up
         if (look && e.to && from && to) this.incoming.set(e.to, now + Math.max(140, (Math.hypot(to.x - from.x, to.y - from.y) / this.unit / 9) * 1000));
         if (from && to && (from.x !== to.x || from.y !== to.y)) {
-          const missile = known || (fire ? 'fire_ball' : /pebble|stone|sling|rock/.test(name) ? 'fx_pebble' : 'fx_dagger');
-          this.effects.shot(missile, { x: from.x, y: from.y - this.unit * 0.2 }, to, now, this.unit, fire ? 9 : 12, (p, t) => {
+          const thrown = missileFor(name); // Throw: a dagger, a javelin, a hand axe, a stone...
+          const missile = known || (fire ? 'fire_ball' : thrown.fx);
+          if (!look && e.to) this.incoming.set(e.to, now + Math.max(120, (Math.hypot(to.x - from.x, to.y - from.y) / this.unit / thrown.speed) * 1000));
+          this.effects.shot(missile, { x: from.x, y: from.y - this.unit * 0.2 }, to, now, this.unit, fire ? 9 : thrown.speed, (p, t) => {
             if (fire) {
               this.effects.at('fire_explode', p.x, p.y, t, this.unit, 0, 1.4);
               this.effects.at('fire_ember', p.x, p.y, t + 120, this.unit);

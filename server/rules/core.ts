@@ -245,6 +245,7 @@ export interface AttackSpec {
   finesse?: boolean;
   longRange?: boolean;
   opportunity?: boolean; // an opportunity attack (rules/opportunity.ts); class hooks see it as x.opportunity
+  noShot?: boolean; // a ranged attack that sends its own projectile (Throw): no arrow from here
 }
 
 const HELPLESS = ['down', 'asleep', 'paralyzed', 'unconscious'];
@@ -318,6 +319,8 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   const luck = (has(att, 'blessed') ? '+1d4' : '') + (has(att, 'baned') ? '-1d4' : '');
   giveAway(att, atok); // players learn where it is (and see the swing) even when it stands in the dark
   ctx.emit({ type: 'anim', token: atok.id, anim: a.spell ? 'cast' : a.melee ? 'attack' : 'shoot', target: ttok.id });
+  // a ranged weapon attack: the projectile flies (the map picks arrow / bolt / javelin... from the weapon's name)
+  if (!a.spell && !a.melee && !a.noShot) ctx.emit({ type: 'fx', fx: `shot:${a.name.toLowerCase()}`, from: atok.id, to: ttok.id });
   const r = rollEv(ctx, name(att), `${a.name} -> ${name(tgt)}`, `1d20${signed(a.bonus)}${luck}${x.bonus}`, { adv });
   // class reactions to the number (Bardic Inspiration, Cutting Words, Combat Inspiration) may change it or the AC
   const rolled: RolledInfo = { ...x, nat: natOf(r), total: r.total, ac: acOf(tgt) + coverAc(s, att, atok, tgt, ttok) };

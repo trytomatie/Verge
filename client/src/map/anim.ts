@@ -181,3 +181,16 @@ export function liftPose(k: number): { t: number; h: number; sway: number; squas
   const u = (k - 0.94) / 0.06;
   return { t: 1, h: 0, sway: 0, squash: 1 - 0.18 * Math.sin(Math.PI * u) };
 }
+
+/** The projectile sheet anim (assets/sprites/fx-missiles.png, vfx.png) for a weapon or thrown thing's name, and how
+ *  fast it flies (squares per second). */
+export function missileFor(name: string): { fx: string; speed: number } {
+  const n = name.toLowerCase();
+  if (/crossbow/.test(n)) return { fx: 'fx_bolt', speed: 24 };
+  if (/bow|arrow/.test(n)) return { fx: 'fx_arrow', speed: 22 };
+  if (/javelin|spear|trident|pilum/.test(n)) return { fx: 'fx_javelin', speed: 16 };
+  if (/dart|needle|blowgun/.test(n)) return { fx: 'fx_dart', speed: 20 };
+  if (/axe|hammer|hatchet/.test(n)) return { fx: 'fx_axe', speed: 13 };
+  if (/sling|stone|pebble|rock/.test(n)) return { fx: 'fx_pebble', speed: 18 };
+  return { fx: 'fx_dagger', speed: 14 };
+}
