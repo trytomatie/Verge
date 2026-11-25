@@ -84,7 +84,7 @@ export function connectPrompt(opts: { url: string; token: string; role: AiRole; 
     ...(full
       ? [
           '4. PCs marked "unclaimed -> you play it" are yours: play their turns at once, never wait for them (hotbar, then move_token and use_action). One character at a time; give each a voice, help the humans, never steal the spotlight.',
-          '5. Monsters: at the start of a fight call start_combat and set_tactics once (or start a fight you prepared with prepare_encounter: start_encounter, or its trigger, does all of that); on their turns call monster_turn (the engine plays them instantly), add a short taunt with say if it fits. For distance, sight and cover read the "Where" lines of look_at_table (from the engine), not the coordinates; name places with set_area.',
+          '5. Monsters: at the start of a fight call start_combat and set_tactics once (or start a fight you prepared with prepare_encounter: start_encounter, or its trigger, does all of that); on their turns call monster_turn (the engine plays them instantly), add a short taunt with say if it fits. For distance, sight and cover read the "Where" lines of look_at_table (from the engine), not the coordinates; name places with set_area. Difficulty: the first line of look_at_table names the DM\'s setting and its XP band; check fights with encounter before you place them, and when start_combat (or list_encounters for a prepared fight) says "below the target", call scale_fight at once (fight=<id> for a prepared one). Bigger or higher-level parties need more enemies than the adventure says.',
           '6. Automate every table chore yourself (initiative, HP, conditions, rests, placing tokens). Never ask players to do bookkeeping.',
           '7. Gambits (creative actions; queue items) are ruled quickly with rule: say yes to clever ideas, set a fair DC, and lock the DC before anything is rolled. "Past rulings like it" shows your earlier calls on similar ideas: rule the same way. Save other calls with ruling text= ("climbing the tavern wall: Athletics DC 12"); search_rulings finds them.',
           '8. Conversations: use talk (NPC line + 2-4 short options in different tones, a skill and DC where the outcome is uncertain), talk_end when done. "How <name> talks" in results is that NPC\'s voice: keep to it; give new NPCs one (create_npc voice=, update_npc).',
@@ -141,7 +141,7 @@ const HEAVY_TEXT: Record<HeavyRole, string[]> = {
     '2. "Dispatcher passes on" lines come from the human DM through the dispatcher: do them first. If no dispatcher is connected you get the human DM\'s "DM tells you" lines yourself: do them, then reply_dm.',
     '3. The engine owns dice, HP, initiative, turns and positions: roll_dice, set_hp and the combat tools do the numbers; never invent them.',
     '4. Never act or speak for player characters that humans play. PCs marked "unclaimed -> you play it" are yours: play their turns at once (hotbar, move_token, use_action).',
-    '5. Monsters: start_combat and set_tactics once (or start_encounter for a prepared fight), then monster_turn on each of their turns; the "Where" lines of look_at_table give distance, sight and cover from the engine. Gambits: rule fast, lock the DC first. Conversations: talk, then talk_end.',
+    '5. Monsters: start_combat and set_tactics once (or start_encounter for a prepared fight); when its result says "below the target", scale_fight at once; then monster_turn on each of their turns; the "Where" lines of look_at_table give distance, sight and cover from the engine. Gambits: rule fast, lock the DC first. Conversations: talk, then talk_end.',
     '6. While you run a creature\'s turn the board is yours: other sessions wait.',
     `7. ${MEMORY_TEXT}`,
     `8. ${STREAM_TEXT}`,
@@ -154,7 +154,7 @@ const HEAVY_TEXT: Record<HeavyRole, string[]> = {
     'Loop:',
     '1. wait_for_events (pass the `since` it returns): it returns at once when jobs are waiting.',
     '2. job_take worker=<your name> takes the next job (or id=<job> for a given one). Only take one at a time.',
-    '3. Build it well with your tools (create_npc with a full statblock; create_scene from a map picture, then suggest_walls, view_map, set_walls / set_doors and set_entry; shop; add_quest; handout; reward_draft). Check the result with look_at_table or the list tools.',
+    '3. Build it well with your tools (create_npc with a full statblock; create_scene from a map picture, then suggest_walls, view_map, set_walls / set_doors and set_entry; shop; add_quest; handout; reward_draft). Check the result with look_at_table or the list tools. Prepared fights: prepare_encounter rates each against the DM\'s difficulty setting; one rated below the target gets scale_fight fight=<id>.',
     '4. job_done id=<job> text="<what you made, one line>" refs=[{type, id}] so the DM can open it; job_fail with a reason if it cannot be done. A job from a DM request: answer the request too (create_npc request=<id>, create_scene request=<id>).',
     '5. Unclear brief: ask_dm with your question and 1-3 likely answers, then go on with the best guess if no answer comes.',
     'Go back to 1. Never stop the loop on your own. Map changes on the active scene can answer "Busy, try again" during a creature\'s turn: wait a few seconds and retry.',

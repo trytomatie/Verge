@@ -8,6 +8,7 @@ import { doorBox } from '../../../shared/doors.ts';
 import type { FightGroup, GameState, Id, PreparedFight, Scene } from '../../../shared/types.ts';
 import { Section, send } from '../ui.tsx';
 import { Segmented, Toggle } from '../toggle.tsx';
+import { PreparedDifficulty } from './DifficultyTag.tsx';
 
 type When = 'hand' | 'area' | 'door';
 type Draft = { id?: Id; name: string; groups: FightGroup[]; hidden: boolean; tactics: string; when: When; area: Id; door: Id; narration: string };
@@ -83,6 +84,7 @@ export function FightsPanel({ state, onMark, marking }: { state: GameState; onMa
             </div>
             <span className="dim">{what(state, sc, e)}</span>
             <span className="dim">{when(sc, e)}{e.hidden ? ` · ${t('fi.hiddenShort')}` : ''}</span>
+            <PreparedDifficulty state={state} e={e} />
             <div className="row" style={{ gap: 4 }}>
               <button className="btn gold" onClick={() => send({ type: 'encounterStart', id: e.id })}>{e.done ? t('fi.again') : t('fi.start')}</button>
               <button className="chip" onClick={() => setDraft(edit(e))}>{t('fi.edit')}</button>

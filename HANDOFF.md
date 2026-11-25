@@ -475,6 +475,35 @@ other PCs and runs the table).
   thickening), `client/src/map/areas.ts` `AreaLayer` (outline of border edges + name, DM only, over the doors).
   Texts `shared/i18n/fight.{en,de}.ts`. Shortcuts: the trigger reason in the log is English; the DM editor only
   places groups in areas (cells per group come from the AI and are kept as they are).
+- **Fight difficulty** (tests `tests/difficulty.test.ts`, `tests/mcp-difficulty.test.ts`, e2e `difficulty.spec.ts`):
+  `Settings.difficulty` story / normal (default, `difficultyOf`) / hard / brutal; `shared/difficulty.ts` maps each
+  to a band of adjusted XP over `shared/encounter.ts` (`targetOf`: story easy..medium, normal medium..hard, hard
+  hard, brutal deadly..1.5x deadly = `DEADLY_CAP`), `partyLevels` (living party-side PCs, those in the order
+  during a fight), `fightFoes` (living enemy NPCs in the order, else on the scene), `rateTable`, `kinOf` (3 same
+  creature or first name word, 2 same type subtag, 1 same type), `planScale` (one kind repeated or two kinds, at
+  most 8 adds / 24 foes, CR up to max(party avg level, strongest present); score = kin, few adds, near the band's
+  middle; never past the band's top; else the closest from below), `suggestion`, `ratingLine`,
+  `difficultyHeader`. `server/rules/difficulty-log.ts` `logDifficulty` (called in `startCombat`, so prepared
+  fights too): a secret `log.difficulty` line (`_rating`, `_verdict` keys; the adds are names, " / " between the
+  two options). `server/difficulty.ts` `scaleFight {fight?, scene?}` (DM side, buffered; spread into
+  `encounterHandlers`, no table.ts change): a prepared fight's groups grow (same libraryId +1, else a new group in
+  its closest kin's area/cells), or new tokens via `core.placeToken` next to their closest kin (cells within 3
+  squares in line of sight of it, unseen by the PCs first, `spotsIn` ordered; hidden if the kin is; `joinFight`
+  for hidden ones in a fight); refused `err.scale.onTarget` / `noFit` / `noFoes` / `noParty` (no empty undo step);
+  secret `log.scaled`. MCP: `scale_fight` (encounter-mcp.ts; heavy: dispatch, live, worker, MAP_TOOLS), header
+  piece in look_at_table's first line, the rating line in its combat block, `encounter` prints the target and a
+  suggestion, `rateFight` (list_encounters, prepare_encounter) says BELOW / on / above. Client
+  `client/src/dm/DifficultyTag.tsx` (`FightDifficulty` under the initiative header during a fight,
+  `PreparedDifficulty` in the Fights tab; Scale button when below), select in `TableRules.tsx`; texts `diff.*` in
+  `shared/i18n/fight.{en,de}.ts`. AI instructions: connect prompts (full; heavy live and worker), dm skill,
+  start_combat / set_tactics descriptions.
+- **Enemy sense** (`server/rules/tactic-hint.ts`): `foeScore` (out of move + reach = 1000 + distance; else 0.3 per
+  square minus bloodied 1..3 at half HP or less, minus 3 concentrating) is monsterTurn's last sort key, after
+  the "casters" / "weakest" keywords (equal foes: the nearest, as before). `tacticHint` is appended to an NPC's
+  `Turn:` event line for the AI (two best targets with why: concentrating, % HP, caster, low AC; ranged: keep
+  distance; else flank (if the rule is on) / gang up; at 25% HP or less: retreat unless fanatical). Not built:
+  "upgrades" (swapping creatures for stronger ones) when scaling, removing creatures from a fight above the
+  target, a rating tag before the fight starts (the AI gets `encounter`; the DM sees it once it starts).
 - **Running** (Shift): `move {run}` adds `run: true` to the `walk` event (also through `provokingWalk` / `walk()`).
   Clients play `run_*` at `fps.run` (`cellFor`, falling back to `walk_*`); out of a fight they draw it at
   `RUN_PACE` (2x, `client/src/map/stage.ts`), WASD included. Rules unchanged: no speed limit out of a fight, same feet in one
@@ -1087,6 +1116,7 @@ other PCs and runs the table).
 | Server core: actions, rollback, undo, saves, login, view filter, event filter | unit-tested |
 | Windows app (Electron, tray, installer), built-in vs custom campaigns | unit-tested; installer built, unpacked app checked live (signed in, quit, single instance, busy port) |
 | Rules engine (combat, spells, monsters, death saves, rests, creative, talk) | unit-tested; one live round played via MCP + bot |
+| Fight difficulty (setting, rating, scale_fight, enemy target sense) | unit + MCP-tested; e2e on the DM screen (Hard, tag, Scale), screenshot checked; not yet played live with the AI DM |
 | MCP tools, roles, loose names, latency metrics | unit-tested (real MCP client); used live from `tools/ai.ts` |
 | Campaign seed | tested (sheets, tokens in grid, files exist) |
 | Fight replay (record, filter, viewer) | unit-tested; e2e `tests/e2e/replay.spec.ts` (player and DM step through a fight) |

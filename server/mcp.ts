@@ -64,6 +64,8 @@ import { notReady, waitedFor } from './sceneready.ts';
 import { streamTools } from './stream-mcp.ts';
 import { timeLine } from './time.ts';
 import { TIME_OF } from '../shared/time.ts';
+import { difficultyHeader, rateTable, ratingLine } from '../shared/difficulty.ts';
+import { tacticHint } from './rules/tactic-hint.ts';
 import type { Stream } from './stream.ts';
 
 const AI = { role: 'ai' } as const;
@@ -146,8 +148,10 @@ function fmtEvent(s: GameState, e: GameEvent): string | null {
       return e.miss ? `${nameById(s, e.token)}: miss` : `${nameById(s, e.token)} ${e.heal ? 'heals' : 'takes'} ${e.amount}${e.crit ? ' (crit)' : ''}`;
     case 'ping':
       return `${e.who} pings (${e.x},${e.y})`;
-    case 'turn':
-      return `Turn: ${e.name}`;
+    case 'turn': {
+      const hint = tacticHint(s, e.token); // an NPC's turn: who is worth going for (server/rules/tactic-hint.ts)
+      return `Turn: ${e.name}${hint ? ` (${hint})` : ''}`;
+    }
     case 'job':
       return `Job ${e.id} (${e.kind}) ${e.status === 'waiting' ? 'waiting' : e.status}: ${e.brief}${e.text ? ` -> ${e.text}` : ''}`;
     default:
@@ -304,7 +308,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     const s = st();
     const sc = s.scenes[s.activeScene];
     const L: string[] = [];
-    L.push(`AI role: ${s.settings.aiRole} | AI mode: ${aiModeOf(s)}${s.settings.dmCalcs ? ' | DM-based calcs on' : ''} | gambits (creative actions)/fight: ${s.settings.creativeCharges}`);
+    L.push(`AI role: ${s.settings.aiRole} | AI mode: ${aiModeOf(s)}${s.settings.dmCalcs ? ' | DM-based calcs on' : ''} | gambits (creative actions)/fight: ${s.settings.creativeCharges} | ${difficultyHeader(s)}`);
     if (s.sceneChange) { // a scene switch waiting for the players (server/sceneready.ts)
       const ready = waitedFor(s).filter(p => s.sceneChange!.ready.includes(p.id)), wait = notReady(s);
       L.push(`Scene change waiting: to ${s.sceneChange.name} (${s.sceneChange.to}); ready: ${ready.map(p => p.name).join(', ') || 'nobody yet'}; waiting for: ${wait.map(p => p.name).join(', ') || 'nobody'} (it changes by itself when all are ready; scene now=true goes at once)`);
@@ -349,6 +353,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       const cur = cb.order[cb.turn];
       L.push(`Combat round ${cb.round}, turn: ${cur ? nameById(s, cur.tokenId) : '?'} | order: ${cb.order.map(o => `${nameById(s, o.tokenId)} ${o.init}`).join(', ')}`);
       if (cb.tactics) L.push(`Tactics: ${cut(cb.tactics, 200)}`);
+      const rated = rateTable(s);
+      if (rated) L.push(ratingLine(s, rated));
     }
     const pcs = Object.values(s.characters).filter(c => c.kind === 'pc');
     if (pcs.length)
@@ -798,7 +804,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     // ---- combat (server/rules, see shared/rules-api.ts)
     {
       name: 'start_combat',
-      description: 'Start a fight: the engine rolls initiative for the listed tokens (default: every visible one) and starts round 1. Then set_tactics once.',
+      description: "Start a fight: the engine rolls initiative for the listed tokens (default: every visible one) and starts round 1. Then set_tactics once. Check the enemies with encounter before (the table's difficulty setting is the target); the result rates the fight, and when it says below the target call scale_fight (no arguments) right away, before the first enemy turn.",
       shape: { tokens: z.array(tokArg).optional() },
       fn: a => {
         const ids = tokenIds(a.tokens);
@@ -862,7 +868,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'set_tactics',
-      description: 'Monster tactics for this fight, once at the start ("kobolds swarm the weakest, flee at half HP; the shaman stays back and casts"). The engine plays monster turns from it.',
+      description: 'Monster tactics for this fight, once at the start ("kobolds swarm the weakest, flee at half HP; the shaman stays back and casts"). The engine plays monster turns from it; without "weakest" or "casters" it already goes for a foe it reaches that is bloodied or concentrating before the nearest. Keywords: casters first, weakest, flee at half / below 30%, keep distance, hold, finish the downed, aggressive, skirmisher, support, boss.',
       shape: { text: z.string() },
       fn: a => run('tactics', { text: a.text }),
     },

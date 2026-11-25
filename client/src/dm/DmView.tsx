@@ -33,6 +33,7 @@ import { useDrawTool } from '../draw/tool.ts';
 import { HandoutsPanel } from '../handouts/Handouts.tsx';
 import { RewardPanel } from '../rewards/RewardPanel.tsx';
 import { FightsPanel } from './FightsPanel.tsx';
+import { FightDifficulty } from './DifficultyTag.tsx';
 import { StreamPanel } from './StreamPanel.tsx';
 import type { Brush } from '../map/api.ts';
 import { SoundPicker } from '../sfx.tsx';
@@ -249,6 +250,7 @@ function Initiative({ state, open, rp }: { state: GameState; open: (c: CardRef) 
           ? <button className="chip" onClick={() => send({ type: 'endCombat' })}>{t('dm.endFight')}</button>
           : <button className="chip" onClick={() => send({ type: 'startCombat' })}>{t('dm.startFight')}</button>}
       </div>
+      <FightDifficulty state={state} />
       <div className="col scroll grow" style={{ gap: 3 }}>
         {rows.map(r => {
           const c = charOfToken(state, r.tokenId);

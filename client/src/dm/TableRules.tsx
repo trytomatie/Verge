@@ -3,6 +3,7 @@
 import { t } from '../../../shared/i18n/index.ts';
 import type { GameState, Settings } from '../../../shared/types.ts';
 import { send } from '../ui.tsx';
+import { DIFFICULTY_SETTINGS, difficultyOf } from '../../../shared/difficulty.ts';
 
 type Bool = { [K in keyof Settings]-?: Settings[K] extends boolean | undefined ? K : never }[keyof Settings];
 /** Toggles: the setting, its default (when unset), and whether "on" means the setting is false (inverted). */
@@ -24,6 +25,12 @@ export function TableRules({ state }: { state: GameState }) {
   return (
     <div className="col rules">
       <span className="ttl">{t('rules.title')}</span>
+      <label className="row" title={t('diff.settingTip')}>
+        {t('diff.setting')}
+        <select className="field" aria-label={t('diff.setting')} value={difficultyOf(state)} onChange={e => set({ difficulty: e.target.value as Settings['difficulty'] })}>
+          {DIFFICULTY_SETTINGS.map(d => <option key={d} value={d}>{t(`diff.opt.${d}`)}</option>)}
+        </select>
+      </label>
       {TOGGLES.map(([k, def, inv]) => {
         const v = (st[k] ?? def) as boolean;
         return (

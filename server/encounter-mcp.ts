@@ -128,5 +128,22 @@ export function encounterTools({ run, st, pick }: { run: Run; st: () => GameStat
         return run('encounterStart', { id: e.id });
       },
     },
+    {
+      name: 'scale_fight',
+      description:
+        "Bring a fight up to the table's difficulty setting (look_at_table's first line names it) with creatures from the campaign library: the same kind as those in the fight when the library has them, else a fitting CR, fewest creatures first, never past the band's top. " +
+        'fight = a prepared fight (id or name): its groups grow (more of a creature in it, or a new group where its kin stands). Without fight: the enemies on the active scene (a fight about to start or just started) get new tokens next to their kin, out of the party\'s sight when possible, hidden if their kin is; in a fight they roll initiative and join. ' +
+        'Use it when a fight is rated below the target (start_combat, list_encounters and look_at_table say so), especially after the party grew or levelled. It only adds; a fight above the target stays as it is.',
+      shape: { fight: z.string().optional().describe('Prepared fight id or name; leave out for the enemies on the map'), scene: z.string().optional().describe('Scene of the prepared fight (default: the active one)') },
+      fn: a => {
+        const sc = sceneOf(a.scene);
+        if (typeof sc === 'string') return sc;
+        if (!a.fight) return run('scaleFight', {});
+        const e = fightOf(sc, a.fight);
+        if (typeof e === 'string') return e;
+        const r = run('scaleFight', { scene: sc.id, fight: e.id });
+        return r.startsWith('Refused') ? r : `${r}\nNow: ${after(sc, e.id)}`;
+      },
+    },
   ];
 }

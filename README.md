@@ -515,6 +515,20 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
      initiative rolled (during a fight they join it), the tactics are set and the opening line is read out.
      One **Undo** takes the whole start back, also when a hero's step set it off. A trigger fires only once;
      **Start again** starts a fight by hand once more. Nothing fires while **Prepare scene** is on.
+  4. Each prepared fight shows its **difficulty** for the party (see Fight difficulty); one below your setting
+     has **Scale to ...**, which adds creatures from the library to its groups.
+- **Fight difficulty:** **Difficulty** in Table rules (settings) sets how hard fights should be for this party:
+  1. **Story**: easy to medium.
+  2. **Normal** (the default): medium to hard.
+  3. **Hard**: hard.
+  4. **Brutal**: deadly (up to one and a half times the deadly line).
+  The ratings follow the 5e rules (the party's levels, the creatures' CR, more creatures count for more; a party
+  of six or more needs a lot more). During a fight a small tag under **Initiative** rates it (**Trivial**,
+  **Easy**, **Medium**, **Hard**, **Deadly**; hover it for the numbers). When the fight is below your setting,
+  **Scale to Hard** (or your setting) adds creatures from the library, the same kind as those in the fight
+  when there are some, next to them and out of the heroes' sight when it can; they roll initiative and join.
+  One **Undo** takes it back. Creatures need a CR (creature editor) to count. The log also gets a line (only you
+  see it) with the rating and what to add. The AI DM aims for the same setting and scales fights itself.
 - **Tiled maps:** maps built from a PixelLab room's building kit (`docs/map-workflow.md`) come with an
   overlay: the rock tops and rims are drawn over the characters, so someone standing at the top edge of a rock is
   partly behind it. Their walls follow the rock in the picture on 1 ft cells. **Tile kits** (scenes tab) shows a
@@ -588,7 +602,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   popup with **Let in / Always allow / Deny**; known players walk in. The player list there has **Kick**
   (two clicks: disconnects, frees their PC, needs approval again). **The AI may let players in** allows
   the MCP tools `approve_player` / `deny_player`. The lobby is per campaign.
-- **Table rules** (settings): damage numbers for players, players end their own turn, hit chance when
+- **Table rules** (settings): fight difficulty (see above), damage numbers for players, players end their own turn, hit chance when
   aiming, everyone sees death saves, flanking (optional rule: melee advantage with an ally opposite),
   players roll their own initiative (a Roll initiative button; until then they wait at the end of the
   order), DM rulings instead of the engine, enemy HP for players (percent / bar only / hidden), critical
@@ -802,6 +816,14 @@ back to waiting.
 - `encounter` gives the party's 5e XP budget (easy / medium / hard / deadly) and rates a planned group
   (`creatures=["Goblin x3", "CR 1/2 x2"]`) or the enemies on the map, with warnings (a creature above
   the party's level, far past deadly, a party of one or two). Creatures need a CR (creature editor) to count.
+  It also names the table's difficulty setting with its band and, when a group is below it, what to add.
+- **Fight difficulty:** `look_at_table`'s first line names the DM's setting and its band in adjusted XP for the
+  party. `start_combat` answers with the fight's rating against it (and what to add when it is too easy);
+  `scale_fight` adds fitting library creatures next to the enemies on the map (they join a running fight), and
+  `scale_fight fight=<id>` grows a prepared fight. `list_encounters` marks prepared fights below the target.
+  Enemies are a bit smarter: without other tactics the engine's `monster_turn` goes for a foe it reaches that
+  is bloodied or concentrating before the nearest, and each enemy's `Turn:` line carries a hint for the AI
+  (good targets, cover, flanking, retreat when badly hurt unless fanatical).
 
 ## Streaming on Twitch
 

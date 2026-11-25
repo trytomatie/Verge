@@ -18,6 +18,8 @@ import { assess } from '../shared/encounter.ts';
 import { core, isDmSide, newId, refuse, type Ctx, type Handler, type Result } from './table.ts';
 import { rulesHandlers } from './rules/index.ts';
 import { bodies, buffered, has } from './rules/core.ts';
+import { difficultyHandlers } from './difficulty.ts';
+import { bandName, difficultyOf, SETTING_NAME, targetOf } from '../shared/difficulty.ts';
 
 const MAX_GROUPS = 10, MAX_COUNT = 20, MAX_TEXT = 500, MAX_NAME = 60;
 const sceneOf = (s: GameState, id?: Id) => s.scenes[id || s.activeScene];
@@ -142,6 +144,8 @@ function startFight(ctx: Ctx, sc: Scene, e: PreparedFight, why: string): Result 
 }
 
 export const encounterHandlers: Record<string, Handler> = {
+  ...difficultyHandlers, // scaleFight (server/difficulty.ts)
+
   encounterPrep(ctx, a: Input & { scene?: Id; id?: Id }) {
     if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
     const sc = sceneOf(ctx.state, a.scene);
@@ -220,7 +224,9 @@ export function rateFight(s: GameState, e: PreparedFight): string {
   const group = e.groups.flatMap(g => Array.from({ length: g.count }, () => ({ name: s.library[g.libraryId]?.sheet.name || '?', cr: s.library[g.libraryId]?.cr })));
   const r = assess(levels, group);
   if (r.unknown.length === group.length) return 'difficulty unknown (no CR on these creatures; set one in the creature editor)';
-  return `${r.rating.toUpperCase()} (${r.xp} XP x${r.mult} = ${r.adjusted})${r.unknown.length ? `, ${new Set(r.unknown).size} without CR not counted` : ''}`;
+  const tg = targetOf(r.budget, difficultyOf(s));
+  const off = r.adjusted < tg.lo ? ' BELOW the target: scale_fight fight=<id> adds creatures' : r.adjusted > tg.hi ? ' above the target' : ' on target';
+  return `${r.rating.toUpperCase()} (${r.xp} XP x${r.mult} = ${r.adjusted}; ${SETTING_NAME[tg.setting]} wants ${bandName(tg)} ${tg.lo}-${tg.hi}:${off})${r.unknown.length ? `, ${new Set(r.unknown).size} without CR not counted` : ''}`;
 }
 
 /** "Goblin x3 in the bar, Archer on 2 cells" */

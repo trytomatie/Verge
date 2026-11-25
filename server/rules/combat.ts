@@ -16,6 +16,7 @@ import { FEAT_ACTIONS } from '../../shared/feats.ts';
 import { use as featUse } from './feats.ts';
 import { useDoor } from './doors.ts';
 import { restDice } from './hitdice.ts';
+import { logDifficulty } from './difficulty-log.ts';
 import { recordStep } from '../replay.ts';
 import { addRuling, gambitRuling } from '../dmtools.ts';
 import { CONDITIONS } from '../../shared/statblock.ts';
@@ -357,6 +358,7 @@ export const combatHandlers: Record<string, Handler> = {
     reapply(ctx); // spells cast before the fight keep their conditions (a Web stays a web)
     s.combat = { round: 1, turn: 0, order: rolled.map(r => ({ tokenId: r.tokenId, init: r.init, ...(r.waiting ? { waiting: true } : {}) })), economy: Object.fromEntries(rolled.map(r => [r.c.id, freshEconomy(s)])) };
     ctx.log('sys', msg('log.initiative', { order: rolled.map(r => `${name(r.c)} ${r.waiting ? '?' : r.init}`).join(', ') }));
+    logDifficulty(ctx); // the rating against the table's difficulty setting (secret)
     startTurn(ctx);
     return { data: { order: rolled.map(r => ({ token: r.tokenId, name: name(r.c), init: r.init })) } };
   },

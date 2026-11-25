@@ -3,7 +3,9 @@
 // "flee at half" / "flee below 5" / "flee below 30%", "keep distance" (ranged), "hold" (no moving),
 // "finish the downed", "spells first" / "caster" (spells count more, keeps its distance), "support" /
 // "heal allies", "aggressive" (always closes in), "skirmisher" (keeps its distance, picks the weakest),
-// "boss" (daily spells and slots cost half, control stays worth it all fight).
+// "boss" (daily spells and slots cost half, control stays worth it all fight). Without "casters" / "weakest" its
+// target is one it reaches this turn, wounded, concentrating, casting or low-AC ones before the nearest
+// (tactic-hint.ts foeScore).
 // Each turn it rates every square it can walk to: the best of its attack (all of a Multiattack) and its best
 // spell from there (monster-spells.ts pickSpell), minus the risk of standing next to an enemy for ranged
 // creatures (a bow first, "keep distance", spellcasters without a Multiattack), plus getting closer to the
@@ -24,6 +26,7 @@ import { hooks } from './classes.ts';
 import { bark, bodies, freeAt, adjFt, ftPer, gap, has, hostile, isOut, name, route } from './core.ts';
 import { boxesSee, sees } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
+import { foeScore, reachOf } from './tactic-hint.ts';
 
 type Pos = { x: number; y: number; size: number };
 
@@ -166,11 +169,12 @@ export const monsterHandlers: Record<string, Handler> = {
     // ranged: a bow first, "keep distance", or a spellcaster without a Multiattack (spells are its main thing)
     const ranged = !tac.aggressive && (tac.distance || weaponInfo(attacks[0]).reach === 0 || (casts && (tac.spells || !multi)));
     const caster = (x: Character) => x.sheet.spells.length > 0 || !!statsOf(x).castAb;
-    const near = (b: { t: Token }) => gap(s, tok, b.t);
+    // without other orders: one it reaches this turn, the wounded, concentrating or casting ones before the nearest
+    const reachFt = reachOf(c), worth = new Map(foes.map(b => [b, foeScore(s, tok, b, budget * step, reachFt)]));
     // it goes for those it can see (shared/vision.ts); unseen ones only when it sees nobody (it heard them)
     const seen = foes.filter(b => sees(s, c, tok, b.t));
     const target = (seen.length ? seen : foes).slice().sort((p, q) =>
-      (tac.casters ? Number(caster(q.c)) - Number(caster(p.c)) : 0) || (tac.weakest ? p.c.sheet.hp.cur - q.c.sheet.hp.cur : 0) || near(p) - near(q))[0];
+      (tac.casters ? Number(caster(q.c)) - Number(caster(p.c)) : 0) || (tac.weakest ? p.c.sheet.hp.cur - q.c.sheet.hp.cur : 0) || worth.get(p)! - worth.get(q)!)[0];
     const spellFoes = (seen.length ? seen : foes).filter(b => !isOut(b.c)).map(b => b.t);
 
     const castNow = (p: SpellPlan) => {
