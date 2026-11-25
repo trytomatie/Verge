@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import WebSocket from 'ws';
 import cfg from './test-config.json' with { type: 'json' };
+import { joinTable } from './join.ts';
 import type { GameState } from '../../shared/types.ts';
 
 const base = `http://localhost:${cfg.port}`;
@@ -38,10 +39,7 @@ async function dmAct(a: Record<string, unknown>): Promise<{ ok: boolean }> {
 const wen = (s: GameState) => Object.values(s.scenes[s.activeScene].tokens).find(t => s.characters[t.charId!]?.sheet.name.startsWith('Wen'))!;
 
 async function joinAsWen(page: Page) {
-  await page.goto('/');
-  await page.getByLabel('Your name').fill('Chris');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Chris');
   await page.getByRole('button', { name: /Wen Thistlewick/ }).click();
   await expect(page.locator('canvas')).toBeVisible();
 }
@@ -66,10 +64,7 @@ test('a player joins, claims Wen and walks freely with WASD', async ({ page }) =
 test('WASD into a wall: the token stops at it, on screen too, with no refusal', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto('/'); // a new browser context: join again (Chris already plays Wen)
-  await page.getByLabel('Your name').fill('Chris');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Chris'); // a new browser context: join again (Chris already plays Wen)
   await page.waitForFunction(() => !!(window as any).__vergeMap);
   const s0 = await dmState(), t0 = wen(s0), sc = s0.scenes[s0.activeScene];
   const x0 = Math.round(t0.x), y0 = Math.round(t0.y);
@@ -97,10 +92,7 @@ test('WASD into a wall: the token stops at it, on screen too, with no refusal', 
 });
 
 test('a player clicks a square and their token walks there', async ({ page }) => {
-  await page.goto('/'); // a new browser context: join again (Chris already plays Wen)
-  await page.getByLabel('Your name').fill('Chris');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Chris'); // a new browser context: join again (Chris already plays Wen)
   await page.waitForFunction(() => !!(window as any).__vergeMap);
   const before = wen(await dmState());
   const to = await page.evaluate(([x, y]) => (window as any).__vergeMap.square(x, y), [Math.round(before.x) + 2, Math.round(before.y) - 2]); // up and right (Wen may stand between squares after WASD): the action bar covers the bottom of the screen
@@ -138,10 +130,7 @@ test('the language picker switches the DM screen to German at once; ?lang=de wor
 });
 
 test('Enter opens the chat, Enter sends and hands the keys back; a gambit out of combat is free', async ({ page }) => {
-  await page.goto('/');
-  await page.getByLabel('Your name').fill('Chris');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Chris');
   await page.locator('canvas').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Enter');
   await expect(page.locator('#say-box')).toBeFocused();
@@ -155,10 +144,7 @@ test('Enter opens the chat, Enter sends and hands the keys back; a gambit out of
 });
 
 test('the log shows the newest line, also when its tab opens later', async ({ page }) => {
-  await page.goto('/');
-  await page.getByLabel('Your name').fill('Chris');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Chris');
   await page.locator('canvas').click({ position: { x: 5, y: 5 } });
   const say = page.locator('#say-box');
   for (let i = 0; i < 25; i++) {
@@ -184,10 +170,7 @@ test('a player changes their own look from the token menu; the DM sees the new s
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   // earlier tests already claimed Wen for this player, so the claim screen may be skipped
-  await page.goto('/');
-  await page.getByLabel('Your name').fill('Chris');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Chris');
   const claim = page.getByRole('button', { name: /^Wen Thistlewick/ }).first();
   await expect(page.locator('canvas').or(claim).first()).toBeVisible(); // claimed already: the map and the status plaque both match
   if (!(await page.locator('canvas').isVisible())) await claim.click();

@@ -14,12 +14,38 @@ export const admitted = (p: Player | undefined) => !!p && !p.lobby;
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const allowed = (s: GameState, name: string) => (s.settings.allowNames || []).some(n => same(n, name));
 
+const cleanName = (raw: string) => clean(String(raw)).trim().slice(0, 30) || 'Player'; // no control characters (shared/actions/base.ts)
+/** The player who owns this name (a pending claim on it doesn't count). */
+const byName = (s: GameState, name: string) => Object.values(s.players).find(pl => same(pl.name, name) && !pl.claims);
+
+/** A login with the right password from a browser that may carry a player's cookie (`cookieId`, resolved).
+ *  A new name, or a known name with that player's own cookie, joins as joinPlayer does. A known name without
+ *  it is someone else (or the same person on a new device): refused while that player is connected or is an
+ *  AI seat ('taken'), otherwise it waits for the DM as a claim (Player.claims); approving it lets this login
+ *  play as the known player (GameState.aliases), denying it leaves the known player untouched. */
+export function loginPlayer(s: GameState, rawName: string, cookieId?: Id): Player | 'taken' {
+  const name = cleanName(rawName);
+  const known = byName(s, name);
+  if (!known || known.id === cookieId) return joinPlayer(s, name);
+  if (known.online || known.seat) return 'taken';
+  let p = cookieId ? s.players[cookieId] : undefined;
+  if (p?.claims !== known.id) {
+    // a new claim; older turned-away claims on this name go
+    for (const o of Object.values(s.players)) if (o.claims === known.id && o.lobby === 'denied') delete s.players[o.id];
+    p = { id: newId('p'), name: known.name, lobby: 'waiting', claims: known.id };
+    s.players[p.id] = p;
+  } else if (p.lobby === 'denied') p.lobby = 'waiting'; // asks again
+  if (!s.queue.some(q => q.kind === 'join' && q.from === p.id)) s.queue.push({ id: newId('q'), kind: 'join', from: p.id, text: `${p.name} (a known name, from a new browser)` });
+  return p;
+}
+
 /** A login with the right password: finds or adds the player by name; new names wait for approval when
- *  the table asks for it. Mutates the state (outside act(), like the old join; no undo step). */
+ *  the table asks for it. Mutates the state (outside act(), like the old join; no undo step). Trusted callers
+ *  only (a campaign switch moves connected players by name); logins go through loginPlayer. */
 export function joinPlayer(s: GameState, rawName: string): Player {
-  const name = clean(String(rawName)).trim().slice(0, 30) || 'Player'; // no control characters (shared/actions/base.ts)
+  const name = cleanName(rawName);
   const ok = !s.settings.approval || allowed(s, name);
-  let p = Object.values(s.players).find(pl => same(pl.name, name));
+  let p = byName(s, name);
   if (!p) {
     p = { id: newId('p'), name, ...(ok ? {} : { lobby: 'waiting' as const }) };
     s.players[p.id] = p;
@@ -41,7 +67,18 @@ export const lobbyHandlers: Record<string, Handler> = {
     const s = ctx.state, p = s.players[a.player];
     if (!mayDecide(s, ctx.actor.role)) return 'Only the DM lets players in (Settings: AI may approve)';
     if (!p) return 'No such player';
+    const known = p.claims ? s.players[p.claims] : undefined;
+    if (known) {
+      // a claim on a known name: this login plays as that player from now on (app.ts resolves the alias)
+      s.aliases = { ...s.aliases, [p.id]: known.id };
+      delete s.players[p.id];
+      dropRequest(s, p.id);
+      known.lobby = undefined;
+      ctx.log('sys', msg('log.approved', { name: known.name }));
+      return;
+    }
     p.lobby = undefined;
+    delete p.claims; // its player is gone: a new player of that name
     if (a.always && !allowed(s, p.name)) s.settings.allowNames = [...(s.settings.allowNames || []), p.name];
     dropRequest(s, p.id);
     ctx.log('sys', msg('log.approved', { name: p.name }));

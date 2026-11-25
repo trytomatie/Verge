@@ -3,12 +3,10 @@
 // their own pages; the portrait opens the sheet, Esc the options, the inventory button its drawer.
 import { expect, test, type Page } from '@playwright/test';
 import cfg from './test-config.json' with { type: 'json' };
+import { joinTable } from './join.ts';
 
 async function joinAsMop(page: Page) {
-  await page.goto('/');
-  await page.getByLabel('Your name').fill('Barry');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Barry');
   // a new browser context joins as the same player again: Barry may already play Mop
   const claim = page.getByRole('button', { name: /Mop Grubb.*(free|AI|take over)/ });
   await expect(claim.or(page.locator('[data-slot="0"]'))).toBeVisible();

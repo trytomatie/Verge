@@ -5,6 +5,7 @@
 import { expect, test } from '@playwright/test';
 import WebSocket from 'ws';
 import cfg from './test-config.json' with { type: 'json' };
+import { joinTable } from './join.ts';
 import type { GameState } from '../../shared/types.ts';
 
 const base = `http://localhost:${cfg.port}`;
@@ -25,10 +26,7 @@ const grunda = (s: GameState) => Object.values(s.characters).find(c => c.sheet.n
 test('a prepared reward: New reward, items and a spell through the pickers, Save draft, Give; the player takes one', async ({ page, browser }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto('/');
-  await page.getByLabel('Your name').fill('Hilde');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Hilde');
   await page.getByRole('button', { name: /Grunda Halfbread/ }).click();
   await expect(page.locator('canvas')).toBeVisible();
 

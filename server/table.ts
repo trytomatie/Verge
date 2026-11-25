@@ -201,7 +201,8 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
       const mine = actingChar(s, ctx.actor.id); // with battle extras: the one whose turn it is
       token = mine && tokenOfChar(s, mine.id)?.id;
     }
-    let who = a.as || (token ? nameOf(s, token) : ctx.actor.role === 'player' ? s.players[ctx.actor.id]?.name || 'Player' : 'DM');
+    // `as` (a name to speak under) is the DM side's, for voicing NPCs; a player speaks as their own PC or name
+    let who = (isDmSide(ctx.actor) && a.as) || (token ? nameOf(s, token) : ctx.actor.role === 'player' ? s.players[ctx.actor.id]?.name || 'Player' : 'DM');
     // spoken to someone (the Talk action): "Wen → Snikkle", so the AI DM knows who should answer
     if (a.to && tokenOf(s, a.to)) who = `${who} → ${nameOf(s, a.to)}`;
     // a hidden character who speaks out loud gives itself away: shown on the map (else players read words from nobody)
@@ -373,9 +374,15 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
   setSheet(ctx, a: { char: Id; patch: Record<string, unknown> }) {
     const c = ctx.state.characters[a.char];
     if (!c) return 'No such character';
-    // Players may edit their own notes, inventory and look (sprite, portrait); everything else is the DM's.
-    const own = ['notes', 'inventory', 'gold', 'sprite', 'portrait'];
-    if (!isDmSide(ctx.actor) && !(controls(ctx, c.id) && Object.keys(a.patch).every(k => own.includes(k)))) return refuse('err.notAllowed');
+    // Players may edit their own notes and look (sprite, portrait); everything else (gold, inventory too) is the DM's.
+    if (!a.patch || typeof a.patch !== 'object') return 'Nothing to change';
+    if (!isDmSide(ctx.actor)) {
+      const own = ['notes', 'sprite', 'portrait'], { notes, portrait } = a.patch;
+      if (!(controls(ctx, c.id) && Object.keys(a.patch).every(k => own.includes(k)))) return refuse('err.notAllowed');
+      if (notes != null && (typeof notes !== 'string' || notes.length > 5000)) return 'Notes are text, up to 5000 characters';
+      // a picture path on this server (/c/..., /assets/...) or an http(s) link, nothing that could run or break out
+      if (portrait && (typeof portrait !== 'string' || portrait.length > 500 || !/^(\/(?![/\\])|https?:\/\/)[^\s"'<>\\`()]*$/i.test(portrait))) return 'A portrait is a picture path or an http(s) link';
+    }
     for (const [k, v] of Object.entries(a.patch)) {
       if (k === 'hp') continue;
       if (k === 'sprite') {

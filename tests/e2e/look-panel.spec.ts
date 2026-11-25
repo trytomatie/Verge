@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test';
 import WebSocket from 'ws';
 import cfg from './test-config.json' with { type: 'json' };
+import { joinTable } from './join.ts';
 import type { GameState } from '../../shared/types.ts';
 
 const base = `http://localhost:${cfg.port}`;
@@ -20,10 +21,7 @@ async function dmState(): Promise<GameState> {
 }
 
 test('the Look panel covers neither the Dice / Draw / Emote buttons nor the action bar', async ({ page }) => {
-  await page.goto('/');
-  await page.getByLabel('Your name').fill('Chris');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Chris');
   const claim = page.getByRole('button', { name: /^Wen Thistlewick/ }).first();
   await expect(page.locator('canvas').or(claim).first()).toBeVisible();
   if (!(await page.locator('canvas').isVisible())) await claim.click();

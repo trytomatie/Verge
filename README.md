@@ -57,6 +57,10 @@ still only need the link and the password in their browser.
 
 Open the link, type your name and the table password, pick your character. If the DM asks for approval
 (on by default with `--tunnel`), a new name waits on a "Waiting for the DM to let you in..." screen first.
+Your browser remembers you for 30 days. A name the table already knows only gets straight in from that
+player's own browser: while they are at the table nobody else can log in with it ("That name is already at
+the table"), and from another browser (a new device, cleared cookies) the login waits for the DM, even with
+approval off. When the DM lets it in, that browser plays as the known player.
 
 - **Create a character** (when the DM allows it under Settings): "Create a new character" on the pick screen
   opens a BG3-style builder: Race (subrace, traits, picks), Class (the 12 PHB classes and the Artificer from
@@ -621,7 +625,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   describe the creature; the AI DM builds it (`create_npc`) and it opens in the editor for you to check.
   Saving, editing and deleting are undoable; placed copies keep their own stats.
 - **Lobby** (settings): **Players need my approval to join**. A new name lands in the DM queue and a
-  popup with **Let in / Always allow / Deny**; known players walk in. The player list there has **Kick**
+  popup with **Let in / Always allow / Deny**; known players walk in from their own browser (a known name
+  from another browser always asks: "<name> logs in from a new browser"; letting it in hands that browser the
+  player and their PC). The player list there has **Kick**
   (two clicks: disconnects, frees their PC, needs approval again). **The AI may let players in** allows
   the MCP tools `approve_player` / `deny_player`. The lobby is per campaign.
 - **Table rules** (settings): fight difficulty (see above), damage numbers for players, players end their own turn, hit chance when

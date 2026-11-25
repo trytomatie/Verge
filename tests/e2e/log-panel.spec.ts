@@ -3,12 +3,10 @@
 // double-click on the header puts it back; dragging the open tab pins it; unpinned it closes again.
 import { expect, test, type Page } from '@playwright/test';
 import cfg from './test-config.json' with { type: 'json' };
+import { joinTable } from './join.ts';
 
 async function join(page: Page) {
-  await page.goto('/');
-  await page.getByLabel('Your name').fill('Barry');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Barry');
   const claim = page.getByRole('button', { name: /Mop Grubb.*(free|AI|take over)/ });
   await expect(claim.or(page.locator('[data-slot="0"]'))).toBeVisible();
   if (await claim.isVisible()) await claim.click();

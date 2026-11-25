@@ -9,7 +9,7 @@ import type { ClientMsg, ServerMsg } from '../shared/protocol.ts';
 import type { Actor, GameState } from '../shared/types.ts';
 import { clientIp, COOKIE, loadConfig, loginBlocked, makeAuth, newStreamKey, originOk, recordFailure, writeConfig, type Who } from './auth.ts';
 import { campaignStore } from './campaigns.ts';
-import { admitted, joinPlayer } from './lobby.ts';
+import { admitted, joinPlayer, loginPlayer } from './lobby.ts';
 import { createHub } from './events.ts';
 import { createMcp } from './mcp.ts';
 import { createSeatMcp } from './seat-mcp.ts';
@@ -76,7 +76,12 @@ export async function startServer(opts: ServerOptions = {}) {
   // player ids from before a campaign switch -> their id in the open campaign (cookies carry the old one)
   // shortcut: in memory only; after a restart a player of another campaign logs in again.
   const moved = new Map<string, string>();
-  const resolve = (who: Who): Who => (who.role === 'player' && !table.state.players[who.id] && moved.has(who.id) ? { role: 'player', id: moved.get(who.id)! } : who);
+  // ... and approved name claims (server/lobby.ts loginPlayer): the claimant's id -> the player it plays as
+  const resolve = (who: Who): Who => {
+    if (who.role !== 'player' || table.state.players[who.id]) return who;
+    const id = table.state.aliases?.[who.id] || moved.get(who.id);
+    return id ? { role: 'player', id } : who;
+  };
   /** Does this client get the table? The DM and the stream page always; players once the DM let them in (server/lobby.ts). */
   const seated = (who: Who) => who.role !== 'player' || admitted(table.state.players[who.id]);
 
@@ -96,8 +101,16 @@ export async function startServer(opts: ServerOptions = {}) {
     setImmediate(() => {
       broadcastQueued = false;
       settleSceneChange(table); // a player left: a scene change may wait for nobody now (server/sceneready.ts)
-      for (const [ws, who] of clients) {
+      for (let [ws, who] of clients) {
         try {
+          const as = resolve(who);
+          if (as !== who && as.role === 'player' && table.state.players[as.id]) {
+            // an approved name claim: this socket now plays as the known player
+            clients.set(ws, (who = as));
+            const pl = table.state.players[as.id];
+            pl.online = true;
+            send(ws, { t: 'hello', you: { role: 'player', id: pl.id, name: pl.name } });
+          }
           if (seated(who)) {
             send(ws, { t: 'state', s: stateFor(who) });
             continue;
@@ -206,6 +219,11 @@ export async function startServer(opts: ServerOptions = {}) {
     if ((cfg.tunnel || tunnel) && s.settings.approval === undefined) s.settings.approval = true;
     for (const [ws, w] of clients) {
       if (w.role !== 'player') continue;
+      // a waiting claim on a known name (server/lobby.ts loginPlayer) must not become that name in the other campaign
+      if (table.state.players[w.id]?.claims) {
+        ws.close(4001, 'unknown player');
+        continue;
+      }
       const p = joinPlayer(s, table.state.players[w.id]?.name || '');
       p.online = true;
       moved.set(w.id, p.id);
@@ -300,14 +318,21 @@ export async function startServer(opts: ServerOptions = {}) {
     '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml',
     '.woff2': 'font/woff2', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.ico': 'image/x-icon',
   };
-  /** What /c/ hands to players: a campaign's pictures and sounds, never its state, campaign.json or notes. */
-  const PUBLIC_MEDIA = /\.(png|jpe?g|webp|gif|svg|mp3|ogg|wav)$/i;
+  /** What /c/ hands to players: a campaign's pictures and sounds, never its state, campaign.json or notes. No SVG:
+   *  it can carry script, and an imported campaign brings files nobody checked (nothing ships or uploads SVG). */
+  const PUBLIC_MEDIA = /\.(png|jpe?g|webp|gif|mp3|ogg|wav)$/i;
 
   /** Serves a file from inside `base`; false if it isn't there (or tries to leave `base`). */
   function serveFile(res: http.ServerResponse, base: string, rel: string, cache = 'no-cache') {
-    const file = path.resolve(base, '.' + path.posix.normalize('/' + decodeURIComponent(rel)));
+    let name: string;
+    try {
+      name = decodeURIComponent(rel);
+    } catch {
+      return false; // a broken %-escape
+    }
+    const file = path.resolve(base, '.' + path.posix.normalize('/' + name));
     if (!file.startsWith(path.resolve(base) + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': cache });
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': cache, 'x-content-type-options': 'nosniff' });
     fs.createReadStream(file)
       .on('error', e => {
         console.error('[http] could not read', file, e);
@@ -368,6 +393,7 @@ export async function startServer(opts: ServerOptions = {}) {
 
       if (p === '/api/login' && req.method === 'POST') {
         const ip = clientIp(req);
+        if (!originOk(req)) return json(res, 403, { error: 'Wrong origin' });
         if (loginBlocked(ip)) return json(res, 429, { error: 'Too many tries, wait a few minutes', errorKey: 'err.tooManyTries' });
         const b = await body(req, 10_000);
         if (!auth.checkPassword(String(b.password || ''))) {
@@ -376,13 +402,16 @@ export async function startServer(opts: ServerOptions = {}) {
         }
         const s = table.state;
         const before = JSON.stringify([s.players, s.queue]);
-        const player = joinPlayer(s, String(b.name || '')); // shortcut: outside act(); no undo step for joins
+        // a known name needs that player's own cookie; otherwise it is refused while they're here, or waits for the DM
+        const had = auth.who(req), mine = had?.role === 'player' ? resolve(had) : undefined;
+        const player = loginPlayer(s, String(b.name || ''), mine?.role === 'player' ? mine.id : undefined); // shortcut: outside act(); no undo step for joins
+        if (player === 'taken') return json(res, 409, { error: 'That name is already at the table', errorKey: 'err.nameTaken' });
         if (JSON.stringify([s.players, s.queue]) !== before) {
           hub.push('action', { who: player.name, action: { type: 'join', waiting: !!player.lobby } });
           broadcastState();
           saver.save(s);
         }
-        return json(res, 200, { ok: true, waiting: !!player.lobby }, { 'set-cookie': auth.cookie(req, { role: 'player', id: player.id }) });
+        return json(res, 200, { ok: true, waiting: !!player.lobby, id: player.id }, { 'set-cookie': auth.cookie(req, { role: 'player', id: player.id }) });
       }
       // dev review tool (server/review.ts): screenshot + marks into reviews/; 404 without --dev
       // dev only, from this machine only: write the save now (a restart script calls it before stopping the server, which
@@ -407,8 +436,10 @@ export async function startServer(opts: ServerOptions = {}) {
       if (p === '/api/logout' && req.method === 'POST') return json(res, 200, { ok: true }, { 'set-cookie': `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` });
 
       if (p === '/dm') {
+        const ip = clientIp(req);
+        if (loginBlocked(ip)) return void res.writeHead(429, { 'content-type': 'text/plain; charset=utf-8' }).end('Too many tries, wait a few minutes');
         if (!auth.checkDmKey(url.searchParams.get('key') || '')) {
-          recordFailure(clientIp(req));
+          recordFailure(ip);
           res.writeHead(403).end('Wrong DM key');
           return;
         }

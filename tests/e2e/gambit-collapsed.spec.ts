@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test';
 import WebSocket from 'ws';
 import cfg from './test-config.json' with { type: 'json' };
+import { joinTable } from './join.ts';
 import type { GameState } from '../../shared/types.ts';
 
 const base = `http://localhost:${cfg.port}`;
@@ -38,10 +39,7 @@ test('gambit with the bar slid away: on screen, free out of a fight, greyed off-
   await dm.act({ type: 'endCombat' }); // a fight left over from another spec
   expect((await dm.act({ type: 'settings', patch: { aiRole: 'off', playersRollInit: false, prep: false, creativeCharges: 2 } })).ok).toBe(true);
 
-  await page.goto('/');
-  await page.getByLabel('Your name').fill('Barry');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Barry');
   const claim = page.getByRole('button', { name: /Mop Grubb.*(free|AI|take over)/ });
   await expect(claim.or(page.locator('[data-slot="0"]'))).toBeVisible();
   if (await claim.isVisible()) await claim.click();

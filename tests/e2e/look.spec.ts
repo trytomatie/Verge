@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test';
 import WebSocket from 'ws';
 import cfg from './test-config.json' with { type: 'json' };
+import { joinTable } from './join.ts';
 import type { GameState } from '../../shared/types.ts';
 import { parseLook } from '../../shared/look.ts';
 
@@ -34,10 +35,7 @@ test('a player builds a look from parts; the token on the map is baked from it',
   const dm = await dmSocket();
   expect((await dm.act({ type: 'settings', patch: { allowCreate: true } })).ok).toBe(true);
 
-  await page.goto('/');
-  await page.getByLabel('Your name').fill('Lia');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Lia');
   await page.getByRole('button', { name: 'Create a new character' }).click();
   const cc = page.locator('.cc');
   await cc.getByRole('button', { name: /Appearance/ }).click();

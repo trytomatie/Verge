@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import WebSocket from 'ws';
 import cfg from './test-config.json' with { type: 'json' };
+import { joinTable } from './join.ts';
 import type { GameState } from '../../shared/types.ts';
 
 const base = `http://localhost:${cfg.port}`;
@@ -34,10 +35,7 @@ test('one conversation window: the NPC line, options, your words and the answer 
   await dm.act({ type: 'talkEnd' });
   expect((await dm.act({ type: 'settings', patch: { aiRole: 'off', prep: false } })).ok).toBe(true);
 
-  await page.goto('/');
-  await page.getByLabel('Your name').fill('Tali');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Tali');
   const claim = page.getByRole('button', { name: /Mop Grubb.*(free|AI|take over)/ });
   await expect(claim.or(page.locator('[data-slot="0"]'))).toBeVisible();
   if (await claim.isVisible()) await claim.click();

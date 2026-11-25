@@ -6,6 +6,7 @@ import WebSocket from 'ws';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import cfg from './test-config.json' with { type: 'json' };
+import { joinTable } from './join.ts';
 import type { GameState } from '../../shared/types.ts';
 
 const base = `http://localhost:${cfg.port}`;
@@ -46,10 +47,7 @@ test('a battle extra: the player gets its turn, acts with its bar, and it goes b
   await ai.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${cfg.mcpToken}` } } }));
   const call = async (name: string, args: Record<string, unknown> = {}) => ((await ai.callTool({ name, arguments: args })) as any).content.map((c: any) => c.text).join('\n') as string;
 
-  await page.goto('/');
-  await page.getByLabel('Your name').fill('Ula');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Ula');
   await page.getByRole('button', { name: /Brother Ostric/ }).click();
   await expect(page.locator('[data-slot="0"]')).toBeVisible();
 
