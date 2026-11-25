@@ -31,5 +31,7 @@ export const bundleOptions = (entry: string, outfile: string): BuildOptions => (
 if (import.meta.main) {
   const root = path.resolve(import.meta.dirname, '..');
   await build(bundleOptions(path.join(root, 'desktop/main.ts'), path.join(root, 'desktop/dist/main.mjs')));
-  console.log('desktop/dist/main.mjs');
+  // the launcher window's preload: sandboxed, so CommonJS, and only electron (provided) is loaded
+  await build({ entryPoints: [path.join(root, 'desktop/preload.ts')], outfile: path.join(root, 'desktop/dist/preload.cjs'), bundle: true, platform: 'node', format: 'cjs', target: 'node22', external: ['electron'], minify: true, logLevel: 'warning' });
+  console.log('desktop/dist/main.mjs, desktop/dist/preload.cjs');
 }

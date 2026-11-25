@@ -1,18 +1,23 @@
-// Verge for Windows: Electron's main process runs the Verge server itself (server/app.ts), opens the DM
-// screen already signed in (the DM cookie is set in the window's session, no key in a URL) and sits in the
-// tray. Closing the window keeps the table running; Quit saves and stops it.
+// Verge for Windows: Electron's main process opens a launcher (client/launcher.html: pick a campaign, Start
+// table) and sits in the tray. Start runs the Verge server itself (server/app.ts via desktop/table.ts) and
+// opens the DM screen already signed in (the DM cookie is set in the window's session, no key in a URL).
+// Closing the DM screen keeps the table running; Stop table saves, stops the server and shows the launcher
+// again; Quit saves and stops it. No server (and no open port) until the DM presses Start.
+// The launcher is served from the app files over verge://app/ (dist/ and assets/, so the UI kit's /assets/
+// URLs work as in the game) and talks to this process only through desktop/preload.ts.
 // Bundled by desktop/build.ts into desktop/dist/main.mjs. Test flags: --data <dir> (skips the first-start
 // questions) and --port <n>.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { app, BrowserWindow, clipboard, dialog, Menu, screen, session, shell, Tray, type MenuItemConstructorOptions } from 'electron';
-import { startServer, type Verge } from '../server/app.ts';
+import { pathToFileURL } from 'node:url';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, protocol, screen, session, shell, Tray, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
 import { COOKIE } from '../server/auth.ts';
 import { installCrashGuards } from '../server/crash.ts';
 import { connectSteps } from '../shared/connect.ts';
 import { setLang, t } from '../shared/i18n/index.ts';
 import { dataPaths, defaultDataDir, importTable, onScreen, prepareDataDir, readBounds, readLocation, writeBounds, writeLocation, type DataPaths } from './data.ts';
+import { tableControl, type TableControl } from './table.ts';
 
 const argv = process.argv;
 const arg = (f: string) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : undefined);
@@ -26,17 +31,20 @@ const boundsFile = path.join(app.getPath('userData'), 'window.json');
 const resources = app.isPackaged ? path.join(process.resourcesPath, 'app-files') : app.getAppPath();
 const builtInDir = path.join(resources, 'campaigns');
 const iconFile = app.isPackaged ? path.join(resources, 'icon.ico') : path.join(resources, 'desktop/build/icon.ico');
+const LAUNCHER = 'verge://app/launcher.html';
+protocol.registerSchemesAsPrivileged([{ scheme: 'verge', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
-let verge: Verge | null = null;
+let table: TableControl | null = null;
 let data: DataPaths;
-let win: BrowserWindow | null = null;
+let win: BrowserWindow | null = null; // the DM screen (only while a table runs)
+let launcher: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let quitting = false;
 let hintShown = false;
 
 // errors nothing caught: logged and the game saved; an uncaught exception then says so and quits (server/crash.ts)
 installCrashGuards(
-  () => verge?.flush(),
+  () => table?.verge?.flush(),
   (code, err) => {
     dialog.showErrorBox(t('desk.fail.title'), String((err as Error)?.stack || err));
     app.exit(code);
@@ -45,8 +53,8 @@ installCrashGuards(
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => void showWindow());
-  app.on('window-all-closed', () => {}); // the table keeps running in the tray
+  app.on('second-instance', () => void showFront());
+  app.on('window-all-closed', () => {}); // a table keeps running in the tray; closing the launcher quits itself
   app.on('before-quit', e => {
     if (quitting) return;
     e.preventDefault();
@@ -57,33 +65,111 @@ else {
 
 async function boot() {
   setLang(app.getLocale().slice(0, 2));
+  protocol.handle('verge', serveAppFile);
+  listenLauncher();
   const dir = arg('--data') ? path.resolve(arg('--data')!) : readLocation(locationFile) || (await firstStart());
   if (!dir) return quit();
   data = prepareDataDir(dir);
-  try {
-    verge = await startServer({
-      root: resources,
-      configFile: data.configFile,
-      savesDir: data.savesDir,
-      campaignsDir: builtInDir, // shipped with the app, read-only
-      customCampaignsDir: data.customCampaignsDir,
-      distDir: path.join(resources, 'dist'),
-      assetsDir: path.join(resources, 'assets'),
-      port: arg('--port') ? Number(arg('--port')) : undefined,
-    });
-  } catch (err) {
-    const e = err as NodeJS.ErrnoException & { port?: number };
-    if (e.code === 'EADDRINUSE') dialog.showErrorBox(t('desk.port.title', { port: e.port ?? '' }), t('desk.port.text', { port: e.port ?? '', file: data.configFile }));
-    else dialog.showErrorBox(t('desk.fail.title'), String(e?.stack || e));
-    return quit();
-  }
+  table = tableControl({ data, resources, port: arg('--port') ? Number(arg('--port')) : undefined });
   makeTray();
-  await showWindow();
+  await showLauncher();
 }
 
 function fail(err: unknown) {
   dialog.showErrorBox(t('desk.fail.title'), String((err as Error)?.stack || err));
   void quit();
+}
+
+/** The table if it runs, else the launcher (tray click, Verge started a second time). */
+async function showFront() {
+  if (table?.verge) await showWindow();
+  else if (table) await showLauncher();
+}
+
+/* ----------------------------------------------------------------------- launcher */
+
+/** verge://app/<path>: the built client (dist/) and the UI art (assets/), nothing else from the app files. */
+function serveAppFile(req: Request): Response | Promise<Response> {
+  const u = new URL(req.url);
+  const rel = path.normalize(decodeURIComponent(u.pathname)).replace(/^[\\/]+/, '');
+  const dist = path.join(resources, 'dist');
+  const assets = path.join(resources, 'assets');
+  const tries = [path.join(dist, rel)];
+  if (rel.startsWith('assets' + path.sep)) tries.push(path.join(assets, rel.slice('assets'.length + 1)));
+  if (u.host === 'app')
+    for (const f of tries)
+      if ([dist, assets].some(base => f.startsWith(base + path.sep)) && fs.statSync(f, { throwIfNoEntry: false })?.isFile()) return net.fetch(pathToFileURL(f).href);
+  return new Response('Not found', { status: 404 });
+}
+
+async function showLauncher() {
+  if (launcher) {
+    if (launcher.isMinimized()) launcher.restore();
+    launcher.show();
+    launcher.focus();
+    return;
+  }
+  const w = (launcher = new BrowserWindow({
+    width: 520,
+    height: 720,
+    minWidth: 420,
+    minHeight: 560,
+    title: 'Verge',
+    icon: iconFile,
+    backgroundColor: '#0c0b0f',
+    autoHideMenuBar: true,
+    // a sandboxed page with only the calls in desktop/preload.ts
+    webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(app.getAppPath(), 'desktop/dist/preload.cjs') },
+  }));
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  w.webContents.on('will-navigate', e => e.preventDefault());
+  // the DM closed it without starting a table: nothing to keep running (after Start it's destroyed, no close event)
+  w.on('close', () => {
+    if (!table?.verge) void quit();
+  });
+  w.on('closed', () => {
+    if (launcher === w) launcher = null;
+  });
+  await w.loadURL(LAUNCHER);
+}
+
+function listenLauncher() {
+  const ok = (e: IpcMainInvokeEvent) => !!launcher && e.sender === launcher.webContents && e.senderFrame?.url.startsWith('verge://app/');
+  ipcMain.handle('launcher:info', e => (ok(e) && table ? table.info() : null));
+  ipcMain.handle('launcher:start', (e, id: unknown) => (ok(e) ? startTable(String(id)) : null));
+  ipcMain.handle('launcher:open', (e, what: unknown) => {
+    if (!ok(e)) return;
+    const dir = what === 'campaigns' ? data.customCampaignsDir : what === 'saves' ? data.savesDir : what === 'data' ? data.dir : '';
+    if (dir) void shell.openPath(dir);
+  });
+  ipcMain.handle('launcher:quit', e => void (ok(e) && quit()));
+}
+
+/** Starts the server with this campaign, then the DM screen replaces the launcher. An error goes back to it. */
+async function startTable(campaign: string) {
+  if (!table) return null;
+  const r = await table.start(campaign);
+  if (!r.ok) return r;
+  refreshTray();
+  await showWindow();
+  launcher?.destroy();
+  return r;
+}
+
+/** Saves and stops the server, closes the DM screen and shows the launcher again. */
+async function stopTable() {
+  if (!table?.verge) return;
+  saveBounds();
+  const w = win;
+  win = null;
+  w?.destroy();
+  try {
+    await table.stop();
+  } catch (e) {
+    console.error('[stop]', e);
+  }
+  refreshTray();
+  await showLauncher();
 }
 
 /* ------------------------------------------------------------------- first start */
@@ -134,6 +220,7 @@ async function offerImport(dir: string) {
 /* ------------------------------------------------------------------------- window */
 
 async function showWindow() {
+  const verge = table?.verge;
   if (!verge) return;
   if (win) {
     if (win.isMinimized()) win.restore();
@@ -171,6 +258,7 @@ async function showWindow() {
     e.preventDefault();
     if (/^https?:/.test(url)) void shell.openExternal(url);
   });
+  // closing keeps the table running in the tray (Stop table / Quit destroy it, no close event)
   w.on('close', e => {
     saveBounds();
     if (quitting) return;
@@ -179,7 +267,10 @@ async function showWindow() {
     if (!hintShown && tray) tray.displayBalloon({ iconType: 'info', title: 'Verge', content: t('desk.hidden') });
     hintShown = true;
   });
-  w.on('session-end', () => void verge?.stop()); // Windows logs off: the save is written first thing
+  w.on('closed', () => {
+    if (win === w) win = null;
+  });
+  w.on('session-end', () => void table?.verge?.stop()); // Windows logs off: the save is written first thing
   await w.loadURL(base + '/');
 }
 
@@ -194,6 +285,7 @@ function saveBounds() {
 
 /** The link to hand players: the internet link while it runs, else this PC's address in the home network. */
 function playerLink() {
+  const verge = table?.verge;
   if (!verge) return '';
   if (verge.publicUrl()) return verge.publicUrl();
   const lan = Object.values(os.networkInterfaces())
@@ -202,23 +294,33 @@ function playerLink() {
   return `http://${lan?.address || 'localhost'}:${verge.port}`;
 }
 
+function refreshTray() {
+  const v = table?.verge;
+  if (!tray) return;
+  if (!v) return tray.setToolTip(t('desk.tipIdle'));
+  const camp = v.campaigns.list().find(c => c.id === v.campaigns.active());
+  tray.setToolTip(t('desk.tip', { campaign: camp?.name || v.campaigns.active() }));
+}
+
 function makeTray() {
   tray = new Tray(iconFile);
-  const refresh = () => {
-    if (!tray || !verge) return;
-    const camp = verge.campaigns.list().find(c => c.id === verge!.campaigns.active());
-    tray.setToolTip(t('desk.tip', { campaign: camp?.name || verge.campaigns.active() }));
-  };
-  refresh();
-  tray.on('click', () => void showWindow());
+  refreshTray();
+  tray.on('click', () => void showFront());
   tray.on('right-click', () => {
-    refresh();
-    tray?.popUpContextMenu(Menu.buildFromTemplate(menu(refresh)));
+    refreshTray();
+    tray?.popUpContextMenu(Menu.buildFromTemplate(menu()));
   });
 }
 
-function menu(refresh: () => void): MenuItemConstructorOptions[] {
-  const v = verge!;
+function menu(): MenuItemConstructorOptions[] {
+  const folders: MenuItemConstructorOptions[] = [
+    { label: t('desk.campaignsFolder'), click: () => void shell.openPath(data.customCampaignsDir) },
+    { label: t('desk.savesFolder'), click: () => void shell.openPath(data.savesDir) },
+  ];
+  const quitItem: MenuItemConstructorOptions = { label: t('desk.quit'), click: () => void quit() };
+  const v = table?.verge;
+  // no table: only what works without the server
+  if (!v) return [{ label: t('desk.launcher'), click: () => void showLauncher() }, { type: 'separator' }, ...folders, { type: 'separator' }, quitItem];
   const running = v.tunnel.running();
   const tunnelItems: MenuItemConstructorOptions[] = !running
     ? [{ label: t('desk.tunnelStart'), click: openTunnel }]
@@ -237,27 +339,29 @@ function menu(refresh: () => void): MenuItemConstructorOptions[] {
         click: () => {
           const r = v.campaigns.switchTo(c.id);
           if (typeof r === 'string') void ask({ type: 'warning', message: r });
-          refresh();
+          refreshTray();
         },
       })),
     },
     { type: 'separator' },
-    { label: t('desk.campaignsFolder'), click: () => void shell.openPath(data.customCampaignsDir) },
-    { label: t('desk.savesFolder'), click: () => void shell.openPath(data.savesDir) },
+    ...folders,
     { label: t('desk.connectAi'), click: () => void connectAi() },
     { type: 'separator' },
-    { label: t('desk.quit'), click: () => void quit() },
+    { label: t('desk.stop'), click: () => void stopTable() },
+    quitItem,
   ];
 }
 
 function copyLink() {
+  const v = table?.verge;
+  if (!v) return;
   const url = playerLink();
   clipboard.writeText(url);
-  tray?.displayBalloon({ iconType: 'info', title: t('desk.copied'), content: t('desk.copiedText', { url, password: verge!.cfg.password }) });
+  tray?.displayBalloon({ iconType: 'info', title: t('desk.copied'), content: t('desk.copiedText', { url, password: v.cfg.password }) });
 }
 
 function openTunnel() {
-  verge?.tunnel.open(
+  table?.verge?.tunnel.open(
     url => tray?.displayBalloon({ iconType: 'info', title: 'Verge', content: url }),
     () => void ask({ type: 'warning', message: t('desk.missing.title'), detail: t('desk.missing.text') }),
   );
@@ -265,7 +369,8 @@ function openTunnel() {
 
 /** The MCP URL and token, with buttons to copy them (the dialog comes back until Close). */
 async function connectAi() {
-  const v = verge!;
+  const v = table?.verge;
+  if (!v) return;
   const url = `${v.url}/mcp`;
   const token = v.cfg.mcpToken;
   const copies = [url, token, connectSteps(url, token)[0].copy!];
@@ -292,7 +397,7 @@ async function quit() {
   quitting = true;
   saveBounds();
   try {
-    await verge?.stop();
+    await table?.stop();
   } catch (e) {
     console.error('[quit]', e);
   }
