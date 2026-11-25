@@ -8,7 +8,6 @@
 // Bundled by desktop/build.ts into desktop/dist/main.mjs. Test flags: --data <dir> (skips the first-start
 // questions) and --port <n>.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, protocol, screen, session, shell, Tray, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron';
@@ -309,11 +308,7 @@ function saveBounds() {
 function playerLink() {
   const verge = table?.verge;
   if (!verge) return '';
-  if (verge.publicUrl()) return verge.publicUrl();
-  const lan = Object.values(os.networkInterfaces())
-    .flat()
-    .find(a => a && a.family === 'IPv4' && !a.internal);
-  return `http://${lan?.address || 'localhost'}:${verge.port}`;
+  return verge.publicUrl() || verge.lanUrl() || verge.url; // server/lan.ts; localhost only without a network
 }
 
 function refreshTray() {

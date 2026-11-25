@@ -16,7 +16,9 @@ npm start -- --tunnel        # also opens a Cloudflare link for players over the
 
 The first start writes `verge.config.json` with the table password, the DM key, the AI token and the stream key, and
 prints the links (the DM screen shows the player link and the table password later too: **Settings > Players join**,
-the password behind Show). The same card has **Open internet link**: it starts the Cloudflare tunnel while the
+the password behind Show). The player link is this PC's address in your home network (like `http://192.168.1.23:8090`),
+which friends on the same Wi-Fi can open; `localhost` only works on your own PC and is shown only when there is no
+network. While the table runs in Prepare (Windows app) the card says players can't join yet instead. The same card has **Open internet link**: it starts the Cloudflare tunnel while the
 table runs (the link appears a few seconds later; Close stops it), so `--tunnel` is only needed to have it open
 from the start. For the tunnel, install cloudflared once: `winget install --id Cloudflare.cloudflared`.
 
@@ -76,6 +78,9 @@ Your browser remembers you for 30 days. A name the table already knows only gets
 player's own browser: while they are at the table nobody else can log in with it ("That name is already at
 the table"), and from another browser (a new device, cleared cookies) the login waits for the DM, even with
 approval off. When the DM lets it in, that browser plays as the known player.
+
+If there is no character to pick and the DM hasn't allowed creating one, the pick screen says so ("No character to
+pick yet"): wait there, the DM is told and can let you create one.
 
 - **Create a character** (when the DM allows it under Settings): "Create a new character" on the pick screen
   opens a BG3-style builder: Race (subrace, traits, picks), Class (the 12 PHB classes and the Artificer from
@@ -365,7 +370,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 
 - **Characters:** Party tab: "New character" opens the character builder ("DM: skip the checks" makes anything);
   "Lv +1" (or the token menu's "Grant a level") lets a PC level up, "Level up" opens the screen for a PC
-  you run. Settings: "Players may create characters".
+  you run. Settings: "Players may create characters" (on for a new empty campaign, which has no PCs to pick).
+  When a player at the table has nothing to pick and may not create one, a notice at the top says who is waiting,
+  with **Let players create characters** (or make them one in the Party tab).
 - **Grant spell…** (token menu or a PC's card): any spell of levels 0-6 as a grid of icons (search, filter
   by level and class, tooltip on hover); pick "With spell slots" (learned for good: always prepared, kept
   on level-ups) or "Innate" (1-3 per long rest or at will), then Grant (or double-click the spell). The card
@@ -657,7 +664,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Lobby** (settings): **Players need my approval to join**. A new name lands in the DM queue and a
   popup with **Let in / Always allow / Deny**; known players walk in from their own browser (a known name
   from another browser always asks: "<name> logs in from a new browser"; letting it in hands that browser the
-  player and their PC). The player list there has **Kick**
+  player and their PC). One request per name: a player who closes the browser while waiting takes the request
+  (and the popup) along, it comes back if they reload, and a new try from another browser replaces the old one. The player list there has **Kick**
   (two clicks: disconnects, frees their PC, needs approval again). **The AI may let players in** allows
   the MCP tools `approve_player` / `deny_player`. The lobby is per campaign.
 - **Table rules** (settings): fight difficulty (see above), damage numbers for players, players end their own turn, hit chance when

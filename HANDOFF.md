@@ -964,7 +964,12 @@ other PCs and runs the table).
   new name `Player.lobby = 'waiting'` + a 'join' queue item; handlers `approve` (`always` ->
   `settings.allowNames`), `deny`, `kick` (DM; the AI only with `settings.aiApproves`). main.ts sends a
   player who isn't let in only `{t:'lobby'}` (no state, events, /c/ files or actions; 'denied' closes the
-  socket with 4003); `viewFor` hides waiting players. Client: `client/src/lobby/Lobby.tsx`.
+  socket with 4003); `viewFor` hides waiting players. One request per name: `loginPlayer` drops older waiting
+  records/claims of the name (their sockets get 4001), app.ts drops a waiting player's request when their last
+  socket closes (`leaveLobby`) and puts it back on connect (`requestJoin`); `approve` refuses a player already in.
+  `shared/lobby.ts` `stuckPlayers` (let in, online, no PC, nothing pickable, `allowCreate` off): the player's
+  Claim screen says so and the DM gets `StuckNotice` (one click sets `allowCreate`); `emptyState` (new empty
+  campaign) has `allowCreate: true`. Client: `client/src/lobby/Lobby.tsx`.
 - **Table rules**: optional `Settings` fields, unset = default behaviour (`shared/types.ts`): showDamage
   (view.ts eventFor: `noNum`), playerEndTurn (nextTurn), enemyHp (view.ts publicHp), hitChance (bar.tsx),
   critRule (rollEv -> dice `critMax`), flanking (core.ts `flanked`), deathSavesPublic (viewFor),
@@ -1096,7 +1101,9 @@ other PCs and runs the table).
   (password + name -> player, cookie), `/dm?key=`, `/stream?key=` (above), `/c/*` campaign files, `/assets/*` sprites, websocket
   `/ws`, MCP, Vite middleware in `--dev`, cloudflared with `--tunnel`. Every folder is an option (config,
   saves, built-in and custom seeds, dist, assets; defaults = the repo); port 0 = any free port. Returns
-  `{ url, port, cfg, publicUrl(), tunnel.open/close/running, campaigns.list/active/switchTo, dmCookie(), stop() }`;
+  `{ url, port, cfg, publicUrl(), lanUrl(), tunnel.open/close/running, campaigns.list/active/switchTo, dmCookie(), stop() }`;
+  `lanUrl()` (`server/lan.ts`, also in the DM's `/api/session` and the tray's Copy player link) is the home-network
+  player link, '' while it listens on 127.0.0.1 only (Prepare, or `--tunnel` at start);
   `stop()` flushes the save first, then closes sockets and the port; a busy port rejects with EADDRINUSE.
   Saves: `saves/<campaign>/state.json` (atomic) + history; seed `<seeds>/<id>/campaign.json`.
 - **Dev review tool** (`client/src/review/`, `server/review.ts`, tests `tests/review.test.ts`, e2e `review.spec.ts`):

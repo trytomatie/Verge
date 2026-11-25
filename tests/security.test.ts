@@ -348,3 +348,65 @@ test('HTTP login: Origin checked, /dm rate-limited, a known name needs its cooki
     await v.stop();
   }
 });
+
+/** A DM socket that keeps the latest state: act() sends an action, until() waits for a state that matches. */
+async function dmSocket(url: string, cookie: string) {
+  const ws = new WebSocket(url.replace('http', 'ws') + '/ws', { headers: { cookie } });
+  let state: GameState | null = null, n = 0;
+  const waiters: (() => void)[] = [];
+  ws.on('message', d => {
+    const m = JSON.parse(String(d));
+    if (m.t === 'state') (state = m.s), waiters.splice(0).forEach(w => w());
+  });
+  const until = async (ok: (s: GameState) => boolean, what: string) => {
+    const end = Date.now() + 3000;
+    while (!state || !ok(state)) {
+      if (Date.now() > end) throw new Error(`timed out: ${what}`);
+      await new Promise<void>(r => (waiters.push(r), setTimeout(r, 100)));
+    }
+    return state;
+  };
+  await until(() => true, 'first state');
+  const act = (a: Record<string, unknown>) =>
+    new Promise<{ ok: boolean; error?: string }>(ok => {
+      const id = ++n;
+      const on = (d: WebSocket.RawData) => { const m = JSON.parse(String(d)); if (m.t === 'res' && m.id === id) (ws.off('message', on), ok(m)); };
+      ws.on('message', on);
+      ws.send(JSON.stringify({ t: 'act', id, a }));
+    });
+  return { ws, act, until };
+}
+
+test('HTTP lobby: a closed page takes its request along; a new login of the name replaces the old one and closes its page', async () => {
+  resetFailures();
+  const v = await startServer(server());
+  const sock = (cookie: string) => new WebSocket(v.url.replace('http', 'ws') + '/ws', { headers: { cookie } });
+  const dm = await dmSocket(v.url, `${COOKIE}=${v.dmCookie()}`);
+  const asks = (s: GameState) => s.queue.filter(q => q.kind === 'join');
+  try {
+    assert.ok((await dm.act({ type: 'settings', patch: { approval: true } })).ok);
+    const a = await login(v.url, 'Anna', v.cfg.password);
+    const aId = (await a.clone().json()).id;
+    const wa = sock(cookieOf(a));
+    await new Promise(ok => wa.on('message', ok)); // the lobby view
+    await dm.until(s => asks(s).length === 1 && asks(s)[0].from === aId, 'Anna asks');
+    wa.close();
+    await dm.until(s => asks(s).length === 0, 'the closed page takes its request along');
+    // she reloads: the same player asks again
+    const wa2 = sock(cookieOf(a));
+    await dm.until(s => asks(s).length === 1 && asks(s)[0].from === aId, 'back in the queue');
+    // a second browser: replaces the first, whose page is told it is gone
+    const closed = new Promise<number>(ok => wa2.on('close', ok));
+    const b = await (await login(v.url, 'Anna', v.cfg.password)).json();
+    assert.equal(b.waiting, true);
+    assert.equal(await closed, 4001);
+    const s = await dm.until(s => asks(s).length === 1 && asks(s)[0].from === b.id, 'only the newest request');
+    assert.equal(s.players[aId], undefined);
+    assert.equal(Object.values(s.players).filter(p => p.name === 'Anna').length, 1);
+    assert.equal((await dm.act({ type: 'approve', player: aId })).ok, false, 'the stale Anna can not be let in');
+  } finally {
+    dm.ws.close();
+    resetFailures();
+    await v.stop();
+  }
+});

@@ -26,7 +26,7 @@ import { AiPresenceBadge } from '../aipresence.tsx';
 import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
 import { TradeLayer } from '../shop/Trade.tsx';
-import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, LangPicker, LogList, Portrait, send, skillLabel, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
+import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, LangPicker, LogList, Portrait, send, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
 import { AdvSwitch, DieButton, UiIcon } from '../toggle.tsx';
 import { TimeAnnounce, TimePlaque } from '../time.tsx';
 import { CalendarClock } from '../clock.tsx';
@@ -38,6 +38,7 @@ import { RestCard } from '../restcard.tsx';
 import { usePanelSound } from '../audio/ui.tsx';
 import { LookHost } from '../LookDialog.tsx';
 import { GainFx } from '../uifx/fx.tsx';
+import { pickablePcs } from '../../../shared/lobby.ts';
 
 export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   // the PCs this player plays: their own and, during a fight, battle extras (Combat.extra). `mine` is the one
@@ -303,6 +304,13 @@ function Claim({ state, me }: { state: GameState; me?: Id }) {
     <div className="row" style={{ height: '100%', justifyContent: 'center', padding: 16 }}>
       <div className="win col" style={{ width: 'min(520px, 100%)', gap: 10 }}>
         <span className="ttl" style={{ fontSize: 15 }}>{t('pl.pick')}</span>
+        {/* nothing to pick and no permission to make one: the DM sees a notice (shared/lobby.ts stuckPlayers) */}
+        {!state.settings.allowCreate && !pickablePcs(state).length && (
+          <div className="col no-pcs" role="status" style={{ gap: 4 }}>
+            <b>{t('pl.noPcs')}</b>
+            <span className="dim">{t('pl.noPcsHint')}</span>
+          </div>
+        )}
         {pcs.map(c => (
           <button key={c.id} className="row chip" disabled={!!c.player && !!state.players[c.player]?.online} onClick={() => send({ type: 'claim', char: c.id })} style={{ textAlign: 'left', padding: 6 }}>
             <Portrait c={c} size={40} />

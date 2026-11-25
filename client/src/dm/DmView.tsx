@@ -17,7 +17,7 @@ import { AiChat, AiLink } from './AiChat.tsx';
 import { DmTrade } from '../shop/DmTrade.tsx';
 import { Campaigns } from './Campaigns.tsx';
 import { TableRules } from './TableRules.tsx';
-import { JoinActions, JoinToast, LobbySettings } from '../lobby/Lobby.tsx';
+import { JoinActions, JoinToast, LobbySettings, StuckNotice } from '../lobby/Lobby.tsx';
 import { CreatureButtons, NewCreatureButton } from './CreatureEditor.tsx';
 import { bringParty, openSceneEditor, SceneEditorHost, switchToScene } from './SceneEditor.tsx';
 import { KitEditorHost, openKitEditor } from './KitEditor.tsx';
@@ -231,7 +231,10 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
         <Browse state={state} open={open} onMark={markArea} marking={marking} />
       </div>
       <Toasts />
-      <JoinToast state={state} />
+      <div className="join-stack">
+        <JoinToast state={state} />
+        <StuckNotice state={state} />
+      </div>
     </div>
   );
 }

@@ -1,7 +1,9 @@
 // The lobby (server/lobby.ts): the player's waiting screen, the DM's Approve / Deny buttons (queue card and
-// a popup when someone new asks) and the lobby settings with the player list (kick).
+// a popup when someone new asks), the DM's notice when a player has no character to pick, and the lobby settings
+// with the player list (kick).
 import { useEffect, useState } from 'react';
 import { t } from '../../../shared/i18n/index.ts';
+import { stuckPlayers } from '../../../shared/lobby.ts';
 import type { GameState, QueueItem } from '../../../shared/types.ts';
 import type { Lobby } from '../net.ts';
 import { send } from '../ui.tsx';
@@ -62,6 +64,25 @@ export function JoinToast({ state }: { state: GameState }) {
   );
 }
 
+/** The DM's notice when a player at the table has nothing to pick and may not create a character (shared/lobby.ts). */
+export function StuckNotice({ state }: { state: GameState }) {
+  const names = stuckPlayers(state).map(p => p.name).join(', ');
+  const [closed, setClosed] = useState('');
+  if (!names || closed === names) return null;
+  return (
+    <div className="win col join-toast stuck-notice" role="alert">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <span className="ttl">{t('lobby.stuck', { names })}</span>
+        <button className="icon-btn" onClick={() => setClosed(names)} aria-label={t('ui.close')}>✕</button>
+      </div>
+      <span className="dim">{t('lobby.stuckHint')}</span>
+      <div className="row">
+        <button className="chip on" onClick={() => send({ type: 'settings', patch: { allowCreate: true } })}>{t('lobby.letCreate')}</button>
+      </div>
+    </div>
+  );
+}
+
 /** Settings: approval on/off, the AI may approve, always-allowed names, and the players (kick). */
 export function LobbySettings({ state }: { state: GameState }) {
   const st = state.settings;
@@ -87,6 +108,8 @@ export function LobbySettings({ state }: { state: GameState }) {
           <span className="grow">{p.name}</span>
           <span className="dim">{p.lobby ? t(`lobby.st.${p.lobby}`) : p.online ? t('lobby.st.online') : t('lobby.st.offline')}</span>
           {p.lobby === 'waiting' ? (
+            // only while they ask (their page is open): a closed browser waits with no Let in (server/lobby.ts leaveLobby)
+            state.queue.some(q => q.kind === 'join' && q.from === p.id) &&
             <button className="chip on" onClick={() => send({ type: 'approve', player: p.id })}>{t('lobby.approve')}</button>
           ) : !p.lobby && (
             // two clicks: the first arms it
