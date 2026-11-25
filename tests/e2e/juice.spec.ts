@@ -1,7 +1,7 @@
 // End to end: interface juice (client/src/uifx). Grunda's player watches while the DM hurts and heals her
 // (the HP bar's lagging chunk, then a smooth fill), gives her gold and an item (coins and the item icon fly to
-// the Inventory button) and grants a level (the light burst and the fanfare); she clicks End turn out of her
-// turn (the bar shakes with the denied tick) and rolls a die (the landing clack). Then the same with reduced
+// the Inventory button) and grants a level (the light burst and the fanfare); End turn with no fight is refused
+// (the bar shakes with the denied tick) and she rolls a die (the landing clack). Then the same with reduced
 // effects: nothing flies or shakes, the sounds still play. window.__vergeSfx records every sound.
 import { expect, test, type Page } from '@playwright/test';
 import WebSocket from 'ws';
@@ -91,10 +91,13 @@ test('juice: HP chunk, flying coins and items, level burst, denied shake, dice c
   await page.screenshot({ path: 'test-results/juice-level.png' });
   await expect.poll(() => heard(page)).toContain('juice.fanfare');
   await expect(page.getByTestId('fx-level')).toBeHidden({ timeout: 3000 });
+  expect((await dm.act({ type: 'undo' })).ok).toBe(true); // the grant goes again: later tests see Grunda as she was
+  await expect.poll(() => g().levelUps || 0).toBe(0);
 
-  // the denied signal (the second test sends a real refusal): the bar shakes with the tick
+  // a refusal: End turn with no fight goes through the bar's own send() and the server says no; the bar
+  // shakes with the tick (a click on a greyed slot does the same without asking the server)
   await clearHeard(page);
-  await page.evaluate(() => dispatchEvent(new Event('verge-denied')));
+  await page.evaluate(url => import(url).then(m => m.send({ type: 'nextTurn' })), '/src/ui.tsx');
   await expect(bar).toHaveClass(/fx-deny(?!-)/);
   await expect.poll(() => heard(page)).toContain('juice.denied');
   await expect(bar).not.toHaveClass(/fx-deny/, { timeout: 1000 });
@@ -119,32 +122,10 @@ test('juice: HP chunk, flying coins and items, level burst, denied shake, dice c
   await expect(page.locator('.actionbar')).toHaveClass(/fx-deny-soft/);
   await expect.poll(() => heard(page)).toEqual(expect.arrayContaining(['coin', 'juice.denied']));
 
-  // clean up: the level waits, the gold and rope go back
+  // clean up: the gold and the rope go back
   await page.evaluate(() => localStorage.removeItem('verge.juice'));
   await dm.act({ type: 'takeGold', from: id, amount: 45 });
+  await dm.act({ type: 'takeItem', from: id, item: 'Rope', qty: 1 });
   expect(errors).toEqual([]);
   dm.close();
-});
-
-test('juice: a refused action (End turn with no fight, refused by the server) and a greyed slot shake the bar', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(() => ((window as unknown as { __vergeSfx: string[] }).__vergeSfx = []));
-  await page.goto('/');
-  await page.getByLabel('Your name').fill('Hilde');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
-  await page.getByRole('button', { name: /Grunda Halfbread/ }).click();
-  await expect(page.locator('canvas')).toBeVisible();
-  await page.locator('canvas').first().click({ position: { x: 5, y: 5 } });
-  // no fight: the server refuses nextTurn; a greyed slot click is refused locally the same way
-  const disabled = page.locator('.actionbar button.islot.off').first();
-  if (await disabled.count()) {
-    await disabled.click();
-    await expect(page.locator('.actionbar')).toHaveClass(/fx-deny/);
-  }
-  await page.evaluate(url => import(url).then(m => m.send({ type: 'nextTurn' })), '/src/ui.tsx'); // the bar's own send()
-  await expect(page.locator('.actionbar')).toHaveClass(/fx-deny/);
-  await expect.poll(() => heard(page)).toContain('juice.denied');
-  expect(errors).toEqual([]);
 });
