@@ -12,17 +12,17 @@ import type { Character, Id } from '../../shared/types.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { cleanSpriteId } from '../../shared/look.ts';
 import { sizeCells } from '../../shared/grid.ts';
-import { freeSpot } from '../../shared/scenes.ts';
+import { arrivalSquares } from '../../shared/scenes.ts';
 import { controls, isDmSide, newId, refuse, scene, type Ctx, type Handler } from '../table.ts';
 
 const PORTRAIT = /^(\/c\/[\w./-]{1,200}|\/assets\/[\w./-]{1,200}|data:image\/png;base64,[A-Za-z0-9+/=]{1,60000})$/;
 
-/** The first free spot near the middle of the active scene for a medium token (5 x 5 cells on fine scenes). */
+/** Where a new PC stands on the active scene: with the party, at the scene's party entry (or its middle when it
+ *  has none), on the nearest free square a medium token (5 x 5 cells on fine scenes) can walk to from there. */
 function freeSquare(ctx: Ctx): { x: number; y: number } | undefined {
   const sc = scene(ctx.state);
   if (!sc) return;
-  const size = sizeCells(1, sc.grid);
-  return freeSpot(sc, Math.floor((sc.grid.cols - size + 1) / 2), Math.floor((sc.grid.rows - size + 1) / 2), size);
+  return arrivalSquares(sc, [sizeCells(1, sc.grid)], Object.values(sc.tokens))[0];
 }
 
 export const createHandlers: Record<string, Handler> = {

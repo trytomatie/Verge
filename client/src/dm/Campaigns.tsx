@@ -18,7 +18,8 @@ async function call(body?: object): Promise<List | null> {
   return j;
 }
 
-export function Campaigns() {
+/** online: players at the table now (a new campaign opens at once and they move along). */
+export function Campaigns({ online = 0 }: { online?: number }) {
   const [data, setData] = useState<List | null>(null);
   const [name, setName] = useState('');
   const [template, setTemplate] = useState('');
@@ -37,6 +38,13 @@ export function Campaigns() {
       if (done) toast(done);
     }
     return r;
+  };
+  // Create opens the new campaign right away (connected players follow, as on Switch)
+  const create = async () => {
+    const made = (await run({ op: 'create', name, template })) as (List & { id?: string }) | null;
+    if (!made?.id) return;
+    setName('');
+    await run({ op: 'switch', id: made.id }, t('camp.createdOpen', { name: name.trim() }));
   };
   const importFile = async (f: File | undefined) => {
     if (!f) return;
@@ -80,7 +88,7 @@ export function Campaigns() {
         }),
       ])}
       <span className="dim">{t('camp.customHint')}</span>
-      <form className="col" style={{ gap: 4 }} onSubmit={e => (e.preventDefault(), name.trim() && run({ op: 'create', name, template }, t('camp.created')).then(r => r && setName('')))}>
+      <form className="col" style={{ gap: 4 }} onSubmit={e => (e.preventDefault(), name.trim() && void create())}>
         <span className="ttl">{t('camp.new')}</span>
         <input className="field" value={name} onChange={e => setName(e.target.value)} placeholder={t('camp.namePh')} maxLength={60} aria-label={t('camp.name')} />
         <select className="field" value={template} onChange={e => setTemplate(e.target.value)} aria-label={t('camp.template')}>
@@ -88,6 +96,7 @@ export function Campaigns() {
           {data.list.map(c => <option key={c.id} value={c.id}>{t('camp.from', { name: c.name })}</option>)}
         </select>
         <button className="btn gold" disabled={busy || !name.trim()}>{t('camp.create')}</button>
+        <span className="dim">{online ? t('camp.createMoves', { n: online }) : t('camp.createOpens')}</span>
       </form>
       <button className="btn" disabled={busy} onClick={() => file.current?.click()}>{t('camp.import')}</button>
       <input ref={file} type="file" accept=".json,application/json" hidden onChange={e => importFile(e.target.files?.[0])} />

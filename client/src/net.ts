@@ -21,6 +21,9 @@ let connected = false;
 /** Not at the table: waiting for the DM, turned away/kicked, or unknown here (log in again). */
 export type Lobby = 'waiting' | 'denied' | 'gone' | null;
 let lobby: Lobby = null;
+/** DM only: the last write of the save (server/app.ts sends { t: 'saved' }); null until the first one. */
+export type Saved = { ok: boolean; at: number } | null;
+let saved: Saved = null;
 let reqN = 0;
 const pending = new Map<number, (r: Res) => void>();
 const stateSubs = new Set<() => void>();
@@ -60,6 +63,7 @@ export function connect(path = wsPath) {
     if (m.t === 'hello') me = m.you;
     else if (m.t === 'state') (state = unpackState(m.s)), (lobby = null);
     else if (m.t === 'lobby') lobby = m.status;
+    else if (m.t === 'saved') saved = { ok: m.ok, at: Date.now() }; // this browser's clock (the server's may differ)
     else if (m.t === 'ev') return eventSubs.forEach(f => f(m.e));
     else if (m.t === 'pos') {
       const sc = state?.scenes[state.activeScene], tk = sc?.tokens[m.token];
@@ -114,11 +118,11 @@ const subscribe = (f: () => void) => {
   stateSubs.add(f);
   return () => void stateSubs.delete(f);
 };
-let snap: { state: GameState | null; me: Me | null; connected: boolean; lobby: Lobby } = { state, me, connected, lobby };
+let snap: { state: GameState | null; me: Me | null; connected: boolean; lobby: Lobby; saved: Saved } = { state, me, connected, lobby, saved };
 const getSnap = () => {
-  if (snap.state !== state || snap.me !== me || snap.connected !== connected || snap.lobby !== lobby) snap = { state, me, connected, lobby };
+  if (snap.state !== state || snap.me !== me || snap.connected !== connected || snap.lobby !== lobby || snap.saved !== saved) snap = { state, me, connected, lobby, saved };
   return snap;
 };
 
-/** React hook: { state, me, connected }, re-rendering on every state message. */
+/** React hook: { state, me, connected, lobby, saved }, re-rendering on every state message. */
 export const useGame = () => useSyncExternalStore(subscribe, getSnap);

@@ -137,6 +137,20 @@ test('createCharacter: players need the setting; the PC is bound to them and get
   assert.ok(table.act(DM, { type: 'createCharacter', input: fighter({ skills: [] }), override: true }).ok);
 });
 
+test('createCharacter: the new PC stands at the party entry, next to whoever is there already', () => {
+  const s = makeState();
+  s.scenes.s1.entry = '8,6'; // the middle (5,4) is free too: the PC must not land there
+  const table = createTable(s, { rng: () => 3 });
+  const spot = (r: { data?: unknown }) => { const tk = table.state.scenes.s1.tokens[(r.data as { token: string }).token]; return [tk.x, tk.y]; };
+  assert.deepEqual(spot(table.act(DM, { type: 'createCharacter', input: fighter(), override: true })), [8, 6], 'on the entry square');
+  const second = spot(table.act(DM, { type: 'createCharacter', input: fighter({ name: 'Brom 2' }), override: true }));
+  assert.notDeepEqual(second, [8, 6], 'not on top of the first');
+  assert.ok(Math.max(Math.abs(second[0] - 8), Math.abs(second[1] - 6)) <= 1, `next to the entry: ${second}`);
+  // no entry: the middle, as before
+  delete table.state.scenes.s1.entry;
+  assert.deepEqual(spot(table.act(DM, { type: 'createCharacter', input: fighter({ name: 'Brom 3' }), override: true })), [5, 4]);
+});
+
 test('rollAbilities: 4d6 drop lowest on the server, once, logged; the creation must use those values', () => {
   const q = [6, 5, 4, 1, 3, 3, 3, 3, 2, 2, 2, 2, 6, 6, 6, 6, 1, 1, 1, 1, 4, 4, 4, 4];
   const table = createTable(makeState(), { rng: () => q.shift() ?? 1 });

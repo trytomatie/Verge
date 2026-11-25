@@ -23,6 +23,7 @@ import { createTable } from './table.ts';
 import { settleSceneChange } from './sceneready.ts';
 import { startTunnel, type Tunnel } from './tunnel.ts';
 import { lanUrl } from './lan.ts';
+import { dmKeyPage, pageLang } from './dmpage.ts';
 import { createStream } from './stream.ts';
 import { createTwitchChat, type TwitchChat } from './twitch-irc.ts';
 import { eventFor, fightFor, tokenVisible, viewFor } from './view.ts';
@@ -74,7 +75,14 @@ export async function startServer(opts: ServerOptions = {}) {
   const reviewsDir = path.resolve(opts.reviewsDir || process.env.VERGE_REVIEWS_DIR || path.join(root, 'reviews'));
   if (opts.fresh) fs.rmSync(path.join(savesDir, cfg.campaign), { recursive: true, force: true });
 
-  let saver = makeSaver(cfg.campaign, savesDir);
+  // the DM's "Saved" indicator: each write of the save goes to the DM's screens only (never to players)
+  let lastSave: { ok: boolean; at: number } | null = null;
+  const saved = (ok: boolean) => {
+    lastSave = { ok, at: Date.now() };
+    for (const [ws, who] of clients) if (who.role === 'dm') send(ws, { t: 'saved', ...lastSave });
+  };
+  const saverFor = (id: string) => makeSaver(id, savesDir, undefined, undefined, saved);
+  let saver = saverFor(cfg.campaign);
   const campaigns = campaignStore(savesDir, seedsDir, customDir);
   const hub = createHub();
   const clients = new Map<WebSocket, Who>();
@@ -215,9 +223,8 @@ export async function startServer(opts: ServerOptions = {}) {
     },
   });
 
-  if (cfg.tunnel && table.state.settings.approval === undefined) table.state.settings.approval = true; // over the internet: ask first
   for (const p of Object.values(table.state.players)) p.online = false; // nobody is connected yet (a saved flag would hold up scene changes)
-  // true: open with the curtain up (the DM's "Prepare scene" toggle takes it down); false: open it to the players
+  // true: open with the players' curtain closed (settings.prep; the DM's "Curtain" switch opens it); false: open it to the players
   if (opts.prep !== undefined && !!table.state.settings.prep !== opts.prep) table.act({ role: 'dm' }, { type: 'settings', patch: { prep: opts.prep } });
 
   /* ---------------------------------------------------------------------- campaigns */
@@ -230,7 +237,7 @@ export async function startServer(opts: ServerOptions = {}) {
     saver.save(table.state);
     saver.flush();
     const s = load(id, savesDir, seeds);
-    if ((cfg.tunnel || tunnel) && s.settings.approval === undefined) s.settings.approval = true;
+    if (cfg.tunnel || tunnel) s.settings.approval = true; // the internet link is open: new names wait in this campaign too
     for (const [ws, w] of clients) {
       if (w.role !== 'player') continue;
       // a waiting claim on a known name (server/lobby.ts loginPlayer) must not become that name in the other campaign
@@ -246,7 +253,7 @@ export async function startServer(opts: ServerOptions = {}) {
     }
     stream.flush(); // the old campaign's stream.json, before the path changes
     cfg.campaign = id;
-    saver = makeSaver(id, savesDir);
+    saver = saverFor(id);
     try {
       writeConfig(cfgFile, { campaign: id }, true); // the next start opens it too
     } catch (e) {
@@ -451,12 +458,16 @@ export async function startServer(opts: ServerOptions = {}) {
       if (p === '/api/logout' && req.method === 'POST') return json(res, 200, { ok: true }, { 'set-cookie': `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` });
 
       if (p === '/dm') {
-        const ip = clientIp(req);
-        if (loginBlocked(ip)) return void res.writeHead(429, { 'content-type': 'text/plain; charset=utf-8' }).end('Too many tries, wait a few minutes');
-        if (!auth.checkDmKey(url.searchParams.get('key') || '')) {
+        // without the right key: a page in the browser's language on where the DM link comes from (server/dmpage.ts)
+        const ip = clientIp(req), key = url.searchParams.get('key') || '';
+        const page = (status: number, why: 'missing' | 'wrong' | 'blocked') =>
+          void res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" })
+            .end(dmKeyPage(pageLang(req.headers['accept-language']), why));
+        if (loginBlocked(ip)) return page(429, 'blocked');
+        if (!key) return page(403, 'missing'); // no guess, so no failed try
+        if (!auth.checkDmKey(key)) {
           recordFailure(ip);
-          res.writeHead(403).end('Wrong DM key');
-          return;
+          return page(403, 'wrong');
         }
         res.writeHead(302, { location: '/', 'set-cookie': auth.cookie(req, { role: 'dm' }) }).end();
         return;
@@ -605,6 +616,7 @@ export async function startServer(opts: ServerOptions = {}) {
       if (pl && requestJoin(table.state, pl)) saver.save(table.state); // still waiting: their request is back in the queue
       send(ws, { t: 'hello', you: { role: who.role, id: pl?.id, name: pl?.name } });
       if (seated(who)) send(ws, { t: 'state', s: stateFor(who) });
+      if (who.role === 'dm' && lastSave) send(ws, { t: 'saved', ...lastSave });
       broadcastState(); // a waiting player gets the lobby view from here
       ws.on('message', raw => {
         let m: ClientMsg;
@@ -689,7 +701,9 @@ export async function startServer(opts: ServerOptions = {}) {
   /** Opens the Cloudflare link for players (again: nothing). onMissing: cloudflared isn't installed. */
   function openTunnel(onUrl?: (url: string) => void, onMissing?: () => void) {
     if (tunnel || localOnly) return; // preparing: nobody from outside
-    if (table.state.settings.approval === undefined) table.state.settings.approval = true; // over the internet: ask first
+    // over the internet anyone with the link may try: new names wait for the DM, every time the link opens
+    // (the DM may switch it off again while it runs)
+    if (!table.state.settings.approval) table.act({ role: 'dm' }, { type: 'settings', patch: { approval: true } });
     tunnel = startTunnel(
       cfg,
       local,

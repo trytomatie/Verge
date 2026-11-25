@@ -40,4 +40,5 @@ export type ServerMsg =
   | { t: 'pos'; token: Id; x: number; y: number; facing?: string } // a token moved (out of combat: no full state)
   | { t: 'pong' } // the answer to a client's ping (net.ts: a link that stays silent is dropped and dialled again)
   | { t: 'lobby'; status: 'waiting' | 'denied' } // instead of the state while the DM hasn't let this player in (server/lobby.ts)
+  | { t: 'saved'; ok: boolean; at: number } // DM only: the save was written (ok) or failed and is retried (server/store.ts makeSaver)
   | { t: 'res'; id: number; ok: boolean; error?: string; errorKey?: string; errorParams?: Record<string, string | number>; data?: unknown };

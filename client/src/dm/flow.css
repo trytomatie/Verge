@@ -1,0 +1,22 @@
+/* DM-flow bits (DmView.tsx): the empty-map hint, the save indicator, the Invite players popup, the desktop app's
+   "preparing" banner. Kept here so the DM screen's layout CSS (theme.css) stays untouched. */
+
+/* a scene without a map picture: a small hint in the middle of the empty grid */
+.map-empty-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; display: flex; flex-direction: column;
+  align-items: center; gap: 6px; padding: 10px 14px; background: rgba(12, 11, 15, .82); border: 2px solid var(--edge-in); text-align: center; max-width: calc(100% - 32px); }
+
+/* top bar: "No players online" opens the invite popup; the save indicator */
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--ink-dim); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.linkish:hover { color: var(--ink); }
+.saved-badge { color: var(--ink-dim); font-size: 13px; white-space: nowrap; animation: saved-flash 2s ease-out; }
+.saved-badge.bad { color: var(--warn); animation: none; }
+@keyframes saved-flash { 0%, 40% { color: var(--ok); } 100% { color: var(--ink-dim); } }
+
+/* Windows app, preparing: a gold note with Open to players */
+.prep-note { color: var(--gold); white-space: nowrap; }
+
+/* the Invite players popup */
+.invite-back { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; background: rgba(6, 5, 9, .6); padding: 16px; }
+.invite-pop { width: min(480px, 100%); max-height: calc(100vh - 32px); overflow: auto; gap: 8px; }
+.tunnel-missing { gap: 4px; padding: 6px 8px; border: 2px solid var(--warn); }
+.stop-table { gap: 4px; }
