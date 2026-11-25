@@ -9,7 +9,8 @@ class can work without touching anyone else's lines.
 |---|---|---|---|
 | `<id>` | `shared/classes/<id>.ts` | `server/rules/classes/<id>.ts` | `tests/classes/<id>.test.ts` |
 
-`<id>` is one of `barbarian bard cleric druid fighter monk paladin ranger rogue sorcerer warlock wizard`.
+`<id>` is one of `barbarian bard cleric druid fighter monk paladin ranger rogue sorcerer warlock wizard artificer`
+(the 12 PHB classes, then the Artificer from Tasha's Cauldron of Everything).
 
 Shared, owned by the foundation (change only when a class truly needs it, and say so in the commit):
 `shared/classes/types.ts` (the contract), `shared/classes/common.ts` (slot tables, fighting styles,
@@ -25,7 +26,7 @@ tables (`common.slotsFor`), the spell engine spends them; Pact Magic slots come 
 
 - core: `hitDie`, `primary`, `saves`, `armor` / `weapons` / `tools` (label keys `prof.<x>`), `skills`
   (`count` + `from`), `equipment` (rows of options; one option = fixed).
-- `spellcasting`: `ability`, `kind` (`full` / `half` / `third` / `pact`, slots from `common.slotsFor`),
+- `spellcasting`: `ability`, `kind` (`full` / `half` / `third` / `pact` / `artificer` = half rounded up, slots from `common.slotsFor`),
   `list`, `cantrips(level)`, `known(level)` (wizard: spellbook size) or `prepared(level, mod)`, `ritual`.
   Subclasses may bring their own (`eldritch-knight`, `arcane-trickster`), and `spells` (domain / oath
   spells by class level, always prepared) or `expanded` (patron spells added to the list).
@@ -415,3 +416,39 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   Limits: Projected Ward / Illusory Self / Instinctive Charm are decided after the hit (like Parry); a ranged
   attack's diversion reaches 60 ft; the Shapechanger form has no concentration link; Arcane Recovery stays capped
   at 5th level (PHB)
+
+### Artificer (TCE)
+- Core: d8, INT, CON/INT saves, light/medium armor and shields, simple weapons (no firearms in the catalog), thieves'
+  and tinker's tools plus one artisan's tools; equipment mapped to the catalog. [tested] Spellcasting: slot kind
+  `artificer` (half caster rounded up, slots from level 1), prepared INT + half level, cantrips 2 / 3 at 10, rituals,
+  its list as its own table (`shared/spells/artificer.ts`, `classSpells('artificer')`; the spell rows keep the PHB
+  letters for the audits). XGE/SCAG/TCE spells of the list aren't in the data yet (Booming Blade, Frostbite,
+  Absorb Elements, Catapult, Tasha's Caustic Brew, Pyrotechnics, Flame Arrows, Summon Construct, Warding Wind...).
+- [tested] Magical Tinkering (logged) - [tested] Infusions (picks `infusions` / `-6` / `-10`, key `infusion`; known
+  4/6/8, infused 2/3/4) and Infuse Item (bar menu infusion x item, out of a fight; the item line is renamed:
+  Enhanced Weapon / Defense, Repeating Shot, Returning Weapon, Radiant Weapon, Repulsion Shield give the +1 (+2 at 10)
+  through the item rules; Resistant Armor (`damaged`), Mind Sharpener (concentration saves: `roll` + `saved`, 4 charges),
+  Enhanced Arcane Focus (spell attacks), Helm of Awareness (initiative advantage) as hooks on the name; Replicate Magic
+  Item adds the catalog item; Homunculus Servant is an owned construct; Boots of the Winding Path, Spell-Refueling Ring,
+  returning / repeating / radiant / repulsion riders, attunement of infused items are text) - [tested] The Right Tool
+  for the Job (adds the tools) - Tool Expertise (text: tool checks aren't in the engine) - [tested] Flash of Genius
+  (readied on a creature within 30 ft, or by itself on a failed save it turns into a success) - [tested] Magic Item
+  Adept (`attuneMax`; crafting text) - [tested] Spell-Storing Item (a list spell not prepared becomes a class innate
+  spell, INT uses per long rest)
+- Alchemist: [tested] Experimental Elixir (catalog potions `experimental-elixir-*`, random after a long rest, the old
+  ones go; an action + slot for a chosen one; healing counts INT as +3, flight / transformation for the DM),
+  [tested] Alchemical Savant (`casting`: `mod` on acid / fire / necrotic / poison spells, +INT healing in `cast`),
+  [tested] Restorative Reagents (Lesser Restoration innate; elixir temp HP text).
+  Armorer: [tested] Arcane Armor (bar action, `choices['arcane-armor']`; no STR requirement via `speed`, the model's
+  weapon as an attack line), [tested] Armor Model pick (switch on the bar), [tested] Thunder Gauntlets (mark:
+  disadvantage against others), [tested] Defensive Field, [tested] Lightning Launcher (+1d6 once a turn), [tested]
+  Powered Steps, Dampening Field (Stealth advantage), [tested] Extra Attack, Armor Modifications (+2 infused items).
+  Artillerist: [tested] Eldritch Cannon (owned token without a turn; free once per long rest, else a slot), [tested]
+  Flamethrower (15 ft cone from the cannon), Force Ballista (the cannon's attack, 5 ft push), [tested] Protector,
+  [tested] Arcane Firearm (+1d8 on an attack spell's first hit / a leveled save spell; no focus needed), [tested]
+  Explosive Cannon (+1d8, Detonate). Battle Smith: [tested] Battle Ready (INT for magic weapons), [tested] Steel
+  Defender (owned, acts after the artificer, Repair by name on its sheet, Deflect Attack by itself; a new one after
+  it died: free once per long rest, else a slot), [tested] Extra Attack, [tested] Arcane Jolt (readied toggle; the
+  heal option is not in).
+- Limits: the defender acts fully on its turn (TCE: it Dodges unless commanded); the cannon doesn't move; companions
+  have no sprites.
