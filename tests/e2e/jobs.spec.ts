@@ -18,7 +18,7 @@ test('jobs in the DM queue: add, work, ready, open; cancel, retry; make a chat l
 
   await page.goto(`/dm?key=${cfg.dmKey}`);
   // switch the AI on (the AI page's role picker)
-  await page.getByRole('button', { name: 'ai', exact: true }).click({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'AI', exact: true }).click({ timeout: 20_000 });
   await page.getByLabel('AI role').selectOption('full');
   await expect(page.getByText('AI: off')).toHaveCount(0);
   await page.getByRole('button', { name: 'New job' }).click({ timeout: 20_000 });
@@ -65,7 +65,7 @@ test('jobs in the DM queue: add, work, ready, open; cancel, retry; make a chat l
 
 test('AI page: the mode switch shows the Light prompt, Budget hides it, Heavy has its slot', async ({ page }) => {
   await page.goto(`/dm?key=${cfg.dmKey}`);
-  await page.getByRole('button', { name: 'ai', exact: true }).click({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'AI', exact: true }).click({ timeout: 20_000 });
   const modes = page.getByRole('radiogroup', { name: 'AI mode' });
   await modes.getByRole('radio', { name: 'Light' }).click(); // the default (unit-tested); other specs may have switched it
   await expect(modes.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true');

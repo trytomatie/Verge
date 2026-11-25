@@ -51,7 +51,7 @@ test('the DM paints a kit\'s masks; a scene built from the kit follows when save
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`/dm?key=${cfg.dmKey}`);
-  await page.getByRole('button', { name: 'scenes', exact: true }).click();
+  await page.getByRole('button', { name: 'Scenes', exact: true }).click();
   await page.getByRole('button', { name: 'Tile kits' }).click();
   const dlg = page.getByRole('dialog', { name: 'Tile kits' });
   await expect(dlg.getByRole('combobox', { name: 'Kit' })).toHaveValue('test-cave');
