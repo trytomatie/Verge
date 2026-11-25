@@ -280,7 +280,7 @@ test('HTTP: no path trick reaches the config or the saves; /c/ serves only media
     assert.equal(png.body, 'png!');
     for (const p of ['/c/maps/x.svg', '/c/notes.md', '/c/state.json', '/c/campaign.json']) assert.equal((await raw(v.url, p, { cookie: pc })).status, 404, p);
     // DM-only routes with a player cookie
-    for (const [p, method] of [['/api/campaigns', 'GET'], ['/api/campaigns', 'POST'], ['/api/campaigns/export', 'GET'], ['/api/maps', 'POST'], ['/api/kits', 'GET'], ['/api/stream', 'GET']] as const) {
+    for (const [p, method] of [['/api/campaigns', 'GET'], ['/api/campaigns', 'POST'], ['/api/campaigns/export', 'GET'], ['/api/maps', 'POST'], ['/api/kits', 'GET'], ['/api/stream', 'GET'], ['/api/tunnel', 'GET'], ['/api/tunnel', 'POST']] as const) {
       const r = await fetch(`${v.url}${p}`, { method, headers: { cookie: pc }, body: method === 'POST' ? '{}' : undefined });
       assert.equal(r.status, 403, `${method} ${p}`);
     }
@@ -290,6 +290,10 @@ test('HTTP: no path trick reaches the config or the saves; /c/ serves only media
     assert.equal(sess.mcpToken, undefined);
     // the DM's cookie does get in
     assert.equal((await fetch(`${v.url}/api/campaigns`, { headers: { cookie: `${COOKIE}=${v.dmCookie()}` } })).status, 200);
+    // the internet link: the DM reads it (off) and closing an unopened one is harmless
+    const dmc = { cookie: `${COOKIE}=${v.dmCookie()}` };
+    assert.deepEqual(await (await fetch(`${v.url}/api/tunnel`, { headers: dmc })).json(), { running: false, url: '', missing: false });
+    assert.deepEqual(await (await fetch(`${v.url}/api/tunnel`, { method: 'POST', headers: dmc, body: '{"op":"close"}' })).json(), { running: false, url: '', missing: false });
   } finally {
     await v.stop();
   }

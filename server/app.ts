@@ -538,6 +538,15 @@ export async function startServer(opts: ServerOptions = {}) {
         const b = req.method === 'POST' ? await body(req, 10_000) : {};
         return json(res, 200, { key: b.op === 'rotate' ? rotateStreamKey() : cfg.streamKey, publicUrl });
       }
+      // the internet link (DM only): GET reads it, POST {op:'open'|'close'} starts or stops the Cloudflare tunnel.
+      // The link shows up a few seconds after open (url stays '' until cloudflared reports it).
+      if (p === '/api/tunnel') {
+        if (who?.role !== 'dm' || !originOk(req)) return json(res, 403, { error: 'DM only' });
+        const b = req.method === 'POST' ? await body(req, 1_000) : {};
+        if (b.op === 'open') (tunnelMissing = false), openTunnel(undefined, () => (tunnelMissing = true));
+        else if (b.op === 'close') closeTunnel();
+        return json(res, 200, { running: !!tunnel, url: publicUrl, missing: tunnelMissing });
+      }
       if (p.startsWith('/c/')) {
         if (!(who && seated(who)) && !auth.streamOk(req)) return void res.writeHead(401).end();
         // pictures and sound only: the folders also hold state.json, campaign.json and the DM's notes (.md)
@@ -621,6 +630,7 @@ export async function startServer(opts: ServerOptions = {}) {
   /* -------------------------------------------------------------------------- start */
 
   let publicUrl = '';
+  let tunnelMissing = false; // the last open found no cloudflared
   let tunnel: Tunnel | null = null;
   if (dev) {
     const { createServer } = await import('vite');
