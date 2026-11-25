@@ -10,6 +10,7 @@ export interface Summonable extends Beast {
   wis?: number;
   cha?: number;
   type?: string; // the library type ("beast", "undead"...)
+  sprite?: string; // sprite id (assets/sprites/index.json) the made library entry gets
 }
 
 const atk = (name: string, bonus: number, damage: string): Attack => ({ name, bonus, damage });
@@ -17,6 +18,7 @@ type Row = Omit<Summonable, 'group'>;
 const of = (group: string, rows: Row[]): Summonable[] => rows.map(r => ({ ...r, group }));
 
 export const SUMMONS: Summonable[] = [
+  // familiars: sprites fam-<id> (tools/pixellab/critter.mjs)
   ...of('familiar', [
     { id: 'bat', name: 'Bat', cr: 0, size: 0.5, ac: 12, hp: 1, speed: 30, fly: true, str: 2, dex: 15, con: 8, attacks: [atk('Bite', 0, '1 piercing')], type: 'beast' },
     { id: 'owl', name: 'Owl', cr: 0, size: 0.5, ac: 11, hp: 1, speed: 60, fly: true, str: 3, dex: 13, con: 8, attacks: [atk('Talons', 3, '1 slashing')], skills: { perception: 3, stealth: 3 }, type: 'beast' },
@@ -24,7 +26,7 @@ export const SUMMONS: Summonable[] = [
     { id: 'raven', name: 'Raven', cr: 0, size: 0.5, ac: 12, hp: 1, speed: 50, fly: true, str: 2, dex: 14, con: 8, attacks: [atk('Beak', 4, '1 piercing')], type: 'beast' },
     { id: 'hawk', name: 'Hawk', cr: 0, size: 0.5, ac: 13, hp: 1, speed: 60, fly: true, str: 5, dex: 16, con: 8, attacks: [atk('Talons', 5, '1 slashing')], type: 'beast' },
     { id: 'spider', name: 'Spider', cr: 0, size: 0.5, ac: 12, hp: 1, speed: 20, str: 2, dex: 14, con: 8, attacks: [atk('Bite', 4, '1 piercing')], type: 'beast' },
-  ]),
+  ].map(r => ({ ...r, sprite: `fam-${r.id}` }))),
   ...of('steed', [
     { id: 'warhorse', name: 'Warhorse', cr: 0.5, size: 2, ac: 11, hp: 19, speed: 60, str: 18, dex: 12, con: 13, attacks: [atk('Hooves', 6, '2d6+4 bludgeoning')], type: 'celestial' },
     { id: 'pony', name: 'Pony', cr: 0.125, size: 1, ac: 10, hp: 11, speed: 40, str: 15, dex: 10, con: 13, attacks: [atk('Hooves', 4, '2d4+2 bludgeoning')], type: 'celestial' },
@@ -96,7 +98,7 @@ export function summonTemplate(x: Summonable, side: Character['side']): NpcTempl
     name: x.name, level: Math.max(1, Math.round(x.cr)), abilities: { str: x.str, dex: x.dex, con: x.con, int: x.int ?? 3, wis: x.wis ?? 12, cha: x.cha ?? 6 },
     ac: x.ac, speed: x.speed, initBonus: mod(x.dex), hp: { cur: x.hp, max: x.hp, temp: 0 }, saves: {}, saveProf: [], skills: { ...(x.skills || {}) },
     attacks: x.attacks.map(a => ({ ...a })), spells: [], features: x.multi ? [`Multiattack. The ${x.name.toLowerCase()} makes ${x.attacks.length} attacks.`] : [], inventory: [], gold: 0,
-    ...(x.resist ? { resist: [...x.resist] } : {}), ...(x.immune ? { immune: [...x.immune] } : {}), ...(x.vulnerable ? { vulnerable: [...x.vulnerable] } : {}),
+    ...(x.sprite ? { sprite: x.sprite } : {}), ...(x.resist ? { resist: [...x.resist] } : {}), ...(x.immune ? { immune: [...x.immune] } : {}), ...(x.vulnerable ? { vulnerable: [...x.vulnerable] } : {}),
   };
   const size = x.size <= 0.5 ? 'tiny' : x.size >= 3 ? 'huge' : x.size >= 2 ? 'large' : 'medium';
   return { id: `summon-${x.id}`, side, sheet, size: SIZE.includes(size) ? size : 'medium', type: x.type || x.group, cr: x.cr === 0.125 ? '1/8' : crText(x.cr) };

@@ -183,6 +183,8 @@ other PCs and runs the table).
   (data `SpellDef.summon`, creatures in shared/summons.ts plus the druid's beasts; the campaign library's entry of that
   name wins, else a `summon-<id>` entry is added), placed around `at`, inserted after the caster in the order, removed
   with the effect (`stay`: raised undead lose their owner and turn hostile; familiars and steeds last until dismissed).
+  `Summonable.sprite` goes on the made entry's sheet (the six familiars: `fam-<id>`; a `summon-<id>` entry saved
+  without one gets it on the next summon; the campaign's own entries keep theirs); other summons show initials.
   Riders: Melf's `later` / `missHalf`, Phantasmal Force `turnDmg`, Heat Metal `metal`, `willing`, `minInt`,
   `humanoid`, `longer` (Hex, Dominate by slot), `pickTemp` (Bear's Endurance), Levitate (speed 0, `reachBlock`),
   Protection from Evil and Good (core `acting.by` = the spell's caster), Jump's `act:jump`, Goodberry's `item`, Shield
@@ -929,6 +931,8 @@ other PCs and runs the table).
   Ranged weapon attacks emit `shoot` (core.ts `attackRoll`, `a.melee` false); `normAnim` keeps it, `TokenView.play`
   falls back to `atk` when the sheet has no `shoot_*`. The standard workflow for every character sprite is
   `docs/sprite-workflow.md` with `tools/pixellab/` (char.mjs runs base import -> animations -> pack, resumable).
+  Small creatures (the familiars `fam-bat/owl/rat/raven/hawk/spider`): `tools/pixellab/critter.mjs`, one Pro Flash
+  image of three views per creature, idle stills + a 2-frame 1 px bob as walk, no attack frames (the lunge plays).
   "Change look..." (token menu, DM on any token, a player on their own; `client/src/LookDialog.tsx`, the creature
   editor's `LookPicker`) sends `setSheet {sprite, portrait}`; players may set those two on their own sheet (sprite
   cleaned by `cleanSpriteId`, null clears). Tests `tests/look-change.test.ts`, e2e in `tests/e2e/table.spec.ts`.

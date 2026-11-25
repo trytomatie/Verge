@@ -6,6 +6,8 @@ import { createTable } from '../server/table.ts';
 import { hotbarOf } from '../shared/hotbar.ts';
 import { makeState } from './fixture.ts';
 import { viewFor } from '../server/view.ts';
+import { summonable } from '../shared/summons.ts';
+import fs from 'node:fs';
 
 const DM = { role: 'dm' } as const;
 const P1 = { role: 'player', id: 'p1' } as const;
@@ -107,4 +109,28 @@ test('a library creature of that name wins over the built-in one', () => {
   });
   cast('conjure animals', { item: 'Wolf' });
   assert.ok(mine().length === 8 && mine().every(c => c.libraryId === 'wolf' && c.side === 'party'));
+});
+
+test('every familiar has a sprite in assets/sprites; a summoned familiar gets it, an older summon entry too', () => {
+  const index = JSON.parse(fs.readFileSync(new URL('../assets/sprites/index.json', import.meta.url), 'utf8')) as { id: string; kind: string }[];
+  const fams = summonable('familiar');
+  assert.equal(fams.length, 6);
+  for (const f of fams) assert.ok(index.some(e => e.id === f.sprite && e.kind === 'npc'), `${f.id}: sprite ${f.sprite}`);
+  const { cast, mine, s } = setup({ cls: 'Wizard 3', level: 3, spells: ['Find Familiar'] }, st => {
+    // a summon entry saved before familiars had sprites
+    st.library['summon-raven'] = { id: 'summon-raven', side: 'party', cr: '0', type: 'beast', sheet: { ...structuredClone(st.library.kob.sheet), name: 'Raven', sprite: undefined } };
+  });
+  cast('find familiar', { item: 'owl' });
+  assert.equal(mine()[0].sheet.sprite, 'fam-owl');
+  assert.equal(s().library['summon-owl'].sheet.sprite, 'fam-owl');
+  cast('find familiar', { item: 'raven' });
+  assert.ok(mine().some(c => c.sheet.name === 'Raven' && c.sheet.sprite === 'fam-raven'));
+});
+
+test('a campaign\'s own library creature keeps its own sprite when summoned', () => {
+  const { cast, mine } = setup({ cls: 'Wizard 3', level: 3, spells: ['Find Familiar'] }, st => {
+    st.library.owl = { id: 'owl', side: 'party', cr: '0', type: 'beast', sheet: { ...structuredClone(st.library.kob.sheet), name: 'Owl', sprite: 'villager' } };
+  });
+  cast('find familiar', { item: 'Owl' });
+  assert.equal(mine()[0].sheet.sprite, 'villager');
 });
