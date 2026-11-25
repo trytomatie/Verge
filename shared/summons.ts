@@ -70,6 +70,14 @@ export const SUMMONS: Summonable[] = [
     { id: 'giant-centipede', name: 'Giant Centipede', cr: 0.25, size: 0.5, ac: 13, hp: 4, speed: 30, str: 5, dex: 14, con: 12, attacks: [atk('Bite', 4, '1d4+2 piercing')], type: 'beast' },
     { id: 'giant-wasp', name: 'Giant Wasp', cr: 0.5, size: 1, ac: 12, hp: 13, speed: 50, fly: true, str: 10, dex: 14, con: 10, attacks: [atk('Sting', 4, '1d6+2 piercing')], type: 'beast' },
   ]),
+  // Tasha's: Tiny Servant's animated object, Summon Construct's spirit (its 4th-level numbers; spiritTemplate scales them)
+  ...of('servant', [
+    { id: 'tiny-servant', name: 'Tiny Servant', cr: 0, size: 0.5, ac: 15, hp: 10, speed: 30, str: 4, dex: 16, con: 10, int: 2, wis: 10, cha: 1, attacks: [atk('Slam', 5, '1d4+3 bludgeoning')], type: 'construct' },
+  ]),
+  ...of('construct spirit', ['clay', 'metal', 'stone'].map(k => ({
+    id: `${k}-construct-spirit`, name: `${k[0].toUpperCase()}${k.slice(1)} Construct Spirit`, cr: 0, size: 1, ac: 17, hp: 40, speed: 30, str: 18, dex: 10, con: 18, int: 14, wis: 11, cha: 5,
+    attacks: [atk('Slam', 5, '1d8+8 bludgeoning')], resist: ['poison'], type: 'construct',
+  }))),
   // the Staff of the Python's snake (SRD 5.1; shortcut: Constrict's grapple and restraint are the DM's)
   ...of('python', [
     { id: 'giant-constrictor-snake', name: 'Giant Constrictor Snake', cr: 2, size: 3, ac: 12, hp: 60, speed: 30, swim: true, str: 19, dex: 14, con: 12, int: 1, wis: 10, cha: 3, attacks: [atk('Bite', 6, '2d6+4 piercing'), atk('Constrict', 6, '2d8+4 bludgeoning')], skills: { perception: 2 }, type: 'beast' },
@@ -102,6 +110,22 @@ export function summonTemplate(x: Summonable, side: Character['side']): NpcTempl
   };
   const size = x.size <= 0.5 ? 'tiny' : x.size >= 3 ? 'huge' : x.size >= 2 ? 'large' : 'medium';
   return { id: `summon-${x.id}`, side, sheet, size: SIZE.includes(size) ? size : 'medium', type: x.type || x.group, cr: x.cr === 0.125 ? '1/8' : crText(x.cr) };
+}
+
+const SPIRIT_TRAIT: Record<string, string> = {
+  clay: 'Berserk Lashing. When the spirit takes damage, it makes a slam attack against a random creature within 5 feet of it (its reaction).',
+  metal: 'Heated Body. A creature that touches the spirit or hits it with a melee attack while within 5 feet of it takes 1d10 fire damage.',
+  stone: 'Stony Lethargy. A creature starting its turn within 10 feet of the spirit makes a Wisdom save against the caster\'s spell DC or its speed is halved until the start of its next turn.',
+};
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five'];
+/** Summon Construct's spirit cast with this slot (Tasha's): AC 13 + the level, 40 HP + 15 a level above 4th, slams at
+ *  the caster's spell attack bonus for 1d8 + 4 + the level, half the level of them per action. */
+export function spiritTemplate(x: Summonable, slot: number, spellAtk: number, side: Character['side']): NpcTemplate {
+  const kind = x.id.split('-')[0];
+  const t = summonTemplate({ ...x, ac: 13 + slot, hp: 40 + 15 * Math.max(0, slot - 4), attacks: [atk('Slam', spellAtk, `1d8+${4 + slot} bludgeoning`)] }, side);
+  t.sheet.features = [`Multiattack. The spirit makes ${WORDS[Math.floor(slot / 2)] || Math.floor(slot / 2)} slam attacks.`, SPIRIT_TRAIT[kind]].filter(Boolean);
+  t.condImmune = ['charmed', 'exhaustion', 'frightened', 'incapacitated', 'paralyzed', 'petrified', 'poisoned'];
+  return t;
 }
 
 /** How many creatures of this CR a "conjure" spell brings (PHB: one of CR 2, two of CR 1, four of CR 1/2, eight

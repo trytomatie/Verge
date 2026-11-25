@@ -12,7 +12,7 @@ import type { Character, GameState, Id, Token } from '../../../shared/types.ts';
 import { charOfToken, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { offerReaction, spendUse, type AttackInfo, type AttackedInfo, type CastInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo, type RolledInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
-import { addCond, bodies, dropConds, freeAt, adjFt, ftPer, sizeSq, pointFt, gap, has, heal, hostile, isOut, name, rollEv, route, saveRoll, settle, stamp, walk, type Hit } from '../core.ts';
+import { addCond, bodies, dropConds, freeAt, adjFt, ftPer, sizeSq, pointFt, gap, has, heal, hostile, isOut, name, rollEv, route, saveRoll, settle, stamp, walk, forced, type Hit } from '../core.ts';
 
 const ROUNDS = 10; // one minute
 const FEAT = new Map(FEATURES.filter(f => f.cls === 'cleric').map(f => [f.id, f]));
@@ -84,7 +84,7 @@ function pushAway(ctx: Ctx, from: Token, t: Token, ft: number) {
   let moved = 0;
   for (let i = 0; i < Math.round(ft / ftPer(s)) && (dx || dy); i++) {
     if (!freeAt(s, t.x + dx, t.y + dy, t.size, t.id)) break;
-    walk(ctx, t, t.x + dx, t.y + dy, false);
+    forced(ctx, t, t.x + dx, t.y + dy);
     moved += ftPer(s);
   }
   return moved;

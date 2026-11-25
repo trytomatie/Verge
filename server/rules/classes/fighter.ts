@@ -15,7 +15,7 @@ import type { Ability, Attack, Character, Id, Token } from '../../../shared/type
 import { charOfToken, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { hooks as classHooks, offerReaction, spendUse, type AttackInfo, type AttackedInfo, type CastInfo, type CastingInfo, type HitInfo, type RolledInfo, type RollInfo, type SavedInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
-import { addCond, bodies, damage, dropConds, freeAt, adjFt, ftPer, sizeSq, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, stamp, walk } from '../core.ts';
+import { addCond, bodies, damage, dropConds, freeAt, adjFt, ftPer, sizeSq, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, stamp, walk, forced } from '../core.ts';
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -108,7 +108,7 @@ function shove(ctx: Ctx, t: Token, from: Token, ft: number) {
     y += dy;
     n++;
   }
-  if (n) walk(ctx, t, x, y, false);
+  if (n) forced(ctx, t, x, y);
   return n * ftPer(s);
 }
 

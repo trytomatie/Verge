@@ -12,7 +12,7 @@ import { lightLevels } from '../../../shared/vision.ts';
 import { charOfToken, refuse, scene, type Ctx, type Result } from '../../table.ts';
 import { offerReaction, spendUse, type AttackedInfo, type AttackInfo, type CastInfo, type DamageInfo, type HitInfo, type RolledInfo, type SaveDamageInfo, type UseOpts } from '../classes.ts';
 import { common, isRefusal, liveTarget, tooFar, weaponAttack } from '../combat.ts';
-import { addCond, attackRoll, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, signed, stamp, walk } from '../core.ts';
+import { addCond, attackRoll, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, signed, stamp, walk, forced } from '../core.ts';
 import { castSpell } from '../spells.ts';
 
 // PHB monk weapons: unarmed strikes, shortswords and simple melee weapons that are neither two-handed nor heavy
@@ -64,7 +64,7 @@ function shove(ctx: Ctx, from: Token, t: Token, ft: number, pull = false) {
     y = ny;
     n++;
   }
-  if (n) walk(ctx, t, x, y, false);
+  if (n) forced(ctx, t, x, y);
   return n * fp;
 }
 

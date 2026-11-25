@@ -11,6 +11,7 @@ import { makeState } from '../fixture.ts';
 import { roll as rollHook } from '../../server/rules/spell-conds.ts';
 import { sees, visionMatters } from '../../shared/vision.ts';
 import { moveFeet } from '../../shared/collision.ts';
+import { phbOf } from './books.ts';
 
 const DM = { role: 'dm' } as const;
 const P1 = { role: 'player', id: 'p1' } as const;
@@ -115,6 +116,10 @@ const PHB: Record<string, [string, string, number, string, string]> = {
 };
 const TIME: Record<string, string> = { A: 'action', B: 'bonus', '1m': '1m', '10m': '10m' };
 const CLS: Record<string, string> = { B: 'bard', C: 'cleric', D: 'druid', P: 'paladin', R: 'ranger', S: 'sorcerer', K: 'warlock', W: 'wizard' };
+
+test('group b: the data has exactly the 2nd-level PHB spells, plus the listed Xanathar\'s / Tasha\'s ones (books.ts)', () => {
+  assert.deepEqual(phbOf(2), Object.keys(PHB).sort());
+});
 
 test('group b data: level, school, cast time, ritual, range, duration, concentration and classes match the PHB', () => {
   assert.equal(Object.keys(PHB).length, 59);

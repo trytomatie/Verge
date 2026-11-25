@@ -10,6 +10,13 @@ import { FEAT_ACTIONS } from '../../shared/feats.ts';
 
 // name fragment -> icon id (ours); the first match whose icon exists wins; weapons are matched by name too
 const OURS: [string, string][] = [
+  // Xanathar's / Tasha's spells (no own icons drawn yet: the nearest drawn ones; before the weapons: "sword burst")
+  ['booming blade', 'dmg_thunder'], ['green-flame blade', 'flame_blade'], ['create bonfire', 'lib_place_campfire'], ['frostbite', 'dmg_cold'],
+  ['lightning lure', 'lib_element_lightning'], ['magic stone', 'rock'], ['sword burst', 'blade_barrier'], ['absorb elements', 'item_ioun_stone_absorption'],
+  ['catapult', 'lib_nature_rock_boulder'], ['snare', 'lib_weapon_net'], ['caustic brew', 'lib_element_acid'], ['pyrotechnics', 'lib_magic_star_burst'],
+  ['skywrite', 'lib_nature_cloud_rain'], ['warding wind', 'wind_wall'], ['catnap', 'lib_emote_sleepy'], ['flame arrows', 'lib_weapon_arrows'],
+  ['intellect fortress', 'item_ring_of_mind_shielding'], ['tiny servant', 'unseen_servant'], ['elemental bane', 'lib_magic_curse'],
+  ['summon construct', 'item_manual_of_golems'], ['skill empowerment', 'feat_skill_expert'], ['transmute rock', 'stone_shape'],
   // artificer features and companions (no own icons drawn yet: library icons)
   ['infuse item', 'lib_magic_rune_stone'], ['magical tinkering', 'lib_tool_tongs'], ['right tool', 'lib_tool_anvil'], ['flash of genius', 'skill_insight'],
   ['spell-storing', 'item_ring_of_spell_storing'], ['experimental elixir', 'lib_alchemy_elixir'], ['arcane armor', 'item_plate_armor'], ['defensive field', 'lib_magic_shield_aura'],

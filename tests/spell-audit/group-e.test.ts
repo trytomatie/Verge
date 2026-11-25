@@ -8,6 +8,7 @@ import { createTable, turnChar } from '../../server/table.ts';
 import { hotbarOf } from '../../shared/hotbar.ts';
 import { SPELLS } from '../../shared/spells.ts';
 import { makeState } from '../fixture.ts';
+import { phbOf } from './books.ts';
 
 const DM = { role: 'dm' } as const;
 
@@ -109,9 +110,9 @@ const LETTER: Record<string, string> = { bard: 'B', cleric: 'C', druid: 'D', pal
 const DATA_BUGS: Record<string, string> = {
 };
 
-test('group e: the list is the 42 spells of 5th level', () => {
+test('group e: the list is the 42 PHB spells of 5th level (the data has these plus the listed Xanathar\'s / Tasha\'s ones, books.ts)', () => {
   assert.equal(LIST.length, 42);
-  assert.deepEqual([...LIST].sort(), Object.keys(SPELLS).filter(k => SPELLS[k].lvl === 5).sort());
+  assert.deepEqual([...LIST].sort(), phbOf(5));
 });
 
 for (const k of LIST) {

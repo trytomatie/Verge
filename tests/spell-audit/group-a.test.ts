@@ -12,6 +12,7 @@ import { acOf, speedOf, SPELLS } from '../../shared/spells.ts';
 import { en } from '../../shared/i18n/en.ts';
 import { makeState } from '../fixture.ts';
 import { sees } from '../../shared/vision.ts';
+import { phbOf, XGE_OLD } from './books.ts';
 
 const DM = { role: 'dm' } as const;
 
@@ -155,6 +156,10 @@ const CLS: Record<string, string> = { B: 'bard', C: 'cleric', D: 'druid', P: 'pa
 test('group a: 92 spells, every one in the data with texts in English', () => {
   assert.equal(GROUP.length, 92);
   for (const k of GROUP) assert.ok(SPELLS[k] && en[`sp.${k}`] && en[`sp.${k}.text`], k);
+});
+
+test('group a: the data has exactly these cantrips and 1st-level spells, plus the listed Xanathar\'s / Tasha\'s ones (books.ts)', () => {
+  assert.deepEqual([...phbOf(0), ...phbOf(1), ...XGE_OLD].sort(), [...GROUP].sort());
 });
 
 test('group a data: level, school, casting time, ritual, range, duration, concentration, classes match the PHB', () => {
