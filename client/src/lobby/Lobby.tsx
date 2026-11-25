@@ -64,7 +64,10 @@ export function JoinToast({ state }: { state: GameState }) {
   );
 }
 
-/** The DM's notice when a player at the table has nothing to pick and may not create a character (shared/lobby.ts). */
+const letCreate = () => send({ type: 'settings', patch: { allowCreate: true } });
+
+/** The DM's popup when a player at the table has nothing to pick and may not create a character (shared/lobby.ts).
+ *  Closing it only hides the popup: the DM queue keeps a card per player (StuckCards) until it is solved. */
 export function StuckNotice({ state }: { state: GameState }) {
   const names = stuckPlayers(state).map(p => p.name).join(', ');
   const [closed, setClosed] = useState('');
@@ -73,14 +76,28 @@ export function StuckNotice({ state }: { state: GameState }) {
     <div className="win col join-toast stuck-notice" role="alert">
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="ttl">{t('lobby.stuck', { names })}</span>
-        <button className="icon-btn" onClick={() => setClosed(names)} aria-label={t('ui.close')}>✕</button>
+        <button className="icon-btn" onClick={() => setClosed(names)} aria-label={t('ui.close')} title={t('lobby.stuckClose')}>✕</button>
       </div>
       <span className="dim">{t('lobby.stuckHint')}</span>
       <div className="row">
-        <button className="chip on" onClick={() => send({ type: 'settings', patch: { allowCreate: true } })}>{t('lobby.letCreate')}</button>
+        <button className="chip on" onClick={letCreate}>{t('lobby.letCreate')}</button>
       </div>
     </div>
   );
+}
+
+/** DM queue cards, one per stuck player: derived from the state, so each stays until creating is allowed, the
+ *  player gets a PC (or one comes free) or the player leaves. */
+export function StuckCards({ state }: { state: GameState }) {
+  return stuckPlayers(state).map(p => (
+    <div key={p.id} className="card stuck-card">
+      <span><b>{p.name}: </b>{t('lobby.stuckCard')}</span>
+      <span className="dim">{t('lobby.stuckHint')}</span>
+      <div className="row wrap" style={{ gap: 4 }}>
+        <button className="chip on" onClick={letCreate}>{t('lobby.letCreate')}</button>
+      </div>
+    </div>
+  ));
 }
 
 /** Settings: approval on/off, the AI may approve, always-allowed names, and the players (kick). */

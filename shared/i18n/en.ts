@@ -70,6 +70,8 @@ export const en: Record<string, string> = {
   'lobby.stuck': 'Waiting with no character to pick: {names}',
   'lobby.stuckHint': 'No character in this campaign is free. Let players create their own, or make one in the party tab.',
   'lobby.letCreate': 'Let players create characters',
+  'lobby.stuckCard': 'waiting with no character to pick',
+  'lobby.stuckClose': 'Hide this popup (it stays in the DM queue until solved)',
   'lobby.title': 'Lobby',
   'lobby.approval': 'Players need my approval to join',
   'lobby.aiApproves': 'The AI may let players in',

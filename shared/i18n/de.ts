@@ -69,6 +69,8 @@ export const de: Record<string, string> = {
   'lobby.stuck': 'Wartet ohne Charakter zur Auswahl: {names}',
   'lobby.stuckHint': 'In dieser Kampagne ist kein Charakter frei. Lass Spieler eigene erschaffen oder erstelle einen im Tab Gruppe.',
   'lobby.letCreate': 'Spieler Charaktere erschaffen lassen',
+  'lobby.stuckCard': 'wartet ohne Charakter zur Auswahl',
+  'lobby.stuckClose': 'Dieses Fenster ausblenden (es bleibt in der SL-Warteschlange, bis es gelöst ist)',
   'lobby.title': 'Lobby',
   'lobby.approval': 'Spieler brauchen meine Zustimmung',
   'lobby.aiApproves': 'Die KI darf Spieler hereinlassen',

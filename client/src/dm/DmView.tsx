@@ -17,7 +17,8 @@ import { AiChat, AiLink } from './AiChat.tsx';
 import { DmTrade } from '../shop/DmTrade.tsx';
 import { Campaigns } from './Campaigns.tsx';
 import { TableRules } from './TableRules.tsx';
-import { JoinActions, JoinToast, LobbySettings, StuckNotice } from '../lobby/Lobby.tsx';
+import { JoinActions, JoinToast, LobbySettings, StuckCards, StuckNotice } from '../lobby/Lobby.tsx';
+import { stuckPlayers } from '../../../shared/lobby.ts';
 import { CreatureButtons, NewCreatureButton } from './CreatureEditor.tsx';
 import { bringParty, openSceneEditor, SceneEditorHost, switchToScene } from './SceneEditor.tsx';
 import { KitEditorHost, openKitEditor } from './KitEditor.tsx';
@@ -199,6 +200,11 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
               <button className="chip" onClick={() => setBrush(null)}>{t('ar.stop')}</button>
             </div>
           )}
+          {/* join requests and "no character to pick": the map's top-right corner, clear of the top bar and rails */}
+          <div className="join-stack">
+            <JoinToast state={state} />
+            <StuckNotice state={state} />
+          </div>
           <DockTabs mode={dock} setMode={setDockMode} />
           <SceneEditorHost state={state} />
           <KitEditorHost state={state} />
@@ -231,10 +237,6 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
         <Browse state={state} open={open} onMark={markArea} marking={marking} />
       </div>
       <Toasts />
-      <div className="join-stack">
-        <JoinToast state={state} />
-        <StuckNotice state={state} />
-      </div>
     </div>
   );
 }
@@ -291,13 +293,15 @@ function Initiative({ state, open, rp }: { state: GameState; open: (c: CardRef) 
 }
 
 function Queue({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
+  const waiting = state.queue.length + openAskCount(state) + stuckPlayers(state).length;
   return (
     <div className="win col" style={{ flex: '1 1 45%', minHeight: 0 }}>
-      <span className="ttl">{t('dm.attentionN', { count: state.queue.length + openAskCount(state) })}</span>
+      <span className="ttl">{t('dm.attentionN', { count: waiting })}</span>
       <div className="col scroll grow">
         <AskQueueCards state={state} />
+        <StuckCards state={state} />
         {state.queue.map(q => <QueueCard key={q.id} state={state} q={q} onOpen={() => open({ kind: 'queue', id: q.id })} />)}
-        {!state.queue.length && !openAskCount(state) && <span className="dim">{t('dm.nothingWaiting')}</span>}
+        {!waiting && <span className="dim">{t('dm.nothingWaiting')}</span>}
         <JobCards state={state} onOpenRef={r => openRef(r, open)} />
       </div>
     </div>

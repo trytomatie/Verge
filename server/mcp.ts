@@ -66,6 +66,7 @@ import { calendarLine, timeLine } from './time.ts';
 import { TIME_OF } from '../shared/time.ts';
 import { difficultyHeader, rateTable, ratingLine } from '../shared/difficulty.ts';
 import { tacticHint } from './rules/tactic-hint.ts';
+import { stuckPlayers } from '../shared/lobby.ts';
 import type { Stream } from './stream.ts';
 
 const AI = { role: 'ai' } as const;
@@ -372,6 +373,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       );
     const idle = Object.values(s.players).filter(p => !p.charId);
     if (idle.length) L.push(`Players without a PC: ${idle.map(p => p.name).join(', ')}`);
+    const stuck = stuckPlayers(s);
+    if (stuck.length) L.push(`Waiting with no character to pick (no free PC, creating is off; the DM allows creating or gives them a PC): ${stuck.map(p => p.name).join(', ')}`);
     // cast = a spell the player said what it makes or does (Minor Illusion, Message): rule on it like a gambit
     if (s.queue.length) L.push('Queue: ' + s.queue.map(q => `[${q.id}] ${q.kind === 'cast' ? 'spell to rule on' : q.kind}${q.from ? ` from ${s.players[q.from]?.name || q.from}` : ''}: ${cut(q.text, q.kind === 'cast' ? 300 : 120)}`).join(' | '));
     for (const q of s.queue.filter(x => x.kind === 'creative' || x.kind === 'cast')) {
