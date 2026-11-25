@@ -65,3 +65,11 @@
 .dice-total .dice-mod { margin-right: 8px; color: #e5e7eb; font-size: 26px; }
 .dice-big.small .dice-total { font-size: 24px; }
 @keyframes dice-total-in { from { opacity: 0; transform: translate(-8px, -50%) scale(.8); } }
+
+/* natural 1: the world greys out for a moment (a quick desaturate pulse behind the dice) */
+.dice-desat { position: absolute; inset: 0; backdrop-filter: grayscale(.7) brightness(.85); -webkit-backdrop-filter: grayscale(.7) brightness(.85); opacity: 0; animation: dice-desat 520ms ease-out; }
+@keyframes dice-desat { 25% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 'reduced' effects (html[data-juice], juice.ts): no shake, no flying sparks; the glint and the grey pulse stay (fades) */
+:root[data-juice='reduced'] .dice-big.nat1.shown .dice-stage { animation: none; }
+:root[data-juice='reduced'] .dice-burst i { display: none; }

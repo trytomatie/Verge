@@ -11,6 +11,7 @@ import './dice.css';
 import { isMine, shownRoll, type ShownRoll } from './roll.ts';
 import { cue } from '../audio/bank.ts';
 import { rollCues } from '../audio/cues.ts';
+import { juiceSound } from '../uifx/sounds.ts';
 
 type RollEv = Extract<GameEvent, { type: 'roll' }>;
 type Item = Omit<RollEv, 'dice'> & ShownRoll & { n: number };
@@ -65,7 +66,11 @@ function BigRoll({ r, queued, onDone }: { r: Item; queued: boolean; onDone: () =
   const snd = rollCues(r.dice, r.nat);
 
   useEffect(() => void cue('dice.roll', { n: snd.n }), []); // the clatter as the dice tumble
-  useEffect(() => void (phase === 'shown' && snd.sting && cue(snd.sting)), [phase === 'shown']); // the d20 sting as it lands
+  useEffect(() => {
+    if (phase !== 'shown') return;
+    juiceSound('clack'); // the dice settle
+    if (snd.sting) cue(snd.sting); // the d20 sting as it lands: a bright chime (20), a dull thud (1)
+  }, [phase === 'shown']); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!canvas.current || !dice.length) return void setPhase('shown');
     let sc: ReturnType<typeof diceScene>;
@@ -99,6 +104,8 @@ function BigRoll({ r, queued, onDone }: { r: Item; queued: boolean; onDone: () =
   const kept = dice.filter(d => !d.dropped);
   const mod = r.total - kept.reduce((s, d) => s + d.value, 0);
   return (
+    <>
+    {r.nat === 1 && phase !== 'roll' && <div className="dice-desat" />}
     <div className={`dice-big ${phase} ${r.nat ? `nat${r.nat}` : ''} ${scale === 1 ? 'small' : ''}`}>
       <div className="dice-stage" style={{ width: CELL * dice.length * scale, height: HEIGHT * scale }}>
         <canvas ref={canvas} width={CELL * dice.length} height={HEIGHT} />
@@ -125,5 +132,6 @@ function BigRoll({ r, queued, onDone }: { r: Item; queued: boolean; onDone: () =
         {r.nat && phase !== 'roll' && <span className="dice-nat">{t(r.nat === 20 ? 'dice.nat20' : 'dice.nat1')}</span>}
       </div>
     </div>
+    </>
   );
 }

@@ -289,6 +289,13 @@ Open the link, type your name and the table password, pick your character. If th
   caves and dungeons long, rooms a little, outdoors hardly. They follow your **Sound** volume (Menu /
   Settings). Every sound is designed for Verge from layered recordings and synthesis, five takes each so
   repeats differ (credits: `assets/sfx/CREDITS.md`; remaking them: HANDOFF, Game sounds).
+- **Interface feel:** buttons press down while held. Your dice land with a clack; a natural 20 bursts gold
+  with a chime, a natural 1 greys the screen for a moment with a dull thud. When you try something you can't
+  do now (no action left, out of range, not your turn, a greyed slot) the action bar shakes with a soft tick.
+  HP bars show what a hit took: the lost part flashes, then shrinks; healing fills smoothly. Gold you gain pops
+  as coins into the Inventory button (or the bag's gold, when it's open) with "+N gp", new items fly there as
+  their icons, and a level arrives with a burst of light and a fanfare. With reduced effects nothing shakes or
+  flies: short fades and the sounds only.
 - **Bloom** (Menu, and the DM's Settings): how strongly torches, fire and spells glow on the map, from 0
   (no glow) to 200%; 100% is the normal look. It changes the map at once and is kept in this browser.
   For slow computers, `localStorage.setItem('verge.fx', 'off')` in the browser console switches every map

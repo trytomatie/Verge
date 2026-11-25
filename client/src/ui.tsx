@@ -18,6 +18,8 @@ import uiElements from '../../assets/ui/elements.json';
 import { iconFor } from './icons.ts';
 import { AdvSwitch, DieButton, Toggle, UiIcon } from './toggle.tsx';
 import { act } from './net.ts';
+import { HP_FILL, HP_FLASH, hpChange, hpPct, hpSettle, hpStart, isDenial } from './uifx/logic.ts';
+import { denied } from './uifx/denied.ts';
 import { VoiceRow } from './audio/VoiceRow.tsx';
 import { MemorySection } from './dm/MemorySection.tsx';
 import { Bag } from './shop/Bag.tsx';
@@ -95,6 +97,7 @@ export function Toasts() {
 export async function send(a: Action) {
   const r = await act(a);
   if (!r.ok && (r.error || r.errorKey)) toast(errorText(r));
+  if (!r.ok && isDenial(a.type)) denied(); // out of actions, range or turn: the action bar shakes
   return r;
 }
 
@@ -131,11 +134,28 @@ export function Portrait({ c, name, on, size = 44, onClick }: { c?: Character; n
   return onClick ? <button {...props} onClick={onClick} aria-label={n} /> : <span {...props} aria-hidden="true" />;
 }
 
+/** HP bar. A hit leaves the lost chunk lit behind the fill (it flashes, then shrinks after a moment); healing
+ *  fills smoothly (uifx/logic.ts hpChange). A different character starts fresh. */
 export function HpBar({ c, width }: { c: Character; width?: number | string }) {
   const { cur, max, temp } = c.sheet.hp;
+  const pct = hpPct(cur, max);
+  const [hp, setHp] = useState(() => ({ id: c.id, ...hpStart(pct) }));
+  useEffect(() => {
+    if (hp.id !== c.id) setHp({ id: c.id, ...hpStart(pct) });
+    else if (pct !== hp.pct) setHp({ id: c.id, ...hpChange(hp, pct) });
+  }, [c.id, pct]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (hp.phase === 'idle') return;
+    const id = setTimeout(() => setHp(h => ({ id: h.id, ...hpSettle(h) })), hp.phase === 'hit' ? HP_FLASH : HP_FILL);
+    return () => clearTimeout(id);
+  }, [hp]);
+  const same = hp.id === c.id;
   return (
     <div className="col" style={{ gap: 1, width }}>
-      <div className="bar"><i style={{ width: `${max ? Math.min(100, (100 * cur) / max) : 0}%` }} /></div>
+      <div className={`bar hpbar hp-${same ? hp.phase : 'idle'}`}>
+        <b className="hp-lag" style={{ width: `${same ? hp.lag : pct}%` }} />
+        <i style={{ width: `${same ? hp.pct : pct}%` }} />
+      </div>
       {temp > 0 && <div className="bar temp" style={{ height: 4 }}><i style={{ width: `${Math.min(100, (100 * temp) / (max || 1))}%` }} /></div>}
     </div>
   );

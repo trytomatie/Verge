@@ -88,6 +88,12 @@ img, .px { image-rendering: pixelated; }
 .tab { background: none; border: 0; border-bottom: var(--s) solid transparent; color: var(--ink-dim); font-size: 16px; padding: 4px 6px; cursor: pointer; }
 .tab.on { color: var(--gold); border-color: var(--gold); }
 
+/* every kit button presses down a touch while held (scale / translate, not transform: positioned buttons keep
+   theirs); 'reduced' effects (html[data-juice], uifx/fx.tsx) keep only the 1 px drop */
+:is(.btn, .chip, .icon-btn, .tab, .bartab, button.islot, .throwopt, .dicerow button) { transition: scale 70ms ease-out, translate 70ms ease-out; }
+:is(.btn, .chip, .icon-btn, .tab, .bartab, button.islot, .throwopt, .dicerow button):active:not(:disabled) { scale: .96; translate: 0 1px; transition-duration: 30ms; }
+:root[data-juice='reduced'] :is(.btn, .chip, .icon-btn, .tab, .bartab, button.islot, .throwopt, .dicerow button):active:not(:disabled) { scale: none; }
+
 input.field, textarea.field, select.field {
   background: #15111b;
   border: var(--s) solid var(--gold-dim);
@@ -103,6 +109,25 @@ input.field:focus, textarea.field:focus, select.field:focus { outline: none; bor
 .bar { height: calc(4 * var(--s)); background: #120e16; box-shadow: 0 0 0 var(--s) var(--gold-dim), 0 0 0 calc(2 * var(--s)) #0a080d; }
 .bar > i { display: block; height: 100%; background: var(--hp-a); box-shadow: inset 0 calc(-1 * var(--s)) 0 var(--hp-b), inset 0 var(--s) 0 #ff8a70; }
 .bar.temp > i { background: #4f8fe0; box-shadow: inset 0 calc(-1 * var(--s)) 0 #2a5aa8; }
+
+/* HP bars (ui.tsx HpBar): a hit leaves the lost chunk lit behind the fill; it flashes (hp-hit), then shrinks
+   to the fill (hp-idle's width transition, 300 ms). Healing grows the fill smoothly (hp-heal). */
+.hpbar { position: relative; }
+.hpbar > i { position: relative; }
+.hpbar > .hp-lag { position: absolute; left: 0; top: 0; bottom: 0; background: #f4d6a0; box-shadow: inset 0 calc(-1 * var(--s)) 0 #c9965a; transition: width 300ms ease-in; }
+.hpbar.hp-hit > .hp-lag { transition: none; animation: hp-flash 220ms steps(4); }
+.hpbar.hp-heal > i { transition: width 300ms ease-out; }
+.hpbar.hp-heal > .hp-lag { visibility: hidden; transition: none; }
+@keyframes hp-flash { 0%, 50% { background: #fff; } }
+:root[data-juice='reduced'] .hpbar > .hp-lag { transition: opacity 180ms ease-out; opacity: 0; }
+:root[data-juice='reduced'] .hpbar.hp-hit > .hp-lag { animation: none; opacity: 1; transition: none; }
+
+/* the action bar refuses (uifx/fx.tsx useDeniedShake): a short side-to-side shake, or a red flash under
+   'reduced' effects. translate, not transform: the bar is centred with a transform. */
+.fx-deny { animation: fx-deny 300ms ease-out; }
+@keyframes fx-deny { 15% { translate: -6px 0; } 35% { translate: 5px 0; } 55% { translate: -3px 0; } 75% { translate: 2px 0; } }
+.fx-deny-soft { animation: fx-deny-soft 300ms ease-out; }
+@keyframes fx-deny-soft { 30% { box-shadow: 0 0 0 2px #c0392b, 0 0 12px rgba(220, 60, 40, .6); } }
 
 /* the current item: a small gold pixel diamond */
 .cursor::before { content: ''; display: inline-block; width: calc(3 * var(--s)); height: calc(3 * var(--s)); background: var(--gold); transform: rotate(45deg); margin-right: 8px; vertical-align: middle; box-shadow: 0 0 4px var(--gold); }
