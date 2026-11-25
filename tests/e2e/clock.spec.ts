@@ -115,6 +115,10 @@ test('calendar clock: on by default, the DM drags it and the player sees it ther
     await ed.getByRole('button', { name: 'Save the calendar' }).click();
     await expect(ed).toHaveCount(0);
     await expect(pc.getByTestId('clock-weekday')).toHaveText('Wealday');
+    // the month label sits wholly inside the panel, under its top border (it used to be cut off)
+    const lab = (await pc.locator('.clock-top').boundingBox())!, pan = (await pc.locator('.clock-main').boundingBox())!;
+    expect(lab.y).toBeGreaterThanOrEqual(pan.y + 7);
+    expect(lab.y + lab.height).toBeLessThanOrEqual(pan.y + pan.height);
     await expect(pc.locator('.clock-top')).toHaveText('Frostfall');
     await page.getByLabel('Time', { exact: true }).selectOption('__cal');
     await ed.getByLabel('Date', { exact: true }).fill('5');

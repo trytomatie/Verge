@@ -45,7 +45,7 @@ function Card({ face, phase }: { face: Face; phase: 'now' | 'in' | 'out' }) {
   return (
     <div className={`clock-card clock-${phase}`} data-sky={face.sky} aria-hidden={phase === 'out' || undefined}>
       <div className="clock-main">
-        <div className="clock-flash" />
+        <div className="clock-flash-clip"><div className="clock-flash" /></div>
         {face.big ? (
           <>
             {face.top && <span className="clock-top">{face.top}</span>}
