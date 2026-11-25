@@ -125,3 +125,9 @@ export function onScreen(b: Bounds, screens: { x: number; y: number; width: numb
   const { x, y } = b;
   return screens.some(s => Math.min(x + b.width, s.x + s.width) - Math.max(x, s.x) >= 100 && Math.min(y + b.height, s.y + s.height) - Math.max(y, s.y) >= 50);
 }
+
+/** Is this frame the table's own page (the DM screen at `base`, e.g. http://localhost:8090)? The DM screen's
+ *  bridge calls (Open to players, Stop table) are answered only then: never for another site or a lookalike host. */
+export function fromTable(frameUrl: string | undefined, base: string): boolean {
+  return !!frameUrl && !!base && (frameUrl === base || frameUrl.startsWith(base + '/'));
+}
