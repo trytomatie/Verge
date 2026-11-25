@@ -491,7 +491,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'say',
-      description: 'Speech bubble: an NPC/monster (or a PC you play) talks. token = who speaks; as = a speaker name without a token. Keep it short (one or two sentences).',
+      description: 'Speech bubble: an NPC/monster (or a PC you play) talks. token = who speaks; as = a speaker name without a token. A hidden token that speaks is revealed on the map (players see who talks): keep a character hidden by not letting it speak yet, or narrate a voice from the dark instead. Keep it short (one or two sentences).',
       shape: { token: tokArg.optional(), as: z.string().optional(), text: z.string() },
       fn: a => {
         let token: string | undefined;

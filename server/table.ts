@@ -200,6 +200,9 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     let who = a.as || (token ? nameOf(s, token) : ctx.actor.role === 'player' ? s.players[ctx.actor.id]?.name || 'Player' : 'DM');
     // spoken to someone (the Talk action): "Wen → Snikkle", so the AI DM knows who should answer
     if (a.to && tokenOf(s, a.to)) who = `${who} → ${nameOf(s, a.to)}`;
+    // a hidden character who speaks out loud gives itself away: shown on the map (else players read words from nobody)
+    const spk = token ? tokenOf(s, token) : undefined;
+    if (spk?.hidden) spk.hidden = false;
     ctx.emit({ type: 'say', token, who, text, ms: sayMs(text) });
     ctx.log('say', text, { who });
     metNpc(ctx, token); // a library NPC's first words: suggested for the journal's People
