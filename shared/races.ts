@@ -123,6 +123,16 @@ export const RACES: RaceDef[] = [
 export const raceOf = (id?: string) => RACES.find(r => r.id === id);
 export const subraceOf = (r: RaceDef | undefined, id?: string) => r?.subraces.find(s => s.id === id);
 
+/** Does a creature of this race have the trait (Gnome Cunning, Fey Ancestry)? By the sheet's race id (character
+ *  creation), else by a race or subrace named in its race text (a ported PC's "Rock Gnome", an NPC's "drow"). */
+export function hasRaceTrait(sh: { raceId?: string; subrace?: string; race?: string }, trait: string): boolean {
+  const r = raceOf(sh.raceId);
+  if (r) return r.traits.includes(trait) || !!subraceOf(r, sh.subrace)?.traits.includes(trait);
+  const words = (sh.race || '').toLowerCase();
+  const named = (b: RaceBase) => [b.id, b.name.toLowerCase()].some(w => new RegExp(`\\b${w.replace(/[- ]/g, '[- ]')}\\b`).test(words));
+  return !!words && RACES.some(x => (x.traits.includes(trait) && (named(x) || x.subraces.some(named))) || x.subraces.some(sb => sb.traits.includes(trait) && named(sb)));
+}
+
 /** English trait names, as they go on the sheet's feature list. */
 export const TRAIT_NAMES: Record<string, string> = {
   darkvision: 'Darkvision', superior_darkvision: 'Superior Darkvision', dwarven_resilience: 'Dwarven Resilience', dwarven_combat_training: 'Dwarven Combat Training',

@@ -38,10 +38,11 @@ export function unaffected(ctx: Ctx, sp: SpellDef, x: Character) {
   return (!!sp.minInt && x.sheet.abilities.int < sp.minInt) || (!!sp.humanoid && !humanoidOk(ctx, x)) || (sp.control === 'polymorph' && x.sheet.features.some(f => /shapechanger/i.test(f)));
 }
 
-/** Sleep passes over undead, creatures immune to being charmed and the fey-blooded (elves: magic can't put them to sleep). */
+/** Sleep passes over undead, creatures immune to being charmed and those magic can't put to sleep (Fey Ancestry:
+ *  elves, half-elves, drow; server/rules/races.ts). */
 export function sleepless(ctx: Ctx, x: Character) {
   const tpl = x.libraryId ? ctx.state.library[x.libraryId] : undefined;
-  return /undead/.test(typeOf(ctx.state, x)) || !!tpl?.condImmune?.includes('charmed') || hooks.immune(x, 'charmed', ctx) || /\belf\b|elven|half-elf|drow/i.test(x.sheet.race || '');
+  return /undead/.test(typeOf(ctx.state, x)) || !!tpl?.condImmune?.includes('charmed') || hooks.immune(x, 'charmed', ctx) || hooks.immune(x, 'asleep', ctx);
 }
 
 /** The duration in rounds for this slot (Hex: 8 hours from a 3rd-level slot, Dominate Beast: 10 minutes from 5th). */
