@@ -42,4 +42,9 @@ test('the Look panel covers neither the Dice / Draw / Emote buttons nor the acti
     expect(overlap, `${sel} overlaps the Look panel`).toBe(false);
   }
   await page.screenshot({ path: 'test-results/look-panel.png' });
+  // let Wen go: later specs join as Chris and claim him from the pick screen
+  await page.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('button', { name: 'Switch character' }).click();
+  await expect(page.locator('.statusbar')).toHaveCount(0);
 });
