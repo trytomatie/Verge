@@ -107,7 +107,7 @@ test('create: every race, class and background combination of the data validates
     const counts = plan && spellCounts(plan, null, gainedFeatures(def, { level: 0 }, { level: 1, subclass: sub?.id, choices }));
     const inp: CreateInput = {
       name: `Test ${cls}`, race: race.id, raceChoices: { 'human-tongue': ['elvish'] }, cls, subclass: sub?.id, choices, skills,
-      classTools: def.tools.filter(t => t === 'instrument' || t === 'artisan-or-instrument').map(() => 'lute'),
+      classTools: def.tools.filter(t => t === 'instrument' || t === 'artisan-or-instrument' || t === 'artisan').map(t => (t === 'artisan' ? 'smiths-tools' : 'lute')),
       equipment: def.equipment.map(() => 0), background: bg.id, bgLanguages: ['dwarvish', 'giant'], method: 'array', base,
       cantrips: plan?.cantripList.filter(k => !Object.values(choices).flat().includes(k)).slice(0, counts?.cantrips), spells: plan?.spellList.filter(k => !Object.values(choices).flat().includes(k)).slice(0, counts?.known),
       prepared: plan?.prepared ? (plan.book ? Object.values(choices).flat().filter(k => plan.spellList.includes(k)) : plan.spellList).filter(k => !plan.always.includes(k)).slice(0, plan.prepared) : undefined,

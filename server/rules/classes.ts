@@ -15,6 +15,7 @@ import { CLASS_IDS, type ClassId, type Recovery } from '../../shared/classes/typ
 import { used } from '../../shared/hotbar.ts';
 import { newId, tokenOfChar, type Ctx, type Result } from '../table.ts';
 import type { AttackSpec, Hit } from './core.ts';
+import * as artificer from './classes/artificer.ts';
 import * as barbarian from './classes/barbarian.ts';
 import * as bard from './classes/bard.ts';
 import * as cleric from './classes/cleric.ts';
@@ -192,7 +193,7 @@ export interface ClassModule {
   immune?(c: Character, cond: string, ctx?: Ctx): boolean; // core addCond: true = `cond` doesn't land on `c` (Mindless Rage, Aura of Courage); no ctx when the caller has none
 }
 
-export const MODULES: Record<ClassId, ClassModule> = { barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock, wizard };
+export const MODULES: Record<ClassId, ClassModule> = { barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock, wizard, artificer };
 const all = (): ClassModule[] => [...CLASS_IDS.map(id => MODULES[id]), feats, items as ClassModule, spellConds as ClassModule, cheer as ClassModule]; // cheer: Twitch chat's +1d4 (server/rules/cheer.ts) // spell conditions last (server/rules/spell-conds.ts) // feats (server/rules/feats.ts) after the classes, then magic items (server/rules/items.ts)
 
 /** Counts uses of a feature (Character.resources[f.id]). */

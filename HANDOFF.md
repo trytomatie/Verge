@@ -44,7 +44,7 @@ other PCs and runs the table).
   only; `act:throw` carries `options` (`throwablesOf`: thrown weapons, inventory flasks/torch/rock, "nearby")
   and `use` takes `item` (id or loose name; consumables are used up, thrown weapons aren't tracked); the
   bar opens a "Throw what?" menu, `useAim` passes `item` through.
-- **Classes** (guide and per-class checklist: `docs/classes.md`): the 12 PHB classes as data in
+- **Classes** (guide and per-class checklist: `docs/classes.md`): the 12 PHB classes and the Artificer (TCE) as data in
   `shared/classes/<id>.ts` (`ClassDef`: hit die, saves, proficiencies, equipment, spellcasting tables,
   subclasses, features with uses/rest/choices, own en/de texts spread into the dictionaries) and behaviour
   in `server/rules/classes/<id>.ts` through hooks (`server/rules/classes.ts`: use, attack, hit, roll,
@@ -80,6 +80,12 @@ other PCs and runs the table).
   Fighter is done to level 12 (Extra Attack 2 / 3, Indomitable through hook `saved` = `saveRoll(..., dc)` (every class module passes its known DCs), Remarkable
   Athlete, Additional Fighting Style, Know Your Enemy as a narrator readout, 7 maneuvers on d10s, War Magic, Eldritch
   Strike, EK slots to 2nd level); Remarkable Athlete's longer jumps are text only.
+  Artificer (TCE) is done to level 12: slot kind `'artificer'` (half caster rounded up), its spell list as its own
+  table (`shared/spells/artificer.ts`; XGE/SCAG/TCE spells on it aren't in the data yet), infusions as renamed
+  inventory lines read by the item rules (`+1 X (Enhanced Weapon)`), the rest as hooks looking for the name,
+  owned companions (Steel Defender, Homunculus: own turn after the artificer; Eldritch Cannon: no turn, fired from
+  the bar), Experimental Elixirs as catalog potions, `attuneMax` (shared/magic.ts) for Magic Item Adept. Its class
+  sprite id is `artificer` (made on branch feature/artificer-sprite); no code maps classes to sprites.
   Shared by the classes: condition immunity through hook `immune(c, cond, ctx?)`, asked by core `addCond` (which also
   checks a stat block's `condImmune` when given a ctx); spell damage carries `Hit.spell` / `DamageInfo.spell` (Aura of
   Warding); engine-played creatures with class levels make their Extra Attack (`multiattackOf`); `speedOf` keeps a 0

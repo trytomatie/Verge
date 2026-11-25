@@ -102,7 +102,7 @@ function shopPatch(sh: Shop, a: Record<string, unknown>): string | void {
 function addMagic(ctx: Ctx, sh: Shop, x: unknown): string | void {
   if (x === undefined || x === null) return;
   const { rarity, n } = x as { rarity?: Rarity; n?: number };
-  const pool = ITEM_LIST.filter(d => d.rarity === rarity && d.scroll === undefined && !sh.stock.some(r => r.item === d.name));
+  const pool = ITEM_LIST.filter(d => d.rarity === rarity && d.scroll === undefined && !d.key.startsWith('experimental-elixir') && !sh.stock.some(r => r.item === d.name)); // an Alchemist's elixirs aren't for sale
   if (!rarity || !pool.length) return 'addMagic: rarity is common, uncommon, rare, very rare, legendary or artifact';
   const k = Math.max(1, Math.min(20, Math.floor(Number(n) || 1)));
   for (let i = 0; i < k && pool.length; i++) sh.stock.push({ item: pool.splice(ctx.rng(pool.length) - 1, 1)[0].name, qty: 1 });

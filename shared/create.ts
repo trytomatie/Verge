@@ -40,7 +40,7 @@ export function rollScores(rng: (sides: number) => number): number[] {
 /** Starting gold instead of equipment (PHB p. 143): [d4 count, multiplier]. */
 export const START_GOLD: Record<ClassId, [number, number]> = {
   barbarian: [2, 10], bard: [5, 10], cleric: [5, 10], druid: [2, 10], fighter: [5, 10], monk: [5, 1],
-  paladin: [5, 10], ranger: [5, 10], rogue: [4, 10], sorcerer: [3, 10], warlock: [4, 10], wizard: [4, 10],
+  paladin: [5, 10], ranger: [5, 10], rogue: [4, 10], sorcerer: [3, 10], warlock: [4, 10], wizard: [4, 10], artificer: [5, 10], // artificer: TCE
 };
 
 /** Ability Score Improvement levels (PHB): every class at 4/8/12/16/19, fighters also at 6/14, rogues at 10.

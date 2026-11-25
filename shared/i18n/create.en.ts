@@ -84,6 +84,7 @@ export const createEn: Record<string, string> = {
   'cc.build.sorcerer': 'Red Dragonborn Draconic sorcerer: natural armour, fire blasts, Shield.',
   'cc.build.warlock': 'Tiefling Fiend warlock: Eldritch Blast with Hex every turn.',
   'cc.build.wizard': 'High Elf Evocation wizard: Magic Missile, Shield and Sleep; Fireball later.',
+  'cc.build.artificer': 'Rock Gnome Battle Smith artificer: infusions, a steel defender at 3, support spells.',
   'cc.missing': 'Still to choose: {what}',
   'cc.ready': 'Ready.',
   'cc.made': '{name} is ready.',

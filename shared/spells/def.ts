@@ -7,8 +7,9 @@ import type { Ability } from '../types.ts';
 export type SpellKind = 'atk' | 'save' | 'auto' | 'heal' | 'buff' | 'mark' | 'area' | 'move' | 'util';
 export type Shape = 'circle' | 'cone' | 'line' | 'cube' | 'wall'; // wall: across the aim, centred on the aimed square
 export type School = 'abj' | 'con' | 'div' | 'enc' | 'evo' | 'ill' | 'nec' | 'tra';
-/** The eight PHB spellcasting classes (Eldritch Knights and Arcane Tricksters use the wizard list). */
-export type CasterClass = 'bard' | 'cleric' | 'druid' | 'paladin' | 'ranger' | 'sorcerer' | 'warlock' | 'wizard';
+/** The eight PHB spellcasting classes (Eldritch Knights and Arcane Tricksters use the wizard list), and the
+ *  artificer (TCE), whose list is its own table (shared/spells/artificer.ts), not a letter in the rows. */
+export type CasterClass = 'bard' | 'cleric' | 'druid' | 'paladin' | 'ranger' | 'sorcerer' | 'warlock' | 'wizard' | 'artificer';
 export type CastTime = 'action' | 'bonus' | 'reaction' | '1m' | '10m' | '1h' | '8h' | '24h';
 
 export interface SpellDef {

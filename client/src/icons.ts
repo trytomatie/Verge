@@ -10,6 +10,12 @@ import { FEAT_ACTIONS } from '../../shared/feats.ts';
 
 // name fragment -> icon id (ours); the first match whose icon exists wins; weapons are matched by name too
 const OURS: [string, string][] = [
+  // artificer features and companions (no own icons drawn yet: library icons)
+  ['infuse item', 'lib_magic_rune_stone'], ['magical tinkering', 'lib_tool_tongs'], ['right tool', 'lib_tool_anvil'], ['flash of genius', 'skill_insight'],
+  ['spell-storing', 'item_ring_of_spell_storing'], ['experimental elixir', 'lib_alchemy_elixir'], ['arcane armor', 'item_plate_armor'], ['defensive field', 'lib_magic_shield_aura'],
+  ['eldritch cannon', 'lib_magic_star_burst'], ['flamethrower', 'dmg_fire'], ['force ballista', 'lib_weapon_bolts'], ['cannon: protector', 'lib_magic_shield_aura'],
+  ['detonate', 'lib_magic_star_burst'], ['steel defender', 'item_armor_1'], ['repair', 'mending'], ['arcane jolt', 'lib_element_lightning'],
+  ['thunder gauntlets', 'dmg_thunder'], ['lightning launcher', 'dmg_lightning'], ['force strike', 'magic_missile'],
   ['longsword', 'longsword'], ['greatsword', 'longsword'], ['rapier', 'shortsword'], ['scimitar', 'shortsword'], ['shortsword', 'shortsword'], ['short sword', 'shortsword'],
   ['sword', 'longsword'], ['dagger', 'dagger'], ['knife', 'dagger'], ['greataxe', 'greataxe'], ['battleaxe', 'greataxe'], ['handaxe', 'handaxe'], ['axe', 'handaxe'],
   ['mace', 'mace'], ['club', 'mace'], ['hammer', 'mace'], ['staff', 'quarterstaff'], ['spear', 'spear'], ['javelin', 'spear'], ['trident', 'spear'],

@@ -14,7 +14,7 @@
 import { msg } from '../../shared/i18n/index.ts';
 import { addItem, defOf, findLine, ITEMS, parseLine, takeItem, type ItemDef } from '../../shared/items.ts';
 import { POWERS, armKey, perKey, powerCost, powerOf, type Power } from '../../shared/magic/powers.ts';
-import { activeItems, chargesLeft, itemFx, itemUse, namedType, scrollDc, scrollSpell, shiftAbility } from '../../shared/magic.ts';
+import { activeItems, attuneMax, chargesLeft, itemFx, itemUse, namedType, scrollDc, scrollSpell, shiftAbility } from '../../shared/magic.ts';
 import { dropMissing } from '../../shared/equip.ts';
 import { ALL_SPELLS, classSpells, type CasterClass } from '../../shared/spells/index.ts';
 import { SPELLS, statsOf } from '../../shared/spells.ts';
@@ -29,7 +29,7 @@ import { pythonBack, usePower } from './item-powers.ts';
 import type { Recovery } from '../../shared/classes/types.ts';
 
 const res = (c: Character) => (c.resources ??= {});
-const CASTERS: CasterClass[] = ['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'warlock', 'wizard'];
+const CASTERS: CasterClass[] = ['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'warlock', 'wizard', 'artificer'];
 
 /** The bag line of an item kind (and, for scrolls, of that spell). */
 function lineOf(c: Character, key: string, spell?: string) {
@@ -216,7 +216,7 @@ export function attune(c: Character, item: unknown, on: boolean): string | { nam
   if (i < 0) return refuse('err.noItem', { item: String(item ?? '') });
   const nm = parseLine(sh.inventory[i]).name, d = defOf(nm);
   const why = itemUse(sh, d, on);
-  if (why) return refuse(why, { _item: d ? `item.${d.key}` : '', item: nm, n: 3 });
+  if (why) return refuse(why, { _item: d ? `item.${d.key}` : '', item: nm, n: attuneMax(sh) });
   sh.attuned = on ? [...(sh.attuned || []), nm] : (sh.attuned || []).filter(x => x !== nm);
   if (!sh.attuned.length) delete sh.attuned;
   return { name: nm };

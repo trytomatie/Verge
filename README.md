@@ -56,7 +56,8 @@ Open the link, type your name and the table password, pick your character. If th
 (on by default with `--tunnel`), a new name waits on a "Waiting for the DM to let you in..." screen first.
 
 - **Create a character** (when the DM allows it under Settings): "Create a new character" on the pick screen
-  opens a BG3-style builder: Race (subrace, traits, picks), Class (level-1 features and their picks, skills,
+  opens a BG3-style builder: Race (subrace, traits, picks), Class (the 12 PHB classes and the Artificer from
+  Tasha's Cauldron of Everything; level-1 features and their picks, skills,
   tools, equipment or rolled gold), Background, Abilities (point buy 27, standard array, or 4d6 drop lowest
   rolled by the server, once, in the log), Spells (cantrips, known / spellbook / prepared, always-prepared
   shown locked), Appearance (name, map sprite, portrait cut from the sprite) and Review. The map sprite is
@@ -64,7 +65,7 @@ Open the link, type your name and the table password, pick your character. If th
   and eye colour from swatches (or **Random**), and the preview walks and turns; ready-made picks one of the
   drawn sprites, all with 8-frame walk, run, melee and ranged attacks, cast and emotes; there is a generic
   character for every class (Barbarian, Bard, Cleric, Druid, Fighter, Monk, Paladin, Ranger, Rogue, Sorcerer,
-  Warlock, Wizard). The parts art is a placeholder for now (one race). The sheet on the
+  Warlock, Wizard; the Artificer's comes as sprite `artificer`). The parts art is a placeholder for now (one race). The sheet on the
   right updates live. Hover (or focus) anything you can pick for a tooltip: a race's bonuses and traits, a
   class's proficiencies, casting and level 1-3 features, a spell's school, range, components and dice, an
   item's stats, what an ability, skill or fighting style does (a race, class or background in the list
@@ -75,6 +76,15 @@ Open the link, type your name and the table password, pick your character. If th
 - **Level up:** when the DM grants a level, a gold "Level up ready" button appears (also on the sheet):
   roll the hit die or take the average, pick the subclass when it's due, the new features' picks, the
   Ability Score Improvement at 4, new spells and the prepared list; a summary, then Level up.
+- **Artificer:** INT half caster with slots from level 1. At level 2 you pick infusions on the level-up screen;
+  **Infuse Item** on the bar (out of a fight) puts one on an item in your bag: the sword becomes "+1 Longsword
+  (Enhanced Weapon)", the shield "+1 Shield (Enhanced Defense)", Replicate Magic Item makes the item, Homunculus
+  Servant builds a little helper you command; one infusion too many ends the oldest. Flash of Genius (7) adds
+  your INT to a friend's save by itself when that turns a failure into a success, or you ready it on a friend.
+  Subclasses at 3: Alchemist (an elixir after each long rest, more for a spell slot), Armorer (Arcane Armor with
+  Thunder Gauntlets or a Lightning Launcher), Artillerist (an Eldritch Cannon on the map; your bonus action fires
+  it: Flamethrower, Force Ballista or Protector), Battle Smith (a Steel Defender that acts right after you, INT
+  for magic weapons). Levels 1-12 are in.
 - **Feats:** at an Ability Score Improvement level the switch "Ability scores | Feat" offers every official
   feat instead (the 42 of the Player's Handbook, Xanathar's racial feats, Tasha's). Hover a feat for its
   rule, its +1 (half-feats), its prerequisite (unmet ones are greyed out) and how much the engine does for

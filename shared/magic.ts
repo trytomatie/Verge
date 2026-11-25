@@ -17,6 +17,8 @@ import { spellKey } from './spells.ts';
 import type { Ability, Character, Sheet } from './types.ts';
 
 export const ATTUNE_MAX = 3;
+/** Items a creature can be attuned to at once: 3, an artificer more (Magic Item Adept 10: 4; Savant 14: 5; Master 18: 6). */
+export const attuneMax = (sh: Sheet) => (sh.classId === 'artificer' ? ATTUNE_MAX + (sh.level >= 18 ? 3 : sh.level >= 14 ? 2 : sh.level >= 10 ? 1 : 0) : ATTUNE_MAX);
 const DAMAGE = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder'];
 const DRAGON: Record<string, string> = { black: 'acid', blue: 'lightning', brass: 'fire', bronze: 'lightning', copper: 'acid', gold: 'fire', green: 'poison', red: 'fire', silver: 'cold', white: 'cold' };
 
@@ -177,7 +179,7 @@ export function itemUse(sh: Sheet, d: ItemDef | undefined, on: boolean): string 
   const have = sh.attuned || [], nm = d && sh.inventory.map(l => parseLine(l).name).find(n => defOf(n)?.key === d.key);
   if (!on) return nm && have.includes(nm) ? undefined : 'err.notAttuned';
   if (nm && have.includes(nm)) return 'err.alreadyAttuned';
-  if (have.length >= ATTUNE_MAX) return 'err.attuneFull';
+  if (have.length >= attuneMax(sh)) return 'err.attuneFull';
   return attuneBlock(sh, d);
 }
 

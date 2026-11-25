@@ -15,8 +15,8 @@ import { fight, heroSheet } from './helper.ts';
 
 const root = join(import.meta.dirname, '..', '..');
 
-test('classes: twelve, unique feature and subclass ids, sane data', () => {
-  assert.equal(CLASS_IDS.length, 12);
+test('classes: thirteen (the PHB twelve and the artificer), unique feature and subclass ids, sane data', () => {
+  assert.equal(CLASS_IDS.length, 13);
   const ids = FEATURES.map(f => f.id);
   assert.deepEqual(ids.filter((x, i) => ids.indexOf(x) !== i), [], 'duplicate feature ids');
   const subs = CLASS_IDS.flatMap(id => CLASSES[id].subclasses.map(s => s.id));
@@ -50,6 +50,8 @@ test('classes: spell slots by caster kind (PHB tables)', () => {
   assert.deepEqual([1, 2, 3, 5].map(l => slotsFor('half', l)), [[], [2], [3], [4, 2]]);
   assert.deepEqual([2, 3, 4, 7].map(l => slotsFor('third', l)), [[], [2], [3], [4, 2]]);
   assert.deepEqual([1, 2, 3, 11, 17].map(l => slotsFor('pact', l)), [[1], [2], [0, 2], [0, 0, 0, 0, 3], [0, 0, 0, 0, 4]]);
+  // the artificer (TCE): a half caster rounded up, slots from level 1
+  assert.deepEqual([1, 2, 3, 5, 9, 12].map(l => slotsFor('artificer', l)), [[2], [2], [3], [4, 2], [4, 3, 2], [4, 3, 3]]);
   const st = (cls: Parameters<typeof heroSheet>[0], level: number, subclass?: string) => statsOf({ id: 'x', kind: 'pc', side: 'party', conditions: [], sheet: heroSheet(cls, level, { subclass }) });
   assert.deepEqual(st('wizard', 3).slotsMax, [4, 2]);
   assert.deepEqual(st('paladin', 1).slotsMax, []);
