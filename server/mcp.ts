@@ -517,15 +517,16 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'set_time',
-      description: 'The time of day everyone sees at the top of the screen ("Day 3 · Evening"); a change is announced on every screen and logged. Use it when time passes in the story: travel, rests, the next day. of = a preset; text = your own words instead (max 40 characters, e.g. "Late at night"); day = the day number (1+). Fields left out stay; text "" drops your words, day 0 drops the day; clear = no banner.',
+      description: 'The time of day everyone sees at the top of the screen ("Day 3 · Evening"); a change is announced on every screen and logged. Use it when time passes in the story: travel, rests, the next day. of = a preset; text = your own words instead (max 40 characters, e.g. "Late at night"); day = the day number (1+), add_days = move it on (1 = the next day). Fields left out stay; text "" drops your words, day 0 drops the day; clear = no banner.',
       shape: {
         of: z.enum(TIME_OF).optional(),
         text: z.string().optional(),
         day: z.number().int().optional(),
+        add_days: z.number().int().optional(),
         clear: z.boolean().optional(),
       },
       fn: a => {
-        const r = run('setTime', a);
+        const r = run('setTime', { of: a.of, text: a.text, day: a.day, addDays: a.add_days, clear: a.clear });
         return r.startsWith('Refused') ? r : `${r === 'ok' ? 'No change.' : r}\n${timeLine(st().time)}`;
       },
     },

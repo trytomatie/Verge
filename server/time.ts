@@ -1,4 +1,4 @@
-// The time of day (state.time, shared/time.ts): action setTime {of?, text?, day?, clear?}, DM side only.
+// The time of day (state.time, shared/time.ts): action setTime {of?, text?, day?, addDays?, clear?}, DM side only.
 // After a clear state.time keeps only `n` (no banner).
 // A field left out keeps its value; '' / null / 0 clears it (of: '' clears the preset, text: '' the DM's words,
 // day: 0 the day); clear: true drops the whole banner. A custom text replaces the preset (and a preset the text).
@@ -6,7 +6,7 @@ import { cleanTimeText, hasTime, isTimeOf, timeLogMsg, TIME_DAY_MAX, TIME_TEXT_M
 import { msg } from '../shared/i18n/index.ts';
 import { isDmSide, refuse, type Handler } from './table.ts';
 
-type Input = { of?: string | null; text?: string | null; day?: number | string | null; clear?: boolean };
+type Input = { of?: string | null; text?: string | null; day?: number | string | null; addDays?: number; clear?: boolean };
 
 export const timeHandlers: Record<string, Handler> = {
   setTime(ctx, a: Input) {
@@ -35,6 +35,12 @@ export const timeHandlers: Record<string, Handler> = {
           if (!Number.isInteger(d) || d < 1 || d > TIME_DAY_MAX) return refuse('err.timeDay');
           next.day = d;
         }
+      }
+      if (a.addDays !== undefined) {
+        // relative, so quick clicks on the DM's +/- never send a stale day; below 1 = no day
+        const k = Number(a.addDays), d = (next.day || 0) + k;
+        if (!Number.isInteger(k) || d > TIME_DAY_MAX) return refuse('err.timeDay');
+        next.day = d >= 1 ? d : undefined;
       }
     }
     const same = old.of === next.of && old.text === next.text && old.day === next.day;

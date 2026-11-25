@@ -78,6 +78,18 @@ test('setTime: validation (preset list, text length, day >= 1)', () => {
   assert.equal(table.state.time!.of, undefined);
 });
 
+test('setTime addDays: relative steps (the DM bar\'s - / +), below 1 drops the day', () => {
+  const table = createTable(makeState());
+  for (let i = 0; i < 3; i++) table.act(DM, { type: 'setTime', addDays: 1 });
+  assert.equal(table.state.time!.day, 3);
+  assert.equal(lastLog(table.state).text, 'Day 3.');
+  table.act(AI, { type: 'setTime', of: 'dawn', addDays: 1 });
+  assert.deepEqual(table.state.time, { of: 'dawn', day: 4, n: 4 });
+  table.act(DM, { type: 'setTime', addDays: -10 });
+  assert.deepEqual(table.state.time, { of: 'dawn', n: 5 });
+  assert.equal(table.act(DM, { type: 'setTime', addDays: 0.5 }).errorKey, 'err.timeDay');
+});
+
 test('time: banner text, icon and log lines in English and German', () => {
   assert.equal(tr('en', timeMsg({ of: 'evening', day: 3 }).key, timeMsg({ of: 'evening', day: 3 }).params), 'Day 3 · Evening');
   assert.equal(tr('de', timeMsg({ of: 'evening', day: 3 }).key, timeMsg({ of: 'evening', day: 3 }).params), 'Tag 3 · Abend');
