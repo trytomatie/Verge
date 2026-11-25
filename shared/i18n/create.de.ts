@@ -83,6 +83,7 @@ export const createDe: Record<string, string> = {
   'cc.build.sorcerer': 'Roter Drachenblütiger-Zauberer der Drachenblutlinie: natürliche Rüstung, Feuer, Schild.',
   'cc.build.warlock': 'Tiefling-Hexenmeister des Unholds: jede Runde Schauerlicher Strahl mit Fluch.',
   'cc.build.wizard': 'Hochelfen-Magier der Hervorrufung: Magisches Geschoss, Schild und Schlaf; später Feuerball.',
+  'cc.build.artificer': 'Felsgnom-Magieschmied (Kampfschmied): Infusionen, ab Stufe 3 ein stählerner Verteidiger, unterstützende Zauber.',
   'cc.missing': 'Noch zu wählen: {what}',
   'cc.ready': 'Fertig.',
   'cc.made': '{name} ist bereit.',

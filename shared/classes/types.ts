@@ -7,8 +7,9 @@
 // dictionaries, so anything that imports the dictionaries back would be an import cycle.
 import type { Ability, Character, Sheet } from '../types.ts';
 
-export type ClassId = 'barbarian' | 'bard' | 'cleric' | 'druid' | 'fighter' | 'monk' | 'paladin' | 'ranger' | 'rogue' | 'sorcerer' | 'warlock' | 'wizard';
-export const CLASS_IDS: ClassId[] = ['barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warlock', 'wizard'];
+export type ClassId = 'barbarian' | 'bard' | 'cleric' | 'druid' | 'fighter' | 'monk' | 'paladin' | 'ranger' | 'rogue' | 'sorcerer' | 'warlock' | 'wizard' | 'artificer';
+// the 12 PHB classes, then the Artificer (Tasha's Cauldron of Everything)
+export const CLASS_IDS: ClassId[] = ['barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warlock', 'wizard', 'artificer'];
 
 export type Recovery = 'short' | 'long';
 export type Cost = 'action' | 'bonus' | 'reaction' | 'free';
@@ -57,7 +58,7 @@ export interface ClassFeature {
 
 export interface Spellcasting {
   ability: Ability;
-  kind: 'full' | 'half' | 'third' | 'pact'; // slot table (common.ts slotsFor)
+  kind: 'full' | 'half' | 'third' | 'pact' | 'artificer'; // slot table (common.ts slotsFor; 'artificer': half caster rounded up, slots from level 1)
   list: string; // spell list id: shared/spells classSpells(list) (= the class id; EK / AT: 'wizard')
   cantrips: (level: number) => number; // cantrips known at this class level
   known?: (level: number) => number; // spells known (bard, ranger, sorcerer, warlock, EK, AT); wizard: spells in the book

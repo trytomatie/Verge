@@ -101,6 +101,16 @@ export const STARTERS: Record<ClassId, StarterBuild> = {
       'misty step', 'scorching ray', 'web', 'hold person', 'invisibility', 'fireball', 'counterspell', 'haste', 'fly', 'lightning bolt'],
     why: 'High Elf Evocation wizard: Magic Missile, Shield and Sleep at 1, Fireball at 5.',
   },
+  artificer: {
+    name: 'Tilda Cogsworth', race: 'gnome', subrace: 'rock-gnome', background: 'guild-artisan', abilities: ['int', 'con', 'dex', 'wis', 'str', 'cha'],
+    skills: ['arcana', 'investigation', 'perception', 'sleight_of_hand', 'insight', 'persuasion'], subclass: 'battle-smith', equipment: [0, 1, 0, 0],
+    picks: {
+      infusion: ['enhanced-weapon', 'enhanced-defense', 'homunculus-servant', 'replicate-bag-of-holding', 'repulsion-shield', 'resistant-armor', 'radiant-weapon', 'helm-of-awareness'],
+      model: ['guardian'],
+    },
+    spells: ['fire bolt', 'mending', 'guidance', 'cure wounds', 'faerie fire', 'shield', 'heroism', 'grease', 'aid', 'web', 'heat metal', 'magic weapon', 'haste', 'revivify', 'fly', 'dispel magic'],
+    why: 'Rock Gnome Battle Smith artificer: scale mail, a steel defender from level 3, infusions and support spells.',
+  },
 };
 
 /* ------------------------------------------------------------------ picking helpers */

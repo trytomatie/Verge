@@ -1,6 +1,7 @@
 // The class registry and what follows from it: every feature in one list, hit points, and the migration
 // that gives old sheets ("Rogue 1" in the cls text) their class id, subclass, picks and proficiencies.
 import type { Sheet } from '../types.ts';
+import { artificer } from './artificer.ts';
 import { barbarian } from './barbarian.ts';
 import { bard } from './bard.ts';
 import { cleric } from './cleric.ts';
@@ -16,7 +17,7 @@ import { CLASS_IDS, type ClassDef, type ClassFeature, type ClassId, type Subclas
 import { warlock } from './warlock.ts';
 import { wizard } from './wizard.ts';
 
-export const CLASSES: Record<ClassId, ClassDef> = { barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock, wizard };
+export const CLASSES: Record<ClassId, ClassDef> = { barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock, wizard, artificer };
 
 /** A feature with the class (and subclass) it belongs to. */
 export type Feature = ClassFeature & { cls: ClassId; sub?: string };
