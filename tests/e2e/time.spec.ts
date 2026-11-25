@@ -1,5 +1,6 @@
 // End to end: the DM sets the time of day from the top bar (Evening, then day 3, then own words); the player sees
-// the plaque at the top centre and the big announcement of each change.
+// the plaque at the top centre and the big announcement of each change. The calendar clock (on by default) is
+// hidden here: while it shows, it stands in for the plaque (clock.spec.ts).
 import { expect, test } from '@playwright/test';
 import WebSocket from 'ws';
 import cfg from './test-config.json' with { type: 'json' };
@@ -32,6 +33,7 @@ test('time of day: the DM sets it in the top bar, the player sees the plaque and
   await dm.act({ type: 'endCombat' }); // a fight left over from another spec
   expect((await dm.act({ type: 'settings', patch: { aiRole: 'off', prep: false } })).ok).toBe(true);
   expect((await dm.act({ type: 'setTime', clear: true })).ok).toBe(true);
+  expect((await dm.act({ type: 'placeClock', hidden: true })).ok).toBe(true);
 
   // the player
   const ctx = await browser.newContext();
@@ -88,6 +90,7 @@ test('time of day: the DM sets it in the top bar, the player sees the plaque and
   await expect(pl.locator('.timeplaque')).toHaveCount(0);
   await expect(page.locator('.timeplaque')).toHaveCount(0);
   expect(errors).toEqual([]);
+  await dm.act({ type: 'placeClock', x: 0, y: 0, size: 'm', hidden: false }); // the clock back as it comes
   dm.close();
   await ctx.close();
 });

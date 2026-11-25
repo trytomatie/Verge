@@ -113,8 +113,11 @@ approval off. When the DM lets it in, that browser plays as the known player.
   turn, within your speed, by clicking or dragging (no WASD in a fight); the squares you can still reach are shown, with the cost in feet.
 - **Run:** hold Shift while you click a square or walk with WASD. Your character runs: twice as fast outside a fight,
   your normal pace in one (it costs the same feet either way).
-- **Time of day:** when the DM sets it, a small plaque at the top centre says what time it is ("Day 3 · Evening",
-  or the DM's own words); when it changes, the new time shows big in the middle for a moment.
+- **Time of day:** when the DM sets it, the **calendar clock** (top-left corner unless the DM moved it) shows the
+  day big (with the month and weekday when the campaign has a calendar) and the time of day on a band coloured
+  like the sky. When the time changes, the card swaps with a short flourish (a plain fade with Reduce effects) and the
+  new time also shows big in the middle for a moment. If the DM hides the clock, a small plaque at the top centre
+  says the time instead ("Day 3 · Evening", or the DM's own words). You can't move the clock.
 - **More PCs in a fight:** the DM (or the AI DM) can give you other party members for one fight. A row
   under the plaque shows your PCs; the screen switches to the one whose turn it is (marked "turn") or the
   one asked for a reaction ("reaction"), and you can click another to look at its bar and sheet. You see
@@ -366,6 +369,18 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   small plaque at the top centre ("Day 3 · Evening", with a sun or a moon), on your map too and on the stream
   page; each change shows big in the middle of every screen for a moment and goes in the log ("Day 3,
   evening."). Nothing is shown until you set it. On a narrow screen the top bar takes two rows.
+  **»** (Later) moves to the next time of day; after Midnight it rolls over to Dawn of the next day.
+- **Calendar clock:** on by default: once a time is set, every screen shows it in the top-left corner (clear of
+  the turn order, the top-right buttons and the action bar), and it stands in for the plaque. **Drag** it on
+  your map to move it for everyone (it snaps to the four corners and the top middle; players see it in the same
+  spot on their screens and the stream page, whatever their screen size). Hover it for **S / M / L** (size) and
+  **×** (hide); **Show / Hide the calendar clock** in the time list turns it back on. On small screens it
+  shows one size smaller.
+- **Calendar** (the time list > **Calendar…**): weekday names (one per line), months with their days
+  ("Frostfall 30", one per line), the year of day 1 and an era label ("DR"); all optional, empty = a plain
+  "Day N". Day 1 is the first weekday and the first day of the first month; the year counts up after the last
+  month. **Today is** jumps to a date (or, without months, a day number). The clock shows the day and time only;
+  the full date with the year is in the editor and in the AI DM's view.
 - **Action bar:** clicking a creature's token (or its initiative row) opens a compact version of the
   player's bar for it on the map's bottom edge: pick an action, aim on the map, as a player would; spell
   slots, Gambit, End turn and death saves included (keys 1-8, H hides it, Close). In a fight it follows
@@ -705,8 +720,11 @@ triggers.
 
 **The time of day.** `look_at_table` has a `Time:` line ("Time: day 3, evening", or not set). The AI moves it on
 with `set_time` when time passes in the story (travel, rests, the next day): `of` = a preset, `text` = its own
-words instead, `day` = the day number, `add_days=1` = the next day, `clear=true` = no banner. A long rest doesn't
-change the time by itself; the `rest` tool's answer reminds the AI what time it is.
+words instead, `day` = the day number, `add_days=1` = the next day, `step=1` = the next time of day (rolls over to
+the next day after midnight), `date={month, date, year}` = a day by its date, `clear=true` = no banner. A long rest
+doesn't change the time by itself; the `rest` tool's answer reminds the AI what time it is. With a campaign calendar
+the `Time:` line has the date in words ("day 31 (Moonday, 1 Thawmoon, 1492 DR)") and a `Calendar:` line follows;
+`set_calendar` sets one (`weekdays`, `months=[{name, days}]`, `year`, `era`; `clear=true` = plain day numbers).
 
 **Hit dice.** `look_at_table` shows the party's hit dice (`HD 2/3 d8`). The `rest` tool's answer for a short rest
 lists who spent how many dice and healed how much, and whose player still spends on their card; `rest kind=end`
@@ -932,7 +950,8 @@ should see it, with no buttons and no secrets.
 What the page shows: what the whole party sees together (every PC's sight and the fog), never your notes,
 hidden creatures, secret rolls, prepared fights or named areas; enemy HP only as the **Enemy HP for players**
 table rule shows it. The map fills the screen and follows the action (the creature whose turn it is in a fight,
-the party otherwise); the time of day (when set) sits at the top, and in a fight the turn order runs across the
+the party otherwise); the time of day (when set) shows on the calendar clock where the DM placed it (or as a
+plaque at the top while the clock is hidden), and in a fight the turn order runs across the
 top under it; the party's portraits and HP sit at the
 bottom; spoken lines (with who speaks) and narration show as subtitles; every roll pops up as dice.
 
