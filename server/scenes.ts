@@ -9,6 +9,7 @@ import { convertScene, isFine, perSquare } from '../shared/grid.ts';
 import { clipAreas } from '../shared/areas.ts';
 import type { Scene } from '../shared/types.ts';
 import { isDmSide, switchScene, tidyLow, type Handler } from './table.ts';
+import { askSceneChange } from './sceneready.ts';
 import { requestFinished } from './jobs.ts';
 
 export const MAP_MAX_BYTES = 25 * 1024 * 1024;
@@ -99,7 +100,7 @@ export const sceneHandlers: Record<string, Handler> = {
    *  fog: start fully fogged, walls: blocked squares, low: low furniture squares (block movement, not sight),
    *  entry: where the party arrives, activate: switch to it (party: bring the PCs, default on),
    *  request: the DM request it answers. */
-  sceneAdd(ctx, a: { name: string; map?: Scene['map']; kit?: Scene['kit']; grid?: Partial<Grid>; fog?: boolean; walls?: string[]; low?: string[]; entry?: string; activate?: boolean; party?: boolean; request?: string }) {
+  sceneAdd(ctx, a: { name: string; map?: Scene['map']; kit?: Scene['kit']; grid?: Partial<Grid>; fog?: boolean; walls?: string[]; low?: string[]; entry?: string; activate?: boolean; party?: boolean; now?: boolean; request?: string }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM adds scenes';
     const s = ctx.state;
     const name = cleanName(a.name);
@@ -129,8 +130,13 @@ export const sceneHandlers: Record<string, Handler> = {
       sc.entry = String(a.entry);
     }
     s.scenes[id] = sc;
-    let party = 0;
-    if (a.activate) party = switchScene(s, id, a.party !== false);
+    let party = 0, waiting: unknown;
+    // with players online the switch waits for them to be ready (server/sceneready.ts)
+    if (a.activate) {
+      const wait = askSceneChange(ctx, id, a.party !== false, !!a.now);
+      if (wait && typeof wait === 'object') waiting = (wait.data as { waiting: string[] }).waiting;
+      else party = switchScene(s, id, a.party !== false);
+    }
     // made for a DM request ("Ask the AI" in the scene editor): mark it done with this scene
     if (a.request) {
       const r = s.requests?.find(x => x.id === a.request);
@@ -139,7 +145,7 @@ export const sceneHandlers: Record<string, Handler> = {
       r.result = id;
       requestFinished(ctx, r);
     }
-    return { data: { scene: id, cols: grid.cols, rows: grid.rows, ...(a.activate ? { party } : {}) } };
+    return { data: { scene: id, cols: grid.cols, rows: grid.rows, ...(a.activate ? { party } : {}), ...(waiting ? { waiting } : {}) } };
   },
 
   /** Rename a scene, change its grid or its entry ("x,y", '' or null clears it); squares that fall off a
