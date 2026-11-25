@@ -197,12 +197,6 @@ export function cannonSheet(c: Character, kind: string): Sheet {
   };
 }
 
-/** The armor the sheet wears (equipped, else the first armor in the bag). */
-const bodyArmor = (sh: Sheet) => {
-  const name = sh.equip?.body ?? sh.inventory.map(l => parseLine(l).name).find(n => findItem(n)?.def.type === 'armor');
-  return name ? findItem(name)?.def : undefined;
-};
-
 export const artificer: ClassDef = {
   id: 'artificer',
   name: 'Artificer',
@@ -220,7 +214,8 @@ export const artificer: ClassDef = {
   // Arcane Armor ignores the armor's Strength requirement (equip.ts takes 10 ft off: given back here); Powered Steps +5 ft
   speed: (c, ft) => {
     if (!arcaneOn(c)) return ft;
-    const body = bodyArmor(c.sheet);
+    // only armor put on through the paper doll took the 10 ft (a guessed equipment changes no numbers)
+    const body = c.sheet.equip?.body ? findItem(c.sheet.equip.body)?.def : undefined;
     return ft + (body?.str && c.sheet.abilities.str < body.str ? 10 : 0) + (modelOf(c) === 'infiltrator' ? 5 : 0);
   },
   // spells without a slot: the Spell-Storing Item's spell (when it isn't prepared too) and Restorative Reagents' Lesser Restoration
