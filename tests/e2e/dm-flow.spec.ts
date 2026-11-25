@@ -33,7 +33,7 @@ test('Invite players: the popup shows the link, the password behind Show, and Co
 
 test('Saved shows after a change; the curtain toggle is called Curtain', async ({ page }) => {
   await page.goto(`/dm?key=${cfg.dmKey}`);
-  await page.getByRole('button', { name: 'notes', exact: true }).click();
+  await page.getByRole('button', { name: 'Notes', exact: true }).click();
   const notes = page.getByLabel('Campaign notes');
   await notes.fill(`flow test ${Date.now()}`);
   await notes.blur();

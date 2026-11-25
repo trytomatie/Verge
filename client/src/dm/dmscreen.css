@@ -1,0 +1,108 @@
+/* The DM's screen (DmView.tsx): the top bar across; the left rail (initiative, queue) and the map, with the log and
+   dice under both; the side panel (cards, tabs) on the right, full height. Laptops get narrower rails and a bottom
+   panel only as tall as the dice need; under 1200 px the side panel and under 1000 px the left rail too become
+   drawers over the map, opened from the top bar (one at a time). tests/e2e/dm-layout.spec.ts checks the key controls at 1366x768 and 800x500. */
+.dmscreen {
+  --gap: 10px; --left: 290px; --right: 360px;
+  height: 100%; display: grid; gap: var(--gap); padding: var(--gap);
+  grid-template-columns: var(--left) minmax(0, 1fr) var(--right); grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'top top top' 'left main right' 'bottom bottom right';
+}
+.dmscreen > .dmtopbar { grid-area: top; }
+.dmscreen .dm-left { grid-area: left; gap: var(--gap); min-height: 0; }
+.dmscreen .dm-left .chip { white-space: nowrap; }
+.dmscreen .dm-main { grid-area: main; min-width: 0; }
+.dmscreen .dm-right { grid-area: right; gap: var(--gap); min-height: 0; }
+.dmscreen .dm-map { padding: 0; overflow: hidden; position: relative; }
+.dmscreen .dm-bottom { grid-area: bottom; height: 230px; align-items: stretch; gap: 12px; overflow: hidden; }
+.dmscreen .dm-dice { flex: 0 1 520px; min-width: 0; gap: 6px; }
+.dmscreen .dm-bottom > .grow { min-width: 220px; } /* the log never shrinks to a sliver: the dice wrap first */
+.dmscreen .dm-bottom [role='tablist'] { flex: none; overflow: hidden; }
+.dmscreen .dm-bottom [role='tablist'] > .tab { white-space: nowrap; flex: none; }
+.dmscreen .dm-bottom .ailink { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* the cards stack scrolls by itself (at most ~60 % of the panel), the tabs stay below it */
+.dmscreen .dm-cards { flex: 0 1 auto; max-height: 62%; gap: var(--gap); }
+.dmscreen .dm-cards > .win { flex: none; }
+.dmscreen .dm-browse { flex: 1 1 0; min-height: 160px; }
+.dmscreen .dm-tabbody { gap: 6px; padding-right: 2px; }
+.dmscreen .dm-tabbody > * { flex: none; } /* the body scrolls; a panel never shrinks into the next one */
+
+@media (max-width: 1599px) {
+  .dmscreen { --gap: 8px; --left: 250px; --right: 310px; }
+  .dmscreen .dm-bottom { gap: 8px; }
+}
+@media (max-width: 1439px) {
+  .dmscreen { --right: 290px; }
+}
+@media (max-height: 900px) {
+  .dmscreen .dm-bottom { height: auto; min-height: 150px; } /* as tall as the dice need (German wraps more) */
+  .dmscreen .dm-dice > .ttl { display: none; } /* the dice explain themselves; the room goes to the map */
+  /* two lines instead of three: the formula field moves up next to the dice */
+  .dmscreen .dm-dice .dicepanel { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+  .dmscreen .dm-dice .dicepanel > .row { display: contents; }
+  .dmscreen .dm-dice .dicepanel form { order: -1; }
+  .dmscreen .dm-dice .dicepanel .dicerow { order: -2; }
+}
+/* very short windows (the desktop app's 500 px minimum): the narration line moves under the log, the dice take two
+   lines on the right, so the panel is as tall as the dice alone */
+@media (max-height: 620px) {
+  .dmscreen .dm-bottom { min-height: 0; display: grid; grid-template-columns: minmax(200px, 1fr) 2px minmax(0, 520px); grid-template-rows: minmax(52px, 1fr) auto; row-gap: 4px; }
+  .dmscreen .dm-bottom > .grow { grid-area: 1 / 1; }
+  .dmscreen .dm-bottom > :nth-child(2) { grid-area: 1 / 2 / 3 / 3; }
+  .dmscreen .dm-dice { display: contents; }
+  .dmscreen .dm-dice .dicepanel { grid-area: 1 / 3 / 3 / 4; align-self: center; }
+  .dmscreen .dm-dice > form { grid-area: 2 / 1; }
+  .dmscreen .dm-dice .diebtn.drawn { height: 44px; }
+  .dmscreen .dm-dice .diebtn .dl { font-size: 10px; margin-top: -1px; }
+}
+
+/* drawers: the rail lies over the map and the bottom panel (rows 2 and 3), on a solid backdrop */
+.dmscreen .dm-drawer-toggle { display: none; }
+.dmscreen .dm-drawer-toggle[aria-expanded='true'] { color: var(--gold); }
+.dmscreen .dm-drawer-toggle .badge { margin-left: 6px; padding: 0 4px; font-size: 12px; color: #0c0b0f; background: var(--gold); }
+@media (max-width: 1199px) {
+  .dmscreen { grid-template-columns: var(--left) minmax(0, 1fr); grid-template-areas: 'top top' 'left main' 'bottom bottom'; }
+  .dmscreen .dm-right { grid-area: 2 / -2 / 4 / -1; justify-self: end; width: min(340px, 100%); z-index: 20; display: none; background: #0c0b0f; box-shadow: -6px 0 12px rgba(0, 0, 0, .7); }
+  .dmscreen.right-open .dm-right { display: flex; }
+  .dmscreen .dm-drawer-toggle.right { display: inline-flex; }
+}
+@media (max-width: 999px) {
+  .dmscreen { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'top' 'main' 'bottom'; }
+  .dmscreen .dm-left { grid-area: 2 / 1 / 4 / 2; justify-self: start; width: min(290px, 100%); z-index: 20; display: none; background: #0c0b0f; box-shadow: 6px 0 12px rgba(0, 0, 0, .7); }
+  .dmscreen.left-open .dm-left { display: flex; }
+  .dmscreen .dm-drawer-toggle.left { display: inline-flex; }
+}
+
+/* the side panel's tabs: one row of framed tabs on a baseline, scrolled sideways; ▾ lists them all */
+.dmscreen .dmtabs { position: relative; gap: 2px; align-items: stretch; flex: none; }
+.dmscreen .dmtabs-strip { display: flex; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; box-shadow: inset 0 -2px 0 var(--gold-dim); }
+.dmscreen .dmtabs-strip::-webkit-scrollbar { display: none; }
+.dmscreen .dmtabs-strip .tab { flex: none; white-space: nowrap; padding: 3px 8px 4px; border: 2px solid transparent; border-bottom: 0; }
+.dmscreen .dmtabs-strip .tab:hover { color: var(--ink); }
+.dmscreen .dmtabs-strip .tab.on { border-color: var(--gold-dim); background: var(--fill); color: var(--gold); }
+.dmscreen .dmtabs-all { flex: none; padding: 0 6px; box-shadow: inset 0 -2px 0 var(--gold-dim); }
+.dmscreen .dmtabs-all[aria-expanded='true'] { color: var(--gold); }
+.dmscreen .dmtabs-menu { position: absolute; right: 0; top: 100%; z-index: 25; gap: 0; min-width: 160px; padding: 2px 4px; }
+.dmscreen .dmtabs-menu .tab { text-align: left; border: 0; }
+
+/* the top bar: one row on a laptop. The scene list has a fixed width and the "online" line takes the free room and
+   cuts the names short, so nothing moves with a long scene name; too narrow for one row: two clean rows. */
+.dmscreen .dmtopbar { gap: 8px; flex-wrap: wrap; row-gap: 4px; }
+.dmscreen .dmtopbar > .dim { white-space: nowrap; }
+.dmscreen .dmtopbar :is(.linkish, .chip, .tog) { white-space: nowrap; }
+/* counted as 56 px when the bar decides where to break, then as wide as the room allows up to the whole text */
+.dmscreen .dmtopbar > :is(.dm-online, .linkish) { flex: 1 1 56px; max-width: max-content; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dmscreen .dmtopbar > .grow { min-width: 0; }
+.dmscreen .dm-scenepick { width: 240px; flex: none; text-overflow: ellipsis; }
+@media (max-width: 1599px) {
+  .dmscreen .dmtopbar { column-gap: 6px; }
+  .dmscreen .dm-scenepick { width: 160px; }
+}
+@media (max-width: 999px) {
+  /* "No players online" opens the same popup as Invite players right next to it: the button alone saves a row */
+  .dmscreen .dmtopbar > .linkish { display: none; }
+  .dmscreen .dm-scenepick { width: 130px; }
+  .dmscreen .dmtopbar .timepick > select { width: 100px; }
+}
+/* on a short map the action bar wins over the calendar clock (the quick bar keeps clear of the bar by itself) */
+.dmscreen .dm-map .actionbar.compact { z-index: 4; }

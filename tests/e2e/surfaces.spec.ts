@@ -41,7 +41,7 @@ test('surfaces: the DM switches the rule on, Grease set alight burns on the map'
 
   // the table rule: a switch in the DM's settings, off by default
   await page.goto(`/dm?key=${cfg.dmKey}`);
-  await page.getByText('settings', { exact: true }).click();
+  await page.getByText('Settings', { exact: true }).click();
   const rule = page.getByLabel(/Fire, water, ice, grease, oil and acid on the ground/);
   await expect(rule).not.toBeChecked();
   await rule.click(); // a controlled switch: it flips when the server's state comes back

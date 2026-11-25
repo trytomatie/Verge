@@ -74,7 +74,7 @@ export function CalendarClock({ state, where, dm }: { state: GameState; where: C
   const shown = clockShown(state);
   const juice = useJuice();
   const [el, setEl] = useState<HTMLDivElement | null>(null);
-  const [box, setBox] = useState({ W: 0, H: 0, w: 0, h: 0 });
+  const [box, setBox] = useState({ W: 0, H: 0, w: 0, h: 0, q: 0 });
   const [drag, setDrag] = useState<{ left: number; top: number; px: number; py: number; l0: number; t0: number; moved: boolean } | null>(null);
   // a drop sent, shown until the table's clock changes (`base` = the clock it was made on)
   const [pending, setPending] = useState<{ spot: ClockSpot; base: string } | null>(null);
@@ -95,21 +95,24 @@ export function CalendarClock({ state, where, dm }: { state: GameState; where: C
   useLayoutEffect(() => {
     const room = el?.parentElement;
     if (!el || !room) return;
+    // the DM's quick bar grows a second column on a short map: the clock keeps right of it (q = its right edge)
+    const qb = where === 'dm' ? room.querySelector<HTMLElement>('.quickbar') : null;
     const read = () => setBox(b => {
-      const m = { W: room.clientWidth, H: room.clientHeight, w: el.offsetWidth, h: el.offsetHeight };
-      return m.W === b.W && m.H === b.H && m.w === b.w && m.h === b.h ? b : m;
+      const m = { W: room.clientWidth, H: room.clientHeight, w: el.offsetWidth, h: el.offsetHeight, q: qb ? qb.offsetLeft + qb.offsetWidth : 0 };
+      return m.W === b.W && m.H === b.H && m.w === b.w && m.h === b.h && m.q === b.q ? b : m;
     });
     const ro = new ResizeObserver(read);
     ro.observe(room);
     ro.observe(el);
+    if (qb) ro.observe(qb);
     read();
     return () => ro.disconnect();
-  }, [el]);
+  }, [el, where]);
 
   if (!shown || !tm) return null;
   const face = clockFace(tm);
   const prev = swap.prev && swap.n === n ? clockFace({ ...swap.prev, cal: tm.cal }) : null;
-  const ins = insetsOf(where);
+  const ins = (i => ({ ...i, l: Math.max(i.l, box.q + 8) }))(insetsOf(where));
   const spanX = Math.max(0, box.W - ins.l - ins.r - box.w), spanY = Math.max(0, box.H - ins.t - ins.b - box.h);
   const left = drag ? drag.left : ins.l + spot.x * spanX, top = drag ? drag.top : ins.t + spot.y * spanY;
   // small screens: one size down, so it never fills a phone

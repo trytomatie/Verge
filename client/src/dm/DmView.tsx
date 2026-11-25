@@ -1,7 +1,7 @@
 // The DM's screen ("GM screen", wireframe B): initiative and the DM queue on the left,
 // the map in the middle with the log, dice and narration under it, info cards on the right.
 // Clicking anything (token, tracker row, log line, queue item, NPC) opens its card; cards can be pinned.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { holderOf, turnInfo } from '../../../shared/hotbar.ts';
 import { t } from '../../../shared/i18n/index.ts';
 import { ActionBar, useAim } from '../player/bar.tsx';
@@ -58,6 +58,7 @@ import { HintsToggle, PaceReadout } from './AiExtras.tsx';
 import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
 import { FightPicker, noSend, ReplayBar, useReplay, type Replay } from '../replay/Replay.tsx';
+import './dmscreen.css';
 
 export type CardRef = { kind: 'token' | 'char' | 'npc' | 'scene' | 'queue'; id: Id } | { kind: 'log'; n: number };
 const keyOf = (c: CardRef) => `${c.kind}:${'id' in c ? c.id : c.n}`;
@@ -141,7 +142,9 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
       if (add.length) send({ type: 'walls', add, low: brush.mode === 'low' || undefined });
     }
   };
-  const open = (c: CardRef) => {
+  // narrow screens (theme.css .dmscreen): the side rails become drawers over the map, one open at a time
+  const [drawer, setDrawer] = useState<'left' | 'right' | null>(null);
+  const select = (c: CardRef) => {
     setFocus(c);
     if (c.kind === 'token') {
       setSelected(c.id);
@@ -149,6 +152,8 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
       if (ch && ch.id !== barId) pickBar(ch.id);
     }
   };
+  // a card opened from a list shows its drawer; a token clicked on the map doesn't (it would cover the map)
+  const open = (c: CardRef) => (select(c), setDrawer('right'));
   // right-click on empty ground: put the tool away, or else let go of the selected creature (its bar and card)
   const groundMenu = () => {
     if (brush) return setBrush(null);
@@ -164,19 +169,19 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
   const togglePin = (c: CardRef) => setPins(pinned(c) ? pins.filter(p => keyOf(p) !== keyOf(c)) : [...pins, c]);
 
   return (
-    <div style={{ height: '100%', display: 'grid', gridTemplateColumns: '290px minmax(0, 1fr) 360px', gridTemplateRows: 'minmax(0, 1fr)', gap: 10, padding: 10 }}>
-      <div className="col" style={{ gap: 10 }}>
+    <div className={`dmscreen${drawer ? ` ${drawer}-open` : ''}`}>
+      <TopBar state={state} drawer={drawer} setDrawer={setDrawer} />
+      <div className="col dm-left">
         <Initiative state={state} open={open} rp={rp} />
         <Queue state={state} open={open} />
       </div>
 
-      <div className="col" style={{ gap: 10 }}>
-        <TopBar state={state} />
-        <div className="win grow" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>
+      <div className="col dm-main">
+        <div className="win grow dm-map">
           {rv ? (
             <MapView state={rv} me={me} send={noSend} subscribe={rp.subscribe} />
           ) : (
-            <MapView state={state} me={me} send={send} selected={selected} onSelect={id => (setSelected(id), id && open({ kind: 'token', id }))}
+            <MapView state={state} me={me} send={send} selected={selected} onSelect={id => (setSelected(id), id && select({ kind: 'token', id }))}
               aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} onGroundMenu={groundMenu} onDoorMenu={(door, x, y) => setDoorMenu({ door, x, y })}
               brush={dock === 'tools' ? brush : null} onBrush={paint} draw={dock === 'tools' ? ds.draw : null}
               onDropNpc={(libraryId, x, y, hidden) => send({ type: 'placeToken', libraryId, x, y, hidden: hidden || spawnHidden || undefined })} />
@@ -230,20 +235,27 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
               onSheet={() => open({ kind: 'char', id: barChar.id })} onClose={() => pickBar(null)} />
           )}
         </div>
-        <div className="win row" style={{ height: 230, flex: 'none', alignItems: 'stretch', gap: 12, overflow: 'hidden' }}>
-          <LogOrChat state={state} open={open} />
-          <div style={{ width: 2, background: 'var(--edge-in)' }} />
-          <div className="col" style={{ width: 470, minWidth: 0, flexShrink: 1, gap: 6 }}>
-            <span className="ttl">{t('dm.dice')}</span>
-            <Dice />
-            <Narrate state={state} selected={selected} />
-          </div>
+      </div>
+
+      {/* under the map and the left rail, so the log gets the width */}
+      <div className="win row dm-bottom">
+        <LogOrChat state={state} open={open} />
+        <div style={{ width: 2, background: 'var(--edge-in)' }} />
+        <div className="col dm-dice">
+          <span className="ttl">{t('dm.dice')}</span>
+          <Dice />
+          <Narrate state={state} selected={selected} />
         </div>
       </div>
 
-      <div className="col scroll" style={{ gap: 10 }}>
-        {focus && !pinned(focus) && <CardWin state={state} card={focus} pinned={false} onPin={() => togglePin(focus)} onClose={() => setFocus(null)} open={open} />}
-        {pins.map(p => <CardWin key={keyOf(p)} state={state} card={p} pinned onPin={() => togglePin(p)} onClose={() => togglePin(p)} open={open} />)}
+      <div className="col dm-right">
+        {/* the cards stack on top and scroll by themselves, so the tabs below always stay on screen */}
+        {((focus && !pinned(focus)) || pins.length > 0) && (
+          <div className="col scroll dm-cards">
+            {focus && !pinned(focus) && <CardWin state={state} card={focus} pinned={false} onPin={() => togglePin(focus)} onClose={() => setFocus(null)} open={open} />}
+            {pins.map(p => <CardWin key={keyOf(p)} state={state} card={p} pinned onPin={() => togglePin(p)} onClose={() => togglePin(p)} open={open} />)}
+          </div>
+        )}
         <Browse state={state} open={open} onMark={markArea} marking={marking} />
       </div>
       <Toasts />
@@ -261,7 +273,7 @@ function Initiative({ state, open, rp }: { state: GameState; open: (c: CardRef) 
   const curChar = charOfToken(state, cur);
   const rows = state.combat ? state.combat.order : [];
   return (
-    <div className="win col" style={{ flex: '1 1 55%', minHeight: 0 }}>
+    <div className="win col" style={{ flex: '1 1 0', minHeight: '40%' }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="ttl">{state.combat ? t('dm.initiativeRd', { round: state.combat.round }) : t('dm.initiative')}</span>
         {state.combat
@@ -305,7 +317,7 @@ function Initiative({ state, open, rp }: { state: GameState; open: (c: CardRef) 
 function Queue({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
   const waiting = state.queue.length + openAskCount(state) + stuckPlayers(state).length;
   return (
-    <div className="win col" style={{ flex: '1 1 45%', minHeight: 0 }}>
+    <div className="win col" style={{ flex: '0 1 auto', minHeight: 0, maxHeight: '60%' }}>
       <span className="ttl">{t('dm.attentionN', { count: waiting })}</span>
       <div className="col scroll grow">
         <AskQueueCards state={state} />
@@ -359,7 +371,10 @@ function QueueCard({ state, q, onOpen }: { state: GameState; q: QueueItem; onOpe
 
 /* --------------------------------------------------------------------- centre */
 
-function TopBar({ state }: { state: GameState }) {
+type Drawer = 'left' | 'right' | null;
+function TopBar({ state, drawer, setDrawer }: { state: GameState; drawer: Drawer; setDrawer: (d: Drawer) => void }) {
+  const waiting = state.queue.length + openAskCount(state) + stuckPlayers(state).length;
+  const toggle = (d: 'left' | 'right') => setDrawer(drawer === d ? null : d);
   const scenes = Object.values(state.scenes);
   const online = Object.values(state.players).filter(p => p.online);
   const [party, setParty] = useState(() => bringParty());
@@ -378,15 +393,20 @@ function TopBar({ state }: { state: GameState }) {
     return () => removeEventListener('keydown', key);
   }, []);
   return (
-    <div className="win row dmtopbar" style={{ gap: 10 }}>
-      <select className="field" value={state.activeScene} onChange={e => switchToScene(e.target.value)} aria-label={t('dm.scene')}>
+    <div className="win row dmtopbar">
+      {/* only on narrow screens (theme.css): the left rail's drawer; the number counts what waits in the DM queue */}
+      <button className="chip dm-drawer-toggle left" aria-expanded={drawer === 'left'} onClick={() => toggle('left')}>
+        {t('dm.drawer.left')}{waiting > 0 && <span className="badge">{waiting}</span>}
+      </button>
+      <select className="field dm-scenepick" value={state.activeScene} onChange={e => switchToScene(e.target.value)} aria-label={t('dm.scene')} title={state.scenes[state.activeScene]?.name}>
         {scenes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select>
       <Toggle on={party} onChange={on => setParty(bringParty(on))} title={t('dm.bringPartyTip')} label={t('dm.bringParty')} />
       <TimePicker state={state} />
       {session.localOnly ? <PrepControls /> : (
         <>
-          {online.length ? <span className="dim">{t('dm.online', { names: online.map(p => p.name).join(', ') })}</span> : <InviteButton label={t('dm.nobodyOnline')} />}
+          {/* cuts the names short (theme: dmscreen.css), so the bar never rearranges for a long list */}
+          {online.length ? <span className="dim dm-online" title={online.map(p => p.name).join(', ')}>{t('dm.online', { names: online.map(p => p.name).join(', ') })}</span> : <InviteButton label={t('dm.nobodyOnline')} />}
           <InviteButton />
         </>
       )}
@@ -399,6 +419,7 @@ function TopBar({ state }: { state: GameState }) {
       <DmJournalButton state={state} />
       <button className="chip" onClick={() => send({ type: 'undo' })} title={t('dm.undoTip')}>{t('dm.undo')}</button>
       <button className="chip" onClick={() => send({ type: 'redo' })} title={t('dm.redoTip')}>{t('dm.redo')}</button>
+      <button className="chip dm-drawer-toggle right" aria-expanded={drawer === 'right'} onClick={() => toggle('right')}>{t('dm.drawer.right')}</button>
     </div>
   );
 }
@@ -534,7 +555,7 @@ function placeNear(state: GameState, libraryId: Id) {
 }
 
 function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: CardRef) => void; onMark: (name: string) => void; marking?: string }) {
-  const [tab, setTab] = useState<'npcs' | 'scenes' | 'fights' | 'party' | 'notes' | 'handouts' | 'rewards' | 'ai' | 'stream' | 'settings' | 'campaigns' | 'trade'>('npcs');
+  const [tab, setTab] = useState<BrowseTab>('npcs');
   useEffect(() => {
     const go = (e: Event) => {
       const r = (e as CustomEvent<JobRef>).detail;
@@ -549,12 +570,11 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
   const [creating, setCreating] = useState(false); // character creation (create/Create.tsx)
   const [leveling, setLeveling] = useState<Id | null>(null); // the level-up screen for this PC
   return (
-    <div className="win col" style={{ flex: 'none' }}>
-      <div className="row wrap" style={{ gap: 0 }}>
-        {(['npcs', 'scenes', 'fights', 'party', 'notes', 'handouts', 'rewards', 'ai', 'stream', 'settings', 'campaigns', 'trade'] as const).map(k => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
-      </div>
+    <div className="win col dm-browse">
+      <TabStrip tabs={BROWSE_TABS} tab={tab} setTab={setTab} />
+      <div className="col scroll grow dm-tabbody">
       {tab === 'npcs' && (
-        <div className="col">
+        <div className="col dm-library">
           <NewCreatureButton state={state} />
           {Object.values(state.library).map(n => (
             <button key={n.id} className="row chip" onClick={() => open({ kind: 'npc', id: n.id })} style={{ textAlign: 'left' }} {...npcDrag(n.id)} title={t('dm.tool.spawnTip')}>
@@ -622,6 +642,37 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
       {tab === 'settings' && <SettingsPanel state={state} />}
       {tab === 'trade' && <DmTrade state={state} />}
       {tab === 'campaigns' && <Campaigns online={Object.values(state.players).filter(p => p.online).length} />}
+      </div>
+    </div>
+  );
+}
+
+const BROWSE_TABS = ['npcs', 'scenes', 'fights', 'party', 'notes', 'handouts', 'rewards', 'ai', 'stream', 'settings', 'campaigns', 'trade'] as const;
+type BrowseTab = (typeof BROWSE_TABS)[number];
+
+/** The side panel's tabs: one row that scrolls sideways (the mouse wheel scrolls it too), the open tab kept in view;
+ *  the ▾ button lists every tab. */
+function TabStrip({ tabs, tab, setTab }: { tabs: readonly BrowseTab[]; tab: BrowseTab; setTab: (k: BrowseTab) => void }) {
+  const strip = useRef<HTMLDivElement>(null);
+  const [list, setList] = useState(false);
+  useEffect(() => void strip.current?.querySelector(`[data-tab="${tab}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), [tab]);
+  useEffect(() => {
+    if (!list) return;
+    const away = (e: PointerEvent) => !(e.target as HTMLElement).closest('.dmtabs') && setList(false);
+    addEventListener('pointerdown', away);
+    return () => removeEventListener('pointerdown', away);
+  }, [list]);
+  return (
+    <div className="row dmtabs">
+      <div ref={strip} className="dmtabs-strip" onWheel={e => strip.current && (strip.current.scrollLeft += e.deltaY + e.deltaX)}>
+        {tabs.map(k => <button key={k} data-tab={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
+      </div>
+      <button className="icon-btn dmtabs-all" aria-expanded={list} aria-haspopup="menu" title={t('dm.allTabs')} aria-label={t('dm.allTabs')} onClick={() => setList(!list)}>▾</button>
+      {list && (
+        <div className="win col dmtabs-menu" role="menu">
+          {tabs.map(k => <button key={k} role="menuitem" className={`tab ${tab === k ? 'on' : ''}`} onClick={() => (setTab(k), setList(false))}>{t(`tab.${k}`)}</button>)}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // Streaming on Twitch: the DM's Stream tab (client/src/dm/StreamPanel.tsx), the OBS overlay
 // (client/src/overlay/), what the chat hooks did (server/stream.ts) and their log lines; spread into en.ts.
 export const streamEn: Record<string, string> = {
-  'tab.stream': 'stream',
+  'tab.stream': 'Stream',
   'stream.twitch': 'Twitch chat',
   'stream.channel': 'Channel name',
   'stream.channelPh': 'your channel',

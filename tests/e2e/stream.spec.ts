@@ -29,7 +29,7 @@ async function dmSocket() {
 
 async function openStreamTab(page: Page) {
   await page.goto(`/dm?key=${cfg.dmKey}`);
-  await page.getByRole('button', { name: 'stream', exact: true }).click();
+  await page.getByRole('button', { name: 'Stream', exact: true }).click();
   await expect(page.getByTestId('stream-panel')).toBeVisible({ timeout: 20_000 });
 }
 

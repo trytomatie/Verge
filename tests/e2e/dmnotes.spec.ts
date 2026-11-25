@@ -39,7 +39,7 @@ test('DM notes: rulings show newest first and can be deleted', async ({ page }) 
   for (const r of (await dmState()).rulings || []) await dmAct({ type: 'rulingRemove', id: r.id });
   await page.goto(`/dm?key=${cfg.dmKey}`);
   await page.waitForFunction(() => !!(window as any).__vergeMap);
-  await page.getByRole('button', { name: 'notes', exact: true }).click();
+  await page.getByRole('button', { name: 'Notes', exact: true }).click();
   const box = page.getByTestId('rulings');
   await expect(box.getByText('No rulings yet.', { exact: false })).toBeVisible();
   await dmAct({ type: 'ruling', text: 'climbing the tavern wall: Athletics DC 12' });
@@ -56,7 +56,7 @@ test('DM notes: topics are added, written, resolved and deleted', async ({ page 
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`/dm?key=${cfg.dmKey}`);
   await page.waitForFunction(() => !!(window as any).__vergeMap);
-  await page.getByRole('button', { name: 'notes', exact: true }).click();
+  await page.getByRole('button', { name: 'Notes', exact: true }).click();
   const box = page.getByTestId('note-topics');
   await box.getByLabel('New topic, e.g. The mayor\'s secret').fill('The mayor\'s secret');
   await box.getByRole('button', { name: 'Add topic' }).click();
