@@ -29,12 +29,13 @@ const SKIP = new Set(['campaign.json', 'state.json', 'state.json.tmp', 'history'
 export const slug = (name: string) =>
   name.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'campaign';
 
-/** A campaign with nothing in it but one blank scene. */
+/** A campaign with nothing in it but one blank scene. Players may create characters: there are none to pick yet,
+ *  so with it off the first player to join would be stuck (the DM can switch it off in Settings). */
 export function emptyState(id: string, name: string): GameState {
   return {
     v: 1,
     campaign: { id, name },
-    settings: { creativeCharges: 2, aiRole: 'off', dmCalcs: false, animMs: 280 },
+    settings: { creativeCharges: 2, aiRole: 'off', dmCalcs: false, animMs: 280, allowCreate: true },
     activeScene: 's1',
     scenes: { s1: { id: 's1', name: 'Start', grid: { size: 120, offsetX: 0, offsetY: 0, feet: 5, cols: 20, rows: 15 }, tokens: {} } },
     characters: {},

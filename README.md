@@ -79,6 +79,9 @@ player's own browser: while they are at the table nobody else can log in with it
 the table"), and from another browser (a new device, cleared cookies) the login waits for the DM, even with
 approval off. When the DM lets it in, that browser plays as the known player.
 
+If there is no character to pick and the DM hasn't allowed creating one, the pick screen says so ("No character to
+pick yet"): wait there, the DM is told and can let you create one.
+
 - **Create a character** (when the DM allows it under Settings): "Create a new character" on the pick screen
   opens a BG3-style builder: Race (subrace, traits, picks), Class (the 12 PHB classes and the Artificer from
   Tasha's Cauldron of Everything; level-1 features and their picks, skills,
@@ -367,7 +370,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 
 - **Characters:** Party tab: "New character" opens the character builder ("DM: skip the checks" makes anything);
   "Lv +1" (or the token menu's "Grant a level") lets a PC level up, "Level up" opens the screen for a PC
-  you run. Settings: "Players may create characters".
+  you run. Settings: "Players may create characters" (on for a new empty campaign, which has no PCs to pick).
+  When a player at the table has nothing to pick and may not create one, a notice at the top says who is waiting,
+  with **Let players create characters** (or make them one in the Party tab).
 - **Grant spell…** (token menu or a PC's card): any spell of levels 0-6 as a grid of icons (search, filter
   by level and class, tooltip on hover); pick "With spell slots" (learned for good: always prepared, kept
   on level-ups) or "Innate" (1-3 per long rest or at will), then Grant (or double-click the spell). The card

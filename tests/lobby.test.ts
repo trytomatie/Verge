@@ -4,6 +4,7 @@ import { createTable } from '../server/table.ts';
 import { admitted, joinPlayer } from '../server/lobby.ts';
 import { lobbyTools } from '../server/lobby-mcp.ts';
 import { viewFor } from '../server/view.ts';
+import { pickablePcs, stuckPlayers } from '../shared/lobby.ts';
 import { makeState } from './fixture.ts';
 
 const DM = { role: 'dm' } as const;
@@ -55,6 +56,32 @@ test('lobby: DM approves (always), denies, kicks; the AI only when allowed', () 
   assert.ok(table.act(DM, { type: 'kick', player: bob.id }).ok);
   assert.deepEqual(table.state.settings.allowNames, []);
   assert.equal(joinPlayer(table.state, 'Bob').lobby, 'waiting');
+});
+
+test('lobby: a player let in with nothing to pick and no permission to create is stuck (the DM gets a notice)', () => {
+  const s = makeState();
+  const pcs = Object.values(s.characters).filter(c => c.kind === 'pc');
+  for (const c of pcs) delete s.characters[c.id]; // a new campaign: no PCs
+  s.settings.allowCreate = false;
+  const anna = joinPlayer(s, 'Anna');
+  anna.online = true;
+  s.players.seat1 = { id: 'seat1', name: 'Claude', seat: true, online: true };
+  s.settings.approval = true;
+  joinPlayer(s, 'Bob').online = true; // still waiting: not the DM's problem yet
+  assert.deepEqual(stuckPlayers(s).map(p => p.name), ['Anna'], 'not offline players, AI seats or the lobby');
+  s.settings.allowCreate = true;
+  assert.deepEqual(stuckPlayers(s), [], 'may create one');
+  s.settings.allowCreate = false;
+  const wen = pcs[0];
+  s.characters[wen.id] = { ...wen, player: undefined };
+  assert.deepEqual(pickablePcs(s).map(c => c.id), [wen.id]);
+  assert.deepEqual(stuckPlayers(s), [], 'a free PC to pick');
+  s.players.p1.online = true;
+  s.characters[wen.id].player = 'p1'; // Chris plays it and is here
+  assert.deepEqual(pickablePcs(s), []);
+  assert.deepEqual(stuckPlayers(s).map(p => p.name), ['Anna'], 'Chris has his PC; Anna has nothing');
+  s.players.p1.online = false;
+  assert.deepEqual(stuckPlayers(s), [], "an offline player's PC can be taken over");
 });
 
 test('lobby: players never see who waits in the lobby', () => {

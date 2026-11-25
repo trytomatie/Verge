@@ -20,11 +20,13 @@ test('campaigns: list shows the built-in seed; create empty and from a template'
   assert.equal(e.campaign.name, 'Lost Mine!');
   assert.equal(Object.keys(e.scenes).length, 1);
   assert.equal(Object.keys(e.characters).length, 0);
+  assert.equal(e.settings.allowCreate, true, 'no PCs to pick: players may create their own');
   assert.equal((c.create('Lost Mine') as { id: string }).id, 'lost-mine-2', 'ids stay unique');
   const t = c.create('Guild 2', SEED) as { id: string };
   const g = c.read(t.id);
   assert.equal(Object.keys(g.characters).filter(id => g.characters[id].kind === 'pc').length, 5);
   assert.deepEqual(g.players, {});
+  assert.equal(g.settings.allowCreate, c.read(SEED).settings.allowCreate, "a template copy keeps the template's setting");
   assert.equal(g.campaign.id, t.id);
   // the maps came along (they are served from the save folder now)
   const url = Object.values(g.scenes).find(s => s.map)!.map!.url;

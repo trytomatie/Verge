@@ -508,7 +508,9 @@ button.tmenu-row:hover, button.tmenu-row:focus-visible, button.tmenu-row:focus {
   animation: torch-flicker 1.6s steps(4) infinite; }
 @keyframes torch-flicker { 0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 170, 60, .7)); } 50% { filter: drop-shadow(0 0 14px rgba(255, 140, 40, .9)) brightness(1.15); } }
 .lobby-wait { animation: curtain-pulse 2.4s ease-in-out infinite; }
-.join-toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 60; min-width: 300px; gap: 6px;
+/* the DM's join popup and no-character notice (lobby/Lobby.tsx), stacked at the top */
+.join-stack { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; gap: 8px; max-width: calc(100vw - 32px); }
+.join-toast { min-width: 300px; gap: 6px;
   animation: toast-in .25s ease-out both; filter: drop-shadow(0 0 10px rgba(242, 192, 88, .45)); }
 .pip.on { background: var(--ok); }
 .pip:empty { display: inline-block; width: 8px; height: 8px; padding: 0; background: #3a3a3a; }

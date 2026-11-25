@@ -964,7 +964,10 @@ other PCs and runs the table).
   new name `Player.lobby = 'waiting'` + a 'join' queue item; handlers `approve` (`always` ->
   `settings.allowNames`), `deny`, `kick` (DM; the AI only with `settings.aiApproves`). main.ts sends a
   player who isn't let in only `{t:'lobby'}` (no state, events, /c/ files or actions; 'denied' closes the
-  socket with 4003); `viewFor` hides waiting players. Client: `client/src/lobby/Lobby.tsx`.
+  socket with 4003); `viewFor` hides waiting players.
+  `shared/lobby.ts` `stuckPlayers` (let in, online, no PC, nothing pickable, `allowCreate` off): the player's
+  Claim screen says so and the DM gets `StuckNotice` (one click sets `allowCreate`); `emptyState` (new empty
+  campaign) has `allowCreate: true`. Client: `client/src/lobby/Lobby.tsx`.
 - **Table rules**: optional `Settings` fields, unset = default behaviour (`shared/types.ts`): showDamage
   (view.ts eventFor: `noNum`), playerEndTurn (nextTurn), enemyHp (view.ts publicHp), hitChance (bar.tsx),
   critRule (rollEv -> dice `critMax`), flanking (core.ts `flanked`), deathSavesPublic (viewFor),
