@@ -1165,6 +1165,7 @@ export const de: Record<string, string> = {
   'err.downRollSave': '{name} ist am Boden: würfle einen Todesrettungswurf',
   'err.noEntry': '{name} hat kein „{action}“',
   'err.stuck': '{name} ist {_cond}',
+  'err.noDm': 'Kein DM am Tisch: Angriffe und Zauber warten, bis der DM (oder der KI-DM) da ist',
   'err.notDown': '{name} ist nicht am Boden',
   'err.isStable': '{name} ist stabil',
   'err.deathSaveTurn': 'Todesrettungswürfe würfelst du in deinem Zug',

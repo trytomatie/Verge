@@ -309,6 +309,9 @@ const charOfActor = (ctx: Ctx, id?: Id) => {
 
 /** What Haste's extra action allows (PHB: one weapon attack, Dash, Disengage, Hide, Use an Object). */
 const hasteOk = (action: string) => action.startsWith('w:') || ['act:dash', 'act:disengage', 'act:hide'].includes(action);
+/** An attack or a spell (or anything else that hurts someone): what a player can't do with no DM at the table. */
+export const hostileEntry = (e: HotbarEntry) =>
+  e.kind === 'spell' || e.kind === 'weapon' || e.id === 'act:throw' || e.id === 'act:shove' || (e.target !== 'self' && !!e.damage && !/heal/i.test(e.damage));
 
 /** A target that can't be picked: a charmed creature's charmer (for anything hostile), a banished or ethereal one. */
 function targetBlock(s: Ctx['state'], c: Character, entry: HotbarEntry, tl: Token[]): Refusal | undefined {
@@ -488,6 +491,8 @@ export const combatHandlers: Record<string, Handler> = {
       if (why) return why;
     }
     const player = ctx.actor.role === 'player';
+    // nobody runs the world (no DM connected, the AI DM away): no attacks or spells, nobody could answer them
+    if (player && ctx.dmAway && hostileEntry(entry)) return refuse('err.noDm');
     if (player) {
       const why = turnBlock(s, c, entry.cost, entry.kind === 'weapon', hasteOk(a.action));
       if (why) return why;

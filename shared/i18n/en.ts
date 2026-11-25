@@ -1166,6 +1166,7 @@ export const en: Record<string, string> = {
   'err.downRollSave': '{name} is down: roll a death save',
   'err.noEntry': '{name} has no "{action}"',
   'err.stuck': '{name} is {_cond}',
+  'err.noDm': 'No DM at the table: attacks and spells wait until the DM (or the AI DM) is here',
   'err.notDown': '{name} is not down',
   'err.isStable': '{name} is stable',
   'err.deathSaveTurn': 'Death saves are rolled on your turn',

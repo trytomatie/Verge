@@ -49,6 +49,8 @@ export interface Ctx {
   rng: Rng;
   emit(e: GameEvent): void;
   log(kind: LogEntry['kind'], text: string, extra?: Partial<LogEntry>): LogEntry;
+  /** No DM at all right now: no human DM connected and the AI DM away (TableOpts.dmAway; false when unknown). */
+  dmAway: boolean;
 }
 
 /** A handler returns nothing (ok), an error message, or { data } to hand back to the caller. Refusals people
@@ -537,6 +539,9 @@ export interface TableOpts {
    *  action went through, right after onEvent. server/app.ts filters each player's copy here: what their PCs see
    *  at that moment (a token walking out of sight is still seen leaving). */
   seeEvent?: (e: GameEvent) => (() => void) | void;
+  /** Is there clearly no DM (no human DM connected, AI DM away)? server/app.ts knows; players can't attack or cast
+   *  then (rules/combat.ts use). Unset: a DM is assumed (tests, tools). */
+  dmAway?: () => boolean;
 }
 
 /** An undo or redo entry: the state to go back to, and server/undo.ts carryOf right after the step. */
@@ -561,6 +566,9 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       },
       actor,
       rng: opts.rng || cryptoRng,
+      get dmAway() {
+        return !!opts.dmAway?.();
+      },
       emit: e => void pendingEvents.push([e, opts.seeEvent?.(e)]),
       log(kind, text, extra = {}) {
         const m = parseMsg(text);

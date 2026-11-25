@@ -88,6 +88,12 @@ export async function startServer(opts: ServerOptions = {}) {
   const send = (ws: WebSocket, m: ServerMsg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m));
   let aiLink: GameState['aiLink']; // is an AI connected over MCP (listening / busy)? Not saved; the DM's view gets it
   let aiPresence: GameState['aiPresence'] = 'away'; // here / dozing / waking / away (server/presence.ts); everyone sees it
+  // Clearly no DM: no DM page connected for DM_GRACE (a reload or a server restart doesn't count) and the AI DM
+  // away (or switched off). Players can't attack or cast then (rules/combat.ts use).
+  const DM_GRACE = 30_000;
+  let dmLeftAt = Date.now();
+  const dmAway = () =>
+    ![...clients.values()].some(w => w.role === 'dm') && Date.now() - dmLeftAt > DM_GRACE && (table.state.settings.aiRole === 'off' || aiPresence === 'away');
   const stateFor = (who: Who): GameState => {
     const p = table.state.settings.aiRole === 'off' ? undefined : aiPresence;
     const v = who.role === 'dm' ? { ...viewFor(table.state, who), aiLink, aiPresence: p, stream: stream.view() } : { ...viewFor(table.state, who), aiPresence: p };
@@ -173,6 +179,7 @@ export async function startServer(opts: ServerOptions = {}) {
   }
 
   const table = createTable(load(cfg.campaign, savesDir, seeds), {
+    dmAway,
     onChange(s, action) {
       stream.observe(s, action); // fights for the chat's bets and cheers
       // Out of combat a move changes only that token: send its position, not every client's whole state
@@ -620,6 +627,7 @@ export async function startServer(opts: ServerOptions = {}) {
       ws.on('close', () => {
         const w = clients.get(ws);
         clients.delete(ws);
+        if (w?.role === 'dm') dmLeftAt = Date.now();
         const p = w?.role === 'player' ? table.state.players[w.id] : undefined;
         if (p && ![...clients.values()].some(x => x.role === 'player' && x.id === p.id)) p.online = false;
         broadcastState();
