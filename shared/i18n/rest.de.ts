@@ -25,5 +25,6 @@ export const restDe: Record<string, string> = {
   'hd.dmEnd': 'Rast beenden',
   'hd.dmEndTip': 'Die kurze Rast jetzt beenden; wer noch nicht ausgegeben hat, behält seine Würfel',
   'hd.sheet': 'Trefferwürfel',
+  'hd.sheetLine': 'Trefferwürfel {left}/{total} (W{die})',
   'hd.sheetTip': 'Übrig / gesamt. Auf einer kurzen Rast zum Heilen ausgeben; eine lange Rast gibt die Hälfte zurück.',
 };

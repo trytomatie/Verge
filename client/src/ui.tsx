@@ -276,6 +276,12 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
             <span>{isNpcView ? (s.hp.max ? `${s.hp.cur}%` : '?') : `${s.hp.cur}/${s.hp.max}${s.hp.temp ? ` +${s.hp.temp}` : ''}`}</span>
             <HpBar c={c} width="100%" />
           </div>
+          {pool && (
+            <div className="sh-hd" aria-label={`${t('hd.sheet')} ${pool.left}/${pool.total}`} {...tip.on({ title: `${t('hd.sheet')} ${hdText(pool)}`, icon: `icon_dice_d${pool.die}`, lines: [t('hd.sheetTip')] })}>
+              <Ico id={`icon_dice_d${pool.die}`} alt={t('hd.sheet')} fallback={<span className="ttl">{t('hd.sheet')}</span>} />
+              <span>{t('hd.sheetLine', { left: pool.left, total: pool.total, die: pool.die })}</span>
+            </div>
+          )}
         </div>
       </div>
       {c.conditions.length > 0 && (
@@ -296,9 +302,7 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
           <Stat icon="icon_stat_ac" label={t('card.ac')} value={s.ac} on={statTip('ac', String(s.ac))} />
           <Stat icon="icon_stat_speed" label={t('card.speed')} value={distNum(s.speed)} on={statTip('speed', t('card.ft', { n: s.speed }))} />
           <Stat icon="icon_stat_init" label={t('card.init')} value={sign(s.initBonus)} on={statTip('init', sign(s.initBonus))} />
-          {c.kind === 'pc' && <Stat icon="icon_stat_prof" label={t('card.prof')} value={sign(prof)} on={statTip('prof', sign(prof))} />}
-          {pool && <Stat icon={`icon_dice_d${pool.die}`} label={t('hd.sheet')} value={`${pool.left}/${pool.total}`} on={tip.on({ title: `${t('hd.sheet')} ${hdText(pool)}`, icon: `icon_dice_d${pool.die}`, lines: [t('hd.sheetTip')] })} />}
-        </div>
+          {c.kind === 'pc' && <Stat icon="icon_stat_prof" label={t('card.prof')} value={sign(prof)} on={statTip('prof', sign(prof))} />}        </div>
       )}
       {dm && !readOnly && (
         <form className="sh-dm" onSubmit={e => {

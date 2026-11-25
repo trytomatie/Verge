@@ -25,5 +25,6 @@ export const restEn: Record<string, string> = {
   'hd.dmEnd': 'End rest',
   'hd.dmEndTip': 'End the short rest now; players who have not spent yet keep their dice',
   'hd.sheet': 'Hit dice',
+  'hd.sheetLine': 'Hit dice {left}/{total} (d{die})',
   'hd.sheetTip': 'Dice left / total. Spend them on a short rest to heal; a long rest gives back half.',
 };
