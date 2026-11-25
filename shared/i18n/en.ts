@@ -535,7 +535,7 @@ export const en: Record<string, string> = {
   'mem.feelings': 'Feelings',
   'mem.score': 'How {name} feels about {who}',
   'mem.feelLabel': 'Label for {who}',
-  'mem.feelLabelPh': 'friend, rival, romance',
+  'mem.feelLabelPh': 'rival, mentor',
   'mem.feelClear': 'Clear the feeling about {who}',
   'mem.facts': 'Remembers',
   'mem.none': 'Nothing yet.',

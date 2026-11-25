@@ -12,7 +12,7 @@
 // and that stage's check is done: when the score climbs back (a gain), the stage advances without one.
 // A drop that takes the score STAGE_MARGIN under the stage's threshold loses that stage.
 import type { Character, Feeling, GameState, Id, Memory } from '../shared/types.ts';
-import { DAY_GAIN_MAX, DEFAULT_ROMANCE, DROP_MAX, GAIN_MAX, SETBACK, STAGE_MARGIN, STAGES, daysKnown, nextStage, stageOfLabel, stageRule, type NpcTraits, type Stage } from '../shared/romance.ts';
+import { DAY_GAIN_MAX, DEFAULT_ROMANCE, DROP_MAX, GAIN_MAX, SETBACK, STAGE_MARGIN, STAGES, daysKnown, missingFor, nextStage, readyStage, settingOf, stageOfLabel, stageRule, type NpcTraits, type Stage } from '../shared/romance.ts';
 import { memKey } from '../shared/memory.ts';
 
 export const periodOf = (s: GameState) => (s.time?.day ? `d${s.time.day}` : `s:${s.activeScene}`);
@@ -30,26 +30,7 @@ export function touch(s: GameState, f: Feeling) {
   if (day && !f.since) f.since = Math.max(1, day - ((f.visits ?? 1) - 1)); // days known so far carry over
 }
 
-export const settingOf = (m?: Memory) => m?.traits?.romance ?? DEFAULT_ROMANCE;
-
-/** What the stage still needs ([] = ready), or undefined when the romance setting never allows it. */
-export function missingFor(s: GameState, m: Memory, f: Feeling, stage: Stage): string[] | undefined {
-  const r = stageRule(stage, settingOf(m));
-  if (!r) return undefined;
-  const out: string[] = [];
-  if (f.score < r.score) out.push(`approval ${f.score} of ${r.score}`);
-  const d = daysKnown(s, f);
-  if (d < r.days) out.push(`known ${d} of ${r.days} ${s.time?.day ? 'days' : 'days (no day set: scene visits count)'}`);
-  if (r.moment && !f.moment) out.push('a private moment between the two first (moment tool)');
-  return out;
-}
-
-/** Is the next stage waiting for its check? (score, days and moment met, not checked before) */
-export function readyStage(s: GameState, m: Memory, f: Feeling): Stage | undefined {
-  const next = nextStage(f.stage);
-  if (!next || next === 'friend' || f.checked?.includes(next)) return undefined;
-  return missingFor(s, m, f, next)?.length === 0 ? next : undefined;
-}
+export { missingFor, readyStage, settingOf }; // shared with the DM card (shared/romance.ts)
 
 export const checkDc = (m: Memory, stage: Stage) => stageRule(stage, settingOf(m))?.dc ?? 0;
 

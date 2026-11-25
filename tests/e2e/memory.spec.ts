@@ -68,7 +68,7 @@ test('DM card: Memory section adds, pins, edits and deletes facts; feelings and 
   // a feeling about another PC: slider and label
   await sec.getByLabel(`How ${wen.sheet.name} feels about ${other.sheet.name}`).fill('40');
   await sec.getByLabel(`Label for ${other.sheet.name}`).fill('romance');
-  await expect.poll(async () => (await mem())?.feelings[other.id]).toEqual({ score: 40, label: 'romance' });
+  await expect.poll(async () => (await mem())?.feelings[other.id]).toMatchObject({ score: 40, label: 'romance' }); // (+ since / visits: shared/romance.ts)
   await expect(sec.locator('.mem-score.pos').first()).toHaveText('+40');
 
   // the summary is saved when the field loses focus

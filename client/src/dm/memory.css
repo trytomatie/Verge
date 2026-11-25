@@ -19,3 +19,12 @@
 .mem-about { color: var(--ink-dim); font-size: 13px; }
 .mem-earlier { color: var(--ink-dim); font-size: 13px; margin: 0; overflow-wrap: anywhere; }
 .mem-add { gap: 6px; }
+/* relationships: the NPC's traits and each feeling's stage line */
+.mem-traits { gap: 4px; }
+.mem-trait { gap: 6px; align-items: center; }
+.mem-tl { width: 84px; flex: none; color: var(--ink-dim); font-size: 13px; }
+.mem-feelbox { gap: 2px; padding-bottom: 3px; border-bottom: 1px solid rgba(155, 122, 60, .18); }
+.mem-stage { gap: 8px; align-items: center; padding-left: 90px; font-size: 13px; }
+.mem-stage select { width: auto; min-width: 110px; }
+.mem-meta { color: var(--ink-dim); font-size: 13px; }
+.mem-ready { color: var(--gold); }

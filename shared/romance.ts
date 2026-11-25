@@ -1,7 +1,7 @@
 // Relationships (BG3 style, server/romance.ts): speed limits on approval, stages that need time, a private
 // moment and a check, and each NPC's romance setting, likes, dislikes and boundaries (Memory.traits).
 // Shared so the DM card can show the same numbers the engine uses.
-import type { Feeling, GameState } from './types.ts';
+import type { Feeling, GameState, Memory } from './types.ts';
 
 export const ROMANCE = ['no', 'slow', 'open', 'fast'] as const;
 export type RomanceSetting = (typeof ROMANCE)[number];
@@ -62,6 +62,27 @@ const STAGE_WORDS: [RegExp, Stage][] = [
   [/\b(friends?|freund(in)?|befreundet)\b/i, 'friend'],
 ];
 export const stageOfLabel = (label: string | undefined): Stage | undefined => (label ? STAGE_WORDS.find(([re]) => re.test(label))?.[1] : undefined);
+
+export const settingOf = (m?: Pick<Memory, 'traits'>) => m?.traits?.romance ?? DEFAULT_ROMANCE;
+
+/** What the stage still needs ([] = ready), or undefined when the romance setting never allows it. */
+export function missingFor(s: Pick<GameState, 'time'>, m: Pick<Memory, 'traits'>, f: Feeling, stage: Stage): string[] | undefined {
+  const r = stageRule(stage, settingOf(m));
+  if (!r) return undefined;
+  const out: string[] = [];
+  if (f.score < r.score) out.push(`approval ${f.score} of ${r.score}`);
+  const d = daysKnown(s, f);
+  if (d < r.days) out.push(`known ${d} of ${r.days} ${s.time?.day ? 'days' : 'days (no day set: scene visits count)'}`);
+  if (r.moment && !f.moment) out.push('a private moment between the two first (moment tool)');
+  return out;
+}
+
+/** Is the next stage waiting for its check? (score, days and moment met, not checked before) */
+export function readyStage(s: Pick<GameState, 'time'>, m: Pick<Memory, 'traits'>, f: Feeling): Stage | undefined {
+  const next = nextStage(f.stage);
+  if (!next || next === 'friend' || f.checked?.includes(next)) return undefined;
+  return missingFor(s, m, f, next)?.length === 0 ? next : undefined;
+}
 
 /** Days known: the in-game day count when both are set, else the allowance periods (scene visits) seen. */
 export function daysKnown(s: Pick<GameState, 'time'>, f: Feeling): number {
