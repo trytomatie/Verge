@@ -188,7 +188,9 @@ function hiddenFight(): GameState {
 
 test('player view: hidden creatures, DM fields, lobby settings and others\' dice stay out', () => {
   const s = hiddenFight();
+  s.talk = { id: 't1', npc: 'Voice in the dark', tokenId: 'tk1', line: 'Who goes there?', options: [] };
   const v = viewFor(s, P1);
+  assert.deepEqual([v.talk?.line, v.talk?.tokenId], ['Who goes there?', undefined], 'an unseen speaker: words, no token');
   const json = JSON.stringify(v);
   assert.equal(v.characters.kob1, undefined, 'the hidden kobold');
   assert.deepEqual(Object.keys(v.combat!.economy).sort(), ['kob2', 'wen'], 'no economy entry for the hidden kobold');

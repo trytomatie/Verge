@@ -218,7 +218,7 @@ export function viewFor(s: GameState, who: Who): GameState {
     log: s.log.filter(e => !e.secret || e.for === who.id),
     queue: s.queue.filter(q => q.from === who.id),
     narration: s.narration,
-    talk: s.talk,
+    talk: s.talk?.tokenId && !tokens[s.talk.tokenId] ? { ...s.talk, tokenId: undefined } : s.talk, // an unseen speaker keeps its words, not its token
     shops: playerShops(s, who.id), // only open ones this player's PC may trade with
     handouts: playerHandouts(s, who), // only the ones shown to this player
     rewards: playerRewards(s, who), // only the ones for the party or this player's PCs
