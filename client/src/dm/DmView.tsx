@@ -39,6 +39,7 @@ import { SoundPicker } from '../sfx.tsx';
 import { AudioSettings } from '../audio/ui.tsx';
 import { StreamLink } from '../stream/StreamLink.tsx';
 import { Toggle } from '../toggle.tsx';
+import { SceneReadyDm } from '../sceneready.tsx';
 import { dmTokenItems, doorItems, doorTitle, TokenMenu, type DoorMenuAt, type MenuAt } from '../tokenmenu.tsx';
 import { DmJournalButton } from '../journal/DmJournal.tsx';
 import { JobCards, OPEN_REF, type JobRef } from './Jobs.tsx';
@@ -171,6 +172,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
               onDropNpc={(libraryId, x, y, hidden) => send({ type: 'placeToken', libraryId, x, y, hidden: hidden || spawnHidden || undefined })} />
           )}
           <ReplayBar rp={rp} over />
+          {!rv && <SceneReadyDm state={state} />}
           {menu && (
             <TokenMenu key={`${menu.token}:${menu.x}:${menu.y}`} at={menu} title={charOfToken(state, menu.token)?.sheet.name || state.scenes[state.activeScene]?.tokens[menu.token]?.name || ''}
               onClose={() => setMenu(null)} items={dmTokenItems(state, menu.token, {
@@ -596,6 +598,7 @@ function SettingsPanel({ state }: { state: GameState }) {
       <TableInvite />
       <LobbySettings state={state} />
       <TableRules state={state} />
+      <Toggle on={st.readyCheck !== false} onChange={on => set({ readyCheck: on })} label={t('set.readyCheck')} title={t('set.readyCheckTip')} />
       <StreamLink />
       <label className="row"><input type="checkbox" checked={!!st.allowCreate} onChange={e => set({ allowCreate: e.target.checked })} /> {t('set.allowCreate')}</label>
       <label className="row"><input type="checkbox" checked={!!st.potionBonus} onChange={e => set({ potionBonus: e.target.checked })} /> {t('set.potionBonus')}</label>

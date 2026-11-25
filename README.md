@@ -184,6 +184,9 @@ Open the link, type your name and the table password, pick your character. If th
   back (still at disadvantage while you can't see it), until it moves or hides. The fog of war lifts by
   itself where your party sees.
 - **End turn** when you're done. At 0 HP the bar turns into death saves.
+- **Moving on:** when the DM wants to change the scene, a card at the top says "The DM wants to move to ...".
+  Press **Ready** when you are (press again to take it back); it then shows who the table still waits for.
+  The scene changes when everyone online is ready (or when the DM says go).
 - **Watch the fight again:** after a fight a button at the top offers the replay (also **Watch the last fight**
   in the menu). The map shows the fight step by step (after every action and at every turn): where everyone
   stood, their HP and conditions, whose turn it was, and that step's log lines. **Back**, **Play** / **Pause**,
@@ -500,6 +503,11 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   `scene` (`bring_party=false` leaves them) and `set_entry`. **Ask the AI** instead: describe the map, the connected AI DM draws it and adds it with
   `create_scene` (`fine=true` for a fine grid), and it opens here for review. A scene's card has **Edit scene / grid** (rename, regrid,
   walls, set active, delete: never the active scene; its tokens go with it). All undoable.
+- **Players confirm scene changes:** while players are online, a switch (yours or the AI's) waits for them.
+  A card at the top of the map shows the new scene, each online player with ✓ (ready) or … (not yet),
+  **Go now** (switch at once) and **Cancel**. When the last one presses Ready, or the last one not ready
+  leaves, the scene changes by itself. A new switch replaces the waiting one. With nobody online, or with
+  **Players confirm scene changes** off (Settings), switches happen at once. AI player seats don't count.
 - **Creatures (Creature Creator):** in the **npcs** tab, **+ New creature**; an NPC's card has **Edit** and
   **Duplicate**. The editor shows the stat block live on the right while you fill in name, side, size
   (Large and up make bigger tokens), type, CR (sets the proficiency bonus), AC, HP (hit dice with **Roll**,
@@ -571,6 +579,9 @@ start Claude Code here and use `/dm` (see `.claude/skills/dm/SKILL.md`).
 The AI works in grid cells and feet: on a fine-grid scene `look_at_table` says so ("cells of 1 ft, a medium
 creature covers 5x5, x,y is the top-left cell") and lists each token's size; `move_token`, `set_walls`, `set_fog`
 and loot take those cells. The AI always talks in feet, whatever units the players chose.
+When the AI switches scenes (`scene`, `create_scene activate=true`) with players online, it gets "Waiting for
+the players to be ready: ..." and the scene changes by itself once they are; `now=true` goes at once.
+`look_at_table` shows a waiting change and who is ready.
 
 **The AI sees the map.** `view_map` gives it the scene's picture as an image with cell numbers in the margins
 and the walls, furniture, doors and tokens tinted on top (`region=` zooms in on part of a big map, at most

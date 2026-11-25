@@ -23,6 +23,7 @@ import { lightHandlers } from './light.ts';
 import { areaHandlers } from './areas.ts';
 import { encounterHandlers, fireTriggers, triggerSnap } from './encounters.ts';
 import { streamHandlers } from './stream.ts';
+import { askSceneChange, sceneReadyHandlers } from './sceneready.ts';
 import { provokingWalk } from './rules/opportunity.ts';
 import { sizeSquares } from '../shared/statblock.ts';
 import { cellFeet, cellsToSquares, sizeCells } from '../shared/grid.ts';
@@ -352,11 +353,15 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     if (a.name !== undefined) t.name = String(a.name);
   },
 
-  /** Switch everyone to a scene; `party` (default on) brings the PCs along (switchScene). */
-  scene(ctx, a: { id: Id; party?: boolean }) {
+  /** Switch everyone to a scene; `party` (default on) brings the PCs along (switchScene). With players online it
+   *  waits for them to be ready first unless `now` (server/sceneready.ts). */
+  scene(ctx, a: { id: Id; party?: boolean; now?: boolean }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM switches scenes';
     if (!ctx.state.scenes[a.id]) return 'No such scene';
     if (ctx.state.combat) return 'End the fight first';
+    if (a.id === ctx.state.activeScene) return { data: { scene: a.id, party: 0 } }; // already there
+    const wait = askSceneChange(ctx, a.id, a.party !== false, a.now);
+    if (wait) return wait;
     const party = switchScene(ctx.state, a.id, a.party !== false);
     ctx.log('sys', msg('log.scene', { scene: ctx.state.scenes[a.id].name }));
     return { data: { scene: a.id, party } };
@@ -523,7 +528,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
   const redoStack: string[] = []; // what undo took back; any new change clears it
-  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...askHandlers, ...jobHandlers, ...memoryHandlers, ...dmToolHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...areaHandlers, ...encounterHandlers, ...streamHandlers, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...askHandlers, ...jobHandlers, ...memoryHandlers, ...dmToolHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...areaHandlers, ...encounterHandlers, ...streamHandlers, ...sceneReadyHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
     return {

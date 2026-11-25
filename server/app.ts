@@ -20,6 +20,7 @@ import { MAP_MAX_BYTES, storeMap } from './scenes.ts';
 import { kitOverlay, kitWalls, listKits, saveKitMask } from './kits.ts';
 import { campaignDir, load, makeSaver, ROOT } from './store.ts';
 import { createTable } from './table.ts';
+import { settleSceneChange } from './sceneready.ts';
 import { startTunnel, type Tunnel } from './tunnel.ts';
 import { createStream } from './stream.ts';
 import { createTwitchChat, type TwitchChat } from './twitch-irc.ts';
@@ -93,6 +94,7 @@ export async function startServer(opts: ServerOptions = {}) {
     broadcastQueued = true;
     setImmediate(() => {
       broadcastQueued = false;
+      settleSceneChange(table); // a player left: a scene change may wait for nobody now (server/sceneready.ts)
       for (const [ws, who] of clients) {
         if (seated(who)) {
           send(ws, { t: 'state', s: stateFor(who) });
@@ -173,6 +175,7 @@ export async function startServer(opts: ServerOptions = {}) {
   });
 
   if (cfg.tunnel && table.state.settings.approval === undefined) table.state.settings.approval = true; // over the internet: ask first
+  for (const p of Object.values(table.state.players)) p.online = false; // nobody is connected yet (a saved flag would hold up scene changes)
 
   /* ---------------------------------------------------------------------- campaigns */
 

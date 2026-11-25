@@ -611,6 +611,7 @@ export interface Settings {
   playerHints?: boolean; // false: the AI DM gets no player hints and nothing is tracked (server/dmtools.ts; default on)
   surfaces?: boolean; // optional rule (BG3): spells leave fire, water, ice, grease, oil, acid on the ground that react (default off)
   twitchChannel?: string; // the Twitch channel whose chat the stream hooks read (server/stream.ts); not secret, no token
+  readyCheck?: boolean; // false: scene switches happen at once (default: online players confirm first, server/sceneready.ts)
 }
 
 /** A shop the DM sets up; players it is open to trade with it (server/shop.ts). */
@@ -723,6 +724,17 @@ export interface Memory {
   changed: number; // bumped on every change (the AI's context block shows it again then)
 }
 
+/** A scene switch waiting for the online players (server/sceneready.ts). Players get it as is: the target's
+ *  name, not its contents. */
+export interface SceneChange {
+  to: Id;
+  name: string; // the target scene's name when asked (players don't get the other scenes)
+  by: 'dm' | 'ai';
+  party: boolean; // bring the PCs along (switchScene)
+  ready: Id[]; // player ids
+  startedAt: number;
+}
+
 export interface GameState {
   v: 1;
   campaign: { id: Id; name: string };
@@ -758,6 +770,7 @@ export interface GameState {
   audio?: AudioState; // the music and ambience every client plays (server/audio.ts)
   fights?: Fight[]; // the last few fights, step by step (server/replay.ts); views get only fightList
   fightList?: FightInfo[]; // view only: the finished fights in `fights` (view.ts)
+  sceneChange?: SceneChange; // a scene switch waiting for the online players to be ready (server/sceneready.ts)
   logN: number;
 }
 

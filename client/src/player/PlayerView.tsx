@@ -30,6 +30,7 @@ import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, Lang
 import { AdvSwitch, DieButton, UiIcon } from '../toggle.tsx';
 import { condIcon } from '../icons.ts';
 import { noSend, ReplayBar, ReplayOffer, useReplay } from '../replay/Replay.tsx';
+import { SceneReadyCard } from '../sceneready.tsx';
 import { usePanelSound } from '../audio/ui.tsx';
 import { LookHost } from '../LookDialog.tsx';
 
@@ -127,6 +128,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
         {state.combat && <div className="win" style={{ padding: '5px 10px' }}><TurnStrip state={state} size={34} onPick={setSelected} /></div>}
         {rp.fight ? <ReplayBar rp={rp} /> : <StatusBar state={state} c={charOfToken(state, currentTokenId(state)) || mine} onClick={() => setSheetOpen(o => !o)} />}
         <ReplayOffer state={state} rp={rp} />
+        {me.id && <SceneReadyCard state={state} me={me.id} />}
         {held.length > 1 && <PcSwitch state={state} held={held} active={mine.id} onPick={id => setPick({ id, stamp })} />}
         <div ref={setPromptSlot} />
       </div>

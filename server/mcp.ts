@@ -58,6 +58,7 @@ export function surfaceLine(s: GameState): string {
 import { areaSpot, areaTools } from './areas-mcp.ts';
 import { encounterTools } from './encounter-mcp.ts';
 import { sceneWords } from './mapwords.ts';
+import { notReady, waitedFor } from './sceneready.ts';
 import { streamTools } from './stream-mcp.ts';
 import type { Stream } from './stream.ts';
 
@@ -242,6 +243,13 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
   const err = (r: unknown): r is string => typeof r === 'string';
   const SHOW = new Set(['walk', 'damage', 'turn']); // events worth listing in an action's result
 
+  /** A scene switch that now waits for the players (server/sceneready.ts) says so. */
+  function withWait(out: string): string {
+    const s = st(), names = notReady(s).map(p => p.name);
+    if (out.startsWith('Refused') || !s.sceneChange || !names.length) return out;
+    return `${out}\nWaiting for the players to be ready: ${names.join(', ')}. The scene changes by itself when they are (or call it again with now:true to go at once).`;
+  }
+
   /** Runs one table action as the AI; returns what happened (new log lines, moves, data). */
   function run(type: string, args: Record<string, unknown> = {}): string {
     const logN = st().logN;
@@ -293,6 +301,10 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     const sc = s.scenes[s.activeScene];
     const L: string[] = [];
     L.push(`AI role: ${s.settings.aiRole} | AI mode: ${aiModeOf(s)}${s.settings.dmCalcs ? ' | DM-based calcs on' : ''} | gambits (creative actions)/fight: ${s.settings.creativeCharges}`);
+    if (s.sceneChange) { // a scene switch waiting for the players (server/sceneready.ts)
+      const ready = waitedFor(s).filter(p => s.sceneChange!.ready.includes(p.id)), wait = notReady(s);
+      L.push(`Scene change waiting: to ${s.sceneChange.name} (${s.sceneChange.to}); ready: ${ready.map(p => p.name).join(', ') || 'nobody yet'}; waiting for: ${wait.map(p => p.name).join(', ') || 'nobody'} (it changes by itself when all are ready; scene now=true goes at once)`);
+    }
     if (!sc) L.push('No scene open.');
     else {
       const fine = isFine(sc.grid), unit = fine ? 'cells' : 'squares';
@@ -582,11 +594,11 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'scene',
-      description: 'Switch everyone to another scene (id or name; see list_scenes). Not during a fight. bring_party (default true) moves the PCs on the current scene along, placed together at the new scene\'s entry (set_entry) or else near its middle; false leaves them behind.',
-      shape: { id: z.string(), bring_party: z.boolean().optional() },
+      description: 'Switch everyone to another scene (id or name; see list_scenes). Not during a fight. bring_party (default true) moves the PCs on the current scene along, placed together at the new scene\'s entry (set_entry) or else near its middle; false leaves them behind. With players online (and the DM\'s "Players confirm scene changes" setting on) it waits until they all press Ready, then changes by itself; now=true goes at once.',
+      shape: { id: z.string(), bring_party: z.boolean().optional(), now: z.boolean().optional() },
       fn: a => {
         const sc = pick(Object.values(st().scenes), a.id, x => x.id, x => x.name, 'scene');
-        return err(sc) ? sc : run('scene', { id: sc.id, party: a.bring_party !== false });
+        return err(sc) ? sc : withWait(run('scene', { id: sc.id, party: a.bring_party !== false, now: !!a.now }));
       },
     },
     {
@@ -706,13 +718,13 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'create_scene',
-      description: 'Add a battle map scene from a picture you made or have: image_path (a PNG/JPEG/WEBP file on this machine) or image_base64, up to 25 MB. Grid: cols/rows = the squares the picture shows (the square size follows from the picture width), or grid_size in px with offset_x/offset_y; default 20 squares across. fine=true makes a fine grid (1 ft cells, free movement): cols/rows count feet, grid_size is px per foot (default 100 ft across). fog=true starts fully fogged, entry="x,y" is where the party arrives, activate=true switches to it (not during a fight; brings the party unless bring_party=false); request=<id> answers a DM scene request. Then place the collision: view_map scene=<id> (check the grid fits the picture), suggest_walls scene=<id>, view_map again, fix with set_walls (lines, rectangles, remove), put doors on the gaps in walls with set_doors, view_map to verify. The DM can fine-tune the grid in Scenes > Edit grid.',
+      description: 'Add a battle map scene from a picture you made or have: image_path (a PNG/JPEG/WEBP file on this machine) or image_base64, up to 25 MB. Grid: cols/rows = the squares the picture shows (the square size follows from the picture width), or grid_size in px with offset_x/offset_y; default 20 squares across. fine=true makes a fine grid (1 ft cells, free movement): cols/rows count feet, grid_size is px per foot (default 100 ft across). fog=true starts fully fogged, entry="x,y" is where the party arrives, activate=true switches to it (not during a fight; brings the party unless bring_party=false; with players online it waits for them to be ready like the scene tool, now=true goes at once); request=<id> answers a DM scene request. Then place the collision: view_map scene=<id> (check the grid fits the picture), suggest_walls scene=<id>, view_map again, fix with set_walls (lines, rectangles, remove), put doors on the gaps in walls with set_doors, view_map to verify. The DM can fine-tune the grid in Scenes > Edit grid.',
       shape: {
         name: z.string(), image_path: z.string().optional(), image_base64: z.string().optional(),
         cols: z.number().int().optional(), rows: z.number().int().optional(), grid_size: z.number().optional(),
         offset_x: z.number().optional(), offset_y: z.number().optional(), feet: z.number().optional(),
         fog: z.boolean().optional(), activate: z.boolean().optional(), request: z.string().optional(),
-        entry: z.string().optional(), bring_party: z.boolean().optional(), fine: z.boolean().optional(),
+        entry: z.string().optional(), bring_party: z.boolean().optional(), fine: z.boolean().optional(), now: z.boolean().optional(),
       },
       fn: a => {
         if (!storeMap) return 'Refused: map uploads are not set up on this server';
@@ -730,7 +742,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         const cols = a.cols ?? (a.grid_size ? undefined : a.fine ? 100 : 20);
         const size = a.grid_size ?? Math.floor(Math.min(map.w / cols!, a.rows ? map.h / a.rows : Infinity));
         const grid = { size, offsetX: a.offset_x, offsetY: a.offset_y, feet: a.fine ? 1 : a.feet, cols: a.cols, rows: a.rows };
-        return run('sceneAdd', { name: a.name, map, grid, fog: a.fog, entry: a.entry, activate: a.activate, party: a.bring_party !== false, request: a.request });
+        return withWait(run('sceneAdd', { name: a.name, map, grid, fog: a.fog, entry: a.entry, activate: a.activate, party: a.bring_party !== false, now: !!a.now, request: a.request }));
       },
     },
     {

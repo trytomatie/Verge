@@ -834,3 +834,9 @@ input[type='checkbox']:disabled { opacity: .45; cursor: default; }
 .replay-log { max-height: 132px; min-height: 0; }
 .replay-step { white-space: nowrap; }
 .replay-offer { gap: 4px; }
+
+/* the scene change the players confirm (client/src/sceneready.tsx): under the turn plaque, top centre */
+.scene-ready { align-items: center; gap: 4px; padding: 4px 12px; max-width: min(480px, calc(100vw - 16px)); text-align: center; pointer-events: auto; }
+.scene-ready .btn { min-width: 96px; }
+.scene-ready-dm { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 6; }
+.sr-ok { color: #9cf09c; font-size: 16px; }
