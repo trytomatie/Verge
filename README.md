@@ -134,7 +134,11 @@ Open the link, type your name and the table password, pick your character. If th
   that works really knocks the enemy prone (the ruling can put conditions on the targets and on you). In a fight the
   button is greyed out while it isn't your turn or no gambits are left.
 - **Spells:** every PHB spell of levels 0-6 works or is narrated (only pure story spells like Divination or
-  Wall of Stone are narrated). Areas that stay, like Moonbeam, Cloudkill, Spirit Guardians, Web, Spike
+  Wall of Stone are narrated), and so do the Xanathar's and Tasha's spells on the Artificer's list (Booming
+  Blade, Green-Flame Blade, Absorb Elements, Summon Construct and the rest; Skywrite, Catnap and Transmute Rock
+  are narrated). Booming Blade and Green-Flame Blade attack with your melee weapon. Absorb Elements asks
+  "Use it?" after you take acid, cold, fire, lightning or thunder damage; yes gives back half. Covered in
+  Tasha's Caustic Brew? **Scrape off the acid** spends your action. Areas that stay, like Moonbeam, Cloudkill, Spirit Guardians, Web, Spike
   Growth and the damaging walls (a line across where you aim), show on the map as coloured areas and hurt or
   hold a creature when it enters them, starts or ends its turn there, as the spell says; Moonbeam and Flaming
   Sphere move with their action or bonus action. Webs, spikes, grease and the like are difficult terrain (every

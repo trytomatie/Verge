@@ -81,7 +81,7 @@ other PCs and runs the table).
   Athlete, Additional Fighting Style, Know Your Enemy as a narrator readout, 7 maneuvers on d10s, War Magic, Eldritch
   Strike, EK slots to 2nd level); Remarkable Athlete's longer jumps are text only.
   Artificer (TCE) is done to level 12: slot kind `'artificer'` (half caster rounded up), its spell list as its own
-  table (`shared/spells/artificer.ts`; XGE/SCAG/TCE spells on it aren't in the data yet), infusions as renamed
+  table (`shared/spells/artificer.ts`; every key resolves, the XGE/TCE ones from `shared/spells/xge-tce.ts`), infusions as renamed
   inventory lines read by the item rules (`+1 X (Enhanced Weapon)`), the rest as hooks looking for the name,
   owned companions (Steel Defender, Homunculus: own turn after the artificer; Eldritch Cannon: no turn, fired from
   the bar), Experimental Elixirs as catalog potions, `attuneMax` (shared/magic.ts) for Magic Item Adept. Its class
@@ -128,9 +128,26 @@ other PCs and runs the table).
   automated (narrated, listed in feats.ts' header): Bountiful Luck on ability checks, Mage Slayer on repeat saves,
   another class's slot invocation uses its own slot; Artificer Initiate picks from the wizard list. Tests:
   `tests/feats.test.ts`, `tests/classes/shared-hooks.test.ts`.
-- **Spells**: data in `shared/spells/level0-6.ts` (every PHB spell 0-6, row helper and `SpellDef` in
-  `def.ts`; `classSpells(cls)`, `spellDice`/`spellCount` for cantrip tiers and upcasting in `index.ts`),
-  names/descriptions as `sp.<key>`/`sp.<key>.text` in `shared/i18n/spells.{en,de}.ts`. Engine:
+- **Spells**: data in `shared/spells/level0-6.ts` (every PHB spell 0-6, plus Xanathar's Toll the Dead, Word of
+  Radiance, Thunderclap in level0; row helper and `SpellDef` in `def.ts`; `classSpells(cls)`, `spellDice`/`spellCount`
+  for cantrip tiers and upcasting in `index.ts`), names/descriptions as `sp.<key>`/`sp.<key>.text` in
+  `shared/i18n/spells.{en,de}.ts`. **Non-PHB spells** (`shared/spells/xge-tce.ts`, the 22 the artificer list named, in
+  their XGE/TCE class lists too; Pact of the Tome offers the cantrips): Booming Blade / Green-Flame Blade (`blade`: a
+  melee weapon attack through combat.ts `weaponAttack` + extra dice from level 5; Booming's `booming` timed condition
+  goes off in the `moved` hook when the creature walks of its own will: pushes, pulls and shoves go through
+  `core.forced`, which marks the walk unwilling), Create Bonfire (zone), Frostbite (`frostbitten`: its next weapon
+  attack), Lightning Lure (`lure`: pull, then damage only within 5 ft), Magic Stone (`flat` dice, `shots: 3` throws with
+  `again`), Sword Burst, Absorb Elements (`spellHooks.absorb` in core `damage`: AI/NPC cast at once and take half, a
+  player gets `ask.absorb` after the damage and a yes heals back half; `absorbing` resistance until its turn start, a
+  self mark with the picked type for the melee hit), Catapult, Snare (trap zone `once`: sprung, the area goes, DEX save
+  each turn end), Tasha's Caustic Brew (`turnDmg`, `escape: 'scrape'` = the bar's Scrape off), Pyrotechnics (fireworks
+  only; smoke narrated), Warding Wind (follow zone, `buffeted` = half speed for others inside; ranged weapon attacks
+  across its edge at disadvantage), Flame Arrows (self ranged mark, `shots: 12` hits), Intellect Fortress, Elemental
+  Bane (spell-conds `baned`), Skill Empowerment (picked skill: +prof on checks when proficient), Summon Construct
+  (`summon.spirit`: shared/summons.ts `spiritTemplate` scales AC/HP/slam by slot), Tiny Servant (summon group
+  `servant`). Narrated: Skywrite, Catnap, Transmute Rock. Engine code: `server/rules/spells-xge.ts`. Tests:
+  `tests/spells-xge.test.ts`, audit `tests/spell-audit/xge-tce.test.ts`; `tests/spell-audit/books.ts` lists every
+  non-PHB spell, and each audit group checks its levels hold exactly the PHB spells plus that list. Engine:
   `server/rules/spells.ts` (`castSpell` from `use` with `slot`/`ritual`; `spellTurnStart/End`,
   `spellFightOver`, `spellRested` from combat.ts; `spellHooks` in core.ts for concentration saves,
   incapacitation, marks/smites, Shield (`hit`) and Hellish Rebuke (`hurt`)). Lasting spells are
@@ -198,7 +215,7 @@ other PCs and runs the table).
   Still narrated (by design): pure utility and story spells (`kind: 'util'` without `control`: Divination, Wall of
   Stone, Animate Objects, Telekinesis...); Bull's Strength's carrying (no encumbrance yet); a familiar's telepathy.
   Tests: `tests/spells.test.ts`, `tests/spells-high.test.ts`, `tests/zones.test.ts`, `tests/spell-conds.test.ts`,
-  `tests/spell-audit/` (every spell 0-6 against the PHB; no `todo` left), `tests/summons.test.ts`, e2e `zones.spec.ts`.
+  `tests/spell-audit/` (every spell 0-6 against the PHB, the XGE/TCE ones against books.ts; no `todo` left), `tests/summons.test.ts`, e2e `zones.spec.ts`.
 - **Surfaces** (optional rule `Settings.surfaces`, off by default; every rules entry point checks `surfacesOn`, so
   off = nothing changes): `Scene.surfaces` "x,y" -> `Surface {k, r, dc?, by?, from?}` (fire, water, ice, grease, oil,
   acid, steam; rounds left), `Scene.surfaceHits` "charId|kind" -> turn stamp (once a turn in a fight). Pure part
