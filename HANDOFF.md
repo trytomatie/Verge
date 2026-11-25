@@ -1123,7 +1123,11 @@ other PCs and runs the table).
   runs `startServer` in the main process (`desktop/table.ts`: no Electron, unit-tested; campaign list straight
   from `campaignStore`, the pick is written to the config), then sets the DM cookie (`auth.token`) in the
   window's session (no key in a URL); tray Stop table saves, stops and shows the launcher again; closing the
-  launcher with no table quits. Tray menu (fewer items with no table), single instance,
+  launcher with no table quits. The launcher's Port field is validated (1024-65535) and patched into the
+  config (`writeConfig`); `--port` wins until the DM saves one. Prepare = `startServer({ localOnly, prep })`:
+  listens on 127.0.0.1, no tunnel, `/api/login` refuses (`err.preparing`), `settings.prep` on via the
+  settings action; tray Open to players saves, stops and restarts on 0.0.0.0 with `prep: false`.
+  Tray menu (fewer items with no table or while preparing), single instance,
   window bounds (`%LOCALAPPDATA%\Verge\window.json`). Electron's userData is `%LOCALAPPDATA%\Verge`
   (cache, `location.json` = the chosen data folder); the data folder (default `%APPDATA%\Verge`) holds only
   `verge.config.json`, `campaigns\` (custom) and `saves\` (`desktop/data.ts`, no Electron, unit-tested; a

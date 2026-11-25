@@ -46,6 +46,8 @@ export interface ServerOptions {
   fresh?: boolean; // drop the campaign's save first (start from the seed)
   reviewsDir?: string; // dev review tool saves (default reviews/ in the repo, or env VERGE_REVIEWS_DIR)
   noTwitch?: boolean; // never connect to Twitch (tests; also env VERGE_NO_TWITCH=1): the test chat still works
+  localOnly?: boolean; // preparing (Windows app Prepare): listen on 127.0.0.1 only, no tunnel, players can't log in
+  prep?: boolean; // "preparing the scene" (settings.prep) on or off at the start, through the normal settings action; unset = as saved
 }
 
 export type Verge = Awaited<ReturnType<typeof startServer>>;
@@ -58,7 +60,9 @@ export async function startServer(opts: ServerOptions = {}) {
   const cfg = loadConfig(cfgFile);
   if (opts.port !== undefined) cfg.port = opts.port;
   if (opts.campaign) cfg.campaign = opts.campaign;
-  if (opts.tunnel) cfg.tunnel = true;
+  const localOnly = !!opts.localOnly;
+  if (opts.tunnel && !localOnly) cfg.tunnel = true;
+  if (localOnly) cfg.tunnel = false; // in memory only: the config keeps what the DM set
   const auth = makeAuth(cfg);
   const savesDir = path.resolve(opts.savesDir || path.join(root, 'saves'));
   const seedsDir = path.resolve(opts.campaignsDir || path.join(root, 'campaigns'));
@@ -212,6 +216,8 @@ export async function startServer(opts: ServerOptions = {}) {
 
   if (cfg.tunnel && table.state.settings.approval === undefined) table.state.settings.approval = true; // over the internet: ask first
   for (const p of Object.values(table.state.players)) p.online = false; // nobody is connected yet (a saved flag would hold up scene changes)
+  // true: open with the curtain up (the DM's "Prepare scene" toggle takes it down); false: open it to the players
+  if (opts.prep !== undefined && !!table.state.settings.prep !== opts.prep) table.act({ role: 'dm' }, { type: 'settings', patch: { prep: opts.prep } });
 
   /* ---------------------------------------------------------------------- campaigns */
 
@@ -401,6 +407,7 @@ export async function startServer(opts: ServerOptions = {}) {
       if (p === '/api/login' && req.method === 'POST') {
         const ip = clientIp(req);
         if (!originOk(req)) return json(res, 403, { error: 'Wrong origin' });
+        if (localOnly) return json(res, 403, { error: 'The DM is preparing; the table is not open yet', errorKey: 'err.preparing' });
         if (loginBlocked(ip)) return json(res, 429, { error: 'Too many tries, wait a few minutes', errorKey: 'err.tooManyTries' });
         const b = await body(req, 10_000);
         if (!auth.checkPassword(String(b.password || ''))) {
@@ -647,7 +654,7 @@ export async function startServer(opts: ServerOptions = {}) {
   try {
     await new Promise<void>((ok, fail) => {
       server.once('error', fail);
-      server.listen(cfg.port, cfg.tunnel ? '127.0.0.1' : '0.0.0.0', () => {
+      server.listen(cfg.port, cfg.tunnel || localOnly ? '127.0.0.1' : '0.0.0.0', () => {
         server.off('error', fail);
         ok();
       });
@@ -671,7 +678,7 @@ export async function startServer(opts: ServerOptions = {}) {
 
   /** Opens the Cloudflare link for players (again: nothing). onMissing: cloudflared isn't installed. */
   function openTunnel(onUrl?: (url: string) => void, onMissing?: () => void) {
-    if (tunnel) return;
+    if (tunnel || localOnly) return; // preparing: nobody from outside
     if (table.state.settings.approval === undefined) table.state.settings.approval = true; // over the internet: ask first
     tunnel = startTunnel(
       cfg,
@@ -700,6 +707,8 @@ export async function startServer(opts: ServerOptions = {}) {
   let stopped: Promise<void> | null = null;
   return {
     url: local,
+    /** Started with localOnly (preparing): this PC only, no players. */
+    localOnly,
     port,
     cfg,
     cfgFile,

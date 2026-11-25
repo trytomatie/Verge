@@ -1177,6 +1177,7 @@ export const de: Record<string, string> = {
   'err.noAnswer': 'Diese Antwort gibt es nicht',
   'err.saySomething': 'Sag etwas',
   'err.wrongPassword': 'Falsches Passwort',
+  'err.preparing': 'Die SL bereitet noch vor. Der Tisch öffnet bald.',
   'err.nameTaken': 'Dieser Name sitzt schon am Tisch',
   'err.tooManyTries': 'Zu viele Versuche, warte ein paar Minuten',
   'err.notConnected': 'Nicht verbunden',

@@ -136,7 +136,7 @@ async function showLauncher() {
 function listenLauncher() {
   const ok = (e: IpcMainInvokeEvent) => !!launcher && e.sender === launcher.webContents && e.senderFrame?.url.startsWith('verge://app/');
   ipcMain.handle('launcher:info', e => (ok(e) && table ? table.info() : null));
-  ipcMain.handle('launcher:start', (e, id: unknown) => (ok(e) ? startTable(String(id)) : null));
+  ipcMain.handle('launcher:start', (e, id: unknown, port: unknown, prepare: unknown) => (ok(e) ? startTable(String(id), Number(port), prepare === true) : null));
   ipcMain.handle('launcher:open', (e, what: unknown) => {
     if (!ok(e)) return;
     const dir = what === 'campaigns' ? data.customCampaignsDir : what === 'saves' ? data.savesDir : what === 'data' ? data.dir : '';
@@ -145,15 +145,35 @@ function listenLauncher() {
   ipcMain.handle('launcher:quit', e => void (ok(e) && quit()));
 }
 
-/** Starts the server with this campaign, then the DM screen replaces the launcher. An error goes back to it. */
-async function startTable(campaign: string) {
+/** Saves the port if the DM changed it, starts the server with this campaign (prepare: this PC only, curtain
+ *  up), then the DM screen replaces the launcher. An error goes back to it. */
+async function startTable(campaign: string, port: number, prepare: boolean) {
   if (!table) return null;
-  const r = await table.start(campaign);
+  if (!table.verge && port !== table.info().port) {
+    const err = table.setPort(port);
+    if (err) return { ok: false, title: t('desk.launch.port'), error: err };
+  }
+  const r = await table.start(campaign, prepare);
   if (!r.ok) return r;
   refreshTray();
   await showWindow();
   launcher?.destroy();
+  if (prepare) tray?.displayBalloon({ iconType: 'info', title: t('desk.titlePrep'), content: t('desk.prepHint') });
   return r;
+}
+
+/** Preparing -> open to players: saves, restarts the server for the network without the curtain, reopens the DM screen. */
+async function openToPlayers() {
+  if (table?.mode() !== 'prep') return;
+  saveBounds();
+  const w = win;
+  win = null;
+  w?.destroy();
+  const r = await table.openToPlayers();
+  refreshTray();
+  if (r.ok) return showWindow();
+  dialog.showErrorBox(r.title, r.error);
+  await showLauncher();
 }
 
 /** Saves and stops the server, closes the DM screen and shows the launcher again. */
@@ -238,13 +258,15 @@ async function showWindow() {
     ...(placed ? { x: b!.x, y: b!.y } : {}),
     minWidth: 800,
     minHeight: 500,
-    title: 'Verge',
+    title: verge.localOnly ? t('desk.titlePrep') : 'Verge',
     icon: iconFile,
     backgroundColor: '#0b0a0d',
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, sandbox: true },
   });
   if (b?.maximized) win.maximize();
+  // preparing: the title says so (the page's own title would replace it)
+  if (verge.localOnly) win.on('page-title-updated', e => e.preventDefault());
   const w = win;
   const base = verge.url;
   // links to other sites open in the browser, not in the DM window
@@ -299,7 +321,7 @@ function refreshTray() {
   if (!tray) return;
   if (!v) return tray.setToolTip(t('desk.tipIdle'));
   const camp = v.campaigns.list().find(c => c.id === v.campaigns.active());
-  tray.setToolTip(t('desk.tip', { campaign: camp?.name || v.campaigns.active() }));
+  tray.setToolTip(t(v.localOnly ? 'desk.tipPrep' : 'desk.tip', { campaign: camp?.name || v.campaigns.active() }));
 }
 
 function makeTray() {
@@ -328,8 +350,8 @@ function menu(): MenuItemConstructorOptions[] {
   return [
     { label: t('desk.open'), click: () => void showWindow() },
     { type: 'separator' },
-    { label: t('desk.copyLink'), click: copyLink },
-    ...tunnelItems,
+    // preparing: nothing for players yet, only the way to open the table
+    ...(v.localOnly ? [{ label: t('desk.openPlayers'), click: () => void openToPlayers() }] : [{ label: t('desk.copyLink'), click: copyLink }, ...tunnelItems]),
     {
       label: t('desk.campaign'),
       submenu: v.campaigns.list().map(c => ({
