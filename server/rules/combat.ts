@@ -17,6 +17,7 @@ import { use as featUse } from './feats.ts';
 import { useDoor } from './doors.ts';
 import { recordStep } from '../replay.ts';
 import { addRuling, gambitRuling } from '../dmtools.ts';
+import { CONDITIONS } from '../../shared/statblock.ts';
 import { surfaceFightOver, surfaceRound, surfaceThrow } from './surfaces.ts';
 import { backMsg, charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import { moveFeet, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
@@ -618,7 +619,9 @@ export const combatHandlers: Record<string, Handler> = {
     return { data: { queue: id, left: eco?.creative } };
   },
 
-  rule(ctx, a: { queue: Id; allow: boolean; check?: { skill?: string; ability?: string; dc: number }; damage?: string | number; targets?: Id[]; text?: string }) {
+  /** `cost` (gambits in a fight): what the attempt uses up, win or lose (default the action; a refused one costs
+   *  nothing). `conds`: conditions a success puts on `targets`; `selfConds`: on the one who tried ("you both go down"). */
+  rule(ctx, a: { queue: Id; allow: boolean; check?: { skill?: string; ability?: string; dc: number }; damage?: string | number; targets?: Id[]; text?: string; cost?: 'action' | 'bonus' | 'reaction' | 'free'; conds?: string[]; selfConds?: string[] }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM rules';
     const s = ctx.state;
     const q = s.queue.find(x => x.id === a.queue);
@@ -646,6 +649,14 @@ export const combatHandlers: Record<string, Handler> = {
       ctx.log('act', text || msg('log.ideaFails', { name: name(c) }), { ruling });
       return { data: { allowed: false } };
     }
+    const bad = [...(a.conds || []), ...(a.selfConds || [])].find(x => !CONDITIONS.includes(String(x).toLowerCase()));
+    if (bad) return `Unknown condition "${bad}" (one of: ${CONDITIONS.join(', ')})`;
+    if (a.conds?.length && !a.targets?.length) return 'Give the targets (tokens) for the conditions';
+    if (a.cost && !['action', 'bonus', 'reaction', 'free'].includes(a.cost)) return 'cost: action, bonus, reaction or free';
+    // the attempt itself uses the turn's action (or what the DM says), whether it works or not
+    const eco = q.kind === 'creative' && d.spent ? s.combat?.economy[c.id] : undefined;
+    const cost = a.cost || 'action';
+    if (eco && cost !== 'free') eco[cost] = false;
     let success = true, total: number | undefined;
     if (a.check) {
       const key = skillKey(a.check.skill || a.check.ability || '');
@@ -669,8 +680,19 @@ export const combatHandlers: Record<string, Handler> = {
         }
       }
     }
+    const afflicted: Record<string, string[]> = {};
+    if (success) {
+      const put = (x: Character, list: string[] = []) => {
+        for (const cond of list.map(v => String(v).toLowerCase())) if (addCond(x, cond, ctx)) {
+          (afflicted[name(x)] ??= []).push(cond);
+          ctx.log('act', msg('log.isCond', { name: name(x), _cond: `cond.${cond}` }), { ruling });
+        }
+      };
+      for (const id of a.targets || []) { const x = charOfToken(s, id); if (x) put(x, a.conds); }
+      put(c, a.selfConds);
+    }
     if (text) ctx.log('act', text, { who: name(c), ruling });
     else if (!a.check) ctx.log('act', msg('log.ideaWorks', { name: name(c) }), { ruling }); // a bare yes still gets a line
-    return { data: { allowed: true, success, total, damage: hurt } };
+    return { data: { allowed: true, success, total, damage: hurt, cost: eco ? cost : undefined, conditions: afflicted } };
   },
 };

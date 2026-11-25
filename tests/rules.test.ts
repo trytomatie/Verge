@@ -422,13 +422,36 @@ test('creative actions: charges per fight, the DM allows with a check and damage
   assert.deepEqual([item.kind, item.from], ['creative', 'p1']);
   q.push(14, 4, 4); // Acrobatics 14+2 = 16 vs DC 12; 2d6 = 8
   const r = table.act(DM, { type: 'rule', queue: c1.queue, allow: true, check: { skill: 'Acrobatics', dc: 12 }, damage: '2d6 bludgeoning', targets: [k.token], text: 'Wen crashes into the kobold!' });
-  assert.deepEqual(r.data, { allowed: true, success: true, total: 16, damage: { Kobold: 8 } });
+  assert.deepEqual(r.data, { allowed: true, success: true, total: 16, damage: { Kobold: 8 }, cost: 'action', conditions: {} });
+  assert.equal(table.state.combat!.economy.wen.action, false, 'the attempt used the action');
   assert.equal(ch(k.char).sheet.hp.cur, 12);
   const c2 = table.act(P1, { type: 'creative', text: 'Throw flour in its eyes' }).data as { queue: string };
   assert.equal(table.act(P1, { type: 'creative', text: 'One more' }).error, 'No gambits left this fight');
   table.act(DM, { type: 'rule', queue: c2.queue, allow: false });
   assert.equal(table.state.combat!.economy.wen.creative, 1);
   assert.equal(table.act(P1, { type: 'rule', queue: 'x', allow: true }).error, 'Only the DM rules');
+});
+
+test('a gambit ruling: a success puts conditions on the targets and on the one who tried; the cost is the action unless the DM says otherwise', () => {
+  const { table, q, place, ch, fight } = setup();
+  const k = place('kob', 2, 1);
+  fight(15, 10, 5);
+  const tackle = (table.act(P1, { type: 'creative', text: 'Tackle the kobold' }).data as { queue: string }).queue;
+  assert.match(table.act(DM, { type: 'rule', queue: tackle, allow: true, conds: ['proned'], targets: [k.token] }).error!, /Unknown condition/);
+  q.push(15); // Athletics 15 + 0 vs DC 15: success
+  const r = table.act(DM, { type: 'rule', queue: tackle, allow: true, check: { skill: 'Athletics', dc: 15 }, conds: ['prone', 'grappled'], selfConds: ['prone'], targets: [k.token], text: 'You both go down.' });
+  assert.deepEqual((r.data as { conditions: object }).conditions, { Kobold: ['prone', 'grappled'], Wen: ['prone'] });
+  assert.ok(ch(k.char).conditions.includes('prone') && ch(k.char).conditions.includes('grappled'));
+  assert.ok(ch('wen').conditions.includes('prone'));
+  const eco = table.state.combat!.economy.wen;
+  assert.deepEqual([eco.action, eco.bonus], [false, true]);
+  // a second one costs the bonus action as ruled; a failed check still pays, but puts nothing on anyone
+  const trip = (table.act(P1, { type: 'creative', text: 'Hook its ankle' }).data as { queue: string }).queue;
+  q.push(1);
+  const r2 = table.act(DM, { type: 'rule', queue: trip, allow: true, check: { skill: 'Athletics', dc: 15 }, conds: ['restrained'], targets: [k.token], cost: 'bonus' });
+  assert.equal((r2.data as { success: boolean }).success, false);
+  assert.equal(eco.bonus, false);
+  assert.ok(!ch(k.char).conditions.includes('restrained'));
 });
 
 test('the lines of a gambit ruling are marked for the player screen: refused, allowed bare, allowed with a check', () => {

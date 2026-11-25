@@ -833,13 +833,16 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'rule',
-      description: 'Rule on a queued gambit (a creative action) or a spell to rule on (what a player says their Minor Illusion, Message, Suggestion... makes or does; the spell is already cast) (queue id from look_at_table/events). allow:false refuses (say why in text). check = {skill or ability, dc} the engine rolls; damage = dice on success. Decide fast; lock the DC before any roll. Past rulings like it come with the gambit (events, look_at_table): rule the same way unless the situation differs. The ruling is saved (search_rulings finds it later).',
+      description: 'Rule on a queued gambit (a creative action) or a spell to rule on (what a player says their Minor Illusion, Message, Suggestion... makes or does; the spell is already cast) (queue id from look_at_table/events). allow:false refuses (say why in text). check = {skill or ability, dc} the engine rolls; damage = dice on success; conditions = what a success puts on targets (a tackle: prone, grappled), self_conditions = on the one who tried (\"you both go down\": prone); cost = what a gambit in a fight uses up, win or lose: action (default; a tackle, a shove, a trick), bonus, reaction or free. Apply the outcome you announce through these, not only in text. Decide fast; lock the DC before any roll. Past rulings like it come with the gambit (events, look_at_table): rule the same way unless the situation differs. The ruling is saved (search_rulings finds it later).',
       shape: {
         queue: z.string(),
         allow: z.boolean(),
         check: z.object({ skill: z.string().optional(), ability: z.string().optional(), dc: z.number().int() }).optional(),
         damage: z.string().optional(),
-        targets: z.array(z.string()).optional().describe('tokens the damage hits (names or ids)'),
+        targets: z.array(z.string()).optional().describe('tokens the damage and conditions hit (names or ids)'),
+        conditions: z.array(z.string()).optional().describe('conditions a success puts on the targets: prone, grappled, restrained, blinded, frightened...'),
+        self_conditions: z.array(z.string()).optional().describe('conditions a success puts on the one who tried'),
+        cost: z.enum(['action', 'bonus', 'reaction', 'free']).optional().describe('what a gambit in a fight uses up (default action)'),
         text: z.string().optional(),
       },
       fn: a => {
@@ -850,7 +853,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
           targets.push(t.id);
         }
         const q = st().queue.find(x => x.id === a.queue);
-        const r = run('rule', { ...a, targets: targets.length ? targets : undefined });
+        const { conditions, self_conditions, ...rest } = a;
+        const r = run('rule', { ...rest, conds: conditions, selfConds: self_conditions, targets: targets.length ? targets : undefined });
         if (r.startsWith('Refused') || (q?.kind !== 'creative' && q?.kind !== 'cast')) return r;
         const saved = st().rulings?.at(-1);
         return [r, saved ? `Saved as ruling ${saved.id}.` : '', rulingsLine(st(), q.text, saved?.id, 'Earlier rulings like it')].filter(Boolean).join('\n');

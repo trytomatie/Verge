@@ -297,6 +297,8 @@ function openRef(r: JobRef, open: (c: CardRef) => void) {
 function QueueCard({ state, q, onOpen }: { state: GameState; q: QueueItem; onOpen?: () => void }) {
   const [dc, setDc] = useState('12');
   const [skill, setSkill] = useState('');
+  const [cost, setCost] = useState<'action' | 'bonus' | 'reaction' | 'free'>('action');
+  const inFight = q.kind === 'creative' && !!(q.data as { spent?: boolean } | undefined)?.spent; // a gambit in a fight uses up the action (or what you pick)
   return (
     <div className="card">
       <span onClick={onOpen} style={{ cursor: onOpen ? 'pointer' : 'default' }}>
@@ -307,7 +309,12 @@ function QueueCard({ state, q, onOpen }: { state: GameState; q: QueueItem; onOpe
         <div className="row wrap" style={{ gap: 4 }}>
           <input className="field" style={{ width: 96 }} placeholder={t('dm.checkPh')} value={skill} onChange={e => setSkill(e.target.value)} aria-label={t('dm.check')} />
           <input className="field" style={{ width: 44 }} value={dc} onChange={e => setDc(e.target.value)} aria-label={t('dm.dc')} />
-          <button className="chip" onClick={() => send({ type: 'rule', queue: q.id, allow: true, check: skill ? { skill, dc: Number(dc) } : undefined })}>{t('dm.allow')}</button>
+          {inFight && (
+            <select className="field" value={cost} onChange={e => setCost(e.target.value as typeof cost)} aria-label={t('dm.cost')} title={t('dm.costTip')}>
+              {(['action', 'bonus', 'reaction', 'free'] as const).map(c => <option key={c} value={c}>{t(`dm.cost.${c}`)}</option>)}
+            </select>
+          )}
+          <button className="chip" onClick={() => send({ type: 'rule', queue: q.id, allow: true, check: skill ? { skill, dc: Number(dc) } : undefined, ...(inFight ? { cost } : {}) })}>{t('dm.allow')}</button>
           <button className="chip" onClick={() => send({ type: 'rule', queue: q.id, allow: false })}>{t('dm.no')}</button>
         </div>
       ) : q.kind === 'join' ? (

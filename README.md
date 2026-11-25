@@ -117,7 +117,9 @@ Open the link, type your name and the table password, pick your character. If th
   on it; you have 2 per fight (on your turn) unless the DM changes that. Out of a fight, or while your PC
   isn't in the running one, gambits are free and unlimited. A card above the bar (bottom left) shows
   "waiting for the DM" until the ruling comes, then the ruling: allowed (green) or refused (red), with
-  the DM's words and the check; click it to close. A refused gambit gives the charge back. In a fight the
+  the DM's words and the check; click it to close. A refused gambit gives the charge back. In a fight an allowed gambit also uses up your action, worked or not
+  (the DM can make it a bonus action, a reaction or free), and what the DM rules happens on the map: a tackle
+  that works really knocks the enemy prone (the ruling can put conditions on the targets and on you). In a fight the
   button is greyed out while it isn't your turn or no gambits are left.
 - **Spells:** every PHB spell of levels 0-6 works or is narrated (only pure story spells like Divination or
   Wall of Stone are narrated). Areas that stay, like Moonbeam, Cloudkill, Spirit Guardians, Web, Spike
