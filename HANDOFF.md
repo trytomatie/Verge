@@ -39,7 +39,10 @@ other PCs and runs the table).
   areas, drawings or sight limits in the replay; per-player sight only for players seated at the time.
 - **Rules** (`server/rules/`, contract in `shared/rules-api.ts`): automatic judging (attack vs AC, saves,
   damage applied), spells and slots, action economy, initiative, death saves, rests, creative charges +
-  `rule`, `monsterTurn` from tactics keywords, dialogue. `markDown` (table.ts): the dead stay dead on heals/damage; only the DM's `setHp` or Revivify revives. `shared/hotbar.ts` `hotbarOf()` builds the action
+  `rule`, `monsterTurn` from tactics keywords (in a fight only for the creature whose turn it is), dialogue. `advance` returns undefined
+  when nobody can take a turn (`nextTurn` refuses `err.nobodyToAct`). `moveSpeed` (shared/spells.ts: speedOf, doubled by Dash)
+  is the move budget on the server and what the clients show. `placeToken` with a `charId` already on the map moves that token
+  (same id: its order entry and turn stay). `markDown` (table.ts): the dead stay dead on heals/damage; only the DM's `setHp` or Revivify revives. `shared/hotbar.ts` `hotbarOf()` builds the action
   bar on both sides; `shared/spells.ts` holds spell/weapon/class data. Melee weapons on the bar are melee
   only; `act:throw` carries `options` (`throwablesOf`: thrown weapons, inventory flasks/torch/rock, "nearby")
   and `use` takes `item` (id or loose name; consumables are used up, thrown weapons aren't tracked); the
@@ -457,7 +460,9 @@ other PCs and runs the table).
   spell area line, throw hint); number inputs convert both ways (creature speed, scene editor scale).
 - **Collision** (`shared/collision.ts`): `Scene.walls` = blocked squares "x,y"; moves take the straight
   line if clear, else an A* path (8-way, no corner cutting); approach and monster turns path around
-  walls (and closed doors, see Doors); the human DM may drag anywhere; MCP `set_walls`. `Scene.low` (a subset of the walls: tables,
+  walls (and closed doors, see Doors); a player's fighter in a fight also walks around enemies and never stops on a
+  creature (`crowd`: allies passable, a foe only 2+ size steps apart; `err.occupied`; the client's reach overlay uses the
+  same); the human DM may drag anywhere; MCP `set_walls`. `Scene.low` (a subset of the walls: tables,
   counters) blocks movement like any wall but not sight (vision.ts drops them from its wall set; they give
   half cover in `coverOf`); action `walls {low}`, ToolsBar brush `low`, MCP `set_walls low`. Only WASD leaves tokens between squares, and players have no WASD in a fight (`err.noWasdInCombat`);
   `approach` (walk into range) always ends on the nearest free whole square in range, and loading a save

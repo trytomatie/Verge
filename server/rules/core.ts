@@ -110,7 +110,8 @@ export function standUp(ctx: Ctx, c: Character): string | undefined {
   const eco = ctx.state.combat?.economy[c.id];
   if (eco) {
     const speed = speedOf(c), cost = speed / 2;
-    if (!speed || speed * (has(c, 'dashing') ? 2 : 1) - eco.moved < cost) return refuse('err.cantStand', { name: name(c), ft: cost });
+    if (!speed) return refuse('err.cantStandSpeed0', { name: name(c) }); // grappled, restrained...
+    if (speed * (has(c, 'dashing') ? 2 : 1) - eco.moved < cost) return refuse('err.cantStand', { name: name(c), ft: cost });
     eco.moved += cost;
   }
   dropConds(c, x => x === 'prone');
@@ -162,6 +163,11 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   const type = o.type ? ` ${o.type}` : ''; // shortcut: damage types stay English in every language, translate when it bothers anyone
   if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: n, crit: o.crit || undefined, ...(o.type ? { kind: o.type } : {}) });
   if (c.kind === 'pc' && hp.cur <= 0) {
+    // temp HP (given while down) take the hit first; only what gets through counts
+    const soaked = Math.min(hp.temp, n);
+    hp.temp -= soaked;
+    n -= soaked;
+    if (!n) return;
     if (n >= hp.max) { // massive damage: at 0 HP, a hit of at least the HP maximum kills outright
       ctx.log('act', msg('log.massive', { name: name(c) }));
       setDead(ctx, c);

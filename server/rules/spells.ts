@@ -454,7 +454,7 @@ export function escapeSpell(ctx: Ctx, c: Character): Result {
   }
   if (how === 'wis') {
     // Otto's Irresistible Dance: the action goes on a WIS save
-    total = saveRoll(ctx, c, 'wis', h.e.conds, dc);
+    total = saveRoll(ctx, c, 'wis', h.e.conds, dc, 0, { spell: h.e.spell, by: h.x.id });
     ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey(h.e.spell), sv: total, dc, _ab: 'ab.wis', _res: total >= dc ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
   } else {
     // Web, Entangle: Athletics (Black Tentacles: or Acrobatics); Phantasmal Force: Investigation sees through it
@@ -711,7 +711,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         const h = attackRoll(ctx, c, me, tc, t, { name: nm, bonus: st.spellAtk, dmg: dmg || '0', type: sp.type || '', melee: sp.melee ?? (sp.range || 5) <= 5, spell: true });
         if (!h.miss && !h.held && sp.cond) {
           // Ray of Sickness: the hit also needs a failed save for its condition
-          const kept = !sp.rider || saveRoll(ctx, tc, sp.rider, sp.cond.split(','), st.spellDc) < st.spellDc;
+          const kept = !sp.rider || saveRoll(ctx, tc, sp.rider, sp.cond.split(','), st.spellDc, 0, { spell: key, by: c.id }) < st.spellDc;
           if (kept) h.cond = sp.cond;
           if (kept && sp.timed) h.timed = timedOf(sp, c.id, tc.id);
         }
@@ -1228,7 +1228,7 @@ spellHooks.block = (ctx, att, atok, tgt, ttok, a) => {
   if (has(tgt, 'sanctuary') && hostile(att, tgt)) {
     const x = Object.values(s.characters).find(y => y.effects?.some(e => e.spell === 'sanctuary' && e.targets.includes(tgt.id)));
     const dc = x ? statsOf(x).spellDc : 13;
-    const sv = saveRoll(ctx, att, 'wis', undefined, dc);
+    const sv = saveRoll(ctx, att, 'wis', undefined, dc, 0, { spell: 'sanctuary', by: x?.id });
     ctx.log('roll', msg('log.repeatSave', { name: name(att), _sp: spKey('sanctuary'), sv, dc, _ab: 'ab.wis', _res: sv >= dc ? 'frag.saved' : 'frag.failed' }), { who: name(att) });
     if (sv < dc) {
       ctx.log('act', msg('log.attackLost', { name: name(att), target: name(tgt) }));
@@ -1283,7 +1283,8 @@ function brokenByDamage(ctx: Ctx, c: Character, n: number) {
       let free = sp.broken === 'damage' || calm;
       if (!free) {
         const dc = e.save?.dc ?? statsOf(x).spellDc, ab = sp.save || 'wis';
-        const sv = sp.broken === 'adv' ? Math.max(saveRoll(ctx, c, ab, e.conds, dc), saveRoll(ctx, c, ab, e.conds, dc)) : saveRoll(ctx, c, ab, e.conds, dc);
+        const from = { spell: e.spell, by: x.id };
+        const sv = sp.broken === 'adv' ? Math.max(saveRoll(ctx, c, ab, e.conds, dc, 0, from), saveRoll(ctx, c, ab, e.conds, dc, 0, from)) : saveRoll(ctx, c, ab, e.conds, dc, 0, from);
         free = sv >= dc;
         ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey(e.spell), sv, dc, _ab: `ab.${ab}`, _res: free ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
       }
@@ -1389,7 +1390,7 @@ spellHooks.rider = (ctx, h) => {
   }
   let failed = !o.save;
   if (o.save) {
-    const sv = saveRoll(ctx, tc, o.save, o.cond?.split(','), dc);
+    const sv = saveRoll(ctx, tc, o.save, o.cond?.split(','), dc, 0, { spell: key, by: att.id });
     failed = sv < dc;
     ctx.log('roll', msg('log.spSave', { _sp: spKey(key), target: name(tc), sv, dc, dmg: 0, type: '', _ab: `ab.${o.save}`, _res: failed ? 'frag.failed' : 'frag.saved', _dmg: '' }), { who });
   }
@@ -1417,7 +1418,7 @@ export function smiteTurnStart(ctx: Ctx, c: Character) {
       if (!burn || !e.targets.includes(c.id) || isOut(c)) continue;
       const dc = statsOf(x).spellDc;
       if (sp.onHit!.burnSave) {
-        const sv = saveRoll(ctx, c, sp.onHit!.burnSave, e.conds, dc);
+        const sv = saveRoll(ctx, c, sp.onHit!.burnSave, e.conds, dc, 0, { spell: e.spell, by: x.id });
         ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey(e.spell), sv, dc, _ab: `ab.${sp.onHit!.burnSave}`, _res: sv >= dc ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
         if (sv >= dc) {
           endEffect(ctx, x, e);

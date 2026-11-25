@@ -9,7 +9,8 @@ import { type MapViewProps, NPC_DRAG } from './api.ts';
 import { camEase, camNeeded, drawIn, dustDue, eventTokens, HITSTOP_MS, missileFor, normAnim, releaseAt, shake } from './anim.ts';
 import { juiceFull } from '../juice.ts';
 import { areaSquares, facingTo, fitStep, gapFeet, key, stepFrom, zoomSteps, type Sq } from './geometry.ts';
-import { reachable, segmentClear } from '../../../shared/collision.ts';
+import { crowd, reachable, segmentClear } from '../../../shared/collision.ts';
+import { moveSpeed } from '../../../shared/spells.ts';
 import { doorAt } from '../../../shared/doors.ts';
 import { drawDoors } from './doors.ts';
 import { AreaLayer } from './areas.ts';
@@ -542,9 +543,9 @@ export class MapStage {
     let left = -1;
     if (t && c && cur === id && !isDown(c)) {
       const eco = s.combat!.economy[c.id];
-      left = c.sheet.speed * (c.conditions.includes('dashing') ? 2 : 1) - (eco?.moved || 0);
+      left = moveSpeed(c) - (eco?.moved || 0); // the server's speed (Haste, Dash, grappled...)
     }
-    const sig = t && left >= 0 ? JSON.stringify([t.x, t.y, t.size, left, sc!.grid, Object.values(sc!.tokens).map(o => [o.x, o.y, o.size]), sc!.doors?.map(d => d.open)]) : '';
+    const sig = t && left >= 0 ? JSON.stringify([t.x, t.y, t.size, left, sc!.grid, Object.values(sc!.tokens).map(o => [o.x, o.y, o.size, this.charOf(o)?.side]), sc!.doors?.map(d => d.open)]) : '';
     if (sig === this.reachSig) return;
     this.reachSig = sig;
     this.reach.clear();
@@ -554,12 +555,13 @@ export class MapStage {
     this.groundG.clear();
     if (!sig || !t || !sc) return;
     const g = sc.grid, size = t.size || 1;
-    // where the token can end its move: around the walls (shared/collision.ts, the server's rule), not on others
+    // where the token can end its move: around the walls and enemies (shared/collision.ts crowd, the server's rule), not on others
     const others = Object.values(sc.tokens).filter(o => o.id !== t.id && !o.loot && !isDown(this.charOf(o)));
-    const overlaps = (x: number, y: number) => others.some(o => x < o.x + o.size && o.x < x + size && y < o.y + o.size && o.y < y + size);
+    const near = crowd({ x: t.x, y: t.y, size, side: c?.side }, others.map(o => ({ x: o.x, y: o.y, size: o.size || 1, side: this.charOf(o)?.side })), perSquare(sc.grid));
+    const overlaps = near.taken;
     const fine = isFine(g), gap = fine ? 0 : 1;
     const ends = new Set<string>();
-    for (const p of reachable(sc, t, size, left)) {
+    for (const p of reachable(sc, t, size, left, near.occupied)) {
       if ((p.x === t.x && p.y === t.y) || overlaps(p.x, p.y)) continue;
       this.reach.set(key(p.x, p.y), p.ft);
       this.reachPath.set(key(p.x, p.y), p.path);
@@ -959,7 +961,7 @@ export class MapStage {
     // the action's range plus the movement left (a fight) or twice the speed (out of one)
     const c = a.charId ? this.state.characters[a.charId] : undefined;
     const eco = c && this.state.combat?.economy[c.id];
-    const speed = (c?.sheet.speed || 30) * (c?.conditions.includes('dashing') ? 2 : 1);
+    const speed = c ? moveSpeed(c) : 30;
     const walk = this.state.combat ? Math.max(0, speed - (eco?.moved || 0)) : speed * 2;
     return gapFeet({ x: a.x, y: a.y, size: a.size || 1 }, { x: b.x, y: b.y, size: b.size || 1 }, this.grid.feet) <= aim.rangeFt + walk;
   }

@@ -191,4 +191,7 @@ export function speedOf(c: Character) {
   if (has('sphered')) v /= 2; // Otiluke's Resilient Sphere: it rolls the sphere at half its speed
   return Math.max(0, Math.floor(v));
 }
+/** The movement a creature has this turn: its speed (speedOf), twice that after Dash. The server's move budget;
+ *  the clients show the same (feet left, reachable squares, aim range). */
+export const moveSpeed = (c: Character) => speedOf(c) * (c.conditions.includes('dashing') ? 2 : 1);
 

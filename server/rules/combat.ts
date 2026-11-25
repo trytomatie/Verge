@@ -3,7 +3,7 @@
 import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Combatant, Id, Token } from '../../shared/types.ts';
 import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, pickThrowable, turnBlock, turnInfo, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
-import { SPELLS, checkBonus, ridersOf, skillKey, skillLabel, speedOf, splitDmg, statsOf, title, weaponInfo } from '../../shared/spells.ts';
+import { SPELLS, checkBonus, moveSpeed, ridersOf, skillKey, skillLabel, splitDmg, statsOf, title, weaponInfo } from '../../shared/spells.ts';
 import { cleanNote, noteAsk } from '../../shared/spells/notes.ts';
 import { reachBlock, touchBlock } from './control.ts';
 import { shellBlocks } from './zones.ts';
@@ -66,10 +66,18 @@ function slotIn(order: Combatant[], o: Combatant, from = 0) {
   order.splice(at, 0, o);
 }
 
+/** May the creature on this token take a turn (on the map, not dead or banished: no turns until it returns)? */
+function canAct(ctx: Ctx, tokenId: Id, skip?: (tokenId: Id) => boolean) {
+  const c = charOfToken(ctx.state, tokenId);
+  return !!tokenOf(ctx.state, tokenId) && !skip?.(tokenId) && !(c && (has(c, 'dead') || has(c, 'banished')));
+}
+
 /** Ends the current turn and moves on, skipping the dead, tokens no longer on the map and those `skip` names
- *  (leaving the fight). A new round puts late initiative rollers (Combat order `late`) in their place. */
+ *  (leaving the fight). A new round puts late initiative rollers (Combat order `late`) in their place.
+ *  Nobody left who can take a turn: nothing changes (no turn for the dead, no rounds counting up), undefined. */
 export function advance(ctx: Ctx, skip?: (tokenId: Id) => boolean) {
   const s = ctx.state, cb = s.combat!;
+  if (!cb.order.some(o => canAct(ctx, o.tokenId, skip))) return undefined;
   recordStep(s); // fight replay: how the turn ended, before the next one starts (a monster's turn and the next in one action)
   const { c } = current(ctx);
   if (c) {
@@ -90,8 +98,7 @@ export function advance(ctx: Ctx, skip?: (tokenId: Id) => boolean) {
         for (const o of late) slotIn(cb.order, (delete o.late, o));
       }
     }
-    const next = current(ctx);
-    if (next.tok && !skip?.(next.tok.id) && !(next.c && (has(next.c, 'dead') || has(next.c, 'banished')))) break; // banished: no turns until it returns
+    if (canAct(ctx, cb.order[cb.turn].tokenId, skip)) break;
   }
   startTurn(ctx);
   const n = current(ctx);
@@ -129,7 +136,7 @@ function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number, 
   if (gap(s, me, t) <= rangeFt) return;
   const fp = ftPer(s);
   const eco = s.combat?.economy[c.id];
-  const speed = speedOf(c) * (has(c, 'dashing') ? 2 : 1);
+  const speed = moveSpeed(c);
   const budget = s.combat ? Math.max(0, speed - (eco?.moved || 0)) : speed * 2; // feet
   // fewest squares first; among those the one closest to the straight line (looks like walking at it)
   const along = (q: { x: number; y: number }) => Math.hypot(q.x - me.x, q.y - me.y);
@@ -212,7 +219,7 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       if (!has(c, 'jumping') || !o.at) return refuse(o.at ? 'err.noEntry' : 'err.pickSquare', { name: who, action: 'act:jump' });
       const [x, y] = [Math.round(o.at[0]), Math.round(o.at[1])];
       const d = pointFt(s, me, [x, y]), eco = s.combat?.economy[c.id];
-      const max = Math.min(c.sheet.abilities.str * 3, eco ? speedOf(c) * (has(c, 'dashing') ? 2 : 1) - eco.moved : Infinity);
+      const max = Math.min(c.sheet.abilities.str * 3, eco ? moveSpeed(c) - eco.moved : Infinity);
       if (d > max) return refuse('err.jumpFar', { d, ft: Math.max(0, Math.floor(max)) });
       if (!freeAt(s, x, y, me.size, me.id) || !segmentClear(scene(s), me, { x, y }, me.size)) return refuse('err.squareTaken');
       if (eco) eco.moved += d;
@@ -265,6 +272,7 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       // 5e: you distract a creature within 5 ft of you; the ally gets advantage against it
       if (!bodies(s).some(b => hostile(c, b.c) && !isOut(b.c) && gap(s, me, b.t) <= adjFt(s))) return refuse('err.helpEnemy');
       addCond(r.c, 'helped', ctx);
+      spellHooks.timed?.(ctx, r.c, 'helped', { end: 'start', of: c.id }); // unused, it ends when the helper's next turn starts
       ctx.log('act', msg('log.helps', { target: name(r.c) }), { who });
       return { data: { helped: name(r.c) } };
     }
@@ -353,7 +361,7 @@ export const combatHandlers: Record<string, Handler> = {
     const s = ctx.state;
     if (s.combat) return 'A fight is already on';
     const list = a.tokens?.length
-      ? a.tokens.map(id => tokenOf(s, id))
+      ? [...new Set(a.tokens)].map(id => tokenOf(s, id)) // a token listed twice still gets one turn
       : bodies(s).filter(b => !b.t.hidden && !has(b.c, 'dead')).map(b => b.t);
     if (list.some(t => !t)) return 'No such token';
     // a hand-picked list (the AI's start_combat) also brings what the listed creatures own: a familiar, a summon, a steed
@@ -447,6 +455,8 @@ export const combatHandlers: Record<string, Handler> = {
     if (!cb) return 'No fight';
     if (!Array.isArray(a.order) || !a.order.length) return 'Give the order';
     if (a.order.some(o => !tokenOf(s, o.token))) return 'No such token';
+    if (a.order.some(o => !charOfToken(s, o.token))) return 'Only creatures take turns';
+    a.order = a.order.filter((o, i) => a.order.findIndex(x => x.token === o.token) === i); // a token twice: one turn (the first number)
     // the creature whose turn it is leaves the order (Leave fight): its turn ends, the next one that stays starts
     // (after the last one: a new round), not the top of the order in the same round
     const stays = new Set(a.order.map(o => o.token));
@@ -478,7 +488,8 @@ export const combatHandlers: Record<string, Handler> = {
     if (!s.combat) return refuse('err.noFight');
     if (ctx.actor.role === 'player' && s.settings.playerEndTurn === false) return refuse('err.dmEndsTurns');
     if (!isDmSide(ctx.actor) && !controls(ctx, current(ctx).c?.id)) return refuse('err.notYourTurn');
-    return { data: advance(ctx) };
+    const next = advance(ctx);
+    return next ? { data: next } : refuse('err.nobodyToAct');
   },
 
   endCombat(ctx) {
@@ -660,6 +671,7 @@ export const combatHandlers: Record<string, Handler> = {
     const eco = inFight ? s.combat!.economy[c.id] : undefined;
     if (inFight) {
       if (ctx.actor.role === 'player' && turnInfo(s).charId !== c.id) return refuse('err.notYourTurn');
+      if (s.combat!.order.find(o => o.tokenId === tokenOfChar(s, c.id)?.id)?.waiting) return refuse('err.rollInitFirst');
       if (eco && eco.creative <= 0) return refuse('err.noGambits');
       if (eco) eco.creative--;
     }
