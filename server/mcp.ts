@@ -875,7 +875,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'monster_turn',
-      description: "The engine plays the current (or given) NPC's whole turn from the fight's tactics: moves, attacks, applies damage, then ends the turn (next=false keeps it open, e.g. to add a say). Returns what happened and whose turn it is now; waiting: reaction means a player is deciding on a reaction (Shield): wait_for_events, then next_turn.",
+      description: "The engine plays the current NPC's whole turn from the fight's tactics (a given token must be the one whose turn it is; out of a fight any NPC): moves, attacks, applies damage, then ends the turn (next=false keeps it open, e.g. to add a say). Returns what happened and whose turn it is now; waiting: reaction means a player is deciding on a reaction (Shield): wait_for_events, then next_turn.",
       shape: { token: tokArg.optional(), next: z.boolean().optional() },
       fn: a => {
         const next = a.next !== false; // one round trip per monster turn

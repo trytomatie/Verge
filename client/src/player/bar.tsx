@@ -7,7 +7,7 @@ import { add, arrange, type Bar, COLS, loadBar, loadHidden, loadTab, page, place
 import { diceRange, splitDamage } from './dice.ts';
 import uiElements from '../../../assets/ui/elements.json';
 import { entrySpell, hotbarOf } from '../../../shared/hotbar.ts';
-import { SPELLS, acOf } from '../../../shared/spells.ts';
+import { SPELLS, acOf, moveSpeed } from '../../../shared/spells.ts';
 import { NOTE_MAX, noteAsk } from '../../../shared/spells/notes.ts';
 import { t, tm } from '../../../shared/i18n/index.ts';
 import type { HotbarEntry, Throwable } from '../../../shared/rules-api.ts';
@@ -233,7 +233,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
           </div>
           {eco && !compact && (
             <div className="row wrap" style={{ gap: 6 }}>
-              <span className="dim">{t('pl.ftLeft', { ft: Math.max(0, s.speed * (mine.conditions.includes('dashing') ? 2 : 1) - eco.moved) })}</span>
+              <span className="dim">{t('pl.ftLeft', { ft: Math.max(0, moveSpeed(mine) - eco.moved) })}</span>
               {hb.slots.map(sl => <span key={sl.level} className="dim">{t('pl.slotLevel', { level: sl.level })} {'◆'.repeat(sl.left)}{'◇'.repeat(Math.max(0, sl.max - sl.left))}</span>)}
               {!hb.myTurn && <span className="dim">{t('pl.notYourTurn')}</span>}
             </div>

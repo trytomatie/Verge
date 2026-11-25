@@ -29,11 +29,11 @@ import { provokingWalk } from './rules/opportunity.ts';
 import { advance } from './rules/combat.ts';
 import { stuckBy } from './rules/core.ts';
 import { sizeSquares } from '../shared/statblock.ts';
-import { cellFeet, cellsToSquares, sizeCells } from '../shared/grid.ts';
+import { cellFeet, cellsToSquares, perSquare, sizeCells } from '../shared/grid.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
-import { findPath, moveFeet, segmentClear } from '../shared/collision.ts';
+import { crowd, findPath, lineCrosses, moveFeet, segmentClear } from '../shared/collision.ts';
 import { arrivalSquares } from '../shared/scenes.ts';
-import { speedOf } from '../shared/spells.ts';
+import { moveSpeed } from '../shared/spells.ts';
 import { cleanSpriteId } from '../shared/look.ts';
 import { actingChar, holderOf } from '../shared/hotbar.ts';
 import { liftFog } from './sight.ts';
@@ -176,9 +176,21 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     // around them on the shortest path. Where no path leads, the DM's hand picks the token up and sets it down
     // there (`lift`: drawn as a carry, provokes nothing); WASD never goes through, not even for the DM.
     const sc = scene(s), from = { x: t.x, y: t.y };
+    // a player's fighter walks around enemies (through allies, and through a foe two sizes apart) and never stops on
+    // another creature (shared/collision.ts crowd); the DM's drags stay free
+    let occupied: ((x: number, y: number) => boolean) | undefined;
+    if (ch && ctx.actor.role === 'player' && s.combat?.order.some(o => o.tokenId === t.id)) {
+      const others = Object.values(sc.tokens).flatMap(o => {
+        const oc = o.id !== t.id && !o.hidden && o.charId ? s.characters[o.charId] : undefined;
+        return oc && !oc.conditions.includes('dead') && !oc.conditions.includes('down') ? [{ x: o.x, y: o.y, size: o.size, side: oc.side }] : [];
+      });
+      const near = crowd({ x: t.x, y: t.y, size: t.size, side: ch.side }, others, perSquare(g));
+      if (near.taken(x, y)) return refuse('err.occupied');
+      occupied = near.occupied;
+    }
     let path: [number, number][] = [[t.x, t.y], [x, y]], lift = false;
-    if (!segmentClear(sc, from, { x, y }, t.size)) {
-      const p = a.free ? null : findPath(sc, from, { x, y }, t.size);
+    if (!segmentClear(sc, from, { x, y }, t.size) || (occupied && lineCrosses(from, { x, y }, occupied))) {
+      const p = a.free ? null : findPath(sc, from, { x, y }, t.size, undefined, occupied);
       if (p) path = p;
       else if (ctx.actor.role !== 'dm' || a.free) return refuse('err.blocked');
       else lift = true;
@@ -189,7 +201,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
       if (turnChar(s)?.id !== ch.id) return refuse('err.notYourTurn');
       if (s.combat.order[s.combat.turn]?.waiting) return refuse('err.rollInitFirst');
       const eco = s.combat.economy[ch.id];
-      const speed = speedOf(ch) * (ch.conditions.includes('dashing') ? 2 : 1);
+      const speed = moveSpeed(ch);
       if (eco && eco.moved + dist > speed + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, speed - eco.moved) });
       if (eco) eco.moved += dist;
     }
@@ -330,14 +342,14 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
       if (same) sheet.name = `${tpl.sheet.name} ${same + 1}`;
       s.characters[charId] = { id: charId, kind: 'npc', side: tpl.side, sheet, libraryId: tpl.id, conditions: [] };
     } else if (charId && !s.characters[charId]) return 'No such character';
-    if (charId) {
-      const old = tokenOfChar(s, charId);
-      if (old) delete scene(s).tokens[old.id];
-    }
-    const id = newId('t');
-    scene(s).tokens[id] = { id, charId, name: a.name, x: Math.round(a.x), y: Math.round(a.y), size: sizeCells(a.size || sizeSquares(a.libraryId && s.library[a.libraryId]?.size), scene(s).grid), hidden: a.hidden };
+    // a character already on the map is picked up and set down there: the same token, so a fighter keeps its
+    // place in the initiative order (and its turn, when it is its turn)
+    const old = charId ? tokenOfChar(s, charId) : undefined;
+    const id = old?.id || newId('t');
+    const size = old && !a.size ? old.size : sizeCells(a.size || sizeSquares(a.libraryId && s.library[a.libraryId]?.size), scene(s).grid);
+    scene(s).tokens[id] = { ...old, id, charId, name: a.name ?? old?.name, x: Math.round(a.x), y: Math.round(a.y), size, hidden: a.hidden, seenAt: undefined };
     // placed during a fight (and visible): rolls initiative and joins it
-    if (s.combat && !a.hidden && charId) rulesHandlers.joinFight(ctx, { token: id });
+    if (s.combat && !a.hidden && charId && !s.combat.order.some(o => o.tokenId === id)) rulesHandlers.joinFight(ctx, { token: id });
     return { data: { token: id, char: charId } };
   },
 
@@ -346,8 +358,9 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     const s = ctx.state;
     if (!tokenOf(s, a.token)) return 'No such token';
     const cb = s.combat;
-    // removed on its own turn: its turn ends and the next creature's starts (a new round after the last one)
-    if (cb && cb.order[cb.turn]?.tokenId === a.token && cb.order.length > 1) advance(ctx);
+    // removed on its own turn: its turn ends and the next creature's starts (a new round after the last one);
+    // never back to itself (with everyone else dead nobody gets the turn)
+    if (cb && cb.order[cb.turn]?.tokenId === a.token) advance(ctx, id => id === a.token);
     delete scene(s).tokens[a.token];
     if (cb) {
       const cur = cb.order[cb.turn]?.tokenId;

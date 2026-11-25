@@ -16,6 +16,8 @@ import type { RollInfo } from '../../server/rules/classes.ts';
 import { makeState } from '../fixture.ts';
 import { DM, P1, fight } from './helper.ts';
 
+/** The order hero, Zib, kobold (the helper's dice give the kobold the second turn). */
+const zibBeforeFoe = (f: ReturnType<typeof fight>) => f.table.act(DM, { type: 'setInitiative', order: [{ token: 'th', init: 20 }, { token: 'tz', init: 10 }, { token: f.foe.token, init: 5 }] });
 const logText = (f: ReturnType<typeof fight>) => f.table.state.log.map(e => e.text).join('\n');
 const next = (f: ReturnType<typeof fight>, n = 1) => {
   for (let i = 0; i < n; i++) f.table.act(DM, { type: 'nextTurn' });
@@ -87,6 +89,7 @@ test('barbarian: Brutal Critical rolls an extra weapon die on a melee crit, not 
 
 test('barbarian: Relentless Rage keeps a raging barbarian at 1 HP on a CON save, DC rising by 5', () => {
   const f = fight('barbarian', 11, { mut: s => Object.assign(s.scenes.s1.tokens.tz, { x: 8, y: 7 }) });
+  zibBeforeFoe(f);
   f.use('feat:rage');
   f.use('w:0', [f.foe.token]);
   f.hero().sheet.hp.cur = 2;
@@ -106,6 +109,7 @@ test('barbarian: Relentless Rage keeps a raging barbarian at 1 HP on a CON save,
   assert.match(logText(f), /DC 15\) and falls/);
   // not raging: no save
   const g = fight('barbarian', 11, { mut: s => Object.assign(s.scenes.s1.tokens.tz, { x: 8, y: 7 }) });
+  zibBeforeFoe(g);
   g.hero().sheet.hp.cur = 2;
   g.table.act(P1, { type: 'nextTurn' });
   next(g);
