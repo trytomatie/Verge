@@ -181,6 +181,7 @@ export function actingChar(s: GameState, pid: Id | undefined): Character | undef
 export function turnBlock(s: GameState, c: Character, cost: HotbarEntry['cost'], weapon = false, haste = false): string | undefined {
   if (!s.combat) return;
   if (cost !== 'reaction' && turnInfo(s).charId !== c.id) return msg('err.notYourTurn'); // reactions come on any turn
+  if (cost !== 'reaction' && s.combat.order[s.combat.turn]?.waiting) return msg('err.rollInitFirst'); // its place came up before its player rolled
   const e: Economy | undefined = s.combat.economy[c.id];
   if (!e) return;
   if (cost === 'action' && !e.action && !(weapon && e.attacks) && !(haste && e.hasteAction)) return msg('err.actionUsed');

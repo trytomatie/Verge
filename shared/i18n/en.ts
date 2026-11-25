@@ -83,6 +83,7 @@ export const en: Record<string, string> = {
   'log.kicked': '{name} was removed from the table',
   'log.rollsInit': '{name} rolls initiative: {init}',
   'err.initRolled': 'Initiative is already rolled',
+  'err.rollInitFirst': 'Roll initiative first',
   'err.dmEndsTurns': 'The DM ends the turns at this table',
   'why.flanking': 'flanking',
   'pl.rollInit': 'Roll initiative',

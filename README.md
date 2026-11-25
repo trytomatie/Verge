@@ -407,7 +407,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Right-click a token** on the map: open card, take control (its action bar), damage / heal by an amount,
   conditions, hide / reveal, side (enemy / neutral / party), speak as it (fills the Say box), **Change
   look...** (its map sprite and portrait), roll an
-  ability check or save for it, move to the front of the initiative or out of the fight, duplicate (another
+  ability check or save for it, move to the front of the initiative or out of the fight (whoever already had
+  their turn this round keeps their place until the round ends, so nobody acts twice; taking out the creature
+  whose turn it is, or removing its token, ends its turn and the next one's starts), duplicate (another
   copy of that library NPC next to it), remove (click twice). In a fight a PC also has **Give to player
   (this fight)**: pick a player and they play that PC too until the fight ends (pick them again to take it
   back). The Party tab has the same as a second dropdown per PC ("this fight: <name>") while a fight is on.
@@ -663,7 +665,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Table rules** (settings): fight difficulty (see above), damage numbers for players, players end their own turn, hit chance when
   aiming, everyone sees death saves, flanking (optional rule: melee advantage with an ally opposite),
   players roll their own initiative (a Roll initiative button; until then they wait at the end of the
-  order), DM rulings instead of the engine, enemy HP for players (percent / bar only / hidden), critical
+  order, and when their place comes up they roll before acting; a roll after their place came up counts
+  from the next round), DM rulings instead of the engine, enemy HP for players (percent / bar only / hidden), critical
   hits (double dice / max dice + a roll), feats (optional rule, on by default), fire, water, ice, grease,
   oil and acid on the ground (optional rule like BG3, off by default; see Players), gambits per fight.
   Defaults are the normal behaviour.

@@ -82,6 +82,7 @@ export const de: Record<string, string> = {
   'log.kicked': '{name} wurde vom Tisch entfernt',
   'log.rollsInit': '{name} würfelt Initiative: {init}',
   'err.initRolled': 'Initiative ist schon gewürfelt',
+  'err.rollInitFirst': 'Würfle zuerst die Initiative',
   'err.dmEndsTurns': 'An diesem Tisch beendet der SL die Züge',
   'why.flanking': 'Flankieren',
   'pl.rollInit': 'Initiative würfeln',

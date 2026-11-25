@@ -483,6 +483,7 @@ export interface Combatant {
   tokenId: Id;
   init: number;
   waiting?: boolean; // its player hasn't rolled initiative yet (settings.playersRollInit); sorted last
+  late?: boolean; // rolled after its place came up this round: keeps it until the round ends, then slots in by `init`
 }
 
 export interface Economy {

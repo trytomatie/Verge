@@ -1,8 +1,8 @@
 // Fight flow (initiative, turns, economy), the action bar (`use`), death saves, rests, creative actions
 // and the DM's rulings. Automatic judging: the engine rolls, applies and logs at once (see core.settle).
 import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
-import type { Attack, Character, Id, Token } from '../../shared/types.ts';
-import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, pickThrowable, slotFor, turnBlock, turnInfo, used, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
+import type { Attack, Character, Combatant, Id, Token } from '../../shared/types.ts';
+import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, pickThrowable, turnBlock, turnInfo, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
 import { SPELLS, checkBonus, ridersOf, skillKey, skillLabel, speedOf, splitDmg, statsOf, title, weaponInfo } from '../../shared/spells.ts';
 import { cleanNote, noteAsk } from '../../shared/spells/notes.ts';
 import { reachBlock, touchBlock } from './control.ts';
@@ -58,8 +58,17 @@ function startTurn(ctx: Ctx) {
   recordStep(s); // fight replay: the new turn is a step of its own (server/replay.ts)
 }
 
-/** Ends the current turn and moves on, skipping the dead and tokens no longer on the map. */
-export function advance(ctx: Ctx) {
+/** Puts an order entry in its place by initiative (after the same or higher rolls, before those still waiting to
+ *  roll), only among the entries from index `from` on. */
+function slotIn(order: Combatant[], o: Combatant, from = 0) {
+  let at = order.findIndex((x, j) => j >= from && (x.waiting || x.init < o.init));
+  if (at < 0) at = order.length;
+  order.splice(at, 0, o);
+}
+
+/** Ends the current turn and moves on, skipping the dead, tokens no longer on the map and those `skip` names
+ *  (leaving the fight). A new round puts late initiative rollers (Combat order `late`) in their place. */
+export function advance(ctx: Ctx, skip?: (tokenId: Id) => boolean) {
   const s = ctx.state, cb = s.combat!;
   recordStep(s); // fight replay: how the turn ended, before the next one starts (a monster's turn and the next in one action)
   const { c } = current(ctx);
@@ -75,9 +84,14 @@ export function advance(ctx: Ctx) {
       cb.round++;
       ctx.log('sys', msg('log.round', { round: cb.round }));
       surfaceRound(ctx); // surfaces on the ground count down, fire burns out (optional rule)
+      const late = cb.order.filter(o => o.late);
+      if (late.length) {
+        cb.order = cb.order.filter(o => !o.late);
+        for (const o of late) slotIn(cb.order, (delete o.late, o));
+      }
     }
     const next = current(ctx);
-    if (next.tok && !(next.c && (has(next.c, 'dead') || has(next.c, 'banished')))) break; // banished: no turns until it returns
+    if (next.tok && !skip?.(next.tok.id) && !(next.c && (has(next.c, 'dead') || has(next.c, 'banished')))) break; // banished: no turns until it returns
   }
   startTurn(ctx);
   const n = current(ctx);
@@ -405,7 +419,9 @@ export const combatHandlers: Record<string, Handler> = {
     return { data: { init } };
   },
 
-  /** A player rolls their PC's initiative (settings.playersRollInit): it slots in by the roll, the turn stays. */
+  /** A player rolls their PC's initiative (settings.playersRollInit). Before its place in the order came up it
+   *  slots in by the roll among those still to act this round; once its place came (its own turn: a waiting PC
+   *  rolls before acting) it keeps that place until the round ends, so nobody acts twice in a round. */
   rollInitiative(ctx, a: { char?: Id }) {
     const s = ctx.state, cb = s.combat;
     if (!cb) return refuse('err.noFight');
@@ -415,12 +431,12 @@ export const combatHandlers: Record<string, Handler> = {
     const o = t && cb.order.find(x => x.tokenId === t.id);
     if (!t || !o?.waiting) return refuse('err.initRolled');
     const init = initRoll(ctx, c, t.id);
-    const cur = cb.order[cb.turn]?.tokenId;
-    cb.order = cb.order.filter(x => x !== o);
-    let at = cb.order.findIndex(x => x.waiting || x.init < init);
-    if (at < 0) at = cb.order.length;
-    cb.order.splice(at, 0, { tokenId: t.id, init });
-    cb.turn = Math.max(0, cb.order.findIndex(x => x.tokenId === cur));
+    // late either way: at the round's end it takes its place by the roll (also ahead of those who already acted)
+    const i = cb.order.indexOf(o), next: Combatant = { tokenId: t.id, init, late: true };
+    if (i > cb.turn) {
+      cb.order.splice(i, 1);
+      slotIn(cb.order, next, cb.turn + 1);
+    } else cb.order[i] = next;
     ctx.log('sys', msg('log.rollsInit', { name: name(c), init }));
     return { data: { init } };
   },
@@ -431,8 +447,23 @@ export const combatHandlers: Record<string, Handler> = {
     if (!cb) return 'No fight';
     if (!Array.isArray(a.order) || !a.order.length) return 'Give the order';
     if (a.order.some(o => !tokenOf(s, o.token))) return 'No such token';
+    // the creature whose turn it is leaves the order (Leave fight): its turn ends, the next one that stays starts
+    // (after the last one: a new round), not the top of the order in the same round
+    const stays = new Set(a.order.map(o => o.token));
+    if (!stays.has(cb.order[cb.turn]?.tokenId) && cb.order.some(o => stays.has(o.tokenId))) advance(ctx, id => !stays.has(id));
     const cur = cb.order[cb.turn]?.tokenId;
-    cb.order = a.order.map(o => ({ tokenId: o.token, init: Number(o.init) || 0 })).sort((x, y) => y.init - x.init);
+    // a PC still waiting to roll stays waiting (sorted last) unless the DM gave it another number
+    const old = new Map(cb.order.map(o => [o.tokenId, o]));
+    const list: Combatant[] = a.order.map(o => {
+      const init = Number(o.init) || 0, was = old.get(o.token);
+      return { tokenId: o.token, init, ...(was?.waiting && was.init === init ? { waiting: true } : {}) };
+    });
+    // those who had their turn this round (and the current one) keep their places until the round ends (then
+    // slot in by the new numbers): moved to the front, nobody acts twice in a round
+    const acted = cb.order.slice(0, cb.turn + 1).map(o => o.tokenId);
+    const done = acted.flatMap(id => list.filter(o => o.tokenId === id).map(o => ({ ...o, late: true })));
+    const rest = list.filter(o => !acted.includes(o.tokenId)).sort((x, y) => Number(!!x.waiting) - Number(!!y.waiting) || y.init - x.init);
+    cb.order = [...done, ...rest];
     for (const o of cb.order) {
       const c = charOfToken(s, o.tokenId);
       if (c && !cb.economy[c.id]) cb.economy[c.id] = freshEconomy(s);

@@ -187,6 +187,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     // In combat players move on their own turn, within their speed (the rules may add Dash etc.).
     if (s.combat && ch && ctx.actor.role === 'player') {
       if (turnChar(s)?.id !== ch.id) return refuse('err.notYourTurn');
+      if (s.combat.order[s.combat.turn]?.waiting) return refuse('err.rollInitFirst');
       const eco = s.combat.economy[ch.id];
       const speed = speedOf(ch) * (ch.conditions.includes('dashing') ? 2 : 1);
       if (eco && eco.moved + dist > speed + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, speed - eco.moved) });
@@ -344,12 +345,15 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     if (!isDmSide(ctx.actor)) return 'Only the DM removes tokens';
     const s = ctx.state;
     if (!tokenOf(s, a.token)) return 'No such token';
+    const cb = s.combat;
+    // removed on its own turn: its turn ends and the next creature's starts (a new round after the last one)
+    if (cb && cb.order[cb.turn]?.tokenId === a.token && cb.order.length > 1) advance(ctx);
     delete scene(s).tokens[a.token];
-    if (s.combat) {
-      const cur = s.combat.order[s.combat.turn]?.tokenId;
-      s.combat.order = s.combat.order.filter(c => c.tokenId !== a.token);
-      const i = s.combat.order.findIndex(c => c.tokenId === cur);
-      s.combat.turn = i >= 0 ? i : Math.min(s.combat.turn, Math.max(0, s.combat.order.length - 1));
+    if (cb) {
+      const cur = cb.order[cb.turn]?.tokenId;
+      cb.order = cb.order.filter(c => c.tokenId !== a.token);
+      const i = cb.order.findIndex(c => c.tokenId === cur);
+      cb.turn = i >= 0 ? i : Math.min(cb.turn, Math.max(0, cb.order.length - 1));
     }
   },
 
