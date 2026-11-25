@@ -6,6 +6,7 @@ import { connect, useGame } from './net.ts';
 import { PlayerView } from './player/PlayerView.tsx';
 import { LobbyScreen } from './lobby/Lobby.tsx';
 import { useSfx } from './sfx.tsx';
+import { useJuiceRoot } from './uifx/fx.tsx';
 import { useAudio } from './audio/ui.tsx';
 import { useLang } from './ui.tsx';
 import { useUnits } from './units.tsx';
@@ -38,6 +39,7 @@ function Table() {
   const { state, me, connected, lobby } = useGame();
   useSfx();
   useAudio(state);
+  useJuiceRoot();
   if (lobby) return <LobbyScreen status={lobby} />;
   if (!state || !me)
     return (

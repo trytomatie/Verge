@@ -83,8 +83,10 @@ export function Bag({ state, c, readOnly, doll }: { state: GameState; c: Charact
   const bag = (
     <div className="bag col" {...dropOn}>
       <div className="row bag-head">
-        <img className="sym" src={uiIcon('icon_item_coin', 'gold_coins')} alt="" />
-        <Coins gp={s.gold || 0} />
+        <span className="row" data-fx="gold" style={{ gap: 4 }}>{/* where gained coins fly (uifx/fx.tsx) */}
+          <img className="sym" src={uiIcon('icon_item_coin', 'gold_coins')} alt="" />
+          <Coins gp={s.gold || 0} />
+        </span>
         <span className="grow" />
         <span className={wt > cap ? 'bag-over' : 'dim'} title={t('inv.weightTip')}>{t('inv.load', { lb: wt, cap })}</span>
       </div>

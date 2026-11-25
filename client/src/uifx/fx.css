@@ -1,0 +1,49 @@
+/* Interface juice (uifx/fx.tsx): flying coins and items, the "+N gp" label, the target's bump, the level-up
+   burst. Never takes input. Under html[data-juice='reduced'] nothing moves: fades only. */
+.fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
+
+/* a coin or an item: pops up where it appears, then flies to its target (--dx/--dy) and shrinks into it */
+.fx-fly { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; image-rendering: pixelated; opacity: 0;
+  animation: fx-fly 380ms cubic-bezier(.5, -0.3, .7, .4) both; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .5)); }
+.fx-coin { width: 20px; height: 20px; margin: -10px 0 0 -10px; }
+.fx-item { width: 40px; height: 40px; margin: -20px 0 0 -20px; animation-name: fx-item; animation-duration: 380ms; }
+@keyframes fx-fly {
+  0% { opacity: 0; transform: translate(0, 8px) scale(.6); }
+  20% { opacity: 1; transform: translate(0, -14px) scale(1.15); }
+  100% { opacity: .9; transform: translate(var(--dx), var(--dy)) scale(.5); }
+}
+/* items hang a beat so you see what it was, then fly */
+@keyframes fx-item {
+  0% { opacity: 0; transform: scale(.4); }
+  25%, 45% { opacity: 1; transform: scale(1.2); }
+  100% { opacity: .9; transform: translate(var(--dx), var(--dy)) scale(.45); }
+}
+.fx-item.soft, :root[data-juice='reduced'] .fx-fly { animation: fx-fade 360ms ease-out both; }
+@keyframes fx-fade { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+
+.fx-label { position: absolute; transform: translate(-50%, -100%); margin-top: -10px; white-space: nowrap; font-size: 18px; color: var(--gold, #f2c058);
+  text-shadow: 0 2px 0 #000, 1px 0 0 #000, -1px 0 0 #000; animation: fx-label 900ms ease-out both; }
+@keyframes fx-label { 0% { opacity: 0; translate: 0 6px; } 15% { opacity: 1; translate: 0 0; } 70% { opacity: 1; } 100% { opacity: 0; translate: 0 -14px; } }
+:root[data-juice='reduced'] .fx-label { animation-name: fx-fade; animation-duration: 900ms; }
+
+/* the target takes the hit: a quick swell */
+.fx-bump { animation: fx-bump 240ms ease-out; }
+@keyframes fx-bump { 40% { scale: 1.12; filter: brightness(1.5) drop-shadow(0 0 6px rgba(242, 192, 88, .8)); } }
+:root[data-juice='reduced'] .fx-bump { animation-name: fx-bump-soft; }
+@keyframes fx-bump-soft { 40% { filter: brightness(1.4); } }
+
+/* level up: a burst of warm light from the middle, slow rays, the words */
+.fx-level { position: absolute; inset: 0; display: grid; place-items: center; }
+.fx-level-light { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, rgba(255, 240, 190, .85) 0, rgba(255, 200, 90, .35) 22%, transparent 55%);
+  animation: fx-level-light 1600ms ease-out both; }
+@keyframes fx-level-light { 0% { opacity: 0; transform: scale(.4); } 12% { opacity: 1; } 100% { opacity: 0; transform: scale(1.3); } }
+.fx-level-rays { position: absolute; left: 50%; top: 45%; width: 900px; height: 900px; margin: -450px 0 0 -450px;
+  background: repeating-conic-gradient(rgba(255, 225, 140, .28) 0 6deg, transparent 6deg 22deg);
+  mask: radial-gradient(circle, #000 0, transparent 60%); -webkit-mask: radial-gradient(circle, #000 0, transparent 60%);
+  animation: fx-level-rays 1600ms ease-out both; }
+@keyframes fx-level-rays { 0% { opacity: 0; transform: rotate(0) scale(.3); } 20% { opacity: 1; } 100% { opacity: 0; transform: rotate(40deg) scale(1.1); } }
+.fx-level-text { position: relative; top: -5%; font-size: 48px; color: #fff3d0; letter-spacing: 2px;
+  text-shadow: 0 3px 0 #3a2508, 2px 0 0 #3a2508, -2px 0 0 #3a2508, 0 0 18px rgba(255, 200, 80, .9); animation: fx-level-text 1600ms ease-out both; }
+@keyframes fx-level-text { 0% { opacity: 0; transform: scale(1.8); } 15% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
+:root[data-juice='reduced'] .fx-level-rays { display: none; }
+:root[data-juice='reduced'] .fx-level-light, :root[data-juice='reduced'] .fx-level-text { animation-name: fx-fade; }

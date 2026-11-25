@@ -35,6 +35,7 @@ import { SceneReadyCard } from '../sceneready.tsx';
 import { RestCard } from '../restcard.tsx';
 import { usePanelSound } from '../audio/ui.tsx';
 import { LookHost } from '../LookDialog.tsx';
+import { GainFx } from '../uifx/fx.tsx';
 
 export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   // the PCs this player plays: their own and, during a fight, battle extras (Combat.extra). `mine` is the one
@@ -194,6 +195,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       {!!mine.levelUps && !sheetOpen && !levelOpen && <button className="btn gold cc-levelbtn" style={{ position: 'absolute', left: 8, top: 8, zIndex: 4 }} onClick={() => setLevelOpen(true)}>{t('lv.pending')}</button>}
       {levelOpen && mine.levelUps ? <LevelUp c={mine} onClose={() => setLevelOpen(false)} /> : null}
       <GambitStatus state={state} held={held.map(c => c.id)} />
+      <GainFx c={mine} />
       <Toasts />
     </div>
   );

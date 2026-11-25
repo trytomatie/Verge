@@ -17,6 +17,8 @@ import { iconFor, throwIconFor } from '../icons.ts';
 import { metaEntry, metaFor, metaSlotOk, pointsLeft, toggleMeta } from './meta.ts';
 import { charOfToken, HpBar, Portrait, send, tokenOfChar } from '../ui.tsx';
 import { cue } from '../audio/bank.ts';
+import { useDeniedShake } from '../uifx/fx.tsx';
+import { denied } from '../uifx/denied.ts';
 
 /** A window event the bag sends to pick an entry on the owner's bar ({ char, id }): targeting, "which one?". */
 export const USE_EVENT = 'verge-use-entry';
@@ -137,6 +139,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
   const setHidden = (h: boolean) => (setHiddenState(h), saveHidden(mine.id, h));
   // --bar-h on :root: how much of the screen bottom the bar covers, so toasts and dice sit just above it
   const barRef = useRef<HTMLDivElement>(null);
+  useDeniedShake(barRef); // a refused action or a greyed slot: the bar shakes with a soft tick
   useEffect(() => {
     const el = barRef.current;
     if (!el) return;
@@ -255,7 +258,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
                     // touch: the first tap shows the tooltip, the second uses it; mouse: a click uses it
                     if (ev.pointerType === 'touch' && tip?.id !== e.id) return setTip(e);
                     setTip(null);
-                    if (e.disabled) return;
+                    if (e.disabled) return denied();
                     cue('ui.click');
                     aim === e.id ? onCancel() : pick(e);
                   }}>
@@ -271,7 +274,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
       <div className="col barbtns" style={{ gap: 6, flex: 'none' }}>
         <button className="btn gold" disabled={gambitOff} onClick={() => setAskCreative(true)} title={t('pl.gambitTip')}>{gambitLabel}</button>
         <button className="btn" disabled={!state.combat || !hb.myTurn} onClick={() => send({ type: 'nextTurn' })} title={t('pl.endTurnTip')}>{t('pl.endTurn')}</button>
-        {onInventory && <button className="btn" onClick={onInventory} title={t('pl.inventoryTip')}>{t('pl.inventory')}</button>}
+        {onInventory && <button className="btn" data-fx="inventory" onClick={onInventory} title={t('pl.inventoryTip')}>{t('pl.inventory')}</button>}
         {onClose && <button className="btn" onClick={onClose} title={t('dm.barCloseTip')}>{t('ui.close')}</button>}
       </div>
       {askCreative && (
@@ -428,7 +431,8 @@ function HotkeyBar({ row, onPick }: { row: (HotbarEntry | undefined)[]; onPick: 
     const key = (ev: KeyboardEvent) => {
       if ((ev.target as HTMLElement)?.closest('input, textarea, select') || !/^[0-9]$/.test(ev.key)) return;
       const e = row[(Number(ev.key) + 9) % 10];
-      if (e && !e.disabled) onPick(e);
+      if (e?.disabled) denied();
+      else if (e) onPick(e);
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
