@@ -226,8 +226,8 @@ function portent(ctx: Ctx, roller: Character) {
 export function attack(x: AttackInfo) {
   portent(x.ctx, x.att);
   const sees = (c: Character) => c.conditions.includes('third-eye:see-invisibility') && x.dist <= 10;
-  if (has(x.tgt, 'invisible') && sees(x.att)) x.adv(1, 'seesInvisible');
-  if (has(x.att, 'invisible') && sees(x.tgt)) x.adv(-1, 'seesInvisible');
+  if (has(x.tgt, 'invisible') && sees(x.att)) x.cancel('hidden target');
+  if (has(x.att, 'invisible') && sees(x.tgt)) x.cancel('unseen');
 }
 
 /** Portent on saves and checks (initiative too); Transmuter's Stone (CON saves); Improved Abjuration (the

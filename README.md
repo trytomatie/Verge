@@ -229,7 +229,13 @@ pick yet"): wait there, the DM is told and can let you create one.
   at someone) from the dark gives its square away: its token appears so you can see who hit you and strike
   back (still at disadvantage while you can't see it), until it moves or hides. The fog of war lifts by
   itself where your party sees.
-- **End turn** (or **Space**) when you're done. At 0 HP the bar turns into death saves.
+- **Advantage and disadvantage** cancel out: one reason for each (however many of either) makes a straight roll;
+  the log line names the reasons. Paralyzed, stunned, asleep, unconscious, petrified or incapacitated (Hypnotic
+  Pattern) you can't move or act; at 0 HP, paralyzed, stunned, petrified or unconscious you fail STR and DEX saves.
+- **Prone:** **Stand up** (Free tab, while you lie prone) costs half your speed; it's refused when less movement is
+  left. Monsters on Auto turn get up by themselves, and everyone stands up when the fight ends.
+- **End turn** (or **Space**) when you're done. At 0 HP the bar turns into death saves. Damage at 0 HP of at least
+  your HP maximum kills outright (massive damage), as does dropping to 0 with that much damage left over.
 - **Moving on:** when the DM wants to change the scene, a card at the top says "The DM wants to move to ...".
   Press **Ready** when you are (press again to take it back); it then shows who the table still waits for.
   The scene changes when everyone online is ready (or when the DM says go).
@@ -378,7 +384,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   on level-ups) or "Innate" (1-3 per long rest or at will), then Grant (or double-click the spell). The card
   lists the granted spells under "Granted spells"; ✕ takes one away.
 - **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Auto turn" runs a
-  monster's turn) and **DM queue** (gambits and "spell" cards, what a player says their Minor Illusion, Message...
+  monster's turn and then ends it, unless a player is still deciding on a reaction) and **DM queue** (gambits and "spell" cards, what a player says their Minor Illusion, Message...
   makes or does, to rule on: allow, optionally with a check and DC, or no). Out of a fight, **Past fights** under the initiative opens a replay of one of the last
   three fights on the map (everything, hidden creatures shown faded; the same controls as the players').
 - **Centre:** the map (drag any token), the log, dice (one click per die; the Dis | Normal | Adv switch and the Secret switch; or type `2d6+3`), narration
@@ -414,7 +420,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Right-click a token** on the map: open card, take control (its action bar), damage / heal by an amount,
   conditions, hide / reveal, side (enemy / neutral / party), speak as it (fills the Say box), **Change
   look...** (its map sprite and portrait), roll an
-  ability check or save for it, move to the front of the initiative or out of the fight, duplicate (another
+  ability check or save for it, move to the front of the initiative or out of the fight (whoever already had
+  their turn this round keeps their place until the round ends, so nobody acts twice; taking out the creature
+  whose turn it is, or removing its token, ends its turn and the next one's starts), duplicate (another
   copy of that library NPC next to it), remove (click twice). In a fight a PC also has **Give to player
   (this fight)**: pick a player and they play that PC too until the fight ends (pick them again to take it
   back). The Party tab has the same as a second dropdown per PC ("this fight: <name>") while a fight is on.
@@ -671,7 +679,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Table rules** (settings): fight difficulty (see above), damage numbers for players, players end their own turn, hit chance when
   aiming, everyone sees death saves, flanking (optional rule: melee advantage with an ally opposite),
   players roll their own initiative (a Roll initiative button; until then they wait at the end of the
-  order), DM rulings instead of the engine, enemy HP for players (percent / bar only / hidden), critical
+  order, and when their place comes up they roll before acting; a roll after their place came up counts
+  from the next round), DM rulings instead of the engine, enemy HP for players (percent / bar only / hidden), critical
   hits (double dice / max dice + a roll), feats (optional rule, on by default), fire, water, ice, grease,
   oil and acid on the ground (optional rule like BG3, off by default; see Players), gambits per fight.
   Defaults are the normal behaviour.

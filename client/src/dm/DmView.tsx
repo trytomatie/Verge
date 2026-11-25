@@ -283,7 +283,7 @@ function Initiative({ state, open, rp }: { state: GameState; open: (c: CardRef) 
       {state.combat && (
         <div className="row">
           <button className="btn grow" onClick={() => send({ type: 'nextTurn' })}>{t('dm.nextTurn')}</button>
-          {curChar?.kind === 'npc' && <button className="btn gold" onClick={() => send({ type: 'monsterTurn' })}>{t('dm.enginePlays')}</button>}
+          {curChar?.kind === 'npc' && <button className="btn gold" onClick={() => send({ type: 'monsterTurn', next: true })}>{t('dm.enginePlays')}</button>}
         </div>
       )}
     </div>

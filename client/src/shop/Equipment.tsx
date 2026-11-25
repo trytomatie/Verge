@@ -6,6 +6,7 @@ import { t } from '../../../shared/i18n/index.ts';
 import { defOf, type Slot } from '../../../shared/items.ts';
 import { equipItem, equipOf, fits, warnings } from '../../../shared/equip.ts';
 import type { Attack, Character } from '../../../shared/types.ts';
+import { acOf } from '../../../shared/spells.ts';
 import { Portrait, send } from '../ui.tsx';
 import { drag, DRAG_EVENT, ITEM_TYPE, SLOT_TYPE } from './Bag.tsx';
 import { ItemTip, itemName, itemSrc } from './itemui.tsx';
@@ -24,7 +25,7 @@ function preview(c: Character, slot: Slot, line?: string) {
   if (equipItem(copy, slot, line)) return null;
   const before = new Set(c.sheet.attacks.map(atkText)), after = new Set(copy.sheet.attacks.map(atkText));
   return {
-    ac: [c.sheet.ac, copy.sheet.ac] as const,
+    ac: [acOf(c), acOf(copy)] as const,
     speed: [c.sheet.speed, copy.sheet.speed] as const,
     lost: [...before].filter(x => !after.has(x)),
     got: [...after].filter(x => !before.has(x)),
@@ -74,7 +75,7 @@ export function Equipment({ c, readOnly }: { c: Character; readOnly?: boolean })
         <div className="col doll-mid">
           <Portrait c={c} size={112} />
           <div className="row doll-stats">
-            <span className="sh-tag">{t('card.ac')} {pv ? <b className={pv.ac[1] > pv.ac[0] ? 'gain' : pv.ac[1] < pv.ac[0] ? 'loss' : ''}>{pv.ac[0]} → {pv.ac[1]}</b> : <b>{c.sheet.ac}</b>}</span>
+            <span className="sh-tag">{t('card.ac')} {pv ? <b className={pv.ac[1] > pv.ac[0] ? 'gain' : pv.ac[1] < pv.ac[0] ? 'loss' : ''}>{pv.ac[0]} → {pv.ac[1]}</b> : <b>{acOf(c)}</b>}</span>
             {pv && pv.speed[0] !== pv.speed[1] && <span className="sh-tag loss">{t('card.speed')} {pv.speed[0]} → {pv.speed[1]}</span>}
           </div>
         </div>

@@ -7,7 +7,7 @@ import { add, arrange, type Bar, COLS, loadBar, loadHidden, loadTab, page, place
 import { diceRange, splitDamage } from './dice.ts';
 import uiElements from '../../../assets/ui/elements.json';
 import { entrySpell, hotbarOf } from '../../../shared/hotbar.ts';
-import { SPELLS } from '../../../shared/spells.ts';
+import { SPELLS, acOf } from '../../../shared/spells.ts';
 import { NOTE_MAX, noteAsk } from '../../../shared/spells/notes.ts';
 import { t, tm } from '../../../shared/i18n/index.ts';
 import type { HotbarEntry, Throwable } from '../../../shared/rules-api.ts';
@@ -57,7 +57,7 @@ function hitHint(state: GameState, e: HotbarEntry, tokenId: Id) {
   const c = charOfToken(state, tokenId);
   if (!c) return undefined;
   if (e.hit !== undefined && c.sheet.ac && state.settings.hitChance !== false) {
-    const need = c.sheet.ac - e.hit; // d20 roll needed
+    const need = acOf(c) - e.hit; // d20 roll needed (the AC attacks roll against: Defense, Shield...)
     const pct = Math.max(5, Math.min(95, (21 - need) * 5));
     return t('pl.toHit', { name: c.sheet.name, pct });
   }

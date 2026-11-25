@@ -3,12 +3,12 @@
 import type { GameEvent } from '../../shared/protocol.ts';
 import type { Ability, Character, Economy, GameState, Id, Token } from '../../shared/types.ts';
 import { turnInfo } from '../../shared/hotbar.ts';
-import { SKILLS, acOf, checkBonus, saveBonus } from '../../shared/spells.ts';
+import { SKILLS, acOf, checkBonus, saveBonus, speedOf } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { findPath, isBlocked, moveFeet, segmentClear, type Sq } from '../../shared/collision.ts';
 import { roll, type RollResult } from '../dice.ts';
 import { coverOf, sees } from '../../shared/vision.ts';
-import { markDown, newId, sayMs, scene, tokenOfChar, type Ctx, type Handler } from '../table.ts';
+import { markDown, newId, refuse, sayMs, scene, tokenOfChar, type Ctx, type Handler } from '../table.ts';
 import { hooks, type AttackInfo, type HitInfo, type RolledInfo, type RollInfo } from './classes.ts';
 import { resisted } from '../../shared/statblock.ts';
 import { giveAway } from '../sight.ts';
@@ -98,6 +98,25 @@ export const FIGHT_CONDS = ['dashing', 'dodging', 'disengaged', 'reckless', 'hel
   'goaded', 'distracted', 'feinted', 'menaced', 'disarmed', 'evasive', 'eldritch-struck', 'stopped', 'cheered']; // goaded..evasive: Battle Master maneuvers, eldritch-struck: Eldritch Strike (fighter.ts), stopped: Sentinel (feats.ts), cheered: Twitch chat (cheer.ts)
 export const isFightCond = (x: string) => FIGHT_CONDS.includes(x) || x.startsWith('mark:');
 
+/** Conditions that leave a creature unable to move or act (each brings incapacitated; the engine's plain
+ *  incapacitated comes from Hypnotic Pattern and the like, which stop movement too). */
+export const STUCK = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'petrified'];
+export const stuckBy = (c: Character) => STUCK.find(x => has(c, x));
+
+/** Stands up from prone: in a fight it costs half the creature's speed (5e), refused when less is left or
+ *  its speed is 0. Returns a refusal or undefined. */
+export function standUp(ctx: Ctx, c: Character): string | undefined {
+  if (!has(c, 'prone')) return refuse('err.notProne', { name: name(c) });
+  const eco = ctx.state.combat?.economy[c.id];
+  if (eco) {
+    const speed = speedOf(c), cost = speed / 2;
+    if (!speed || speed * (has(c, 'dashing') ? 2 : 1) - eco.moved < cost) return refuse('err.cantStand', { name: name(c), ft: cost });
+    eco.moved += cost;
+  }
+  dropConds(c, x => x === 'prone');
+  ctx.log('act', msg('log.stands'), { who: name(c) });
+}
+
 export const freshEconomy = (s: GameState): Economy => ({ action: true, bonus: true, reaction: true, moved: 0, creative: s.settings.creativeCharges });
 export const stamp = (s: GameState) => turnInfo(s).stamp;
 
@@ -143,6 +162,11 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   const type = o.type ? ` ${o.type}` : ''; // shortcut: damage types stay English in every language, translate when it bothers anyone
   if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: n, crit: o.crit || undefined, ...(o.type ? { kind: o.type } : {}) });
   if (c.kind === 'pc' && hp.cur <= 0) {
+    if (n >= hp.max) { // massive damage: at 0 HP, a hit of at least the HP maximum kills outright
+      ctx.log('act', msg('log.massive', { name: name(c) }));
+      setDead(ctx, c);
+      return;
+    }
     const ds = (c.deathSaves ??= { ok: 0, fail: 0 });
     ds.fail = Math.min(3, ds.fail + (o.crit ? 2 : 1));
     dropConds(c, x => x === 'stable');
@@ -254,9 +278,25 @@ export interface AttackSpec {
 
 const HELPLESS = ['down', 'asleep', 'paralyzed', 'unconscious'];
 
-/** Advantage reasons (+1 / -1 each, summed later) that aren't a class's: conditions, range, helpers. */
+/** 5e: any advantage and any disadvantage cancel out to a straight roll, however many reasons each side has. */
+export const netAdv = (ds: number[]) => (ds.some(d => d > 0) ? 1 : 0) - (ds.some(d => d < 0) ? 1 : 0);
+
+/** Advantage reasons (+1 / -1 each, netted by netAdv) that aren't a class's: conditions, range, helpers.
+ *  `cancel` takes a reason back (Sharpshooter: no long-range disadvantage; `all`: every reason of that name). */
 function advantage(s: GameState, att: Character, atok: Token, tgt: Character, ttok: Token, a: AttackSpec) {
-  const r = { n: 0, why: [] as string[], add: (d: number, w: string) => void ((r.n += d), r.why.push(w)) };
+  const list: { d: number; w: string }[] = [];
+  const r = {
+    add: (d: number, w: string) => void list.push({ d, w }),
+    cancel: (w: string, all = false) => {
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i].w !== w) continue;
+        list.splice(i, 1);
+        if (!all) return;
+      }
+    },
+    get n() { return netAdv(list.map(x => x.d)); },
+    get why() { return list.map(x => x.w); },
+  };
   const add = r.add;
   const helpless = HELPLESS.some(x => has(tgt, x)) || tgt.sheet.hp.cur <= 0;
   const dist = gap(s, atok, ttok);
@@ -264,7 +304,8 @@ function advantage(s: GameState, att: Character, atok: Token, tgt: Character, tt
   if (has(tgt, 'outlined')) add(1, 'outlined');
   if (has(tgt, 'guided')) add(1, 'guided');
   if (has(tgt, 'blinded') || has(tgt, 'stunned')) add(1, 'helpless target');
-  if (has(tgt, 'invisible') || has(tgt, 'blurred')) add(-1, 'hidden target');
+  if (has(tgt, 'invisible')) add(-1, 'hidden target');
+  if (has(tgt, 'blurred')) add(-1, 'hidden target'); // apart: seeing the invisible cancels one, not the blur
   if (has(att, 'invisible')) add(1, 'unseen');
   if (has(att, 'blinded') || has(att, 'frightened')) add(-1, 'hindered');
   if (helpless || has(tgt, 'restrained')) add(1, 'helpless target');
@@ -312,10 +353,10 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   const s = ctx.state;
   if (spellHooks.block?.(ctx, att, atok, tgt, ttok, a)) return { char: tgt.id, damage: 0, miss: true, by: att.id };
   const base = advantage(s, att, atok, tgt, ttok, a);
-  const { why, helpless, dist } = base;
-  const x: AttackInfo = { ctx, att, atok, tgt, ttok, a, dist, helpless, adv: (d, w) => base.add(d, w), bonus: '', critOn: 20, ...(a.opportunity ? { opportunity: true } : {}) };
+  const { helpless, dist } = base;
+  const x: AttackInfo = { ctx, att, atok, tgt, ttok, a, dist, helpless, adv: (d, w) => base.add(d, w), cancel: (w, all) => base.cancel(w, all), bonus: '', critOn: 20, ...(a.opportunity ? { opportunity: true } : {}) };
   hooks.attack(x);
-  const adv = Math.sign(base.n);
+  const adv = base.n, why = base.why;
   dropConds(att, x => x === 'helped' || x === 'hidden');
   if (spellHooks.reveal) spellHooks.reveal(ctx, att);
   else dropConds(att, x => x === 'invisible');
@@ -362,7 +403,7 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   // one line of translatable pieces ("_" params name keys, see shared/i18n); a PC's AC is public, a monster's is not
   ctx.log('roll', msg('log.attack', {
     atk: a.name, target: name(tgt), total: r.total, ac, dmg: total + parts.reduce((n, p) => n + p.damage, 0), type: a.type ? ' ' + a.type : '',
-    _adv: adv ? (adv > 0 ? 'frag.adv' : 'frag.dis') : '', _why: why.map(w => `why.${w}`).join(','),
+    _adv: adv ? (adv > 0 ? 'frag.adv' : 'frag.dis') : why.length ? 'frag.even' : '', _why: why.map(w => `why.${w}`).join(','),
     _ac: tgt.kind === 'pc' ? 'frag.vsAc' : '', _res: crit ? 'frag.crit' : hit ? 'frag.hit' : 'frag.miss', _dmg: hit ? 'frag.for' : '',
     _extra: extras.length ? 'frag.extras' : '', _extras: extras.map(x => `extra.${x}`).join(','),
   }), { who: name(att) });
@@ -379,10 +420,10 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
 
 /** Class hooks on a save, check or initiative: the extra dice text and the advantage (+1 / 0 / -1). */
 export function rollMods(ctx: Ctx, c: Character, kind: 'save' | 'check' | 'init', key: string, against?: string[], from?: SaveFrom) {
-  let n = 0;
-  const x: RollInfo = { ctx, c, kind, key, ability: (SKILLS[key] || key) as Ability, adv: d => void (n += d), bonus: '', ...(against?.length ? { against } : {}), ...from };
+  const ds: number[] = [];
+  const x: RollInfo = { ctx, c, kind, key, ability: (SKILLS[key] || key) as Ability, adv: d => void ds.push(d), bonus: '', ...(against?.length ? { against } : {}), ...from };
   hooks.roll(x);
-  return { bonus: x.bonus, adv: Math.sign(n), min: x.min };
+  return { bonus: x.bonus, adv: netAdv(ds), advs: ds, min: x.min };
 }
 
 /** Initiative everyone sees (over the token's head): a DEX check, class hooks get kind 'init' (Jack of All Trades). */
@@ -398,13 +439,13 @@ export function initRoll(ctx: Ctx, c: Character, token: Id) {
 export type SaveFrom = { spell?: string; by?: Id };
 
 export function saveRoll(ctx: Ctx, c: Character, ab: Ability, against?: string[], dc?: number, adv = 0, from?: SaveFrom) {
-  // paralyzed, stunned and unconscious creatures fail STR and DEX saves
-  if ((ab === 'str' || ab === 'dex') && ['paralyzed', 'stunned', 'asleep', 'unconscious'].some(x => has(c, x))) return 0;
+  // paralyzed, stunned, petrified and unconscious (also a PC at 0 HP) creatures fail STR and DEX saves
+  if ((ab === 'str' || ab === 'dex') && ['paralyzed', 'stunned', 'asleep', 'unconscious', 'petrified', 'down'].some(x => has(c, x))) return 0;
   const luck = (has(c, 'blessed') ? '+1d4' : '') + (has(c, 'baned') ? '-1d4' : '');
   const m = rollMods(ctx, c, 'save', ab, against, from);
   let nat = 0;
   const again = () => {
-    const r = rollEv(ctx, name(c), `${ab.toUpperCase()} save`, `1d20${signed(saveBonus(c, ab))}${luck}${m.bonus}`, { adv: Math.sign(m.adv + adv) });
+    const r = rollEv(ctx, name(c), `${ab.toUpperCase()} save`, `1d20${signed(saveBonus(c, ab))}${luck}${m.bonus}`, { adv: netAdv([...m.advs, adv]) });
     nat = natOf(r);
     return r.total;
   };

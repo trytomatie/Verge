@@ -6,7 +6,7 @@ import type { ClientAction as Action } from '../../shared/actions/index.ts';
 import { ABILITIES, type Ability, type Character, type GameState, type Id, type LogEntry } from '../../shared/types.ts';
 import { createPortal } from 'react-dom';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
-import { SKILLS, spellKey, spellOf, title } from '../../shared/spells.ts';
+import { SKILLS, acOf, spellKey, spellOf, title } from '../../shared/spells.ts';
 import { holderOf } from '../../shared/hotbar.ts';
 import { hdText, hitDice } from '../../shared/hitdice.ts';
 import { grantHow, openGrantSpell, spellIcon } from './dm/GrantSpell.tsx';
@@ -319,7 +319,7 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
       )}
       {!isNpcView && (
         <div className="sh-stats">
-          <Stat icon="icon_stat_ac" label={t('card.ac')} value={s.ac} on={statTip('ac', String(s.ac))} />
+          <Stat icon="icon_stat_ac" label={t('card.ac')} value={acOf(c)} on={statTip('ac', String(acOf(c)))} />
           <Stat icon="icon_stat_speed" label={t('card.speed')} value={distNum(s.speed)} on={statTip('speed', t('card.ft', { n: s.speed }))} />
           <Stat icon="icon_stat_init" label={t('card.init')} value={sign(s.initBonus)} on={statTip('init', sign(s.initBonus))} />
           {c.kind === 'pc' && <Stat icon="icon_stat_prof" label={t('card.prof')} value={sign(prof)} on={statTip('prof', sign(prof))} />}        </div>

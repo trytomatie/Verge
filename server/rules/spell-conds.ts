@@ -56,9 +56,9 @@ export function attack(x: AttackInfo) {
   if (has(tgt, 'dancing')) x.adv(1, 'helpless target');
   const seer = (c: Character) => has(c, 'true seeing') || has(c, 'see invisibility');
   const eye = (c: Character) => c.conditions.includes('third-eye:see-invisibility') && x.dist <= 10; // the wizard's Third Eye counts it already
-  if (seer(att) && !eye(att) && has(tgt, 'invisible')) x.adv(1, 'sees invisible'); // cancels the hidden target
-  if (seer(tgt) && !eye(tgt) && has(att, 'invisible')) x.adv(-1, 'seen'); // See Invisibility: an invisible attacker gets no advantage on it
-  if (has(att, 'true seeing') && has(tgt, 'blurred')) x.adv(1, 'sees through'); // Blur is an illusion
+  if (seer(att) && !eye(att) && has(tgt, 'invisible')) x.cancel('hidden target'); // sees it: no disadvantage for its invisibility
+  if (seer(tgt) && !eye(tgt) && has(att, 'invisible')) x.cancel('unseen'); // See Invisibility: an invisible attacker gets no advantage on it
+  if (has(att, 'true seeing') && has(tgt, 'blurred')) x.cancel('hidden target'); // Blur is an illusion
   const ts = att.effects?.find(e => e.spell === 'true strike' && e.targets.includes(tgt.id));
   if (ts && s.combat && ts.set !== s.combat.round * 1000 + s.combat.turn) x.adv(1, 'true strike');
   const cursed = heldBy(s, att, 'bestow curse');

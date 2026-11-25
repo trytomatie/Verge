@@ -26,6 +26,8 @@ import { streamHandlers } from './stream.ts';
 import { askSceneChange, sceneReadyHandlers } from './sceneready.ts';
 import { timeHandlers } from './time.ts';
 import { provokingWalk } from './rules/opportunity.ts';
+import { advance } from './rules/combat.ts';
+import { stuckBy } from './rules/core.ts';
 import { sizeSquares } from '../shared/statblock.ts';
 import { cellFeet, cellsToSquares, sizeCells } from '../shared/grid.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
@@ -168,6 +170,8 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     // no WASD in a fight: fighters move square by square (click to walk); the DM may still nudge
     if (a.free && !isDmSide(ctx.actor) && s.combat?.order.some(o => o.tokenId === t.id)) return refuse('err.noWasdInCombat');
     if (ch && (ch.conditions.includes('down') || ch.conditions.includes('dead')) && !isDmSide(ctx.actor)) return refuse('err.isDown', { name: ch.sheet.name });
+    const stuck = ch && !isDmSide(ctx.actor) ? stuckBy(ch) : undefined; // paralyzed, asleep... can't move (the DM may still nudge)
+    if (ch && stuck) return refuse('err.stuck', { name: ch.sheet.name, _cond: `cond.${stuck}` });
     // walls: WASD slides in a straight line and stops at one (the client tries another key); clicks walk
     // around them on the shortest path. Where no path leads, the DM's hand picks the token up and sets it down
     // there (`lift`: drawn as a carry, provokes nothing); WASD never goes through, not even for the DM.
@@ -183,6 +187,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     // In combat players move on their own turn, within their speed (the rules may add Dash etc.).
     if (s.combat && ch && ctx.actor.role === 'player') {
       if (turnChar(s)?.id !== ch.id) return refuse('err.notYourTurn');
+      if (s.combat.order[s.combat.turn]?.waiting) return refuse('err.rollInitFirst');
       const eco = s.combat.economy[ch.id];
       const speed = speedOf(ch) * (ch.conditions.includes('dashing') ? 2 : 1);
       if (eco && eco.moved + dist > speed + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, speed - eco.moved) });
@@ -256,7 +261,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     if (a.temp !== undefined) hp.temp = Math.max(0, a.temp);
     const tok = tokenOfChar(ctx.state, c.id);
     if (tok && hp.cur !== before) ctx.emit({ type: 'damage', token: tok.id, amount: Math.abs(hp.cur - before), heal: hp.cur > before });
-    markDown(ctx, c, true); // the DM may bring the dead back
+    markDown(ctx, c, hp.cur > 0); // the DM may bring the dead back with HP (temp HP or 0 HP leaves them dead)
   },
 
   claim(ctx, a: { char: Id }) {
@@ -340,12 +345,15 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     if (!isDmSide(ctx.actor)) return 'Only the DM removes tokens';
     const s = ctx.state;
     if (!tokenOf(s, a.token)) return 'No such token';
+    const cb = s.combat;
+    // removed on its own turn: its turn ends and the next creature's starts (a new round after the last one)
+    if (cb && cb.order[cb.turn]?.tokenId === a.token && cb.order.length > 1) advance(ctx);
     delete scene(s).tokens[a.token];
-    if (s.combat) {
-      const cur = s.combat.order[s.combat.turn]?.tokenId;
-      s.combat.order = s.combat.order.filter(c => c.tokenId !== a.token);
-      const i = s.combat.order.findIndex(c => c.tokenId === cur);
-      s.combat.turn = i >= 0 ? i : Math.min(s.combat.turn, Math.max(0, s.combat.order.length - 1));
+    if (cb) {
+      const cur = cb.order[cb.turn]?.tokenId;
+      cb.order = cb.order.filter(c => c.tokenId !== a.token);
+      const i = cb.order.findIndex(c => c.tokenId === cur);
+      cb.turn = i >= 0 ? i : Math.min(cb.turn, Math.max(0, cb.order.length - 1));
     }
   },
 
