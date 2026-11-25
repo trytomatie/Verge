@@ -15,7 +15,8 @@ npm start -- --tunnel        # also opens a Cloudflare link for players over the
 ```
 
 The first start writes `verge.config.json` with the table password, the DM key, the AI token and the stream key, and
-prints the links. For the tunnel, install cloudflared once: `winget install --id Cloudflare.cloudflared`.
+prints the links (the DM screen shows the player link and the table password later too: **Settings > Players join**,
+the password behind Show). For the tunnel, install cloudflared once: `winget install --id Cloudflare.cloudflared`.
 
 `verge.config.json` holds passwords: never share or commit it. The game saves itself to `saves/` (a copy
 goes to `saves/<campaign>/history/` every few minutes). Delete `saves/<campaign>` to start over from the

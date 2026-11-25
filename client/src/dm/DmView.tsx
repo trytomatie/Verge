@@ -23,6 +23,7 @@ import { bringParty, openSceneEditor, SceneEditorHost, switchToScene } from './S
 import { KitEditorHost, openKitEditor } from './KitEditor.tsx';
 import { GrantSpellHost } from './GrantSpell.tsx';
 import { GiveItemHost } from './GiveItem.tsx';
+import { TableInvite } from './TableInvite.tsx';
 import { DmInventoryHost } from './DmInventory.tsx';
 import { LookHost } from '../LookDialog.tsx';
 import { AskDmHost, AskQueueCards, openAskCount } from './AskDm.tsx';
@@ -585,6 +586,7 @@ function SettingsPanel({ state }: { state: GameState }) {
   return (
     <div className="col">
       <LangPicker />
+      <TableInvite />
       <LobbySettings state={state} />
       <TableRules state={state} />
       <StreamLink />
