@@ -81,5 +81,9 @@ test('the DM switches scenes; the online player presses Ready; then the scene ch
     for (let i = 0; i < 4 && (await state()).activeScene !== from; i++) await dm({ type: 'undo' });
     if ((await state()).sceneChange) await dm({ type: 'sceneCancel' });
     await dmPage.close();
+    // and let Wen go: later specs join as Chris and claim him from the pick screen
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page.getByRole('button', { name: 'Switch character' }).click();
+    await expect(page.locator('.statusbar')).toHaveCount(0); // back on the pick screen
   }
 });
