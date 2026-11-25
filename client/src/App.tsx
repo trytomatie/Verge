@@ -10,6 +10,7 @@ import { useJuiceRoot } from './uifx/fx.tsx';
 import { useAudio } from './audio/ui.tsx';
 import { useLang } from './ui.tsx';
 import { useUnits } from './units.tsx';
+import './conn.css';
 
 type Session = { role?: 'dm' | 'player'; campaign: string } | null;
 
@@ -47,11 +48,21 @@ function Table() {
         <div className="win ttl">{connected ? t('app.loading') : t('app.connecting')}</div>
       </div>
     );
+  // connection lost: a banner on top, and the table under a dim layer and inert (no clicks, no keys) until it is back
   return (
     <>
-      {me.role === 'dm' ? <DmView state={state} me={me} /> : <PlayerView state={state} me={me} />}
-      <DiceOverlay state={state} me={me} />
-      {!connected && <div className="toast win ttl">{t('app.reconnecting')}</div>}
+      <div className={`table-root ${connected ? '' : 'offline'}`} inert={!connected}>
+        {me.role === 'dm' ? <DmView state={state} me={me} /> : <PlayerView state={state} me={me} />}
+        <DiceOverlay state={state} me={me} />
+      </div>
+      {!connected && (
+        <div className="conn-lost-back">
+          <div className="win col conn-lost" role="alert">
+            <span className="ttl">{t('flow.lost')}</span>
+            <span className="dim">{t('flow.lostHint')}</span>
+          </div>
+        </div>
+      )}
     </>
   );
 }

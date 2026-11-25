@@ -340,6 +340,7 @@ test('death saves: down at 0 HP, success/failure, natural 1 and 20, once a turn,
   table.act(DM, { type: 'deathSave', char: 'zib' });
   assert.equal(table.act(DM, { type: 'deathSave', char: 'zib' }).error, 'Already rolled this turn');
   table.act(DM, { type: 'tactics', text: 'finish the downed' });
+  if (table.state.combat!.order[table.state.combat!.turn].tokenId !== k.token) table.act(DM, { type: 'nextTurn' }); // the kobold's turn
   q.push(10, 10, 2, 2); // advantage (two d20s), 14 vs AC 13, crit 2d4+2
   const r = table.act(DM, { type: 'monsterTurn', token: k.token }).data as { attack: { crit: boolean } };
   assert.equal(r.attack.crit, true);
@@ -394,7 +395,8 @@ test('monster turn: ranged monsters keep distance and shoot; taunt bark; next tu
   assert.deepEqual(shots.map(e => (e as { fx: string; from?: string }).fx), ['shot:sling']);
   // next to an enemy: steps away first
   table.act(DM, { type: 'move', token: sl.token, x: 3, y: 1 });
-  Object.assign(table.state.combat!.economy[sl.char], { moved: 0, action: true });
+  table.act(DM, { type: 'nextTurn' }); // Zib
+  table.act(DM, { type: 'nextTurn' }); // the slinger again (round 2)
   const r2 = table.act(DM, { type: 'monsterTurn', token: sl.token }).data as { at: number[]; attack: { name: string } };
   assert.ok(r2.at && r2.at[0] >= 4);
   assert.equal(r2.attack.name, 'Sling');

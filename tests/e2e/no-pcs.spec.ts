@@ -60,7 +60,19 @@ test('no character to pick: the player is told to wait, the DM lets players crea
     const notice = dmPage.locator('.stuck-notice');
     await expect(notice).toContainText('Waiting with no character to pick: Lena');
     await notice.screenshot({ path: 'test-results/no-pcs-notice.png' });
-    await notice.getByRole('button', { name: 'Let players create characters' }).click();
+    // the popup sits on the map, clear of the top bar (scene select, Undo...) and the initiative rail
+    const bar = (await dmPage.locator('.dmtopbar').boundingBox())!, box = (await notice.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(box.x).toBeGreaterThan(bar.x);
+    // closing the popup keeps the player in the DM queue until it is solved
+    const card = dmPage.locator('.stuck-card');
+    await expect(card).toContainText('Lena: waiting with no character to pick');
+    await expect(dmPage.getByText('Nothing waiting.')).toHaveCount(0);
+    await notice.getByRole('button', { name: 'Close' }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(card).toBeVisible();
+    await card.getByRole('button', { name: 'Let players create characters' }).click();
+    await expect(card).toHaveCount(0);
     await expect(notice).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Create a new character' })).toBeVisible();
     await expect(page.getByText('No character to pick yet')).toHaveCount(0);

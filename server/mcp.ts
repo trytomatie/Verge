@@ -66,6 +66,7 @@ import { calendarLine, timeLine } from './time.ts';
 import { TIME_OF } from '../shared/time.ts';
 import { difficultyHeader, rateTable, ratingLine } from '../shared/difficulty.ts';
 import { tacticHint } from './rules/tactic-hint.ts';
+import { stuckPlayers } from '../shared/lobby.ts';
 import type { Stream } from './stream.ts';
 
 const AI = { role: 'ai' } as const;
@@ -372,6 +373,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       );
     const idle = Object.values(s.players).filter(p => !p.charId);
     if (idle.length) L.push(`Players without a PC: ${idle.map(p => p.name).join(', ')}`);
+    const stuck = stuckPlayers(s);
+    if (stuck.length) L.push(`Waiting with no character to pick (no free PC, creating is off; the DM allows creating or gives them a PC): ${stuck.map(p => p.name).join(', ')}`);
     // cast = a spell the player said what it makes or does (Minor Illusion, Message): rule on it like a gambit
     if (s.queue.length) L.push('Queue: ' + s.queue.map(q => `[${q.id}] ${q.kind === 'cast' ? 'spell to rule on' : q.kind}${q.from ? ` from ${s.players[q.from]?.name || q.from}` : ''}: ${cut(q.text, q.kind === 'cast' ? 300 : 120)}`).join(' | '));
     for (const q of s.queue.filter(x => x.kind === 'creative' || x.kind === 'cast')) {
@@ -875,7 +878,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'monster_turn',
-      description: "The engine plays the current (or given) NPC's whole turn from the fight's tactics: moves, attacks, applies damage, then ends the turn (next=false keeps it open, e.g. to add a say). Returns what happened and whose turn it is now; waiting: reaction means a player is deciding on a reaction (Shield): wait_for_events, then next_turn.",
+      description: "The engine plays the current NPC's whole turn from the fight's tactics (a given token must be the one whose turn it is; out of a fight any NPC): moves, attacks, applies damage, then ends the turn (next=false keeps it open, e.g. to add a say). Returns what happened and whose turn it is now; waiting: reaction means a player is deciding on a reaction (Shield): wait_for_events, then next_turn.",
       shape: { token: tokArg.optional(), next: z.boolean().optional() },
       fn: a => {
         const next = a.next !== false; // one round trip per monster turn

@@ -15,7 +15,7 @@ import { COOKIE } from '../server/auth.ts';
 import { installCrashGuards } from '../server/crash.ts';
 import { connectSteps } from '../shared/connect.ts';
 import { setLang, t } from '../shared/i18n/index.ts';
-import { dataPaths, defaultDataDir, importTable, onScreen, prepareDataDir, readBounds, readLocation, writeBounds, writeLocation, type DataPaths } from './data.ts';
+import { dataPaths, defaultDataDir, fromTable, importTable, onScreen, prepareDataDir, readBounds, readLocation, writeBounds, writeLocation, type DataPaths } from './data.ts';
 import { tableControl, type TableControl } from './table.ts';
 
 const argv = process.argv;
@@ -142,6 +142,10 @@ function listenLauncher() {
     if (dir) void shell.openPath(dir);
   });
   ipcMain.handle('launcher:quit', e => void (ok(e) && quit()));
+  // the DM screen's own controls (desktop/preload.ts vergeDesk): only from the DM window on the table's address
+  const dm = (e: IpcMainInvokeEvent) => !!win && e.sender === win.webContents && !!table?.verge && fromTable(e.senderFrame?.url, table.verge.url);
+  ipcMain.handle('dm:openPlayers', e => (dm(e) ? openToPlayers().then(() => true) : false));
+  ipcMain.handle('dm:stop', e => (dm(e) ? stopTable().then(() => true) : false));
 }
 
 /** Saves the port if the DM changed it, starts the server with this campaign (prepare: this PC only, curtain
@@ -261,7 +265,8 @@ async function showWindow() {
     icon: iconFile,
     backgroundColor: '#0b0a0d',
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, sandbox: true },
+    // the same sandboxed preload as the launcher: its vergeDesk calls give the DM screen Open to players / Stop table
+    webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(app.getAppPath(), 'desktop/dist/preload.cjs') },
   });
   if (b?.maximized) win.maximize();
   // preparing: the title says so (the page's own title would replace it)
@@ -279,14 +284,21 @@ async function showWindow() {
     e.preventDefault();
     if (/^https?:/.test(url)) void shell.openExternal(url);
   });
-  // closing keeps the table running in the tray (Stop table / Quit destroy it, no close event)
+  // closing keeps the table running in the tray (Stop table / Quit destroy it, no close event); the first close
+  // of a run asks whether to keep it running or stop it, later ones just hide the window
   w.on('close', e => {
     saveBounds();
     if (quitting) return;
     e.preventDefault();
-    w.hide();
-    if (!hintShown && tray) tray.displayBalloon({ iconType: 'info', title: 'Verge', content: t('desk.hidden') });
+    if (hintShown) return w.hide();
     hintShown = true;
+    void dialog
+      .showMessageBox(w, { type: 'question', noLink: true, title: 'Verge', message: t('desk.closeAsk'), detail: t('desk.closeAskDetail'), buttons: [t('desk.keepRunning'), t('desk.stop')], defaultId: 0, cancelId: 0 })
+      .then(r => {
+        if (r.response === 1) return stopTable();
+        w.hide();
+        tray?.displayBalloon({ iconType: 'info', title: t('desk.keptTitle'), content: t('desk.hidden') });
+      });
   });
   w.on('closed', () => {
     if (win === w) win = null;
@@ -344,6 +356,7 @@ function menu(): MenuItemConstructorOptions[] {
     : [...(v.publicUrl() ? [] : [{ label: t('desk.tunnelStarting'), enabled: false }]), { label: t('desk.tunnelStop'), click: () => v.tunnel.close() }];
   return [
     { label: t('desk.open'), click: () => void showWindow() },
+    { label: t('desk.copyDmLink'), click: copyDmLink },
     { type: 'separator' },
     // preparing: nothing for players yet, only the way to open the table
     ...(v.localOnly ? [{ label: t('desk.openPlayers'), click: () => void openToPlayers() }] : [{ label: t('desk.copyLink'), click: copyLink }, ...tunnelItems]),
@@ -375,6 +388,14 @@ function copyLink() {
   const url = playerLink();
   clipboard.writeText(url);
   tray?.displayBalloon({ iconType: 'info', title: t('desk.copied'), content: t('desk.copiedText', { url, password: v.cfg.password }) });
+}
+
+/** The DM link for a browser on this PC (the DM screen outside the app); it holds the DM key, so only to the clipboard. */
+function copyDmLink() {
+  const v = table?.verge;
+  if (!v) return;
+  clipboard.writeText(`${v.url}/dm?key=${v.cfg.dmKey}`);
+  tray?.displayBalloon({ iconType: 'info', title: t('desk.dmLinkCopied'), content: t('desk.dmLinkCopiedText') });
 }
 
 function openTunnel() {

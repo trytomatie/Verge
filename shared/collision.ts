@@ -269,3 +269,33 @@ export function reachable(scene: Scene, from: Pt, size = 1, maxFeet?: number, oc
     return { x: n.x, y: n.y, steps: n.steps, ft: fine ? Math.round(n.g) : Math.round(n.g) * feet, path: () => trace(seen, k) }; // g: steps, difficult ones twice
   });
 }
+
+/* ------------------------------------------------------------- other creatures */
+
+type Body = Pt & { size: number; side?: string };
+/** 5e size steps from a token's 5 ft squares: Tiny 0, Medium 2, Large 3, Huge 4, Gargantuan 5.
+ *  shortcut: one square counts as Medium (Small is one square too), read the creature's size when it matters. */
+export const sizeRank = (squares: number) => (squares < 1 ? 0 : squares < 2 ? 2 : Math.min(5, Math.floor(squares) + 1));
+/** Sides that fight each other (neutral fights nobody); the same rule as the server's hostile(). */
+export const sidesHostile = (a?: string, b?: string) => !!a && !!b && a !== b && a !== 'neutral' && b !== 'neutral';
+
+/** The creatures around a walker (5e): it moves through an ally's space, through a hostile creature's only when
+ *  one of them is at least two sizes bigger, and never ends its move in another creature's space.
+ *  `occupied` is for findPath / reachable (top-left positions it can't pass), `taken` where it can't stop.
+ *  `perSquare`: cells per 5 ft square (5 on fine scenes). */
+export function crowd(walker: Body, others: Body[], perSquare = 1) {
+  const over = (o: Body, x: number, y: number) => x < o.x + o.size && o.x < x + walker.size && y < o.y + o.size && o.y < y + walker.size;
+  const rank = (cells: number) => sizeRank(cells / perSquare);
+  const walls = others.filter(o => sidesHostile(walker.side, o.side) && Math.abs(rank(o.size) - rank(walker.size)) < 2);
+  return {
+    occupied: walls.length ? (x: number, y: number) => walls.some(o => over(o, x, y)) : undefined,
+    taken: (x: number, y: number) => others.some(o => over(o, x, y)),
+  };
+}
+
+/** Does the straight walk from `from` to `to` cross a position `occupied` marks (sampled every quarter cell)? */
+export function lineCrosses(from: Pt, to: Pt, occupied: (x: number, y: number) => boolean) {
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) * 4));
+  for (let i = 1; i <= n; i++) if (occupied(Math.round(from.x + ((to.x - from.x) * i) / n), Math.round(from.y + ((to.y - from.y) * i) / n))) return true;
+  return false;
+}

@@ -17,13 +17,17 @@ import { AiChat, AiLink } from './AiChat.tsx';
 import { DmTrade } from '../shop/DmTrade.tsx';
 import { Campaigns } from './Campaigns.tsx';
 import { TableRules } from './TableRules.tsx';
-import { JoinActions, JoinToast, LobbySettings, StuckNotice } from '../lobby/Lobby.tsx';
+import { JoinActions, JoinToast, LobbySettings, StuckCards, StuckNotice } from '../lobby/Lobby.tsx';
+import { stuckPlayers } from '../../../shared/lobby.ts';
+import { blankScene } from '../../../shared/scenes.ts';
+import './flow.css';
 import { CreatureButtons, NewCreatureButton } from './CreatureEditor.tsx';
 import { bringParty, openSceneEditor, SceneEditorHost, switchToScene } from './SceneEditor.tsx';
 import { KitEditorHost, openKitEditor } from './KitEditor.tsx';
 import { GrantSpellHost } from './GrantSpell.tsx';
 import { GiveItemHost } from './GiveItem.tsx';
 import { TableInvite } from './TableInvite.tsx';
+import { InviteButton, PrepControls, SavedBadge, StopTable, useDmSession } from './TableControls.tsx';
 import { DmInventoryHost } from './DmInventory.tsx';
 import { LookHost } from '../LookDialog.tsx';
 import { AskDmHost, AskQueueCards, openAskCount } from './AskDm.tsx';
@@ -183,6 +187,13 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
               onDropNpc={(libraryId, x, y, hidden) => send({ type: 'placeToken', libraryId, x, y, hidden: hidden || spawnHidden || undefined })} />
           )}
           <ReplayBar rp={rp} over />
+          {!rv && blankScene(state.scenes[state.activeScene]) && (
+            <div className="map-empty-hint" role="note">
+              <span className="dim">{t('flow.noMap')}</span>
+              {/* a picture comes with a new scene (the editor makes it, and opens it when this one is a new campaign's blank Start) */}
+              <button className="chip on" onClick={() => openSceneEditor('new')}>{t('flow.addMap')}</button>
+            </div>
+          )}
           {!rv && <SceneReadyDm state={state} />}
           {!rv && <RestDm state={state} />}
           {/* hud-top: the narration banner goes under the time plaque (map/stage.ts) */}
@@ -204,6 +215,11 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
               <button className="chip" onClick={() => setBrush(null)}>{t('ar.stop')}</button>
             </div>
           )}
+          {/* join requests and "no character to pick": the map's top-right corner, clear of the top bar and rails */}
+          <div className="join-stack">
+            <JoinToast state={state} />
+            <StuckNotice state={state} />
+          </div>
           <DockTabs mode={dock} setMode={setDockMode} />
           <SceneEditorHost state={state} />
           <KitEditorHost state={state} />
@@ -243,10 +259,6 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
         <Browse state={state} open={open} onMark={markArea} marking={marking} />
       </div>
       <Toasts />
-      <div className="join-stack">
-        <JoinToast state={state} />
-        <StuckNotice state={state} />
-      </div>
     </div>
   );
 }
@@ -303,13 +315,15 @@ function Initiative({ state, open, rp }: { state: GameState; open: (c: CardRef) 
 }
 
 function Queue({ state, open }: { state: GameState; open: (c: CardRef) => void }) {
+  const waiting = state.queue.length + openAskCount(state) + stuckPlayers(state).length;
   return (
     <div className="win col" style={{ flex: '0 1 auto', minHeight: 0, maxHeight: '60%' }}>
-      <span className="ttl">{t('dm.attentionN', { count: state.queue.length + openAskCount(state) })}</span>
+      <span className="ttl">{t('dm.attentionN', { count: waiting })}</span>
       <div className="col scroll grow">
         <AskQueueCards state={state} />
+        <StuckCards state={state} />
         {state.queue.map(q => <QueueCard key={q.id} state={state} q={q} onOpen={() => open({ kind: 'queue', id: q.id })} />)}
-        {!state.queue.length && !openAskCount(state) && <span className="dim">{t('dm.nothingWaiting')}</span>}
+        {!waiting && <span className="dim">{t('dm.nothingWaiting')}</span>}
         <JobCards state={state} onOpenRef={r => openRef(r, open)} />
       </div>
     </div>
@@ -359,11 +373,12 @@ function QueueCard({ state, q, onOpen }: { state: GameState; q: QueueItem; onOpe
 
 type Drawer = 'left' | 'right' | null;
 function TopBar({ state, drawer, setDrawer }: { state: GameState; drawer: Drawer; setDrawer: (d: Drawer) => void }) {
-  const waiting = state.queue.length + openAskCount(state);
+  const waiting = state.queue.length + openAskCount(state) + stuckPlayers(state).length;
   const toggle = (d: 'left' | 'right') => setDrawer(drawer === d ? null : d);
   const scenes = Object.values(state.scenes);
   const online = Object.values(state.players).filter(p => p.online);
   const [party, setParty] = useState(() => bringParty());
+  const session = useDmSession();
   // Ctrl+Z undoes, Ctrl+Y / Ctrl+Shift+Z redoes (Cmd on a Mac); typing in a field keeps the field's own undo
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -388,8 +403,15 @@ function TopBar({ state, drawer, setDrawer }: { state: GameState; drawer: Drawer
       </select>
       <Toggle on={party} onChange={on => setParty(bringParty(on))} title={t('dm.bringPartyTip')} label={t('dm.bringParty')} />
       <TimePicker state={state} />
-      {/* takes the free room and cuts the names short, so the bar never rearranges for a long list */}
-      <span className="dim dm-online" title={online.map(p => p.name).join(', ')}>{online.length ? t('dm.online', { names: online.map(p => p.name).join(', ') }) : t('dm.nobodyOnline')}</span>
+      {session.localOnly ? <PrepControls /> : (
+        <>
+          {/* cuts the names short (theme: dmscreen.css), so the bar never rearranges for a long list */}
+          {online.length ? <span className="dim dm-online" title={online.map(p => p.name).join(', ')}>{t('dm.online', { names: online.map(p => p.name).join(', ') })}</span> : <InviteButton label={t('dm.nobodyOnline')} />}
+          <InviteButton />
+        </>
+      )}
+      <span className="grow" />
+      <SavedBadge />
       <span className="dim" style={{ color: state.settings.aiRole === 'off' ? undefined : '#9cf09c' }}>{t('dm.ai', { _role: `ai.short.${state.settings.aiRole}` })}</span>
       <AiPresenceBadge state={state} />
       <Toggle on={!!state.settings.prep} onChange={on => send({ type: 'settings', patch: { prep: on } })} title={t('dm.prepTip')}
@@ -619,7 +641,7 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
       {tab === 'rewards' && <RewardPanel state={state} />}
       {tab === 'settings' && <SettingsPanel state={state} />}
       {tab === 'trade' && <DmTrade state={state} />}
-      {tab === 'campaigns' && <Campaigns />}
+      {tab === 'campaigns' && <Campaigns online={Object.values(state.players).filter(p => p.online).length} />}
       </div>
     </div>
   );
@@ -661,6 +683,7 @@ function SettingsPanel({ state }: { state: GameState }) {
   return (
     <div className="col">
       <LangPicker />
+      <StopTable />
       <TableInvite />
       <LobbySettings state={state} />
       <TableRules state={state} />

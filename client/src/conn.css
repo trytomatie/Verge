@@ -1,0 +1,6 @@
+/* The connection to the table (App.tsx): while it is lost the table sits under a dim layer (and is inert), with a
+   banner at the top saying so. */
+.table-root { height: 100%; }
+.conn-lost-back { position: fixed; inset: 0; z-index: 90; background: rgba(6, 5, 9, .55); display: flex; justify-content: center; align-items: flex-start; padding: 16px; }
+.conn-lost { max-width: min(560px, 100%); gap: 4px; text-align: center; border-color: var(--warn); animation: curtain-pulse 2.4s ease-in-out infinite; }
+.conn-lost .ttl { color: var(--warn); }

@@ -15,12 +15,21 @@ npm start -- --tunnel        # also opens a Cloudflare link for players over the
 ```
 
 The first start writes `verge.config.json` with the table password, the DM key, the AI token and the stream key, and
-prints the links (the DM screen shows the player link and the table password later too: **Settings > Players join**,
-the password behind Show). The player link is this PC's address in your home network (like `http://192.168.1.23:8090`),
+prints the links (the DM screen shows the player link and the table password later too: **Invite players** in the top
+bar, or clicking "No players online", opens them in a popup; the same card is under **Settings > Players join**;
+the password stays behind Show, and **Copy invite** copies the link and the password as one text for a chat). The player
+link is this PC's address in your home network (like `http://192.168.1.23:8090`),
 which friends on the same Wi-Fi can open; `localhost` only works on your own PC and is shown only when there is no
 network. While the table runs in Prepare (Windows app) the card says players can't join yet instead. The same card has **Open internet link**: it starts the Cloudflare tunnel while the
 table runs (the link appears a few seconds later; Close stops it), so `--tunnel` is only needed to have it open
-from the start. For the tunnel, install cloudflared once: `winget install --id Cloudflare.cloudflared`.
+from the start. Opening it always switches **Players need my approval to join** on (anyone with the link can try; you
+may switch it off again while it runs). For the tunnel, install cloudflared once: open a terminal (Start menu, type
+"Terminal") and run `winget install --id Cloudflare.cloudflared` (winget is Windows' app installer); the card shows
+these steps with a Copy button when cloudflared is missing.
+
+`/dm` without the DM key (or with a wrong one) shows a page in the browser's language that says where the DM link
+comes from (the Windows app's tray icon: click it, or **Copy DM link**; the "DM:" line Verge prints at start;
+`dmKey` in `verge.config.json`). It shows nothing of the table.
 
 `verge.config.json` holds passwords: never share or commit it. The game saves itself to `saves/` (a copy
 goes to `saves/<campaign>/history/` every few minutes). Delete `saves/<campaign>` to start over from the
@@ -45,22 +54,25 @@ still only need the link and the password in their browser.
   in `verge.config.json` when you start), then **Start table** or **Prepare**. Nothing runs and no port is
   open before that, so players can't join yet. The launcher also opens the campaigns, saves and data
   folders; closing it quits Verge.
-- **Start table** starts the table and opens the DM screen, already signed in as DM, with the curtain down
-  (also after a Prepare that was stopped without opening). The window remembers
-  its size and place. Closing it keeps the table running in the tray (the d20 icon by the clock); click the
-  icon to open the DM screen again. **Stop table** in the tray saves, stops the table and brings the
-  launcher back. Starting Verge a second time brings the launcher or the DM screen to the front. If the port
+- **Start table** starts the table and opens the DM screen, already signed in as DM, with the curtain open
+  (players see the map; also after a Prepare that was stopped without opening). The window remembers
+  its size and place. The first time you close it, Verge asks: **Keep running** (the table stays on in the tray,
+  the d20 icon by the clock; click the icon to open the DM screen again; later closes just hide the window) or
+  **Stop table**. **Stop table** is also in the DM screen's **Settings** (two clicks) and in the tray: it saves,
+  stops the table and brings the launcher back. Starting Verge a second time brings the launcher or the DM screen to the front. If the port
   is taken, for example by a Verge started from a terminal, the launcher says so; type another port in
   the Port field or close the other program, then start again.
 - **Prepare** starts the table for you alone: only this PC can reach it (not your home network, no
-  internet link), players can't log in, and Prepare scene (the curtain) is on. The window title and the
-  tray icon say "preparing". The AI DM can connect as usual (`http://localhost:<port>/mcp`). When you are
-  ready, pick **Open to players** in the tray: Verge saves, starts the table again for everyone with the
-  curtain down and reopens the DM screen.
-- **Tray menu** (right-click the icon) while a table runs: Open DM screen; Copy player link (the internet
+  internet link), players can't log in, and the **Curtain** is down. The window title, the tray icon and the
+  DM screen's top bar say "preparing". The AI DM can connect as usual (`http://localhost:<port>/mcp`). When you are
+  ready, press **Open to players** in the DM screen's top bar (or in the tray): Verge saves, starts the table again
+  for everyone with the curtain open and reopens the DM screen. (Prepare is the launcher's this-PC-only mode; the
+  **Curtain** switch on the DM screen only hides the map from players who are already in.)
+- **Tray menu** (right-click the icon) while a table runs: Open DM screen; Copy DM link (for a browser on this
+  PC; it holds the DM key, keep it to yourself); Copy player link (the internet
   link while it runs, else this PC's address in your home network; the balloon shows the table password
-  too); Start / Stop internet link (needs cloudflared: `winget install --id Cloudflare.cloudflared`; Verge
-  tells you if it is missing); Campaign (switch); Open campaigns folder (your custom campaigns); Open saves
+  too); Start / Stop internet link (needs cloudflared: `winget install --id Cloudflare.cloudflared` in a terminal; Verge
+  tells you how if it is missing); Campaign (switch); Open campaigns folder (your custom campaigns); Open saves
   folder; Connect AI (the MCP URL and token, with buttons to copy them or the Claude Code command); Stop
   table; Quit Verge (saves first, then stops the table). While preparing, Open to players replaces the
   player link and internet link items. With no table: Open launcher, the two folders, Quit Verge.
@@ -81,6 +93,10 @@ approval off. When the DM lets it in, that browser plays as the known player.
 
 If there is no character to pick and the DM hasn't allowed creating one, the pick screen says so ("No character to
 pick yet"): wait there, the DM is told and can let you create one.
+
+If the connection to the table drops (the server stopped, the network or the internet link blipped), a banner
+says so on the DM's and the players' screens, and the screen under it is dimmed and takes no clicks until Verge
+has reconnected by itself.
 
 - **Create a character** (when the DM allows it under Settings): "Create a new character" on the pick screen
   opens a BG3-style builder: Race (subrace, traits, picks), Class (the 12 PHB classes and the Artificer from
@@ -129,6 +145,9 @@ pick yet"): wait there, the DM is told and can let you create one.
 
 - **Move:** click the square to walk to (or drag your token, or WASD / arrow keys). In a fight you move on your
   turn, within your speed, by clicking or dragging (no WASD in a fight); the squares you can still reach are shown, with the cost in feet.
+  Your speed there is the one that counts (Haste and Dash double it, grappled or restrained make it 0). You walk
+  through allies but around enemies (through one only when it is two sizes bigger or smaller, a Huge ogre for
+  you), and you can't stop on another creature's square.
 - **Run:** hold Shift while you click a square or walk with WASD. Your character runs: twice as fast outside a fight,
   your normal pace in one (it costs the same feet either way).
 - **Time of day:** when the DM sets it, the **calendar clock** (top-left corner unless the DM moved it) shows the
@@ -157,7 +176,7 @@ pick yet"): wait there, the DM is told and can let you create one.
   on your sheet (no picking it up yet). Holy water only hurts fiends and undead.
 - **Gambit** (gold button): anything not on the bar ("throw flour in the kobold's eyes"). The DM rules
   on it; you have 2 per fight (on your turn) unless the DM changes that. Out of a fight, or while your PC
-  isn't in the running one, gambits are free and unlimited. A card above the bar (bottom left) shows
+  isn't in the running one, gambits are free and unlimited. While your turn waits for your initiative roll, roll first. A card above the bar (bottom left) shows
   "waiting for the DM" until the ruling comes, then the ruling: allowed (green) or refused (red), with
   the DM's words and the check; click it to close. A refused gambit gives the charge back. In a fight an allowed gambit also uses up your action, worked or not
   (the DM can make it a bonus action, a reaction or free), and what the DM rules happens on the map: a tackle
@@ -233,9 +252,15 @@ pick yet"): wait there, the DM is told and can let you create one.
   the log line names the reasons. Paralyzed, stunned, asleep, unconscious, petrified or incapacitated (Hypnotic
   Pattern) you can't move or act; at 0 HP, paralyzed, stunned, petrified or unconscious you fail STR and DEX saves.
 - **Prone:** **Stand up** (Free tab, while you lie prone) costs half your speed; it's refused when less movement is
-  left. Monsters on Auto turn get up by themselves, and everyone stands up when the fight ends.
+  left, or while your speed is 0 (grappled, restrained). Monsters on Auto turn get up by themselves, and everyone stands up when the fight ends.
 - **End turn** (or **Space**) when you're done. At 0 HP the bar turns into death saves. Damage at 0 HP of at least
-  your HP maximum kills outright (massive damage), as does dropping to 0 with that much damage left over.
+  your HP maximum kills outright (massive damage), as does dropping to 0 with that much damage left over (temporary
+  HP soak the hit first; only what gets through counts).
+- **Help** (action, an ally next to an enemy near you): the ally has advantage on their next attack, until your next turn starts.
+- **Racial traits:** Gnome Cunning gives advantage on INT, WIS and CHA saves against spells and magic items (also
+  Sanctuary's save and the repeat saves of Hideous Laughter, Otto's dance, Eyebite); Fey Ancestry (elves, half-elves)
+  against being charmed, and magic can't put them to sleep. The race text counts too ("Elven", "Eladrin",
+  "Shadar-kai", "Svirfneblin", "Deep Gnome"); when it names another race than the one picked at creation, the text wins.
 - **Moving on:** when the DM wants to change the scene, a card at the top says "The DM wants to move to ...".
   Press **Ready** when you are (press again to take it back); it then shows who the table still waits for.
   The scene changes when everyone online is ready (or when the DM says go).
@@ -377,8 +402,10 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Characters:** Party tab: "New character" opens the character builder ("DM: skip the checks" makes anything);
   "Lv +1" (or the token menu's "Grant a level") lets a PC level up, "Level up" opens the screen for a PC
   you run. Settings: "Players may create characters" (on for a new empty campaign, which has no PCs to pick).
-  When a player at the table has nothing to pick and may not create one, a notice at the top says who is waiting,
-  with **Let players create characters** (or make them one in the Party tab).
+  When a player at the table has nothing to pick and may not create one, a popup in the map's top-right corner
+  says who is waiting, with **Let players create characters** (or make them one in the Party tab). Closing the
+  popup only hides it: the DM queue keeps a card per waiting player until creating is allowed, they get a PC or
+  they leave. Join requests pop up in the same corner (clear of the top bar and the side panels).
 - **Grant spell…** (token menu or a PC's card): any spell of levels 0-6 as a grid of icons (search, filter
   by level and class, tooltip on hover); pick "With spell slots" (learned for good: always prepared, kept
   on level-ups) or "Innate" (1-3 per long rest or at will), then Grant (or double-click the spell). The card
@@ -395,6 +422,12 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   small plaque at the top centre ("Day 3 · Evening", with a sun or a moon), on your map too and on the stream
   page; each change shows big in the middle of every screen for a moment and goes in the log ("Day 3,
   evening."). Nothing is shown until you set it. On a narrow screen the top bar takes two rows.
+- **Top bar, right side:** **Saved** lights up green each time the game is written to disk (about a second after a
+  change; hover for the time); **Not saved!** in orange means the save failed and Verge keeps trying. **Invite
+  players** (see Quick start). **Curtain**: lower it while you set up a scene; players who are in see a waiting
+  screen ("Curtain down: players wait") until you raise it again.
+- **Empty map:** a scene without a map picture shows **Add a map picture** in the middle; it opens the new-scene
+  editor. In a campaign that has only its blank Start scene, the new scene opens as the active one by default.
   **»** (Later) moves to the next time of day; after Midnight it rolls over to Dawn of the next day.
 - **Calendar clock:** on by default: once a time is set, every screen shows it in the top-left corner (clear of
   the turn order, the top-right buttons and the action bar), and it stands in for the plaque. **Drag** it on
@@ -422,7 +455,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   look...** (its map sprite and portrait), roll an
   ability check or save for it, move to the front of the initiative or out of the fight (whoever already had
   their turn this round keeps their place until the round ends, so nobody acts twice; taking out the creature
-  whose turn it is, or removing its token, ends its turn and the next one's starts), duplicate (another
+  whose turn it is, or removing its token, ends its turn and the next one's starts; when nobody left can take a
+  turn, Next turn says so: end the fight), duplicate (another
   copy of that library NPC next to it), remove (click twice). In a fight a PC also has **Give to player
   (this fight)**: pick a player and they play that PC too until the fight ends (pick them again to take it
   back). The Party tab has the same as a second dropdown per PC ("this fight: <name>") while a fight is on.
@@ -436,7 +470,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   right-click it to remove it, **All tools** opens a drawer to drag tools (and NPCs) from; dropping on a
   page tab adds it to that page. Remembered in this browser.
   - **Quick bar:** 8 slots down the map's left edge, always on screen, also while the Party tab shows. It
-    starts with Show collision, Reveal all, Fog all, Prepare scene, Place hidden, Start fight, Next turn and
+    starts with Show collision, Reveal all, Fog all, Curtain, Place hidden, Start fight, Next turn and
     End fight. Its slots work like the tools bar's (hover for what it does). Fill it by dragging a tool from
     **All tools** or from a tools bar slot (the tool stays there too), or an NPC from the library; drag
     between its slots to reorder, right-click (or drag off) to clear. Picking a brush or drawing tool there
@@ -489,7 +523,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   - **Spawn:** drag an NPC from the library list onto a slot to make a quick-spawn slot: click it, then a
     square, to place one there, or drag the slot onto the map. Dragging any library NPC onto the map places
     it too; Alt or Shift (or the "place hidden" slot) places it hidden.
-  - **Table:** Prepare scene (lit while the players see a curtain), Start fight / Next turn / End fight,
+  - **Table:** Curtain (lit while the players see a curtain), Start fight / Next turn / End fight,
     Short / Long rest, Restore actions (gives the selected creature its action, bonus action, reaction
     and movement back). On a short rest, creatures no player has online (unclaimed PCs, companions, AI
     players) spend hit dice by themselves until about full (the log says how many and how much they healed);
@@ -585,7 +619,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   3. **Start** (or the trigger) does it all at once: the creatures appear in their area, the fight starts with
      initiative rolled (during a fight they join it), the tactics are set and the opening line is read out.
      One **Undo** takes the whole start back, also when a hero's step set it off. A trigger fires only once;
-     **Start again** starts a fight by hand once more. Nothing fires while **Prepare scene** is on.
+     **Start again** starts a fight by hand once more. Nothing fires while the **Curtain** is down.
   4. Each prepared fight shows its **difficulty** for the party (see Fight difficulty); one below your setting
      has **Scale to ...**, which adds creatures from the library to its groups.
 - **Fight difficulty:** **Difficulty** in Table rules (settings) sets how hard fights should be for this party:
@@ -686,7 +720,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   Defaults are the normal behaviour.
 - **Campaigns** tab: open (switch: saves this one, players at the table follow), **Copy**, **Export** (one
   JSON with the maps and pictures), **Delete** (two clicks; never the open one; a campaign with its own
-  folder only loses its save: **Reset**), **New campaign** (empty or a copy of another), **Import a campaign
+  folder only loses its save: **Reset**), **New campaign** (empty or a copy of another; **Create** opens it right
+  away and players at the table move along, as on a switch; new PCs stand at the scene's party entry), **Import a campaign
   file**. The list has two groups: **Built-in** (ship with Verge, in `campaigns/`) and **Custom** (your own:
   made here, or a campaign folder you added, see below). The open campaign is remembered in
   `verge.config.json`. The AI has `list_campaigns` (marks built-in / custom), `switch_campaign`,

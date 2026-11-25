@@ -23,8 +23,10 @@ import { kitDe } from './kit.de.ts';
 import { timeDe } from './time.de.ts';
 import { romanceDe } from './romance.de.ts';
 import { restDe } from './rest.de.ts';
+import { flowDe } from './flow.de.ts';
 
 export const de: Record<string, string> = {
+  ...flowDe, // Ablauf für die SL: neue Kampagne, Einladen, Gespeichert, Verbindung, Desktop, DM-Link-Seite
   ...streamDe, // Streamen auf Twitch: Chat-Befehle, Overlay
   ...createDe, // character creation, level-up, races, backgrounds
   ...rewardDe, // Belohnungs-Fenster
@@ -69,6 +71,8 @@ export const de: Record<string, string> = {
   'lobby.stuck': 'Wartet ohne Charakter zur Auswahl: {names}',
   'lobby.stuckHint': 'In dieser Kampagne ist kein Charakter frei. Lass Spieler eigene erschaffen oder erstelle einen im Tab Gruppe.',
   'lobby.letCreate': 'Spieler Charaktere erschaffen lassen',
+  'lobby.stuckCard': 'wartet ohne Charakter zur Auswahl',
+  'lobby.stuckClose': 'Dieses Fenster ausblenden (es bleibt in der SL-Warteschlange, bis es gelöst ist)',
   'lobby.title': 'Lobby',
   'lobby.approval': 'Spieler brauchen meine Zustimmung',
   'lobby.aiApproves': 'Die KI darf Spieler hereinlassen',
@@ -196,7 +200,7 @@ export const de: Record<string, string> = {
   'invite.link': 'Link',
   'invite.linkWeb': 'Internet-Link',
   'invite.linkHome': 'Heimnetz',
-  'invite.preparing': 'Vorbereitung: Spieler können noch nicht beitreten. Wähle zuerst „Für Spieler öffnen“ im Menü des Tray-Symbols.',
+  'invite.preparing': 'Vorbereitung: Spieler können noch nicht beitreten. Wähle zuerst „Für Spieler öffnen“ oben im SL-Bildschirm (oder im Menü des Verge-Symbols bei der Uhr).',
   'invite.show': 'Zeigen',
   'invite.hide': 'Verbergen',
   'invite.web.off': 'Internet-Link: aus (nur Spieler im Heimnetz)',
@@ -205,7 +209,9 @@ export const de: Record<string, string> = {
   'invite.web.start': 'Internet-Link öffnen',
   'invite.web.stop': 'Internet-Link schließen',
   'invite.web.tip': 'Ein Cloudflare-Link, den jeder öffnen kann (mit dem Tischpasswort). Neue Namen warten, bis du sie hereinlässt.',
-  'invite.web.missing': 'cloudflared ist nicht installiert: winget install --id Cloudflare.cloudflared',
+  'invite.web.missing': 'Der Internet-Link braucht cloudflared, ein kostenloses Programm von Cloudflare. Es ist auf diesem PC nicht installiert.',
+  'invite.web.missingHow': 'Einmal installieren: Startmenü öffnen, „Terminal“ eintippen, öffnen, diese Zeile einfügen und Enter drücken (winget ist der App-Installer von Windows):',
+  'invite.web.missingThen': 'Wenn es fertig ist, noch einmal Internet-Link öffnen drücken. Spieler im Heimnetz kommen auch ohne ihn herein.',
   'invite.web.failed': 'Server nicht erreichbar',
   'dice.adv': 'Vorteil',
   'dice.dis': 'Nachteil',
@@ -890,9 +896,9 @@ export const de: Record<string, string> = {
   'pl.roll': "Würfeln",
   'dm.adv': "Vorteil",
   'dm.dis': "Nachteil",
-  'dm.prep': "Szene vorbereiten",
-  'dm.prepOn': "Vorbereitung… (Spieler sehen einen Vorhang)",
-  'dm.prepTip': "Die Karte vor den Spielern verbergen, während du die Szene aufbaust",
+  'dm.prep': "Vorhang",
+  'dm.prepOn': "Vorhang zu: Spieler warten",
+  'dm.prepTip': "Einen Vorhang vor den Spielern herunterlassen, während du die Szene aufbaust: sie sehen einen Warte-Bildschirm, du arbeitest weiter",
   'pl.preparing': "Der SL bereitet die Szene vor…",
   'pl.talkTitle': "Zu {name} sagen",
   'pl.talkHint': "Enter sendet · Umschalt+Enter neue Zeile",
@@ -1182,6 +1188,9 @@ export const de: Record<string, string> = {
   'err.stuck': '{name} ist {_cond}',
   'err.notProne': '{name} liegt nicht',
   'err.cantStand': '{name} braucht {ft} ft Bewegung zum Aufstehen',
+  'err.cantStandSpeed0': '{name} kann nicht aufstehen, solange die Bewegungsrate 0 ist',
+  'err.occupied': 'Dort steht schon jemand',
+  'err.nobodyToAct': 'Niemand mehr da, der am Zug sein kann: beende den Kampf',
   'err.noDm': 'Kein DM am Tisch: Angriffe und Zauber warten, bis der DM (oder der KI-DM) da ist',
   'err.notDown': '{name} ist nicht am Boden',
   'err.isStable': '{name} ist stabil',

@@ -21,7 +21,7 @@ import type { PickOption } from './classes/types.ts';
 //   restDone     { char? }                      done spending in the short rest
 //   restEnd      {}                             DM ends the short rest's hit dice moment
 //   tactics      { text }                       AI/DM sets this fight's monster tactics
-//   monsterTurn  { token? }                     the engine plays the current (or given) NPC's turn from the tactics
+//   monsterTurn  { token? }                     the engine plays the current NPC's turn from the tactics (in a fight a given token must be the current one)
 //   talk         { npc, token?, line, to?, options: {text, skill?, dc?}[] }   start/continue a conversation line
 //   talkReply    { choice?: number, text?: string }   a player answers (option index or own words)
 //   talkEnd      {}

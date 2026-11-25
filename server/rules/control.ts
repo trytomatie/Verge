@@ -122,7 +122,7 @@ export function heatAfter(ctx: Ctx, c: Character, tc: Character) {
   const m = metalOf(tc);
   if (!m || has(tc, 'dead') || tc.sheet.hp.cur <= 0) return;
   const dc = statsOf(c).spellDc;
-  const sv = saveRoll(ctx, tc, 'con', undefined, dc);
+  const sv = saveRoll(ctx, tc, 'con', undefined, dc, 0, { spell: 'heat metal', by: c.id });
   const ok = sv >= dc;
   ctx.log('roll', msg('log.repeatSave', { name: name(tc), _sp: spKey('heat metal'), sv, dc, _ab: 'ab.con', _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(tc) });
   if (!ok && m.weapon) {
@@ -286,7 +286,7 @@ export function controlTurnEnd(ctx: Ctx, c: Character) {
   for (const x of Object.values(s.characters)) {
     for (const e of [...(x.effects || [])]) {
       if (e.spell !== 'eyebite' || !e.targets.includes(c.id) || (e.picks?.[c.id] ?? e.pick) !== 'sickened') continue;
-      const dc = e.dc ?? statsOf(x).spellDc, sv = saveRoll(ctx, c, 'wis', ['sickened'], dc);
+      const dc = e.dc ?? statsOf(x).spellDc, sv = saveRoll(ctx, c, 'wis', ['sickened'], dc, 0, { spell: 'eyebite', by: x.id });
       ctx.log('roll', msg('log.repeatSave', { name: name(c), _sp: spKey('eyebite'), sv, dc, _ab: 'ab.wis', _res: sv >= dc ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
       if (sv >= dc) freeTarget(ctx, x, e, c.id);
     }

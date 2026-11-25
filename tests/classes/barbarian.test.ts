@@ -10,6 +10,8 @@ import * as barb from '../../server/rules/classes/barbarian.ts';
 import type { RollInfo } from '../../server/rules/classes.ts';
 import { DM, P1, fight } from './helper.ts';
 
+/** The order hero, Zib, kobold (the helper's dice give the kobold the second turn). */
+const zibBeforeFoe = (f: ReturnType<typeof fight>) => f.table.act(DM, { type: 'setInitiative', order: [{ token: 'th', init: 20 }, { token: 'tz', init: 10 }, { token: f.foe.token, init: 5 }] });
 const lastRoll = (f: ReturnType<typeof fight>) => [...f.table.state.log].reverse().find(e => e.kind === 'roll')!.text;
 const logText = (f: ReturnType<typeof fight>) => f.table.state.log.map(e => e.text).join('\n');
 /** The hero's turn ends, Zib's and the kobold's pass, the hero's next turn starts. */
@@ -100,6 +102,7 @@ test('barbarian: Rage ends early without an attack or damage, after a minute, or
   assert.match(logText(f), /rage fades/);
   // attacked a foe: it lasts; taking damage keeps it too
   const g = fight('barbarian', 1, { mut: s => Object.assign(s.scenes.s1.tokens.tz, { x: 8, y: 7 }) });
+  zibBeforeFoe(g);
   g.use('feat:rage');
   g.use('w:0', [g.foe.token]);
   g.table.act(P1, { type: 'nextTurn' });

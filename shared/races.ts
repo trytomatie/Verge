@@ -123,14 +123,25 @@ export const RACES: RaceDef[] = [
 export const raceOf = (id?: string) => RACES.find(r => r.id === id);
 export const subraceOf = (r: RaceDef | undefined, id?: string) => r?.subraces.find(s => s.id === id);
 
+/** More words in a race text that name a race (or one of its kin from other books, which share its traits here). */
+const RACE_WORDS: Record<string, string[]> = {
+  elf: ['elven', 'elves', 'eladrin', 'shadar-kai', 'sea elf', 'avariel'],
+  gnome: ['gnomish', 'svirfneblin', 'deep gnome'],
+  dwarf: ['dwarven', 'dwarves', 'duergar'],
+};
+
 /** Does a creature of this race have the trait (Gnome Cunning, Fey Ancestry)? By the sheet's race id (character
- *  creation), else by a race or subrace named in its race text (a ported PC's "Rock Gnome", an NPC's "drow"). */
+ *  creation), or by a race or subrace named in its race text (a ported PC's "Rock Gnome", an NPC's "drow", "Elven").
+ *  When the text clearly names other races than the id's (a sheet left on 'human' whose race reads "Wood Elf"),
+ *  the text wins: it is what the player or DM wrote last. */
 export function hasRaceTrait(sh: { raceId?: string; subrace?: string; race?: string }, trait: string): boolean {
+  const text = (sh.race || '').toLowerCase();
+  const said = (w: string) => new RegExp(`(^|[^a-z])${w.toLowerCase().replace(/[- ]/g, '[- ]')}($|[^a-z])`).test(text);
+  const named = (b: RaceBase, id = b.id) => [b.id, b.name, ...(RACE_WORDS[id] || [])].some(said);
   const r = raceOf(sh.raceId);
-  if (r) return r.traits.includes(trait) || !!subraceOf(r, sh.subrace)?.traits.includes(trait);
-  const words = (sh.race || '').toLowerCase();
-  const named = (b: RaceBase) => [b.id, b.name.toLowerCase()].some(w => new RegExp(`\\b${w.replace(/[- ]/g, '[- ]')}\\b`).test(words));
-  return !!words && RACES.some(x => (x.traits.includes(trait) && (named(x) || x.subraces.some(named))) || x.subraces.some(sb => sb.traits.includes(trait) && named(sb)));
+  const inText = text ? RACES.filter(x => named(x) || x.subraces.some(sb => named(sb, ''))) : [];
+  if (r && (!inText.length || inText.includes(r))) return r.traits.includes(trait) || !!subraceOf(r, sh.subrace)?.traits.includes(trait);
+  return inText.some(x => x.traits.includes(trait) || x.subraces.some(sb => sb.traits.includes(trait) && named(sb, '')));
 }
 
 /** English trait names, as they go on the sheet's feature list. */

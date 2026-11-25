@@ -17,7 +17,7 @@ import { perSquare } from '../../shared/grid.ts';
 import { HIT, pickSpell, type SpellPlan } from './monster-spells.ts';
 import { castSpell, escapeSpell } from './spells.ts';
 import { buildEntries, castTag, holdingSpell, humanHolder, weaponsOf } from '../../shared/hotbar.ts';
-import { avgHit, speedOf, statsOf, weaponInfo } from '../../shared/spells.ts';
+import { avgHit, moveSpeed, statsOf, weaponInfo } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { reachable } from '../../shared/collision.ts';
 import { charOfToken, isDmSide, scene, tokenOf, type Ctx, type Handler } from '../table.ts';
@@ -121,6 +121,8 @@ export const monsterHandlers: Record<string, Handler> = {
     if (!c) return 'That is not a creature';
     if (humanHolder(s, c)) return `${name(c)} is played by a player`; // an offline player's battle extra falls back to the AI
     if (isOut(c)) return `${name(c)} can't act (down)`;
+    // in a fight only the creature whose turn it is acts (else it acts out of turn and `next` ends someone else's turn)
+    if (cb && cb.order[cb.turn]?.tokenId !== tok.id) return `It is not ${name(c)}'s turn`;
     const eco = cb?.economy[c.id];
     const tac = parseTactics([cb?.tactics, c.libraryId && s.library[c.libraryId]?.tactics].filter(Boolean).join('; ')); // the fight's + its own
     const out: Record<string, unknown> = { name: name(c) };
@@ -151,7 +153,7 @@ export const monsterHandlers: Record<string, Handler> = {
       return finish({ ...out, waited: true });
     }
     const step = ftPer(s);
-    const budget = tac.hold ? 0 : Math.max(0, Math.floor((speedOf(c) * (has(c, 'dashing') ? 2 : 1) - (eco?.moved || 0)) / step));
+    const budget = tac.hold ? 0 : Math.max(0, Math.floor((moveSpeed(c) - (eco?.moved || 0)) / step));
 
     // flee: as far from every enemy as a Dash gets it
     const hp = c.sheet.hp;

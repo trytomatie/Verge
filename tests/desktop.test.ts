@@ -165,7 +165,7 @@ test('startServer: custom campaigns are listed, opened and served like built-in 
     for (const f of ['dm-notes.md', 'campaign.json', 'state.json']) assert.equal((await fetch(`${v.url}/c/${f}`, dm)).status, 404, `${f} is not served`);
     const sprites = await (await fetch(`${v.url}/assets/sprites/index.json`)).json();
     assert.equal(sprites.filter((x: { id: string }) => x.id === 'john').length, 1, 'a built-in sprite id wins');
-    assert.equal(sprites.find((x: { id: string }) => x.id === 'john').name, 'John');
+    assert.equal(sprites.find((x: { id: string }) => x.id === 'john').name, 'Dwarf');
     assert.ok(sprites.some((x: { id: string }) => x.id === 'grim-hero'));
     assert.equal(await (await fetch(`${v.url}/assets/sprites/grim-hero.png`)).text(), 'sprite!');
     assert.equal((await fetch(`${v.url}/assets/sprites/john.png`)).status, 200);

@@ -88,7 +88,9 @@
    cuts the names short, so nothing moves with a long scene name; too narrow for one row: two clean rows. */
 .dmscreen .dmtopbar { gap: 8px; flex-wrap: wrap; row-gap: 4px; }
 .dmscreen .dmtopbar > .dim { white-space: nowrap; }
-.dmscreen .dmtopbar > .dm-online { flex: 1 1 0; min-width: 60px; overflow: hidden; text-overflow: ellipsis; }
+.dmscreen .dmtopbar > .dm-online { flex: 0 1 auto; min-width: 60px; overflow: hidden; text-overflow: ellipsis; }
+.dmscreen .dmtopbar :is(.linkish, .chip, .tog) { white-space: nowrap; }
+.dmscreen .dmtopbar > .grow { min-width: 0; }
 .dmscreen .dm-scenepick { width: 240px; flex: none; text-overflow: ellipsis; }
 @media (max-width: 1599px) {
   .dmscreen .dm-scenepick { width: 160px; }
