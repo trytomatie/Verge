@@ -460,6 +460,11 @@ export function summon(ctx: Ctx, c: Character, me: Token, key: string, sp: Spell
     if (d > (sp.range || 30)) return refuse('err.tooFarFor', { d, what: title(key), ft: sp.range || 30 });
   }
   const tpl = lib || (s.library[`summon-${x!.id}`] ??= summonTemplate(x!, c.side));
+  // a summon-<id> entry made before its creature had a sprite gets it now (the campaign's own entries keep theirs)
+  if (tpl.id.startsWith('summon-') && !tpl.sheet.sprite) {
+    const sprite = list.find(y => `summon-${y.id}` === tpl.id)?.sprite;
+    if (sprite) tpl.sheet.sprite = sprite;
+  }
   const n = Math.min(8, summonCount(top, lib ? crValue(lib.cr) ?? top : x!.cr, sm.n, mult));
   const size = sizeCells(sizeSquares(tpl.size), g);
   const ids: Id[] = [];
