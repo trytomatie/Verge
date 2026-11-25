@@ -544,6 +544,23 @@ other PCs and runs the table).
   Settings switch "Players confirm scene changes". MCP `scene` / `create_scene` take `now` and append "Waiting for
   the players to be ready: ..." (`withWait`); `look_at_table` has a "Scene change waiting" line. app.ts clears every
   saved `Player.online` at start, so a change left waiting over a restart switches on the first broadcast.
+- **Time of day** (`shared/time.ts`, `server/time.ts`, client `client/src/time.tsx` + `dm/TimePicker.tsx`, texts
+  `shared/i18n/time.{en,de}.ts`, tests `tests/time.test.ts`, e2e `time.spec.ts`): `GameState.time = {of?, text?, day?,
+  n?}` (`of` one of `TIME_OF`: dawn ... midnight; `text` the DM's words, max 40, one plain line, shown instead of
+  the preset; `day` 1+; `n` counts changes and stays after a clear, so a client announces each change once and
+  never on load). Unset / only `n` = no banner (`hasTime`). Action `setTime {of?, text?, day?, addDays?, clear?}`,
+  DM side only (`err.timeDmOnly`): a field left out stays, ''/null/0 drops it, a preset drops the text and a
+  text the preset, `addDays` is relative (the DM's - / + use it so quick clicks never send a stale day); no
+  change = no log line; else a `sys` log line (`log.timeOf` "It is evening.", `log.timeDayOf` "Day 3, evening.",
+  `log.timeText`, `log.timeClear`...). Public: players get it through `viewFor`'s spread, the stream's
+  `partyView` lists it. `migrate` keeps only valid fields. MCP `set_time {of, text, day, add_days, clear}` (heavy
+  role live), a `Time:` line in `look_at_table` (`timeLine`), the long `rest`'s answer adds it. Client:
+  `TimePlaque` (sun / moon `icon_lib_nature_*` per preset, none for own words) at the top of the player's
+  `.hud-top` (above the turn order), on the DM's map (`.dmtime hud-top`, so the canvas narration banner goes
+  under it) and in the stream's `.stream-top` (the camera band's `top` grows by 56); `TimeAnnounce` = the new
+  time big at 34% height for 2.6 s (CSS animation), on all three. DM picker in the top bar after Bring the party
+  (select 118 px wide: presets, the current own words, Custom… = a text field, Clear the time; Day - / +); the
+  top bar (`.dmtopbar`) wraps into two rows at 1440 px (it overflowed there before), one row at 1912.
 - **Creatures as content** (`server/library.ts`, `server/library-mcp.ts`, `shared/statblock.ts`,
   `client/src/dm/CreatureEditor.tsx`): actions `libraryAdd` (`request` marks an `aiRequest` done) /
   `libraryUpdate` / `libraryRemove` (DM side), all through `cleanTemplate` (known fields only, clamped).
@@ -1022,6 +1039,7 @@ other PCs and runs the table).
 | Built looks (parts, bake, creator and creature editor) | unit-tested (bake, colours, atlas); e2e: build in the creator and the editor, token drawn on the map; placeholder art |
 | Streaming on Twitch (chat hooks, stream tab, OBS overlay) | unit-tested (IRC lines, fake socket, every hook, MCP over HTTP); e2e with the test chat and the overlay; never connected to real Twitch yet |
 | Stream page (/stream for OBS, party view, stream key) | unit-tested (party view leaks, key auth, rotation); e2e with 1920 x 1080 screenshots; soak run in Chrome; not tried in OBS itself yet |
+| Time of day (banner, announcement, DM picker, MCP set_time) | unit-tested; e2e on the DM, player and stream pages, screenshots checked (1440 x 900 DM and player, 1920 x 1080 stream) |
 | AI player seats (player MCP, runner, DM card) | unit-tested + runner end to end with a fake CLI; live: Claude Code (Sonnet) played a fight turn, shell/file/web refused; Codex flags parse but its live turn is untested (the login on this machine was revoked); gemini/qwen/copilot/cursor adapters untested |
 | Dev review tool (F9: marks, screenshot, review.json) | unit-tested (endpoint, helpers); e2e on the DM page at 2x, shot checked by eye (fonts, frames, map) |
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |

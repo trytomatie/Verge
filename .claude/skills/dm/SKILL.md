@@ -130,6 +130,8 @@ Automate every chore; never ask players to roll initiative or change HP.
   a burst water barrel (`kind=water around={x,y,radius_ft:10}`), a tipped brazier (`kind=fire`), or
   `remove=` / `clear=true`. Play monsters that know it: lure foes into oil, then fire; zap the pool.
 - Downed PCs you play: `death_save`. After the fight: `end_combat`; after a rest: `rest`.
+- Time of day: `set_time` when time passes in the story (`of=evening`, `add_days=1` after a night's rest or
+  travel, or your own words with `text=`); everyone sees it at the top of the screen.
 - Levels: `grant_level char=<PC>` (players pick on their screen; PCs you play level with sensible picks).
 - Spells as story rewards: `grant_spell char=<PC> spell=<name>` (any spell; `per=` for N uses per long rest, 0 = at will).
   A new PC for the party: `create_pc cls=<class>` (a suggested starter build).

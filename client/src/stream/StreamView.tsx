@@ -17,6 +17,8 @@ import { useSfx } from '../sfx.tsx';
 import { condIcon } from '../icons.ts';
 import { uiHave } from '../player/bar.tsx';
 import { charOfToken, condName, HpBar, isDown, logText, Portrait, tokensOf } from '../ui.tsx';
+import { TimeAnnounce, TimePlaque } from '../time.tsx';
+import { hasTime } from '../../../shared/time.ts';
 import './stream.css';
 
 const noSend = async () => ({ ok: false });
@@ -36,13 +38,19 @@ function StreamView({ state, me }: { state: GameState; me: Me }) {
   return (
     <div className="stream" data-ui={opts.ui ? '1' : '0'}>
       {scene && !state.settings.prep ? (
-        <MapView state={state} me={me} send={noSend} watch={{ follow: followOf(state), scale: opts.scale, top: opts.ui && state.combat ? 180 : 0, bottom: opts.ui ? 130 : 0 }} />
+        <MapView state={state} me={me} send={noSend} watch={{ follow: followOf(state), scale: opts.scale, top: opts.ui ? (state.combat ? 180 : 0) + (hasTime(state.time) ? 56 : 0) : 0, bottom: opts.ui ? 130 : 0 }} />
       ) : (
         <div className="curtain"><span className="win ttl">{t('pl.preparing')}</span></div>
       )}
       {opts.ui && (
         <>
-          {state.combat && <TurnOrder state={state} />}
+          {(state.combat || hasTime(state.time)) && (
+            <div className="stream-top hud-top">
+              <TimePlaque time={state.time} className="streamtime" />
+              {state.combat && <TurnOrder state={state} />}
+            </div>
+          )}
+          <TimeAnnounce time={state.time} />
           <Subtitles log={state.log} />
           <PartyRow state={state} />
           <DiceOverlay state={state} me={me} />
@@ -58,7 +66,7 @@ function TurnOrder({ state }: { state: GameState }) {
   const cur = cb.turn >= 0 ? cb.order[cb.turn]?.tokenId : undefined;
   const now = cur ? charOfToken(state, cur) : undefined;
   return (
-    <div className="stream-top hud-top">
+    <>
       <div className="win row stream-init" aria-label={t('spage.round', { round: cb.round })}>
         <span className="ttl stream-round">{t('spage.round', { round: cb.round })}</span>
         {cb.order.map(o => {
@@ -74,7 +82,7 @@ function TurnOrder({ state }: { state: GameState }) {
         })}
       </div>
       {now && <div className="win stream-now ttl">{now.sheet.name}</div>}
-    </div>
+    </>
   );
 }
 

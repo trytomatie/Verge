@@ -38,6 +38,8 @@ import type { Brush } from '../map/api.ts';
 import { SoundPicker } from '../sfx.tsx';
 import { AudioSettings } from '../audio/ui.tsx';
 import { StreamLink } from '../stream/StreamLink.tsx';
+import { TimePicker } from './TimePicker.tsx';
+import { TimeAnnounce, TimePlaque } from '../time.tsx';
 import { Toggle } from '../toggle.tsx';
 import { SceneReadyDm } from '../sceneready.tsx';
 import { dmTokenItems, doorItems, doorTitle, TokenMenu, type DoorMenuAt, type MenuAt } from '../tokenmenu.tsx';
@@ -173,6 +175,9 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           )}
           <ReplayBar rp={rp} over />
           {!rv && <SceneReadyDm state={state} />}
+          {/* hud-top: the narration banner goes under the time plaque (map/stage.ts) */}
+          <TimePlaque time={state.time} className="dmtime hud-top" />
+          <TimeAnnounce time={state.time} />
           {menu && (
             <TokenMenu key={`${menu.token}:${menu.x}:${menu.y}`} at={menu} title={charOfToken(state, menu.token)?.sheet.name || state.scenes[state.activeScene]?.tokens[menu.token]?.name || ''}
               onClose={() => setMenu(null)} items={dmTokenItems(state, menu.token, {
@@ -348,11 +353,12 @@ function TopBar({ state }: { state: GameState }) {
     return () => removeEventListener('keydown', key);
   }, []);
   return (
-    <div className="win row" style={{ gap: 10 }}>
+    <div className="win row dmtopbar" style={{ gap: 10 }}>
       <select className="field" value={state.activeScene} onChange={e => switchToScene(e.target.value)} aria-label={t('dm.scene')}>
         {scenes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select>
       <Toggle on={party} onChange={on => setParty(bringParty(on))} title={t('dm.bringPartyTip')} label={t('dm.bringParty')} />
+      <TimePicker state={state} />
       <span className="dim">{online.length ? t('dm.online', { names: online.map(p => p.name).join(', ') }) : t('dm.nobodyOnline')}</span>
       <span className="grow" />
       <span className="dim" style={{ color: state.settings.aiRole === 'off' ? undefined : '#9cf09c' }}>{t('dm.ai', { _role: `ai.short.${state.settings.aiRole}` })}</span>

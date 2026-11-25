@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { GameState } from '../shared/types.ts';
 import { migrateSheet } from '../shared/classes/index.ts';
+import { cleanTimeText, isTimeOf, TIME_DAY_MAX } from '../shared/time.ts';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -46,7 +47,22 @@ export function migrate(s: GameState): GameState {
       Object.assign(m, { facts, feelings: m.feelings && typeof m.feelings === 'object' ? m.feelings : {}, n, changed: m.changed || 0, name: m.name || k });
     }
   }
+  const time = migrateTime(s.time);
+  if (time) s.time = time;
+  else delete s.time;
   return s;
+}
+
+/** The time of day (shared/time.ts) from an older or hand-edited save: unset stays unset, broken fields go. */
+function migrateTime(tm: unknown): GameState['time'] {
+  if (!tm || typeof tm !== 'object') return undefined;
+  const o = tm as Record<string, unknown>, text = typeof o.text === 'string' ? cleanTimeText(o.text) : '', day = Number(o.day), n = Number(o.n);
+  const out: NonNullable<GameState['time']> = {};
+  if (isTimeOf(o.of)) out.of = o.of;
+  if (text) out.text = text;
+  if (Number.isInteger(day) && day >= 1 && day <= TIME_DAY_MAX) out.day = day;
+  if (Number.isInteger(n) && n > 0) out.n = n;
+  return Object.keys(out).length ? out : undefined;
 }
 
 const HISTORY_MS = 5 * 60_000;

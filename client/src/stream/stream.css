@@ -14,6 +14,10 @@
 .stream-fighter { gap: 4px; align-items: center; flex: none; }
 .stream-fighter.side-enemy .bar > i { --hp-a: #d44a3a; }
 .stream-now { font-size: 24px; padding: 2px 14px; }
+/* the time of day plaque above the turn order (client/src/time.tsx) */
+.timeplaque.streamtime { --s: 2px; padding: 2px 14px 2px 8px; }
+.timeplaque.streamtime .ttl { font-size: 24px; line-height: 30px; }
+.timeplaque.streamtime .uiico { margin: -5px 0; }
 
 /* the party */
 .stream-party { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; justify-content: center; align-items: stretch; width: max-content; max-width: 64vw; }

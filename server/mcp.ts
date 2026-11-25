@@ -60,6 +60,8 @@ import { encounterTools } from './encounter-mcp.ts';
 import { sceneWords } from './mapwords.ts';
 import { notReady, waitedFor } from './sceneready.ts';
 import { streamTools } from './stream-mcp.ts';
+import { timeLine } from './time.ts';
+import { TIME_OF } from '../shared/time.ts';
 import type { Stream } from './stream.ts';
 
 const AI = { role: 'ai' } as const;
@@ -336,6 +338,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       L.push(...sceneWords(s)); // named areas, where each creature stands (from the engine), prepared fights (server/mapwords.ts)
       if (sc.notes) L.push(`Scene notes${sc.notes.length > 500 ? ' (newest part)' : ''}: ${tail(sc.notes, 500)}`);
     }
+    L.push(timeLine(s.time)); // the time of day banner (server/time.ts)
     if (s.combat) {
       const cb = s.combat;
       const cur = cb.order[cb.turn];
@@ -523,6 +526,21 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       description: 'Narration for the whole table (banner + log). Big moments only: scene openings, reveals, a boss falling. 1-3 sentences. banner:false = log only.',
       shape: { text: z.string(), banner: z.boolean().optional() },
       fn: a => run('narrate', { text: a.text, banner: a.banner }),
+    },
+    {
+      name: 'set_time',
+      description: 'The time of day everyone sees at the top of the screen ("Day 3 · Evening"); a change is announced on every screen and logged. Use it when time passes in the story: travel, rests, the next day. of = a preset; text = your own words instead (max 40 characters, e.g. "Late at night"); day = the day number (1+), add_days = move it on (1 = the next day). Fields left out stay; text "" drops your words, day 0 drops the day; clear = no banner.',
+      shape: {
+        of: z.enum(TIME_OF).optional(),
+        text: z.string().optional(),
+        day: z.number().int().optional(),
+        add_days: z.number().int().optional(),
+        clear: z.boolean().optional(),
+      },
+      fn: a => {
+        const r = run('setTime', { of: a.of, text: a.text, day: a.day, addDays: a.add_days, clear: a.clear });
+        return r.startsWith('Refused') ? r : `${r === 'ok' ? 'No change.' : r}\n${timeLine(st().time)}`;
+      },
     },
     {
       name: 'move_token',
@@ -895,7 +913,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
             chars.push(c.id);
           }
         }
-        return run('rest', { kind: a.kind, chars });
+        const r = run('rest', { kind: a.kind, chars });
+        return a.kind === 'long' && !r.startsWith('Refused') ? `${r}\n${timeLine(st().time)} (set_time if the rest moved it on)` : r;
       },
     },
     // ---- dialogue

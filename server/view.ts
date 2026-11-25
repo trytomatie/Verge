@@ -172,6 +172,7 @@ export function partyView(s: GameState): GameState {
     queue: [],
     narration: s.narration,
     audio: s.audio,
+    time: s.time,
     logN: s.logN,
   };
 }

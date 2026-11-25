@@ -24,6 +24,7 @@ import { areaHandlers } from './areas.ts';
 import { encounterHandlers, fireTriggers, triggerSnap } from './encounters.ts';
 import { streamHandlers } from './stream.ts';
 import { askSceneChange, sceneReadyHandlers } from './sceneready.ts';
+import { timeHandlers } from './time.ts';
 import { provokingWalk } from './rules/opportunity.ts';
 import { sizeSquares } from '../shared/statblock.ts';
 import { cellFeet, cellsToSquares, sizeCells } from '../shared/grid.ts';
@@ -528,7 +529,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
   let state = initial;
   const undoStack: string[] = [];
   const redoStack: string[] = []; // what undo took back; any new change clears it
-  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...askHandlers, ...jobHandlers, ...memoryHandlers, ...dmToolHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...areaHandlers, ...encounterHandlers, ...streamHandlers, ...sceneReadyHandlers, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...askHandlers, ...jobHandlers, ...memoryHandlers, ...dmToolHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...areaHandlers, ...encounterHandlers, ...streamHandlers, ...sceneReadyHandlers, ...timeHandlers, ...rulesHandlers };
 
   function makeCtx(actor: Actor): Ctx {
     return {
