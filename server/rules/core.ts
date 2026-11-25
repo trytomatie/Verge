@@ -38,7 +38,8 @@ export const spellHooks: {
   rider?: (ctx: Ctx, h: Hit) => void; // a smite's rider after its hit landed (server/rules/spells.ts)
   timed?: (ctx: Ctx, c: Character, cond: string, t: NonNullable<Hit['timed']>) => void; // a condition for a short while
   zero?: (ctx: Ctx, c: Character) => boolean; // damage would drop it to 0 HP: true = it stays at 1 (Death Ward)
-  moved?: (ctx: Ctx, t: Token, path: Sq[]) => void; // a token walked or was pushed along this path (zones: server/rules/zones.ts)
+  moved?: (ctx: Ctx, t: Token, path: Sq[], willing?: boolean) => void; // a token walked or was pushed (willing false) along this path (zones: server/rules/zones.ts)
+  absorb?: (ctx: Ctx, c: Character, n: number, type: string, by?: Id) => number; // elemental damage about to land: Absorb Elements may halve it
   fence?: (ctx: Ctx, t: Token, path: Sq[]) => Sq[]; // the part of a walk it may take (Antilife Shell keeps it out)
 } = {};
 /** The creature whose spell is resolving right now (Protection from Evil and Good asks what kind of creature a charm
@@ -136,6 +137,7 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   if (!adeptIgnores(o.by ? ctx.state.characters[o.by] : undefined, o.type)) n = resisted(c.sheet, n, o.type); // a stat block's immunities, resistances, vulnerabilities (Elemental Adept ignores its element's resistance)
   // Blade Ward; resistances don't stack, so not on top of Rage's
   if (has(c, 'blade ward') && !has(c, 'raging') && !o.spell && (!o.type || /bludg|pierc|slash/.test(o.type))) n = Math.floor(n / 2); // weapon attacks only
+  if (n > 0 && o.type && spellHooks.absorb) n = spellHooks.absorb(ctx, c, n, o.type, o.by); // Absorb Elements (server/rules/spells.ts)
   const type = o.type ? ` ${o.type}` : ''; // shortcut: damage types stay English in every language, translate when it bothers anyone
   if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: n, crit: o.crit || undefined, ...(o.type ? { kind: o.type } : {}) });
   if (c.kind === 'pc' && hp.cur <= 0) {
@@ -463,6 +465,19 @@ export function route(s: GameState, t: Token, x: number, y: number): Sq[] | null
   return segmentClear(sc, t, { x, y }, t.size) ? [[t.x, t.y], [x, y]] : findPath(sc, t, { x, y }, t.size);
 }
 
+/** Set while a push, pull or shove moves a creature (not of its own will: Booming Blade doesn't go off). */
+export const forcedWalk = { on: false };
+/** A walk that isn't the creature's own (pushed, pulled, shoved). */
+export function forced(ctx: Ctx, t: Token, x: number, y: number) {
+  const was = forcedWalk.on;
+  forcedWalk.on = true;
+  try {
+    walk(ctx, t, x, y, false);
+  } finally {
+    forcedWalk.on = was;
+  }
+}
+
 /** Moves a token (walking animation) along `path` (default: straight) and counts the feet against the
  *  turn's movement. */
 export function walk(ctx: Ctx, t: Token, x: number, y: number, count = true, path: Sq[] = [[t.x, t.y], [x, y]], run = false) {
@@ -480,5 +495,5 @@ export function walk(ctx: Ctx, t: Token, x: number, y: number, count = true, pat
   t.facing = Math.abs(x - lx) >= Math.abs(y - ly) ? (x > lx ? 'right' : 'left') : y > ly ? 'down' : 'up';
   t.x = x;
   t.y = y;
-  spellHooks.moved?.(ctx, t, path);
+  spellHooks.moved?.(ctx, t, path, !forcedWalk.on);
 }

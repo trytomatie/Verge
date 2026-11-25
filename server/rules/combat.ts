@@ -26,7 +26,7 @@ import { boxesSee } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 import {
   addCond, adjFt, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, heal, hostile, inArea, initRoll, isFightCond, isOut,
-  name, natOf, pointFt, rollEv, saveRoll, setDead, settle, signed, skillMsg, spellHooks, stamp, walk, applyHit, type Hit,
+  name, natOf, pointFt, rollEv, saveRoll, setDead, settle, signed, skillMsg, spellHooks, stamp, walk, forced, applyHit, type Hit,
 } from './core.ts';
 
 type Refusal = string;
@@ -264,7 +264,7 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       }
       const nx = r.t.x + Math.sign(r.t.x - me.x), ny = r.t.y + Math.sign(r.t.y - me.y);
       const push = freeAt(s, nx, ny, r.t.size, r.t.id);
-      if (push) walk(ctx, r.t, nx, ny, false);
+      if (push) forced(ctx, r.t, nx, ny);
       else addCond(r.c, 'prone', ctx);
       ctx.log('roll', msg(push ? 'log.shovePush' : 'log.shoveProne', { target: name(r.c), mine, theirs }), { who });
       return { data: { success: true, pushed: push } };

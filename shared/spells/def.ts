@@ -63,7 +63,7 @@ export interface SpellDef {
   foes?: boolean; // an area that only touches the caster's foes (with `count`: at most that many, Slow)
   up?: { dmg?: string; count?: number; every?: number; hp?: number; temp?: number; size?: number }; // per slot level above (size: ft more radius, Confusion)
   zone?: Zone; // the area stays on the map while the spell lasts (server/rules/zones.ts)
-  escape?: 'str' | 'strdex' | 'int' | 'wis'; // the held creature's action ends it for that creature: a STR (or STR/DEX) check, an Investigation check (Phantasmal Force), a WIS save (Otto's Irresistible Dance)
+  escape?: 'str' | 'strdex' | 'int' | 'wis' | 'scrape'; // the held creature's action ends it for that creature: a STR (or STR/DEX) check, an Investigation check (Phantasmal Force), a WIS save (Otto's Irresistible Dance), no roll at all (Tasha's Caustic Brew: scraped off)
   // --- timing and riders (server/rules/spells.ts)
   until?: 'end'; // a 1-round spell lasts until the end of the caster's next turn (Color Spray, Guiding Bolt, Blade Ward)
   timed?: 'start' | 'end' | 'tstart' | 'tend'; // its condition ends at the start/end of the caster's next turn (t: the target's)
@@ -108,6 +108,11 @@ export interface SpellDef {
   shell?: boolean; // a zone around the caster that creatures other than undead and constructs can't enter (Antilife Shell)
   difficult?: boolean; // its zone is difficult terrain (Spike Growth, Web, Grease, Entangle, Sleet Storm)
   item?: { name: string; n: number }; // creates items in the caster's inventory (Goodberry: 10 berries)
+  // --- Xanathar's / Tasha's (shared/spells/xge-tce.ts)
+  blade?: 'boom' | 'leap'; // a melee weapon attack with the caster's weapon plus the spell (Booming Blade, Green-Flame Blade)
+  flat?: boolean; // a cantrip whose dice don't grow at levels 5/11/17 (Magic Stone)
+  shots?: number; // uses before it ends: `again` throws (Magic Stone 3), a mark's hits (Flame Arrows 12; up.count more a slot)
+  lure?: boolean; // a failed save pulls the creature (`push`), and only then, within 5 ft, it takes the damage (Lightning Lure)
 }
 
 /** Creatures a summoning spell brings: `from` = where to pick them (shared/summons.ts groups, or library ids),
@@ -120,6 +125,7 @@ export interface Summon {
   up?: Record<number, number>;
   more?: Record<number, number>;
   stay?: boolean;
+  spirit?: boolean; // its stat block grows with the slot level (Tasha's: Summon Construct; shared/summons.ts spiritTemplate)
 }
 
 /** What a smite does once its weapon hit lands. */
@@ -166,6 +172,7 @@ export interface Zone {
   ram?: boolean; // moved onto a creature, that creature saves against it (Flaming Sphere)
   quiet?: boolean; // moving it (`again`) hits nobody by itself (Gust of Wind: a new direction)
   wind?: boolean; // moving toward the caster inside it costs double (Gust of Wind)
+  once?: boolean; // a trap: the first creature it touches springs it, then only its hold on that creature stays (Snare)
 }
 
 export type Row = Partial<Omit<SpellDef, 'lvl' | 'kind' | 'school' | 'time' | 'comp' | 'dur' | 'rounds' | 'classes'>>;

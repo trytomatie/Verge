@@ -80,6 +80,12 @@ function hit(ctx: Ctx, z: Running, chars: Character[], alt?: ZoneHit) {
     if (spec.cond && r.failed.length) {
       e.targets = [...new Set([...e.targets, ...r.failed])];
       e.conds = spec.cond.split(',');
+      if (sp.repeat) e.save ??= { ab: sp.repeat, dc }; // Snare: a save at the end of each of its turns
+    }
+    if (zone.once) {
+      // a trap (Snare): sprung, the area is gone; the spell lasts while it holds someone
+      delete e.zone;
+      if (!e.targets.length) endEffect(ctx, x, e, true);
     }
     for (const id of r.failedAll) {
       const eco = zone.lose ? ctx.state.combat?.economy[id] : undefined;

@@ -60,6 +60,7 @@ export const ANY_CANTRIPS = [
   'acid splash', 'blade ward', 'chill touch', 'dancing lights', 'druidcraft', 'eldritch blast', 'fire bolt', 'friends', 'guidance', 'light', 'mage hand',
   'mending', 'message', 'minor illusion', 'poison spray', 'prestidigitation', 'produce flame', 'ray of frost', 'resistance', 'sacred flame', 'shillelagh',
   'shocking grasp', 'spare the dying', 'thaumaturgy', 'thorn whip', 'true strike', 'vicious mockery', 'toll the dead', 'word of radiance', 'thunderclap',
+  'booming blade', 'create bonfire', 'frostbite', 'green-flame blade', 'lightning lure', 'magic stone', 'sword burst',
 ];
 /** Book of Ancient Secrets: 1st-level ritual spells of any class (PHB). */
 export const FIRST_RITUALS = ['alarm', 'comprehend languages', 'detect magic', 'detect poison and disease', 'find familiar', 'identify', 'illusory script', 'purify food and drink', 'speak with animals', "tenser's floating disk", 'unseen servant'];

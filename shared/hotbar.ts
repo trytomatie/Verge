@@ -267,6 +267,12 @@ function spellEntry(c: Character, key: string, sp: SpellDef, s?: GameState): Hot
   switch (sp.kind) {
     case 'atk':
       Object.assign(e, setup ? { target: 'self' } : { target: 'token', hit: st.spellAtk });
+      if (sp.blade) {
+        // Booming Blade, Green-Flame Blade: the attack is the caster's melee weapon's
+        const w = weaponsOf(c).find(x => weaponInfo(x).reach > 0 && !/unarmed/i.test(x.name));
+        if (w) Object.assign(e, { hit: w.bonus, damage: w.damage });
+        else Object.assign(e, block(msg('err.noMeleeWeapon')));
+      }
       break;
     case 'save':
     case 'auto':
@@ -357,8 +363,8 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
   if (c.conditions.includes('jumping')) out.push({ id: 'act:jump', name: 'Jump', nameMsg: msg('hb.jump'), kind: 'action', cost: 'free', target: 'area', rangeFt: c.sheet.abilities.str * 3, ...text(msg('hb.jump.text')) });
   const held = s && holdingSpell(s, c);
   if (held) {
-    // Web: Escape; Phantasmal Force: Investigate (see through it); Otto's Irresistible Dance: a WIS save
-    const how = SPELLS[held.e.spell].escape, k = how === 'int' ? 'hb.seeThrough' : how === 'wis' ? 'hb.danceSave' : 'hb.escape';
+    // Web: Escape; Phantasmal Force: Investigate (see through it); Otto's Irresistible Dance: a WIS save; Caustic Brew: scrape it off
+    const how = SPELLS[held.e.spell].escape, k = how === 'int' ? 'hb.seeThrough' : how === 'wis' ? 'hb.danceSave' : how === 'scrape' ? 'hb.scrape' : 'hb.escape';
     out.push({ id: 'act:escape', name: english(msg(k)), nameMsg: msg(k), kind: 'action', cost: 'action', target: 'self', ...text(msg(`${k}.text`)) });
   }
   // a door within 5 ft: open or close the nearest one (a free object interaction, server/rules/doors.ts)

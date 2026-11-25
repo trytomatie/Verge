@@ -151,6 +151,7 @@ export interface SpellEffect {
   marker?: Id; // its token on the map (Spiritual Weapon, Grasping Vine)
   summoned?: Id[]; // characters it brought (removed when it ends unless the spell says they stay)
   full?: boolean; // it lasted its whole duration (Banishment: a native of another plane stays there)
+  used?: number; // shots used of a spell with `shots` (Magic Stone's pebbles, Flame Arrows' ammunition)
 }
 
 /** Where a lasting spell area is: the aimed square and the caster's square when it was cast (a wall stands
@@ -185,6 +186,7 @@ export interface ReactionAsk {
   oa?: OpportunityPause; // an opportunity attack: the mover's walk waits for the answer (server/rules/opportunity.ts)
   counter?: { key: string; targets: Id[]; slot: number; level: number; at?: [number, number]; dir?: string; pick?: string }; // Counterspell: the spell waits for the answer
   missile?: { key: string; targets: Id[]; slot: number }; // Shield against Magic Missile: the darts wait for the answer
+  absorb?: { type: string; n: number }; // Absorb Elements: the damage just taken (a yes gives back what resistance would have saved)
 }
 
 /** A walk paused where it left a player's reach: the rest of it, or the action to run again after the answer. */

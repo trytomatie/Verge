@@ -20,7 +20,7 @@ import { revert, shapeInto } from './classes/druid.ts';
 import { BEASTS, type Beast } from '../../shared/classes/druid.ts';
 import { sizeCells } from '../../shared/grid.ts';
 import { crText } from '../../shared/classes/druid.ts';
-import { summonCount, summonTemplate, summonable } from '../../shared/summons.ts';
+import { spiritTemplate, summonCount, summonTemplate, summonable } from '../../shared/summons.ts';
 import { sizeSquares } from '../../shared/statblock.ts';
 
 const spKey = (key: string) => `sp.${key}`;
@@ -459,7 +459,8 @@ export function summon(ctx: Ctx, c: Character, me: Token, key: string, sp: Spell
     const d = pointFt(s, me, at);
     if (d > (sp.range || 30)) return refuse('err.tooFarFor', { d, what: title(key), ft: sp.range || 30 });
   }
-  const tpl = lib || (s.library[`summon-${x!.id}`] ??= summonTemplate(x!, c.side));
+  // Summon Construct: the spirit's numbers come from the slot and the caster's spell attack, made fresh each cast
+  const tpl = lib || (sm.spirit ? (s.library[`summon-${x!.id}`] = spiritTemplate(x!, slot, statsOf(c).spellAtk, c.side)) : (s.library[`summon-${x!.id}`] ??= summonTemplate(x!, c.side)));
   // a summon-<id> entry made before its creature had a sprite gets it now (the campaign's own entries keep theirs)
   if (tpl.id.startsWith('summon-') && !tpl.sheet.sprite) {
     const sprite = list.find(y => `summon-${y.id}` === tpl.id)?.sprite;

@@ -1,6 +1,6 @@
 // The artificer's spell list (Tasha's Cauldron of Everything). Kept as its own table instead of a class letter
-// in the spell rows: the rows' `classes` are checked against the PHB lists (tests/spell-audit). Keys of spells
-// the data doesn't have yet are listed too; classSpells('artificer') only returns the ones that exist.
+// in the spell rows: the rows' `classes` are checked against the PHB lists (tests/spell-audit). Every key is in
+// the data (the Xanathar's / Tasha's ones in xge-tce.ts); tests/spell-audit/extras.test.ts checks it.
 export const ARTIFICER_SPELLS: string[] = [
   // cantrips
   'acid splash', 'booming blade', 'create bonfire', 'dancing lights', 'fire bolt', 'frostbite', 'green-flame blade', 'guidance', 'light', 'lightning lure',

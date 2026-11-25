@@ -187,7 +187,7 @@ export function speedOf(c: Character) {
   v += (has('longstrider') ? 10 : 0) - (has('chilled') ? 10 : 0);
   if (has('hasted') || has('speedy')) v *= 2; // speedy: Boots of Speed (doubling twice doesn't stack)
   if (has('slowed')) v /= 2;
-  if (has('halfspeed')) v /= 2; // inside Spirit Guardians
+  if (has('halfspeed') || has('buffeted')) v /= 2; // inside Spirit Guardians, inside someone's Warding Wind
   if (has('sphered')) v /= 2; // Otiluke's Resilient Sphere: it rolls the sphere at half its speed
   return Math.max(0, Math.floor(v));
 }

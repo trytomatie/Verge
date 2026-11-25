@@ -14,6 +14,7 @@ import { answerOpportunity } from './opportunity.ts';
 import { giveAway } from '../sight.ts';
 import { globeBlocks, inSilence, shellBlocks, zoneCast, zoneShift, zoneTurnEnd, zoneTurnStart } from './zones.ts';
 import { maxDice, typeOf } from './spell-conds.ts';
+import { ELEMENTS, bladeStrike, boomingMoved, lureAfter } from './spells-xge.ts';
 import { surfaceCast, surfaceTurnStart } from './surfaces.ts';
 import {
   afterCast, arrowAfter, banishToken, controlTurnEnd, controlTurnStart, effectGone, fleeWhispers, heatAfter, keepUp, landNear, metalOf, reachBlock, ridersTurnEnd, ridersTurnStart,
@@ -25,7 +26,7 @@ import { lineOf, parseLine } from '../../shared/items.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import {
   addCond, applyHit, attackRoll, bodies, checkRoll, dropConds, freeAt, ftPer, gap, pointFt, has, heal, hostile, inArea, isOut, name, rollEv,
-  rollMods, saveRoll, settle, setDead, signed, spellHooks, stamp, walk, damage, adjFt, acting, type Hit,
+  rollMods, saveRoll, settle, setDead, signed, spellHooks, stamp, forced, damage, adjFt, acting, type Hit,
 } from './core.ts';
 import { scene } from '../table.ts';
 
@@ -255,15 +256,18 @@ spellHooks.marks = (ctx, att, targetTok, a) => {
     if ((sp.melee && !a.melee) || (sp.ranged && a.melee)) continue; // smites: melee; Hail of Thorns, Lightning Arrow: ranged
     const e = activeOf(att, key);
     const dice = spellDice(sp, e?.slot ?? sp.lvl, 1, sp.dice || '1d4');
+    const type = (sp.pickAs === 'type' && e?.pick) || sp.type; // Absorb Elements: the element it took in
     if (!sp.dice) {
       // Ensnaring Strike: no extra damage on the hit, only its rider
     } else if (sp.onHit?.replace) out.replace = { expr: dice, type: sp.type || '' }; // Lightning Arrow: instead of the weapon's damage
     else if (sp.onHit?.burst) {
       // Hail of Thorns: no extra dice on the hit; its rider does it all
-    } else if (sp.type) out.parts.push({ expr: dice, type: sp.type }); // its own damage type (resisted apart)
+    } else if (type) out.parts.push({ expr: dice, type }); // its own damage type (resisted apart)
     else out.expr += `+${dice}`; // Hunter's Mark: the weapon's type
     out.names.push(key);
     if (sp.onHit) out.rider = key;
+    // Flame Arrows: twelve pieces of ammunition (two more a slot above 3rd)
+    if (sp.shots && e && (e.used = (e.used || 0) + 1) >= sp.shots + Math.max(0, e.slot - sp.lvl) * (sp.up?.count || 0)) spent.push(e);
     if (sp.once && e && !sp.onHit?.stays) spent.push(e);
     else if (sp.once && e) {
       // the smite is spent but the spell goes on (Searing burns, Blinding blinds): only the mark goes
@@ -314,15 +318,36 @@ spellHooks.hurt = (ctx, c, by) => {
   castReaction(ctx, c, 'hellish rebuke', [them]);
 };
 
-function castReaction(ctx: Ctx, c: Character, key: string, targets: Token[]) {
+function castReaction(ctx: Ctx, c: Character, key: string, targets: Token[], pick?: string) {
   const me = tokenOfChar(ctx.state, c.id);
   if (!me) return;
-  const r = castSpell(ctx, c, me, key, targets, {});
+  const r = castSpell(ctx, c, me, key, targets, pick ? { pick } : {});
   if (isRefusal(r)) return;
   const eco = ctx.state.combat?.economy[c.id];
   if (eco) eco.reaction = false;
   if (key === 'shield') ctx.log('act', msg('log.shieldUp', { _sp: spKey(key), ac: acNow(c) }), { who: name(c) });
+  if (key === 'absorb elements') {
+    // resistance to that element until its next turn starts (spell-conds.ts); the mark waits for its melee hit
+    const e = activeOf(c, key);
+    addCond(c, 'absorbing');
+    if (e) e.self = [...(e.self || []), 'absorbing'];
+    ctx.log('act', msg('log.absorbs', { name: name(c), type: pick || '' }), { who: name(c) });
+  }
 }
+
+/** Absorb Elements: acid, cold, fire, lightning or thunder damage about to land (core.ts damage). The AI and NPCs
+ *  cast it at once and take half; a player is asked, and a yes gives back the half resistance would have saved. */
+spellHooks.absorb = (ctx, c, n, type, by) => {
+  if (!ELEMENTS.includes(type) || has(c, 'absorbing') || c.ask || !canReact(ctx, c, 'absorb elements') || c.sheet.resist?.includes(type) || c.sheet.immune?.includes(type)) return n;
+  if (asks(ctx, c)) {
+    const x = by ? ctx.state.characters[by] : undefined;
+    c.ask = { id: newId('r'), spell: 'absorb elements', by: by || c.id, byName: x ? name(x) : '', absorb: { type, n } };
+    ctx.log('act', msg('log.reactWait', { name: name(c), _sp: spKey('absorb elements') }));
+    return n;
+  }
+  castReaction(ctx, c, 'absorb elements', [], type);
+  return Math.floor(n / 2);
+};
 const acNow = (c: Character) => c.sheet.ac + (has(c, 'shield') ? 5 : 0); // only for the log line
 
 /** The foe that may counter a spell: hostile, Counterspell ready, within 60 ft, seeing the caster. */
@@ -396,6 +421,14 @@ function answer(ctx: Ctx, c: Character, yes: boolean, expired = false) {
     return void castSpell(ctx, caster, me, ask.missile.key, targets, { prepaid: ask.missile.slot, asked: true });
   }
   const yesOk = yes && canReact(ctx, c, ask.spell);
+  if (ask.absorb) {
+    // Absorb Elements: the damage is already in; resistance would have saved half of it
+    if (!yesOk) return;
+    castReaction(ctx, c, 'absorb elements', [], ask.absorb.type);
+    const back = Math.floor(ask.absorb.n / 2);
+    if (back && !has(c, 'dead')) heal(ctx, c, back, title('absorb elements'));
+    return;
+  }
   if (ask.spell === 'shield') {
     if (yesOk) {
       castReaction(ctx, c, 'shield', []);
@@ -414,6 +447,12 @@ export function escapeSpell(ctx: Ctx, c: Character): Result {
   if (!h) return refuse('err.nothingToEscape');
   const dc = h.e.dc ?? statsOf(h.x).spellDc, how = SPELLS[h.e.spell].escape;
   let total: number;
+  if (how === 'scrape') {
+    // Tasha's Caustic Brew: the action scrapes the acid off, no roll
+    ctx.log('act', msg('log.scraped', { _sp: spKey(h.e.spell) }), { who: name(c) });
+    freeTarget(ctx, h.x, h.e, c.id);
+    return { data: { escaped: true } };
+  }
   if (how === 'wis') {
     // Otto's Irresistible Dance: the action goes on a WIS save
     total = saveRoll(ctx, c, 'wis', h.e.conds, dc);
@@ -567,6 +606,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
   if (a.ritual) ctx.log('act', msg('log.spRitual', { _sp: spKey(key) }), { who: name(c) });
   const hold = r.hold;
   let made: SpellEffect | undefined;
+  if (again && active && sp.shots && (active.used = (active.used || 0) + 1) >= sp.shots) endEffect(ctx, c, active); // Magic Stone: three pebbles
   if (again && active && hold.targets.length) {
     active.targets = [...new Set([...active.targets, ...hold.targets])];
     const conds = condsOf(sp);
@@ -654,6 +694,11 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       if (walled) return refuse('err.inSphere', { name: name(has(c, 'sphered') ? c : walled) }); // Otiluke's Resilient Sphere
       const globed = ok.find(x => globeBlocks(ctx, c, x, slot));
       if (globed) return refuse('err.globe', { name: name(globed) }); // Globe of Invulnerability
+      if (sp.blade) {
+        // Booming Blade, Green-Flame Blade: a weapon attack at a creature within 5 ft (server/rules/spells-xge.ts)
+        const far = tooFar(ctx, me, targets[0], sp.range || 5, nm);
+        return far || bladeStrike(ctx, c, me, key, sp, targets);
+      }
       if (sp.control === 'weapon') {
         cast(targets[0]);
         return weaponStrike(ctx, c, me, key, sp, slot, targets, a, again, dmg || '0'); // Spiritual Weapon strikes from where it floats
@@ -717,11 +762,16 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         hold0.marker = v.id;
       }
       let rolled = 0;
-      if (dmg) {
+      if (dmg && !sp.lure) {
         const wounded = sp.hurt && chars[0].sheet.hp.cur < chars[0].sheet.hp.max; // Toll the Dead
         rolled = Math.max(0, rollEv(ctx, who, `${nm} damage`, wounded ? spellDice(sp, slot, st.castLevel, sp.hurt) : mainOf(dmg)).total);
       }
       list.forEach(t => cast(t));
+      if (sp.lure) {
+        // Lightning Lure: pulled on a failed save, then the lightning only within 5 ft (server/rules/spells-xge.ts)
+        const r = saves(ctx, c, key, { ...sp, dmg: undefined }, chars, 0, st.spellDc, slot);
+        return { data: { ...r.data, damage: lureAfter(ctx, c, key, sp, r.failedAll, dmg) }, hold: none };
+      }
       const r = saves(ctx, c, key, sp, chars, rolled, st.spellDc, slot, splitRoll(), pullFrom);
       if (sp.flee) fleeWhispers(ctx, c, r.failedAll); // Dissonant Whispers: its reaction goes on running away
       return { data: r.data, hold: { ...hold0, targets: r.failed } };
@@ -1137,6 +1187,13 @@ spellHooks.cond = (ctx, c, cond) => {
   if (eco && NO_REACTION.includes(cond)) eco.reaction = false;
 };
 
+/** Walks: the zones (zones.ts) first, then Booming Blade's thunder on a creature walking away (spells-xge.ts). */
+const movedHook = spellHooks.moved;
+spellHooks.moved = (ctx, t, path, willing) => {
+  movedHook?.(ctx, t, path, willing);
+  boomingMoved(ctx, t, path, willing);
+};
+
 /** Invisibility ends when the creature attacks or casts a spell, and stays ended (Greater Invisibility doesn't). */
 export function reveal(ctx: Ctx, c: Character) {
   if (!has(c, 'invisible')) return;
@@ -1269,7 +1326,7 @@ export function push(ctx: Ctx, from: Token, t: Token, ft: number) {
     to = q;
     if (ft < 0 && gap(s, from, { x: q[0], y: q[1], size: t.size }) <= adjFt(s)) break; // pulled up next to the caster
   }
-  if (to[0] !== t.x || to[1] !== t.y) walk(ctx, t, to[0], to[1], false);
+  if (to[0] !== t.x || to[1] !== t.y) forced(ctx, t, to[0], to[1]);
 }
 
 /** Swift Quiver: two attacks with a ranged weapon (no ammunition used). */

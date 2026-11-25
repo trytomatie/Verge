@@ -14,7 +14,8 @@ import { msg } from '../../shared/i18n/index.ts';
 import { tokenOfChar, type Ctx } from '../table.ts';
 import { inSilence } from './zones.ts';
 import type { AttackedInfo, AttackInfo, DamageInfo, HitInfo, RollInfo } from './classes.ts';
-import { acting, damage, dropConds, gap, has, heal, hostile, isOut, name, rollEv } from './core.ts';
+import { acting, damage, dropConds, gap, has, heal, hostile, isOut, name, rollEv, stamp } from './core.ts';
+import { statsOf } from '../../shared/spells.ts';
 
 /** The running effect of this spell that holds `c` (as a target, or on the caster itself), and its caster. */
 export function heldBy(s: GameState, c: Character, spell: string): { x: Character; e: SpellEffect } | undefined {
@@ -45,6 +46,12 @@ export function attack(x: AttackInfo) {
     dropConds(att, k => k === 'mocked');
     if (att.timed) att.timed = att.timed.filter(t => t.cond !== 'mocked');
   }
+  if (has(att, 'frostbitten') && !a.spell) {
+    x.adv(-1, 'hindered'); // Frostbite: the next weapon attack only
+    dropConds(att, k => k === 'frostbitten');
+    if (att.timed) att.timed = att.timed.filter(t => t.cond !== 'frostbitten');
+  }
+  if (!a.spell && !a.melee && windBetween(s, att, tgt)) x.adv(-1, 'hindered'); // Warding Wind: ranged weapon attacks into or out of the wind
   if (has(att, 'dancing') || has(att, 'staggered') || has(att, 'sickened') || has(att, 'heated')) x.adv(-1, 'hindered'); // heated: Heat Metal's hot metal kept
   if (has(tgt, 'dancing')) x.adv(1, 'helpless target');
   const seer = (c: Character) => has(c, 'true seeing') || has(c, 'see invisibility');
@@ -135,12 +142,17 @@ export function roll(x: RollInfo) {
     if (ab === 'dex' && has(c, 'dancing')) x.adv(-1, 'dancing');
     if (ab === 'wis' && has(c, 'hopeful')) x.adv(1, 'hopeful');
     if (has(c, 'warding bond')) x.bonus += '+1';
+    if (has(c, 'fortified') && ['int', 'wis', 'cha'].includes(ab)) x.adv(1, 'intellect fortress');
     if (has(c, 'gaseous') && ['str', 'dex', 'con'].includes(ab)) x.adv(1, 'gaseous');
     if (has(c, 'poison ward') && x.against?.includes('poisoned')) x.adv(1, 'poison ward'); // Protection from Poison
     // Protection from Evil and Good: already charmed or frightened by one of those creatures, it saves with advantage
     if (has(c, 'protected') && x.against?.some(k => k === 'charmed' || k === 'frightened') && acting.by && PROTECTED_FROM.test(typeOf(s, acting.by))) x.adv(1, 'protected');
   } else {
     if (has(c, 'enhanced') && pickOf(s, c, 'enhance ability') === ab) x.adv(1, 'enhanced');
+    // Skill Empowerment: proficiency counts twice in the picked skill (it needs the proficiency, not expertise already)
+    const sk = has(c, 'empowered') ? heldBy(s, c, 'skill empowerment') : undefined;
+    const skill = sk && (sk.e.picks?.[c.id] ?? sk.e.pick);
+    if (skill && x.key === skill && c.sheet.profs?.skills.includes(skill) && !c.sheet.profs.expertise?.includes(skill)) x.bonus += `+${statsOf(c).prof}`;
     if (has(c, 'staggered') || has(c, 'sickened') || has(c, 'heated')) x.adv(-1, 'hindered');
     if (has(c, 'enthralled') && x.key === 'perception') x.adv(-1, 'enthralled'); // Enthrall: noticing anyone but the caster
     if (hexedOn(s, c, ab)) x.adv(-1, 'hexed');
@@ -155,10 +167,14 @@ export function roll(x: RollInfo) {
 const PHYSICAL = /bludg|pierc|slash/;
 /** Spell resistances (once, and not on top of Rage's or Blade Ward's halving of the same blow). */
 export function damaged(x: DamageInfo): number {
-  const { ctx, c, amount, type = '' } = x, s = ctx.state;
+  const { ctx, c, type = '' } = x, s = ctx.state;
+  let { amount } = x;
   if (!amount) return amount;
   if (type === 'thunder' && inSilence(ctx, c)) return 0; // inside Silence: immune to thunder
+  amount = baned(ctx, c, amount, type);
   const resist =
+    (has(c, 'fortified') && type === 'psychic') || // Intellect Fortress
+    (has(c, 'absorbing') && type === heldBy(s, c, 'absorb elements')?.e.pick) || // Absorb Elements, until its next turn
     (has(c, 'stoneskin') && PHYSICAL.test(type) && !x.spell) ||
     (has(c, 'poison ward') && type === 'poison') ||
     (has(c, 'energy ward') && type === (pickOf(s, c, 'protection from energy') || 'fire')) ||
@@ -168,6 +184,32 @@ export function damaged(x: DamageInfo): number {
     (has(c, 'aura of life') && type === 'necrotic') ||
     (has(c, 'aura of purity') && type === 'poison');
   return resist && !(has(c, 'raging') && PHYSICAL.test(type)) ? Math.floor(amount / 2) : amount;
+}
+
+/** Elemental Bane: the first damage of the picked type each turn brings 2d6 more, and the target's resistance to it
+ *  doesn't count (the stat block halves it later: doubled here to make up). */
+function baned(ctx: Ctx, c: Character, amount: number, type: string) {
+  const s = ctx.state, h = has(c, 'elemental bane') ? heldBy(s, c, 'elemental bane') : undefined;
+  if (!h || (h.e.picks?.[c.id] ?? h.e.pick) !== type) return amount;
+  let n = amount;
+  const now = stamp(s);
+  if (c.resources?.baneAt !== now) {
+    (c.resources ??= {}).baneAt = now;
+    n += Math.max(0, rollEv(ctx, name(h.x), 'Elemental Bane', '2d6').total);
+  }
+  return c.sheet.resist?.includes(type) && !c.sheet.immune?.includes(type) ? n * 2 : n;
+}
+
+/** Warding Wind: is one of the two inside a caster's wind (10 ft around it) and the other not? */
+function windBetween(s: GameState, a: Character, b: Character) {
+  for (const w of Object.values(s.characters)) {
+    if (!w.effects?.some(e => e.spell === 'warding wind')) continue;
+    const wt = tokenOfChar(s, w.id);
+    if (!wt) continue;
+    const inside = (c: Character) => { const t = tokenOfChar(s, c.id); return c.id === w.id || (!!t && gap(s, wt, t) <= 10); };
+    if (inside(a) !== inside(b)) return true;
+  }
+  return false;
 }
 
 /** Hex: disadvantage on checks of the ability the warlock picked (the mark sits on the warlock: "mark:hex:<token>"). */
@@ -196,6 +238,12 @@ export function turnEnd(ctx: Ctx, c: Character) {
 }
 export function turnStart(ctx: Ctx, c: Character) {
   dropConds(c, k => k === 'ethereal');
+  if (has(c, 'absorbing')) {
+    // Absorb Elements: the resistance lasts until the start of its next turn (the melee rider lasts the turn)
+    dropConds(c, k => k === 'absorbing');
+    const e = heldBy(ctx.state, c, 'absorb elements')?.e;
+    if (e?.self) e.self = e.self.filter(k => k !== 'absorbing');
+  }
   if (has(c, 'aura of life') && c.sheet.hp.cur <= 0 && !has(c, 'dead')) heal(ctx, c, 1, 'Aura of Life'); // up with 1 HP
   const eco = ctx.state.combat?.economy[c.id];
   if (!eco) return;
