@@ -76,7 +76,7 @@ export function Bag({ state, c, readOnly, doll }: { state: GameState; c: Charact
   const dropOn = readOnly ? {} : {
     onDragOver: (ev: DragEvent) => ev.dataTransfer.types.includes(SLOT_TYPE) && ev.preventDefault(),
     onDrop: (ev: DragEvent) => {
-      const slot = ev.dataTransfer.getData(SLOT_TYPE);
+      const slot = SLOTS.find(s => s === ev.dataTransfer.getData(SLOT_TYPE));
       if (slot) send({ type: 'unequip', char: c.id, slot });
     },
   };

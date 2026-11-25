@@ -116,7 +116,7 @@ function CreatureEditor({ state, mode, onClose }: { state: GameState; mode: NonN
   };
   const remove = async () => {
     if (!armed) return setArmed(true);
-    if ((await send({ type: 'libraryRemove', id: editId })).ok) onClose();
+    if (editId && (await send({ type: 'libraryRemove', id: editId })).ok) onClose();
   };
   const rollHp = async () => {
     if (!DICE_RE.test(tpl.hpDice || '')) return;

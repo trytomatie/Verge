@@ -2,7 +2,7 @@
 // and the language (picker, hook, start-up choice).
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { errorText, getLang, hasKey, isLang, LANGS, onLang, setLang, t, type Lang } from '../../shared/i18n/index.ts';
-import type { Action } from '../../shared/protocol.ts';
+import type { ClientAction as Action } from '../../shared/actions/index.ts';
 import { ABILITIES, type Ability, type Character, type GameState, type Id, type LogEntry } from '../../shared/types.ts';
 import { createPortal } from 'react-dom';
 import type { HotbarEntry } from '../../shared/rules-api.ts';

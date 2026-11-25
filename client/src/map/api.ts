@@ -1,5 +1,5 @@
 // The contract between the app shell (layouts, action bar) and the map renderer (MapView).
-import type { Action } from '../../../shared/protocol.ts';
+import type { ClientAction as Action } from '../../../shared/actions/index.ts';
 import type { GameState, Id } from '../../../shared/types.ts';
 import type { Me } from '../net.ts';
 import type { SurfaceKind } from '../../../shared/surfaces.ts';

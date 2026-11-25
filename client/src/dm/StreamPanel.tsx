@@ -6,10 +6,11 @@ import { errorText, t, tm } from '../../../shared/i18n/index.ts';
 import type { StreamCfg, StreamView } from '../../../shared/stream.ts';
 import type { GameState } from '../../../shared/types.ts';
 import { act } from '../net.ts';
+import type { StreamAction } from '../../../shared/actions/index.ts';
 import { Toggle } from '../toggle.tsx';
 import { toast } from '../ui.tsx';
 
-const run = async (a: Record<string, unknown> & { type: string }) => {
+const run = async (a: StreamAction) => {
   const r = await act(a);
   if (!r.ok) toast(errorText(r));
   return r;

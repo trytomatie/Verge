@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { EMOTES, type Emote } from '../../../shared/audio.ts';
 import { t } from '../../../shared/i18n/index.ts';
-import type { Action } from '../../../shared/protocol.ts';
+import type { ClientAction as Action } from '../../../shared/actions/index.ts';
 import type { GameState, Id } from '../../../shared/types.ts';
 import { onEvent } from '../net.ts';
 import { bloomLevel, BLOOM_MAX, setBloom } from '../map/bloom.ts';

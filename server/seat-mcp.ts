@@ -25,6 +25,7 @@ import { pick, strictInput } from './mcp.ts';
 import { recallText } from './memory.ts';
 import { askLine, logLine, seatLook, seatView } from './seat-look.ts';
 import { seatJoin, seatLeave, type Seat, type SeatStatus, type SeatStore } from './seats.ts';
+import { cleaned } from './validate.ts';
 
 const OFFLINE_MS = 120_000; // no request for this long (and none open): the seat's player goes offline
 const BANTER = 4; // AI seats wake each other by speaking at most this many lines in a row
@@ -196,7 +197,7 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
       const action = { type, ...args };
       const r = table.act(who, action);
       if (!r.ok) return `Refused: ${r.error}`;
-      hub.push('action', { who: st().players[pid]?.name, role: 'player', action }); // the AI DM hears it like a browser player's
+      hub.push('action', { who: st().players[pid]?.name, role: 'player', action: cleaned(action) }); // the AI DM hears it like a browser player's
       const lines = view().v.log.filter(e => e.n > logN).map(e => cut(logLine(e), 300));
       return [...lines, turnLine(stamp)].filter(Boolean).join('\n') || 'Done.';
     }

@@ -1,6 +1,7 @@
 // The connection to the server: the latest state, animation events, and act() to send actions.
 import { useSyncExternalStore } from 'react';
-import type { Action, GameEvent, ServerMsg } from '../../shared/protocol.ts';
+import type { GameEvent, ServerMsg } from '../../shared/protocol.ts';
+import type { ClientAction as Action } from '../../shared/actions/index.ts';
 import type { GameState, Id } from '../../shared/types.ts';
 import { unpackScene } from '../../shared/grid.ts';
 

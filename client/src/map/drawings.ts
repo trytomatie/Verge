@@ -189,7 +189,7 @@ export class DrawLayer {
     this.drawLive();
   }
 
-  private send(d: Partial<Drawing>) {
+  private send(d: Pick<Drawing, 'kind' | 'pts'> & Partial<Drawing>) {
     const tool = this.host.props().draw;
     if (!tool) return;
     const props = this.host.props();

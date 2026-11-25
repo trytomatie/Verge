@@ -91,6 +91,7 @@ export function RewardWindow({ r, state, onClose, preview }: { r: Reward; state:
   const choosing = !!r.choose && !!pc;
   const toggle = (i: number) => setPicks(p => (p.includes(i) ? p.filter(x => x !== i) : r.choose === 1 ? [i] : p.length < r.choose! ? [...p, i] : p));
   const take = async () => {
+    if (!pc) return;
     const res = await send({ type: 'rewardTake', id: r.id, char: pc, picks });
     if (!res.ok) return setError(errorText(res) || t('err.refused'));
     onClose();

@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react';
 import { CanvasSource, ColorMatrixFilter, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import type { Character, GameState, Id, Scene } from '../../../shared/types.ts';
 import { t } from '../../../shared/i18n/index.ts';
-import type { Action } from '../../../shared/protocol.ts';
+import type { ClientAction as Action } from '../../../shared/actions/index.ts';
 import { visFromString, visionFor, visionMatters } from '../../../shared/vision.ts';
 
 /* ------------------------------------------------- the DM's "preview as" toggle */
