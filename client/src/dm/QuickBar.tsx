@@ -82,7 +82,7 @@ export function QuickBar<D extends QuickDef>({ dm, def, icon, slotProps, lamp, d
               ev.dataTransfer.effectAllowed = 'copyMove';
             }}
             onDragEnd={ev => ev.dataTransfer.dropEffect === 'none' && commit(l => clearQuick(l, i))}
-            onContextMenu={ev => (ev.preventDefault(), setTip(null), commit(l => clearQuick(l, i)))}
+            onContextMenu={ev => ev.preventDefault()} // removing is drag-off only
             onMouseEnter={ev => (r => setTip({ i, d, left: r.right + 10, top: r.top }))(ev.currentTarget.getBoundingClientRect())} onMouseLeave={() => setTip(x => (x?.i === i ? null : x))}
             onClick={() => !d.off && d.run()}>
             {icon(d)}

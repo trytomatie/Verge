@@ -31,7 +31,7 @@ export const dmtoolsDe: Record<string, string> = {
   // die Schnellleiste am linken Kartenrand (client/src/dm/QuickBar.tsx) und der Schalter Kollision zeigen
   'dm.quick': 'Schnellleiste',
   'dm.quickEmptyTip': 'Leer: ein Werkzeug oder einen NSC aus der Bibliothek hierher ziehen',
-  'dm.quickSlotHint': 'Ziehen zum Umsortieren; wegziehen oder Rechtsklick entfernt',
+  'dm.quickSlotHint': 'Ziehen zum Umsortieren; von der Leiste wegziehen entfernt',
   'dm.tool.showCollision': 'Kollision zeigen',
   'dm.tool.showCollisionShort': 'Kolli­sion',
   'dm.tool.showCollisionTip': 'An: du siehst Wände (rot), niedrige Möbel (türkis) und Türfelder auf der Karte. Aus: sie sind versteckt, außer solange ein Wandpinsel gewählt ist. Spieler sehen sie nie',

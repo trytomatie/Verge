@@ -320,7 +320,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
               <button key={`${id}${i}`} data-slot={i} data-tool={id} aria-label={d.label} {...slotProps(d)}
                 {...drop(i)} {...drag(id, i)} {...hover(d, true)}
                 onDragEnd={ev => ev.dataTransfer.dropEffect === 'none' && commit(p => clearTool(p, pg, i))}
-                onContextMenu={ev => (ev.preventDefault(), setTip(null), commit(p => clearTool(p, pg, i)))}
+                onContextMenu={ev => ev.preventDefault()} // removing is drag-off only
                 data-group={d.group} aria-haspopup={d.group ? 'true' : undefined} aria-expanded={d.group ? fly?.group === d.group : undefined}
                 onClick={ev => (d.group ? toggleFly(d.group, ev.currentTarget) : !d.off && d.run())}>
                 {icon(d)}

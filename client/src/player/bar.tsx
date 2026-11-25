@@ -252,7 +252,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
                     ev.dataTransfer.effectAllowed = 'move';
                   }}
                   onDragEnd={ev => custom && ev.dataTransfer.dropEffect === 'none' && commit(remove(bar, i))}
-                  onContextMenu={ev => custom && (ev.preventDefault(), commit(remove(bar, i)))}
+                  onContextMenu={ev => ev.preventDefault()} // removing is drag-off only: a stray right-click must not lose a slot
                   onMouseEnter={() => setTip(e)} onMouseLeave={() => setTip(x => (x === e ? null : x))}
                   onPointerUp={ev => {
                     // touch: the first tap shows the tooltip, the second uses it; mouse: a click uses it

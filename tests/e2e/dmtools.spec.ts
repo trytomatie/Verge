@@ -65,8 +65,10 @@ test('DM tools: pages of slots, an NPC spawn slot by drag and drop, right-click 
   await expect.poll(async () => Object.values((await dmState()).characters).filter(c => c.sheet.name.startsWith('Snikkle')).length).toBe(before + 1);
   await expect(slot(0)).toHaveAttribute('aria-pressed', 'false');
 
-  // right-click takes it off the page
+  // right-click leaves it; dragging it off the bar takes it off the page
   await slot(0).click({ button: 'right' });
+  await expect(slot(0)).not.toHaveClass(/empty/);
+  await slot(0).dragTo(page.locator('.dmtopbar'), { targetPosition: { x: 4, y: 4 } }); // not the map: it takes drops (NPCs)
   await expect(slot(0)).toHaveClass(/empty/);
 
   // on/off tools are switches (lamp, aria-checked), keyboard included; Adv/Dis is one Dis | Normal | Adv switch

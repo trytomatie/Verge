@@ -124,7 +124,7 @@ approval off. When the DM lets it in, that browser plays as the known player.
   with all of them. When the fight ends they go back; your own PC stays yours.
 - **Action bar** (bottom): your portrait with HP on the left (click: sheet), then tabs over a 3 x 10 grid:
   **Custom** is your own page (drag icons to rearrange; drop icons from the other tabs on its tab to add
-  them; drag one off the bar or right-click it to remove it; remembered in this browser), **Actions /
+  them; drag one off the bar to remove it; remembered in this browser), **Actions /
   Bonus actions / Free actions / Reactions** list that kind. Keys 1-9, 0 use the first row of the open tab. H (or the
   handle on top) slides the bar away; it comes back by itself when your turn starts. While it is away, a
   small Gambit button stays next to the handle.

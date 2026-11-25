@@ -43,11 +43,13 @@ test('DM quick bar: always shown, filled by drag and drop, kept after a reload; 
   await page.locator('.toolsbar [data-slot="0"]').dragTo(quick(2));
   await expect(quick(2)).toHaveAttribute('data-tool', 'reveal');
   await expect(page.locator('.toolsbar [data-slot="0"]')).toHaveAttribute('data-tool', 'reveal');
-  // reorder between quick slots, right-click clears
+  // reorder between quick slots; right-click leaves a slot, dragging it off clears it
   await quick(2).dragTo(quick(6));
   await expect(quick(6)).toHaveAttribute('data-tool', 'reveal');
   await expect(quick(2)).toHaveAttribute('data-tool', 'nextTurn');
   await quick(6).click({ button: 'right' });
+  await expect(quick(6)).toHaveAttribute('data-tool', 'reveal');
+  await quick(6).dragTo(page.locator('.dmtopbar'), { targetPosition: { x: 4, y: 4 } }); // not the map: it takes drops (NPCs)
   await expect(quick(6)).toHaveClass(/empty/);
   await page.getByRole('tab', { name: 'Party' }).click();
   await page.reload();

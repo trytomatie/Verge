@@ -41,10 +41,12 @@ test('Custom: dragging an icon moves it, swaps with a filled one, and sticks aft
   expect(errors).toEqual([]);
 });
 
-test('right-click takes an icon off Custom; dropping it on the Custom tab brings it back', async ({ page }) => {
+test('right-click leaves an icon alone; dragging it off the bar takes it off Custom; dropping it on the Custom tab brings it back', async ({ page }) => {
   await joinAsMop(page);
   const name = (await slot(page, 1).getAttribute('aria-label'))!;
   await slot(page, 1).click({ button: 'right' });
+  await expect(slot(page, 1)).toHaveAttribute('aria-label', name); // a stray right-click loses nothing
+  await slot(page, 1).dragTo(page.locator('canvas'), { targetPosition: { x: 30, y: 30 } });
   await expect(page.locator(`[data-slot][aria-label="${name}"]`)).toHaveCount(0);
   await page.reload(); // stays off
   await expect(page.locator(`[data-slot][aria-label="${name}"]`)).toHaveCount(0);
