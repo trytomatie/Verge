@@ -805,6 +805,7 @@ export const en: Record<string, string> = {
   'tip.cat.feature': 'Class feature',
   'tip.dmgRange': '{min}~{max} Damage',
   'tip.healRange': '{min}~{max} Healing',
+  'tip.poolRange': '{min}~{max} HP of creatures (weakest first, no damage)',
   'tip.meleeFt': 'Melee {ft} ft',
   'tip.rangeFt': '{ft} ft',
   'tip.slotCost': 'Level {level} spell slot',

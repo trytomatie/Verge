@@ -7,6 +7,7 @@ import { add, arrange, type Bar, COLS, loadBar, loadHidden, loadTab, page, place
 import { diceRange, splitDamage } from './dice.ts';
 import uiElements from '../../../assets/ui/elements.json';
 import { entrySpell, hotbarOf } from '../../../shared/hotbar.ts';
+import { SPELLS } from '../../../shared/spells.ts';
 import { NOTE_MAX, noteAsk } from '../../../shared/spells/notes.ts';
 import { t, tm } from '../../../shared/i18n/index.ts';
 import type { HotbarEntry, Throwable } from '../../../shared/rules-api.ts';
@@ -358,6 +359,7 @@ function Tooltip({ e }: { e: HotbarEntry }) {
   const cat = e.kind === 'weapon' ? t('tip.cat.weapon') : e.kind === 'spell' ? (e.innate ? t('tip.cat.innate') : e.slot ? t('tip.cat.spell', { level: e.slot }) : t('tip.cat.cantrip')) : t(`tip.cat.${e.kind}`);
   const dmg = e.damage ? splitDamage(e.damage) : undefined;
   const range = dmg && diceRange(dmg.expr);
+  const pool = e.kind === 'spell' && !!SPELLS[entrySpell(e.id)]?.pool; // Sleep, Color Spray: a pool of hit points, not damage
   const stats: [string, string][] = [];
   if (e.rangeFt) stats.push(['icon_stat_range', e.rangeFt <= 5 ? t('tip.meleeFt', { ft: e.rangeFt }) : t('tip.rangeFt', { ft: e.rangeFt })]);
   if (e.hit !== undefined) stats.push(['icon_stat_attack', t('tip.toHit', { hit: e.hit })]);
@@ -373,7 +375,7 @@ function Tooltip({ e }: { e: HotbarEntry }) {
       <img className={`tip-icon ${ic.big ? 'big' : ''}`} src={ic.src} alt="" />
       <b>{nameOf(e)}</b>
       <span className="tip-cat">{cat}</span>
-      {range && <span className="tip-big">{t(dmg.type === 'healing' ? 'tip.healRange' : 'tip.dmgRange', range)}</span>}
+      {range && <span className="tip-big">{t(dmg.type === 'healing' ? 'tip.healRange' : pool ? 'tip.poolRange' : 'tip.dmgRange', range)}</span>}
       {dmg && (
         <span className="row tip-row"><Sym id="icon_stat_dice" />{dmg.expr}{dmg.type && <><Sym id={`icon_dmg_${dmg.type}`} />{typeName(dmg.type)}</>}</span>
       )}

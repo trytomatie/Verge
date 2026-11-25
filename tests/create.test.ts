@@ -233,3 +233,18 @@ test('level-up: an option already picked through a feature with the same key is 
   refused(validateLevel(bm, { hp: 'avg', choices: { 'maneuvers-7': ['feinting-attack', 'parry'] } }), 'parry');
   assert.equal(validateLevel(bm, { hp: 'avg', choices: { 'maneuvers-7': ['feinting-attack', 'goading-attack'] } }), null);
 });
+
+test('Arcane Trickster: schoolLimit counts picks from other schools and greys out more once the free one is used', async () => {
+  const { schoolLimit } = await import('../shared/create.ts');
+  const def = CLASSES.rogue, sub = def.subclasses.find(s => s.id === 'arcane-trickster')!;
+  const plan = spellPlan(def, sub, 3, { str: 8, dex: 16, con: 14, int: 14, wis: 12, cha: 10 })!;
+  assert.deepEqual([plan.schools, plan.anySchool], [['enc', 'ill'], 1]);
+  const none = schoolLimit(plan, [], ['charm person', 'sleep'])!;
+  assert.deepEqual([none.used, none.max, none.blocked('magic missile'), none.blocked('disguise self')], [0, 1, false, false]);
+  const one = schoolLimit(plan, [], ['charm person', 'magic missile'])!;
+  assert.equal(one.used, 1);
+  assert.equal(one.blocked('shield'), true, 'a second spell from another school: greyed');
+  assert.equal(one.blocked('magic missile'), false, 'the one picked stays clickable (to unpick)');
+  assert.equal(one.blocked('silent image'), false);
+  assert.equal(schoolLimit(spellPlan(CLASSES.wizard, undefined, 1, { str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 8 })!, [], []), null, 'no rule for a wizard');
+});

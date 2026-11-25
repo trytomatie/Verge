@@ -199,9 +199,9 @@ export function SpellTip({ k }: { k: string }) {
   const where = d.touch ? t('cct.touch') : d.range ? t('tip.rangeFt', { ft: d.range }) : t('cct.self');
   return (
     <TipBox title={spellLabel(k)} src={ic.src} big={ic.big} cat={`${d.lvl ? t('tip.cat.spell', { level: d.lvl }) : t('tip.cat.cantrip')} · ${t(`cct.school.${d.school}`)}`}>
-      {range && <span className="tip-big">{t(heal ? 'tip.healRange' : 'tip.dmgRange', range)}</span>}
+      {range && <span className="tip-big">{t(heal ? 'tip.healRange' : d.pool ? 'tip.poolRange' : 'tip.dmgRange', range)}</span>}
       {dice && (
-        <span className="row tip-row"><Sym id="icon_stat_dice" />{d.count && d.count > 1 ? `${d.count} x ` : ''}{d.dice && !d.dmg ? '+' : ''}{dice}{d.mod ? ` + ${t('cct.mod')}` : ''}{d.type && !heal && <><Sym id={`icon_dmg_${d.type}`} />{typeName}</>}</span>
+        <span className="row tip-row"><Sym id="icon_stat_dice" />{d.count && d.count > 1 ? `${d.count} x ` : ''}{d.dice && !d.dmg ? '+' : ''}{dice}{d.mod ? ` + ${t('cct.mod')}` : ''}{d.type && !heal && !d.pool && <><Sym id={`icon_dmg_${d.type}`} />{typeName}</>}</span>
       )}
       {hasKey(`sp.${k}.text`) && <span>{t(`sp.${k}.text`)}</span>}
       <span className="row wrap tip-row">

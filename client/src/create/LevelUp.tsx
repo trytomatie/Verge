@@ -4,13 +4,13 @@
 // Everything offered comes from the class data via shared/create.ts levelOffer; the server checks it again.
 import { useState } from 'react';
 import { slotsFor } from '../../../shared/classes/common.ts';
-import { featureSpells, levelOffer, pickedBefore, spellCounts, spellPickKind, validateLevel, type LevelInput, type Picks } from '../../../shared/create.ts';
+import { featureSpells, levelOffer, pickedBefore, schoolLimit, spellCounts, spellPickKind, validateLevel, type LevelInput, type Picks } from '../../../shared/create.ts';
 import { hasKey, t, tm } from '../../../shared/i18n/index.ts';
 import { ABILITIES, type Ability, type Character } from '../../../shared/types.ts';
 import { abbr, send, sign, skillLabel, toast } from '../ui.tsx';
 import { CLASSES } from '../../../shared/classes/index.ts';
 import { usePixelTip } from '../pixeltip.tsx';
-import { asList, FeatureBox, Group, label, SpellGrid } from './parts.tsx';
+import { asList, FeatureBox, Group, label, schoolProps, SpellGrid } from './parts.tsx';
 import { AbilityTip, SubclassTip } from './tips.tsx';
 import { FeatPick, featSummary } from './FeatPick.tsx';
 import { featAbility } from '../../../shared/feat-rules.ts';
@@ -121,7 +121,7 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
                 ))}
                 {!o.before && plan.fixedCantrips.length > 0 && <SpellGrid title={t('cc.cantrips')} count={0} options={[]} value={[]} locked={plan.fixedCantrips} />}
                 {n.cantrips > 0 && <SpellGrid title={t('lv.newCantrips')} count={n.cantrips} options={free(plan.cantripList.filter(k => !plan.fixedCantrips.includes(k)), asList(inp.cantrips))} value={asList(inp.cantrips)} onChange={v => set({ cantrips: v })} />}
-                {n.known > 0 && <SpellGrid title={plan.book ? t('lv.bookAdd') : t('lv.newSpells')} count={n.known} options={free(plan.spellList, asList(inp.spells))} value={asList(inp.spells)} onChange={v => set({ spells: v })} />}
+                {n.known > 0 && <SpellGrid title={plan.book ? t('lv.bookAdd') : t('lv.newSpells')} count={n.known} options={free(plan.spellList, asList(inp.spells))} value={asList(inp.spells)} onChange={v => set({ spells: v })} {...schoolProps(schoolLimit(plan, have, asList(inp.spells)))} />}
                 {plan.prepared > 0 && <SpellGrid title={t('cc.prepared')} count={plan.prepared} options={prepPool} value={prepNow.filter(k => prepPool.includes(k))} onChange={v => set({ prepared: v })} />}
                 {plan.always.length > 0 && <SpellGrid title={t('cc.always')} count={0} options={[]} value={[]} locked={plan.always} />}
               </>

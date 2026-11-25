@@ -10,6 +10,7 @@ import { isLook } from '../../../shared/look.ts';
 import { iconFor } from '../icons.ts';
 import { usePixelTip } from '../pixeltip.tsx';
 import { OptionTip, SpellTip } from './tips.tsx';
+import type { schoolLimit } from '../../../shared/create.ts';
 
 /** The label of an option: `<key>.<option>` when translated, else the option made readable. */
 export const label = (key: string, opt: string) => (hasKey(`${key}.${opt}`) ? t(`${key}.${opt}`) : opt.replace(/[_-]/g, ' ').replace(/(^|\s)([a-z])/g, (_m, a, b) => a + b.toUpperCase()));
@@ -54,8 +55,19 @@ export function Choose({ title, count, options, value, onChange, labelOf, disabl
 }
 
 /** Spells as square slots (the action bar's icon, the name under it, the description as a tooltip). */
-export function SpellGrid({ title, count, options, value, onChange, locked = [] }: {
-  title: string; count: number; options: string[]; value: string[]; onChange?: (v: string[]) => void; locked?: string[];
+/** SpellGrid props for a school-bound caster (Arcane Trickster, Eldritch Knight): the rule as a line, and the spells
+ *  from other schools greyed once the free picks are used. */
+export function schoolProps(lim: ReturnType<typeof schoolLimit>): { note?: string; blocked?: (k: string) => string | undefined } {
+  if (!lim) return {};
+  const schools = lim.schools.map(x => t(`cct.school.${x}`)).join(t('cc.or'));
+  const vars = { schools, used: lim.used, max: lim.max };
+  return { note: t('cc.schoolNote', vars), blocked: k => (lim.blocked(k) ? t('cc.schoolBlocked', vars) : undefined) };
+}
+
+/** `blocked`: options that can't be picked right now, with the reason shown greyed in their tooltip (an Arcane Trickster's
+ *  picks from other schools used up); `note`: a line under the title explaining the rule. */
+export function SpellGrid({ title, count, options, value, onChange, locked = [], blocked, note }: {
+  title: string; count: number; options: string[]; value: string[]; onChange?: (v: string[]) => void; locked?: string[]; blocked?: (k: string) => string | undefined; note?: string;
 }) {
   const need = Math.min(count, options.length);
   const toggle = (k: string) => {
@@ -68,15 +80,17 @@ export function SpellGrid({ title, count, options, value, onChange, locked = [] 
   return (
     <Group title={title} right={onChange ? <span className={`cc-count ${value.length === need ? 'ok' : ''}`}>{t('cc.picked', { n: value.length, max: need })}</span> : undefined}>
       {tip.node}
+      {note && <span className="dim cc-note">{note}</span>}
       <div className="cc-spells">
         {[...locked, ...options.filter(k => !locked.includes(k))].map(k => {
           const lock = locked.includes(k);
           const on = lock || value.includes(k);
           const ic = iconFor({ name: k, kind: 'spell' } as HotbarEntry);
-          const fixed = lock || !onChange; // shown, not picked: stays focusable for its tooltip
+          const why = !on ? blocked?.(k) : undefined; // greyed but hoverable: the tooltip says why
+          const fixed = lock || !onChange || !!why; // shown, not picked: stays focusable for its tooltip
           return (
-            <button key={k} type="button" className={`cc-spell ${on ? 'on' : ''} ${lock ? 'lock' : ''}`} {...tip.on(() => <SpellTip k={k} />)} aria-pressed={on} aria-label={spellLabel(k)}
-              aria-disabled={fixed || undefined} disabled={!fixed && !on && count > 1 && value.length >= count} onClick={() => !fixed && toggle(k)}>
+            <button key={k} type="button" className={`cc-spell ${on ? 'on' : ''} ${lock ? 'lock' : ''} ${why ? 'blocked' : ''}`} {...tip.on(() => <>{why && <div className="cc-why">{why}</div>}<SpellTip k={k} /></>)} aria-pressed={on} aria-label={spellLabel(k)}
+              aria-disabled={fixed || undefined} title={why} disabled={!fixed && !on && count > 1 && value.length >= count} onClick={() => !fixed && toggle(k)}>
               <span className="cc-slot"><img src={ic.src} alt="" /></span>
               <span className="n">{spellLabel(k)}</span>
             </button>

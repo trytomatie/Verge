@@ -804,6 +804,7 @@ export const de: Record<string, string> = {
   'tip.cat.feature': 'Klassenmerkmal',
   'tip.dmgRange': '{min}~{max} Schaden',
   'tip.healRange': '{min}~{max} Heilung',
+  'tip.poolRange': '{min}~{max} TP an Kreaturen (schwächste zuerst, kein Schaden)',
   'tip.meleeFt': 'Nahkampf {ft} ft',
   'tip.rangeFt': '{ft} ft',
   'tip.slotCost': 'Zauberplatz Grad {level}',

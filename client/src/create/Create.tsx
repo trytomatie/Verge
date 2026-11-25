@@ -8,7 +8,7 @@ import { CLASS_IDS, type ClassId } from '../../../shared/classes/types.ts';
 import { mod } from '../../../shared/classes/common.ts';
 import {
   buildSheet, featureSpells, gainedFeatures, givenLanguages, givenSkills, POINT_COST, POINTS, pointsSpent, raceChoiceOptions, raceChoices, scoresOf,
-  spellCounts, spellPickKind, spellPlan, STANDARD_ARRAY, START_GOLD, subOf, toolPicks, validateCreate, type CreateInput, type Method, type Picks, type Scores,
+  schoolLimit, spellCounts, spellPickKind, spellPlan, STANDARD_ARRAY, START_GOLD, subOf, toolPicks, validateCreate, type CreateInput, type Method, type Picks, type Scores,
 } from '../../../shared/create.ts';
 import { starterBuild } from '../../../shared/builds.ts';
 import { hasKey, parseMsg, t, tm } from '../../../shared/i18n/index.ts';
@@ -17,7 +17,7 @@ import { ALL_SPELLS } from '../../../shared/spells/index.ts';
 import { ABILITIES, type Character, type GameState, type Id } from '../../../shared/types.ts';
 import { abbr, CharCard, send, sign, skillLabel, toast } from '../ui.tsx';
 import { usePixelTip } from '../pixeltip.tsx';
-import { asList, Choose, FeatureBox, Group, label, SpellGrid, SpriteThumb, spritePortrait, useSprites } from './parts.tsx';
+import { asList, Choose, FeatureBox, Group, label, schoolProps, SpellGrid, SpriteThumb, spritePortrait, useSprites } from './parts.tsx';
 import { LookBuilder } from './LookBuilder.tsx';
 import type { SpriteInfo } from '../map/anim.ts';
 import { Segmented } from '../toggle.tsx';
@@ -365,7 +365,7 @@ function SpellStep({ inp, set }: StepProps) {
           onChange={v => set({ choices: { ...picks, [f.id]: v } })} />
       ))}
       {n.cantrips > 0 && <SpellGrid title={t('cc.cantrips')} count={n.cantrips} options={free(plan.cantripList.filter(k => !plan.fixedCantrips.includes(k)), asList(inp.cantrips))} value={asList(inp.cantrips)} onChange={v => set({ cantrips: v })} />}
-      {n.known > 0 && <SpellGrid title={plan.book ? t('cc.book') : t('cc.spells')} count={n.known} options={free(plan.spellList, asList(inp.spells))} value={asList(inp.spells)} onChange={v => set({ spells: v })} />}
+      {n.known > 0 && <SpellGrid title={plan.book ? t('cc.book') : t('cc.spells')} count={n.known} options={free(plan.spellList, asList(inp.spells))} value={asList(inp.spells)} onChange={v => set({ spells: v })} {...schoolProps(schoolLimit(plan, [], asList(inp.spells)))} />}
       {plan.prepared > 0 && <SpellGrid title={t('cc.prepared')} count={plan.prepared} options={prepPool} value={asList(inp.prepared).filter(k => prepPool.includes(k))} onChange={v => set({ prepared: v })} />}
       {plan.always.length > 0 && <SpellGrid title={t('cc.always')} count={0} options={[]} value={[]} locked={plan.always.filter(k => ALL_SPELLS[k])} />}
       {!spFeats.length && !n.cantrips && !n.known && !plan.prepared && <span className="dim">{t('cc.noSpells')}</span>}

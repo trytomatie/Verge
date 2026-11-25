@@ -737,6 +737,9 @@ button.jr-obj:hover { color: #fff; }
 .cc-spell.lock, .cc-spell[aria-disabled] { cursor: default; }
 .cc-spell.lock .cc-slot { filter: drop-shadow(0 0 3px rgba(154, 74, 224, .7)); }
 .cc-spell:disabled:not(.on) { opacity: .4; cursor: default; }
+.cc-spell.blocked { opacity: .35; filter: grayscale(1); }
+.cc-note { font-size: 13px; margin: -2px 0 4px; }
+.cc-why { color: #f2a65a; margin-bottom: 4px; }
 .cc-pick { display: flex; flex-wrap: wrap; gap: 4px; }
 .cc-cell { width: 84px; height: 72px; display: grid; place-items: center; overflow: hidden; padding: 0; cursor: pointer; color: var(--ink-dim); background: #15111b; border-style: solid; border-width: calc(5 * var(--s)); border-image: url('/assets/ui/1x/slot.png') 5 fill / calc(5 * var(--s)) stretch; image-rendering: pixelated; }
 .cc-cell:hover { border-image-source: url('/assets/ui/1x/slot_hover.png'); }

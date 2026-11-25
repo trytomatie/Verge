@@ -350,6 +350,15 @@ export function spellPickKind(plan: SpellPlan | null, f: ClassFeature): 'cantrip
 /** How many cantrips / known spells to pick now in the spell step: the plan's numbers minus the plan before
  *  (fixed cantrips such as Mage Hand come by themselves when the spellcasting is new), minus what feature
  *  picks of the class's own spells cover (feats: the features gained now). */
+/** School-bound casters (Arcane Trickster, Eldritch Knight): how many known spells from other schools are used and allowed,
+ *  and which further picks are blocked (null when the plan has no school rule). `have`: spells known before, `picked`: chosen now. */
+export function schoolLimit(plan: SpellPlan, have: Iterable<string>, picked: string[]) {
+  if (!plan.schools) return null;
+  const off = (k: string) => plan.spellList.includes(k) && !plan.schools!.includes(ALL_SPELLS[k]?.school);
+  const used = new Set([...have, ...picked].filter(off)).size;
+  return { schools: plan.schools, used, max: plan.anySchool, off, blocked: (k: string) => off(k) && !picked.includes(k) && used >= plan.anySchool };
+}
+
 export function spellCounts(plan: SpellPlan, before: SpellPlan | null | undefined, feats: ClassFeature[] = []) {
   const by = (k: string) => feats.filter(f => spellPickKind(plan, f) === k).reduce((n, f) => n + f.choices!.count, 0);
   return {
