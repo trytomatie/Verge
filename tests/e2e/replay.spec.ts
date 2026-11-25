@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 import WebSocket from 'ws';
 import cfg from './test-config.json' with { type: 'json' };
+import { joinTable } from './join.ts';
 import type { GameState } from '../../shared/types.ts';
 
 const base = `http://localhost:${cfg.port}`;
@@ -36,10 +37,7 @@ test('fight replay: after a fight the player and the DM step through it on the m
   await dm.act({ type: 'endCombat' }); // a fight left over from another spec
   expect((await dm.act({ type: 'settings', patch: { playersRollInit: false, prep: false } })).ok).toBe(true);
 
-  await page.goto('/');
-  await page.getByLabel('Your name').fill('Rae');
-  await page.getByLabel('Table password').fill(cfg.password);
-  await page.getByRole('button', { name: /join/i }).click();
+  await joinTable(page, 'Rae');
   await page.getByRole('button', { name: /Brother Ostric/ }).click();
   await expect(page.locator('[data-slot="0"]')).toBeVisible();
 

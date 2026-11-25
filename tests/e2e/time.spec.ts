@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test';
 import WebSocket from 'ws';
 import cfg from './test-config.json' with { type: 'json' };
+import { joinTable } from './join.ts';
 
 const base = `http://localhost:${cfg.port}`;
 const SHOTS = process.env.VERGE_TIME_SHOTS; // a folder for the screenshots, when set
@@ -36,10 +37,7 @@ test('time of day: the DM sets it in the top bar, the player sees the plaque and
   const ctx = await browser.newContext();
   const pl = await ctx.newPage();
   pl.on('pageerror', e => errors.push(e.message));
-  await pl.goto(base + '/');
-  await pl.getByLabel('Your name').fill('Tilda');
-  await pl.getByLabel('Table password').fill(cfg.password);
-  await pl.getByRole('button', { name: /join/i }).click();
+  await joinTable(pl, 'Tilda', base + '/');
   const claim = pl.getByRole('button', { name: /Mop Grubb.*(free|AI|take over)/ });
   await expect(claim.or(pl.locator('[data-slot="0"]'))).toBeVisible();
   if (await claim.isVisible()) await claim.click();
