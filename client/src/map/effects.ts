@@ -4,6 +4,7 @@
 // readable at any zoom.
 import { CanvasTextMetrics, Container, Graphics, Sprite, Text, TextStyle } from 'pixi.js';
 import type { SpriteKit } from './sprites.ts';
+import { bannerPose, numberPose, tagPose } from './anim.ts';
 import { hsl, hue } from './tokens.ts';
 
 type P = { x: number; y: number };
@@ -17,7 +18,9 @@ interface Part { x: number; y: number; vx: number; vy: number; ay: number; t0: n
 interface Bolt { from: P; to: P; t0: number; dur: number; c: number; c2: number; bend: number; last: number; size: number; cycle?: number[]; end?: () => void }
 // a straight (jag 0) or crackling pixel beam that grows out from `from`, flickers and fades; `w` = width in sprite px
 interface Beam { from: P; to: P; t0: number; dur: number; c: number; c2: number; w: number; jag: number; grow: number; seed: number }
-interface Float { wx: number; wy: number; t0: number; dur: number; txt: Text; follow?: () => P | null; spin?: { ms: number; final: string; sides: number } }
+// pose: a damage number / heal / word tag with the juice curves (anim.ts numberPose, tagPose); side = -1 or 1
+interface Pose { side: number; crit?: boolean; heal?: boolean; tag?: boolean; reduced?: boolean }
+interface Float { wx: number; wy: number; t0: number; dur: number; txt: Text; follow?: () => P | null; spin?: { ms: number; final: string; sides: number }; pose?: Pose }
 interface Ping { x: number; y: number; t0: number; color: number; g: Graphics; label: Text | null }
 interface Bubble { t0: number; ms: number; c: Container; txt: Text; lines: string[]; shown: number; head: () => P | null; onLetter?: (ch: string) => void }
 interface EmoteIcon { t0: number; c: Graphics; head: () => P | null }
@@ -43,7 +46,8 @@ export class Effects {
   private banner: { t0: number; ms: number; c: Container } | null = null;
   /** Where the narration banner's top goes (screen px): under the HUD at the top of the screen. */
   bannerTop: () => number = () => 14;
-  private flashT: { t0: number; txt: Text } | null = null;
+  private flashT: { t0: number; ms: number; c: Container; reduced: boolean } | null = null;
+  private side = 1; // numbers alternate left and right, so a flurry of hits doesn't stack in one spot
 
   private kit: SpriteKit;
   constructor(kit: SpriteKit) {
@@ -63,6 +67,14 @@ export class Effects {
     for (let i = 0; i < n; i++) {
       const side = i % 2 ? 1 : -1, life = 450 + Math.random() * 300, d = unit * (0.3 + Math.random() * 0.45) * k;
       this.spark(x + side * unit * (0.08 + Math.random() * 0.2) * k, y - Math.random() * unit * 0.08, (side * d) / life, (-unit * (0.05 + Math.random() * 0.12)) / life, start + Math.random() * 60, life, 0xc9b99c, 0xefe6d4, 2 + Math.round(Math.random() * 3), 0, 0.9);
+    }
+  }
+  /** A footstep's puff: two or three small, faint dust pixels at the feet. */
+  puff(x: number, y: number, start: number, unit: number, k = 1) {
+    const n = 2 + (Math.random() < 0.5 ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const side = i % 2 ? 1 : -1, life = 280 + Math.random() * 140;
+      this.spark(x + side * unit * 0.1 * k, y, (side * unit * (0.08 + Math.random() * 0.1) * k) / life, (-unit * 0.05) / life, start, life, 0xc9b99c, 0xefe6d4, 1 + Math.round(Math.random()), 0, 0.45);
     }
   }
   /** Sparkles drawn in toward the caster's hands (the wind-up of a cast). */
@@ -253,6 +265,17 @@ export class Effects {
     this.floats.push({ wx, wy, t0: now, dur, txt, follow });
   }
 
+  /** A damage / heal number or a word tag ("Miss", "Saved") with the juice curves: numbers pop and arc off to
+   *  one side, heals float straight up, tags drift away; `reduced` = a plain rise and fade. */
+  pop(text: string, color: number, wx: number, wy: number, now: number, size: number, dur: number, o: Omit<Pose, 'side'> = {}, follow?: () => P | null) {
+    const txt = new Text({ text, style: { fontFamily: FONT, fontWeight: '900', fontSize: size, fill: color, stroke: { color: 0x000000, width: Math.max(3, size / 5), join: 'round' } } });
+    txt.anchor.set(0.5);
+    txt.visible = false;
+    this.screen.addChild(txt);
+    this.side = -this.side;
+    this.floats.push({ wx, wy, t0: now, dur, txt, follow, pose: { ...o, side: this.side } });
+  }
+
   /** A die roll over a head (initiative): random faces flicker for spinMs, then the result lands in gold. */
   dieRoll(final: number, sides: number, now: number, follow: () => P | null, spinMs = 800) {
     const txt = new Text({ text: '?', style: { fontFamily: FONT, fontWeight: '900', fontSize: 20, fill: 0xe5e7eb, stroke: { color: 0x1a1020, width: 5, join: 'round' } } });
@@ -332,13 +355,23 @@ export class Effects {
     this.banner = { t0: now, ms: Math.max(4500, Math.min(14000, 2500 + text.length * 55)), c };
   }
 
-  /** "<name>'s turn" flash in the middle of the screen. */
-  flash(text: string, now: number) {
-    this.flashT?.txt.destroy();
-    const txt = new Text({ text, style: { fontFamily: FONT, fontWeight: '900', fontSize: 34, fill: 0xfacc15, stroke: { color: 0x1b1206, width: 7, join: 'round' }, dropShadow: { color: 0x000000, alpha: 0.5, blur: 4, distance: 3, angle: Math.PI / 2 } } });
+  /** The turn banner in the upper middle of the screen: a dark band with gold edges and the text, swooshing in
+   *  from the left and out to the right. `mine`: "Your turn", bigger and a little longer; else whose turn. */
+  flash(text: string, now: number, o: { mine?: boolean; reduced?: boolean } = {}) {
+    this.flashT?.c.destroy({ children: true });
+    const fs = o.mine ? 34 : 24;
+    const txt = new Text({ text, style: { fontFamily: FONT, fontWeight: '900', fontSize: fs, fill: o.mine ? 0xfacc15 : 0xf6e7c8, stroke: { color: 0x1b1206, width: o.mine ? 7 : 5, join: 'round' } } });
     txt.anchor.set(0.5);
-    this.screen.addChild(txt);
-    this.flashT = { t0: now, txt };
+    const w = txt.width + fs * 4, h = txt.height + fs * 0.5, gold = 0xd9b26a;
+    const band = new Graphics()
+      .poly([-w / 2 + h * 0.5, -h / 2, w / 2, -h / 2, w / 2 - h * 0.5, h / 2, -w / 2, h / 2]).fill({ color: 0x0d0a08, alpha: 0.78 })
+      .rect(-w / 2 + h * 0.5, -h / 2 - 2, w - h * 0.5, 2).fill({ color: gold, alpha: 0.9 })
+      .rect(-w / 2, h / 2, w - h * 0.5, 2).fill({ color: gold, alpha: 0.9 });
+    const c = new Container();
+    c.addChild(band, txt);
+    c.visible = false;
+    this.screen.addChild(c);
+    this.flashT = { t0: now, ms: o.mine ? 1400 : 1100, c, reduced: !!o.reduced };
   }
 
   /** Per frame. `unit` = grid size in world px. */
@@ -396,6 +429,15 @@ export class Effects {
         const land = t - s.ms;
         f.txt.scale.set(land >= 0 && land < 140 ? 1.5 - (0.5 * land) / 140 : 1); // a pop on landing
         f.txt.alpha = k > 0.85 ? (1 - k) / 0.15 : 1;
+        return true;
+      }
+      if (f.pose) {
+        const o = f.pose, q = o.tag ? tagPose(t, f.dur, o.side, o.reduced) : numberPose(t, f.dur, o.side, o);
+        const s = toScreen(at.x + q.x * unit, at.y + q.y * unit);
+        f.txt.visible = t >= 0;
+        f.txt.position.set(Math.round(s.x), Math.round(s.y));
+        f.txt.alpha = q.a;
+        f.txt.scale.set(q.s);
         return true;
       }
       const p = toScreen(at.x, at.y - k * unit * 0.8);
@@ -478,16 +520,17 @@ export class Effects {
         this.banner.c.position.set(Math.round(W / 2), Math.round(this.bannerTop() - (1 - Math.min(1, t / 300)) * 10));
       }
     }
-    // turn flash
+    // turn banner
     if (this.flashT) {
-      const t = now - this.flashT.t0;
-      if (t > 1700) {
-        this.flashT.txt.destroy();
+      const f = this.flashT, t = now - f.t0;
+      if (t >= f.ms) {
+        f.c.destroy({ children: true });
         this.flashT = null;
       } else {
-        this.flashT.txt.position.set(Math.round(W / 2), Math.round(H * 0.3));
-        this.flashT.txt.scale.set(t < 180 ? 0.6 + (0.4 * t) / 180 : 1);
-        this.flashT.txt.alpha = t > 1200 ? (1700 - t) / 500 : Math.min(1, t / 120);
+        const p = bannerPose(t, f.ms, f.reduced);
+        f.c.visible = true;
+        f.c.position.set(Math.round(W / 2 + p.x * W), Math.round(H * 0.3));
+        f.c.alpha = p.a;
       }
     }
   }

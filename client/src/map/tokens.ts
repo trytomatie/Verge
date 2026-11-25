@@ -2,7 +2,8 @@
 // Rebuilt only when what it shows changes (signature); position, walking and actions update per frame.
 import { Assets, ColorMatrixFilter, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import type { Character, Side, Token } from '../../../shared/types.ts';
-import { actLen, along, animOf, cellFor, liftDur, liftPose, walkDur, type Cell, type SpriteInfo } from './anim.ts';
+import { actLen, along, animOf, cellFor, dodge, FLASH_MS, knockback, landSquash, liftDur, liftPose, turnBounce, walkDur, type Cell, type SpriteInfo } from './anim.ts';
+import { juiceFull } from '../juice.ts';
 import { footfalls, stepCycle } from '../audio/cues.ts';
 import { facingTo, type Dir, type Sq } from './geometry.ts';
 import { unitPx } from '../../../shared/grid.ts';
@@ -43,6 +44,17 @@ function pixelShadow(g: Graphics, rx: number, ry: number, p: number) {
 }
 const LUNGE = 0.22; // squares an attack without its own frames lunges forward
 const HOLD_MS = 120;
+const LAND_AFTER = HOLD_MS; // standing still this long ends a walk: chained walk segments don't squash
+// the hit flash: every pixel of the body white, its alpha kept (one filter shared by all tokens)
+let whiteFilter: ColorMatrixFilter | null = null;
+const white = () => {
+  if (!whiteFilter) {
+    whiteFilter = new ColorMatrixFilter({ resolution: 'inherit' }); // crisp on 2x screens
+    whiteFilter.matrix = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0];
+    whiteFilter.resources.colorMatrixUniforms.update(); // the setter alone doesn't mark the uniforms for upload
+  }
+  return whiteFilter;
+};
 
 export class TokenView {
   root = new Container();
@@ -81,6 +93,18 @@ export class TokenView {
   private lift: { from: Sq; to: Sq; t0: number; dur: number; told?: boolean } | null = null;
   act: { a: string; d?: Dir; t0: number } | null = null;
   private shakeT0 = -1e9;
+  // game juice: knockback (unit vector away from the hit), a dodge sway, the turn-start hop, the landing squash,
+  // the hit-stop freeze and the white flash (timestamps, ms)
+  private knock = { t0: -1e9, x: 0, y: 0, crit: false };
+  private dodgeJ = { t0: -1e9, x: 0, y: 0 };
+  private bounceT0 = -1e9;
+  dustAt = -1e9; // the last footstep puff (the stage throttles them)
+  private landT0 = -1e9;
+  private landedFor = 0; // the walkedAt the last squash was for
+  private freezeAt = 0;
+  private freezeUntil = -1e9;
+  private flashUntil = -1e9;
+  private flashing = false;
   private downT0: number | null = null;
   private idleOff = Math.random() * 2000;
   data!: TokenData;
@@ -213,6 +237,28 @@ export class TokenView {
     if (a === 'hurt') this.shakeT0 = now;
   }
   shake(now: number) { this.shakeT0 = now; }
+
+  /** Hit-stop: hold the current frame for `ms` (the running action, the hurt shake and knockback resume after it). */
+  hitStop(now: number, ms: number) {
+    this.freezeAt = now;
+    this.freezeUntil = now + ms;
+    if (this.act) this.act.t0 += ms;
+    if (this.shakeT0 > now - 320) this.shakeT0 += ms;
+  }
+  /** The white hit flash, about a frame. */
+  flash(now: number) { this.flashUntil = now + FLASH_MS; }
+  /** Knocked back along (dx, dy) (any length), starting at `at`. */
+  knockBack(dx: number, dy: number, crit: boolean, at: number) {
+    const l = Math.hypot(dx, dy) || 1;
+    this.knock = { t0: at, x: dx / l, y: dy / l, crit };
+  }
+  /** A miss: a quick sway sideways to the attack coming along (dx, dy). */
+  dodge(dx: number, dy: number, now: number) {
+    const l = Math.hypot(dx, dy) || 1, s = Math.random() < 0.5 ? -1 : 1;
+    this.dodgeJ = { t0: now, x: (-dy / l) * s, y: (dx / l) * s * 0.5 }; // up/down sways read smaller: halve them
+  }
+  /** Its turn starts: one small hop. */
+  bounce(now: number) { this.bounceT0 = now; }
   hasAnim(a: string) { return !!animOf(this.info?.anims, a, this.facing); }
 
   private build(d: TokenData, g: Grid, down: boolean, hpPct: number) {
@@ -277,6 +323,7 @@ export class TokenView {
       }
       this.body.filters = [this.grey];
     } else this.body.filters = [];
+    this.flashing = false; // a flash under way puts its filter back next frame
     // condition icons (assets/ui/1x/icon_cond_<key>.png via condIcon, 40 px art) in a row over the head
     for (const ch of this.conds.removeChildren()) ch.destroy();
     const keys = down ? [] : [...new Set((c?.conditions || []).map(condIcon))].slice(0, 6);
@@ -327,8 +374,9 @@ export class TokenView {
     let ox = 0, oy = 0;
     // running action
     let act: { a: string; t: number; d?: Dir } | null = null;
+    const frozen = now < this.freezeUntil; // hit-stop: the action's clock stands still (its t0 moved on by the stop)
     if (this.act) {
-      const t = now - this.act.t0;
+      const t = (frozen ? this.freezeUntil : now) - this.act.t0;
       const n = animOf(this.info?.anims, this.act.a, this.act.d || this.facing)?.length || 3;
       if (t >= actLen(this.act.a, n, this.info?.fps?.[this.act.a])) this.act = null;
       else {
@@ -346,7 +394,7 @@ export class TokenView {
     if (walking) this.walkedAt = now;
     // just stopped: hold the stride a moment, so the next segment of a chained walk (WASD sends a few a
     // second, they may arrive a little late) doesn't flicker to idle and back
-    const hold = !walking && !act && now - this.walkedAt < HOLD_MS;
+    const hold = (!walking && !act && now - this.walkedAt < HOLD_MS) || frozen;
     if (this.spr && this.info && !hold) {
       const c = cellFor(this.info.anims, walking, this.facing, walking ? now - this.walkClock0 : now + this.idleOff, act, this.walk?.stepMs ?? Math.max(90, Math.min(150, this.data.animMs * 0.45)), this.info.fps, walking && this.running);
       this.cell = c;
@@ -357,13 +405,45 @@ export class TokenView {
     // no death frames: tip over and lie there
     if (downT !== null && !this.hasAnim('death') && this.spr) this.body.rotation = (this.facing === 'left' ? -1 : 1) * (Math.PI / 2) * Math.min(1, downT / 300);
     else this.body.rotation = lifted.sway;
-    this.body.y = -lifted.h * unitPx(g);
-    this.body.scale.y = lifted.squash;
+    const u1 = unitPx(g);
+    let by = -lifted.h * u1, sx = 1, sy = lifted.squash;
+    // a walk just ended: squash on landing (full juice; sprites only, the lift has its own)
+    if (!walking && !this.lift && this.walkedAt > this.landedFor && now - this.walkedAt >= LAND_AFTER) {
+      this.landedFor = this.walkedAt;
+      if (this.info && !this.down && juiceFull()) this.landT0 = now;
+    }
+    const lt = now - this.landT0;
+    if (lt >= 0 && lt < 180) {
+      const q = landSquash(lt);
+      sx = q.x;
+      sy *= q.y;
+    }
+    const bt = now - this.bounceT0; // the turn-start hop
+    if (bt >= 0 && bt < 320) by -= turnBounce(bt) * u1;
+    this.body.y = by;
+    this.body.scale.set(sx, sy);
     this.shadow.scale.set(1 - lifted.h * 0.7); // carried: the shadow stays on the floor, smaller and fainter
     this.shadow.alpha = 1 - lifted.h * 1.2;
     // hit shake
     const st = now - this.shakeT0;
-    if (st >= 0 && st < 320) ox += Math.sin(st / 16) * unitPx(g) * 0.07 * (1 - st / 320);
+    if (st >= 0 && st < 320) ox += Math.sin(st / 16) * u1 * 0.07 * (1 - st / 320);
+    // knockback away from the hit, a dodge sideways on a miss
+    const kt = now - this.knock.t0;
+    if (kt >= 0 && kt < 330) {
+      const d = knockback(kt, this.knock.crit) * u1;
+      (ox += this.knock.x * d), (oy += this.knock.y * d);
+    }
+    const dt = now - this.dodgeJ.t0;
+    if (dt >= 0 && dt < 260) {
+      const d = dodge(dt) * u1;
+      (ox += this.dodgeJ.x * d), (oy += this.dodgeJ.y * d);
+    }
+    // the white hit flash (swaps the body's filters only when it starts and ends)
+    const fl = now < this.flashUntil;
+    if (fl !== this.flashing) {
+      this.flashing = fl;
+      this.body.filters = fl ? [white()] : this.down && this.grey ? [this.grey] : [];
+    }
     if (this.data?.selected) this.sel.alpha = 0.7 + 0.3 * Math.sin(now / 250);
     if (this.data?.turn) {
       const u = this.size * g.size, h = this.info && !this.down ? (kit.head(this.info) * u) / 40 : u * 0.85;
