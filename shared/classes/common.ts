@@ -40,14 +40,15 @@ const FULL: number[][] = [
 
 /** Max spell slots per slot level (index 0 = 1st) for a caster kind at a class level. Pact Magic: all slots
  *  are of one level, so the array has zeros below it (the engine spends the lowest free slot >= the spell). */
-export function slotsFor(kind: 'full' | 'half' | 'third' | 'pact', level: number): number[] {
+export function slotsFor(kind: 'full' | 'half' | 'third' | 'pact' | 'artificer', level: number): number[] {
   const L = Math.max(1, Math.min(20, level));
   if (kind === 'pact') {
     const out = Array(Math.min(5, Math.ceil(L / 2))).fill(0);
     out[out.length - 1] = L === 1 ? 1 : L < 11 ? 2 : L < 17 ? 3 : 4;
     return out;
   }
-  const cl = kind === 'full' ? L : kind === 'half' ? (L >= 2 ? Math.ceil(L / 2) : 0) : L >= 3 ? Math.ceil(L / 3) : 0;
+  // the artificer is a half caster rounded up: slots from level 1 (TCE), caster level = half its level rounded up
+  const cl = kind === 'full' ? L : kind === 'artificer' ? Math.ceil(L / 2) : kind === 'half' ? (L >= 2 ? Math.ceil(L / 2) : 0) : L >= 3 ? Math.ceil(L / 3) : 0;
   return cl ? [...FULL[cl - 1]] : [];
 }
 

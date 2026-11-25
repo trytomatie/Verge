@@ -1,5 +1,6 @@
 // Every PHB spell of levels 0-6 (data files level0..level6.ts), class spell lists, and the scaling rules
 // shared by the action bar and the engine: cantrips at levels 5/11/17, upcasting by slot level.
+import { ARTIFICER_SPELLS } from './artificer.ts';
 import type { CasterClass, SpellDef } from './def.ts';
 import { LEVEL0 } from './level0.ts';
 import { LEVEL1 } from './level1.ts';
@@ -16,10 +17,13 @@ export const ALL_SPELLS: Record<string, SpellDef> = { ...LEVEL0, ...LEVEL1, ...L
 
 const byLevel = (a: string, b: string) => ALL_SPELLS[a].lvl - ALL_SPELLS[b].lvl || a.localeCompare(b);
 
+const ARTIFICER = new Set(ARTIFICER_SPELLS);
+
 /** The spell keys a class can learn or prepare, cantrips first, up to `maxLevel` (Eldritch Knights and
- *  Arcane Tricksters: use 'wizard'). */
+ *  Arcane Tricksters: use 'wizard'; the artificer's list is its own table, shared/spells/artificer.ts). */
 export function classSpells(cls: CasterClass, maxLevel = 9): string[] {
-  return Object.keys(ALL_SPELLS).filter(k => ALL_SPELLS[k].classes.includes(cls) && ALL_SPELLS[k].lvl <= maxLevel).sort(byLevel);
+  const on = cls === 'artificer' ? (k: string) => ARTIFICER.has(k) : (k: string) => ALL_SPELLS[k].classes.includes(cls);
+  return Object.keys(ALL_SPELLS).filter(k => on(k) && ALL_SPELLS[k].lvl <= maxLevel).sort(byLevel);
 }
 
 /** Cantrip damage dice multiply at levels 5, 11, 17. */

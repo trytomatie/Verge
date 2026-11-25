@@ -196,6 +196,17 @@ r('oil-of-etherealness', 'Oil of etherealness', 'Öl der Körperlosigkeit', R, '
 r('oil-of-sharpness', 'Oil of sharpness', 'Öl der Schärfe', V, 'potion', false);
 r('oil-of-slipperiness', 'Oil of slipperiness', 'Öl der Schlüpfrigkeit', U, 'potion', false, { potion: { conds: ['free moving'], rounds: 4800 } });
 r('restorative-ointment', 'Restorative ointment', 'Heilsalbe', U, 'potion', false, { potion: { heal: '2d8+2', cures: ['poisoned', 'diseased'] }, also: ["keoghtom's ointment"] });
+// the Alchemist artificer's Experimental Elixirs (Tasha's; server/rules/classes/artificer.ts makes them; not sold in shops:
+// server/shop.ts). The conditions: blessed (Boldness: +1d4 to attacks and saves), longstrider (+10 ft), the rest are the
+// artificer's own (resilience: +1 AC in its `rolled` hook; flight / transformation: for the DM). shortcut: healing counts
+// the maker's INT as +3
+const elixir = (id: string, en: string, de: string, potion: PotionFx) => r(`experimental-elixir-${id}`, `Experimental elixir (${en})`, `Experimentelles Elixier (${de})`, C, 'potion', false, { potion, cost: 1 }); // 1 gp: free every day, so no money in them
+elixir('healing', 'healing', 'Heilung', { heal: '2d4+3' });
+elixir('swiftness', 'swiftness', 'Schnelligkeit', { conds: ['longstrider'], rounds: 600 });
+elixir('resilience', 'resilience', 'Widerstandskraft', { conds: ['elixir-resilience'], rounds: 100 });
+elixir('boldness', 'boldness', 'Kühnheit', { conds: ['blessed'], rounds: 10 });
+elixir('flight', 'flight', 'Flug', { conds: ['elixir-flight'], rounds: 100 });
+elixir('transformation', 'transformation', 'Verwandlung', { conds: ['elixir-transformation'], rounds: 100 });
 
 /* --------------------------------------------------------------- spell scrolls */
 const LV = ['cantrip', '1st level', '2nd level', '3rd level', '4th level', '5th level', '6th level', '7th level', '8th level', '9th level'];
