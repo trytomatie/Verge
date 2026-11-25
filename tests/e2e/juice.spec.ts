@@ -126,6 +126,9 @@ test('juice: HP chunk, flying coins and items, level burst, denied shake, dice c
   await page.evaluate(() => localStorage.removeItem('verge.juice'));
   await dm.act({ type: 'takeGold', from: id, amount: 45 });
   await dm.act({ type: 'takeItem', from: id, item: 'Rope', qty: 1 });
+  await page.getByRole('button', { name: 'Menu', exact: true }).click(); // let Grunda go: later tests pick her again
+  await page.getByRole('button', { name: 'Switch character' }).click();
+  await expect(page.locator('.actionbar')).toHaveCount(0); // back on the pick-a-character screen
   expect(errors).toEqual([]);
   dm.close();
 });
