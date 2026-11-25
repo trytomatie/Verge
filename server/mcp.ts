@@ -62,7 +62,7 @@ import { restLine } from './rules/hitdice.ts';
 import { hdText, hitDice } from '../shared/hitdice.ts';
 import { notReady, waitedFor } from './sceneready.ts';
 import { streamTools } from './stream-mcp.ts';
-import { timeLine } from './time.ts';
+import { calendarLine, timeLine } from './time.ts';
 import { TIME_OF } from '../shared/time.ts';
 import { difficultyHeader, rateTable, ratingLine } from '../shared/difficulty.ts';
 import { tacticHint } from './rules/tactic-hint.ts';
@@ -348,6 +348,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       if (sc.notes) L.push(`Scene notes${sc.notes.length > 500 ? ' (newest part)' : ''}: ${tail(sc.notes, 500)}`);
     }
     L.push(timeLine(s.time)); // the time of day banner (server/time.ts)
+    if (s.time?.cal) L.push(calendarLine(s.time)); // the campaign's calendar
     if (s.combat) {
       const cb = s.combat;
       const cur = cb.order[cb.turn];
@@ -540,17 +541,34 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'set_time',
-      description: 'The time of day everyone sees at the top of the screen ("Day 3 · Evening"); a change is announced on every screen and logged. Use it when time passes in the story: travel, rests, the next day. of = a preset; text = your own words instead (max 40 characters, e.g. "Late at night"); day = the day number (1+), add_days = move it on (1 = the next day). Fields left out stay; text "" drops your words, day 0 drops the day; clear = no banner.',
+      description: 'The time of day everyone sees at the top of the screen ("Day 3 · Evening"); a change is announced on every screen and logged. Use it when time passes in the story: travel, rests, the next day. of = a preset; text = your own words instead (max 40 characters, e.g. "Late at night"); day = the day number (1+), add_days = move it on (1 = the next day); step = move the time of day on that many slots (dawn, morning, noon, afternoon, evening, night, midnight; past midnight it rolls over to the next day); date = set the day by its date on the campaign calendar (set_calendar; month = name or number). Fields left out stay; text "" drops your words, day 0 drops the day; clear = no banner. The calendar clock in the corner of every screen shows it with a flourish.',
       shape: {
         of: z.enum(TIME_OF).optional(),
         text: z.string().optional(),
         day: z.number().int().optional(),
         add_days: z.number().int().optional(),
+        step: z.number().int().optional(),
+        date: z.object({ month: z.union([z.string(), z.number().int()]), date: z.number().int(), year: z.number().int().optional() }).optional(),
         clear: z.boolean().optional(),
       },
       fn: a => {
-        const r = run('setTime', { of: a.of, text: a.text, day: a.day, addDays: a.add_days, clear: a.clear });
+        const r = run('setTime', { of: a.of, text: a.text, day: a.day, addDays: a.add_days, step: a.step, date: a.date, clear: a.clear });
         return r.startsWith('Refused') ? r : `${r === 'ok' ? 'No change.' : r}\n${timeLine(st().time)}`;
+      },
+    },
+    {
+      name: 'set_calendar',
+      description: 'The campaign calendar the clock shows (replaces the whole calendar; clear = back to a plain "Day N"). weekdays = names in order (day 1 is the first); months = [{name, days}] in order (the year counts up after the last); year = the year of day 1; era = a label after the year ("DR"). Then set_time date moves to a date. Not announced.',
+      shape: {
+        weekdays: z.array(z.string()).optional(),
+        months: z.array(z.object({ name: z.string(), days: z.number().int() })).optional(),
+        year: z.number().int().optional(),
+        era: z.string().optional(),
+        clear: z.boolean().optional(),
+      },
+      fn: a => {
+        const r = run('setCalendar', { weekdays: a.weekdays, months: a.months, year: a.year, era: a.era, clear: a.clear });
+        return r.startsWith('Refused') ? r : `${calendarLine(st().time) || 'Calendar: none (plain day numbers)'}\n${timeLine(st().time)}`;
       },
     },
     {

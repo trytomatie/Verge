@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { GameState } from '../shared/types.ts';
 import { migrateSheet } from '../shared/classes/index.ts';
 import { migrateHitDice } from '../shared/hitdice.ts';
-import { cleanTimeText, isTimeOf, TIME_DAY_MAX } from '../shared/time.ts';
+import { cleanTimeText, CLOCK_SIZES, isTimeOf, parseCalendar, TIME_DAY_MAX, type ClockSize } from '../shared/time.ts';
 import { migrateFeeling } from './romance.ts';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
@@ -103,6 +103,9 @@ export function migrate(s: GameState): GameState {
   const time = migrateTime(s.time);
   if (time) s.time = time;
   else delete s.time;
+  const clock = migrateClock(s.clock);
+  if (clock) s.clock = clock;
+  else delete s.clock;
   for (const m of Object.values(s.memory || {})) for (const f of Object.values(m.feelings)) migrateFeeling(f, s.time?.day); // relationships (server/romance.ts)
   return s;
 }
@@ -116,7 +119,17 @@ function migrateTime(tm: unknown): GameState['time'] {
   if (text) out.text = text;
   if (Number.isInteger(day) && day >= 1 && day <= TIME_DAY_MAX) out.day = day;
   if (Number.isInteger(n) && n > 0) out.n = n;
+  const cal = parseCalendar(o.cal).cal;
+  if (cal) out.cal = cal;
   return Object.keys(out).length ? out : undefined;
+}
+
+/** The clock widget's spot (state.clock) from a save: fractions 0..1 and a known size, else unset (the default). */
+function migrateClock(c: unknown): GameState['clock'] {
+  if (!c || typeof c !== 'object') return undefined;
+  const o = c as Record<string, unknown>, x = Number(o.x), y = Number(o.y);
+  if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return undefined;
+  return { x, y, size: (CLOCK_SIZES as readonly unknown[]).includes(o.size) ? (o.size as ClockSize) : 'm', ...(o.hidden === true ? { hidden: true } : {}) };
 }
 
 const HISTORY_MS = 5 * 60_000;

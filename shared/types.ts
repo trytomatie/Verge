@@ -8,7 +8,7 @@ import type { SheetFeat } from './feats.ts';
 import type { Applied } from './magic.ts';
 import type { SurfaceMap } from './surfaces.ts';
 import type { StreamView } from './stream.ts';
-import type { TimeOfDay } from './time.ts';
+import type { ClockSpot, TimeOfDay } from './time.ts';
 import type { NpcTraits, Stage } from './romance.ts';
 
 export type Id = string;
@@ -783,7 +783,8 @@ export interface GameState {
   rewardDrafts?: RewardDraft[]; // prepared rewards (server/rewards.ts), DM-only
   journal?: Journal; // quests, party notes, people & places, recaps (server/journal.ts; filtered in view.ts)
   audio?: AudioState; // the music and ambience every client plays (server/audio.ts)
-  time?: TimeOfDay; // the time of day banner (server/time.ts); public
+  time?: TimeOfDay; // the time of day banner and the calendar (server/time.ts); public
+  clock?: ClockSpot; // the calendar clock widget's spot (server/time.ts placeClock); public; unset = shown in the default spot
   fights?: Fight[]; // the last few fights, step by step (server/replay.ts); views get only fightList
   fightList?: FightInfo[]; // view only: the finished fights in `fights` (view.ts)
   sceneChange?: SceneChange; // a scene switch waiting for the online players to be ready (server/sceneready.ts)

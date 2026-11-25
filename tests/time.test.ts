@@ -173,3 +173,16 @@ test('MCP set_time and the look_at_table line', async () => {
   // the long rest's answer says what time it is
   assert.match(await call('rest', { kind: 'long' }), /Time: "Late at night" \(set_time/);
 });
+
+test('MCP set_calendar, set_time step / date and the look_at_table calendar line', async () => {
+  assert.doesNotMatch(await call('look_at_table'), /^Calendar:/m);
+  const out = await call('set_calendar', { weekdays: ['Moonday', 'Toilday'], months: [{ name: 'Frostfall', days: 30 }, { name: 'Thawmoon', days: 30 }], year: 1492, era: 'DR' });
+  assert.match(out, /^Calendar: weekdays Moonday, Toilday; months Frostfall \(30\), Thawmoon \(30\); day 1 is in year 1492 DR/m);
+  assert.match(await call('look_at_table'), /^Calendar: weekdays Moonday/m);
+  assert.match(await call('set_time', { date: { month: 'Thawmoon', date: 2 } }), /Time: day 32 \(Toilday, 2 Thawmoon, 1492 DR\)/);
+  await call('set_time', { of: 'midnight' });
+  assert.match(await call('set_time', { step: 1 }), /Time: day 33 \(Moonday, 3 Thawmoon, 1492 DR\), dawn/);
+  assert.match(await call('set_time', { date: { month: 'Nope', date: 1 } }), /Refused: That date is not on the calendar/);
+  assert.match(await call('set_calendar', { months: [{ name: 'Bad', days: 0 }] }), /Refused: A month has 1 to 400 days/);
+  assert.match(await call('set_calendar', { clear: true }), /Calendar: none/);
+});
