@@ -13,6 +13,8 @@ import { dataPaths, defaultDataDir, importTable, isVergeFolder, onScreen, prepar
 import { startServer } from '../server/app.ts';
 import { COOKIE } from '../server/auth.ts';
 import { emptyState } from '../server/campaigns.ts';
+import { configuredCampaign, tableControl } from '../desktop/table.ts';
+import { t } from '../shared/i18n/index.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'verge-desk-'));
@@ -181,6 +183,61 @@ test('startServer: a busy port rejects with EADDRINUSE (the app shows a message)
     await assert.rejects(startServer({ ...table(), port: a.port }), (e: NodeJS.ErrnoException) => e.code === 'EADDRINUSE');
   } finally {
     await a.stop();
+  }
+});
+
+test('desktop launcher: lists campaigns with no server, Start listens, Stop saves and closes, Start again', async () => {
+  const res = tmp();
+  write(path.join(res, 'dist', 'index.html'), '<!doctype html><title>Verge test</title>');
+  write(path.join(res, 'campaigns', 'seed-a', 'campaign.json'), JSON.stringify(emptyState('seed-a', 'Seed A')));
+  fs.mkdirSync(path.join(res, 'assets'));
+  const data = prepareDataDir(path.join(tmp(), 'data'));
+  write(path.join(data.customCampaignsDir, 'mine', 'campaign.json'), JSON.stringify(emptyState('mine', 'My Own')));
+  const ctl = tableControl({ data, resources: res, port: 0 });
+
+  const info = ctl.info();
+  assert.deepEqual(info.campaigns, [{ id: 'mine', name: 'My Own' }, { id: 'seed-a', name: 'Seed A' }]);
+  assert.equal(info.active, 'mine', 'no config yet: the first campaign');
+  assert.equal(info.running, false);
+  assert.ok(!fs.existsSync(data.configFile), 'the launcher writes nothing');
+  assert.equal(ctl.verge, null, 'no server until Start');
+  assert.doesNotMatch(JSON.stringify(info), /password|token|key|secret/i, 'no secrets in the launcher');
+
+  assert.deepEqual(await ctl.start('nope'), { ok: false, title: t('desk.fail.title'), error: 'No campaign "nope"' });
+  const [r, again] = await Promise.all([ctl.start('seed-a'), ctl.start('seed-a')]);
+  assert.ok(r.ok && again.ok && r.url === again.url, 'a double click starts one server');
+  const v = ctl.verge!;
+  try {
+    assert.equal((await fetch(`${v.url}/api/session`)).status, 401, 'listening');
+    assert.equal(v.campaigns.active(), 'seed-a');
+    assert.equal(ctl.info().running, true);
+    assert.equal(configuredCampaign(data.configFile), 'seed-a', 'the next launch preselects it');
+    assert.deepEqual(v.campaigns.switchTo('mine'), { id: 'mine' });
+  } finally {
+    await ctl.stop();
+  }
+  assert.equal(ctl.verge, null);
+  await assert.rejects(fetch(`${v.url}/api/session`), 'Stop closes the port');
+  assert.ok(fs.existsSync(path.join(data.savesDir, 'mine', 'state.json')), 'Stop saved the game');
+  assert.equal(ctl.info().active, 'mine', 'a switch in the game is the next preselection');
+  await ctl.stop(); // no table: nothing
+
+  // the port is taken: the launcher gets the message, and Start works once it is free
+  const busy = await startServer({ ...table(), port: 0 });
+  const ctl2 = tableControl({ data, resources: res, port: busy.port });
+  try {
+    const fail = await ctl2.start('seed-a');
+    assert.ok(!fail.ok && fail.title === t('desk.port.title', { port: busy.port }) && fail.error.includes(data.configFile), JSON.stringify(fail));
+    assert.equal(ctl2.verge, null);
+  } finally {
+    await busy.stop();
+  }
+  try {
+    const back = await ctl2.start();
+    assert.ok(back.ok && back.url.endsWith(`:${busy.port}`), 'starts after a failed start');
+    assert.equal(ctl2.verge!.campaigns.active(), 'mine', 'no pick: the configured campaign');
+  } finally {
+    await ctl2.stop();
   }
 });
 

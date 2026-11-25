@@ -38,17 +38,22 @@ still only need the link and the password in their browser.
   `verge.config.json`) is used as it is. Otherwise it offers to copy an existing table in (pick the folder
   you ran Verge from before): `verge.config.json` (the table password, DM key and AI token stay the same),
   your custom campaigns and `saves/`. Nothing is ever kept in the install folder.
-- **Starting** Verge opens the DM screen, already signed in as DM. The window remembers its size and place.
-  Closing it keeps the table running in the tray (the d20 icon by the clock); click the icon to open the
-  DM screen again. Starting Verge a second time brings the running one to the front. If the port
-  (8090) is taken, for example by a Verge started from a terminal, a message says so; change `port` in
-  `verge.config.json` in the data folder or close the other program.
-- **Tray menu** (right-click the icon): Open DM screen; Copy player link (the internet link while it runs,
-  else this PC's address in your home network; the balloon shows the table password too); Start / Stop
-  internet link (needs cloudflared: `winget install --id Cloudflare.cloudflared`; Verge tells you if it is
-  missing); Campaign (switch); Open campaigns folder (your custom campaigns); Open saves folder;
-  Connect AI (the MCP URL and token, with buttons to copy them or the Claude Code command); Quit Verge
-  (saves first, then stops the table).
+- **Starting** Verge opens the launcher: pick the campaign (the last one played is selected), then
+  **Start table**. Nothing runs and no port is open before that, so players can't join yet. The launcher
+  also opens the campaigns, saves and data folders; closing it quits Verge.
+- **Start table** starts the table and opens the DM screen, already signed in as DM. The window remembers
+  its size and place. Closing it keeps the table running in the tray (the d20 icon by the clock); click the
+  icon to open the DM screen again. **Stop table** in the tray saves, stops the table and brings the
+  launcher back. Starting Verge a second time brings the launcher or the DM screen to the front. If the port
+  (8090) is taken, for example by a Verge started from a terminal, the launcher says so; change `port` in
+  `verge.config.json` in the data folder or close the other program, then press Start table again.
+- **Tray menu** (right-click the icon) while a table runs: Open DM screen; Copy player link (the internet
+  link while it runs, else this PC's address in your home network; the balloon shows the table password
+  too); Start / Stop internet link (needs cloudflared: `winget install --id Cloudflare.cloudflared`; Verge
+  tells you if it is missing); Campaign (switch); Open campaigns folder (your custom campaigns); Open saves
+  folder; Connect AI (the MCP URL and token, with buttons to copy them or the Claude Code command); Stop
+  table; Quit Verge (saves first, then stops the table). With no table: Open launcher, the two folders, Quit
+  Verge.
 - **Data folder** (default `%APPDATA%\Verge`): `verge.config.json`, `campaigns\` (custom campaigns) and
   `saves\`, all plain files: back them up by copying the folder. The built-in campaigns come with the app.
 - **AI DM:** the MCP endpoint and token are the same as with `npm start` (`http://localhost:8090/mcp`,

@@ -31,8 +31,8 @@ export function configProblems(cfg: { extraResources?: Entry[]; files?: string[]
     if (from.startsWith('campaigns-custom')) out.push(`custom campaigns never ship: ${e.from}`);
     if (from === 'saves' || from.startsWith('saves/') || from.endsWith('verge.config.json')) out.push(`private data in extraResources: ${e.from}`);
   }
-  // the bundle, package.json and the native image library with its runtime dependencies (NATIVE)
-  for (const f of cfg.files || []) if (!f.startsWith('!') && !/^(desktop\/dist\/main\.mjs|package\.json)$/.test(f) && !NATIVE.some(m => f === `node_modules/${m}/**/*`)) out.push(`unexpected app file pattern: ${f}`);
+  // the bundle, the launcher's preload, package.json and the native image library with its runtime dependencies (NATIVE)
+  for (const f of cfg.files || []) if (!f.startsWith('!') && !/^(desktop\/dist\/main\.mjs|desktop\/dist\/preload\.cjs|package\.json)$/.test(f) && !NATIVE.some(m => f === `node_modules/${m}/**/*`)) out.push(`unexpected app file pattern: ${f}`);
   return out;
 }
 

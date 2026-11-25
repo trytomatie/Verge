@@ -1116,13 +1116,19 @@ other PCs and runs the table).
   viewport only; when the DOM renderer fails the shot is the canvases on black (`captureProblems` says why).
 - **Windows app** (`desktop/`): Electron 45 (bundled Node 24 would even strip types, but the main process is
   bundled with esbuild anyway: `desktop/build.ts` -> `desktop/dist/main.mjs`, ESM with a createRequire banner;
-  externals electron, vite, ws's optional natives, sharp). `desktop/main.ts` runs `startServer` in the main process,
-  sets the DM cookie (`auth.token`) in the window's session (no key in a URL), tray menu, single instance,
+  externals electron, vite, ws's optional natives, sharp). On open `desktop/main.ts` shows the launcher
+  (`client/launcher.html` + `client/src/launcher/`, a Vite page in dist/, served over `verge://app/` from
+  `dist/` and `assets/` so the UI kit's `/assets/` URLs work; sandboxed, talks only through
+  `desktop/preload.ts` -> `desktop/dist/preload.cjs` IPC: info/start/open/quit) and no server runs. Start
+  runs `startServer` in the main process (`desktop/table.ts`: no Electron, unit-tested; campaign list straight
+  from `campaignStore`, the pick is written to the config), then sets the DM cookie (`auth.token`) in the
+  window's session (no key in a URL); tray Stop table saves, stops and shows the launcher again; closing the
+  launcher with no table quits. Tray menu (fewer items with no table), single instance,
   window bounds (`%LOCALAPPDATA%\Verge\window.json`). Electron's userData is `%LOCALAPPDATA%\Verge`
   (cache, `location.json` = the chosen data folder); the data folder (default `%APPDATA%\Verge`) holds only
   `verge.config.json`, `campaigns\` (custom) and `saves\` (`desktop/data.ts`, no Electron, unit-tested; a
   Verge checkout as data folder uses its `campaigns-custom/`). Packaged: `resources/app-files/{dist,assets,
-  campaigns/<built-in id>,icon.ico}`; asar holds main.mjs + package.json and the native image library
+  campaigns/<built-in id>,icon.ico}`; asar holds main.mjs, preload.cjs, package.json and the native image library
   (`node_modules/{sharp,@img,detect-libc,semver}`, check-package `NATIVE`; sharp and @img are `asarUnpack`ed,
   checked loading in the packaged Electron with ELECTRON_RUN_AS_NODE). `desktop/electron-builder.json`
   (NSIS, per user, Start menu + desktop shortcut). `npm run dist` ends with `desktop/check-package.ts`, which

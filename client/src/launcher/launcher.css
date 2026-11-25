@@ -1,0 +1,11 @@
+/* The Windows app's launcher (client/launcher.html): the lobby card of theme.css with a campaign list. */
+.launcher-card { width: min(440px, 100%); }
+.launcher-title { font-size: 28px; letter-spacing: 2px; }
+.launcher-list { width: 100%; max-height: 220px; gap: 4px; }
+.launcher-list .chip { width: 100%; text-align: left; padding: 2px 8px; }
+.launcher-start { width: 100%; min-height: 40px; font-size: 20px; }
+.launcher-status { min-height: 20px; white-space: pre-line; }
+.launcher-error { color: #ff9a8a; text-align: left; width: 100%; }
+.launcher-error .ttl { color: #ff9a8a; }
+.launcher-more { justify-content: center; gap: 4px; }
+.launcher-where { font-size: 13px; word-break: break-all; }
