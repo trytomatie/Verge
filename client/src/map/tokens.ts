@@ -407,10 +407,10 @@ export class TokenView {
     else this.body.rotation = lifted.sway;
     const u1 = unitPx(g);
     let by = -lifted.h * u1, sx = 1, sy = lifted.squash;
-    // a walk just ended: squash on landing (full juice; sprites only, the lift has its own)
+    // a walk just ended: squash on landing (full juice; plain tokens only: on pixel sprites it read as a wobble. The lift has its own)
     if (!walking && !this.lift && this.walkedAt > this.landedFor && now - this.walkedAt >= LAND_AFTER) {
       this.landedFor = this.walkedAt;
-      if (this.info && !this.down && juiceFull()) this.landT0 = now;
+      if (!this.info && !this.down && juiceFull()) this.landT0 = now;
     }
     const lt = now - this.landT0;
     if (lt >= 0 && lt < 180) {
