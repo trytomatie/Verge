@@ -358,6 +358,8 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     out.push(e);
   }
   for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
+  // knocked prone: Stand up costs half the speed (a free entry; server/rules/core.ts standUp checks the movement left)
+  if (c.conditions.includes('prone')) out.push({ id: 'act:stand', name: 'Stand up', nameMsg: msg('hb.stand'), kind: 'action', cost: 'free', target: 'self', ...text(msg('hb.stand.text')) });
   if (c.effects?.some(e => e.spell === 'expeditious retreat')) out.push({ id: 'act:dash-bonus', name: 'Dash', nameMsg: msg('hb.dashBonus'), kind: 'action', cost: 'bonus', target: 'self', ...text(msg('hb.dashBonus.text')) });
   // Jump: a long leap to a square (three times the Strength score in feet)
   if (c.conditions.includes('jumping')) out.push({ id: 'act:jump', name: 'Jump', nameMsg: msg('hb.jump'), kind: 'action', cost: 'free', target: 'area', rangeFt: c.sheet.abilities.str * 3, ...text(msg('hb.jump.text')) });

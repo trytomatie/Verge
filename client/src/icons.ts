@@ -27,7 +27,7 @@ const OURS: [string, string][] = [
   ['sword', 'longsword'], ['dagger', 'dagger'], ['knife', 'dagger'], ['greataxe', 'greataxe'], ['battleaxe', 'greataxe'], ['handaxe', 'handaxe'], ['axe', 'handaxe'],
   ['mace', 'mace'], ['club', 'mace'], ['hammer', 'mace'], ['staff', 'quarterstaff'], ['spear', 'spear'], ['javelin', 'spear'], ['trident', 'spear'],
   ['crossbow', 'crossbow'], ['bow', 'shortbow'], ['sling', 'sling'], ['unarmed', 'fist'], ['fist', 'fist'], ['throw', 'throw'], ['throw', 'dagger'],
-  ['dash', 'dash'], ['dodge', 'dodge'], ['disengage', 'disengage'], ['hide', 'hide'], ['help', 'help'], ['shove', 'shove'], ['grapple', 'grapple'], ['door', 'dm_sfx_door'], ['door', 'item_key'],
+  ['dash', 'dash'], ['stand up', 'cond_prone'], ['dodge', 'dodge'], ['disengage', 'disengage'], ['hide', 'hide'], ['help', 'help'], ['shove', 'shove'], ['grapple', 'grapple'], ['door', 'dm_sfx_door'], ['door', 'item_key'],
   ['rage', 'rage'], ['second wind', 'second_wind'], ['sneak attack', 'sneak_attack'], ['action surge', 'action_surge'], ['death save', 'death_save'],
   ['fire bolt', 'fire_bolt'], ['magic missile', 'magic_missile'], ['burning hands', 'burning_hands'], ['cure wounds', 'cure_wounds'], ['healing word', 'healing_word'],
   ['bless', 'bless'], ['sacred flame', 'sacred_flame'], ['guidance', 'guidance'], ['shield', 'shield_spell'], ['sleep', 'sleep'], ['thunderwave', 'thunderwave'], ['mage hand', 'mage_hand'],

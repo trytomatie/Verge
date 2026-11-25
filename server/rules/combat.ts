@@ -26,8 +26,8 @@ import { moveFeet, reachable, segmentClear, type Sq } from '../../shared/collisi
 import { boxesSee } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 import {
-  addCond, adjFt, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, heal, hostile, inArea, initRoll, isFightCond, isOut,
-  name, natOf, pointFt, rollEv, saveRoll, setDead, settle, signed, skillMsg, spellHooks, stamp, walk, forced, applyHit, type Hit,
+  addCond, adjFt, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, hostile, initRoll, isFightCond, isOut,
+  name, natOf, pointFt, rollEv, setDead, settle, signed, skillMsg, spellHooks, stamp, standUp, stuckBy, forced, applyHit, type Hit,
 } from './core.ts';
 
 type Refusal = string;
@@ -218,6 +218,10 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       const to = nameOfTok(ctx, t);
       ctx.log('act', msg('log.talksTo', { target: to }), { who });
       return { data: { talkTo: t.id, name: to } };
+    }
+    case 'stand': { // up from prone: half the speed (core.ts standUp)
+      const no = standUp(ctx, c);
+      return no ?? { data: { done: 'stand' } };
     }
     case 'dash-bonus': // Expeditious Retreat
       addCond(c, 'dashing');
@@ -453,7 +457,7 @@ export const combatHandlers: Record<string, Handler> = {
     // battle extras go back to their own player or the AI DM; each player keeps their own PC
     for (const [id, pid] of Object.entries(s.combat.extra || {})) if (s.characters[id]) ctx.log('sys', backMsg(s, s.characters[id], pid));
     s.combat = null;
-    for (const c of Object.values(s.characters)) dropConds(c, isFightCond);
+    for (const c of Object.values(s.characters)) dropConds(c, x => isFightCond(x) || x === 'prone'); // after the fight everyone gets up
     for (const t of Object.values(scene(s)?.tokens || {})) delete t.seenAt; // squares given away by attacking
     spellFightOver(ctx);
     surfaceFightOver(ctx); // fire and steam are gone
@@ -496,7 +500,7 @@ export const combatHandlers: Record<string, Handler> = {
     if (player) {
       const why = turnBlock(s, c, entry.cost, entry.kind === 'weapon', hasteOk(a.action));
       if (why) return why;
-      const stuck = ['asleep', 'paralyzed', 'stunned', 'incapacitated'].find(x => has(c, x));
+      const stuck = stuckBy(c);
       if (stuck) return refuse('err.stuck', { name: name(c), _cond: `cond.${stuck}` });
     }
     const targets = (a.targets || []).map(id => tokenOf(s, id));

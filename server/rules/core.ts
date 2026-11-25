@@ -3,12 +3,12 @@
 import type { GameEvent } from '../../shared/protocol.ts';
 import type { Ability, Character, Economy, GameState, Id, Token } from '../../shared/types.ts';
 import { turnInfo } from '../../shared/hotbar.ts';
-import { SKILLS, acOf, checkBonus, saveBonus } from '../../shared/spells.ts';
+import { SKILLS, acOf, checkBonus, saveBonus, speedOf } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { findPath, isBlocked, moveFeet, segmentClear, type Sq } from '../../shared/collision.ts';
 import { roll, type RollResult } from '../dice.ts';
 import { coverOf, sees } from '../../shared/vision.ts';
-import { markDown, newId, sayMs, scene, tokenOfChar, type Ctx, type Handler } from '../table.ts';
+import { markDown, newId, refuse, sayMs, scene, tokenOfChar, type Ctx, type Handler } from '../table.ts';
 import { hooks, type AttackInfo, type HitInfo, type RolledInfo, type RollInfo } from './classes.ts';
 import { resisted } from '../../shared/statblock.ts';
 import { giveAway } from '../sight.ts';
@@ -97,6 +97,25 @@ export function bodies(s: GameState): { t: Token; c: Character }[] {
 export const FIGHT_CONDS = ['dashing', 'dodging', 'disengaged', 'reckless', 'helped', 'hidden', 'raging', 'blessed', 'baned', 'outlined', 'inspired', 'shield of faith', 'asleep', 'restrained', 'paralyzed',
   'goaded', 'distracted', 'feinted', 'menaced', 'disarmed', 'evasive', 'eldritch-struck', 'stopped', 'cheered']; // goaded..evasive: Battle Master maneuvers, eldritch-struck: Eldritch Strike (fighter.ts), stopped: Sentinel (feats.ts), cheered: Twitch chat (cheer.ts)
 export const isFightCond = (x: string) => FIGHT_CONDS.includes(x) || x.startsWith('mark:');
+
+/** Conditions that leave a creature unable to move or act (each brings incapacitated; the engine's plain
+ *  incapacitated comes from Hypnotic Pattern and the like, which stop movement too). */
+export const STUCK = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'petrified'];
+export const stuckBy = (c: Character) => STUCK.find(x => has(c, x));
+
+/** Stands up from prone: in a fight it costs half the creature's speed (5e), refused when less is left or
+ *  its speed is 0. Returns a refusal or undefined. */
+export function standUp(ctx: Ctx, c: Character): string | undefined {
+  if (!has(c, 'prone')) return refuse('err.notProne', { name: name(c) });
+  const eco = ctx.state.combat?.economy[c.id];
+  if (eco) {
+    const speed = speedOf(c), cost = speed / 2;
+    if (!speed || speed * (has(c, 'dashing') ? 2 : 1) - eco.moved < cost) return refuse('err.cantStand', { name: name(c), ft: cost });
+    eco.moved += cost;
+  }
+  dropConds(c, x => x === 'prone');
+  ctx.log('act', msg('log.stands'), { who: name(c) });
+}
 
 export const freshEconomy = (s: GameState): Economy => ({ action: true, bonus: true, reaction: true, moved: 0, creative: s.settings.creativeCharges });
 export const stamp = (s: GameState) => turnInfo(s).stamp;

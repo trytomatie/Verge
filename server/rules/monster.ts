@@ -23,7 +23,7 @@ import { reachable } from '../../shared/collision.ts';
 import { charOfToken, isDmSide, scene, tokenOf, type Ctx, type Handler } from '../table.ts';
 import { advance, weaponAttack } from './combat.ts';
 import { hooks } from './classes.ts';
-import { bark, bodies, freeAt, adjFt, ftPer, gap, has, hostile, isOut, name, route } from './core.ts';
+import { bark, bodies, freeAt, adjFt, ftPer, gap, has, hostile, isOut, name, route, standUp, stuckBy } from './core.ts';
 import { boxesSee, sees } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 import { foeScore, reachOf } from './tactic-hint.ts';
@@ -130,11 +130,13 @@ export const monsterHandlers: Record<string, Handler> = {
     const again = { type: 'monsterTurn', args: { token: tok.id, next: a.next }, actor: ctx.actor };
     // an opportunity attack on the way: a player decides (the turn goes on after the answer), or it fell
     const cut = (r: ReturnType<typeof walkTo>) => (!interrupted(r) ? undefined : isOut(c) ? finish({ ...out, fell: true }) : { data: { ...out, waiting: 'reaction' } });
-    const stuck = ['asleep', 'paralyzed', 'stunned', 'incapacitated'].find(x => has(c, x));
+    const stuck = stuckBy(c);
     if (stuck) {
       ctx.log('act', msg('log.isCond', { name: name(c), _cond: `cond.${stuck}` }));
       return finish({ ...out, stuck });
     }
+    // knocked prone: it gets up first (half its speed), when it has the movement for it
+    if (has(c, 'prone') && !standUp(ctx, c)) out.stood = true;
 
     // held by a Web, Entangle or Black Tentacles: the action goes on breaking free
     if (holdingSpell(s, c) && (!eco || eco.action)) {

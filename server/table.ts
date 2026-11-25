@@ -26,6 +26,8 @@ import { streamHandlers } from './stream.ts';
 import { askSceneChange, sceneReadyHandlers } from './sceneready.ts';
 import { timeHandlers } from './time.ts';
 import { provokingWalk } from './rules/opportunity.ts';
+import { advance } from './rules/combat.ts';
+import { stuckBy } from './rules/core.ts';
 import { sizeSquares } from '../shared/statblock.ts';
 import { cellFeet, cellsToSquares, sizeCells } from '../shared/grid.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
@@ -168,6 +170,8 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     // no WASD in a fight: fighters move square by square (click to walk); the DM may still nudge
     if (a.free && !isDmSide(ctx.actor) && s.combat?.order.some(o => o.tokenId === t.id)) return refuse('err.noWasdInCombat');
     if (ch && (ch.conditions.includes('down') || ch.conditions.includes('dead')) && !isDmSide(ctx.actor)) return refuse('err.isDown', { name: ch.sheet.name });
+    const stuck = ch && !isDmSide(ctx.actor) ? stuckBy(ch) : undefined; // paralyzed, asleep... can't move (the DM may still nudge)
+    if (ch && stuck) return refuse('err.stuck', { name: ch.sheet.name, _cond: `cond.${stuck}` });
     // walls: WASD slides in a straight line and stops at one (the client tries another key); clicks walk
     // around them on the shortest path. Where no path leads, the DM's hand picks the token up and sets it down
     // there (`lift`: drawn as a carry, provokes nothing); WASD never goes through, not even for the DM.
