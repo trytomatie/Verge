@@ -20,6 +20,7 @@ import { charOfToken, condName, HpBar, isDown, logText, Portrait, tokensOf } fro
 import { TimeAnnounce, TimePlaque } from '../time.tsx';
 import { clockShown, hasTime } from '../../../shared/time.ts';
 import { CalendarClock } from '../clock.tsx';
+import { Speech } from '../speech.tsx';
 import './stream.css';
 
 const noSend = async () => ({ ok: false });
@@ -152,7 +153,7 @@ function Subtitles({ log }: { log: LogEntry[] }) {
       {subs.map(s => (
         <div key={s.n} className={`stream-sub ${s.who ? 'say' : 'narr'}`}>
           {s.who && <b className="stream-sub-who">{s.who}</b>}
-          <span>{s.who ? `"${s.text}"` : s.text}</span>
+          <span>{s.who ? <Speech text={s.text} /> : s.text}</span>
         </div>
       ))}
     </div>

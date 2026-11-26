@@ -6,6 +6,7 @@ import { CanvasTextMetrics, Container, Graphics, Sprite, Text, TextStyle } from 
 import type { SpriteKit } from './sprites.ts';
 import { bannerPose, numberPose, tagPose } from './anim.ts';
 import { hsl, hue } from './tokens.ts';
+import { speechParts } from '../../../shared/speech.ts';
 
 type P = { x: number; y: number };
 type ToScreen = (x: number, y: number) => P;
@@ -22,7 +23,11 @@ interface Beam { from: P; to: P; t0: number; dur: number; c: number; c2: number;
 interface Pose { side: number; crit?: boolean; heal?: boolean; tag?: boolean; reduced?: boolean }
 interface Float { wx: number; wy: number; t0: number; dur: number; txt: Text; follow?: () => P | null; spin?: { ms: number; final: string; sides: number }; pose?: Pose }
 interface Ping { x: number; y: number; t0: number; color: number; g: Graphics; label: Text | null }
-interface Bubble { t0: number; ms: number; c: Container; txt: Text; lines: string[]; shown: number; head: () => P | null; onLetter?: (ch: string) => void }
+// one row of a speech bubble: spoken words, or a stage direction (act) drawn apart
+interface Row { line: string; act: boolean; txt?: Text }
+interface Bubble { t0: number; ms: number; c: Container; lines: Row[]; shown: number; head: () => P | null; onLetter?: (ch: string) => void }
+const MAX_ROWS = 5;
+const SAY_FILL = 0x231c2b, ACT_FILL = 0x6e6478; // ink for speech, a muted grey-violet for actions
 interface EmoteIcon { t0: number; c: Graphics; head: () => P | null }
 const EMOTE_MS = 2600;
 
@@ -311,13 +316,24 @@ export class Effects {
   say(id: string, text: string, ms: number, now: number, head: () => P | null, onLetter?: (ch: string) => void) {
     this.bubbles.get(id)?.c.destroy({ children: true });
     const fs = 13, lh = Math.round(fs * 1.3), maxW = 190, padX = 9, padY = 6, r = 7, tail = 9, bw = 2.5;
-    const style = new TextStyle({ fontFamily: FONT, fontWeight: '700', fontSize: fs, lineHeight: lh, fill: 0x231c2b, wordWrap: true, wordWrapWidth: maxW });
-    const m = CanvasTextMetrics.measureText(text, style);
-    let lines = m.lines.slice(0, 4);
-    if (m.lines.length > 4) lines[3] = lines[3].replace(/\s*\S*$/, '') + '...';
-    lines = lines.map(l => l.trimEnd());
-    const tw = Math.max(14, ...lines.map(l => CanvasTextMetrics.measureText(l, style).width));
-    const w = tw + padX * 2, h = lines.length * lh + padY * 2, bx = -w / 2, by = -h - tail;
+    // stage directions (*nods*, shared/speech.ts) get their own rows in small grey italics; the speech stays bold
+    const look = (act: boolean) => (act ? { fontStyle: 'italic' as const, fontWeight: '400' as const, fontSize: fs - 1, lineHeight: lh - 1, fill: ACT_FILL } : { fontWeight: '700' as const, fontSize: fs, lineHeight: lh, fill: SAY_FILL });
+    const parts = speechParts(text);
+    let lines: Row[] = [];
+    for (const p of parts.length ? parts : [{ text: '...', act: false }]) { // a line of only asterisks
+      const m = CanvasTextMetrics.measureText(p.text, new TextStyle({ fontFamily: FONT, ...look(p.act), wordWrap: true, wordWrapWidth: maxW }));
+      lines.push(...m.lines.map(l => ({ line: l.trimEnd(), act: p.act })));
+    }
+    if (lines.length > MAX_ROWS) {
+      lines = lines.slice(0, MAX_ROWS);
+      const last = lines[MAX_ROWS - 1];
+      last.line = last.line.replace(/\s*\S*$/, '') + '...';
+    }
+    const width = (l: Row) => CanvasTextMetrics.measureText(l.line, new TextStyle({ fontFamily: FONT, ...look(l.act) })).width;
+    const tw = Math.max(14, ...lines.map(width));
+    const th = lines.reduce((n, l) => n + look(l.act).lineHeight, 0);
+    const w = tw + padX * 2, h = th + padY * 2, bx = -w / 2, by = -h - tail;
+    const allAct = lines.every(l => l.act); // only an action: a paler box too
     const path = (g: Graphics) =>
       g.moveTo(bx + r, by).arcTo(bx + w, by, bx + w, by + h, r).arcTo(bx + w, by + h, bx, by + h, r)
         .lineTo(5, by + h).lineTo(-1, 0).lineTo(-6, by + h) // the tail, leaning a little left
@@ -325,13 +341,25 @@ export class Effects {
     const c = new Container();
     const shadow = path(new Graphics()).fill({ color: 0x000000, alpha: 0.28 });
     shadow.position.set(2, 2.5);
-    const box = path(new Graphics()).fill(0xfffdf6).stroke({ width: bw, color: 0x2b2233, join: 'round' });
-    const txt = new Text({ text: '', style: new TextStyle({ fontFamily: FONT, fontWeight: '700', fontSize: fs, lineHeight: lh, fill: 0x231c2b }) });
-    txt.position.set(bx + padX, by + padY);
-    c.addChild(shadow, box, txt);
+    const box = path(new Graphics()).fill(allAct ? 0xece6da : 0xfffdf6).stroke({ width: bw, color: 0x2b2233, join: 'round' });
+    c.addChild(shadow, box);
+    let y = by + padY;
+    for (const l of lines) {
+      l.txt = new Text({ text: '', style: new TextStyle({ fontFamily: FONT, ...look(l.act) }) });
+      l.txt.position.set(bx + padX, y);
+      y += look(l.act).lineHeight;
+      c.addChild(l.txt);
+    }
     c.visible = false;
     this.talk.addChild(c);
-    this.bubbles.set(id, { t0: now, ms: Math.max(ms, text.length * TYPE_MS + 1500), c, txt, lines, shown: -1, head, onLetter });
+    const letters = lines.reduce((n, l) => n + l.line.length, 0);
+    this.bubbles.set(id, { t0: now, ms: Math.max(ms, letters * TYPE_MS + 1500), c, lines, shown: -1, head, onLetter });
+  }
+
+  /** The bubbles now (browser tests: stage.ts __vergeMap.bubbles): each row's full text, whether it is an
+   *  action, and its look. */
+  bubbleRows() {
+    return [...this.bubbles].map(([id, b]) => ({ id, rows: b.lines.map(l => ({ text: l.line, act: l.act, italic: l.txt?.style.fontStyle === 'italic', fill: l.txt?.style.fill })) }));
   }
 
   /** Narration banner at the top of the map. */
@@ -485,14 +513,15 @@ export class Effects {
       if (typed !== b.shown && b.shown < 1e6) {
         b.shown = typed;
         let left = typed;
-        const out: string[] = [];
+        let typing: Row | undefined; // the row the newest letter is in
         for (const l of b.lines) {
-          if (left <= 0) break;
-          out.push(l.slice(0, left));
-          left -= l.length + 1;
+          const n = Math.max(0, Math.min(l.line.length, left));
+          if (l.txt && l.txt.text.length !== n) l.txt.text = l.line.slice(0, n);
+          if (left > 0 && left <= l.line.length) typing = l;
+          left -= l.line.length;
         }
-        b.txt.text = out.join('\n');
-        if (b.onLetter && typed > 0 && left <= 0) b.onLetter(b.txt.text.at(-1) || '');
+        // the voice blips speak the words, not the stage directions
+        if (b.onLetter && typed > 0 && typing && !typing.act) b.onLetter(typing.txt?.text.at(-1) || '');
         if (left > 0) b.shown = 1e9; // all typed: stop updating
       }
     }

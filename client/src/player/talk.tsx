@@ -7,6 +7,7 @@ import { skillLabel } from '../../../shared/spells.ts';
 import { t } from '../../../shared/i18n/index.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
 import { charOfToken, Portrait, send } from '../ui.tsx';
+import { Speech } from '../speech.tsx';
 
 const SHOWN = 8; // lines of the exchange kept in view
 
@@ -54,7 +55,7 @@ export function Conversation({ state, mine, talkTo, onClose }: { state: GameStat
       <div className="col talklines">
         {lines.map(e => (
           <div key={e.n} className={String(e.who || '').startsWith(mine.sheet.name) ? 'talkline me' : 'talkline'}>
-            <span className="dim">{String(e.who || '').replace(/ → .*/, '')}</span> "{e.text}"
+            <span className="dim">{String(e.who || '').replace(/ → .*/, '')}</span> <Speech text={e.text} />
           </div>
         ))}
         {!lines.length && <span className="dim">{t('pl.talkTo', { name: npcName })}</span>}

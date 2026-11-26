@@ -37,6 +37,7 @@ import { moveSpeed } from '../shared/spells.ts';
 import { cleanSpriteId } from '../shared/look.ts';
 import { actingChar, holderOf } from '../shared/hotbar.ts';
 import { liftFog } from './sight.ts';
+import { actionEmote } from '../shared/speech.ts';
 import { editDoors } from '../shared/doors.ts';
 import { syncItems } from '../shared/magic.ts';
 import { syncZones } from './rules/zones.ts';
@@ -152,6 +153,11 @@ export function turnChar(s: GameState): Character | undefined {
 
 /** Speech bubble time, same as the Mithos kit: 6.5 to 20 s by length. */
 export const sayMs = (text: string) => Math.max(6500, Math.min(20000, 2500 + text.length * 70));
+/** A spoken line whose stage direction names an emote ("*laughs* Fine.", shared/speech.ts) plays it on the speaker. */
+export function sayEmote(ctx: Ctx, token: Id | undefined, text: string) {
+  const emote = token && actionEmote(text);
+  if (emote) ctx.emit({ type: 'emote', token, emote });
+}
 
 let idN = 0;
 export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(idN++).toString(36)}`;
@@ -234,6 +240,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     const spk = token ? tokenOf(s, token) : undefined;
     if (spk?.hidden) spk.hidden = false;
     ctx.emit({ type: 'say', token, who, text, ms: sayMs(text) });
+    sayEmote(ctx, token, text);
     ctx.log('say', text, { who });
     metNpc(ctx, token); // a library NPC's first words: suggested for the journal's People
   },
