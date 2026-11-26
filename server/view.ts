@@ -56,6 +56,12 @@ export function eventFor(s: GameState, e: GameEvent, who?: Who): GameEvent | nul
   if (e.type === 'damage' && s.settings.showDamage === false && !e.heal) e = { ...e, amount: 0, noNum: true };
   const vis = visionOf(s, who);
   if (e.type === 'say') return e.token && !tokenVisible(s, e.token, who, vis) ? { ...e, token: undefined } : e;
+  // a creature players see swinging or casting at one they don't: the swing still plays, aimed at nothing
+  // (no target and no square, so the unseen one isn't given away)
+  if (e.type === 'anim' && e.target && tokenVisible(s, e.token, who, vis) && !tokenVisible(s, e.target, who, vis)) {
+    const { target: _t, at: _a, ...rest } = e;
+    return rest;
+  }
   const ids = [(e as { token?: Id }).token, (e as { from?: Id }).from, (e as { to?: Id }).to, (e as { target?: Id }).target];
   return ids.every(id => !id || tokenVisible(s, id, who, vis)) ? e : null;
 }
