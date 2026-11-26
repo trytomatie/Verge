@@ -104,3 +104,13 @@ test('a broken door stays open', () => {
   assert.equal(t.state.scenes.s1.tokens.dr, undefined);
   assert.equal(t.state.scenes.s1.doors![0].open, true);
 });
+
+test('a turned object: placed facing right with its side picture, the DM turns it back', () => {
+  const t = createTable(makeState());
+  assert.ok(t.act(DM, { type: 'placeToken', name: 'bench', x: 3, y: 3, facing: 'right', prop: { url: '/assets/objects/bench.png', side: '/assets/objects/bench-side.png', px: 64, obj: 'bench' } }).ok);
+  const tok = Object.values(t.state.scenes.s1.tokens).find(x => x.prop?.obj === 'bench')!;
+  assert.deepEqual([tok.facing, tok.prop!.side], ['right', '/assets/objects/bench-side.png']);
+  assert.ok(t.act(DM, { type: 'updateToken', token: tok.id, facing: 'down' }).ok);
+  assert.equal(t.state.scenes.s1.tokens[tok.id].facing, 'down');
+  assert.equal(t.act(DM, { type: 'placeToken', x: 1, y: 1, prop: { url: '/assets/objects/bench.png', side: 'https://example.com/x.png', px: 64 } }).ok, false, 'the side picture must be ours too');
+});

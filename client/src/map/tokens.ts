@@ -146,7 +146,7 @@ export class TokenView {
     this.info = kit.info(c?.sheet.sprite);
     const php = t.prop?.hp; // a breakable map object shows its HP like a creature
     const hpPct = c && c.sheet.hp.max > 0 ? Math.round((100 * c.sheet.hp.cur) / c.sheet.hp.max) : php && php.max > 0 ? Math.round((100 * php.cur) / php.max) : -1;
-    const sig = [t.prop?.url, t.prop?.px, this.info?.id, c?.sheet.portrait, this.name, c?.side, down, t.hidden, d.selected, d.turn, this.size, g.size, d.showHp && hpPct, kit.byId.size, c?.conditions.join()].join('|');
+    const sig = [t.prop?.url, t.prop?.px, t.prop?.side && t.facing, this.info?.id, c?.sheet.portrait, this.name, c?.side, down, t.hidden, d.selected, d.turn, this.size, g.size, d.showHp && hpPct, kit.byId.size, c?.conditions.join()].join('|');
     if (sig !== this.sig) {
       this.sig = sig;
       this.build(d, g, down, hpPct);
@@ -274,7 +274,9 @@ export class TokenView {
     for (const ch of this.body.removeChildren()) ch.destroy();
     this.spr = null;
     const sig = this.sig;
-    Assets.load<Texture>(prop.url).then(tex => {
+    // turned (facing left or right) an object shows its side picture
+    const url = prop.side && (d.t.facing === 'left' || d.t.facing === 'right') ? prop.side : prop.url;
+    Assets.load<Texture>(url).then(tex => {
       if (this.sig !== sig || this.root.destroyed) return;
       tex.source.scaleMode = 'nearest';
       const s = new Sprite(tex);

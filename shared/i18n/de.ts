@@ -728,6 +728,7 @@ export const de: Record<string, string> = {
   'obj.hp': '{hp} TP',
   'obj.door': 'Tür',
   'obj.push': 'Schieben',
+  'obj.turn': 'Drehen',
   'obj.pull': 'Ziehen',
   'tab.scenes': 'Szenen',
   'tab.party': 'Gruppe',

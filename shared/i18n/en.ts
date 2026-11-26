@@ -729,6 +729,7 @@ export const en: Record<string, string> = {
   'obj.hp': '{hp} HP',
   'obj.door': 'door',
   'obj.push': 'Push',
+  'obj.turn': 'Turn',
   'obj.pull': 'Pull',
   'tab.scenes': 'Scenes',
   'tab.party': 'Party',

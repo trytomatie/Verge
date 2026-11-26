@@ -313,8 +313,9 @@ export interface Token {
   // the door on its square is closed (an open door leaves the doorway painted in the map; Scene.doors blocks).
   // obj: its object catalog id (assets/objects/catalog.json); block: 'full' blocks movement and sight, 'low' blocks
   // movement and gives half cover (shared/collision.ts objectCells); movable: players can push or pull it; hp: it
-  // can be broken (weapon attacks always hit an object).
-  prop?: { url: string; px: number; door?: boolean; obj?: string; block?: 'full' | 'low'; movable?: boolean; hp?: { cur: number; max: number } };
+  // can be broken (weapon attacks always hit an object); side: the picture turned 90 degrees, shown while the token
+  // faces left or right (Token.facing).
+  prop?: { url: string; px: number; door?: boolean; obj?: string; block?: 'full' | 'low'; movable?: boolean; hp?: { cur: number; max: number }; side?: string };
   seenAt?: string; // "x,y": it attacked from this square, so players know where it is (shown to them until it moves)
 }
 

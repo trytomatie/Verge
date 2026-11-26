@@ -14,6 +14,7 @@ export interface CatalogObject {
   movable?: boolean; // players can push or pull it
   hp?: number; // it can be broken: weapon attacks always hit, the damage comes off
   door?: boolean; // shown only while the door on its square is closed
+  side?: string; // picture of it turned 90 degrees (assets/objects/), shown while the token faces left or right
 }
 
 export const OBJECT_URL = '/assets/objects/';
@@ -28,6 +29,7 @@ export function objectProp(o: CatalogObject): NonNullable<Token['prop']> {
     ...(o.movable ? { movable: true } : {}),
     ...(o.hp ? { hp: { cur: o.hp, max: o.hp } } : {}),
     ...(o.door ? { door: true } : {}),
+    ...(o.side ? { side: OBJECT_URL + o.side } : {}),
   };
 }
 
