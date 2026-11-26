@@ -180,7 +180,7 @@ export function shopTools({ run, st, findChar, pick }: { run: Run; st: () => Gam
     },
     {
       name: 'loot_pile',
-      description: 'Put a loot pile (chest, bag, corpse...) at square x,y (a 1 ft cell on a fine-grid scene) with items and gold; players next to it open it and take things. hidden=true until revealed (reveal tool). Without x/y: lists the piles and their contents.',
+      description: 'Put a loot pile (chest, bag, corpse...) at square x,y (a 1 ft cell on a fine-grid scene) with items and gold; players next to it open it and take things. On the square of a container object (a crate or barrel from place_object, see list_objects) the loot goes into it instead. hidden=true until revealed (reveal tool). Without x/y: lists the piles and their contents.',
       shape: { x: z.number().int().optional(), y: z.number().int().optional(), name: z.string().optional(), items: z.array(z.string()).optional(), gold: z.number().optional(), hidden: z.boolean().optional() },
       fn: a => {
         if (a.x === undefined || a.y === undefined) return piles().map(p => `${p.name} (${p.id}) at (${p.x},${p.y})${p.hidden ? ' HIDDEN' : ''}: ${p.loot!.items.join(', ') || 'no items'}; ${coinText(p.loot!.gold)}`).join('\n') || 'No loot piles';

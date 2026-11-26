@@ -15,6 +15,8 @@ export interface CatalogObject {
   hp?: number; // it can be broken: weapon attacks always hit, the damage comes off
   door?: boolean; // shown only while the door on its square is closed
   side?: string; // picture of it turned 90 degrees (assets/objects/), shown while the token faces left or right
+  container?: boolean; // holds loot: players next to it open it (crates, barrels, chests)
+  use?: string; // an event marker: what using it does ("climb up to the roof"); the DM rules on it
 }
 
 export const OBJECT_URL = '/assets/objects/';
@@ -30,11 +32,13 @@ export function objectProp(o: CatalogObject): NonNullable<Token['prop']> {
     ...(o.hp ? { hp: { cur: o.hp, max: o.hp } } : {}),
     ...(o.door ? { door: true } : {}),
     ...(o.side ? { side: OBJECT_URL + o.side } : {}),
+    ...(o.container ? { container: true } : {}),
+    ...(o.use ? { use: o.use } : {}),
   };
 }
 
 /** One line about an object for the AI and the DM: what it does on the map. */
 export function objectLine(o: CatalogObject): string {
-  const rules = [o.block === 'full' ? 'blocks movement and sight' : o.block === 'low' ? 'blocks movement, half cover' : 'no block', o.movable ? 'movable' : '', o.hp ? `${o.hp} hp` : 'unbreakable', o.door ? 'door' : ''];
+  const rules = [o.block === 'full' ? 'blocks movement and sight' : o.block === 'low' ? 'blocks movement, half cover' : 'no block', o.movable ? 'movable' : '', o.hp ? `${o.hp} hp` : 'unbreakable', o.door ? 'door' : '', o.container ? 'container (holds loot)' : '', o.use ? `use: ${o.use}` : ''];
   return `${o.id} (${o.name}${o.set ? `, ${o.set}` : ''}): ${rules.filter(Boolean).join(', ')}`;
 }

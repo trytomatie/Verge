@@ -5,7 +5,7 @@
 // (it can be broken: weapon attacks always hit), door (shown only while the door on its square is closed).
 //
 //   node tools/object-catalog.mjs add <picture.png> --id <id> --kind <kind> [--set <set>] [--name <name>]
-//        [--block full|low] [--movable] [--hp N] [--door] [--px 64]
+//        [--block full|low] [--movable] [--hp N] [--door] [--container] [--use "<what using it does>"] [--px 64]
 //     copies the picture to assets/objects/<id>.png and adds (or replaces) the entry
 //   node tools/object-catalog.mjs side <id> <picture.png>
 //     adds the picture of the object turned 90 degrees (blockout E/T/K; shown while the token faces left or right)
@@ -27,7 +27,7 @@ const argv = process.argv.slice(2);
 const [cmd, ...rest] = argv;
 const flag = k => rest.includes(`--${k}`);
 const val = k => (flag(k) ? rest[rest.indexOf(`--${k}`) + 1] : undefined);
-const pos = rest.filter((a, i) => !a.startsWith('--') && !(rest[i - 1]?.startsWith('--') && !['--movable', '--door'].includes(rest[i - 1])));
+const pos = rest.filter((a, i) => !a.startsWith('--') && !(rest[i - 1]?.startsWith('--') && !['--movable', '--door', '--container'].includes(rest[i - 1])));
 const load = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { objects: [] });
 
 if (cmd === 'add') {
@@ -47,6 +47,8 @@ if (cmd === 'add') {
     ...(flag('movable') ? { movable: true } : {}),
     ...(val('hp') ? { hp: Number(val('hp')) } : {}),
     ...(flag('door') ? { door: true } : {}),
+    ...(flag('container') ? { container: true } : {}),
+    ...(val('use') ? { use: val('use') } : {}),
   };
   cat.objects = [...cat.objects.filter(o => o.id !== id), e].sort((a, b) => a.id.localeCompare(b.id));
   fs.writeFileSync(file, JSON.stringify(cat, null, 2) + '\n');
@@ -79,7 +81,7 @@ if (cmd === 'add') {
     const kind = o.kind !== 'door' ? o.kind : wallSet.has(`${o.x - 1},${o.y}`) || wallSet.has(`${o.x + 1},${o.y}`) ? 'door-ew' : 'door-ns';
     const e = pick(kind);
     if (!e) { console.error(`no catalog object for ${kind} (${o.x},${o.y})`); continue; }
-    const prop = { url: `/assets/objects/${e.file}`, px: e.px, obj: e.id, ...(e.block ? { block: e.block } : {}), ...(e.movable ? { movable: true } : {}), ...(e.hp ? { hp: { max: e.hp } } : {}), ...(e.door ? { door: true } : {}), ...(e.side ? { side: `/assets/objects/${e.side}` } : {}) };
+    const prop = { url: `/assets/objects/${e.file}`, px: e.px, obj: e.id, ...(e.block ? { block: e.block } : {}), ...(e.movable ? { movable: true } : {}), ...(e.hp ? { hp: { max: e.hp } } : {}), ...(e.door ? { door: true } : {}), ...(e.side ? { side: `/assets/objects/${e.side}` } : {}), ...(e.container ? { container: true } : {}), ...(e.use ? { use: e.use } : {}) };
     console.log(`placeToken name=${JSON.stringify(e.name)} x=${o.x} y=${o.y}${o.facing ? ` facing=${o.facing}` : ''} prop=${JSON.stringify(prop)}`);
   }
 } else {

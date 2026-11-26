@@ -400,7 +400,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
       const pic = (u: string) => /^\/(c\/maps|assets\/objects)\/[\w.-]+$/.test(u);
       if (!pic(p.url) || (p.side && !pic(p.side)) || !(p.px >= 8 && p.px <= 1024)) return 'The object picture must be a catalog or uploaded map picture';
       const hp = p.hp && p.hp.max >= 1 ? { max: Math.round(p.hp.max), cur: Math.max(0, Math.min(Math.round(p.hp.max), Math.round(p.hp.cur ?? p.hp.max))) } : undefined;
-      prop = { url: p.url, px: p.px, ...(p.obj ? { obj: String(p.obj) } : {}), ...(p.door ? { door: true } : {}), ...(p.block === 'full' || p.block === 'low' ? { block: p.block } : {}), ...(p.movable ? { movable: true } : {}), ...(hp ? { hp } : {}), ...(p.side ? { side: p.side } : {}) };
+      prop = { url: p.url, px: p.px, ...(p.obj ? { obj: String(p.obj) } : {}), ...(p.door ? { door: true } : {}), ...(p.block === 'full' || p.block === 'low' ? { block: p.block } : {}), ...(p.movable ? { movable: true } : {}), ...(hp ? { hp } : {}), ...(p.side ? { side: p.side } : {}), ...(p.container ? { container: true } : {}), ...(p.use ? { use: String(p.use).slice(0, 200) } : {}) };
     }
     const s = ctx.state;
     let charId = a.charId;
@@ -418,7 +418,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     const old = charId ? tokenOfChar(s, charId) : undefined;
     const id = old?.id || newId('t');
     const size = old && !a.size ? old.size : sizeCells(a.size || sizeSquares(a.libraryId && s.library[a.libraryId]?.size), scene(s).grid);
-    scene(s).tokens[id] = { ...old, id, charId, name: a.name ?? old?.name, x: Math.round(a.x), y: Math.round(a.y), size, hidden: a.hidden, seenAt: undefined, ...(prop ? { prop, size: sizeCells(1, scene(s).grid) } : {}), ...(a.facing ? { facing: a.facing } : {}) };
+    scene(s).tokens[id] = { ...old, id, charId, name: a.name ?? old?.name, x: Math.round(a.x), y: Math.round(a.y), size, hidden: a.hidden, seenAt: undefined, ...(prop ? { prop, size: sizeCells(1, scene(s).grid), ...(prop.container ? { loot: { items: [], gold: 0 } } : {}) } : {}), ...(a.facing ? { facing: a.facing } : {}) };
     // placed during a fight (and visible): rolls initiative and joins it
     if (s.combat && !a.hidden && charId && !s.combat.order.some(o => o.tokenId === id)) rulesHandlers.joinFight(ctx, { token: id });
     return { data: { token: id, char: charId } };

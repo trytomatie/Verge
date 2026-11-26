@@ -114,3 +114,23 @@ test('a turned object: placed facing right with its side picture, the DM turns i
   assert.equal(t.state.scenes.s1.tokens[tok.id].facing, 'down');
   assert.equal(t.act(DM, { type: 'placeToken', x: 1, y: 1, prop: { url: '/assets/objects/bench.png', side: 'https://example.com/x.png', px: 64 } }).ok, false, 'the side picture must be ours too');
 });
+
+test('a container object holds loot: filled by lootPile on its square, opened like a pile, never leaves when empty', () => {
+  const t = play([{ ...crate(2, 1), prop: { ...crate(2, 1).prop!, container: true } }]);
+  // placed containers start with empty loot (here placed directly: give it the loot placeToken would)
+  t.state.scenes.s1.tokens.cr.loot = { items: [], gold: 0 };
+  assert.ok(t.act(DM, { type: 'lootPile', x: 2, y: 1, items: ['Rope'], gold: 5 }).ok);
+  const box = t.state.scenes.s1.tokens.cr;
+  assert.deepEqual([box.loot!.items.length, box.loot!.gold > 0], [1, true], 'the loot went into the crate');
+  assert.equal(Object.values(t.state.scenes.s1.tokens).filter(k => k.loot).length, 1, 'no new pile next to it');
+  assert.ok(t.act(DM, { type: 'takeItem', from: 'cr', item: 0, to: 'wen' }).ok);
+  assert.ok(t.act(DM, { type: 'takeGold', from: 'cr', amount: 'all', to: 'wen' }).ok);
+  assert.ok(t.state.scenes.s1.tokens.cr, 'the empty crate stays on the map');
+});
+
+test('placing a container object gives it empty loot to open', () => {
+  const t = createTable(makeState());
+  assert.ok(t.act(DM, { type: 'placeToken', name: 'crate', x: 5, y: 5, prop: { url: '/assets/objects/crate.png', px: 64, container: true, use: 'pry it open' } }).ok);
+  const tok = Object.values(t.state.scenes.s1.tokens).find(k => k.prop?.container)!;
+  assert.deepEqual([tok.loot, tok.prop!.use], [{ items: [], gold: 0 }, 'pry it open']);
+});

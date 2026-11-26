@@ -38,7 +38,7 @@ function holderOf(s: GameState, id: unknown): Holder | undefined {
 /** A loot pile with nothing left (the last item or coin taken) leaves the map; a character never does. */
 function clearIfEmpty(s: GameState, h: Holder | undefined) {
   const p = h?.pile;
-  if (!p?.loot || p.loot.items.length || p.loot.gold > 0) return;
+  if (!p?.loot || p.prop || p.loot.items.length || p.loot.gold > 0) return; // a container object stays, empty
   for (const sc of Object.values(s.scenes)) if (sc.tokens[p.id] === p) delete sc.tokens[p.id];
 }
 
@@ -384,12 +384,15 @@ export const shopHandlers: Record<string, Handler> = {
     if (!sc) return 'No scene';
     const x = Math.round(Number(a.x)), y = Math.round(Number(a.y));
     if (!(x >= 0 && y >= 0 && x < sc.grid.cols && y < sc.grid.rows)) return refuse('err.offMap');
-    const t = newPile(ctx.state, x, y, String(a.name || '').trim().slice(0, 40) || 'Chest', a.hidden);
+    // a container object on that square (a crate, a barrel) gets the loot instead of a new pile
+    const box = Object.values(sc.tokens).find(k => k.prop?.container && k.x === x && k.y === y);
+    if (box) box.loot ??= { items: [], gold: 0 };
+    const t = box || newPile(ctx.state, x, y, String(a.name || '').trim().slice(0, 40) || 'Chest', a.hidden);
     for (const it of Array.isArray(a.items) ? a.items : []) {
       const { name, n } = parseLine(String(it));
       if (name.trim()) addItem(t.loot!.items, name.trim(), n);
     }
-    if (a.gold) t.loot!.gold = Math.max(0, cp(Number(a.gold) || 0));
+    if (a.gold) t.loot!.gold = (box ? t.loot!.gold : 0) + Math.max(0, cp(Number(a.gold) || 0));
     if (!a.hidden) ctx.log('act', msg('log.pile', { pile: t.name! }));
     return { data: { token: t.id } };
   },
