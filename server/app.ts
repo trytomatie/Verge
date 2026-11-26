@@ -35,6 +35,7 @@ import { visionMatters } from '../shared/vision.ts';
 import { sfxManifest } from './sfxbank.ts';
 import { reviewRoute } from './review.ts';
 import { cleaned } from './validate.ts';
+import type { CatalogObject } from '../shared/objects.ts';
 
 export interface ServerOptions {
   root?: string; // the folder the defaults below are in (the repo)
@@ -415,7 +416,19 @@ export async function startServer(opts: ServerOptions = {}) {
     if (!url.startsWith('/c/') || rel.split(/[\\/]/).includes('..')) return undefined;
     return [campaignDir(cfg.campaign, seeds), path.join(savesDir, cfg.campaign)].map(d => path.join(d, rel)).find(f => fs.existsSync(f) && fs.statSync(f).isFile());
   };
-  const mcp = createMcp({ table, hub, auth, mapFile, stream, campaigns:{ list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name), onLink: l => ((aiLink = l), broadcastState()), onPresence: p => ((aiPresence = p), broadcastState()) });
+  // the object catalog (assets/objects/catalog.json): read again when the file changes
+  let objCache: { at: number; list: CatalogObject[] } = { at: -1, list: [] };
+  const objectCatalog = (): CatalogObject[] => {
+    const f = path.join(assetsDir, 'objects', 'catalog.json');
+    try {
+      const at = fs.statSync(f).mtimeMs;
+      if (at !== objCache.at) objCache = { at, list: (JSON.parse(fs.readFileSync(f, 'utf8')).objects || []).filter((o: CatalogObject) => o && typeof o.id === 'string' && typeof o.file === 'string') };
+    } catch {
+      objCache = { at: -1, list: [] };
+    }
+    return objCache.list;
+  };
+  const mcp = createMcp({ table, hub, auth, mapFile, stream, objectCatalog, campaigns:{ list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name), onLink: l => ((aiLink = l), broadcastState()), onPresence: p => ((aiPresence = p), broadcastState()) });
   // AI player seats (server/seats.ts, server/seat-mcp.ts): keys in a file next to the saves, never in the state
   const seatMcp = createSeatMcp({ table, hub, seats: createSeatStore(path.join(savesDir, 'ai-seats.json')), campaign: () => cfg.campaign, touched: () => (saver.save(table.state), broadcastState()) });
   // Heavy AI mode: a job whose worker disconnected or went quiet goes back to waiting (server/heavy.ts).

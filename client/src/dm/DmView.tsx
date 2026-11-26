@@ -61,6 +61,8 @@ import { FightPicker, noSend, ReplayBar, useReplay, type Replay } from '../repla
 import { DM_TAB, GettingStarted, GettingStartedToggle } from './GettingStarted.tsx';
 import { NotesBox } from './NotesBox.tsx';
 import { WALK_SPEEDS, walkSpeedOf, type WalkSpeed as WalkSpeedKey } from '../../../shared/setup.ts';
+import { loadObjectCatalog, OBJ_PREFIX, ObjectsTab } from './Objects.tsx';
+import { objectProp } from '../../../shared/objects.ts';
 import './dmscreen.css';
 
 export type CardRef = { kind: 'token' | 'char' | 'npc' | 'scene' | 'queue'; id: Id } | { kind: 'log'; n: number };
@@ -187,7 +189,15 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
             <MapView state={state} me={me} send={send} selected={selected} onSelect={id => (setSelected(id), id && select({ kind: 'token', id }))}
               aim={aim} onAim={onAim} hint={hint} onTokenMenu={(token, x, y) => setMenu({ token, x, y })} onGroundMenu={groundMenu} onDoorMenu={(door, x, y) => setDoorMenu({ door, x, y })}
               brush={dock === 'tools' ? brush : null} onBrush={paint} draw={dock === 'tools' ? ds.draw : null}
-              onDropNpc={(libraryId, x, y, hidden) => send({ type: 'placeToken', libraryId, x, y, hidden: hidden || spawnHidden || undefined })} />
+              onDropNpc={(libraryId, x, y, hidden) => {
+                const h = hidden || spawnHidden || undefined;
+                // a catalog object from the Objects tab (Objects.tsx): placed with its picture and rules
+                if (libraryId.startsWith(OBJ_PREFIX)) return void loadObjectCatalog().then(list => {
+                  const o = list.find(e => e.id === libraryId.slice(OBJ_PREFIX.length));
+                  if (o) send({ type: 'placeToken', name: o.name, x, y, hidden: h, prop: objectProp(o) });
+                });
+                send({ type: 'placeToken', libraryId, x, y, hidden: h });
+              }} />
           )}
           <ReplayBar rp={rp} over />
           {!rv && blankScene(state.scenes[state.activeScene]) && (
@@ -596,6 +606,7 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
           ))}
         </div>
       )}
+      {tab === 'objects' && <ObjectsTab />}
       {tab === 'scenes' && (
         <div className="col">
           <button className="btn" onClick={() => openSceneEditor('new')}>{t('scn.new')}</button>
@@ -660,7 +671,7 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
   );
 }
 
-const BROWSE_TABS = ['npcs', 'scenes', 'fights', 'party', 'notes', 'handouts', 'rewards', 'ai', 'stream', 'settings', 'campaigns', 'trade'] as const;
+const BROWSE_TABS = ['npcs', 'objects', 'scenes', 'fights', 'party', 'notes', 'handouts', 'rewards', 'ai', 'stream', 'settings', 'campaigns', 'trade'] as const;
 type BrowseTab = (typeof BROWSE_TABS)[number];
 
 /** The side panel's tabs: every tab on screen at once, in as many even rows as the panel's width needs (the DM

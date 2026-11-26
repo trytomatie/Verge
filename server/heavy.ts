@@ -42,7 +42,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
   live: new Set([
     ...COMMON, 'reply_dm', 'job_create',
     'say', 'narrate', 'set_time', 'set_calendar', 'talk', 'talk_end', 'emote', 'sfx', 'music', 'ambience', 'roll_dice',
-    'move_token', 'place_token', 'remove_token', 'reveal', 'scene', 'set_fog', 'set_light', 'set_surface', 'set_doors', 'view_map',
+    'move_token', 'place_token', 'list_objects', 'place_object', 'remove_token', 'reveal', 'scene', 'set_fog', 'set_light', 'set_surface', 'set_doors', 'view_map',
     'start_combat', 'set_tactics', 'monster_turn', 'next_turn', 'end_combat', 'hotbar', 'use_action',
     'set_hp', 'death_save', 'rest', 'spend_hit_dice', 'rule', 'reward', 'encounter', 'list_npcs', 'list_scenes', 'note', 'read_log', 'act',
     'remember', 'feel', 'moment', 'stage_check', 'recall', 'forget', // what characters remember (server/memory.ts)
@@ -71,7 +71,7 @@ export function roleRefusal(s: GameState, role: SessionRole, tool: string): stri
 /* ------------------------------------------------------------------- the board lock */
 
 // Tools that change the map. While the board is locked only the live DM may call them.
-export const MAP_TOOLS = new Set(['move_token', 'place_token', 'remove_token', 'reveal', 'scene', 'set_walls', 'set_doors', 'suggest_walls', 'set_fog', 'set_light', 'set_surface', 'set_entry', 'start_combat', 'start_encounter', 'scale_fight', 'loot_pile', 'act']);
+export const MAP_TOOLS = new Set(['move_token', 'place_token', 'place_object', 'remove_token', 'reveal', 'scene', 'set_walls', 'set_doors', 'suggest_walls', 'set_fog', 'set_light', 'set_surface', 'set_entry', 'start_combat', 'start_encounter', 'scale_fight', 'loot_pile', 'act']);
 // Live tools that run a creature's turn: the board is locked while one is in flight.
 export const TURN_TOOLS = new Set(['monster_turn', 'use_action', 'move_token', 'next_turn']);
 

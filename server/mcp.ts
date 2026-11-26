@@ -5,6 +5,7 @@
 // Stateless transport: each POST gets a fresh McpServer + transport (no session map to leak or expire);
 // cross-call state (latency metrics) lives in createMcp's closure. Token: `Authorization: Bearer <t>`,
 // or in the path (`/mcp/<t>`) for clients that can't send headers (Claude app custom connectors).
+import { objectLine, objectProp, type CatalogObject } from '../shared/objects.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
 import type http from 'node:http';
@@ -103,7 +104,7 @@ export const TOOL_PROFILES: Record<string, Set<string>> = {
   fight: new Set([...PLAY_CORE, 'death_save', 'start_encounter']),
   play: new Set([
     ...PLAY_CORE, 'start_encounter', 'list_encounters', 'encounter', 'scene', 'list_scenes', 'list_npcs', 'rest', 'moment', 'stage_check', 'ambience',
-    'give_item', 'give_gold', 'loot_pile', 'reward', 'approve_player', 'deny_player', 'add_quest', 'update_quest', 'complete_objective', 'journal_entry',
+    'give_item', 'give_gold', 'loot_pile', 'list_objects', 'place_object', 'reward', 'approve_player', 'deny_player', 'add_quest', 'update_quest', 'complete_objective', 'journal_entry',
     'handout', 'shop', 'list_shops', 'chat_vote', 'chat_name',
   ]),
   npcs: new Set([...NPC_TOOLS].filter(n => n !== 'wait_for_events')), // the npcs role may use no others
@@ -251,7 +252,7 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
 /* ------------------------------------------------------------------------ the tools */
 
 type StoreMap = (bytes: Buffer, name: string) => { url: string; w: number; h: number } | string;
-export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLink, onPresence, stream }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; mapFile?: MapFile; campaigns?: CampaignApi; onLink?: (l: AiSession[]) => void; onPresence?: (p: AiPresence) => void; stream?: Stream }) {
+export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLink, onPresence, stream, objectCatalog = () => [] }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; mapFile?: MapFile; campaigns?: CampaignApi; onLink?: (l: AiSession[]) => void; onPresence?: (p: AiPresence) => void; stream?: Stream; objectCatalog?: () => CatalogObject[] }) {
   // Which AI sessions are connected (role, name), listening (a wait_for_events open), busy or gone, and what
   // each does (server/heavy.ts). Told to onLink when it changes.
   const sessions = createSessions({ onChange: onLink, state: () => table.state });
@@ -770,6 +771,26 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         if (!a.charId) return 'Give libraryId or charId';
         const c = findChar(a.charId);
         return err(c) ? c : run('placeToken', { charId: c.id, x: a.x, y: a.y, hidden: a.hidden });
+      },
+    },
+    {
+      name: 'list_objects',
+      description: 'The object catalog: map objects you can put on the map with place_object (beds, crates, barrels, tables, doors, stalls, wells, carts, bushes, lanterns...). Each takes one square; block full = blocks movement and sight, low = blocks movement and gives half cover; movable = players can push it; hp = it can be broken. query filters by id, name, kind or set (keep, town).',
+      shape: { query: z.string().optional() },
+      fn: a => {
+        const q = (a.query || '').toLowerCase();
+        const list = objectCatalog().filter(o => !q || [o.id, o.name, o.kind, o.set || ''].some(v => v.toLowerCase().includes(q)));
+        return list.length ? list.map(objectLine).join('\n') : q ? `No catalog object matches "${a.query}"` : 'The object catalog is empty';
+      },
+    },
+    {
+      name: 'place_object',
+      description: 'Put a catalog object (see list_objects; id or name) on the map at x,y: furniture, clutter, a door in a doorway (then set_doors that square so it opens and closes). One square each; remove_token takes it away.',
+      shape: { object: z.string().describe('Catalog id or name'), x: z.number().int(), y: z.number().int(), hidden: z.boolean().optional() },
+      fn: a => {
+        const o = pick(objectCatalog(), a.object, x => x.id, x => x.name, 'object');
+        if (err(o)) return o;
+        return run('placeToken', { name: o.name, x: a.x, y: a.y, hidden: a.hidden, prop: objectProp(o) });
       },
     },
     {

@@ -1,0 +1,40 @@
+// The object catalog (assets/objects/catalog.json, served at /assets/objects/catalog.json): map objects shared by
+// every campaign (beds, crates, doors, stalls, wells...). A placed object is a marker token whose prop comes from
+// objectProp. Made with tools/sprite-sheet.mjs and tools/object-catalog.mjs (docs/map-workflow.md).
+import type { Token } from './types.ts';
+
+export interface CatalogObject {
+  id: string;
+  name: string;
+  kind: string; // what a blockout layout calls it (crate, door-ew...)
+  set?: string; // a look: keep, town...
+  file: string; // picture in assets/objects/
+  px: number; // picture pixels per 5 ft square
+  block?: 'full' | 'low'; // full: blocks movement and sight; low: blocks movement, half cover
+  movable?: boolean; // players can push or pull it
+  hp?: number; // it can be broken
+  ac?: number;
+  door?: boolean; // shown only while the door on its square is closed
+}
+
+export const OBJECT_URL = '/assets/objects/';
+
+/** The prop of a placed catalog object (full HP). */
+export function objectProp(o: CatalogObject): NonNullable<Token['prop']> {
+  return {
+    url: OBJECT_URL + o.file,
+    px: o.px,
+    obj: o.id,
+    ...(o.block ? { block: o.block } : {}),
+    ...(o.movable ? { movable: true } : {}),
+    ...(o.hp ? { hp: { cur: o.hp, max: o.hp } } : {}),
+    ...(o.ac ? { ac: o.ac } : {}),
+    ...(o.door ? { door: true } : {}),
+  };
+}
+
+/** One line about an object for the AI and the DM: what it does on the map. */
+export function objectLine(o: CatalogObject): string {
+  const rules = [o.block === 'full' ? 'blocks movement and sight' : o.block === 'low' ? 'blocks movement, half cover' : 'no block', o.movable ? 'movable' : '', o.hp ? `${o.hp} hp, AC ${o.ac ?? 10}` : 'unbreakable', o.door ? 'door' : ''];
+  return `${o.id} (${o.name}${o.set ? `, ${o.set}` : ''}): ${rules.filter(Boolean).join(', ')}`;
+}
