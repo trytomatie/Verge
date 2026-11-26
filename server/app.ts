@@ -281,7 +281,7 @@ export async function startServer(opts: ServerOptions = {}) {
     table.replace(s); // saves and broadcasts
     stream.reload(); // its own chat hooks, leaderboard and channel
     autoConnect();
-    hub.push('action', { who: 'DM', action: { type: 'switchCampaign', id } });
+    hub.push('action', { who: 'DM', role: 'dm', action: { type: 'switchCampaign', id } });
     console.log(`Verge: switched to ${s.campaign.name}`);
     return { id };
   }
@@ -449,6 +449,7 @@ export async function startServer(opts: ServerOptions = {}) {
         const had = auth.who(req), mine = had?.role === 'player' ? resolve(had) : undefined;
         const player = loginPlayer(s, String(b.name || ''), mine?.role === 'player' ? mine.id : undefined); // shortcut: outside act(); no undo step for joins
         if (player === 'taken') return json(res, 409, { error: 'That name is already at the table', errorKey: 'err.nameTaken' });
+        if (player === 'reserved') return json(res, 400, { error: 'That name is kept for the DM and the game: pick another', errorKey: 'err.nameReserved' });
         if (JSON.stringify([s.players, s.queue]) !== before) {
           hub.push('action', { who: player.name, action: { type: 'join', waiting: !!player.lobby } });
           broadcastState();
@@ -669,7 +670,7 @@ export async function startServer(opts: ServerOptions = {}) {
           return;
         }
         const r = table.act(actorOf(w), m.a);
-        if (r.ok) hub.push('action', { who: w.role === 'player' ? table.state.players[w.id]?.name : 'DM', role: w.role, action: cleaned(m.a) }); // as the handler saw it (server/validate.ts)
+        if (r.ok) hub.push('action', { who: w.role === 'player' ? table.state.players[w.id]?.name : 'DM', role: w.role, ...(w.role === 'player' ? { pid: w.id } : {}), action: cleaned(m.a) }); // as the handler saw it (server/validate.ts)
         if (m.id !== undefined) send(ws, { t: 'res', id: m.id, ...r });
       });
       ws.on('close', () => {
