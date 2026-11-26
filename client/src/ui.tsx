@@ -104,14 +104,14 @@ export async function send(a: Action) {
   return r;
 }
 
-/* --------------------------------------------------------------------- helpers */
-
 /** The DM's Next turn: an online player's untouched turn asks once first (dm/nextturn.ts). */
 export function dmNextTurn(state: GameState) {
   const name = holdTurn(state);
   if (name) toast(t('dm.endTurnSure', { name }));
   else void send({ type: 'nextTurn' });
 }
+
+/* --------------------------------------------------------------------- helpers */
 
 export const mod = (score: number) => Math.floor((score - 10) / 2);
 export const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);

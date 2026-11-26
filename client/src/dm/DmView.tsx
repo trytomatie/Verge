@@ -437,7 +437,7 @@ function LogOrChat({ state, open }: { state: GameState; open: (c: CardRef) => vo
     <div className="col grow" style={{ contain: 'size', minHeight: 0, overflow: 'hidden' }}>
       <div className="row" role="tablist" style={{ gap: 6 }}>
         <button role="tab" aria-selected={tab === 'log'} className={`tab ttl ${tab === 'log' ? 'on' : ''}`} style={{ padding: '0 4px' }} onClick={() => setTab('log')}>{t('dm.log')}</button>
-        <button role="tab" aria-selected={tab === 'chat'} className={`tab ttl ${tab === 'chat' ? 'on' : ''}`} style={{ padding: '0 4px' }} onClick={() => setTab('chat')}>
+        <button role="tab" aria-selected={tab === 'chat'} className={`tab ttl ${tab === 'chat' ? 'on' : ''}`} style={{ padding: '0 4px', whiteSpace: 'nowrap', flex: 'none' }} onClick={() => setTab('chat')}>
           {t('chat.tab')}{unread > 0 && <span className="badge" style={{ marginLeft: 4, color: '#0c0b0f', background: 'var(--gold)', padding: '0 4px', fontSize: 12 }}>{unread}</span>}
         </button>
         <span className="grow" />

@@ -34,7 +34,8 @@ export function AiLink({ state }: { state: GameState }) {
   }
   const k = off ? 'off' : live.some(x => x.status === 'listening') ? 'listening' : live.length ? 'busy' : 'none';
   const color = k === 'listening' ? 'var(--ok)' : k === 'busy' ? 'var(--gold)' : 'var(--ink-dim)';
-  return <span className="ailink" data-link={k} style={{ color, fontSize: 13, whiteSpace: 'nowrap' }}>{k === 'listening' || k === 'busy' ? '● ' : '○ '}{t(`chat.link.${k}`)}</span>;
+  // a narrow log panel: the text gives way with "…" (the whole of it on hover) instead of being cut mid-word
+  return <span className="ailink" data-link={k} title={t(`chat.link.${k}`)} style={{ color, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{k === 'listening' || k === 'busy' ? '● ' : '○ '}{t(`chat.link.${k}`)}</span>;
 }
 
 export function AiChat({ state }: { state: GameState }) {
