@@ -147,6 +147,18 @@ export function humanPlays(s: GameState, c: Character | undefined): boolean {
   return !!c && c.kind === 'pc' && !!p && !!s.players[p]?.online;
 }
 
+/** The creature whose turn it is, when an online player plays it (the DM ending that turn tells them so). */
+export function playerTurn(s: GameState): Character | undefined {
+  const c = s.characters[turnInfo(s).charId ?? ''], p = holderOf(s, c);
+  return c && p && s.players[p]?.online ? c : undefined;
+}
+
+/** playerTurn, while that player hasn't done anything yet (nothing spent, not moved): the DM's Next turn asks once. */
+export function idlePlayerTurn(s: GameState): Character | undefined {
+  const c = playerTurn(s), e = c && s.combat?.economy[c.id];
+  return c && e && e.action && e.bonus && !e.moved && !e.spells?.length ? c : undefined;
+}
+
 /** The player the AI must not act for: a battle extra's player while online (offline, the extra falls back
  *  to the AI), else the PC's own player (online or not, as before). */
 export function humanHolder(s: GameState, c: Character): Player | undefined {

@@ -9,7 +9,7 @@ import type { Character, GameState, Id, LogEntry, QueueItem } from '../../../sha
 import { FontPicker } from '../fonts.tsx';
 import { MapView } from '../map/MapView.tsx';
 import type { Me } from '../net.ts';
-import { charOfToken, CharCard, condName, currentTokenId, Dice, HpBar, LangPicker, LogList, logText, Portrait, Section, send, Toasts, tokensOf } from '../ui.tsx';
+import { charOfToken, CharCard, condName, currentTokenId, Dice, dmNextTurn, HpBar, LangPicker, LogList, logText, Portrait, Section, send, Toasts, tokensOf } from '../ui.tsx';
 import { ConnectAi } from './ConnectAi.tsx';
 import { AiPlayers } from './AiPlayers.tsx';
 import { AiPresenceBadge } from '../aipresence.tsx';
@@ -306,7 +306,7 @@ function Initiative({ state, open, rp }: { state: GameState; open: (c: CardRef) 
       </div>
       {state.combat && (
         <div className="row">
-          <button className="btn grow" onClick={() => send({ type: 'nextTurn' })}>{t('dm.nextTurn')}</button>
+          <button className="btn grow" onClick={() => dmNextTurn(state)}>{t('dm.nextTurn')}</button>
           {curChar?.kind === 'npc' && <button className="btn gold" onClick={() => send({ type: 'monsterTurn', next: true })}>{t('dm.enginePlays')}</button>}
         </div>
       )}

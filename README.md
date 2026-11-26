@@ -416,7 +416,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   becomes a drawer over the map: **Sidebar** and **Initiative** in the top bar open and close them (one at a
   time; the number on Initiative counts what waits in the DM queue). Opening a card from a list opens the
   sidebar; clicking a token on the map doesn't.
-- **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Auto turn" runs a
+- **Left:** initiative (Start fight rolls for everyone on the map; Next turn: on the turn of an online player who
+  hasn't done anything yet, the first press only warns, a second press within 5 seconds ends it, and the log
+  and the player hear that you ended it; "Auto turn" runs a
   monster's turn and then ends it, unless a player is still deciding on a reaction) and **DM queue** (gambits and "spell" cards, what a player says their Minor Illusion, Message...
   makes or does, to rule on: allow, optionally with a check and DC, or no). Out of a fight, **Past fights** under the initiative opens a replay of one of the last
   three fights on the map (everything, hidden creatures shown faded; the same controls as the players').

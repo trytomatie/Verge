@@ -18,6 +18,7 @@ import uiElements from '../../assets/ui/elements.json';
 import { iconFor } from './icons.ts';
 import { AdvSwitch, DieButton, Toggle, UiIcon } from './toggle.tsx';
 import { act } from './net.ts';
+import { holdTurn } from './dm/nextturn.ts';
 import { HP_FILL, HP_FLASH, hpChange, hpPct, hpSettle, hpStart, isDenial } from './uifx/logic.ts';
 import { denied } from './uifx/denied.ts';
 import { VoiceRow } from './audio/VoiceRow.tsx';
@@ -102,6 +103,13 @@ export async function send(a: Action) {
 }
 
 /* --------------------------------------------------------------------- helpers */
+
+/** The DM's Next turn: an online player's untouched turn asks once first (dm/nextturn.ts). */
+export function dmNextTurn(state: GameState) {
+  const name = holdTurn(state);
+  if (name) toast(t('dm.endTurnSure', { name }));
+  else void send({ type: 'nextTurn' });
+}
 
 export const mod = (score: number) => Math.floor((score - 10) / 2);
 export const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);

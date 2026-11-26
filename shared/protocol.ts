@@ -23,7 +23,7 @@ export type GameEvent =
   | { type: 'fx'; fx: string; from?: Id; to?: Id; at?: [number, number] }
   | { type: 'ping'; x: number; y: number; who: string }
   | { type: 'measure'; a: [number, number]; b: [number, number]; ft: number; who: string } // a shared measure (squares; not from/to: those name tokens)
-  | { type: 'turn'; token: Id; name: string }
+  | { type: 'turn'; token: Id; name: string; ended?: Id } // ended: the DM ended this (player's) token's turn before it
   | { type: 'sfx'; name: SfxName }
   | { type: 'emote'; token: Id; emote: Emote }
   | { type: 'job'; id: Id; kind: string; status: string; brief: string; text?: string; secret: true }; // a job changed (server/jobs.ts); DM side only
