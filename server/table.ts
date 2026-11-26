@@ -563,7 +563,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
 
   queueDone(ctx, a: { id: Id }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM clears the queue';
-    if (ctx.actor.role !== 'dm' && ctx.state.queue.some(q => q.id === a.id && q.kind === 'aiGrant')) return 'Your grant waits for the human DM\'s OK: leave it in the queue'; // server/aigrants.ts
+    if (ctx.actor.role !== 'dm' && ctx.state.queue.some(q => q.id === a.id && q.kind === 'aiGrant')) return `Your grant waits for ${ctx.state.settings.aiRole === 'full' ? 'a player\'s' : 'the human DM\'s'} OK: leave it in the queue`; // server/aigrants.ts
     ctx.state.queue = ctx.state.queue.filter(q => q.id !== a.id);
   },
 

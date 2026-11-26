@@ -317,9 +317,16 @@ other PCs and runs the table).
   `aiGrantCheck`; giveGold/giveItem (without `from`), grantItem, grantSpell, grantLevel, levelUp, setHp raises
   (hp or temp) and reward/rewardDraftGive with gold/item/spell/xp/level lines for a PC with a human player (not
   an AI seat; online or not) run `holdGrant` instead: a queue item `kind: 'aiGrant'` (`data.action`, `data.msg` =
-  key + params for the DM card, en + de `aigrant.*`), AI result "Sent to the human DM for approval ..."; the same
-  action asked again while one waits is not queued twice.
-  `aiGrantDecide {id, ok}` (human DM only) runs the stored action as the DM or drops it; the AI can't
+  key + params for the DM card, en + de `aigrant.*`), AI result "Sent to the human DM for approval ..." (aiRole
+  'full': "Sent to the players for approval ..."); the same action asked again while one waits is not queued
+  twice, and a new setHp hold for a PC replaces that PC's waiting one (hp and temp kept apart; deciding one heal
+  also drops older stacked heals for that PC).
+  `aiGrantDecide {id, ok}` runs the stored action as the DM (a plain `Ctx` with role dm) or drops it. Who:
+  the human DM always; with aiRole 'full' also `grantDeciders`: online human players (not seats, not lobby)
+  other than the grant's recipients (`grantRecipients`), or the recipients when they're the only humans online.
+  `viewFor` gives a player only the aiGrant items they may decide, as `{id, kind, text, data: {msg}}` (no held
+  action); their own non-grant items as before. Full mode logs `aigrant.allowedBy` / `aigrant.declinedBy` with
+  the decider's name; other modes log nothing new. Player card: `client/src/player/gambit.tsx`. The AI can't
   `queueDone` it; `todoReasons` ignores it. `Settings.aiGrants` (AI tab checkbox) skips the hold. `levelUp` by
   the AI for a PC whose human is online is refused whatever the setting. Chosen over a per-session cap: a cap
   still lets an injected AI hand out the cap silently every session; the queue keeps the human in the loop for
