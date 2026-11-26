@@ -1,7 +1,7 @@
 // Druid (PHB p. 64). Behaviour: server/rules/classes/druid.ts. Checklist: docs/classes.md.
 import { msg } from '../i18n/msg.ts';
 import type { Attack, Character } from '../types.ts';
-import { TERRAINS, at, feat, preparedFull } from './common.ts';
+import { TERRAINS, at, feat, nonEmpty, preparedFull, recoveryPicks } from './common.ts';
 import type { ClassDef, PickOption } from './types.ts';
 
 /** Circle of the Land: circle spells by the chosen terrain (Sheet.choices['circle-spells']) and druid level. */
@@ -149,7 +149,7 @@ export const druid: ClassDef = {
       },
       features: [
         feat('land-cantrip', 'Bonus Cantrip', 2, { text: () => msg('hb.land-cantrip.text'), choices: { count: 1, options: DRUID_CANTRIPS, key: 'sp' } }),
-        feat('natural-recovery', 'Natural Recovery', 2, { cost: 'free', target: 'self', max: () => 1, rest: 'long', text: L => msg('hb.natural-recovery.text', { n: naturalRecovery(L) }) }),
+        feat('natural-recovery', 'Natural Recovery', 2, { cost: 'free', target: 'self', max: () => 1, rest: 'long', picks: c => nonEmpty(recoveryPicks(c, naturalRecovery(c.sheet.level))), text: L => msg('hb.natural-recovery.text', { n: naturalRecovery(L) }) }),
         feat('circle-spells', 'Circle Spells', 3, { text: () => msg('hb.circle-spells.text'), choices: { count: 1, options: TERRAINS, key: 'terrain' } }),
         // advantage against plant spells by itself; the bar entry tells the DM you walk through terrain unhindered
         feat('lands-stride-druid', "Land's Stride", 6, { cost: 'free', target: 'self', text: () => msg('hb.lands-stride-druid.text') }),
@@ -247,6 +247,7 @@ export const druid: ClassDef = {
     'err.druid.fly': 'Flying forms come at druid level 8',
     'err.druid.noMulti': 'This shape has no Multiattack',
     'err.druid.noneSpent': 'No spent spell slots to recover',
+    'err.druid.badSlots': 'Pick spent slots worth up to {n} levels in total (none of 6th level or higher)',
     'err.druid.inFight': 'Not during a fight',
     'err.druid.noSlot': 'No spell slot left',
     'why.pack tactics': 'pack tactics',
@@ -330,6 +331,7 @@ export const druid: ClassDef = {
     'err.druid.fly': 'Fliegende Gestalten gibt es ab Druidenstufe 8',
     'err.druid.noMulti': 'Diese Gestalt hat keinen Mehrfachangriff',
     'err.druid.noneSpent': 'Keine verbrauchten Zauberplätze zum Zurückholen',
+    'err.druid.badSlots': 'Wähle verbrauchte Plätze im Wert von insgesamt bis zu {n} Graden (keine ab dem 6. Grad)',
     'err.druid.inFight': 'Nicht während eines Kampfes',
     'err.druid.noSlot': 'Kein Zauberplatz mehr frei',
     'why.pack tactics': 'Rudeltaktik',
