@@ -13,6 +13,7 @@ import { createDe } from './create.de.ts';
 import { magicDe } from './magic.de.ts';
 import { magicTexts } from '../magic/texts.ts';
 import { desktopDe } from './desktop.de.ts';
+import { setupDe } from './setup.de.ts';
 import { rewardDe } from './reward.de.ts';
 import { dmtoolsDe } from './dmtools.de.ts';
 import { fightDe } from './fight.de.ts';
@@ -39,6 +40,7 @@ export const de: Record<string, string> = {
   ...chatDe, // Chat der SL mit der KI-SL
   ...replayDe, // Kampf noch einmal ansehen
   ...desktopDe, // the Windows app: tray and dialogs
+  ...setupDe, // einen Tisch einrichten: Startfenster, Erste Schritte, Szenen-Editor, Einstellungen, Sicherungen
   ...jobDe, // background jobs, AI mode
   ...dmtoolsDe, // Themen, Entscheidungen, Tempo, Spielerhinweise
   ...streampageDe, // die Stream-Seite (/stream) und ihre Link-Karte
