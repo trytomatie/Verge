@@ -384,7 +384,11 @@ has reconnected by itself.
 - **Say** (bottom right): talk in character; `/r 1d20+3` rolls dice. Conversations with NPCs (Talk on a
   creature, or an NPC speaking to you) happen in one window: the lines said so far, the NPC's answer options
   (some with a skill check) and a box for your own words. It stays open while you talk; ✕ hides it until the
-  NPC says something new.
+  NPC says something new. When the talk is over it closes by itself: after the NPC's last line (it stays up
+  long enough to read, with a **Close** button), when you pick a farewell answer (shown dimmer, e.g.
+  "Goodbye"), or when a fight starts, the scene changes, the NPC leaves or your character goes down.
+  Actions written between asterisks ("\*nods\* Fine.") show in grey italics, apart from the spoken words,
+  here, in the log and in the speech bubbles on the map (their own small rows there).
 - **Log** (the tab on the right edge): opens while the mouse is on it (or with Enter, for the Say box). The
   **Pin** switch in its header keeps it open. Drag the header to move it, the dotted bottom right corner
   to resize it (moving or resizing the open tab pins it too); double-click the header to put it back on the
@@ -838,8 +842,15 @@ program). **Own command**: put `"cli": "custom", "command": ["program", "arg", .
 limit is reached). Under it: runs this session and in the last hour, the last run (worked or failed, how long,
 why it was started) and the last error. **Wake AI DM** starts a run now even when nothing new happened. The log
 panel's corner shows the same status. While it listens or thinks, the players' badge says **DM: here** and the
-"no DM at the table" rule (players can't attack without a DM) doesn't apply. A monster's turn that two runs
-in a row left open is ended by the server so the table goes on.
+"no DM at the table" rule (players can't attack without a DM) doesn't apply. A turn the AI plays (a monster or
+an unclaimed PC) that a run left open gets one more run, which is told what went wrong (the last refusal, or that
+it didn't act); if that one leaves it open too, the server ends the turn so the table goes on and your log says
+so ("The AI DM didn't finish Shihoru's turn, so it ended: ..." with the reason; only you see it). The AI's rules
+for the PCs it plays: casters and archers cast or shoot from where they stand when the target is in range (they
+walk closer only when needed) and keep out of enemies' reach; where a token can stand comes from the positions and
+walls, not the map picture (on a map with no collision drawn the AI is told so); every turn ends with an action
+(Dodge, Help or Dash if nothing better) and the end of the turn. Conversations it ends with a last line that closes
+the window by itself, or a farewell answer.
 
 **Tokens:** the Tokens card shows this run (the numbers grow while it is still going), this session and the last
 hour: runs, tokens in (with how much came from the cache), tokens out, and the cost at API prices as the AI tool
@@ -864,7 +875,7 @@ app-run DM builds big requests (jobs) itself between turns.
 `effort`, `maxPerHour`, `timeoutS`, `command`/`args` for an own command); without it the app-run DM is off.
 `saves/<campaign>/ai-dm-usage.json` = tokens per run (time, tool, model, in / cached / out, cost); it keeps the
 last hour and the hourly limit over a restart. `saves/<campaign>/ai-dm-logs/` = each run's own log (the command,
-what the tool printed, the prompt; the token hidden), the newest 30.
+what the tool printed, the prompt; the token hidden), the newest 200.
 
 Don't connect your own AI session while the app-run DM is on: both would act. The AI tab says so.
 The AI works in grid cells and feet: on a fine-grid scene `look_at_table` says so ("cells of 1 ft, a medium

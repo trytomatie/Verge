@@ -484,11 +484,16 @@ export const combatHandlers: Record<string, Handler> = {
     if (i < 0) startTurn(ctx);
   },
 
-  nextTurn(ctx) {
+  nextTurn(ctx, a: { stuck?: string }) {
     const s = ctx.state;
     if (!s.combat) return refuse('err.noFight');
     if (ctx.actor.role === 'player' && s.settings.playerEndTurn === false) return refuse('err.dmEndsTurns');
     if (!isDmSide(ctx.actor) && !controls(ctx, current(ctx).c?.id)) return refuse('err.notYourTurn');
+    // the app-run AI DM gave up on a turn it plays (server/aidm.ts): the DM hears it and why, it isn't silent
+    if (ctx.actor.role === 'ai' && typeof a?.stuck === 'string') {
+      const { c, tok } = current(ctx), nm = c ? name(c) : tok?.name || '?';
+      ctx.log('sys', a.stuck ? msg('log.aiTurnEnded', { name: nm, why: a.stuck }) : msg('log.aiTurnEndedNoWhy', { name: nm }), { secret: true });
+    }
     // the DM (or the AI DM) ends an online player's turn: the log and that player hear it, it isn't silent
     const theirs = isDmSide(ctx.actor) ? playerTurn(s) : undefined;
     if (theirs) ctx.log('sys', msg('log.dmEndedTurn', { name: name(theirs) }));

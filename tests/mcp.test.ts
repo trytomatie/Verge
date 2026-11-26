@@ -276,3 +276,15 @@ test('set_surface: refused while the rule is off; places, sets off and clears; l
   table.act(DM, { type: 'settings', patch: { surfaces: false } });
   table.state.settings.aiRole = role;
 });
+
+test('talk end:true and farewell options; the news says when a conversation is over', async () => {
+  const since = sinceOf(await call('wait_for_events'));
+  assert.match(await call('talk', { npc: 'Grik', line: 'Anything else?', to: 'wen', options: [{ text: 'More.' }, { text: 'Goodbye.', end: true }] }), /"options":2/);
+  assert.equal(table.state.talk?.options[1].end, true);
+  table.act(DM, { type: 'talkReply', char: 'wen', choice: 1 });
+  const news = await call('wait_for_events', { since, timeout_s: 1 });
+  assert.match(news, /The conversation with Grik is over \(a farewell was picked: Wen said goodbye\); the window is closed\. A closing say on the map is fine; don't reopen it\./);
+  assert.match(await call('talk', { npc: 'Grik', line: 'Off with you.', end: true }), /"ended":true/);
+  assert.match(await call('look_at_table'), /Talk: Grik said "Off with you\."[^\n]*its last line \(the window closes by itself\)/);
+  await call('talk_end');
+});

@@ -2,6 +2,7 @@
 // the options menus; the emote wheel; the DM's music tools (ToolsBar slots) and mixer panel.
 import { useEffect, useRef, useState } from 'react';
 import { EMOTES, type Emote } from '../../../shared/audio.ts';
+import { spokenText } from '../../../shared/speech.ts';
 import { t } from '../../../shared/i18n/index.ts';
 import type { ClientAction as Action } from '../../../shared/actions/index.ts';
 import type { GameState, Id } from '../../../shared/types.ts';
@@ -41,7 +42,7 @@ export function useAudio(state: GameState | null) {
   const prev = useRef<string | null>(null);
   useEffect(() => {
     const tk = ref.current?.talk;
-    if (prev.current !== null && line && line !== prev.current && tk) blipText(tokenVoice(ref.current!, tk.tokenId, tk.npc), tk.line, 38, 4000);
+    if (prev.current !== null && line && line !== prev.current && tk) blipText(tokenVoice(ref.current!, tk.tokenId, tk.npc), spokenText(tk.line), 38, 4000);
     prev.current = line;
   }, [line]);
 }

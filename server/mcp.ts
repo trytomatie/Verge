@@ -157,12 +157,16 @@ function fmtEvent(s: GameState, e: GameEvent): string | null {
       const hint = tacticHint(s, e.token); // an NPC's turn: who is worth going for (server/rules/tactic-hint.ts)
       return `Turn: ${e.name}${hint ? ` (${hint})` : ''}`;
     }
+    case 'talkEnded':
+      return `The conversation with ${e.npc} is over (${TALK_ENDED[e.why]}${e.who ? `: ${e.who} said goodbye` : ''}); the window is closed. A closing say on the map is fine; don't reopen it.`;
     case 'job':
       return `Job ${e.id} (${e.kind}) ${e.status === 'waiting' ? 'waiting' : e.status}: ${e.brief}${e.text ? ` -> ${e.text}` : ''}`;
     default:
       return null; // walk is summarised separately; anim/fx are visuals only
   }
 }
+
+const TALK_ENDED = { farewell: 'a farewell was picked', read: 'the last line was read', fight: 'a fight started', scene: 'the scene changed', gone: 'the NPC left', down: 'the PC went down' } as const;
 
 // Player actions that already show up as events.
 const ACTION_SEEN = new Set(['move', 'say', 'roll', 'ping', 'narrate', 'aiRequest', 'jobAdd', 'jobCancel', 'jobRetry']); // aiRequest: its log line says it
@@ -396,7 +400,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     if (isHeavy(s)) L.push(heavyLine(s));
     if (s.talk) {
       const v = talksLike(s, { charId: s.talk.tokenId && s.scenes[s.activeScene]?.tokens[s.talk.tokenId]?.charId, name: s.talk.npc });
-      L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.options.length} options open${v ? `; talks: ${cut(v.voice, 100)}` : ''}`);
+      L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.end ? 'its last line (the window closes by itself)' : `${s.talk.options.length} options open`}${v ? `; talks: ${cut(v.voice, 100)}` : ''}`);
     }
     L.push(...questLines(s));
     L.push(...(stream?.lookLines() || [])); // Twitch chat: hooks, the running vote, chaos, viewer suggestions, name pool (server/stream.ts)
@@ -554,7 +558,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'say',
-      description: 'Speech bubble: an NPC/monster (or a PC you play) talks. token = who speaks; as = a speaker name without a token. A hidden token that speaks is revealed on the map (players see who talks): keep a character hidden by not letting it speak yet, or narrate a voice from the dark instead. Keep it short (one or two sentences).',
+      description: 'Speech bubble: an NPC/monster (or a PC you play) talks. token = who speaks; as = a speaker name without a token. A hidden token that speaks is revealed on the map (players see who talks): keep a character hidden by not letting it speak yet, or narrate a voice from the dark instead. Keep it short (one or two sentences). An action goes between asterisks, a few words ("*nods* Fine."): shown apart from the speech.',
       shape: { token: tokArg.optional(), as: z.string().optional(), text: z.string() },
       fn: a => {
         let token: string | undefined;
@@ -884,7 +888,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'use_action',
-      description: 'Play a PC you control (unclaimed) or an NPC through its hotbar, like a player: slots, uses and economy count, the engine rolls and applies the result. action = hotbar entry id or name; targets = tokens; at = [x,y] for areas; item = what to throw for Throw (an option id or name from hotbar: "spear", "oil", "nearby"), or the pick of a spell, feature or item (hotbar "pick:": the Chromatic Orb type, Enlarge or Reduce, the condition Lesser Restoration ends, Ring of the Ram charges); slot = spell slot level to upcast with (default the lowest); ritual = cast a ritual spell without a slot (out of a fight); note = for a spell marked "note:" in hotbar (Minor Illusion, Message, Suggestion...), what it makes, does or says, in a few words (logged). Rays/darts: list a target once per ray. Move first with move_token. Returns what happened.',
+      description: 'Play a PC you control (unclaimed) or an NPC through its hotbar, like a player: slots, uses and economy count, the engine rolls and applies the result. action = hotbar entry id or name; targets = tokens; at = [x,y] for areas; item = what to throw for Throw (an option id or name from hotbar: "spear", "oil", "nearby"), or the pick of a spell, feature or item (hotbar "pick:": the Chromatic Orb type, Enlarge or Reduce, the condition Lesser Restoration ends, Ring of the Ram charges); slot = spell slot level to upcast with (default the lowest); ritual = cast a ritual spell without a slot (out of a fight); note = for a spell marked "note:" in hotbar (Minor Illusion, Message, Suggestion...), what it makes, does or says, in a few words (logged). Rays/darts: list a target once per ray. A target out of range: it walks into range by itself (the shortest way), so do not move_token first; a target in range: it acts from where the PC stands (casters and archers stay back). Returns what happened.',
       shape: { char: charArg, action: z.string(), targets: z.array(tokArg).optional(), at: z.tuple([z.number().int(), z.number().int()]).optional(), item: z.string().optional(), slot: z.number().int().min(1).max(9).optional(), ritual: z.boolean().optional(), note: z.string().optional().describe(`What the spell makes, does or says (spells marked "note:"; up to ${NOTE_MAX} characters)`) },
       fn: async a => {
         const c = findChar(a.char);
@@ -997,13 +1001,14 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     // ---- dialogue
     {
       name: 'talk',
-      description: 'BG3-style conversation line: the NPC says `line`, the answering PC (`to`, default nearest player) gets 2-4 options (short, different tones; a skill + dc where the outcome is uncertain, DC locked now). The reply comes in wait_for_events; answer with the next talk, close with talk_end.',
+      description: 'BG3-style conversation line: the NPC says `line`, the answering PC (`to`, default nearest player) gets 2-4 options (short, different tones; a skill + dc where the outcome is uncertain, DC locked now; end:true on a farewell option such as "Goodbye" or "See you": picking it ends the talk). The reply comes in wait_for_events; answer with the next talk. When the talk reaches its natural end, send the last line with end:true (no options: the window shows it, then closes by itself); talk_end closes it at once. Never leave the window open after a goodbye.',
       shape: {
         npc: z.string().describe('Speaker name'),
         token: tokArg.optional(),
         line: z.string(),
         to: charArg.optional(),
-        options: z.array(z.object({ text: z.string(), skill: z.string().optional(), dc: z.number().int().optional() })).max(5),
+        options: z.array(z.object({ text: z.string(), skill: z.string().optional(), dc: z.number().int().optional(), end: z.boolean().optional().describe('A farewell: picking it ends the talk') })).max(5).optional(),
+        end: z.boolean().optional().describe('The last line: no options, the window closes by itself after it is read'),
       },
       fn: a => {
         let token: string | undefined;
@@ -1018,7 +1023,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
           if (err(c)) return c;
           to = c.id;
         }
-        const r = run('talk', { npc: a.npc, token, line: a.line, to, options: a.options });
+        const r = run('talk', { npc: a.npc, token, line: a.line, to, options: a.options, end: a.end });
         if (r.startsWith('Refused')) return r;
         // what the speaker and the one answering remember, once per conversation (server/memory.ts)
         const s = st(), npcId = (token && s.scenes[s.activeScene]?.tokens[token]?.charId) || Object.values(s.characters).find(c => c.sheet.name.toLowerCase() === String(a.npc).trim().toLowerCase())?.id;

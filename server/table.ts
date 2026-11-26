@@ -37,9 +37,11 @@ import { moveSpeed } from '../shared/spells.ts';
 import { cleanSpriteId } from '../shared/look.ts';
 import { actingChar, holderOf } from '../shared/hotbar.ts';
 import { liftFog } from './sight.ts';
+import { actionEmote } from '../shared/speech.ts';
 import { editDoors } from '../shared/doors.ts';
 import { syncItems } from '../shared/magic.ts';
 import { syncZones } from './rules/zones.ts';
+import { talkAfter } from './rules/talk.ts';
 import { itemsAfter } from './rules/items.ts';
 import { beginFight, finishFight, openFight, recordStep } from './replay.ts';
 import { carryOf, carryOver } from './undo.ts';
@@ -66,7 +68,7 @@ export type ActResult = { ok: boolean; error?: string; errorKey?: string; errorP
 const LOG_KEEP = 300;
 const UNDO_KEEP = 40;
 // Frequent, harmless actions don't get an undo step each.
-const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'redo', 'sfx', 'emote', 'measure', 'dmChat', 'aiReply', 'askDm', 'answerAsk', 'jobAdd', 'jobClaim', 'jobDone', 'jobFail', 'jobCancel', 'jobRetry',
+const NO_UNDO = new Set(['move', 'say', 'talkExpire', 'ping', 'roll', 'undo', 'redo', 'sfx', 'emote', 'measure', 'dmChat', 'aiReply', 'askDm', 'answerAsk', 'jobAdd', 'jobClaim', 'jobDone', 'jobFail', 'jobCancel', 'jobRetry',
   // memory: the AI writes it often, and its steps must not stand between the DM and the fight's undo
   'memoryRemember', 'memoryFeel', 'memoryForget', 'memoryEdit', 'memorySummary', 'memoryMoment', 'memoryStageCheck', 'memoryTraits',
   // the AI's topic notes (server/dmtools.ts), same reason
@@ -152,6 +154,11 @@ export function turnChar(s: GameState): Character | undefined {
 
 /** Speech bubble time, same as the Mithos kit: 6.5 to 20 s by length. */
 export const sayMs = (text: string) => Math.max(6500, Math.min(20000, 2500 + text.length * 70));
+/** A spoken line whose stage direction names an emote ("*laughs* Fine.", shared/speech.ts) plays it on the speaker. */
+export function sayEmote(ctx: Ctx, token: Id | undefined, text: string) {
+  const emote = token && actionEmote(text);
+  if (emote) ctx.emit({ type: 'emote', token, emote });
+}
 
 let idN = 0;
 export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(idN++).toString(36)}`;
@@ -234,6 +241,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     const spk = token ? tokenOf(s, token) : undefined;
     if (spk?.hidden) spk.hidden = false;
     ctx.emit({ type: 'say', token, who, text, ms: sayMs(text) });
+    sayEmote(ctx, token, text);
     ctx.log('say', text, { who });
     metNpc(ctx, token); // a library NPC's first words: suggested for the journal's People
   },
@@ -662,6 +670,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       if (typeof r !== 'string') itemsAfter(makeCtx({ role: 'dm' })); // a Staff of the Python's dead snake takes the staff along (server/rules/items.ts)
       if (typeof r !== 'string') for (const c of Object.values(state.characters)) syncItems(c); // magic items' AC, scores, speed (shared/magic.ts)
       if (typeof r !== 'string') syncZones(state); // spell areas on the scene: drawn, difficult terrain, darkness (server/rules/zones.ts)
+      if (typeof r !== 'string') talkAfter(makeCtx({ role: 'dm' }), !hadFight && !!state.combat); // a talk that can't go on closes (server/rules/talk.ts)
     } catch (err) {
       state = JSON.parse(before); // a crash mid-action must not leave half a change
       console.error(`[table] ${action.type} failed:`, err);

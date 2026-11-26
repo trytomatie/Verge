@@ -306,7 +306,12 @@ other PCs and runs the table).
   `use` only out of a fight), the human DM only for `DM_WAKES` (dmChat, answerAsk, aiRequest, jobAdd/Retry),
   sys/act log lines, rules results out of a fight; npcs role: speech and talk only). No reason = the news waits
   (the cursor only moves when a run starts). An AI turn still open after a run is a reason itself; after
-  `TURN_TRIES` (2) runs on one turn the server ends it (`endTurn` = AI `nextTurn`). `begin` (switched on, CLI
+  `TURN_TRIES` (2) runs on one turn the server ends it (`endTurn({name, why})` = AI `nextTurn stuck=why`, which logs
+  the DM-only `log.aiTurnEnded` / `log.aiTurnEndedNoWhy`). Each run's stream also feeds `createTroubleReader` (tool
+  calls, last refusal: claude tool_result, codex mcp_tool_call, plain "Refused:" lines; `REFUSAL_RE`); a run that
+  leaves its turn open sets `turnWhy` (`turnTrouble`: the refusal, the run's error, "ended without acting" or
+  "without ending the turn"; an earlier refusal outlives a later unreadable run), which the next run's prompt
+  gets (`runPrompt` `stuck`) and the end-of-turn line says. `begin` (switched on, CLI
   changed) checks the CLI and sets `catchUp` (the first run also takes `todoReasons`: AI turn, unanswered DM
   chat, queue, open requests). Run: `runPrompt` = `appDmRules(role)` (shared/connect.ts: one run, no
   wait_for_events, the running-notes topic `AIDM_NOTES`) + `look()` + the notes topic (2000 chars) + why + news
@@ -315,7 +320,7 @@ other PCs and runs the table).
   a result with is_error): `failedFrom` keeps the news for the retry ("your last run stopped early"), backoff 10 s
   doubling to 5 min, a new CLI check (a lost login turns offline). Usage: per run `{at, ms, cli, model, ok, in,
   cached, cacheWrite, out, cost?}` to `<saves>/<campaign>/ai-dm-usage.json` (last 1000; seeds the hourly count at
-  start), the run's log + prompt (token hidden) to `ai-dm-logs/` (newest 30); the run folder (MCP config with the
+  start), the run's log + prompt (token hidden) to `ai-dm-logs/` (newest `KEEP_LOGS` = 200); the run folder (MCP config with the
   token) is deleted after each run. View (`AiDmView`, DM-only `aiDm` in app.ts `stateFor`): status off /
   listening / thinking / offline / error + `why`, runs, hour, last, error, usage {session, hour, live, counts};
   live usage updates at most once a second. Settings `<saves>/ai-dm.json` (re-read when its mtime changes);
@@ -721,6 +726,26 @@ other PCs and runs the table).
   NPC voices (`NpcTemplate.voice`, editor "How they talk"): `server/dmtools.ts` `talksLike(s, {charId | name})`
   (a copy reads its template; "Kobold 2" finds "Kobold") feeds the `say` / `talk` results (`voiceLine`) and
   `look_at_table` (the talk line, and once per template on its first token). Tests: `tests/dmtools.test.ts`.
+- **Stage directions in speech** (`shared/speech.ts`): `speechParts(text)` splits say/talk text at asterisks
+  (odd parts = actions; an unclosed `*` runs to the end; markdown `**bold**` is plain; empty parts dropped). The
+  text is stored as written (the AI reads it back). Clients: `client/src/speech.tsx` `Speech` (log, conversation
+  window, stream subtitles: `.speech-act` grey italics, speech in quotes); map bubbles (`effects.ts say`) lay out
+  rows per part, actions in small grey italics (`ACT_FILL`), a paler box when all action, no voice blips on them;
+  `__vergeMap.bubbles()` returns the rows for tests. `actionEmote` maps obvious actions (laughs, waves, bows,
+  shrugs, sobs, points, dances, cheers) to an emote; `sayEmote` (server/table.ts) plays it with `say` and talk lines.
+  The AI rules ask for a few words per action. Tests: `tests/speech.test.ts`, `tests/e2e/speech.spec.ts`.
+- **Conversations end on their own** (`server/rules/talk.ts`): `talk end:true` = the NPC's last line (no options,
+  `Talk.end` + `closeAt = now + readMs(line)`, 4-15 s; talkReply refused); server/app.ts `armTalk` runs `talkExpire`
+  (DM side, only once `closeAt` passed; NO_UNDO) when it's due. An option with `end:true` is a farewell: picking it
+  says the line and ends the talk. `talkAfter` (run by `table.act` after every action) ends it when a fight starts,
+  the scene changes (`Talk.scene`), the NPC's token is gone or the PC it talks to is out. Each close emits
+  `talkEnded {npc, why, who?}` (news line for the AI; no log line, wakes no run) and the client window closes on
+  the transition (`talk.tsx`; an ended talk shows a Close button instead of the text box). Tests:
+  `tests/talk-end.test.ts`, `tests/e2e/talk.spec.ts`.
+- **AI-played PCs** (shared/connect.ts `PC_TURN_TEXT`, also in heavy live): casters/archers act from where they
+  stand when in range (use_action's `approach` walks only when out of range), stay out of reach, positions and
+  walls over the map picture (look_at_table adds a "Collision: none drawn" line, server/mapwords.ts
+  `collisionLine`), always act (Dodge/Help/Dash) and next_turn.
 - **DM -> AI requests** (shared, `server/library.ts`): action `aiRequest {kind, text}` (human DM only) adds
   `state.requests[]` (`AiRequest`: id `r-N`, kind, text, status open/done/failed, result, reason; DM-only in
   `viewFor`) and a secret `sys` log line (`log.aiAsk`) that wakes `wait_for_events`; `look_at_table` lists

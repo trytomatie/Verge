@@ -42,6 +42,7 @@ export const DEFAULTS = { maxPerHour: 120, timeoutS: 300, debounceMs: 1500 };
 const BACKOFF_S = (fails: number) => Math.min(300, 10 * 2 ** Math.min(5, fails - 1));
 const MAX_LINES = 80; // news lines in one prompt (the newest)
 const TURN_TRIES = 2; // runs on one AI turn that didn't end it, then the server ends it
+export const KEEP_LOGS = 200; // run logs kept per campaign, the newest (a whole session to look back over)
 
 const MODEL_RE = /^[A-Za-z0-9][\w.:/[\]-]{0,79}$/;
 const EFFORT_RE = /^[a-z]{2,10}$/;
@@ -104,7 +105,7 @@ export function todoReasons(s: GameState): string[] {
 }
 
 /** The whole prompt of one run (English: it is for the AI). */
-export function runPrompt(s: GameState, o: { look: string; lines: string[]; reasons: string[]; retry?: string }): string {
+export function runPrompt(s: GameState, o: { look: string; lines: string[]; reasons: string[]; retry?: string; stuck?: { name: string; why: string } }): string {
   const notes = findTopic(s, AIDM_NOTES);
   const text = notes?.text.trim() || '';
   const lines = o.lines.length > MAX_LINES ? [`(${o.lines.length - MAX_LINES} older lines left out)`, ...o.lines.slice(-MAX_LINES)] : o.lines;
@@ -121,12 +122,76 @@ export function runPrompt(s: GameState, o: { look: string; lines: string[]; reas
     '=== Why you are called ===',
     ...o.reasons.map(r => `- ${r}`),
     ...(o.retry ? [`- Your last run stopped early (${o.retry}). Check the recent log for what is already done; don't do it twice.`] : []),
+    ...(o.stuck ? [`- Your last run left ${o.stuck.name}'s turn open (${o.stuck.why}). Fix it now: another action or target (cast or shoot from where they stand if in range), or Dodge if nothing works; then next_turn. If the turn stays open, Verge ends it.`] : []),
     '',
     '=== New since your last run ===',
     ...(lines.length ? lines : ['(nothing new)']),
     '',
     'Now react with the verge tools, then stop.',
   ].join('\n');
+}
+
+/** A Verge tool answer that means "no": a refusal (server/mcp.ts run), a crash, a name that matched nothing. */
+const REFUSAL_RE = /^(Refused\b|Error\b|No [a-z][\w ]* "|"[^"]*" matches several|.*: never act for them|AI is switched off)/;
+
+/** Reads a run's output as it streams for what went wrong: the tool calls it made and its last refusal.
+ *  claude stream-json: assistant tool_use blocks, then user tool_result blocks (content a string or text
+ *  parts, is_error); codex --json: item.* with item.type mcp_tool_call (tool, result.content, error); any
+ *  other tool: plain lines starting with "Refused:". Never throws; unknown lines are skipped. */
+export function createTroubleReader() {
+  let buf = '', calls = 0, json = false, last: { tool: string; text: string } | undefined;
+  const names = new Map<string, string>(); // claude tool_use id -> tool name
+  const short = (n: string) => n.replace(/^mcp__.*?__/, ''); // mcp__verge__move_token -> move_token
+  const textOf = (c: unknown): string => (typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => (typeof x === 'string' ? x : x?.type === 'text' ? String(x.text ?? '') : '')).join('\n') : '');
+  function result(tool: string, text: string, isError = false) {
+    const first = text.trim().split('\n')[0]?.trim() || '';
+    if (isError || REFUSAL_RE.test(first)) last = { tool, text: first || 'the tool failed' };
+  }
+  function line(l: string) {
+    const s = l.trim();
+    if (!s.startsWith('{')) {
+      if (/^Refused\b/.test(s)) result('', s);
+      return;
+    }
+    let e: any;
+    try {
+      e = JSON.parse(s);
+    } catch {
+      return;
+    }
+    json = true;
+    const content = Array.isArray(e?.message?.content) ? e.message.content : [];
+    if (e?.type === 'assistant')
+      for (const c of content) if (c?.type === 'tool_use') calls++, names.set(String(c.id), short(String(c.name || '')));
+    if (e?.type === 'user') for (const c of content) if (c?.type === 'tool_result') result(names.get(String(c.tool_use_id)) || '', textOf(c.content), c.is_error === true);
+    if (/^item\.completed$/.test(String(e?.type)) && e.item?.type === 'mcp_tool_call') { // a regex: the i18n check reads 'a.b' strings as keys
+      calls++;
+      const err = e.item.error?.message || (e.item.status === 'failed' ? 'the tool failed' : '');
+      result(String(e.item.tool || ''), err || textOf(e.item.result?.content), !!err);
+    }
+  }
+  return {
+    feed(chunk: string) {
+      buf += chunk;
+      let i: number;
+      while ((i = buf.indexOf('\n')) >= 0) line(buf.slice(0, i)), (buf = buf.slice(i + 1));
+      if (buf.length > 4e6) buf = '';
+    },
+    end() {
+      if (buf) line(buf);
+      buf = '';
+    },
+    /** Tool calls seen; undefined when the output isn't JSON lines (a tool we can't read). */
+    calls: () => (json ? calls : undefined),
+    /** The last refusal, "move_token: Refused: ..." (cut short), or ''. */
+    refusal: () => (last ? `${last.tool ? last.tool + ': ' : ''}${last.text}`.slice(0, 200) : ''),
+  };
+}
+export type TroubleReader = ReturnType<typeof createTroubleReader>;
+
+/** Why a run left an AI turn open: its last refusal, else what it did (or didn't). */
+export function turnTrouble(tr: TroubleReader, failed = ''): string {
+  return tr.refusal() || failed || (tr.calls() === 0 ? 'the run ended without acting' : 'the run ended without ending the turn');
 }
 
 /** Checks a settings patch from the DM screen; returns the cleaned patch or the refusal. */
@@ -178,7 +243,7 @@ export function createAiDm(d: {
   token: () => string; // the MCP token (env of the run, never the command line)
   state: () => GameState;
   feed: DmFeed;
-  endTurn: () => void; // ends an AI turn that runs left open
+  endTurn: (t: { name: string; why: string }) => void; // ends an AI turn that runs left open (why: the last refusal, or '')
   onChange?: () => void; // the view changed (status, counts)
   now?: () => number;
   start?: (turn: TurnRun, opts: { timeoutS: number; logFile?: string; secrets?: string[]; onOut?: (chunk: string) => void }) => Running;
@@ -204,6 +269,7 @@ export function createAiDm(d: {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let burstAt = 0;
   let turnTries = { stamp: '', n: 0 };
+  let turnWhy = { stamp: '', why: '', refused: false }; // why the last run left that AI turn open (a refusal, or that it didn't act)
   let catchUp = false; // the next run also looks at what waits on the DM (todoReasons): set when the app DM starts
   let sent = '';
   let stopped = false;
@@ -282,7 +348,7 @@ export function createAiDm(d: {
       // the AI's turn is still open after a run (it stopped early): try again, then end it for the table's sake
       if (turnTries.stamp === turn.stamp && turnTries.n >= TURN_TRIES) {
         turnTries = { stamp: '', n: 0 };
-        d.endTurn();
+        d.endTurn({ name: turn.name, why: turnWhy.stamp === turn.stamp ? turnWhy.why : '' });
         return later(o.debounceMs);
       }
       reasons.push(`${turn.name}'s turn (yours to play)`);
@@ -295,11 +361,12 @@ export function createAiDm(d: {
     cursor = news.cursor;
     failedFrom = null;
     force = false;
-    const prompt = runPrompt(s, { look: d.feed.look(), lines: d.feed.lines(news.got, news.logs), reasons, retry });
-    launch(prompt, from, reasons[0]);
+    const stuck = turn && turnWhy.stamp === turn.stamp && turnWhy.why ? { name: turn.name, why: turnWhy.why } : undefined;
+    const prompt = runPrompt(s, { look: d.feed.look(), lines: d.feed.lines(news.got, news.logs), reasons, retry, stuck });
+    launch(prompt, from, reasons[0], turn?.stamp);
   }
 
-  function launch(prompt: string, from: Cursor, why: string) {
+  function launch(prompt: string, from: Cursor, why: string, turnStamp?: string) {
     const o = opt(), t0 = now(), token = d.token(), cli = cfg.cli;
     let turn: TurnRun;
     try {
@@ -310,11 +377,13 @@ export function createAiDm(d: {
     starts.push(t0);
     runs++;
     const rd = (reader = createUsageReader(cli));
+    const tr = createTroubleReader();
     const logFile = runLogFile(t0);
-    const r = (running = start(turn, { timeoutS: o.timeoutS, logFile, secrets: [token], onOut: c => (rd.feed(c), liveTick()) }));
+    const r = (running = start(turn, { timeoutS: o.timeoutS, logFile, secrets: [token], onOut: c => (rd.feed(c), tr.feed(c), liveTick()) }));
     changed();
     void r.done.then(res => {
       rd.end();
+      tr.end();
       const ok = res.code === 0 && !res.timedOut && !rd.isError();
       record({ ...rd.usage(), at: t0, ms: now() - t0, cli, model: rd.usage().model || cfg.model, ok });
       if (reader === rd) reader = null;
@@ -324,6 +393,14 @@ export function createAiDm(d: {
       if (running !== r) return void changed(); // stopped (switched off, server closing): its tokens still count
       running = null;
       last = { at: t0, ms: now() - t0, ok, why };
+      const plain = res.out.split('\n').filter(l => l.trim() && !l.trim().startsWith('{')); // not the JSON lines
+      const tail = (plain.slice(-3).join(' ') || rd.text()).split(d.token()).join('<key>').trim().slice(0, 300);
+      const failed = ok ? '' : res.timedOut ? `the run took longer than ${o.timeoutS} s and was stopped` : `exit ${res.code}: ${tail || '(no output)'}`;
+      // the AI turn this run was for is still open: remember why (the next run is told; the end-of-turn line says it)
+      if (turnStamp && aiTurn(d.state())?.stamp === turnStamp) {
+        const refused = !!tr.refusal(), keep = !refused && !failed && turnWhy.stamp === turnStamp && turnWhy.refused; // an earlier run's refusal says more than "didn't end it"
+        if (!keep) turnWhy = { stamp: turnStamp, why: turnTrouble(tr, failed.slice(0, 160)).split(d.token()).join('<key>'), refused };
+      }
       if (ok) {
         fails = 0;
         retryAt = 0;
@@ -331,9 +408,7 @@ export function createAiDm(d: {
         changed();
         return later(Math.min(300, opt().debounceMs)); // news from during the run, or the AI's turn still open
       }
-      const plain = res.out.split('\n').filter(l => l.trim() && !l.trim().startsWith('{')); // not the JSON lines
-      const tail = (plain.slice(-3).join(' ') || rd.text()).split(d.token()).join('<key>').trim().slice(0, 300);
-      fail(res.timedOut ? `the run took longer than ${o.timeoutS} s and was stopped` : `exit ${res.code}: ${tail || '(no output)'}`, from);
+      fail(failed, from);
     });
   }
 
@@ -343,7 +418,7 @@ export function createAiDm(d: {
   let stored: { file: string; runs: RunRecord[] } | undefined; // the open campaign's usage file
   let reader: UsageReader | null = null;
   let liveTimer: ReturnType<typeof setTimeout> | undefined;
-  const KEEP_RUNS = 1000, KEEP_LOGS = 30;
+  const KEEP_RUNS = 1000;
   /** At most one view update a second while a run streams. */
   function liveTick() {
     if (liveTimer) return;

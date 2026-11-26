@@ -71,3 +71,37 @@ test('one conversation window: the NPC line, options, your words and the answer 
   dm.close();
   expect(errors).toEqual([]);
 });
+
+test('a conversation that ends closes by itself: the last line after reading time, a farewell pick at once', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const dm = await dmSocket();
+  await dm.act({ type: 'endCombat' });
+  await dm.act({ type: 'talkEnd' });
+  expect((await dm.act({ type: 'settings', patch: { aiRole: 'off', prep: false } })).ok).toBe(true);
+  await joinTable(page, 'Tali');
+  const claim = page.getByRole('button', { name: /Mop Grubb.*(free|AI|take over)/ });
+  await expect(claim.or(page.locator('[data-slot="0"]'))).toBeVisible();
+  if (await claim.isVisible()) await claim.click();
+  await expect(page.locator('[data-slot="0"]')).toBeVisible();
+  const win = page.locator('.talkwin');
+
+  // the NPC's last line: no options, no text box, a Close button; then it goes by itself (about 4 s for a short line)
+  expect((await dm.act({ type: 'talk', npc: 'Hobb', line: 'Off you go.', to: 'mop', end: true })).ok).toBe(true);
+  await expect(win).toBeVisible();
+  await expect(win).toContainText('Off you go.');
+  await expect(win).toContainText('The conversation is over');
+  await expect(win.locator('textarea')).toHaveCount(0);
+  await expect(win.locator('button.btn', { hasText: 'Close' })).toBeVisible();
+  await expect(win).toHaveCount(0, { timeout: 8000 });
+  await expect.poll(() => dm.state().talk).toBeNull();
+
+  // a farewell option: picking it shows the line and closes the window
+  expect((await dm.act({ type: 'talk', npc: 'Hobb', line: 'Anything else?', to: 'mop', options: [{ text: 'Tell me about the rats.' }, { text: 'Goodbye, Hobb.', end: true }] })).ok).toBe(true);
+  await win.getByRole('button', { name: 'Goodbye, Hobb.' }).click();
+  await expect(win).toHaveCount(0);
+  await expect.poll(() => dm.state().talk).toBeNull();
+  await expect.poll(() => dm.state().log.some(e => e.kind === 'say' && e.text === 'Goodbye, Hobb.')).toBe(true);
+  dm.close();
+  expect(errors).toEqual([]);
+});

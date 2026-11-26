@@ -162,6 +162,7 @@ export class MapStage {
         return v && { x: v.root.x, y: v.root.y, dx: v.dx, dy: v.dy, facing: v.facing, cell: v.cell?.join(',') ?? '', zoom: this.zoom, lifting: v.lifting };
       },
       collision: () => this.wallG.visible, // the DM's wall / low furniture overlay is drawn (Show collision)
+      bubbles: () => this.effects.bubbleRows(), // the speech bubbles' rows: spoken words and stage directions
       // the dev review tool (client/src/review/): what is under a page point, the selection, and a fresh frame
       canvas: app.canvas,
       at: (clientX: number, clientY: number) => {

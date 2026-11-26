@@ -89,5 +89,10 @@ export function whereLines(s: GameState): string[] {
 export function sceneWords(s: GameState): string[] {
   const sc = s.scenes[s.activeScene];
   if (!sc) return [];
-  return [areaLine(sc), ...whereLines(s), ...encounterLines(s)].filter(Boolean);
+  return [areaLine(sc), collisionLine(sc), ...whereLines(s), ...encounterLines(s)].filter(Boolean);
 }
+
+/** A map without walls or doors: what the picture shows (houses, rocks) blocks nothing, so the AI shouldn't steer
+ *  around it or think a token stands "inside" a building. */
+export const collisionLine = (sc: GameState['scenes'][string]) =>
+  sc.walls?.length || sc.doors?.length ? '' : 'Collision: none drawn on this map. Buildings and objects in the picture block nothing; any free square is fine to stand on.';

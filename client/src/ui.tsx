@@ -26,6 +26,7 @@ import { MemorySection } from './dm/MemorySection.tsx';
 import { Bag } from './shop/Bag.tsx';
 import './sheet.css';
 import { keepUnitsOnLangSwitch, UnitsPicker } from './units.tsx';
+import { Speech } from './speech.tsx';
 import { distNum, distText } from '../../shared/units.ts';
 
 /* ------------------------------------------------------------------ language */
@@ -216,7 +217,7 @@ export function LogList({ entries, onPick }: { entries: LogEntry[]; onPick?: (e:
           <div key={e.n} className={`log-line ${e.ai ? 'ai' : ''}`} onClick={() => onPick?.(e)} title={logTip(e)}>
             {e.secret && <span className="ttl" style={{ fontSize: 9 }}>{t('ui.secret')} </span>}
             {e.who && <b>{e.who}{e.kind === 'say' ? ': ' : ' '}</b>}
-            {e.kind === 'say' ? `"${e.text}"` : logText(e)}
+            {e.kind === 'say' ? <Speech text={e.text} /> : logText(e)}
           </div>
         ))}
       </div>

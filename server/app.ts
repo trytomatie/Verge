@@ -198,10 +198,22 @@ export async function startServer(opts: ServerOptions = {}) {
     stream.act({ role: 'dm' }, { type: 'streamConnect', channel: ch });
   }
 
+  // an NPC's last line (talk end:true) stays up to be read, then the window closes for everyone (server/rules/talk.ts)
+  let talkTimer: ReturnType<typeof setTimeout> | undefined, talkArmed = '';
+  function armTalk(s: GameState) {
+    const t = s.talk, key = t?.end && t.closeAt ? `${t.id}:${t.closeAt}` : '';
+    if (key === talkArmed) return;
+    talkArmed = key;
+    clearTimeout(talkTimer);
+    if (!key) return;
+    talkTimer = setTimeout(() => void table.act({ role: 'dm' }, { type: 'talkExpire' }), Math.max(0, t!.closeAt! - Date.now()) + 50);
+    talkTimer.unref();
+  }
   const table = createTable(load(cfg.campaign, savesDir, seeds), {
     dmAway,
     onChange(s, action) {
       stream.observe(s, action); // fights for the chat's bets and cheers
+      armTalk(s);
       // Out of combat a move changes only that token: send its position, not every client's whole state
       // (WASD walking sends several moves a second).
       if (action?.type === 'move' && !s.combat && !visionMatters(s.scenes[s.activeScene])) {
@@ -411,6 +423,7 @@ export async function startServer(opts: ServerOptions = {}) {
     for (const id of staleJobIds(table.state, n => mcp.sessions.lastOfWorker(n), Date.now())) table.act({ role: 'dm' }, { type: 'jobRetry', id });
   }, 30_000);
   staleTimer.unref();
+  armTalk(table.state); // a saved game with an ending line still up
   let vite: import('vite').ViteDevServer | null = null;
 
   const server = http.createServer(async (req, res) => {
@@ -694,6 +707,7 @@ export async function startServer(opts: ServerOptions = {}) {
   } catch (e) {
     // not listening (e.g. the port is taken): let go of what started already, the Windows app may try again
     clearInterval(staleTimer);
+    clearTimeout(talkTimer);
     stream.stop();
     seatMcp.stop();
     wss.close();
@@ -712,7 +726,7 @@ export async function startServer(opts: ServerOptions = {}) {
     token: () => cfg.mcpToken,
     state: () => table.state,
     feed: mcp.appDm,
-    endTurn: () => void table.act({ role: 'ai' }, { type: 'nextTurn' }), // runs left the AI's turn open twice: the table goes on
+    endTurn: t => void table.act({ role: 'ai' }, { type: 'nextTurn', stuck: t.why }), // runs left the AI's turn open twice: the table goes on, the DM's log says why
     onChange: broadcastState, // the DM's status card, and the presence everyone sees
     noRealCli: process.env.VERGE_NO_AI_CLI === '1',
     usageFile: () => path.join(savesDir, cfg.campaign, 'ai-dm-usage.json'), // tokens per run, kept with the campaign (DM only)
@@ -786,6 +800,7 @@ export async function startServer(opts: ServerOptions = {}) {
       stopped ??= (async () => {
         closeTunnel();
         clearInterval(staleTimer);
+        clearTimeout(talkTimer);
         unlistenAidm();
         aidm?.stop(); // a run going now is stopped with its process tree
         fs.rmSync(aidmScratch, { recursive: true, force: true });

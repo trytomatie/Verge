@@ -385,6 +385,9 @@ button.gambit { cursor: pointer; }
 .talkwin textarea { resize: none; width: 100%; font: inherit; }
 .talklines { gap: 4px; max-height: 220px; overflow-y: auto; font-size: 16px; }
 .talkline.me { color: var(--gold, #e8c45a); }
+/* stage directions in speech (client/src/speech.tsx): grey italics, apart from the spoken words */
+.speech-act { font-style: italic; color: var(--ink-dim); opacity: .8; }
+.talkline.me .speech-act { color: var(--ink-dim); }
 
 /* ---- token right-click menu (client/src/tokenmenu.tsx): a tooltip-frame panel at the cursor ---- */
 .tmenu {
@@ -889,3 +892,5 @@ input[type='checkbox']:disabled { opacity: .45; cursor: default; }
 .timeannounce .ttl { font-size: 32px; line-height: 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .timeannounce .uiico { flex: none; width: 40px; height: 40px; }
 @keyframes time-announce { 0% { opacity: 0; margin-top: 10px; } 10% { opacity: 1; margin-top: 0; } 80% { opacity: 1; } 100% { opacity: 0; } }
+/* a farewell option (talk option end:true): picking it ends the conversation */
+.chip.farewell { color: var(--ink-dim); }

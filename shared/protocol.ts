@@ -26,6 +26,7 @@ export type GameEvent =
   | { type: 'turn'; token: Id; name: string; ended?: Id } // ended: the DM ended this (player's) token's turn before it
   | { type: 'sfx'; name: SfxName }
   | { type: 'emote'; token: Id; emote: Emote }
+  | { type: 'talkEnded'; npc: string; why: 'farewell' | 'read' | 'fight' | 'scene' | 'gone' | 'down'; who?: string } // a conversation closed by itself (server/rules/talk.ts)
   | { type: 'job'; id: Id; kind: string; status: string; brief: string; text?: string; secret: true }; // a job changed (server/jobs.ts); DM side only
 
 export type ClientMsg =
