@@ -74,7 +74,7 @@ function TurnOrder({ state }: { state: GameState }) {
         <span className="ttl stream-round">{t('spage.round', { round: cb.round })}</span>
         {cb.order.map(o => {
           const c = charOfToken(state, o.tokenId);
-          if (!c) return null;
+          if (!c || c.conditions.includes('dead')) return null; // the dead have no more turns
           const on = o.tokenId === cur;
           return (
             <div key={o.tokenId} className={`col stream-fighter ${on ? 'on' : ''} side-${c.side}`}>

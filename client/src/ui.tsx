@@ -184,7 +184,7 @@ export function TurnStrip({ state, onPick, size = 44 }: { state: GameState; onPi
       {state.combat && <span className="ttl" style={{ color: '#fff' }}>{t('ui.round', { round: state.combat.round })}</span>}
       {ids.map(id => {
         const c = charOfToken(state, id);
-        if (!c) return null;
+        if (!c || c.conditions.includes('dead')) return null; // the dead have no more turns (server skips them)
         return (
           <div key={id} className="col" style={{ gap: 3, alignItems: 'center' }}>
             <Portrait c={c} on={id === cur} size={size} onClick={onPick && (() => onPick(id))} />

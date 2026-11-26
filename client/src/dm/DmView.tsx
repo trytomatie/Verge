@@ -298,7 +298,7 @@ function Initiative({ state, open, rp }: { state: GameState; open: (c: CardRef) 
       <div className="col scroll grow" style={{ gap: 3 }}>
         {rows.map(r => {
           const c = charOfToken(state, r.tokenId);
-          if (!c) return null;
+          if (!c || c.conditions.includes('dead')) return null; // the dead have no more turns (server skips them)
           return (
             <button key={r.tokenId} className="row" onClick={() => open({ kind: 'token', id: r.tokenId })}
               style={{ background: r.tokenId === cur ? 'rgba(214, 178, 106, .14)' : 'transparent', border: 0, borderRadius: 3, padding: 4, cursor: 'pointer', textAlign: 'left' }}>
