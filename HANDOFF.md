@@ -313,10 +313,36 @@ other PCs and runs the table).
   "without ending the turn"; an earlier refusal outlives a later unreadable run), which the next run's prompt
   gets (`runPrompt` `stuck`) and the end-of-turn line says. `begin` (switched on, CLI
   changed) checks the CLI and sets `catchUp` (the first run also takes `todoReasons`: AI turn, unanswered DM
-  chat, queue, open requests). Run: `runPrompt` = `appDmRules(role)` (shared/connect.ts: one run, no
-  wait_for_events, the running-notes topic `AIDM_NOTES`) + `look()` + the notes topic (2000 chars) + why + news
-  (newest 80 lines); `buildTurn(..., keyEnv 'VERGE_MCP_TOKEN', json: true)` (claude `--output-format stream-json
-  --verbose`, codex `--json`); `runAgent` with `onOut` feeding `createUsageReader`. Failure (exit != 0, timeout,
+  chat, queue, open requests). Run: system prompt `dmSystem(role)` = `appDmRules(role)` (shared/connect.ts: one
+  run, no wait_for_events, the running-notes topic `AIDM_NOTES`) + `APP_DM_TAIL` (short briefings, more_tools),
+  identical every run so it caches; `runPrompt` = briefing + the notes topic (2000 chars) + why + news (newest 80
+  lines); `buildTurn(..., keyEnv 'VERGE_MCP_TOKEN', system, cacheTtl '5m', json: true)` (claude `--output-format
+  stream-json --verbose`, codex `--json`); `runAgent` with `onOut` feeding `createUsageReader`.
+  **Slim runs** (tests `tests/aidm.test.ts`, `tests/aidm-slim.test.ts`): (1) `TurnCtx.system`: claude
+  `--system-prompt-file <run dir>/system-prompt.md` (replaces Claude Code's ~12k-token coding prompt and its
+  per-machine env/date parts; tool use works without it), codex `-c model_instructions_file=` (replaces its base
+  instructions; untested live), every other CLI (custom too) gets it at the top of the prompt. (2) Briefing:
+  `needFullBrief` (full = first run since `begin`, `briefed.dirty` (a failure, Wake, a retry, the CLI changed),
+  scene, fight start/end, aiRole or aiMode changed (`briefMark`), or `FULL_EVERY` = 10) picks `feed.look()` or
+  `feed.brief(prevSnap)` (mcp.ts `brief`/`snap`: header, waiting scene change / rest, scene, a `Creatures:` roster
+  with cells/HP/conditions, `Changed since your last run` from the token snap (moved, HP, conditions, hidden,
+  appeared, gone), `combatLines`, `Acting now` = the current combatant's token line + `whereLines(s, id)`,
+  `partyLines`, `pendingLines` (queue + past rulings, jobs, DM requests, ask_dm, DM chat, heavy, talk), recent log
+  6 / 10 in a fight, a pointer to look_at_table). look() is built from the same helpers. (3) Tool profiles:
+  `toolProfile` (npcs role -> `npcs`; DM chat / answer / aiRequest / jobAdd / jobRetry / open requests / finished
+  jobs / Wake / a retry -> all; else `fight` or `play`) goes into the MCP link (`&tools=`); mcp.ts `TOOL_PROFILES`
+  + `more_tools` (no name = the other tools with their first sentence; name + args = runs it through `call` with
+  `strictInput`; bad args = the issues + the JSON schema). No `?tools` = every tool (interactive sessions). Claude
+  Code sends every tool the server lists (`--allowedTools` is only permission; the stream-json init line lists
+  them), so the server-side list is what counts. Tool definitions: all 99 ~90k chars, play 60 ~44k, fight 37 ~27k,
+  npcs 13 ~11k. (4) Cache: Claude Code 2.1.332 picks the TTL in this order (read from its binary):
+  `FORCE_PROMPT_CACHING_5M`, env `CLAUDE_CODE_PROMPT_CACHE_TTL` ("5m" | "1h"), setting `promptCacheTtl`, else 1 h
+  on a subscription within its limits / 5 min on an API key; runs set `CLAUDE_CODE_PROMPT_CACHE_TTL=5m`. The usage
+  record gets `brief` (full | short) and `tools` (the profile). Measured 2026-11-26 (haiku, the cellar trimmed to
+  Wen + kobold + Pip, 4 runs: talk, talk reply, fight start, monster turn): first request 44-45k tokens before
+  (40.3k cached prefix, 102 tools, 1h cache) -> 21.8k play / 15.2k fight after; a steady run's cache write 4.9k
+  (1h) -> 2.4k play / 3.1k fight (5m), cache read per request ~44k -> ~15-21k. A profile's first run in 5 min
+  writes its whole prefix again (play ~20k, fight ~13k). Failure (exit != 0, timeout,
   a result with is_error): `failedFrom` keeps the news for the retry ("your last run stopped early"), backoff 10 s
   doubling to 5 min, a new CLI check (a lost login turns offline). Usage: per run `{at, ms, cli, model, ok, in,
   cached, cacheWrite, out, cost?}` to `<saves>/<campaign>/ai-dm-usage.json` (last 1000; seeds the hourly count at

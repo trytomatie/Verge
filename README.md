@@ -808,7 +808,7 @@ Everything the AI does is marked "AI" in the log and can be undone. With Claude 
 Verge itself drives the AI DM. When something needs the DM (a player speaks, a gambit, a talk answer, a
 monster's or unclaimed PC's turn, your line in the AI DM chat, a join, a finished job) and no run is going, it
 starts **one short run** of your command-line AI tool. The run gets the rules, a briefing (the table as
-`look_at_table` shows it, plus the AI's own running notes) and what happened since the last run; it acts through
+`look_at_table` shows it, or a short one between, plus the AI's own running notes) and what happened since the last run; it acts through
 the Verge tools and ends. What happens during a run waits and starts the next run right after (a short pause
 turns a burst into one run). Walking around, your own clicks on the DM screen and hotbar attacks in a fight
 don't start runs by themselves (the engine handles those; they show up in the next run's news). No news = no
@@ -860,14 +860,32 @@ tools report nothing (only runs and time count). Near the hourly limit the card 
 For scale: a Claude Haiku run costs about 1 cent the first time in an hour (the rules and tools go into the
 cache) and a fraction of a cent after that (over 90% of the input read from the cache).
 
+**Keeping runs small:** every model request carries the tool list, the rules and the briefing, so Verge keeps
+those small and the same from run to run (the provider caches what stays the same):
+- The rules are the run's whole system prompt (Claude Code's own coding prompt is left out; Codex gets them as
+  its base instructions; other tools at the top of the prompt).
+- The full table (`look_at_table`) comes on the first run, after a scene change, when a fight starts or ends,
+  after you change the AI role or mode or the AI tool, after a failed run, on Wake, and at least every 10th run.
+  The runs between get a **short briefing**: the creatures with their cells and HP, what changed since the last
+  run (moved, HP, conditions, new or gone), the fight and the acting creature's "Where" line, who plays whom,
+  what waits on the DM (queue, requests, your chat, the talk) and the newest log lines. The AI calls
+  `look_at_table` itself when it needs more.
+- A run gets only the tools for the situation: the fight set during a fight, the play set otherwise, every tool
+  when you wrote to it, made a request or job, pressed Wake, or after a failed run. The tool `more_tools` lists
+  and runs any other tool, so nothing is out of reach. Your own AI sessions always get every tool.
+- Claude Code keeps the cache for 5 minutes instead of an hour (writing to it costs about half as much): runs come
+  every few seconds to minutes while people play.
+
+`ai-dm-usage.json` notes per run whether it had the full table or the short briefing and which tool set.
+
 **Safety:** runs never overlap; a run longer than `timeoutS` (default 300 s) is stopped with everything it
 started; at most `maxPerHour` runs an hour (default 120, set on the card). Each run may only use the Verge tools
 (no shell, files or web), the same lockdown as the AI player seats. The MCP token goes to the run in its
 environment (Codex) or a config file in a private temp folder that is deleted after the run (Claude Code), never
 on the command line (the untested Copilot recipe has no other way).
 
-**Memory between runs:** each run starts fresh and knows only its briefing: the table, the recent log, your DM
-notes and topics, character memories, and the AI's own note topic **AI DM running notes**, where it writes what it
+**Memory between runs:** each run starts fresh and knows only its briefing (the whole table or the short one, see
+"Keeping runs small"; `look_at_table` gives the rest: your DM notes and topics, who has a memory) and the AI's own note topic **AI DM running notes**, where it writes what it
 must remember for later runs (you can read and edit it like any note topic). Light/Heavy mode don't apply: the
 app-run DM builds big requests (jobs) itself between turns.
 

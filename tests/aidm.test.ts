@@ -10,10 +10,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { WebSocket } from 'ws';
-import { aiTurn, cleanPatch, createAiDm, createTroubleReader, KEEP_LOGS, runPrompt, todoReasons, turnTrouble, wakeReasons, type DmFeed } from '../server/aidm.ts';
+import { aiTurn, briefMark, cleanPatch, createAiDm, dmSystem, FULL_EVERY, needFullBrief, toolProfile, createTroubleReader, KEEP_LOGS, runPrompt, todoReasons, turnTrouble, wakeReasons, type DmFeed } from '../server/aidm.ts';
 import { tr } from '../shared/i18n/index.ts';
 import { startServer, type Verge } from '../server/app.ts';
-import type { RunResult, TurnRun } from '../server/cli-agents.ts';
+import { buildTurn, type RunResult, type TurnRun } from '../server/cli-agents.ts';
 import type { HubEvent } from '../server/events.ts';
 import { createTable } from '../server/table.ts';
 import { AIDM_NOTES } from '../shared/connect.ts';
@@ -31,7 +31,7 @@ function rig(file: object | null = {}, s: GameState = (() => { const x = makeSta
   if (file) fs.writeFileSync(f, JSON.stringify({ enabled: true, cli: 'custom', command: ['fake'], debounceMs: 30, ...file }));
   const hub: HubEvent[] = [];
   let clock = 1_000_000;
-  const runs: { prompt: string; args: string[]; end: (r?: Partial<RunResult>) => void; stopped: boolean; out: (chunk: string) => void }[] = [];
+  const runs: { prompt: string; args: string[]; url: string; end: (r?: Partial<RunResult>) => void; stopped: boolean; out: (chunk: string) => void }[] = [];
   const turns: number[] = [];
   const ended: { name: string; why: string }[] = []; // what the server said when it ended an AI turn
   const feed: DmFeed = {
@@ -39,6 +39,8 @@ function rig(file: object | null = {}, s: GameState = (() => { const x = makeSta
     newsAfter: c => ({ got: hub.filter(e => e.n > c.hub), logs: [], cursor: { hub: hub.length, log: 0 } }),
     lines: got => got.map(e => `${(e.event as any).who}: "${(e.event as any).text}"`),
     cursor: () => ({ hub: hub.length, log: 0 }),
+    brief: prev => `SHORT-BRIEF after ${prev}`,
+    snap: () => `snap@${hub.length}`,
   };
   const dm = createAiDm({
     file: f, scratch: path.join(dir, `scratch-${rigN}`), url: () => 'http://127.0.0.1:1/mcp', token: () => 'TOKEN', state: () => s, feed,
@@ -48,7 +50,7 @@ function rig(file: object | null = {}, s: GameState = (() => { const x = makeSta
     start: (turn: TurnRun, opts) => {
       let end!: (r?: Partial<RunResult>) => void;
       const done = new Promise<RunResult>(res => (end = r => res({ code: 0, out: 'ok', timedOut: false, ...r })));
-      const run = { prompt: turn.stdin, args: turn.args, end, stopped: false, out: (c: string) => opts.onOut?.(c) };
+      const run = { prompt: turn.stdin, args: turn.args, url: turn.env.VERGE_MCP_URL, end, stopped: false, out: (c: string) => opts.onOut?.(c) };
       runs.push(run);
       return { done, stop: () => ((run.stopped = true), end({ code: null })) };
     },
@@ -432,14 +434,23 @@ test('aidm usage: tools without JSON output count runs and time only', async t =
 
 /* ------------------------------------------------------------- prompt, wakes, settings */
 
-test('aidm prompt: rules, the briefing, the running notes, why, the news (newest 80 lines)', () => {
+test('aidm prompt: the briefing, the running notes, why, the news (newest 80 lines); the rules go in the system prompt', () => {
   const s = makeState();
   s.settings.aiRole = 'codm';
   s.topics = [{ id: 't1', title: AIDM_NOTES, text: 'The mayor lies about the well.', t: 1 }];
   const lines = Array.from({ length: 100 }, (_, i) => `line ${i}`);
   const p = runPrompt(s, { look: 'LOOK', lines, reasons: ['Wen spoke'] });
-  assert.match(p, /co-DM of this table/);
-  assert.match(p, /Do NOT call wait_for_events/);
+  const sys = dmSystem('codm');
+  assert.doesNotMatch(p, /co-DM of this table/, 'no rules in the prompt');
+  assert.match(sys, /co-DM of this table/);
+  assert.match(sys, /Do NOT call wait_for_events/);
+  assert.match(sys, /more_tools lists every other Verge tool/);
+  assert.match(sys, /call look_at_table/);
+  assert.doesNotMatch(dmSystem('npcs'), /more_tools/, 'the NPC voice has no more_tools');
+  assert.equal(dmSystem('off'), dmSystem('full'));
+  assert.equal(dmSystem('full'), dmSystem('full'), 'the same text every run (it is cached)');
+  assert.doesNotMatch(dmSystem('full'), /\d{4}-\d\d-\d\d|\d\d:\d\d/, 'no dates or times');
+  assert.match(runPrompt(s, { look: 'SHORT', short: true, lines: [], reasons: [] }), /=== Briefing: short \(what matters now; look_at_table gives the whole table\) ===\nSHORT/);
   assert.match(p, /=== Briefing: the table now \(look_at_table\) ===\nLOOK/);
   assert.match(p, /The mayor lies about the well\./);
   assert.match(p, /- Wen spoke/);
@@ -451,10 +462,114 @@ test('aidm prompt: rules, the briefing, the running notes, why, the news (newest
   assert.match(stuck, /=== Why you are called ===\n- Shihoru's turn \(yours to play\)\n- Your last run left Shihoru's turn open \(move_token: Refused: blocked\)\. Fix it now: .*then next_turn/);
   assert.doesNotMatch(p, /left .* turn open/);
   // the rules for PCs the AI plays and for actions in speech
-  assert.match(p, /never move_token into melee first/);
-  assert.match(p, /not the map picture/);
-  assert.match(p, /Always finish the turn: act \(Dodge, Help or Dash if nothing better/);
-  assert.match(p, /between asterisks and stays a few words/);
+  assert.match(sys, /never move_token into melee first/);
+  assert.match(sys, /not the map picture/);
+  assert.match(sys, /Always finish the turn: act \(Dodge, Help or Dash if nothing better/);
+  assert.match(sys, /between asterisks and stays a few words/);
+});
+
+test('aidm briefing: full on the first run, after a failure or settings change, on a scene change, a fight starting or ending, a role or mode change, and every FULL_EVERY runs; short otherwise', () => {
+  const m = { scene: 'a', fight: false, role: 'full', mode: 'light' };
+  const full = (o: Partial<Parameters<typeof needFullBrief>[0]>) => needFullBrief({ last: m, now: m, shortRuns: 0, dirty: false, ...o });
+  assert.equal(full({}), false, 'nothing changed: short');
+  assert.equal(full({ last: undefined }), true, 'the first run');
+  assert.equal(full({ dirty: true }), true, 'a failed run, Wake, the CLI changed');
+  assert.equal(full({ now: { ...m, scene: 'b' } }), true, 'a new scene');
+  assert.equal(full({ now: { ...m, fight: true } }), true, 'a fight starts');
+  assert.equal(full({ last: { ...m, fight: true } }), true, 'a fight ends');
+  assert.equal(full({ now: { ...m, role: 'codm' } }), true, 'the AI role changed');
+  assert.equal(full({ now: { ...m, mode: 'budget' } }), true, 'the AI mode changed');
+  assert.equal(full({ shortRuns: FULL_EVERY - 2 }), false);
+  assert.equal(full({ shortRuns: FULL_EVERY - 1 }), true, 'every FULL_EVERY runs');
+  const s = makeState();
+  assert.deepEqual(briefMark(s), { scene: s.activeScene, fight: false, role: s.settings.aiRole, mode: 'light' });
+});
+
+test('aidm CLI args: claude gets the rules as its whole system prompt (a file, the same every run) and the 5-minute cache; codex as its base instructions; other CLIs at the top of the prompt', () => {
+  const sys = dmSystem('full'), d = path.join(dir, 'cli-args');
+  const ctx = { url: 'http://127.0.0.1:1/mcp?name=app-dm&tools=play', key: 'K', keyEnv: 'VERGE_MCP_TOKEN', prompt: 'THE BRIEFING', system: sys, cacheTtl: '5m' as const, dir: d, json: true };
+  const a = buildTurn({ cli: 'claude', model: 'haiku' }, ctx), b = buildTurn({ cli: 'claude', model: 'haiku' }, ctx);
+  const file = a.args[a.args.indexOf('--system-prompt-file') + 1];
+  assert.ok(a.args.includes('--system-prompt-file') && !a.args.includes('--append-system-prompt'), 'replaces Claude Code\'s own prompt');
+  assert.equal(fs.readFileSync(file, 'utf8'), sys);
+  assert.deepEqual(a.args, b.args, 'the same command line every run');
+  assert.equal(a.stdin, 'THE BRIEFING', 'the rules are not in the prompt');
+  assert.equal(a.env.CLAUDE_CODE_PROMPT_CACHE_TTL, '5m');
+  assert.equal(a.env.VERGE_MCP_URL, ctx.url);
+  const c = buildTurn({ cli: 'codex' }, ctx);
+  assert.ok(c.args.includes(`model_instructions_file=${JSON.stringify(file)}`), c.args.join(' '));
+  assert.equal(c.stdin, 'THE BRIEFING');
+  assert.equal(c.env.CLAUDE_CODE_PROMPT_CACHE_TTL, undefined);
+  const x = buildTurn({ cli: 'custom', command: ['fake'] }, ctx);
+  assert.equal(x.stdin, `${sys}\n\nTHE BRIEFING`);
+  assert.equal(buildTurn({ cli: 'gemini' }, ctx).args[1], `${sys}\n\nTHE BRIEFING`);
+  const seat = buildTurn({ cli: 'claude' }, { ...ctx, system: undefined, cacheTtl: undefined }); // the AI player seats: as before
+  assert.ok(!seat.args.includes('--system-prompt-file') && seat.env.CLAUDE_CODE_PROMPT_CACHE_TTL === undefined);
+});
+
+test('aidm tools: npcs for the NPC voice, every tool for the human DM\'s chat, requests, jobs, Wake and retries, else fight or play', () => {
+  const s = makeState();
+  s.settings.aiRole = 'full';
+  assert.equal(toolProfile(s, ['Wen spoke']), 'play');
+  assert.equal(toolProfile(s, ['Chris: talkReply']), 'play');
+  for (const r of ['the human DM wrote to you', 'the human DM answered your question', 'the human DM: aiRequest', 'the human DM: jobAdd', 'open DM requests', 'job j-3 ready', 'the human DM pressed Wake: look at the table'])
+    assert.equal(toolProfile(s, ['Wen spoke', r]), 'all', r);
+  assert.equal(toolProfile(s, ['Wen spoke'], true), 'all', 'a retry after a failed run');
+  s.combat = { round: 1, turn: 0, order: [] } as any;
+  assert.equal(toolProfile(s, ["Kobold's turn (yours to play)"]), 'fight');
+  s.settings.aiRole = 'npcs';
+  assert.equal(toolProfile(s, ['the human DM wrote to you']), 'npcs');
+});
+
+test('aidm scheduler: the first run gets the whole table, the next ones a short briefing with the last snap, a failure or a fight brings it back; the MCP link carries the tool profile', async t => {
+  const { dm, s, say, runs, tick } = rig();
+  t.after(() => dm.stop());
+  await sleep(50);
+  const next = async (who: string) => {
+    const n = runs.length;
+    say(who, 'hi');
+    await sleep(120);
+    assert.equal(runs.length, n + 1);
+    return runs[n];
+  };
+  let r = await next('Wen');
+  assert.match(r.prompt, /=== Briefing: the table now \(look_at_table\) ===\nLOOK-AT-TABLE/);
+  assert.match(r.prompt, /Do NOT call wait_for_events/, 'a custom CLI gets the rules at the top of its prompt');
+  assert.match(r.url, /\/mcp\?tools=play$/);
+  r.end();
+  await sleep(80);
+  r = await next('Mia');
+  assert.match(r.prompt, /=== Briefing: short .*\nSHORT-BRIEF after snap@1/);
+  r.end({ code: 2, out: 'boom' }); // a failed run: the retry gets the whole table and every tool
+  await sleep(80);
+  tick(11_000);
+  dm.poke();
+  await sleep(120);
+  r = runs.at(-1)!;
+  assert.match(r.prompt, /LOOK-AT-TABLE/);
+  assert.match(r.prompt, /Your last run stopped early/);
+  assert.doesNotMatch(r.url, /tools=/, 'every tool');
+  r.end();
+  await sleep(80);
+  r = await next('Wen');
+  assert.match(r.prompt, /SHORT-BRIEF/);
+  r.end();
+  await sleep(80);
+  s.combat = { round: 1, turn: 0, order: [] } as any; // a fight starts
+  r = await next('Wen');
+  assert.match(r.prompt, /LOOK-AT-TABLE/);
+  assert.match(r.url, /tools=fight/);
+  r.end();
+  await sleep(80);
+  for (let i = 0; i < FULL_EVERY - 1; i++) {
+    r = await next('Wen');
+    assert.match(r.prompt, /SHORT-BRIEF/, `short run ${i + 1}`);
+    r.end();
+    await sleep(60);
+  }
+  r = await next('Wen');
+  assert.match(r.prompt, /LOOK-AT-TABLE/, 'the whole table again after FULL_EVERY runs');
+  r.end();
 });
 
 test('aidm wakes: speech, a gambit, the DM chat and an AI turn wake it; walks, the DM moving things and hotbar uses in a fight do not', () => {

@@ -58,7 +58,7 @@ export function surfaceLine(s: GameState): string {
 }
 import { areaSpot, areaTools } from './areas-mcp.ts';
 import { encounterTools } from './encounter-mcp.ts';
-import { sceneWords } from './mapwords.ts';
+import { sceneWords, whereLines } from './mapwords.ts';
 import { restLine } from './rules/hitdice.ts';
 import { hdText, hitDice } from '../shared/hitdice.ts';
 import { notReady, waitedFor } from './sceneready.ts';
@@ -86,6 +86,30 @@ interface ToolDef {
 // Tools each AI role may use ('codm' and 'full' get everything).
 const NPC_TOOLS = new Set(['look_at_table', 'wait_for_events', 'say', 'talk', 'talk_end', 'roll_dice', 'reply_dm', 'ask_dm', ...MEMORY_TOOLS]);
 const QUIET = new Set(['look_at_table', 'wait_for_events']); // not counted as a reaction
+
+/* Tool profiles: a session whose MCP link has ?tools=<profile> (the app-run DM, server/aidm.ts toolProfile) is
+   sent only that profile's tools plus more_tools, which lists and runs every other one. ~90k characters of tool
+   definitions go with every model request, so a run that only plays gets the play tools. No ?tools (every
+   interactive session) = all tools. */
+const PLAY_CORE = [
+  'look_at_table', 'say', 'narrate', 'emote', 'talk', 'talk_end', 'roll_dice', 'reply_dm', 'ask_dm', 'rule', 'ruling', 'search_rulings',
+  'note', 'read_topic', 'close_topic', 'remember', 'feel', 'recall', 'sfx', 'music',
+  'hotbar', 'use_action', 'move_token', 'set_hp', 'place_token', 'remove_token', 'reveal', 'act',
+  'start_combat', 'monster_turn', 'set_tactics', 'scale_fight', 'next_turn', 'end_combat',
+];
+export const TOOL_PROFILES: Record<string, Set<string>> = {
+  fight: new Set([...PLAY_CORE, 'death_save', 'start_encounter']),
+  play: new Set([
+    ...PLAY_CORE, 'start_encounter', 'list_encounters', 'encounter', 'scene', 'list_scenes', 'list_npcs', 'rest', 'moment', 'stage_check', 'ambience',
+    'give_item', 'give_gold', 'loot_pile', 'reward', 'approve_player', 'deny_player', 'add_quest', 'update_quest', 'complete_objective', 'journal_entry',
+    'handout', 'shop', 'list_shops', 'chat_vote', 'chat_name',
+  ]),
+  npcs: new Set([...NPC_TOOLS].filter(n => n !== 'wait_for_events')), // the npcs role may use no others
+};
+/** A profile's tool names (undefined = all tools). */
+export const profileTools = (p: string | undefined) => (p && TOOL_PROFILES[p]) || undefined;
+/** What the short briefing compares with (server/aidm.ts keeps the last one). */
+export type BriefSnap = { scene: string; toks: Record<string, { n: string; x: number; y: number; hp: string; c: string; h: boolean }> };
 
 /* ------------------------------------------------------------------------- helpers */
 
@@ -230,7 +254,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
   const memCtx = createMemoryContext();
   // The session of the call running now (one MCP request = one session; see sessionOf). watcher: the request
   // comes from the watcher script; got: this wait_for_events handed over events.
-  type Sess = { role: SessionRole; name: string; key: string; watcher?: boolean; got?: boolean };
+  type Sess = { role: SessionRole; name: string; key: string; watcher?: boolean; got?: boolean; tools?: string }; // tools: a profile (TOOL_PROFILES)
   const MAIN: Sess = { role: 'main', name: 'main', key: 'main:main' };
   const current = new AsyncLocalStorage<Sess>();
   const me = () => current.getStore() || MAIN;
@@ -312,52 +336,37 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     return `Heavy mode: you are ${you}. Connected: ${others.join(', ') || 'nobody else'}.${waiting && !sessions.has('worker') ? ` ${waiting} job(s) waiting, no worker connected.` : ''}`;
   }
 
-  /** look_at_table: everything the AI needs at a glance, kept small. */
-  function look(): string {
-    const s = st();
-    const sc = s.scenes[s.activeScene];
+  /* look_at_table's parts, shared with the app-run DM's short briefing (brief) */
+  const headerLine = (s: GameState) => `AI role: ${s.settings.aiRole} | AI mode: ${aiModeOf(s)}${s.settings.dmCalcs ? ' | DM-based calcs on' : ''} | gambits (creative actions)/fight: ${s.settings.creativeCharges} | ${difficultyHeader(s)}`;
+  /** A scene switch waiting for the players, a rest going on. */
+  function waitingLines(s: GameState): string[] {
     const L: string[] = [];
-    L.push(`AI role: ${s.settings.aiRole} | AI mode: ${aiModeOf(s)}${s.settings.dmCalcs ? ' | DM-based calcs on' : ''} | gambits (creative actions)/fight: ${s.settings.creativeCharges} | ${difficultyHeader(s)}`);
     if (s.sceneChange) { // a scene switch waiting for the players (server/sceneready.ts)
       const ready = waitedFor(s).filter(p => s.sceneChange!.ready.includes(p.id)), wait = notReady(s);
       L.push(`Scene change waiting: to ${s.sceneChange.name} (${s.sceneChange.to}); ready: ${ready.map(p => p.name).join(', ') || 'nobody yet'}; waiting for: ${wait.map(p => p.name).join(', ') || 'nobody'} (it changes by itself when all are ready; scene now=true goes at once)`);
     }
     const resting = restLine(s);
     if (resting) L.push(resting);
-    if (!sc) L.push('No scene open.');
-    else {
-      const fine = isFine(sc.grid), unit = fine ? 'cells' : 'squares';
-      L.push(fine
-        ? `Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} cells of 1 ft (fine grid: a medium creature covers 5x5 cells, large 10x10; a token's x,y is its top-left cell; distances are straight-line feet edge to edge, within 5 ft = next to); x right, y down, 0-based`
-        : `Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} squares, ${sc.grid.feet} ft each; x right, y down, 0-based`);
-      L.push(sc.walls?.length ? `Walls: ${sc.walls.length} blocked ${unit}${sc.low?.length ? `, ${sc.low.length} of them low furniture (no sight block)` : ''} (set_walls edits them, view_map shows them)` : `Walls: none yet (suggest_walls, view_map, then set_walls marks blocked ${unit})`);
-      if (sc.doors?.length) L.push(`${doorLines(sc)} (set_doors edits them)`);
-      L.push(sc.entry ? `Entry (where the party arrives): ${sc.entry}` : 'Entry: none (the party arrives in the middle; set_entry marks one)');
-      L.push(sc.fog ? `Fog: ${sc.grid.cols * sc.grid.rows - sc.fog.revealed.length} ${unit} hidden from players (${sc.fogManual ? 'manual: set_fog reveals' : 'auto: lifts where the PCs see on walled or dark maps; set_fog reveals more'})` : 'Fog: none (set_fog all=hide covers the map)');
-      const warn = sightNote(true);
-      if (warn) L.push(warn);
-      const voiced = new Set<string>(); // each library NPC's voice once, on its first copy
-      for (const t of tokensOf(s)) {
-        const c = charOf(s, t);
-        const tpl = templateOf(s, c?.id), voice = tpl?.voice?.trim() && !voiced.has(tpl.id) ? ` talks: ${cut(tpl.voice!.trim(), 70)}` : '';
-        if (voice) voiced.add(tpl!.id);
-        const pool = c && (c.kind === 'pc' || c.side === 'party') ? hitDice(s, c) : undefined; // hit dice: the party's only
-        const hp = c ? ` ${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}hp AC${acOf(c)}${pool ? ` HD ${hdText(pool)}` : ''}` : '';
-        const side = c ? ` ${c.kind === 'pc' ? 'PC' : c.side}` : ' marker';
-        const cond = c?.conditions.length ? ` [${c.conditions.join(', ')}]` : '';
-        // a summon or dominated creature: whose orders it follows, and who plays its turns
-        const boss = c?.owner && s.characters[c.owner], hp2 = c && holderOf(s, c), pl = hp2 ? s.players[hp2] : undefined;
-        const owned = boss ? ` obeys ${boss.sheet.name} (${pl?.online ? `${pl.name} plays it` : 'you play it: monster_turn or use_action'})` : '';
-        L.push(`- ${tokName(s, t)} (${t.id}) at (${t.x},${t.y})${fine ? ` ${t.size}x${t.size}` : ''}${side}${hp}${cond}${owned}${t.hidden ? ' HIDDEN' : ''}${voice}`);
-      }
-      if (sc.zones?.length) L.push('Spell areas: ' + sc.zones.map(z => `${z.spell} by ${s.characters[z.by]?.sheet.name || '?'} (${z.cells.length} ${unit}${SPELLS[z.spell]?.difficult ? ', difficult terrain' : ''}${SPELLS[z.spell]?.obscure === 'dark' || SPELLS[z.spell]?.obscure === 'fog' ? ', blocks sight' : ''})`).join('; '));
-      const ground = surfaceLine(s);
-      if (ground) L.push(ground);
-      L.push(...sceneWords(s)); // named areas, where each creature stands (from the engine), prepared fights (server/mapwords.ts)
-      if (sc.notes) L.push(`Scene notes${sc.notes.length > 500 ? ' (newest part)' : ''}: ${tail(sc.notes, 500)}`);
-    }
-    L.push(timeLine(s.time)); // the time of day banner (server/time.ts)
-    if (s.time?.cal) L.push(calendarLine(s.time)); // the campaign's calendar
+    return L;
+  }
+  /** One token: cell, side, HP, AC, conditions, who it obeys, hidden; `voiced` = library NPCs whose voice was given already. */
+  function tokenLine(s: GameState, t: Token, voiced?: Set<string>): string {
+    const fine = isFine(s.scenes[s.activeScene]!.grid);
+    const c = charOf(s, t);
+    const tpl = templateOf(s, c?.id), voice = voiced && tpl?.voice?.trim() && !voiced.has(tpl.id) ? ` talks: ${cut(tpl.voice!.trim(), 70)}` : '';
+    if (voice) voiced!.add(tpl!.id);
+    const pool = c && (c.kind === 'pc' || c.side === 'party') ? hitDice(s, c) : undefined; // hit dice: the party's only
+    const hp = c ? ` ${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}hp AC${acOf(c)}${pool ? ` HD ${hdText(pool)}` : ''}` : '';
+    const side = c ? ` ${c.kind === 'pc' ? 'PC' : c.side}` : ' marker';
+    const cond = c?.conditions.length ? ` [${c.conditions.join(', ')}]` : '';
+    // a summon or dominated creature: whose orders it follows, and who plays its turns
+    const boss = c?.owner && s.characters[c.owner], hp2 = c && holderOf(s, c), pl = hp2 ? s.players[hp2] : undefined;
+    const owned = boss ? ` obeys ${boss.sheet.name} (${pl?.online ? `${pl.name} plays it` : 'you play it: monster_turn or use_action'})` : '';
+    return `- ${tokName(s, t)} (${t.id}) at (${t.x},${t.y})${fine ? ` ${t.size}x${t.size}` : ''}${side}${hp}${cond}${owned}${t.hidden ? ' HIDDEN' : ''}${voice}`;
+  }
+  /** The fight: round, turn, order, tactics, its rating. */
+  function combatLines(s: GameState): string[] {
+    const L: string[] = [];
     if (s.combat) {
       const cb = s.combat;
       const cur = cb.order[cb.turn];
@@ -366,6 +375,11 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       const rated = rateTable(s);
       if (rated) L.push(ratingLine(s, rated));
     }
+    return L;
+  }
+  /** Who plays which PC, players without one. */
+  function partyLines(s: GameState): string[] {
+    const L: string[] = [];
     const pcs = Object.values(s.characters).filter(c => c.kind === 'pc');
     if (pcs.length)
       L.push(
@@ -383,6 +397,11 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     if (idle.length) L.push(`Players without a PC: ${idle.map(p => p.name).join(', ')}`);
     const stuck = stuckPlayers(s);
     if (stuck.length) L.push(`Waiting with no character to pick (no free PC, creating is off; the DM allows creating or gives them a PC): ${stuck.map(p => p.name).join(', ')}`);
+    return L;
+  }
+  /** What waits on the DM: the queue (with past rulings), jobs, DM requests, ask_dm, the DM chat, heavy mode, the talk. */
+  function pendingLines(s: GameState): string[] {
+    const L: string[] = [];
     // cast = a spell the player said what it makes or does (Minor Illusion, Message): rule on it like a gambit
     if (s.queue.length) L.push('Queue: ' + s.queue.map(q => `[${q.id}] ${q.kind === 'cast' ? 'spell to rule on' : q.kind}${q.from ? ` from ${s.players[q.from]?.name || q.from}` : ''}: ${cut(q.text, q.kind === 'cast' ? 300 : 120)}`).join(' | '));
     for (const q of s.queue.filter(x => x.kind === 'creative' || x.kind === 'cast')) {
@@ -402,6 +421,41 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       const v = talksLike(s, { charId: s.talk.tokenId && s.scenes[s.activeScene]?.tokens[s.talk.tokenId]?.charId, name: s.talk.npc });
       L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.end ? 'its last line (the window closes by itself)' : `${s.talk.options.length} options open`}${v ? `; talks: ${cut(v.voice, 100)}` : ''}`);
     }
+    return L;
+  }
+
+  /** look_at_table: everything the AI needs at a glance, kept small. */
+  function look(): string {
+    const s = st();
+    const sc = s.scenes[s.activeScene];
+    const L: string[] = [];
+    L.push(headerLine(s));
+    L.push(...waitingLines(s));
+    if (!sc) L.push('No scene open.');
+    else {
+      const fine = isFine(sc.grid), unit = fine ? 'cells' : 'squares';
+      L.push(fine
+        ? `Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} cells of 1 ft (fine grid: a medium creature covers 5x5 cells, large 10x10; a token's x,y is its top-left cell; distances are straight-line feet edge to edge, within 5 ft = next to); x right, y down, 0-based`
+        : `Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} squares, ${sc.grid.feet} ft each; x right, y down, 0-based`);
+      L.push(sc.walls?.length ? `Walls: ${sc.walls.length} blocked ${unit}${sc.low?.length ? `, ${sc.low.length} of them low furniture (no sight block)` : ''} (set_walls edits them, view_map shows them)` : `Walls: none yet (suggest_walls, view_map, then set_walls marks blocked ${unit})`);
+      if (sc.doors?.length) L.push(`${doorLines(sc)} (set_doors edits them)`);
+      L.push(sc.entry ? `Entry (where the party arrives): ${sc.entry}` : 'Entry: none (the party arrives in the middle; set_entry marks one)');
+      L.push(sc.fog ? `Fog: ${sc.grid.cols * sc.grid.rows - sc.fog.revealed.length} ${unit} hidden from players (${sc.fogManual ? 'manual: set_fog reveals' : 'auto: lifts where the PCs see on walled or dark maps; set_fog reveals more'})` : 'Fog: none (set_fog all=hide covers the map)');
+      const warn = sightNote(true);
+      if (warn) L.push(warn);
+      const voiced = new Set<string>(); // each library NPC's voice once, on its first copy
+      for (const t of tokensOf(s)) L.push(tokenLine(s, t, voiced));
+      if (sc.zones?.length) L.push('Spell areas: ' + sc.zones.map(z => `${z.spell} by ${s.characters[z.by]?.sheet.name || '?'} (${z.cells.length} ${unit}${SPELLS[z.spell]?.difficult ? ', difficult terrain' : ''}${SPELLS[z.spell]?.obscure === 'dark' || SPELLS[z.spell]?.obscure === 'fog' ? ', blocks sight' : ''})`).join('; '));
+      const ground = surfaceLine(s);
+      if (ground) L.push(ground);
+      L.push(...sceneWords(s)); // named areas, where each creature stands (from the engine), prepared fights (server/mapwords.ts)
+      if (sc.notes) L.push(`Scene notes${sc.notes.length > 500 ? ' (newest part)' : ''}: ${tail(sc.notes, 500)}`);
+    }
+    L.push(timeLine(s.time)); // the time of day banner (server/time.ts)
+    if (s.time?.cal) L.push(calendarLine(s.time)); // the campaign's calendar
+    L.push(...combatLines(s));
+    L.push(...partyLines(s));
+    L.push(...pendingLines(s));
     L.push(...questLines(s));
     L.push(...(stream?.lookLines() || [])); // Twitch chat: hooks, the running vote, chaos, viewer suggestions, name pool (server/stream.ts)
     const pace = paceLine(s); // time since the last fight, NPC talk, discovery (server/dmtools.ts)
@@ -418,6 +472,54 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     if (react || slow.length)
       L.push(`AI speed: ${react ? `reacts in avg ${Math.round(react.ms / react.n)} ms (n=${react.n})` : 'no reactions yet'}${slow.length ? `; slowest tools: ${slow.map(([k, ms]) => `${k} ${ms}ms`).join(', ')}` : ''}`);
     L.push(`since (for wait_for_events): ${hub.last}:${s.logN}`);
+    return L.join('\n');
+  }
+
+  /** What the short briefing compares with: the active scene and each token's cell, HP and conditions. */
+  function snap(): BriefSnap {
+    const s = st(), toks: BriefSnap['toks'] = {};
+    for (const t of tokensOf(s)) {
+      const c = charOf(s, t);
+      toks[t.id] = { n: tokName(s, t), x: t.x, y: t.y, hp: c ? `${c.sheet.hp.cur}/${c.sheet.hp.max}${c.sheet.hp.temp ? `+${c.sheet.hp.temp}` : ''}` : '', c: c?.conditions.join(', ') || '', h: !!t.hidden };
+    }
+    return { scene: s.activeScene, toks };
+  }
+  /** The app-run DM's short briefing (server/aidm.ts, between full ones): what a run needs in common cases (the
+   *  roster with cells and HP, what changed since `prev`, the fight and the acting creature's "Where" line, who
+   *  plays whom, what waits on the DM, the talk, the newest log) and a pointer to look_at_table for the rest. */
+  function brief(prev?: BriefSnap): string {
+    const s = st(), sc = s.scenes[s.activeScene];
+    const L: string[] = [headerLine(s), ...waitingLines(s)];
+    if (!sc) L.push('No scene open.');
+    else {
+      L.push(isFine(sc.grid) ? `Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} cells of 1 ft (fine grid; x,y = top-left cell)` : `Scene: ${sc.name} (${sc.id}) ${sc.grid.cols}x${sc.grid.rows} squares of ${sc.grid.feet} ft`);
+      const now = snap();
+      L.push('Creatures: ' + (Object.entries(now.toks).map(([id, t]) => {
+        const c = charOf(s, sc.tokens[id]);
+        return `${t.n} (${id}) (${t.x},${t.y}) ${c ? (c.kind === 'pc' ? 'PC' : c.side) : 'marker'}${t.hp ? ` ${t.hp}hp` : ''}${t.c ? ` [${t.c}]` : ''}${t.h ? ' HIDDEN' : ''}`;
+      }).join('; ') || 'none'));
+      const changes: string[] = [];
+      if (prev && prev.scene === now.scene) {
+        for (const [id, t] of Object.entries(now.toks)) {
+          const was = prev.toks[id];
+          if (!was) {
+            changes.push(`${t.n} (${id}) appeared at (${t.x},${t.y})`);
+            continue;
+          }
+          const bits = [was.x !== t.x || was.y !== t.y ? `moved (${was.x},${was.y}) -> (${t.x},${t.y})` : '', was.hp !== t.hp ? `HP ${was.hp} -> ${t.hp}` : '', was.c !== t.c ? `conditions [${was.c || 'none'}] -> [${t.c || 'none'}]` : '', was.h !== t.h ? (t.h ? 'hidden' : 'revealed') : ''].filter(Boolean);
+          if (bits.length) changes.push(`${t.n}: ${bits.join(', ')}`);
+        }
+        for (const [id, t] of Object.entries(prev.toks)) if (!now.toks[id]) changes.push(`${t.n} (${id}) is gone`);
+      }
+      if (changes.length) L.push('Changed since your last run: ' + changes.join('; '));
+    }
+    L.push(...combatLines(s));
+    const cur = s.combat?.order[s.combat.turn]?.tokenId, tok = cur ? sc?.tokens[cur] : undefined;
+    if (tok) L.push(`Acting now: ${tokenLine(s, tok).slice(2)}`, ...whereLines(s, tok.id));
+    L.push(...partyLines(s), ...pendingLines(s));
+    const recent = s.log.slice(s.combat ? -10 : -6);
+    if (recent.length) L.push('Recent log:', ...recent.map(e => '  ' + fmtLog(e)));
+    L.push('(A short briefing: look_at_table gives the whole table: walls, doors, every creature\'s "Where" line, areas, prepared fights, quests, notes, pacing.)');
     return L.join('\n');
   }
 
@@ -1140,12 +1242,32 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     return `The DM changed the AI settings (${settingsText()}): call look_at_table now for your new rules.`;
   }
 
+  /** A profile's way to every other tool: no name = the list (name: first sentence), name + args = run it. */
+  function moreTools(only: Set<string>): ToolDef {
+    const first = (d: string) => cut(d.split(/(?<=\.)\s/)[0], 140);
+    return {
+      name: 'more_tools',
+      description: 'This run has only the tools for the situation. more_tools without name lists every other Verge tool (building NPCs, scenes, maps, walls, prepared fights, levels, items, time, jobs...); with name and args it runs one: name="create_npc" args={...}. Wrong args return its argument list.',
+      shape: { name: z.string().optional().describe('The tool to run'), args: z.record(z.string(), z.unknown()).optional().describe('Its arguments') },
+      fn: async a => {
+        const rest = tools.filter(t => !only.has(t.name) && t.name !== 'wait_for_events');
+        if (!a.name) return 'Other tools (more_tools name=<tool> args={...}; a wrong argument returns the argument list):\n' + rest.map(t => `${t.name}: ${first(t.description)}`).join('\n');
+        const def = tools.find(t => t.name === String(a.name).replace(/^mcp__\w+__/, ''));
+        if (!def || def.name === 'wait_for_events') return `No tool "${a.name}". Call more_tools without name for the list.`;
+        const parsed = strictInput(def.name, def.shape).safeParse(a.args || {});
+        if (!parsed.success) return `Refused: ${parsed.error.issues.map(i => `${i.path.join('.') || 'args'}: ${i.message}`).join('; ')}\n${def.name}: ${def.description}\nArguments: ${JSON.stringify(z.toJSONSchema(z.object(def.shape)).properties)}`;
+        return call(def, parsed.data, me());
+      },
+    };
+  }
+
   function makeServer(sess: Sess = MAIN) {
     const server = new McpServer(
       { name: 'verge', version: '0.1.0' },
       { instructions: sess.name === APP_DM ? APP_DM_TEXT : splitRules(rulesFor(sess)).connect }, // the whole prompt (Claude Code keeps 4096 characters: the rest comes with look_at_table)
     );
-    for (const def of tools) {
+    const only = profileTools(sess.tools);
+    for (const def of only ? [...tools.filter(t => only.has(t.name)), ...(sess.tools === 'npcs' ? [] : [moreTools(only)])] : tools) {
       // shortcut: loose typing; the SDK's generic tool types are heavy for 30 tools and zod validates anyway.
       (server.registerTool as any).call(server, def.name, { description: def.description, inputSchema: strictInput(def.name, def.shape) }, async (args: unknown) => {
         const out = await call(def, args, sess);
@@ -1185,7 +1307,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32700, message: 'Parse error' }, id: null }));
       return;
     }
-    const sess: Sess = { ...sessionOf(req.url || '', req.headers), watcher: isWatcher(req.url || '', req.headers) }; // ?role=dispatch|live|worker&name=, ?watcher=1
+    const tools = new URL(req.url || '/', 'http://x').searchParams.get('tools') || undefined;
+    const sess: Sess = { ...sessionOf(req.url || '', req.headers), watcher: isWatcher(req.url || '', req.headers), tools }; // ?role=dispatch|live|worker&name=, ?watcher=1, ?tools=<profile>
     if ((Array.isArray(parsed) ? parsed : [parsed]).some(m => m?.method === 'initialize') && !sess.watcher) {
       connectedWith.set(sess.key, settingsStamp());
       briefed.delete(sess.key); // a new connection: its first look_at_table brings the rest of the rules
@@ -1206,6 +1329,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     /** The news as lines, with the memories / rulings / sight warning that go with it (marks memories as shown). */
     lines: (got: HubEvent[], logs: LogEntry[]) => [...newsLines(got, logs), ...newsContext(got, logs)],
     cursor: () => ({ hub: hub.last, log: st().logN }),
+    brief,
+    snap,
   };
   return Object.assign(handler, { metrics, tools: tools.map(t => t.name), sessions, presence, appDm });
 }
