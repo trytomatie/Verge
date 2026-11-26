@@ -103,5 +103,12 @@ on one opens its menu: **Push** / **Pull** for `movable` ones (the `shove` actio
 a fight 5 ft of movement) and the weapon attacks for ones with `hp` (d20 + the weapon's bonus against its AC; at 0
 HP it breaks and leaves the map, a broken door stays open).
 
+Objects need no AC: a weapon always hits one. An object with HP shows an HP bar (in a fight or once damaged). A
+catalog object can have a `side` picture (turned 90 degrees, blockout `E`/`T`/`K`); the DM turns a placed one with
+**Turn** in its menu. A `container` (crate, barrel) holds loot: players next to it open it like a loot pile, it
+stays when emptied, and `loot_pile` / lootPile on its square fills it. An object with `use` is an event marker (a
+ladder, a hatch): the player's **Use** goes to the DM as a gambit. Catalog flags: `--container`, `--use "..."`,
+`object-catalog.mjs side <id> <picture>`.
+
 shortcut: objects take plain weapon attacks only (no spells, throws or area damage yet); monsters don't push or
 break objects.

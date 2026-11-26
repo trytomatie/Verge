@@ -421,8 +421,10 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   low ones (a crate, a bench) block movement and give half cover. The DM places them from the **Objects** tab
   (drag one onto the map) and drags them like tokens. A door object shows the door while it's closed and the open
   doorway when it's open. Players right-click an object: **Push** or **Pull** a movable one (stand next to it; in a
-  fight it costs 5 ft of movement), or attack a breakable one with a weapon until it breaks. How maps and objects
-  are made: `docs/map-workflow.md`.
+  fight it costs 5 ft of movement), or attack a breakable one with a weapon until it breaks (a weapon always hits an
+  object; an HP bar shows once it's damaged). Crates and barrels can hold loot: open them like a loot pile. Some
+  objects (a ladder, a hatch) have **Use**, which asks the DM what happens. The DM can **Turn** benches, tables and
+  carts. How maps and objects are made: `docs/map-workflow.md`.
 - **Quick bar** (the tool slots down the map's left edge): hover or Tab to a slot for its name and what it does.
 
 - **Characters:** Party tab: "New character" opens the character builder ("DM: skip the checks" makes anything);

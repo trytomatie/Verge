@@ -1192,8 +1192,11 @@ other PCs and runs the table).
   from the Objects tab (`client/src/dm/Objects.tsx`, dragged as `obj:<id>` through the NPC drop), the AI with
   `list_objects` / `place_object` (server/mcp.ts, catalog read in app.ts, `tests/objects-mcp.test.ts`). Players
   right-click an object: Push / Pull (`shove` in server/table.ts) and weapon attacks at ones with hp
-  (`attackObject` in server/rules/combat.ts: breaks at 0, a broken door stays open). Open: spells and area damage
-  at objects, monsters using objects.
+  (`attackObject` in server/rules/combat.ts: always hits, no AC; breaks at 0, a broken door stays open), with an
+  HP bar. `prop.side` + Token.facing = a turned object (DM menu Turn, `updateToken {facing}`); `prop.container` =
+  loot inside (server/shop.ts: lootPile fills it, clearIfEmpty keeps objects); `prop.use` = an event marker (the
+  player's Use sends a `creative` gambit). Open: spells and area damage at objects, monsters using objects, sitting
+  (needs sit animations).
   Maps from PixelLab building kits (`docs/map-workflow-pixellab.md`, set aside, `tools/pixellab/map.mjs`): a room's kit (a cliff Wang
   set) + a text layout -> the map PNG, an overlay PNG (rock tops and rims, traced along the black outline) and a
   fine-scene grid with walls traced from the art (wall face + dark rock top block, the stone rim is walkable).
