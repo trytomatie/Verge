@@ -784,10 +784,89 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 ## The AI DM
 
 The AI runs on your own Claude or Codex and connects to the table over MCP. In the DM screen open
-**AI**, choose its role (Full DM, Co-DM, NPC voices only, Off) and follow the steps shown (Claude Code,
-the Claude app, Codex), then paste the DM prompt. Everything the AI does is marked "AI" in the log and can
-be undone. With Claude Code in this folder: set `VERGE_MCP_TOKEN` to `mcpToken` from `verge.config.json`,
-start Claude Code here and use `/dm` (see `.claude/skills/dm/SKILL.md`).
+**AI**, choose its role (Full DM, Co-DM, NPC voices only, Off) and how the AI DM runs:
+
+- **Run by this app** (recommended): Verge starts your AI tool itself whenever the table needs the DM, so
+  nobody keeps a chat open or wakes it. See "The AI DM run by the app" below.
+- **My own AI session**: you keep an AI chat (Claude Code, the Claude app, Codex) connected yourself. Follow the
+  steps shown, then paste the one-line start text. The table sends the AI its rules when it connects (the MCP
+  server's instructions, built from the AI role and mode), the rest with its first `look_at_table` (Claude Code
+  keeps only the first 4096 characters of server instructions), and new rules when you change the AI role or
+  mode later (`wait_for_events` tells a running session to look again). For AI apps that ignore server
+  instructions, "Copy the DM prompt" still copies the whole prompt.
+
+Everything the AI does is marked "AI" in the log and can be undone. With Claude Code in this folder: set
+`VERGE_MCP_TOKEN` to `mcpToken` from `verge.config.json`, start Claude Code here and use `/dm` (see
+`.claude/skills/dm/SKILL.md`).
+
+### The AI DM run by the app
+
+Verge itself drives the AI DM. When something needs the DM (a player speaks, a gambit, a talk answer, a
+monster's or unclaimed PC's turn, your line in the AI DM chat, a join, a finished job) and no run is going, it
+starts **one short run** of your command-line AI tool. The run gets the rules, a briefing (the table as
+`look_at_table` shows it, plus the AI's own running notes) and what happened since the last run; it acts through
+the Verge tools and ends. What happens during a run waits and starts the next run right after (a short pause
+turns a burst into one run). Walking around, your own clicks on the DM screen and hotbar attacks in a fight
+don't start runs by themselves (the engine handles those; they show up in the next run's news). No news = no
+runs = no cost. It uses your own login and subscription: Verge never sees an API key.
+
+**Set it up (Claude Code):**
+
+1. Install Claude Code once: `npm install -g @anthropic-ai/claude-code`, then `claude auth login` with your
+   Claude subscription.
+2. DM screen > **AI** > role **Full DM** (or Co-DM) > **Run by this app** > AI tool **Claude Code**.
+3. Model: `sonnet` (default; good and quick), `haiku` (cheapest) or `opus`. Thinking: Default is fine.
+4. Press **Check**: "Claude Code is installed and logged in". If not, the card says what to do.
+5. Switch **AI DM on**. The status turns **Listening**.
+
+**Set it up (Codex):**
+
+1. Install the Codex CLI: `npm install -g @openai/codex`, then `codex login` with your ChatGPT plan.
+2. Same as above with AI tool **Codex**; the model field may stay empty (Codex's default) or name one
+   (`gpt-5.5`); Thinking low is quick.
+3. **Check**, then **AI DM on**.
+
+Gemini CLI, Qwen Code, GitHub Copilot CLI and Cursor CLI are in the list marked "may work": their recipes follow
+their documentation but were never tried with Verge, and Verge can't check their login (Check only finds the
+program). **Own command**: put `"cli": "custom", "command": ["program", "arg", ...]` into `ai-dm.json` by hand
+(the page never sets what the server runs); it gets the prompt on stdin and in `VERGE_PROMPT`, the MCP link in
+`VERGE_MCP_URL` and the token in `VERGE_MCP_TOKEN`.
+
+**The card** shows the status: **Listening** (waits for something to happen), **Thinking...** (a run is going),
+**Offline** (switched on but can't run: the AI role is off, the tool isn't installed or not logged in) or
+**Error** (the last run failed: it tries again after 10 s, doubling up to 5 min, with the same news; or the hourly
+limit is reached). Under it: runs this session and in the last hour, the last run (worked or failed, how long,
+why it was started) and the last error. **Wake AI DM** starts a run now even when nothing new happened. The log
+panel's corner shows the same status. While it listens or thinks, the players' badge says **DM: here** and the
+"no DM at the table" rule (players can't attack without a DM) doesn't apply. A monster's turn that two runs
+in a row left open is ended by the server so the table goes on.
+
+**Tokens:** the Tokens card shows this run (the numbers grow while it is still going), this session and the last
+hour: runs, tokens in (with how much came from the cache), tokens out, and the cost at API prices as the AI tool
+estimates it. That cost is an **estimate**: a subscription isn't billed per token. Claude Code reports tokens as
+they stream and the cost at the end of each run; Codex reports tokens when a run ends and no cost; the other
+tools report nothing (only runs and time count). Near the hourly limit the card warns. Players never get any of it.
+For scale: a Claude Haiku run costs about 1 cent the first time in an hour (the rules and tools go into the
+cache) and a fraction of a cent after that (over 90% of the input read from the cache).
+
+**Safety:** runs never overlap; a run longer than `timeoutS` (default 300 s) is stopped with everything it
+started; at most `maxPerHour` runs an hour (default 120, set on the card). Each run may only use the Verge tools
+(no shell, files or web), the same lockdown as the AI player seats. The MCP token goes to the run in its
+environment (Codex) or a config file in a private temp folder that is deleted after the run (Claude Code), never
+on the command line (the untested Copilot recipe has no other way).
+
+**Memory between runs:** each run starts fresh and knows only its briefing: the table, the recent log, your DM
+notes and topics, character memories, and the AI's own note topic **AI DM running notes**, where it writes what it
+must remember for later runs (you can read and edit it like any note topic). Light/Heavy mode don't apply: the
+app-run DM builds big requests (jobs) itself between turns.
+
+**Files** (next to your saves, never in git): `saves/ai-dm.json` = the settings (`enabled`, `cli`, `model`,
+`effort`, `maxPerHour`, `timeoutS`, `command`/`args` for an own command); without it the app-run DM is off.
+`saves/<campaign>/ai-dm-usage.json` = tokens per run (time, tool, model, in / cached / out, cost); it keeps the
+last hour and the hourly limit over a restart. `saves/<campaign>/ai-dm-logs/` = each run's own log (the command,
+what the tool printed, the prompt; the token hidden), the newest 30.
+
+Don't connect your own AI session while the app-run DM is on: both would act. The AI tab says so.
 The AI works in grid cells and feet: on a fine-grid scene `look_at_table` says so ("cells of 1 ft, a medium
 creature covers 5x5, x,y is the top-left cell") and lists each token's size; `move_token`, `set_walls`, `set_fog`
 and loot take those cells. The AI always talks in feet, whatever units the players chose.
