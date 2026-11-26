@@ -91,3 +91,12 @@ test('map words: look_at_table gets the areas, the lines and the prepared fights
   assert.ok(words.some(l => /Ambush: Kobold x2 in the bar; seen; starts when a PC enters the bar/.test(l)));
   assert.equal(table.state.scenes.s1.encounters![0].done, undefined, 'preparing it with PCs inside does not start it');
 });
+
+test('map words: a map with no walls or doors says so (the picture blocks nothing); one with walls does not', () => {
+  const table = room();
+  table.state.scenes.s1.walls = [];
+  table.state.scenes.s1.doors = [];
+  assert.ok(sceneWords(table.state).includes('Collision: none drawn on this map. Buildings and objects in the picture block nothing; any free square is fine to stand on.'));
+  table.state.scenes.s1.walls = ['9,9'];
+  assert.ok(!sceneWords(table.state).some(l => l.startsWith('Collision:')));
+});

@@ -122,3 +122,16 @@ test('connectPrompt without a link leaves it out; with one it stays (the copy on
   const { connect, rest } = splitRules('a\nb\nc', 100);
   assert.deepEqual([connect, rest], ['a\nb\nc', '']);
 });
+
+test('instructions: how to play an unclaimed PC (stay back, collision over the picture, finish the turn) and short actions in speech fit the first part', () => {
+  for (const role of ['full', 'codm'] as const)
+    for (const mode of ['light', 'budget'] as const) {
+      const { connect } = splitRules(sessionRules({ aiRole: role, mode }));
+      assert.ok(connect.length <= INSTRUCTIONS_MAX);
+      assert.match(connect, /cast or shoot from where they stand; use_action walks closer by itself only when needed, so never move_token into melee first/, `${role} ${mode}`);
+      assert.match(connect, /not the map picture/);
+      assert.match(connect, /Always finish the turn: act \(Dodge, Help or Dash if nothing better; after a refusal try something else\), then next_turn/);
+      assert.match(sessionRules({ aiRole: role, mode }), /an action inside a line goes between asterisks and stays a few words/);
+    }
+  assert.match(sessionRules({ aiRole: 'full', mode: 'heavy', heavyRole: 'live' }), /never move_token into melee first[\s\S]*between asterisks, a few words/);
+});

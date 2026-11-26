@@ -554,7 +554,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'say',
-      description: 'Speech bubble: an NPC/monster (or a PC you play) talks. token = who speaks; as = a speaker name without a token. A hidden token that speaks is revealed on the map (players see who talks): keep a character hidden by not letting it speak yet, or narrate a voice from the dark instead. Keep it short (one or two sentences).',
+      description: 'Speech bubble: an NPC/monster (or a PC you play) talks. token = who speaks; as = a speaker name without a token. A hidden token that speaks is revealed on the map (players see who talks): keep a character hidden by not letting it speak yet, or narrate a voice from the dark instead. Keep it short (one or two sentences). An action goes between asterisks, a few words ("*nods* Fine."): shown apart from the speech.',
       shape: { token: tokArg.optional(), as: z.string().optional(), text: z.string() },
       fn: a => {
         let token: string | undefined;
@@ -884,7 +884,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'use_action',
-      description: 'Play a PC you control (unclaimed) or an NPC through its hotbar, like a player: slots, uses and economy count, the engine rolls and applies the result. action = hotbar entry id or name; targets = tokens; at = [x,y] for areas; item = what to throw for Throw (an option id or name from hotbar: "spear", "oil", "nearby"), or the pick of a spell, feature or item (hotbar "pick:": the Chromatic Orb type, Enlarge or Reduce, the condition Lesser Restoration ends, Ring of the Ram charges); slot = spell slot level to upcast with (default the lowest); ritual = cast a ritual spell without a slot (out of a fight); note = for a spell marked "note:" in hotbar (Minor Illusion, Message, Suggestion...), what it makes, does or says, in a few words (logged). Rays/darts: list a target once per ray. Move first with move_token. Returns what happened.',
+      description: 'Play a PC you control (unclaimed) or an NPC through its hotbar, like a player: slots, uses and economy count, the engine rolls and applies the result. action = hotbar entry id or name; targets = tokens; at = [x,y] for areas; item = what to throw for Throw (an option id or name from hotbar: "spear", "oil", "nearby"), or the pick of a spell, feature or item (hotbar "pick:": the Chromatic Orb type, Enlarge or Reduce, the condition Lesser Restoration ends, Ring of the Ram charges); slot = spell slot level to upcast with (default the lowest); ritual = cast a ritual spell without a slot (out of a fight); note = for a spell marked "note:" in hotbar (Minor Illusion, Message, Suggestion...), what it makes, does or says, in a few words (logged). Rays/darts: list a target once per ray. A target out of range: it walks into range by itself (the shortest way), so do not move_token first; a target in range: it acts from where the PC stands (casters and archers stay back). Returns what happened.',
       shape: { char: charArg, action: z.string(), targets: z.array(tokArg).optional(), at: z.tuple([z.number().int(), z.number().int()]).optional(), item: z.string().optional(), slot: z.number().int().min(1).max(9).optional(), ritual: z.boolean().optional(), note: z.string().optional().describe(`What the spell makes, does or says (spells marked "note:"; up to ${NOTE_MAX} characters)`) },
       fn: async a => {
         const c = findChar(a.char);
