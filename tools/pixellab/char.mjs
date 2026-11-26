@@ -52,14 +52,23 @@ const DEFAULTS = {
   cheer: 'cheers, thrusting the weapon or a fist up above the head',
   shoot: 'pulls a small throwing knife and throws it forward, then returns to a ready stance',
 };
-// the standard set: walk / run / atk (melee) / shoot (ranged) per facing (east mirrors to west), cast + emotes facing down
+// sitting (a still: pack.mjs keeps the last frame), part of every new character since 2026-11-26; the pose spelled
+// out per facing, or PixelLab draws a squat
+const SIT = {
+  south: 'lowers themself and sits on a seat that is not drawn, facing the viewer: hips at knee height, thighs level and pointing toward the viewer, knees bent at a right angle, lower legs hanging straight down with the feet just above the ground, back upright, hands resting on the knees; stays seated',
+  east: 'seen from the side, lowers themself and sits on a seat that is not drawn: hips at knee height, thighs level and pointing to the right, knees bent at a right angle, lower legs hanging straight down, back upright, hands resting on the knees; stays seated',
+};
+// the standard set: walk / run / atk (melee) / shoot (ranged) per facing (east mirrors to west), cast + emotes facing down,
+// sit facing down and right (skipped with spec.sit === false); spec.only = ["sit"] limits a run to those animations
 // (emotes skipped when spec.emotes === false: monsters do not need them)
-const plan = spec => [
+const plan = spec => fullPlan(spec).filter(t => !spec.only || spec.only.includes(t.n));
+const fullPlan = spec => [
   ...(spec.actions?.idle ? ['south', 'east', 'north'].map(d => ({ n: 'idle', d, body: { action_description: spec.actions.idle, frame_count: 8 } })) : []),
   ...['walk', 'run'].flatMap(n => ['south', 'east', 'north'].map(d => ({ n, d, body: { template_action: n === 'walk' ? 'walking' : 'running' } }))),
   ...['south', 'east', 'north'].map(d => ({ n: 'atk', d, body: { action_description: (d === 'north' ? 'seen from behind with the back to the viewer the whole time and the feet planted, ' : '') + (spec.actions?.atk || DEFAULTS.atk), frame_count: 8 } })),
   ...['south', 'east', 'north'].map(d => ({ n: 'shoot', d, body: { action_description: (d === 'north' ? 'seen from behind: the back of the head and the back face the viewer in every frame, feet planted, the throw or shot goes straight away from the viewer (up the screen); never turns around or sideways, the face is never visible; ' : '') + (spec.actions?.shoot || DEFAULTS.shoot), frame_count: 8 } })),
   ...['cast', ...(spec.emotes === false ? [] : ['wave', 'laugh', 'angry', 'cheer'])].map(n => ({ n, d: 'south', body: { action_description: spec.actions?.[n] || DEFAULTS[n], frame_count: 8 } })),
+  ...(spec.sit === false || spec.extra?.some(x => x.n === 'sit') ? [] : ['south', 'east'].map(d => ({ n: 'sit', d, body: { action_description: SIT[d], frame_count: 4 } }))),
   // extra animations beyond the standard set, e.g. { "n": "sit", "dirs": ["south", "east"], "action": "...", "frames": 4 }
   // (x.actions: a description per facing, { "south": "...", "east": "..." }, wins over x.action)
   ...(spec.extra || []).flatMap(x => x.dirs.map(d => ({ n: x.n, d, body: { action_description: x.actions?.[d] || x.action, frame_count: x.frames || 8 } }))),

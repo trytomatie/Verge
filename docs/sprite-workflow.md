@@ -32,6 +32,9 @@ each, about 1 generation per animation and facing (about 21 per character):
   facing up use `skeleton-v3` (about 3 generations): PixMiniMax kept turning the character toward the camera
   there, the skeleton mode keeps the back view;
 - cast, wave, laugh, angry, cheer facing down (monsters: cast only);
+- sit facing down and right (4 frames; a still: pack.mjs keeps the last frame, left = right mirrored): every new
+  character gets it (the user's rule, 2026-11-26), about 2 generations; "sit": false in the spec skips it. An older sheet
+  gets it without a repack: a spec with "only": ["sit"], then tools/pixellab/add-rows.mjs <work> <id> <sprites dir> sit;
 - idle = the still base frame per facing (no idle animation, the user's rule). Exception: a spec with
   `actions.idle` (Pink Doll and Tiny Doll: hair flowing) gets an idle animation per facing that starts on the base frame.
 
