@@ -712,7 +712,7 @@ export async function startServer(opts: ServerOptions = {}) {
     token: () => cfg.mcpToken,
     state: () => table.state,
     feed: mcp.appDm,
-    endTurn: () => void table.act({ role: 'ai' }, { type: 'nextTurn' }), // runs left the AI's turn open twice: the table goes on
+    endTurn: t => void table.act({ role: 'ai' }, { type: 'nextTurn', stuck: t.why }), // runs left the AI's turn open twice: the table goes on, the DM's log says why
     onChange: broadcastState, // the DM's status card, and the presence everyone sees
     noRealCli: process.env.VERGE_NO_AI_CLI === '1',
     usageFile: () => path.join(savesDir, cfg.campaign, 'ai-dm-usage.json'), // tokens per run, kept with the campaign (DM only)

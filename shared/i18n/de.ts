@@ -1088,6 +1088,8 @@ export const de: Record<string, string> = {
   'log.save': '{spell} -> {target}: {_ab}-Rettungswurf {sv} gegen SG {dc}, {_res}{_dmg}',
   'log.round': 'Runde {round}',
   'log.dmEndedTurn': 'Der SL hat den Zug von {name} beendet',
+  'log.aiTurnEnded': 'Der KI-SL hat den Zug von {name} nicht zu Ende gespielt, er wurde beendet: {why}',
+  'log.aiTurnEndedNoWhy': 'Der KI-SL hat den Zug von {name} nicht zu Ende gespielt, er wurde beendet',
   'log.castsNobody': 'wirkt {spell}: niemand im Bereich',
   'log.sleep': 'wirkt Schlaf, es schlafen ein: {names}',
   'log.sleepNone': 'wirkt Schlaf: niemand schläft ein',

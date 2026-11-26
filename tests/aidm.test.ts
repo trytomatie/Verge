@@ -10,7 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { WebSocket } from 'ws';
-import { aiTurn, cleanPatch, createAiDm, runPrompt, todoReasons, wakeReasons, type DmFeed } from '../server/aidm.ts';
+import { aiTurn, cleanPatch, createAiDm, createTroubleReader, KEEP_LOGS, runPrompt, todoReasons, turnTrouble, wakeReasons, type DmFeed } from '../server/aidm.ts';
+import { tr } from '../shared/i18n/index.ts';
 import { startServer, type Verge } from '../server/app.ts';
 import type { RunResult, TurnRun } from '../server/cli-agents.ts';
 import type { HubEvent } from '../server/events.ts';
@@ -32,6 +33,7 @@ function rig(file: object | null = {}, s: GameState = (() => { const x = makeSta
   let clock = 1_000_000;
   const runs: { prompt: string; args: string[]; end: (r?: Partial<RunResult>) => void; stopped: boolean; out: (chunk: string) => void }[] = [];
   const turns: number[] = [];
+  const ended: { name: string; why: string }[] = []; // what the server said when it ended an AI turn
   const feed: DmFeed = {
     look: () => 'LOOK-AT-TABLE',
     newsAfter: c => ({ got: hub.filter(e => e.n > c.hub), logs: [], cursor: { hub: hub.length, log: 0 } }),
@@ -40,7 +42,7 @@ function rig(file: object | null = {}, s: GameState = (() => { const x = makeSta
   };
   const dm = createAiDm({
     file: f, scratch: path.join(dir, `scratch-${rigN}`), url: () => 'http://127.0.0.1:1/mcp', token: () => 'TOKEN', state: () => s, feed,
-    endTurn: () => (turns.push(clock), (s.combat = null)), now: () => clock, // the fake ends the fight
+    endTurn: e => (turns.push(clock), ended.push(e), (s.combat = null)), now: () => clock, // the fake ends the fight
     check: async () => ({ ok: true, installed: true }),
     usageFile: () => path.join(dir, `usage-${usageName}.json`), logDir: () => path.join(dir, `logs-${usageName}`),
     start: (turn: TurnRun, opts) => {
@@ -55,7 +57,7 @@ function rig(file: object | null = {}, s: GameState = (() => { const x = makeSta
     hub.push({ n: hub.length + 1, t: clock, kind: 'event', event: { type: 'say', who, text } });
     dm.poke();
   };
-  return { dm, s, say, runs, turns, hub, tick: (ms: number) => (clock += ms), file: f };
+  return { dm, s, say, runs, turns, ended, hub, tick: (ms: number) => (clock += ms), file: f, logs: path.join(dir, `logs-${usageName}`) };
 }
 
 test('aidm: one event starts exactly one run; its own end starts nothing more', async t => {
@@ -187,6 +189,118 @@ test('aidm: an AI turn left open gets two more runs, then the server ends it', a
   say('Wen', 'ok');
   await sleep(100);
   assert.equal(runs.length, 3);
+});
+
+/** A table where it is the kobold's turn (the AI's to play). */
+function koboldTurn() {
+  const s = makeState();
+  s.settings.aiRole = 'full';
+  const table = createTable(s, { rng: () => 1 });
+  const kob = table.act({ role: 'dm' }, { type: 'placeToken', libraryId: 'kob', x: 2, y: 1 }).data as { token: string };
+  table.act({ role: 'dm' }, { type: 'startCombat' });
+  table.state.combat!.turn = table.state.combat!.order.findIndex(o => o.tokenId === kob.token);
+  return table;
+}
+/** claude stream-json lines: a tool call and its answer. */
+const toolUse = (id: string, name: string) => JSON.stringify({ type: 'assistant', message: { id: 'm' + id, content: [{ type: 'tool_use', id, name: `mcp__verge__${name}`, input: {} }] } }) + '\n';
+const toolResult = (id: string, text: string, isError = false) => JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: [{ type: 'text', text }], ...(isError ? { is_error: true } : {}) }] } }) + '\n';
+
+test('aidm: a turn left open: the next run is told the refusal; then the server ends it and says why', async t => {
+  const table = koboldTurn();
+  const { dm, runs, ended } = rig({}, table.state);
+  t.after(() => dm.stop());
+  await sleep(100);
+  assert.equal(runs.length, 1);
+  assert.doesNotMatch(runs[0].prompt, /left Kobold's turn open/, 'the first run has nothing to fix');
+  runs[0].out(toolUse('a', 'look_at_table') + toolResult('a', 'AI role: full'));
+  runs[0].out(toolUse('b', 'move_token') + toolResult('b', 'Refused: That square is taken by Wen.\nmore detail'));
+  runs[0].end();
+  await sleep(100);
+  assert.equal(runs.length, 2);
+  assert.match(runs[1].prompt, /- Your last run left Kobold's turn open \(move_token: Refused: That square is taken by Wen\.\)\. Fix it now/);
+  assert.doesNotMatch(runs[1].prompt, /more detail/, 'the first line of the answer only');
+  runs[1].end(); // plain output, nothing readable: the earlier refusal is still the best reason
+  await sleep(100);
+  assert.deepEqual(ended, [{ name: 'Kobold', why: 'move_token: Refused: That square is taken by Wen.' }]);
+});
+
+test('aidm: a run that made no tool call is "ended without acting"; a crash on the turn gives its error', async t => {
+  const table = koboldTurn();
+  const { dm, runs, ended, tick } = rig({ cli: 'claude' }, table.state);
+  t.after(() => dm.stop());
+  await sleep(100);
+  runs[0].out(JSON.stringify({ type: 'result', is_error: false, result: 'Thinking about it.' }) + '\n');
+  runs[0].end();
+  await sleep(100);
+  assert.match(runs[1].prompt, /left Kobold's turn open \(the run ended without acting\)/);
+  runs[1].end({ code: 2, out: 'model overloaded' });
+  await sleep(50);
+  tick(11_000);
+  dm.poke();
+  await sleep(100);
+  assert.deepEqual(ended, [{ name: 'Kobold', why: 'exit 2: model overloaded' }], 'two tries used up: the server ends the turn');
+  assert.ok(runs.slice(2).every(r => !/Kobold's turn/.test(r.prompt.split('=== Why you are called ===')[1])), 'no third run on the turn (only the failed run\'s news again)');
+});
+
+test('aidm trouble reader: claude, codex and plain output; refusals, errors, call counts', () => {
+  const c = createTroubleReader();
+  const lines = toolUse('1', 'hotbar') + toolResult('1', 'Shihoru (their turn)\nFire Bolt 120ft') + toolUse('2', 'use_action') + toolResult('2', 'No hotbar entry "firebolt" (have: Fire Bolt)');
+  c.feed(lines.slice(0, 50));
+  c.feed(lines.slice(50)); // split anywhere
+  c.end();
+  assert.deepEqual([c.calls(), c.refusal()], [2, 'use_action: No hotbar entry "firebolt" (have: Fire Bolt)']);
+  const e = createTroubleReader();
+  e.feed(toolUse('9', 'move_token') + toolResult('9', 'connection reset', true));
+  assert.equal(e.refusal(), 'move_token: connection reset', 'is_error counts whatever the text');
+  const x = createTroubleReader();
+  x.feed(JSON.stringify({ type: 'item.completed', item: { type: 'mcp_tool_call', tool: 'use_action', result: { content: [{ type: 'text', text: 'Refused: Shihoru has no action left' }] } } }) + '\n');
+  assert.deepEqual([x.calls(), x.refusal()], [1, 'use_action: Refused: Shihoru has no action left']);
+  const p = createTroubleReader();
+  p.feed('> move_token\nRefused: That square is a wall\nRun done.\n');
+  assert.deepEqual([p.calls(), p.refusal()], [undefined, 'Refused: That square is a wall']);
+  assert.equal(turnTrouble(p), 'Refused: That square is a wall');
+  const quiet = createTroubleReader();
+  assert.equal(turnTrouble(quiet), 'the run ended without ending the turn', 'unreadable output: no claim it did nothing');
+  quiet.feed('{"type":"result"}\n');
+  assert.equal(turnTrouble(quiet), 'the run ended without acting');
+  assert.equal(turnTrouble(quiet, 'exit 1: boom'), 'exit 1: boom');
+});
+
+test('aidm: the server ending an AI turn logs it for the DM (en + de), with the reason; players cannot', () => {
+  const table = koboldTurn();
+  const n = table.state.logN;
+  assert.equal(table.act({ role: 'ai' }, { type: 'nextTurn', stuck: 'move_token: Refused: That square is taken by Wen.' }).ok, true);
+  const line = table.state.log.find(e => e.n > n && e.key === 'log.aiTurnEnded')!;
+  assert.ok(line, 'the line is there');
+  assert.equal(line.secret, true, 'the DM\'s only');
+  assert.equal(line.text, "The AI DM didn't finish Kobold's turn, so it ended: move_token: Refused: That square is taken by Wen.");
+  assert.equal(tr('de', line.key!, line.params), 'Der KI-SL hat den Zug von Kobold nicht zu Ende gespielt, er wurde beendet: move_token: Refused: That square is taken by Wen.');
+  const t2 = koboldTurn();
+  const n2 = t2.state.logN;
+  t2.act({ role: 'ai' }, { type: 'nextTurn', stuck: '' });
+  assert.equal(t2.state.log.find(e => e.n > n2 && e.key === 'log.aiTurnEndedNoWhy')?.text, "The AI DM didn't finish Kobold's turn, so it ended");
+  const t3 = koboldTurn();
+  const n3 = t3.state.logN;
+  t3.act({ role: 'ai' }, { type: 'nextTurn' }); // the AI's own next_turn: no such line
+  t3.act({ role: 'dm' }, { type: 'nextTurn', stuck: 'x' }); // only the app-run AI DM says it gave up
+  assert.equal(t3.state.log.filter(e => e.n > n3 && /^log\.aiTurnEnded/.test(e.key || '')).length, 0);
+});
+
+test('aidm: run logs keep the newest 200', async t => {
+  assert.equal(KEEP_LOGS, 200);
+  const { dm, say, runs, logs } = rig({}, undefined, 'keep');
+  t.after(() => dm.stop());
+  fs.mkdirSync(logs, { recursive: true });
+  for (let i = 0; i < 205; i++) fs.writeFileSync(path.join(logs, `run-1960-01-01T00-00-${String(i).padStart(3, '0')}Z.log`), 'old');
+  await sleep(50);
+  say('Wen', 'hi');
+  await sleep(100);
+  runs[0].end();
+  await sleep(100);
+  const left = fs.readdirSync(logs).sort();
+  assert.equal(left.length, 200);
+  assert.ok(!left.includes('run-1960-01-01T00-00-005Z.log'), 'the oldest went');
+  assert.ok(left.some(f => !f.startsWith('run-1960')), 'the new run\'s log stays');
 });
 
 test('aidm: Wake starts a run without news; off by default; no file = nothing', async t => {
@@ -333,6 +447,14 @@ test('aidm prompt: rules, the briefing, the running notes, why, the news (newest
   assert.match(p, /line 99/);
   assert.doesNotMatch(p, /line 19\n/);
   assert.match(runPrompt(makeState(), { look: '', lines: [], reasons: [] }), /\(none yet\)/);
+  const stuck = runPrompt(s, { look: '', lines: [], reasons: ["Shihoru's turn (yours to play)"], stuck: { name: 'Shihoru', why: 'move_token: Refused: blocked' } });
+  assert.match(stuck, /=== Why you are called ===\n- Shihoru's turn \(yours to play\)\n- Your last run left Shihoru's turn open \(move_token: Refused: blocked\)\. Fix it now: .*then next_turn/);
+  assert.doesNotMatch(p, /left .* turn open/);
+  // the rules for PCs the AI plays and for actions in speech
+  assert.match(p, /never move_token into melee first/);
+  assert.match(p, /not the map picture/);
+  assert.match(p, /Always finish the turn: act \(Dodge, Help or Dash if nothing better/);
+  assert.match(p, /between asterisks and stays a few words/);
 });
 
 test('aidm wakes: speech, a gambit, the DM chat and an AI turn wake it; walks, the DM moving things and hotbar uses in a fight do not', () => {

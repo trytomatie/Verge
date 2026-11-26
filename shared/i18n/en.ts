@@ -1089,6 +1089,8 @@ export const en: Record<string, string> = {
   'log.save': '{spell} -> {target}: {_ab} save {sv} vs DC {dc}, {_res}{_dmg}',
   'log.round': 'Round {round}',
   'log.dmEndedTurn': "The DM ended {name}'s turn",
+  'log.aiTurnEnded': "The AI DM didn't finish {name}'s turn, so it ended: {why}",
+  'log.aiTurnEndedNoWhy': "The AI DM didn't finish {name}'s turn, so it ended",
   'log.castsNobody': 'casts {spell}: nobody in the area',
   'log.sleep': 'casts Sleep: {names} falls asleep',
   'log.sleepNone': 'casts Sleep: nobody falls asleep',

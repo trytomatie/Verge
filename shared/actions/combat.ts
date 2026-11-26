@@ -13,7 +13,7 @@ export const combatActions = [
   act('rollInitiative', { char: id().optional() }),
   // order optional: the handler refuses a missing or empty one itself ("Give the order")
   act('setInitiative', { order: arr(z.object({ token: id(), init: num().nullish() }), 500).optional() }),
-  act('nextTurn', {}),
+  act('nextTurn', { stuck: str(300).optional() }), // stuck: the app-run AI DM ends a turn it couldn't finish (why; '' = unknown)
   act('endCombat', {}),
   act('tactics', { text: str(TEXT).optional() }), // the handler keeps 500
   act('use', {
