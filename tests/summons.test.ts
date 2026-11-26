@@ -103,6 +103,25 @@ test('conjure elemental and find familiar: elementals of CR 5 (6 from a 6th-leve
   assert.ok(mine().some(c => c.sheet.name === 'Owl'));
 });
 
+test('a familiar comes along with its PC when the DM switches scenes (it used to stay behind); others stay', () => {
+  const { cast, mine, table, s } = setup({ cls: 'Wizard 3', level: 3, spells: ['Find Familiar'] });
+  assert.ok(cast('find familiar', { item: 'raven' }).ok);
+  const kob = table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 9, y: 9 }).data as { token: string };
+  assert.ok(table.act(DM, { type: 'scene', id: 's2' }).ok);
+  const on = (sc: string) => Object.values(s().scenes[sc].tokens).map(t => s().characters[t.charId!]?.sheet.name);
+  assert.deepEqual(on('s2').sort(), ['Raven', 'Wen', 'Zib']);
+  assert.deepEqual(on('s1'), ['Kobold']);
+  assert.ok(s().scenes.s1.tokens[kob.token]);
+  // the familiar still answers to Zib on the new scene, and a new casting there replaces it (one familiar)
+  assert.equal(mine()[0].owner, 'zib');
+  assert.ok(cast('find familiar', { item: 'owl' }).ok);
+  assert.deepEqual(mine().map(c => c.sheet.name), ['Owl']);
+  assert.deepEqual(on('s2').sort(), ['Owl', 'Wen', 'Zib']);
+  // without the party (party: false) nobody moves, the familiar neither
+  assert.ok(table.act(DM, { type: 'scene', id: 's1', party: false }).ok);
+  assert.deepEqual(on('s2').sort(), ['Owl', 'Wen', 'Zib']);
+});
+
 test('a library creature of that name wins over the built-in one', () => {
   const { cast, mine } = setup({ cls: 'Druid 5', level: 5, spells: ['Conjure Animals'] }, st => {
     st.library.wolf = { id: 'wolf', side: 'enemy', cr: '1/4', type: 'beast', sheet: { ...structuredClone(st.library.kob.sheet), name: 'Wolf' } };

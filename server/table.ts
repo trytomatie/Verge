@@ -108,20 +108,28 @@ export const charOfToken = (s: GameState, id: Id): Character | undefined => {
 };
 export const tokenOfChar = (s: GameState, charId: Id): Token | undefined =>
   Object.values(scene(s)?.tokens || {}).find(t => t.charId === charId);
-/** Makes `id` the active scene. With `party`, the PCs standing on the scene left behind come along: their
- *  tokens move to the new scene's entry (or middle), next to each other (shared/scenes.ts arrivalSquares).
- *  Returns how many came. */
+/** Makes `id` the active scene. With `party`, the PCs standing on the scene left behind come along, and the
+ *  creatures they command (a familiar, a steed, other summons: Character.owner): their tokens move to the new
+ *  scene's entry (or middle), next to each other (shared/scenes.ts arrivalSquares). Returns how many PCs came. */
 export function switchScene(s: GameState, id: Id, party: boolean) {
   const from = scene(s), to = s.scenes[id];
   s.activeScene = id;
   if (!party || !from || from === to) return 0;
+  const pcOf = (charId: Id | undefined, depth = 0): Character | undefined => {
+    const c = charId ? s.characters[charId] : undefined;
+    return !c || depth > 5 ? undefined : c.kind === 'pc' ? c : c.owner && c.owner !== c.id ? pcOf(c.owner, depth + 1) : undefined;
+  };
   const pcs = Object.values(from.tokens).filter(t => t.charId && s.characters[t.charId]?.kind === 'pc');
-  const coming = new Set(pcs.map(t => t.charId));
+  const here = new Set(pcs.map(t => t.charId));
+  // a companion comes with its PC (one on this scene); a summon left on another scene stays there
+  const followers = Object.values(from.tokens).filter(t => !here.has(t.charId) && here.has(pcOf(t.charId)?.id));
+  const moving = [...pcs, ...followers];
+  const coming = new Set(moving.map(t => t.charId));
   for (const t of Object.values(to.tokens)) if (coming.has(t.charId)) delete to.tokens[t.id]; // left here last time
   // sizes follow the new scene's unit (a medium PC is 1 square, or 5 cells on a fine scene)
-  const sizes = pcs.map(t => sizeCells(cellsToSquares(t.size, from.grid), to.grid));
+  const sizes = moving.map(t => sizeCells(cellsToSquares(t.size, from.grid), to.grid));
   const spots = arrivalSquares(to, sizes, Object.values(to.tokens));
-  pcs.forEach((t, i) => {
+  moving.forEach((t, i) => {
     delete from.tokens[t.id];
     to.tokens[t.id] = { ...t, ...spots[i], size: sizes[i], seenAt: undefined };
   });
