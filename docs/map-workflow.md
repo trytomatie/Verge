@@ -24,6 +24,12 @@ Objects (each becomes a catalog object): `b` bed, `c` crate, `t` table, `o` barr
 `k` cart, `n` notice board, `p` guard post, `a` sack, `j` jars, `u` bush, `f` flower box, `y` hay bale, `e` bench,
 `l` lantern post, `g` woodpile.
 
+More (the full list is at the top of `tools/blockout.mjs`): `C` rock / cliff, `G` furnace; ground `r` rubble,
+`x` darkness, `_` rails, `-` planks, `i` sand; low structures painted into the map `F` fountain, `R` counter (they
+block movement and give half cover, not sight); turned objects `E` bench, `T` table, `K` cart; ruins, mine and
+keep objects (`q v h z`, `M U O S P Q`, `A L`). `--outside <char>` says what lies past the map's edge (`x` for
+interiors and caves, so no grass strips show).
+
 Keep objects out of the square right in front of (north of) a house or the lodging house: the roof overhang hides
 it there.
 

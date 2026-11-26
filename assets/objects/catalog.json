@@ -9,7 +9,8 @@
       "px": 64,
       "block": "low",
       "movable": true,
-      "hp": 10
+      "hp": 10,
+      "container": true
     },
     {
       "id": "bed",
@@ -31,7 +32,8 @@
       "px": 64,
       "block": "low",
       "movable": true,
-      "hp": 8
+      "hp": 8,
+      "side": "bench-side.png"
     },
     {
       "id": "bush",
@@ -51,7 +53,8 @@
       "file": "clay-jars.png",
       "px": 64,
       "movable": true,
-      "hp": 3
+      "hp": 3,
+      "container": true
     },
     {
       "id": "crate",
@@ -62,7 +65,8 @@
       "px": 64,
       "block": "low",
       "movable": true,
-      "hp": 10
+      "hp": 10,
+      "container": true
     },
     {
       "id": "door-ew",
@@ -85,6 +89,27 @@
       "door": true
     },
     {
+      "id": "fallen-beam",
+      "name": "fallen beam",
+      "kind": "beam",
+      "set": "ruin",
+      "file": "fallen-beam.png",
+      "px": 64,
+      "block": "low",
+      "movable": true,
+      "hp": 12
+    },
+    {
+      "id": "fence",
+      "name": "fence",
+      "kind": "fence",
+      "set": "mine",
+      "file": "fence.png",
+      "px": 64,
+      "block": "low",
+      "hp": 6
+    },
+    {
       "id": "flower-box",
       "name": "flower box",
       "kind": "flowers",
@@ -94,6 +119,16 @@
       "block": "low",
       "movable": true,
       "hp": 5
+    },
+    {
+      "id": "giant-mushroom",
+      "name": "giant mushroom",
+      "kind": "mushroom",
+      "set": "mine",
+      "file": "giant-mushroom.png",
+      "px": 64,
+      "block": "low",
+      "hp": 10
     },
     {
       "id": "grain-sack",
@@ -124,7 +159,8 @@
       "px": 64,
       "block": "full",
       "movable": true,
-      "hp": 15
+      "hp": 15,
+      "side": "hand-cart-side.png"
     },
     {
       "id": "hay-bale",
@@ -138,6 +174,16 @@
       "hp": 6
     },
     {
+      "id": "junk-pile",
+      "name": "junk pile",
+      "kind": "junk",
+      "set": "ruin",
+      "file": "junk-pile.png",
+      "px": 64,
+      "block": "low",
+      "hp": 5
+    },
+    {
       "id": "keep-barrel",
       "name": "barrel",
       "kind": "barrel",
@@ -146,7 +192,8 @@
       "px": 64,
       "block": "low",
       "movable": true,
-      "hp": 10
+      "hp": 10,
+      "container": true
     },
     {
       "id": "keep-crate",
@@ -157,7 +204,8 @@
       "px": 64,
       "block": "low",
       "movable": true,
-      "hp": 10
+      "hp": 10,
+      "container": true
     },
     {
       "id": "market-stall",
@@ -170,11 +218,71 @@
       "hp": 15
     },
     {
+      "id": "mine-cart",
+      "name": "mine cart",
+      "kind": "minecart",
+      "set": "mine",
+      "file": "mine-cart.png",
+      "px": 64,
+      "block": "full",
+      "movable": true,
+      "hp": 20
+    },
+    {
+      "id": "mine-prop",
+      "name": "timber prop",
+      "kind": "prop",
+      "set": "mine",
+      "file": "mine-prop.png",
+      "px": 64,
+      "block": "low",
+      "hp": 15
+    },
+    {
       "id": "notice-board",
       "name": "notice board",
       "kind": "notice",
       "set": "town",
       "file": "notice-board.png",
+      "px": 64,
+      "block": "low",
+      "hp": 8
+    },
+    {
+      "id": "ore-heap",
+      "name": "ore heap",
+      "kind": "ore",
+      "set": "mine",
+      "file": "ore-heap.png",
+      "px": 64,
+      "block": "low"
+    },
+    {
+      "id": "rubble-pile",
+      "name": "rubble pile",
+      "kind": "rubble",
+      "set": "ruin",
+      "file": "rubble-pile.png",
+      "px": 64,
+      "block": "low"
+    },
+    {
+      "id": "siege-ladder",
+      "name": "siege ladder",
+      "kind": "ladder",
+      "set": "keep",
+      "file": "siege-ladder.png",
+      "px": 64,
+      "movable": true,
+      "hp": 8,
+      "use": "climb the ladder"
+    },
+    {
+      "id": "stall-frame",
+      "name": "broken stall frame",
+      "kind": "frame",
+      "set": "ruin",
+      "file": "stall-frame.png",
       "px": 64,
       "block": "low",
       "hp": 8
@@ -197,7 +305,28 @@
       "px": 64,
       "block": "low",
       "movable": true,
-      "hp": 12
+      "hp": 12,
+      "side": "table-side.png"
+    },
+    {
+      "id": "tribute-pile",
+      "name": "tribute pile",
+      "kind": "tribute",
+      "set": "mine",
+      "file": "tribute-pile.png",
+      "px": 64,
+      "container": true
+    },
+    {
+      "id": "weapon-rack",
+      "name": "weapon rack",
+      "kind": "rack",
+      "set": "keep",
+      "file": "weapon-rack.png",
+      "px": 64,
+      "block": "low",
+      "movable": true,
+      "hp": 10
     },
     {
       "id": "well",

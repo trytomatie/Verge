@@ -65,13 +65,13 @@ if (cmd === 'add') {
   for (const o of load().objects) console.log(`${o.id.padEnd(16)} ${o.kind.padEnd(10)} ${(o.set || '').padEnd(6)} ${(o.block || '-').padEnd(5)} ${o.movable ? 'movable' : '       '} ${o.hp ? `hp ${o.hp}` : ''}${o.door ? ' door' : ''}`);
 } else if (cmd === 'place' || cmd === 'scene') {
   const [blockFile] = pos, sets = (val('set') || '').split(',').filter(Boolean);
-  const { objects, walls, doors, px, cols, rows } = JSON.parse(fs.readFileSync(blockFile, 'utf8'));
+  const { objects, walls, low, doors, px, cols, rows } = JSON.parse(fs.readFileSync(blockFile, 'utf8'));
   if (cmd === 'scene') {
     // the scene itself: the painted empty map, its wall overlay, the blockout's walls (collision) and doors
     const name = val('name'), map = val('map'), over = val('over');
     if (!name || !map) throw new Error('scene <blockout.json> --name <name> --map </c/maps/...> [--over </c/maps/...>] [--set town,keep]');
     const m = { url: map, w: cols * px, h: rows * px, ...(over ? { over } : {}) };
-    console.log(`sceneAdd name=${JSON.stringify(name)} map=${JSON.stringify(m)} grid=${JSON.stringify({ size: px, cols, rows })} walls=${JSON.stringify(walls)} activate=true`);
+    console.log(`sceneAdd name=${JSON.stringify(name)} map=${JSON.stringify(m)} grid=${JSON.stringify({ size: px, cols, rows })} walls=${JSON.stringify(walls)}${low?.length ? ` low=${JSON.stringify(low)}` : ''} activate=true`);
     if (doors?.length) console.log(`doors add=${JSON.stringify(doors.map(k => [k]))}`);
   }
   const cat = load().objects, wallSet = new Set(walls);

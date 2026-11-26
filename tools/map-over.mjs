@@ -13,7 +13,7 @@
 //       size and shifts things a little, so the scale and shift that best fit the map's wall tops are searched.
 //   node tools/map-over.mjs align <blockout.png> <painting.png> <out.png> [--search]
 //       a painting ChatGPT made over a blockout (tools/blockout.mjs), put on the blockout's frame so the blockout's
-//       exact mask fits it. Same size: kept as it is (ChatGPT keeps the frame); another size: scale and shift searched.
+//       exact mask fits it: resized onto the blockout's frame; --search also tries scale and shift (a painting that drifted).
 //   node tools/map-over.mjs snap <map.png> <mask.png> <out.png> [--reach 10] [--inward] [--erase x,y,w,h ...]
 //       (--inward: edges only move into the mask, for a blockout mask whose walls ChatGPT painted a bit thinner)
 //       moves the top and side edges of the mask to the strongest light/dark change in the map within --reach px
@@ -222,7 +222,9 @@ if (cmd === 'mask') {
   best.s = score(best.sx, best.sy, 0, 0);
   // ChatGPT keeps the frame when the blockout has its own size (1536 x 1024): searching then only lets floor
   // tiles pull the picture off, so it runs only for another size or with --search
-  const search = img.w !== ref.w || img.h !== ref.h || process.argv.includes('--search');
+  // a plain resize onto the blockout's frame fits best (ChatGPT keeps the layout and only changes the picture's
+  // size); the scale-and-shift search is for a painting that drifted, and only runs with --search
+  const search = process.argv.includes('--search');
   for (const [ds, dt] of search ? [[0.06, 30], [0.02, 10], [0.006, 3], [0.002, 1]] : []) {
     const c = { ...best };
     for (let a = -3; a <= 3; a++)
