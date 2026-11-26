@@ -200,7 +200,9 @@ has reconnected by itself.
   it; dancing under Otto's spell, **Stop dancing** spends your action on a save. Command, Confusion, Crown of
   Madness and the like take over the start of the creature's turn (yours too). **Summons** (Conjure Animals,
   Find Familiar, Animate Dead...) and creatures you **Dominate** are real tokens on your side: they act right
-  after you, and you play them from the PC row like your own PC. Polymorph swaps in a beast's body, Banishment
+  after you, and you play them from the PC row like your own PC. You have one familiar at a time: casting Find
+  Familiar again replaces it. A warlock's **Pact of the Chain** on the bar calls it as a ritual (out of a fight,
+  no slot) and may also be an imp, pseudodragon, quasit or sprite. Polymorph swaps in a beast's body, Banishment
   takes the token off the map until it returns, Spiritual Weapon floats on the map and strikes from there,
   Enlarge/Reduce changes the token's size, Dimension Door can take a friend next to you along, Jump adds a
   **Jump** action (a leap over creatures), Goodberry puts ten berries in your pack. After a bonus-action spell you can only cast a cantrip with your action that turn (and after a
@@ -718,8 +720,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   entry: one square = 5 x 5 cells, and back); the PCs brought to a fine scene get their 5 x 5 size.
   5 ft scenes play exactly as before.
 - **Switching scenes** (the scene list in the top bar, a scene's card, or the editor): with **Bring the
-  party** ticked (top bar, on by default) the PCs on the old scene come along, placed together at the new
-  scene's entry, or near its middle, never behind a wall. Untick it to move only the map. The AI uses
+  party** ticked (top bar, on by default) the PCs on the old scene come along with their familiars and other
+  summons, placed together at the new scene's entry, or near its middle, never behind a wall. Untick it to move only the map. The AI uses
   `scene` (`bring_party=false` leaves them) and `set_entry`. **Ask the AI** instead: describe the map, the connected AI DM draws it and adds it with
   `create_scene` (`fine=true` for a fine grid), and it opens here for review. A scene's card has **Edit scene / grid** (rename, regrid,
   walls, set active, delete: never the active scene; its tokens go with it). All undoable.

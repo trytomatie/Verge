@@ -1,6 +1,7 @@
 // Warlock (PHB p. 105). Behaviour: server/rules/classes/warlock.ts. Checklist: docs/classes.md.
 import { msg } from '../i18n/msg.ts';
 import type { Character, Sheet } from '../types.ts';
+import type { Summon } from '../spells/def.ts';
 import { at, feat, featPicks } from './common.ts';
 import type { ClassDef, ClassFeature } from './types.ts';
 
@@ -16,6 +17,9 @@ export const hasInvocation = (c: Character, inv: string) => INVOCATION_PICKS.som
 /** The feat Eldritch Adept's invocation (any class with Spellcasting or Pact Magic). */
 const adeptInvocation = (c: Character, inv: string) => featPicks(c.sheet, 'eldritch-adept', 'invocation').includes(inv);
 export const pactOf = (c: Character) => picks(c, 'pact-boon')[0] || '';
+/** Find Familiar's creatures for this caster: with the Pact of the Chain also an imp, pseudodragon, quasit or
+ *  sprite (up to CR 1) and the other forms the spell names (shared/summons.ts group 'chain'). */
+export const familiarSummon = (c: Character, sm: Summon): Summon => (sm.from === 'familiar' && pactOf(c) === 'chain' ? { ...sm, from: 'chain', cr: 1 } : sm);
 
 /** Every invocation without a prerequisite above level 3 (PHB p. 110). Label key `inv.<id>`, feature `inv-<id>`.
  *  Agonizing Blast, Repelling Blast and Eldritch Spear need the Eldritch Blast cantrip, Book of Ancient Secrets

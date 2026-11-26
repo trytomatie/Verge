@@ -261,11 +261,31 @@ test('warlock: Pact of the Chain finds a familiar (out of a fight); Pact of the 
   const f = fight('warlock', 3, { noFight: true, choices: { 'pact-boon': 'chain', 'pact-chain': 'pseudodragon' } });
   const r = f.use('feat:pact-chain');
   assert.ok(r.ok, String(r.error));
-  assert.deepEqual(r.data, { familiar: 'pseudodragon' });
+  assert.deepEqual(r.data, { summoned: ['Pseudodragon'] });
   assert.match(logText(f), /calls a familiar: Pseudodragon/);
   const g = fight('warlock', 3, { choices: { 'pact-boon': 'chain', 'pact-chain': 'imp' } });
   assert.equal(g.use('feat:pact-chain').ok, false, 'an hour-long ritual');
   const t = fight('warlock', 3, { noFight: true, choices: { 'pact-boon': 'tome' } });
   assert.ok(featuresOf(t.hero()).some(x => x.id === 'pact-tome'));
   assert.ok(!featuresOf(t.hero()).some(x => x.id === 'pact-blade'));
+});
+
+test('warlock (the Fiend, Pact of the Chain, no Find Familiar known): the imp is a real creature on the map; a new call replaces it', () => {
+  // as Ranta in a played campaign: the patron is the Fiend, the boon the Chain, the form picked at level 3
+  const f = fight('warlock', 4, { noFight: true, subclass: 'fiend', spells: ['Eldritch Blast', 'Hex'], choices: { 'pact-boon': 'chain', 'pact-chain': 'imp' } });
+  const slots = JSON.stringify(f.hero().resources || {});
+  const r = f.use('feat:pact-chain');
+  assert.ok(r.ok, String(r.error));
+  const mine = () => Object.values(f.table.state.characters).filter(c => c.owner === 'hero');
+  assert.deepEqual(mine().map(c => [c.sheet.name, c.side, c.libraryId]), [['Imp', 'party', 'summon-imp']]);
+  assert.ok(Object.values(f.table.state.scenes.s1.tokens).some(t => t.charId === mine()[0].id), 'a token on the map');
+  assert.equal(JSON.stringify(f.hero().resources || {}), slots, 'a ritual: no pact slot spent');
+  // another form for this call: the old familiar goes, one familiar at a time
+  assert.ok(f.use('feat:pact-chain', [], { item: 'quasit' }).ok);
+  assert.deepEqual(mine().map(c => c.sheet.name), ['Quasit']);
+  assert.equal(f.hero().effects?.filter(e => e.spell === 'find familiar').length, 1);
+  // a chain warlock who knows Find Familiar is offered the special forms on the spell too
+  const k = fight('warlock', 3, { noFight: true, spells: ['Find Familiar'], choices: { 'pact-boon': 'chain', 'pact-chain': 'imp' } });
+  const picks = entry(k, 'spell:find familiar')?.picks?.map(p => p.id) || [];
+  assert.ok(['imp', 'pseudodragon', 'quasit', 'sprite', 'owl'].every(x => picks.includes(x)), picks.join(','));
 });

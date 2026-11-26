@@ -209,7 +209,9 @@ other PCs and runs the table).
   (data `SpellDef.summon`, creatures in shared/summons.ts plus the druid's beasts; the campaign library's entry of that
   name wins, else a `summon-<id>` entry is added), placed around `at`, inserted after the caster in the order, removed
   with the effect (`stay`: raised undead lose their owner and turn hostile; familiars and steeds last until dismissed).
-  `Summonable.sprite` goes on the made entry's sheet (the six familiars: `fam-<id>`; a `summon-<id>` entry saved
+  One familiar per caster (a new Find Familiar removes the old one); Pact of the Chain casts it as a ritual with the
+  'chain' group (imp, quasit, pseudodragon, sprite and the other forms; no sprites drawn for the new ones yet).
+  `switchScene` brings the PCs' owned creatures along with them. `Summonable.sprite` goes on the made entry's sheet (the six familiars: `fam-<id>`; a `summon-<id>` entry saved
   without one gets it on the next summon; the campaign's own entries keep theirs); other summons show initials.
   Riders: Melf's `later` / `missHalf`, Phantasmal Force `turnDmg`, Heat Metal `metal`, `willing`, `minInt`,
   `humanoid`, `longer` (Hex, Dominate by slot), `pickTemp` (Bear's Endurance), Levitate (speed 0, `reachBlock`),
