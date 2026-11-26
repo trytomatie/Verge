@@ -17,7 +17,7 @@ import { SFX } from '../shared/sfx.ts';
 import { isFine } from '../shared/grid.ts';
 import { SPELLS, acOf } from '../shared/spells.ts';
 import { entrySpell, holderOf, humanHolder } from '../shared/hotbar.ts';
-import { NOTE_MAX, noteAsk } from '../shared/spells/notes.ts';
+import { NOTE_ENTRIES, NOTE_MAX, noteAsk } from '../shared/spells/notes.ts';
 import { EMOTES, MAX_AMBIENCE, PROCS } from '../shared/audio.ts';
 import type { AiPresence, AiSession, Character, GameState, LogEntry, Token } from '../shared/types.ts';
 import { createPresence, isWatcher } from './presence.ts';
@@ -876,7 +876,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         if (err(c)) return c;
         const hb = await hotbarOf(c.id);
         if (!hb) return 'Hotbar not available (rules engine not built yet)';
-        const e = hb.entries.map(x => `${x.id}: ${x.name} [${x.cost}, ${x.target}${x.count ? ' x' + x.count : ''}${x.rangeFt ? ` ${x.rangeFt}ft` : ''}${x.hit !== undefined ? ` +${x.hit}` : ''}${x.save ? ` ${x.save.ability} DC${x.save.dc}` : ''}${x.damage ? ` ${x.damage}` : ''}${x.uses ? ` ${x.uses.left}/${x.uses.max}` : ''}]${x.disabled ? ` (no: ${x.disabled})` : ''}${x.options ? ` item: ${x.options.map(o => `${o.id}=${o.name} ${o.rangeFt}/${o.longFt}ft +${o.hit} ${o.dmg}`).join('; ')}` : ''}${x.picks ? ` pick: ${x.picks.map(p => p.id).join('/')}` : ''}${x.kind === 'spell' && noteAsk(entrySpell(x.id)) ? ' note: say what it makes or does' : ''}`);
+        const e = hb.entries.map(x => `${x.id}: ${x.name} [${x.cost}, ${x.target}${x.count ? ' x' + x.count : ''}${x.rangeFt ? ` ${x.rangeFt}ft` : ''}${x.hit !== undefined ? ` +${x.hit}` : ''}${x.save ? ` ${x.save.ability} DC${x.save.dc}` : ''}${x.damage ? ` ${x.damage}` : ''}${x.uses ? ` ${x.uses.left}/${x.uses.max}` : ''}]${x.disabled ? ` (no: ${x.disabled})` : ''}${x.options ? ` item: ${x.options.map(o => `${o.id}=${o.name} ${o.rangeFt}/${o.longFt}ft +${o.hit} ${o.dmg}`).join('; ')}` : ''}${x.picks ? ` pick: ${x.picks.map(p => p.id).join('/')}` : ''}${(x.kind === 'spell' ? noteAsk(entrySpell(x.id)) : NOTE_ENTRIES[x.id]) ? ' note: say what it makes or does' : ''}`);
         const sl = hb.slots.map(x => `L${x.level} ${x.left}/${x.max}`).join(' ');
         const eco = hb.economy ? `action ${hb.economy.action ? 'yes' : 'no'}, bonus ${hb.economy.bonus ? 'yes' : 'no'}, moved ${hb.economy.moved}ft, creative ${hb.economy.creative}` : '';
         return [`${c.sheet.name}${hb.myTurn ? ' (their turn)' : ''}${hb.down ? ` DOWN saves ${hb.down.ok}/${hb.down.fail}` : ''}`, eco, sl && `Slots: ${sl}`, ...e].filter(Boolean).join('\n');

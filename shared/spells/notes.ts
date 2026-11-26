@@ -62,6 +62,12 @@ export const NOTE_SPELLS: Record<string, string> = {
   'contingency': 'trigger',
 };
 
+/** Bar entries that aren't spells but steer one and so ask the same note (entry id -> spell key):
+ *  Mage Hand Legerdemain (Arcane Trickster) is the bonus-action Mage Hand. */
+export const NOTE_ENTRIES: Record<string, string> = {
+  'feat:mage-hand-legerdemain': 'mage hand',
+};
+
 /** The longest note kept (chat-like text from players and AI: cut, shown as plain text). */
 export const NOTE_MAX = 200;
 

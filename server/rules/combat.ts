@@ -4,7 +4,7 @@ import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Combatant, Id, Token } from '../../shared/types.ts';
 import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, playerTurn, pickThrowable, turnBlock, turnInfo, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
 import { SPELLS, checkBonus, moveSpeed, ridersOf, skillKey, skillLabel, splitDmg, statsOf, title, weaponInfo } from '../../shared/spells.ts';
-import { cleanNote, noteAsk } from '../../shared/spells/notes.ts';
+import { cleanNote, NOTE_ENTRIES, noteAsk } from '../../shared/spells/notes.ts';
 import { reachBlock, touchBlock } from './control.ts';
 import { shellBlocks } from './zones.ts';
 import { castSpell, escapeSpell, reapply, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
@@ -534,8 +534,9 @@ export const combatHandlers: Record<string, Handler> = {
     const spellKey = entry.kind === 'spell' ? entrySpell(a.action) : '';
     const tag = spellKey ? castTag(c, spellKey, entry.cost, s) : undefined;
     // an open-ended spell (Minor Illusion, Message): a player says what it makes or does (the DM side may skip it)
-    const note = spellKey && noteAsk(spellKey) ? cleanNote(a.note) : '';
-    if (spellKey && noteAsk(spellKey) && !note && ctx.actor.role === 'player') return refuse('err.castNote', { _sp: `sp.${spellKey}` });
+    const noteKey = spellKey || NOTE_ENTRIES[a.action] || ''; // Mage Hand Legerdemain asks like Mage Hand
+    const note = noteKey && noteAsk(noteKey) ? cleanNote(a.note) : '';
+    if (noteKey && noteAsk(noteKey) && !note && ctx.actor.role === 'player') return refuse('err.castNote', { _sp: `sp.${noteKey}` });
     if (spellKey && ctx.actor.role !== 'dm') {
       const why = spellBlock(s, c, spellKey, entry.cost); // the bonus-action spell rule (the DM may overrule)
       if (why) return why;
@@ -577,7 +578,7 @@ export const combatHandlers: Record<string, Handler> = {
     else if (kind === 'item') r = useItem(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, item: a.item });
     else r = feature(ctx, c, me, id, tl, { at: a.at, dir: a.dir, item: a.item });
     if (isRefusal(r)) return r;
-    if (note && !(r && (r.data as { countered?: boolean } | undefined)?.countered)) castNote(ctx, c, spellKey, note);
+    if (note && !(r && (r.data as { countered?: boolean } | undefined)?.countered)) castNote(ctx, c, noteKey, note);
     // Extra Attack: the Attack action's first weapon attack spends the action and leaves hooks.attacks - 1
     const eco = s.combat?.economy[c.id];
     // Haste's extra action: one weapon attack, Dash, Disengage or Hide once the action is spent

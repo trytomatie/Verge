@@ -284,14 +284,17 @@ test('Assassin: advantage on creatures that haven\'t acted yet, auto-crit on the
   assert.doesNotMatch(lastRoll(f.table), /assassinate|CRIT/);
 });
 
-test('Arcane Trickster: Mage Hand Legerdemain needs the cantrip, costs the bonus action', () => {
+test('Arcane Trickster: Mage Hand Legerdemain says what the hand does (like Mage Hand), needs the cantrip, costs the bonus action', () => {
   let f = fight('rogue', 3, { subclass: 'arcane-trickster', spells: ['Mage Hand'] });
+  assert.equal(f.use('feat:mage-hand-legerdemain').errorKey, 'err.castNote', 'a player says what the hand does first');
+  assert.equal(f.table.state.combat!.economy.hero.bonus, true);
   f.q.push(11);
-  const r = f.use('feat:mage-hand-legerdemain') as { data: { sleightOfHand: number } };
+  const r = f.use('feat:mage-hand-legerdemain', [], { note: "lifts the key from the guard's belt" }) as { data: { sleightOfHand: number } };
   assert.equal(r.data.sleightOfHand, 11 + 3);
-  assert.match(lastRoll(f.table), /mage hand/);
+  assert.ok(f.table.state.log.some(l => /mage hand/i.test(l.text) && l.text.includes("lifts the key from the guard's belt")), 'the note is logged');
+  assert.ok(f.table.state.queue.some(q => q.kind === 'cast' && q.text.includes("lifts the key")), 'the DM rules on it from the queue');
   assert.equal(f.table.state.combat!.economy.hero.bonus, false);
   f = fight('rogue', 3, { subclass: 'arcane-trickster' });
-  assert.equal(f.use('feat:mage-hand-legerdemain').ok, false);
+  assert.equal(f.use('feat:mage-hand-legerdemain', [], { note: 'grab it' }).ok, false);
   assert.equal(f.table.state.combat!.economy.hero.bonus, true);
 });

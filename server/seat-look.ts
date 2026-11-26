@@ -5,7 +5,7 @@
 import type { Character, GameState, Id, LogEntry, Token } from '../shared/types.ts';
 import type { HotbarEntry } from '../shared/rules-api.ts';
 import { entrySpell, hotbarOf, turnInfo } from '../shared/hotbar.ts';
-import { noteAsk } from '../shared/spells/notes.ts';
+import { NOTE_ENTRIES, noteAsk } from '../shared/spells/notes.ts';
 import { en } from '../shared/i18n/en.ts';
 import { boxesSee } from '../shared/vision.ts';
 import { cellFeet, isFine } from '../shared/grid.ts';
@@ -52,7 +52,7 @@ function entryText(e: HotbarEntry): string {
   if (e.conc) bits.push('concentration');
   if (e.options?.length) bits.push(`item: ${e.options.map(o => o.name).join(' / ')}`);
   if (e.picks?.length) bits.push(`pick: ${e.picks.map(p => p.id).join(' / ')}`);
-  const ask = e.kind === 'spell' ? noteAsk(entrySpell(e.id)) : undefined; // open-ended spells: say what it does (cast note=)
+  const ask = e.kind === 'spell' ? noteAsk(entrySpell(e.id)) : NOTE_ENTRIES[e.id] ? noteAsk(NOTE_ENTRIES[e.id]) : undefined; // open-ended spells: say what it does (cast note=)
   if (ask) bits.push(`note: ${en[ask]}`);
   return `${e.name}${bits.length ? ` (${bits.join(', ')})` : ''}${e.disabled ? ` [not now: ${cut(e.disabled, 60)}]` : ''}`;
 }

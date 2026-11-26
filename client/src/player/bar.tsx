@@ -8,7 +8,7 @@ import { diceRange, splitDamage } from './dice.ts';
 import uiElements from '../../../assets/ui/elements.json';
 import { entrySpell, hotbarOf } from '../../../shared/hotbar.ts';
 import { SPELLS, acOf, moveSpeed } from '../../../shared/spells.ts';
-import { NOTE_MAX, noteAsk } from '../../../shared/spells/notes.ts';
+import { NOTE_ENTRIES, NOTE_MAX, noteAsk } from '../../../shared/spells/notes.ts';
 import { t, tm } from '../../../shared/i18n/index.ts';
 import type { HotbarEntry, Throwable } from '../../../shared/rules-api.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
@@ -101,7 +101,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
   const [noting, setNoting] = useState<{ e: HotbarEntry; c?: Cast; ask: string } | null>(null);
   const [note, setNote] = useState('');
   const go = (e: HotbarEntry, o?: Throwable, c?: Cast) => {
-    const ask = e.kind === 'spell' && !o ? noteAsk(entrySpell(e.id)) : undefined;
+    const ask = o ? undefined : e.kind === 'spell' ? noteAsk(entrySpell(e.id)) : NOTE_ENTRIES[e.id] ? noteAsk(NOTE_ENTRIES[e.id]) : undefined;
     if (!ask) return onPick(e, o, c);
     setNote('');
     setNoting({ e, c, ask });
