@@ -20,6 +20,7 @@ import { fightDe } from './fight.de.ts';
 import { streamDe } from './stream.de.ts';
 import { streampageDe } from './streampage.de.ts';
 import { seatsDe } from './seats.de.ts';
+import { aidmDe } from './aidm.de.ts';
 import { kitDe } from './kit.de.ts';
 import { timeDe } from './time.de.ts';
 import { romanceDe } from './romance.de.ts';
@@ -45,6 +46,7 @@ export const de: Record<string, string> = {
   ...dmtoolsDe, // Themen, Entscheidungen, Tempo, Spielerhinweise
   ...streampageDe, // die Stream-Seite (/stream) und ihre Link-Karte
   ...seatsDe, // KI-Spieler (Schlüssel)
+  ...aidmDe, // KI-SL von der App (KI-Reiter)
   ...kitDe, // der Kachelsatz-Editor
   ...timeDe, // die Tageszeit
   ...romanceDe, // Beziehungen: Romanze, Vorlieben, Stufen

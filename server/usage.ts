@@ -72,7 +72,7 @@ export function createUsageReader(cli: string) {
         const u = e.usage, read = num(u.cached_input_tokens);
         codex = add(codex, { in: num(u.input_tokens), cached: read, cacheWrite: num(u.cache_write_input_tokens), out: num(u.output_tokens) });
         codexTurns++;
-      } else if ((e.type === 'item.completed' || e.type === 'item.updated') && e.item?.type === 'agent_message' && typeof e.item.text === 'string') text = e.item.text;
+      } else if (/^item\.(completed|updated)$/.test(String(e.type)) && e.item?.type === 'agent_message' && typeof e.item.text === 'string') text = e.item.text;
       else if (e.type === 'turn.failed' || e.type === 'error') (isError = true), (text = String(e.error?.message || e.message || text));
     }
   }

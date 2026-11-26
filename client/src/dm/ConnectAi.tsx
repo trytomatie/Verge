@@ -1,11 +1,13 @@
-// "Connect your AI": the DM picks the AI's role and mode (Budget / Light / Heavy) and copies the MCP link,
-// token and ready prompt. Light (the default) shows its prompt; Heavy shows the per-role prompts.
+// "Connect your AI": the DM picks the AI's role and how the AI DM runs: started by this app (AppDm.tsx,
+// server/aidm.ts) or as their own AI session, for which they pick the mode (Budget / Light / Heavy) and copy the
+// MCP link, token and ready prompt. Light (the default) shows its prompt; Heavy shows the per-role prompts.
 import { useEffect, useState } from 'react';
-import { connectPrompt, connectSteps, type AiMode } from '../../../shared/connect.ts';
+import { connectPrompt, connectSteps, START_LINE, type AiMode } from '../../../shared/connect.ts';
 import { t } from '../../../shared/i18n/index.ts';
 import type { GameState } from '../../../shared/types.ts';
 import { Segmented } from '../toggle.tsx';
 import { HeavyAi } from './HeavyAi.tsx';
+import { AppDm } from './AppDm.tsx';
 import { send, toast } from '../ui.tsx';
 
 type Info = { mcpToken?: string; publicUrl?: string };
@@ -13,6 +15,7 @@ const MODES: AiMode[] = ['budget', 'light', 'heavy'];
 
 export function ConnectAi({ state }: { state: GameState }) {
   const [info, setInfo] = useState<Info>({});
+  const [how, setHow] = useState<'app' | 'session'>(state.aiDm ? 'app' : 'session');
   useEffect(() => void fetch('/api/session').then(r => r.json()).then(setInfo), []);
   const role = state.settings.aiRole;
   const mode: AiMode = state.settings.aiMode ?? 'light';
@@ -29,6 +32,14 @@ export function ConnectAi({ state }: { state: GameState }) {
           {(['off', 'full', 'codm', 'npcs'] as const).map(r => <option key={r} value={r}>{t(`ai.role.${r}`)}</option>)}
         </select>
       </label>
+      <div className="col ai-how" style={{ gap: 4 }}>
+        <span>{t('aidm.how')}</span>
+        <Segmented label={t('aidm.how')} value={how} onChange={setHow} options={[{ v: 'app', label: t('aidm.how.app') }, { v: 'session', label: t('aidm.how.session') }]} />
+        <span className="dim" style={{ fontSize: 13 }}>{t(how === 'app' ? 'aidm.how.appText' : 'aidm.how.sessionText')}</span>
+      </div>
+      {how === 'app' && <AppDm state={state} />}
+      {how === 'session' && state.aiDm && <span className="card" style={{ color: 'var(--gold)' }}>{t('aidm.sessionWhileOn')}</span>}
+      {how === 'session' && <>
       <div className="col ai-mode" style={{ gap: 4 }}>
         <span>{t('ai.mode.label')}</span>
         <Segmented label={t('ai.mode.label')} value={mode} onChange={v => send({ type: 'settings', patch: { aiMode: v } })}
@@ -50,18 +61,29 @@ export function ConnectAi({ state }: { state: GameState }) {
           </div>
         ))}
       </div>
-      {mode === 'light' && (
-        <div className="card col light-prompt" style={{ gap: 4 }}>
-          <b>{t('ai.mode.lightPrompt')}</b>
-          <pre className="dim" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 180, overflow: 'auto', fontSize: 12, margin: 0 }}>{prompt}</pre>
+      {mode !== 'heavy' && (
+        <div className="card col start-line" data-slot="start-line" style={{ gap: 4 }}>
+          <b>{t('ai.startLine')}</b>
+          <span className="dim" style={{ fontSize: 13 }}>{t('ai.startLineText')}</span>
+          <code style={{ overflowWrap: 'anywhere', fontSize: 12 }}>{START_LINE}</code>
+          <details className="light-prompt">
+            <summary className="dim" style={{ cursor: 'pointer' }}>{t('ai.showRules')}</summary>
+            <pre className="dim" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 180, overflow: 'auto', fontSize: 12, margin: 0 }}>{prompt}</pre>
+          </details>
         </div>
       )}
-      {mode !== 'heavy' && <button className="btn gold" onClick={() => copy(prompt)}>{t('ai.copyPrompt')}</button>}
+      {mode !== 'heavy' && (
+        <div className="row">
+          <button className="btn gold" onClick={() => copy(START_LINE)}>{t('ai.copyStart')}</button>
+          <button className="chip" title={t('ai.copyFullTip')} onClick={() => copy(prompt)}>{t('ai.copyPrompt')}</button>
+        </div>
+      )}
       {mode === 'heavy' && (
         <div className="col heavy-prompts" data-slot="heavy-prompts">
           <HeavyAi state={state} url={url} token={token} />
         </div>
       )}
+      </>}
     </div>
   );
 }

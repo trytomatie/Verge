@@ -21,6 +21,7 @@ import { dmtoolsEn } from './dmtools.en.ts';
 import { streamEn } from './stream.en.ts';
 import { streampageEn } from './streampage.en.ts';
 import { seatsEn } from './seats.en.ts';
+import { aidmEn } from './aidm.en.ts';
 import { kitEn } from './kit.en.ts';
 import { timeEn } from './time.en.ts';
 import { romanceEn } from './romance.en.ts';
@@ -46,6 +47,7 @@ export const en: Record<string, string> = {
   ...dmtoolsEn, // note topics, rulings, pacing, player hints
   ...streampageEn, // the stream page (/stream) and its link card
   ...seatsEn, // AI players (seat keys)
+  ...aidmEn, // app-run AI DM (AI tab)
   ...kitEn, // the tile kit editor
   ...timeEn, // the time of day banner
   ...romanceEn, // relationships: romance setting, likes, stages
