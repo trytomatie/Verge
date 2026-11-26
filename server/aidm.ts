@@ -1,0 +1,447 @@
+// The app-run AI DM: the server itself drives the AI DM, so nobody has to keep a chat session open or wake it.
+// When something at the table needs the DM (a player speaks, a gambit, a monster's turn, the human DM's chat,
+// a join...) and no run is going, it starts ONE short headless run of the DM's own command-line agent (Claude
+// Code, Codex... through server/cli-agents.ts, the same recipes as the AI player seats: only the Verge MCP
+// tools, no shell, files or web). The run gets the standing rules (shared/connect.ts appDmRules), a briefing
+// built from the table (look_at_table, the AI's running notes topic) and the news since the last run
+// (wait_for_events' filter), acts through /mcp with the MCP token, and exits. News during a run waits and
+// starts the next run right after; a short debounce turns a burst into one run. No news = no runs = no cost.
+//
+// Settings: <savesDir>/ai-dm.json (this machine's CLI, so not in a campaign or the game state); the DM screen's
+// AI tab edits enabled / cli / model / effort / maxPerHour over /api/aidm. "command" and "args" (custom) are
+// file-only: the web page never chooses what the server runs. No file = off (tests, fresh installs).
+// Safety: runs never overlap; a run past timeoutS is killed with its process tree; failures back off
+// (10 s doubling to 5 min) and retry the same news; at most maxPerHour runs an hour. Env VERGE_NO_AI_CLI=1
+// (the e2e server) refuses every real CLI: only 'custom' runs.
+import fs from 'node:fs';
+import path from 'node:path';
+import { AIDM_NOTES, appDmRules } from '../shared/connect.ts';
+import { humanHolder } from '../shared/hotbar.ts';
+import type { AiDmView, GameState, LogEntry } from '../shared/types.ts';
+import { unanswered } from './chat.ts';
+import { buildTurn, checkCli, CLIS, runAgent, UNTESTED, type AgentConfig, type CliCheck, type Running, type TurnRun } from './cli-agents.ts';
+import { findTopic } from './dmtools.ts';
+import type { HubEvent } from './events.ts';
+
+export interface AiDmConfig extends AgentConfig {
+  enabled: boolean;
+  maxPerHour?: number; // the safety net (default 120)
+  timeoutS?: number; // a run longer than this is stopped (default 300)
+  debounceMs?: number; // file only: quiet time before a run starts (default 1500; a burst waits at most 4x this)
+}
+type Cursor = { hub: number; log: number };
+export interface DmFeed {
+  look(): string;
+  newsAfter(c: Cursor): { got: HubEvent[]; logs: LogEntry[]; cursor: Cursor };
+  lines(got: HubEvent[], logs: LogEntry[]): string[];
+  cursor(): Cursor;
+}
+
+export const DEFAULTS = { maxPerHour: 120, timeoutS: 300, debounceMs: 1500 };
+const BACKOFF_S = (fails: number) => Math.min(300, 10 * 2 ** Math.min(5, fails - 1));
+const MAX_LINES = 80; // news lines in one prompt (the newest)
+const TURN_TRIES = 2; // runs on one AI turn that didn't end it, then the server ends it
+
+const MODEL_RE = /^[A-Za-z0-9][\w.:/[\]-]{0,79}$/;
+const EFFORT_RE = /^[a-z]{2,10}$/;
+
+/** Player actions that never need the DM by themselves (they still show in the next run's news). */
+const QUIET_ACTIONS = new Set(['move', 'ping', 'say', 'roll', 'narrate', 'endTurn', 'face', 'emote', 'sceneReady', 'react', 'equip', 'unequip', 'takeItem', 'takeGold', 'dropItem', 'splitGold', 'spendHitDice', 'draw', 'drawing', 'clearDrawings', 'placeClock']);
+/** What the human DM does at the DM screen that is meant for the AI. */
+const DM_WAKES = new Set(['dmChat', 'answerAsk', 'aiRequest', 'jobAdd', 'jobRetry']);
+
+/** The creature whose turn it is, when the AI plays it (an NPC, or a PC no online human plays). */
+export function aiTurn(s: GameState): { stamp: string; name: string } | undefined {
+  const cb = s.combat;
+  if (!cb || s.settings.aiRole === 'npcs' || s.settings.aiRole === 'off') return undefined;
+  const cur = cb.order[cb.turn];
+  const tok = cur && s.scenes[s.activeScene]?.tokens[cur.tokenId];
+  const c = tok?.charId ? s.characters[tok.charId] : undefined;
+  if (!c || humanHolder(s, c)) return undefined;
+  if (c.kind === 'pc' && c.player && s.players[c.player]?.online) return undefined; // a human's own PC, online
+  return { stamp: `${cb.round}:${cb.turn}:${cur.tokenId}`, name: c.sheet.name };
+}
+
+/** Which of the news needs the DM now: short reasons (empty = nothing; the news then waits for the next run). */
+export function wakeReasons(s: GameState, got: HubEvent[], logs: LogEntry[]): string[] {
+  const out: string[] = [];
+  const npcsOnly = s.settings.aiRole === 'npcs';
+  for (const h of got) {
+    if (h.kind === 'event') {
+      const e = h.event as { type?: string; who?: string; name?: string; token?: string; id?: string; status?: string };
+      if (e.type === 'say') out.push(`${e.who || 'someone'} spoke`);
+      else if (e.type === 'roll' && !npcsOnly) out.push(`${e.who || 'someone'} rolled`);
+      else if (e.type === 'turn' && aiTurn(s)?.stamp.endsWith(`:${e.token}`)) out.push(`${e.name}'s turn (yours to play)`);
+      else if (e.type === 'job' && ['ready', 'failed', 'cancelled'].includes(String(e.status)) && !npcsOnly) out.push(`job ${e.id} ${e.status}`);
+    } else if (h.kind === 'action') {
+      const a = (h.action || {}) as { type?: string };
+      const type = String(a.type);
+      if (h.role === 'dm' || h.who === 'DM') {
+        if (DM_WAKES.has(type)) out.push(type === 'dmChat' ? 'the human DM wrote to you' : type === 'answerAsk' ? 'the human DM answered your question' : `the human DM: ${type}`);
+      } else if (!QUIET_ACTIONS.has(type) && !(type === 'use' && s.combat) && !(npcsOnly && type !== 'talkReply')) out.push(`${h.who || 'a player'}: ${type}`);
+    } else if (h.kind === 'pass' || h.kind === 'stream') out.push(h.kind === 'pass' ? 'passed on to you' : 'Twitch chat');
+  }
+  if (!npcsOnly)
+    for (const e of logs) {
+      if (e.kind === 'sys' || e.kind === 'act') out.push(e.text.length > 60 ? e.text.slice(0, 57) + '...' : e.text);
+      else if (e.kind === 'roll' && !s.combat) out.push('a rules result');
+    }
+  return [...new Set(out)];
+}
+
+/** What waits on the DM whatever the news says: run once for it when the app DM starts (and the AI's turn after each run). */
+export function todoReasons(s: GameState): string[] {
+  const out: string[] = [];
+  const turn = aiTurn(s);
+  if (turn) out.push(`${turn.name}'s turn (yours to play)`);
+  if (unanswered(s).length) out.push('the human DM wrote to you');
+  if (s.settings.aiRole !== 'npcs') {
+    if (s.queue.some(q => q.kind !== 'join' || s.settings.aiApproves)) out.push('the queue has items for you');
+    if ((s.requests || []).some(r => r.status === 'open')) out.push('open DM requests');
+  }
+  return out;
+}
+
+/** The whole prompt of one run (English: it is for the AI). */
+export function runPrompt(s: GameState, o: { look: string; lines: string[]; reasons: string[]; retry?: string }): string {
+  const notes = findTopic(s, AIDM_NOTES);
+  const text = notes?.text.trim() || '';
+  const lines = o.lines.length > MAX_LINES ? [`(${o.lines.length - MAX_LINES} older lines left out)`, ...o.lines.slice(-MAX_LINES)] : o.lines;
+  const role = s.settings.aiRole === 'off' ? 'full' : s.settings.aiRole;
+  return [
+    appDmRules(role),
+    '',
+    '=== Briefing: the table now (look_at_table) ===',
+    o.look,
+    '',
+    `=== Your running notes (note topic "${AIDM_NOTES}") ===`,
+    text ? (text.length > 2000 ? '...' + text.slice(-2000) : text) : '(none yet)',
+    '',
+    '=== Why you are called ===',
+    ...o.reasons.map(r => `- ${r}`),
+    ...(o.retry ? [`- Your last run stopped early (${o.retry}). Check the recent log for what is already done; don't do it twice.`] : []),
+    '',
+    '=== New since your last run ===',
+    ...(lines.length ? lines : ['(nothing new)']),
+    '',
+    'Now react with the verge tools, then stop.',
+  ].join('\n');
+}
+
+/** Checks a settings patch from the DM screen; returns the cleaned patch or the refusal. */
+export function cleanPatch(p: Record<string, unknown>, file: AiDmConfig): Partial<AiDmConfig> | string {
+  const out: Partial<AiDmConfig> = {};
+  if ('enabled' in p) {
+    if (typeof p.enabled !== 'boolean') return 'enabled: true or false';
+    out.enabled = p.enabled;
+  }
+  if ('cli' in p) {
+    if (!(CLIS as readonly string[]).includes(String(p.cli))) return `cli: one of ${CLIS.join(', ')}`;
+    if (p.cli === 'custom' && !file.command?.length) return 'A custom command is set in ai-dm.json ("command"), not here';
+    out.cli = p.cli as AiDmConfig['cli'];
+  }
+  for (const k of ['model', 'effort'] as const) {
+    if (!(k in p)) continue;
+    const v = String(p[k] ?? '').trim();
+    if (v && !(k === 'model' ? MODEL_RE : EFFORT_RE).test(v)) return `${k}: letters, digits and . : / - only`;
+    out[k] = v || undefined;
+  }
+  if ('maxPerHour' in p) {
+    const n = Number(p.maxPerHour);
+    if (!Number.isInteger(n) || n < 1 || n > 1000) return 'maxPerHour: 1 to 1000';
+    out.maxPerHour = n;
+  }
+  if ('timeoutS' in p) {
+    const n = Number(p.timeoutS);
+    if (!Number.isInteger(n) || n < 30 || n > 1800) return 'timeoutS: 30 to 1800';
+    out.timeoutS = n;
+  }
+  return out;
+}
+
+export function readAiDmConfig(file: string): AiDmConfig {
+  try {
+    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (j && typeof j === 'object' && !Array.isArray(j)) {
+      const cli = (CLIS as readonly string[]).includes(j.cli) ? j.cli : 'claude';
+      return { ...j, enabled: j.enabled === true, cli };
+    }
+  } catch {}
+  return { enabled: false, cli: 'claude' };
+}
+
+export function createAiDm(d: {
+  file: string; // <savesDir>/ai-dm.json
+  scratch: string; // a private folder for the runs (created; the caller removes it)
+  url: () => string; // the MCP endpoint the runs use (http://127.0.0.1:<port>/mcp)
+  token: () => string; // the MCP token (env of the run, never the command line)
+  state: () => GameState;
+  feed: DmFeed;
+  endTurn: () => void; // ends an AI turn that runs left open
+  onChange?: () => void; // the view changed (status, counts)
+  now?: () => number;
+  start?: (turn: TurnRun, opts: { timeoutS: number; logFile?: string; secrets?: string[] }) => Running;
+  check?: (a: AgentConfig) => Promise<CliCheck>;
+  noRealCli?: boolean;
+}) {
+  const now = d.now || Date.now;
+  const start = d.start || runAgent;
+  let cfg = readAiDmConfig(d.file);
+  let mtime = 0;
+  let cursor = d.feed.cursor();
+  let failedFrom: Cursor | null = null; // a failed run's news: retried with whatever came since
+  let retryWhy = '';
+  let running: Running | null = null;
+  let runs = 0, fails = 0, retryAt = 0, capped = false, force = false;
+  let error = '';
+  let starts: number[] = [];
+  let last: AiDmView['last'];
+  let check: CliCheck | undefined;
+  let checking: Promise<CliCheck> | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let burstAt = 0;
+  let turnTries = { stamp: '', n: 0 };
+  let catchUp = false; // the next run also looks at what waits on the DM (todoReasons): set when the app DM starts
+  let sent = '';
+  let stopped = false;
+
+  const opt = () => ({ maxPerHour: cfg.maxPerHour || DEFAULTS.maxPerHour, timeoutS: cfg.timeoutS || DEFAULTS.timeoutS, debounceMs: cfg.debounceMs ?? DEFAULTS.debounceMs });
+  const hourCount = () => (starts = starts.filter(t => now() - t < 3600_000)).length;
+
+  function view(): AiDmView {
+    const v: AiDmView = { status: 'off', runs, hour: hourCount(), maxPerHour: opt().maxPerHour, error: error || undefined, last };
+    if (!cfg.enabled) return v;
+    if (running) return { ...v, status: 'thinking' };
+    if (d.state().settings.aiRole === 'off') return { ...v, status: 'offline', why: 'roleOff' };
+    if (!check) return { ...v, status: 'offline', why: 'checking' };
+    if (!check.ok) return { ...v, status: 'offline', why: check.problem === 'login' || check.problem === 'testMode' ? check.problem : 'missing' };
+    if (capped) return { ...v, status: 'error', why: 'capped' };
+    if (retryAt > now()) return { ...v, status: 'error', why: 'failed', retryAt };
+    return { ...v, status: 'listening' };
+  }
+  function changed() {
+    const v = JSON.stringify(view());
+    if (v !== sent) (sent = v), d.onChange?.();
+  }
+
+  function later(ms: number) {
+    clearTimeout(timer);
+    if (stopped) return;
+    timer = setTimeout(tick, Math.max(0, ms));
+    timer.unref?.();
+  }
+  /** Something happened (a hub entry): look again after the quiet time (a burst waits at most 4x that). */
+  function poke() {
+    if (!cfg.enabled || stopped) return;
+    const t = now(), { debounceMs } = opt();
+    burstAt ||= t;
+    later(Math.min(debounceMs, burstAt + 4 * debounceMs - t));
+  }
+
+  async function runCheck(): Promise<CliCheck> {
+    if (checking) return checking;
+    const a = agent();
+    checking = (d.noRealCli && a.cli !== 'custom' ? Promise.resolve<CliCheck>({ ok: false, installed: false, problem: 'testMode' }) : (d.check || checkCli)(a))
+      .catch((e): CliCheck => ({ ok: false, installed: false, problem: 'missing', detail: (e as Error).message }))
+      .then(r => {
+        check = r;
+        checking = null;
+        changed();
+        poke();
+        return r;
+      });
+    return checking;
+  }
+  const agent = (): AgentConfig => ({ cli: cfg.cli, model: cfg.model, effort: cfg.effort, command: cfg.command, args: cfg.args });
+
+  function tick() {
+    burstAt = 0;
+    if (stopped || running || !cfg.enabled || !check?.ok || d.state().settings.aiRole === 'off') return changed();
+    const t = now(), o = opt();
+    if (retryAt > t && !force) {
+      later(retryAt - t);
+      return changed();
+    }
+    if (hourCount() >= o.maxPerHour) {
+      capped = true;
+      later(starts[0] + 3600_000 - t + 50);
+      return changed();
+    }
+    capped = false;
+    const s = d.state();
+    const from = failedFrom || cursor;
+    const news = d.feed.newsAfter(from);
+    const reasons = wakeReasons(s, news.got, news.logs);
+    if (catchUp) reasons.push(...todoReasons(s).filter(r => !reasons.includes(r)));
+    catchUp = false;
+    const turn = aiTurn(s);
+    if (turn && !reasons.some(r => r.endsWith('(yours to play)'))) {
+      // the AI's turn is still open after a run (it stopped early): try again, then end it for the table's sake
+      if (turnTries.stamp === turn.stamp && turnTries.n >= TURN_TRIES) {
+        turnTries = { stamp: '', n: 0 };
+        d.endTurn();
+        return later(o.debounceMs);
+      }
+      reasons.push(`${turn.name}'s turn (yours to play)`);
+    }
+    if (force) reasons.unshift('the human DM pressed Wake: look at the table and carry on (answer anything waiting, play the turn if it is yours)');
+    if (failedFrom && !reasons.length) reasons.push('your last run failed before it finished');
+    if (!reasons.length) return changed(); // the news waits for the next run
+    if (turn) turnTries = turnTries.stamp === turn.stamp ? { stamp: turn.stamp, n: turnTries.n + 1 } : { stamp: turn.stamp, n: 1 };
+    const retry = failedFrom ? retryWhy : '';
+    cursor = news.cursor;
+    failedFrom = null;
+    force = false;
+    const prompt = runPrompt(s, { look: d.feed.look(), lines: d.feed.lines(news.got, news.logs), reasons, retry });
+    launch(prompt, from, reasons[0]);
+  }
+
+  function launch(prompt: string, from: Cursor, why: string) {
+    const o = opt(), t0 = now(), token = d.token();
+    let turn: TurnRun;
+    try {
+      turn = buildTurn(agent(), { url: d.url(), key: token, keyEnv: 'VERGE_MCP_TOKEN', prompt, dir: path.join(d.scratch, 'run') });
+    } catch (e) {
+      return fail(`could not start: ${(e as Error).message}`, from);
+    }
+    starts.push(t0);
+    runs++;
+    const r = (running = start(turn, { timeoutS: o.timeoutS, logFile: path.join(d.scratch, 'last-run.log'), secrets: [token] }));
+    changed();
+    void r.done.then(res => {
+      if (running !== r) return; // stopped
+      running = null;
+      const ok = res.code === 0 && !res.timedOut;
+      last = { at: t0, ms: now() - t0, ok, why };
+      if (ok) {
+        fails = 0;
+        retryAt = 0;
+        error = '';
+        changed();
+        return later(Math.min(300, opt().debounceMs)); // news from during the run, or the AI's turn still open
+      }
+      const tail = res.out.split(d.token()).join('<key>').trim().split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 300);
+      fail(res.timedOut ? `the run took longer than ${o.timeoutS} s and was stopped` : `exit ${res.code}: ${tail || '(no output)'}`, from);
+    });
+  }
+
+  function fail(why: string, from: Cursor) {
+    fails++;
+    error = why;
+    retryWhy = why.slice(0, 120);
+    failedFrom = from;
+    retryAt = now() + BACKOFF_S(fails) * 1000;
+    console.error(`[aidm] run failed (${fails} in a row, next try in ${BACKOFF_S(fails)} s): ${why}`);
+    void runCheck(); // a lost login shows as offline with its reason
+    later(retryAt - now());
+    changed();
+  }
+
+  /** Re-reads ai-dm.json when it changed on disk (edited by hand). */
+  function reload() {
+    try {
+      const m = fs.statSync(d.file).mtimeMs;
+      if (m === mtime) return;
+      mtime = m;
+    } catch {
+      return;
+    }
+    const before = JSON.stringify(agent()), was = cfg.enabled;
+    cfg = readAiDmConfig(d.file);
+    if (JSON.stringify(agent()) !== before) check = undefined;
+    if (!cfg.enabled && running) {
+      const r = running; // switched off: the run stops now
+      running = null;
+      r.stop();
+    }
+    if (cfg.enabled && (!check || !was)) begin();
+    changed();
+  }
+  /** The app DM starts (or its CLI changed): check the CLI; once it's fine, do what waits on the DM. */
+  function begin() {
+    cursor = d.feed.cursor(); // old news isn't news
+    failedFrom = null;
+    fails = 0;
+    retryAt = 0;
+    error = '';
+    catchUp = true;
+    void runCheck(); // pokes when done
+  }
+
+  function save(patch: Partial<AiDmConfig>) {
+    const disk = (() => {
+      try {
+        return JSON.parse(fs.readFileSync(d.file, 'utf8'));
+      } catch {
+        return {};
+      }
+    })();
+    const next = { ...disk, ...patch };
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    fs.mkdirSync(path.dirname(d.file), { recursive: true });
+    fs.writeFileSync(d.file, JSON.stringify(next, null, 2) + '\n');
+    reload();
+  }
+
+  if (cfg.enabled) {
+    try {
+      mtime = fs.statSync(d.file).mtimeMs;
+    } catch {}
+    begin();
+  }
+
+  return {
+    poke,
+    view,
+    /** Counts as a DM at the table (server/app.ts dmAway and the presence badge). */
+    present: () => {
+      const st = view().status;
+      return st === 'listening' || st === 'thinking';
+    },
+    config: () => ({ ...cfg }),
+    /** GET /api/aidm and POST {op: set | check | wake} (DM only; app.ts checks that). */
+    async api(method: string, b: any): Promise<object | string> {
+      reload();
+      if (method === 'POST') {
+        if (b.op === 'set') {
+          const p = cleanPatch(b.patch && typeof b.patch === 'object' ? b.patch : {}, cfg);
+          if (typeof p === 'string') return p;
+          save(p);
+        } else if (b.op === 'check') {
+          check = undefined;
+          await runCheck();
+        } else if (b.op === 'wake') {
+          if (!cfg.enabled) return 'The app-run AI DM is off';
+          if (running) return { ...info(), busy: true }; // it is awake: no second run
+          fails = 0;
+          retryAt = 0;
+          capped = false;
+          force = true;
+          if (!check?.ok) await runCheck(); // runs with force once the check is fine
+          else later(0);
+        } else return 'Unknown operation';
+      }
+      return info();
+    },
+    stop() {
+      stopped = true;
+      clearTimeout(timer);
+      const r = running;
+      running = null;
+      r?.stop();
+    },
+  };
+
+  /** What the AI tab shows: the settings (no secrets: a custom command is the DM's own), the status, the check. */
+  function info() {
+    const c = cfg;
+    return {
+      config: { enabled: c.enabled, cli: c.cli, model: c.model || '', effort: c.effort || '', maxPerHour: opt().maxPerHour, timeoutS: opt().timeoutS, command: c.cli === 'custom' ? (c.command || []).join(' ') : undefined, hasCommand: !!c.command?.length },
+      view: view(),
+      check: check ? { ...check, detail: check.detail?.slice(0, 300) } : undefined,
+      untested: UNTESTED.has(c.cli),
+      testMode: !!d.noRealCli,
+    };
+  }
+}
+export type AiDm = ReturnType<typeof createAiDm>;

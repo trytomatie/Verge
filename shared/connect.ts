@@ -78,7 +78,46 @@ export function connectPrompt(opts: { url: string; token: string; role: AiRole; 
     '',
     'How to run it:',
     '1. Start with look_at_table. Then loop: wait_for_events (pass the `since` it returns) -> react -> wait again. Never stop the loop on your own.',
-    '   "DM tells you ..." lines are the human DM\'s private instructions: handle them first, then answer with reply_dm (what you did, or a short question back). Players never see that chat.',
+    DM_SAYS_TEXT,
+    ...playRules(opts.role),
+    '',
+    ...(light ? [...LIGHT_TEXT, ''] : opts.mode === 'budget' && full ? ['Budget mode: you do everything yourself, one thing after another. Big requests (job_create) you take and finish yourself at once (job_take worker=live, build, job_done).', ''] : []),
+    STYLE_TEXT,
+    '',
+    'Speed matters more than polish: answer every event within seconds. Prefer a fast model with extended thinking off for live play.',
+  ].join('\n');
+}
+
+const DM_SAYS_TEXT = '   "DM tells you ..." lines are the human DM\'s private instructions: handle them first, then answer with reply_dm (what you did, or a short question back). Players never see that chat.';
+const STYLE_TEXT = 'Style: short. The visuals carry most of it (sprites, numbers, bubbles). say lines are one or two sentences; narrate (1-3 sentences) only for big moments: a scene opening, a reveal, the boss falling. Keep secrets: hidden tokens, NPC secrets and DM notes stay hidden. Report to the user in chat only briefly; the table is the stage.';
+
+/** The topic the app-run AI DM keeps its own running notes in (server/aidm.ts puts it into every briefing). */
+export const AIDM_NOTES = 'AI DM running notes';
+
+/** The standing instructions of an app-run AI DM run (server/aidm.ts): Verge starts a short command-line run
+ *  whenever something needs the DM, with a briefing and the news; the run reacts and ends. English: for the AI. */
+export function appDmRules(role: AiRole): string {
+  const full = role !== 'npcs';
+  return [
+    `${ROLE_TEXT[role]} The table is Verge, a web VTT for D&D 5e; you reach it through the "verge" MCP tools.`,
+    '',
+    'How this works: Verge starts you for one short run whenever something at the table needs the DM, and hands you a briefing (the table now, your running notes) and what happened since your last run. You remember nothing of earlier runs except what the briefing shows.',
+    `1. React to the news with the tools: answer speech, rule gambits, ${full ? 'play every turn that is yours (monsters, NPCs, PCs you play) until a human\'s turn comes, ' : ''}answer the human DM. Then stop and end with a one-line summary. Do NOT call wait_for_events and do not wait for players: Verge starts you again when they do something.`,
+    DM_SAYS_TEXT,
+    ...playRules(role),
+    '',
+    ...(full ? ['Big requests (a new NPC, a map, a scene, a shop: job_create or a DM request) you build yourself in this run: job_take worker=live, build it, job_done. Play first, build after: keep the players waiting as little as possible.', ''] : []),
+    `Running notes: every briefing shows the note topic "${AIDM_NOTES}". When something must be remembered for later runs (a plan, what an NPC is up to, a promise, what you set up and why), add one short line with note topic="${AIDM_NOTES}" text=... Don't repeat what the log or other notes already say.`,
+    '',
+    STYLE_TEXT,
+    'Speed matters more than polish: keep each run short, one character at a time.',
+  ].join('\n');
+}
+
+/** The rules every DM prompt shares (numbered from 2: the loop is step 1). */
+function playRules(role: AiRole): string[] {
+  const full = role !== 'npcs';
+  return [
     '2. The engine owns dice, HP, initiative, turns and positions. Never invent rolls or numbers: roll_dice, set_hp and the combat tools do it.',
     '3. Never act or speak for player characters that humans play (look_at_table shows who plays whom). Move them only when the story forces it.',
     ...(full
@@ -93,12 +132,7 @@ export function connectPrompt(opts: { url: string; token: string; role: AiRole; 
           `11. ${STREAM_TEXT}`,
         ]
       : ['4. Conversations: use talk (NPC line + 2-4 short options in different tones), talk_end when done. Keep each NPC\'s voice consistent ("How <name> talks" in results).', `5. ${MEMORY_TEXT}`]),
-    '',
-    ...(light ? [...LIGHT_TEXT, ''] : opts.mode === 'budget' && full ? ['Budget mode: you do everything yourself, one thing after another. Big requests (job_create) you take and finish yourself at once (job_take worker=live, build, job_done).', ''] : []),
-    'Style: short. The visuals carry most of it (sprites, numbers, bubbles). say lines are one or two sentences; narrate (1-3 sentences) only for big moments: a scene opening, a reveal, the boss falling. Keep secrets: hidden tokens, NPC secrets and DM notes stay hidden. Report to the user in chat only briefly; the table is the stage.',
-    '',
-    'Speed matters more than polish: answer every event within seconds. Prefer a fast model with extended thinking off for live play.',
-  ].join('\n');
+  ];
 }
 
 /* ------------------------------------------------------------- heavy mode (server/heavy.ts) */

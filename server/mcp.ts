@@ -425,10 +425,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     const deadline = Date.now() + Math.max(1, Math.min(50, a.timeout_s ?? 25)) * 1000;
     const got: HubEvent[] = [];
     let logs: LogEntry[] = [];
-    // Heavy mode: each role hears its own part (heavy.ts routes); another session's actions are news.
-    const { role, key } = me();
+    const { role } = me();
     const heavy = isHeavy(s0) && role !== 'main';
-    const mine = (e: HubEvent) => own.has(e.n) && (!heavy || (ownBy.get(e.n) ?? key) === key);
     const jobsFirst = () => (heavy && role === 'worker' && waitingJobs(st()).length ? [`Waiting jobs (take one with job_take):`, ...waitingJobs(st()).map(j => '  ' + jobLine(st(), j))] : []);
     // Wait until something not caused by the AI itself arrives (or the time is up).
     for (;;) {
@@ -436,32 +434,61 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       // shortcut: workers re-check every 2 s (a job filed over MCP wakes the hub only through its event)
       const evs = await hub.wait(h, Math.max(0, Math.min(heavy && role === 'worker' ? 2000 : Infinity, deadline - Date.now())));
       if (evs.length) h = evs[evs.length - 1].n;
-      got.push(...evs.filter(e => (a.include_own || !mine(e) || jobFinished(e)) && routes(st(), role, e, sessions.has('dispatch')))); // a helper's finished job counts even on the same connection
-      // Rules results that only went to the log (not the AI's own; say/narr/roll come as events).
-      // Heavy: workers get none, the dispatcher only system lines (DM requests).
-      // Rules results logged as 'roll' (attack hits/misses, spell saves) count too: only plain dice rolls come as events.
-      logs = heavy && role === 'worker' ? [] : st().log.filter(e => e.n > l0 && !e.ai && (heavy && role === 'dispatch' ? e.kind === 'sys' : e.kind === 'act' || e.kind === 'sys' || (e.kind === 'roll' && e.key !== 'log.roll')));
+      got.push(...evs.filter(e => hears(e, !!a.include_own)));
+      logs = logsAfter(l0);
       if (got.length || logs.length || Date.now() >= deadline) break;
     }
-    // A damage/miss event whose log line already says it ("X takes 7 fire damage") would read as a second hit.
+    const lines = [...jobsFirst(), ...newsLines(got, logs)];
+    if (lines.length) {
+      eventsAt = Date.now();
+      me().got = true;
+    }
+    lines.push(...newsContext(got, logs));
+    return [`since: ${h}:${st().logN}`, ...(lines.length ? lines : ['(nothing happened)'])].join('\n');
+  }
+
+  /** Is this hub entry news for the session calling (wait_for_events' filter)? Not the AI's own doing (heavy
+   *  mode: another session's actions are news), and each heavy role hears its own part (heavy.ts routes). */
+  function hears(e: HubEvent, includeOwn = false): boolean {
+    const { role, key } = me();
+    const heavy = isHeavy(st()) && role !== 'main';
+    const mine = own.has(e.n) && (!heavy || (ownBy.get(e.n) ?? key) === key);
+    return (includeOwn || !mine || jobFinished(e)) && routes(st(), role, e, sessions.has('dispatch')); // a helper's finished job counts even on the same connection
+  }
+  /** Rules results that only went to the log after log line `l0` (not the AI's own; say/narr/roll come as events).
+   *  Heavy: workers get none, the dispatcher only system lines (DM requests). Rules results logged as 'roll'
+   *  (attack hits/misses, spell saves) count too: only plain dice rolls come as events. */
+  function logsAfter(l0: number): LogEntry[] {
+    const { role } = me();
+    const heavy = isHeavy(st()) && role !== 'main';
+    if (heavy && role === 'worker') return [];
+    return st().log.filter(e => e.n > l0 && !e.ai && (heavy && role === 'dispatch' ? e.kind === 'sys' : e.kind === 'act' || e.kind === 'sys' || (e.kind === 'roll' && e.key !== 'log.roll')));
+  }
+  /** News -> lines. A damage/miss event whose log line already says it ("X takes 7 fire damage") would read as a second hit. */
+  function newsLines(got: HubEvent[], logs: LogEntry[]): string[] {
     const logText = logs.map(e => e.text).join(' | ');
     const evs = got.filter(e => {
       const ev = e.kind === 'event' ? (e.event as GameEvent) : undefined;
       return ev?.type !== 'damage' || !logText.includes(nameById(st(), ev.token));
     });
-    const lines = [...jobsFirst(), ...compact(st(), evs), ...logs.map(fmtLog)];
-    if (lines.length) {
-      eventsAt = Date.now();
-      me().got = true;
-    }
-    lines.push(...memCtx.lines(st(), talkersIn(st(), got))); // what the ones talking remember
+    return [...compact(st(), evs), ...logs.map(fmtLog)];
+  }
+  /** What goes with the news: the memory of the ones talking, past rulings like a new gambit, the sight warning. */
+  function newsContext(got: HubEvent[], logs: LogEntry[]): string[] {
+    const lines = memCtx.lines(st(), talkersIn(st(), got)); // what the ones talking remember
     for (const e of logs) { // a new gambit ("Wen tries ..."): the past rulings most like it (server/dmtools.ts)
       const like = e.key === 'log.tries' ? rulingsLine(st(), String(e.params?.text ?? '')) : '';
       if (like) lines.push(like);
     }
     const warn = sightNote(got.some(e => (e.action as { type?: string } | undefined)?.type === 'startCombat')); // a fight the DM started
     if (warn) lines.push(warn);
-    return [`since: ${h}:${st().logN}`, ...(lines.length ? lines : ['(nothing happened)'])].join('\n');
+    return lines;
+  }
+
+  /** For the app-run AI DM (server/aidm.ts): what wait_for_events would hand over after the cursor, right now
+   *  (no waiting), as the main session hears it. */
+  function newsAfter(c: { hub: number; log: number }) {
+    return { got: hub.since(c.hub).filter(e => hears(e)), logs: logsAfter(c.log), cursor: { hub: hub.last, log: st().logN } };
   }
 
   async function hotbarOf(charId: string): Promise<Hotbar | null> {
@@ -1106,5 +1133,13 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     await server.connect(transport);
     await transport.handleRequest(req, res);
   };
-  return Object.assign(handler, { metrics, tools: tools.map(t => t.name), sessions, presence });
+  /** The app-run AI DM's view of the table (server/aidm.ts): the same briefing and news as the tools give. */
+  const appDm = {
+    look,
+    newsAfter,
+    /** The news as lines, with the memories / rulings / sight warning that go with it (marks memories as shown). */
+    lines: (got: HubEvent[], logs: LogEntry[]) => [...newsLines(got, logs), ...newsContext(got, logs)],
+    cursor: () => ({ hub: hub.last, log: st().logN }),
+  };
+  return Object.assign(handler, { metrics, tools: tools.map(t => t.name), sessions, presence, appDm });
 }

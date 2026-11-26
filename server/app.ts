@@ -1,8 +1,10 @@
 // Verge server: one process holds the game, serves the web app, talks WebSocket to every client and
 // offers the AI an MCP endpoint. startServer() is the whole server; server/main.ts (the command line) and
 // desktop/main.ts (the Windows app) call it. Every folder can be given; the defaults are the repo's.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ClientMsg, ServerMsg } from '../shared/protocol.ts';
@@ -12,6 +14,7 @@ import { campaignStore } from './campaigns.ts';
 import { admitted, joinPlayer, leaveLobby, loginPlayer, requestJoin } from './lobby.ts';
 import { createHub } from './events.ts';
 import { createMcp } from './mcp.ts';
+import { createAiDm, type AiDm } from './aidm.ts';
 import { createSeatMcp } from './seat-mcp.ts';
 import { createSeatStore } from './seats.ts';
 import { staleJobIds } from './heavy.ts';
@@ -101,15 +104,19 @@ export async function startServer(opts: ServerOptions = {}) {
   const send = (ws: WebSocket, m: ServerMsg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m));
   let aiLink: GameState['aiLink']; // is an AI connected over MCP (listening / busy)? Not saved; the DM's view gets it
   let aiPresence: GameState['aiPresence'] = 'away'; // here / dozing / waking / away (server/presence.ts); everyone sees it
+  // the app-run AI DM (server/aidm.ts), made once the port is known; while it listens or thinks it is a DM at the table
+  let aidm: AiDm | undefined;
+  const presenceNow = (): NonNullable<GameState['aiPresence']> => (aidm?.present() ? 'here' : aiPresence || 'away');
   // Clearly no DM: no DM page connected for DM_GRACE (a reload or a server restart doesn't count) and the AI DM
   // away (or switched off). Players can't attack or cast then (rules/combat.ts use).
   const DM_GRACE = 30_000;
   let dmLeftAt = Date.now();
   const dmAway = () =>
-    ![...clients.values()].some(w => w.role === 'dm') && Date.now() - dmLeftAt > DM_GRACE && (table.state.settings.aiRole === 'off' || aiPresence === 'away');
+    ![...clients.values()].some(w => w.role === 'dm') && Date.now() - dmLeftAt > DM_GRACE && (table.state.settings.aiRole === 'off' || presenceNow() === 'away');
   const stateFor = (who: Who): GameState => {
-    const p = table.state.settings.aiRole === 'off' ? undefined : aiPresence;
-    const v = who.role === 'dm' ? { ...viewFor(table.state, who), aiLink, aiPresence: p, stream: stream.view() } : { ...viewFor(table.state, who), aiPresence: p };
+    const p = table.state.settings.aiRole === 'off' ? undefined : presenceNow();
+    const dmRun = aidm?.view();
+    const v = who.role === 'dm' ? { ...viewFor(table.state, who), aiLink, aiPresence: p, stream: stream.view(), aiDm: dmRun?.status === 'off' ? undefined : dmRun } : { ...viewFor(table.state, who), aiPresence: p };
     return { ...v, scenes: Object.fromEntries(Object.entries(v.scenes).map(([id, sc]) => [id, packScene(sc)])) }; // big cell lists as run lengths (net.ts unpacks)
   };
   let broadcastQueued = false;
@@ -551,6 +558,12 @@ export async function startServer(opts: ServerOptions = {}) {
         const r = seatMcp.api(req.method || 'GET', req.method === 'POST' ? await body(req, 10_000) : {});
         return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, r);
       }
+      // the app-run AI DM (DM only): settings, the CLI check, status, Wake (server/aidm.ts api)
+      if (p === '/api/aidm') {
+        if (who?.role !== 'dm' || !originOk(req) || !aidm) return json(res, 403, { error: 'DM only' });
+        const r = await aidm.api(req.method || 'GET', req.method === 'POST' ? await body(req, 10_000) : {});
+        return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, r);
+      }
       // the DM's own music and ambience: upload (raw body, ?name=) and list; served under /c/audio/
       if (p === '/api/audio') {
         if (who?.role !== 'dm' || !originOk(req)) return json(res, 403, { error: 'DM only' });
@@ -688,6 +701,22 @@ export async function startServer(opts: ServerOptions = {}) {
     throw e;
   }
   const port = (server.address() as import('node:net').AddressInfo).port;
+  // The app-run AI DM: off unless <savesDir>/ai-dm.json switches it on (the AI tab). Its runs reach /mcp on this
+  // machine with the MCP token (in their environment / a config file in a private temp folder, never on the
+  // command line). VERGE_NO_AI_CLI=1 (the e2e server) runs no real CLI.
+  const aidmScratch = path.join(os.tmpdir(), `verge-aidm-${crypto.randomBytes(6).toString('hex')}`);
+  aidm = createAiDm({
+    file: path.join(savesDir, 'ai-dm.json'),
+    scratch: aidmScratch,
+    url: () => `http://127.0.0.1:${port}/mcp?name=app-dm`,
+    token: () => cfg.mcpToken,
+    state: () => table.state,
+    feed: mcp.appDm,
+    endTurn: () => void table.act({ role: 'ai' }, { type: 'nextTurn' }), // runs left the AI's turn open twice: the table goes on
+    onChange: broadcastState, // the DM's status card, and the presence everyone sees
+    noRealCli: process.env.VERGE_NO_AI_CLI === '1',
+  });
+  const unlistenAidm = hub.listen(() => aidm?.poke());
   const local = `http://localhost:${port}`;
   /** The link for players in the home network ('' when they can't reach the table), read again each time: a laptop may change networks. */
   const homeLink = () => lanUrl(port, loopbackOnly);
@@ -755,6 +784,9 @@ export async function startServer(opts: ServerOptions = {}) {
       stopped ??= (async () => {
         closeTunnel();
         clearInterval(staleTimer);
+        unlistenAidm();
+        aidm?.stop(); // a run going now is stopped with its process tree
+        fs.rmSync(aidmScratch, { recursive: true, force: true });
         twitch?.disconnect();
         stream.stop(); // writes its stream.json
         seatMcp.stop();
