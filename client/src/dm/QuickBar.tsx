@@ -84,6 +84,8 @@ export function QuickBar<D extends QuickDef>({ dm, def, icon, slotProps, lamp, d
             onDragEnd={ev => ev.dataTransfer.dropEffect === 'none' && commit(l => clearQuick(l, i))}
             onContextMenu={ev => ev.preventDefault()} // removing is drag-off only
             onMouseEnter={ev => (r => setTip({ i, d, left: r.right + 10, top: r.top }))(ev.currentTarget.getBoundingClientRect())} onMouseLeave={() => setTip(x => (x?.i === i ? null : x))}
+            // keyboard users get the same tip (name, what it does) when a slot takes the focus
+            onFocus={ev => (r => setTip({ i, d, left: r.right + 10, top: r.top }))(ev.currentTarget.getBoundingClientRect())} onBlur={() => setTip(x => (x?.i === i ? null : x))}
             onClick={() => !d.off && d.run()}>
             {icon(d)}
             {d.sound && <i className="sfxbadge" aria-hidden />}
@@ -93,7 +95,7 @@ export function QuickBar<D extends QuickDef>({ dm, def, icon, slotProps, lamp, d
         );
       })}
       {tip && (
-        <div className="win col tip quickbar-tip" style={{ left: tip.left, top: tip.top }}>
+        <div className="win col tip quickbar-tip" role="tooltip" style={{ left: tip.left, top: tip.top }}>
           <b>{(def(slots[tip.i]) ?? tip.d).label}</b>
           <span>{(def(slots[tip.i]) ?? tip.d).tip}</span>
           <span className="tip-foot dim">{t('dm.quickSlotHint')}</span>

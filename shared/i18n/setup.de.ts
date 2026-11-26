@@ -25,4 +25,17 @@ export const setupDe: Record<string, string> = {
   'setup.camp.restoreTip': 'Holt den Spielstand von vor dem Zurücksetzen zurück. Der jetzige wird zur Sicherung, du kannst also zurückwechseln.',
   'setup.camp.restoreActive': 'Öffne eine andere Kampagne, um sie wiederherzustellen',
   'setup.camp.restored': '{name}: die Sicherung ist zurück',
+  // die Karte Erste Schritte im SL-Bildschirm
+  'setup.start.title': 'Erste Schritte',
+  'setup.start.lead': 'Ein paar Schritte, bis der Tisch bereit ist. Jeder Knopf bringt dich hin.',
+  'setup.start.campaign': 'Neue Kampagne...',
+  'setup.start.map': 'Karte hinzufügen',
+  'setup.start.creatures': 'Monster und NSC hinzufügen',
+  'setup.start.players': 'Spieler einladen',
+  'setup.start.done': 'Erledigt',
+  'setup.start.foot': 'In den Einstellungen lässt sich diese Karte wieder zeigen.',
+  'setup.start.hide': 'Erste Schritte ausblenden',
+  'setup.start.hideTip': 'Diese Karte für diese Kampagne ausblenden (die Einstellungen holen sie zurück)',
+  'setup.start.show': 'Erste Schritte zeigen',
+  'setup.start.showTip': 'Der Kasten mit den ersten Schritten über der Spielkarte, bis jeder Schritt erledigt ist',
 };

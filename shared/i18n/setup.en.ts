@@ -25,4 +25,17 @@ export const setupEn: Record<string, string> = {
   'setup.camp.restoreTip': 'Bring back the save from before the reset. The save you have now becomes the backup, so you can switch back.',
   'setup.camp.restoreActive': 'Open another campaign to restore it',
   'setup.camp.restored': '{name}: the backup is back',
+  // the Getting started card on the DM screen (client/src/dm/GettingStarted.tsx)
+  'setup.start.title': 'Getting started',
+  'setup.start.lead': 'A few steps to get a table ready. Each button takes you there.',
+  'setup.start.campaign': 'New campaign...',
+  'setup.start.map': 'Add a map',
+  'setup.start.creatures': 'Add monsters and NPCs',
+  'setup.start.players': 'Invite players',
+  'setup.start.done': 'Done',
+  'setup.start.foot': 'Settings can show this card again.',
+  'setup.start.hide': 'Hide Getting started',
+  'setup.start.hideTip': 'Hide this card for this campaign (Settings can bring it back)',
+  'setup.start.show': 'Show Getting started',
+  'setup.start.showTip': 'The card with the first steps on the map, until every step is done',
 };

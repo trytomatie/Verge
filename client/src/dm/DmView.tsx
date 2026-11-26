@@ -58,6 +58,7 @@ import { HintsToggle, PaceReadout } from './AiExtras.tsx';
 import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
 import { FightPicker, noSend, ReplayBar, useReplay, type Replay } from '../replay/Replay.tsx';
+import { DM_TAB, GettingStarted, GettingStartedToggle } from './GettingStarted.tsx';
 import './dmscreen.css';
 
 export type CardRef = { kind: 'token' | 'char' | 'npc' | 'scene' | 'queue'; id: Id } | { kind: 'log'; n: number };
@@ -219,6 +220,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           <div className="join-stack">
             <JoinToast state={state} />
             <StuckNotice state={state} />
+            {!rv && <GettingStarted state={state} onPanel={() => setDrawer('right')} />}
           </div>
           <DockTabs mode={dock} setMode={setDockMode} />
           <SceneEditorHost state={state} />
@@ -563,7 +565,13 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
       else if (r.type === 'handout') setTab('handouts');
     };
     window.addEventListener(OPEN_REF, go);
-    return () => window.removeEventListener(OPEN_REF, go);
+    // the Getting started card's buttons (GettingStarted.tsx showDmTab)
+    const pick = (e: Event) => {
+      const k = (e as CustomEvent<string>).detail;
+      if ((BROWSE_TABS as readonly string[]).includes(k)) setTab(k as BrowseTab);
+    };
+    window.addEventListener(DM_TAB, pick);
+    return () => (window.removeEventListener(OPEN_REF, go), window.removeEventListener(DM_TAB, pick));
   }, []);
   const [notes, setNotes] = useState(state.notes || '');
   const pcs = Object.values(state.characters).filter(c => c.kind === 'pc');
@@ -683,6 +691,7 @@ function SettingsPanel({ state }: { state: GameState }) {
   return (
     <div className="col">
       <LangPicker />
+      <GettingStartedToggle state={state} />
       <StopTable />
       <TableInvite />
       <LobbySettings state={state} />

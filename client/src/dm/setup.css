@@ -6,3 +6,12 @@
 .camp-name { min-width: 0; overflow-wrap: anywhere; }
 .camp-warn { gap: 6px; padding: 6px 8px; border: 2px solid var(--warn, #d9734e); background: rgba(217, 115, 78, .08); }
 .camp-backup { gap: 6px; padding: 0 4px; font-size: 14px; }
+
+/* Getting started: in the map's top-right join stack, under any join request */
+.setup-card { gap: 6px; max-height: calc(100% - 16px); overflow: auto; }
+.setup-lead, .setup-foot { font-size: 14px; }
+.setup-steps { margin: 0; padding: 0; list-style: none; gap: 4px; }
+.setup-step { display: flex; align-items: center; gap: 6px; }
+.setup-step .chip { flex: 1 1 auto; text-align: left; white-space: normal; }
+.setup-tick { flex: none; width: 16px; color: var(--ok, #8fd18f); text-align: center; }
+.setup-step.done .chip { color: var(--ink-dim); }

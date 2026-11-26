@@ -619,6 +619,7 @@ export interface Settings {
   twitchChannel?: string; // the Twitch channel whose chat the stream hooks read (server/stream.ts); not secret, no token
   readyCheck?: boolean; // false: scene switches happen at once (default: online players confirm first, server/sceneready.ts)
   difficulty?: 'story' | 'normal' | 'hard' | 'brutal'; // the fights' target (shared/difficulty.ts; default 'normal' = medium to hard)
+  setupHidden?: boolean; // DM screen: the Getting started card was put away for this campaign (shared/setup.ts showSetup)
 }
 
 /** A shop the DM sets up; players it is open to trade with it (server/shop.ts). */
