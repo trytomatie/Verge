@@ -261,7 +261,7 @@ export function dmTokenItems(state: GameState, tokenId: Id, h: { openCard: () =>
     }) });
   }
   // a map object with a side picture: turn it 90 degrees
-  if (tk.prop?.side) out.push({ id: 'turn', label: t('obj.turn'), icon: uiIcon('icon_skill_acrobatics'), on: () => send({ type: 'updateToken', token: tk.id, facing: tk.facing === 'left' || tk.facing === 'right' ? 'down' : 'right' }) });
+  if (tk.prop?.side) out.push({ id: 'turn', label: t('obj.turn'), icon: uiIcon('icon_skill_acrobatics'), on: () => send({ type: 'updateToken', token: tk.id, facing: tk.facing === 'right' ? 'left' : tk.facing === 'left' ? 'down' : 'right' }) }); // front, right, left
   out.push({ id: 'hide', label: tk.hidden ? t('tm.reveal') : t('tm.hide'), icon: uiIcon(tk.hidden ? 'icon_skill_perception' : 'icon_cond_hidden'), on: () => send({ type: 'updateToken', token: tk.id, hidden: !tk.hidden }) });
   if (c) {
     out.push({ id: 'side', label: t('tm.side'), icon: uiIcon('icon_stat_ac'), hint: t(`side.${c.side}`), sub: SIDES.map(s => ({ id: `side:${s}`, label: t(`side.${s}`), checked: c.side === s, on: () => send({ type: 'setSide', char: c.id, side: s }) })) });

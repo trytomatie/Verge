@@ -274,14 +274,17 @@ export class TokenView {
     for (const ch of this.body.removeChildren()) ch.destroy();
     this.spr = null;
     const sig = this.sig;
-    // turned (facing left or right) an object shows its side picture
-    const url = prop.side && (d.t.facing === 'left' || d.t.facing === 'right') ? prop.side : prop.url;
+    // turned (facing left or right) an object shows its side picture: drawn facing left, mirrored for right (a
+    // bench's backrest then sits on its left, the sitter looking right)
+    const turned = !!prop.side && (d.t.facing === 'left' || d.t.facing === 'right');
+    const url = turned ? prop.side! : prop.url;
     Assets.load<Texture>(url).then(tex => {
       if (this.sig !== sig || this.root.destroyed) return;
       tex.source.scaleMode = 'nearest';
       const s = new Sprite(tex);
       s.anchor.set(0.5, 1);
       s.scale.set(unitPx(g) / prop.px);
+      if (turned && d.t.facing === 'right') s.scale.x *= -1;
       s.position.set(0, u * 0.1); // the root sits at the feet, 0.9 down the square
       this.body.addChild(s);
     }, () => {});
