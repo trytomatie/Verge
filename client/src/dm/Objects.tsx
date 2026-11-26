@@ -29,7 +29,7 @@ export function useObjectCatalog(): CatalogObject[] {
 
 /** What an object does on the map, in the DM's words. */
 function rules(o: CatalogObject) {
-  const r = [o.block === 'full' ? t('obj.blockFull') : o.block === 'low' ? t('obj.blockLow') : '', o.movable ? t('obj.movable') : '', o.hp ? t('obj.hp', { hp: o.hp, ac: o.ac ?? 10 }) : '', o.door ? t('obj.door') : ''];
+  const r = [o.block === 'full' ? t('obj.blockFull') : o.block === 'low' ? t('obj.blockLow') : '', o.movable ? t('obj.movable') : '', o.hp ? t('obj.hp', { hp: o.hp }) : '', o.door ? t('obj.door') : ''];
   return r.filter(Boolean).join(' · ');
 }
 

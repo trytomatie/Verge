@@ -48,11 +48,11 @@ test('a crate blocks the way; a full object blocks sight, a low one only gives h
 
 test('the DM places an object from the catalog with its rules, one square; bad pictures are refused', () => {
   const t = createTable(makeState());
-  const r = t.act(DM, { type: 'placeToken', name: 'crate', x: 4, y: 2, size: 3, prop: { url: '/assets/objects/crate.png', px: 64, obj: 'crate', block: 'low', movable: true, hp: { max: 10 }, ac: 15 } });
+  const r = t.act(DM, { type: 'placeToken', name: 'crate', x: 4, y: 2, size: 3, prop: { url: '/assets/objects/crate.png', px: 64, obj: 'crate', block: 'low', movable: true, hp: { max: 10 } } });
   assert.ok(r.ok);
   const tok = Object.values(t.state.scenes.s1.tokens).find(x => x.prop?.obj === 'crate')!;
   assert.equal(tok.size, 1, 'an object takes exactly one square');
-  assert.deepEqual(tok.prop, { url: '/assets/objects/crate.png', px: 64, obj: 'crate', block: 'low', movable: true, hp: { max: 10, cur: 10 }, ac: 15 });
+  assert.deepEqual(tok.prop, { url: '/assets/objects/crate.png', px: 64, obj: 'crate', block: 'low', movable: true, hp: { max: 10, cur: 10 } });
   assert.equal(t.act(DM, { type: 'placeToken', x: 1, y: 1, prop: { url: 'https://example.com/x.png', px: 64 } }).ok, false);
   assert.equal(t.act(DM, { type: 'placeToken', charId: 'wen', x: 1, y: 1, prop: { url: '/assets/objects/crate.png', px: 64 } }).ok, false);
 });
@@ -87,18 +87,17 @@ test('pushing needs the object next to you, movable, and a free square behind it
   assert.equal(play([crate(2, 1)], ['0,1']).act(P1, { type: 'shove', token: 'tw', object: 'cr', pull: true }).ok, false, 'no room to step back');
 });
 
-test('a weapon breaks an object: a hit takes HP off, at 0 it leaves the map', () => {
-  const t = play([crate(2, 1, { hp: { cur: 10, max: 10 }, ac: 15 })], [], n => n); // every die shows its highest face: a natural 20, then 6s
-  const r = t.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: ['cr'] });
-  assert.ok(r.ok, JSON.stringify(r));
-  assert.equal(t.state.scenes.s1.tokens.cr, undefined, 'a crit of 2d6+3 = 15 breaks a 10 HP crate');
-  const miss = play([crate(2, 1, { hp: { cur: 10, max: 10 }, ac: 15 })], [], () => 1); // natural 1s
-  assert.ok(miss.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: ['cr'] }).ok);
-  assert.equal(miss.state.scenes.s1.tokens.cr.prop!.hp!.cur, 10);
+test('a weapon always hits an object (no AC): its damage comes off the HP, at 0 it leaves the map', () => {
+  const t = play([crate(2, 1, { hp: { cur: 10, max: 10 } })], [], () => 1); // the lowest roll still hits
+  assert.ok(t.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: ['cr'] }).ok);
+  assert.equal(t.state.scenes.s1.tokens.cr.prop!.hp!.cur, 6, 'Shortsword 1d6+3 with a 1: 4 damage');
+  assert.ok(t.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: ['cr'] }).ok);
+  assert.ok(t.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: ['cr'] }).ok);
+  assert.equal(t.state.scenes.s1.tokens.cr, undefined, '4 + 4 + 4 breaks a 10 HP crate');
 });
 
 test('a broken door stays open', () => {
-  const door: Token = { id: 'dr', name: 'door', x: 2, y: 1, size: 1, prop: { url: '/assets/objects/door-ew.png', px: 64, door: true, hp: { cur: 5, max: 5 }, ac: 15 } };
+  const door: Token = { id: 'dr', name: 'door', x: 2, y: 1, size: 1, prop: { url: '/assets/objects/door-ew.png', px: 64, door: true, hp: { cur: 5, max: 5 } } };
   const t = play([door], ['2,0', '2,2'], n => n);
   t.state.scenes.s1.doors = [{ id: 'd1', cells: ['2,1'] }];
   assert.ok(t.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: ['dr'] }).ok);

@@ -392,14 +392,14 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
   placeToken(ctx, a: { charId?: Id; libraryId?: Id; name?: string; x: number; y: number; hidden?: boolean; size?: number; prop?: Token['prop'] }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM places tokens';
     // a map object: a marker token with a picture (from the object catalog, /assets/objects/..., or an uploaded map
-    // picture, /c/maps/...) and its rules (block, movable, hp, ac), one square
+    // picture, /c/maps/...) and its rules (block, movable, hp), one square
     let prop: Token['prop'];
     if (a.prop) {
       const p = a.prop;
       if (a.charId || a.libraryId) return 'A map object is a marker, not a character';
       if (!/^\/(c\/maps|assets\/objects)\/[\w.-]+$/.test(p.url) || !(p.px >= 8 && p.px <= 1024)) return 'The object picture must be a catalog or uploaded map picture';
       const hp = p.hp && p.hp.max >= 1 ? { max: Math.round(p.hp.max), cur: Math.max(0, Math.min(Math.round(p.hp.max), Math.round(p.hp.cur ?? p.hp.max))) } : undefined;
-      prop = { url: p.url, px: p.px, ...(p.obj ? { obj: String(p.obj) } : {}), ...(p.door ? { door: true } : {}), ...(p.block === 'full' || p.block === 'low' ? { block: p.block } : {}), ...(p.movable ? { movable: true } : {}), ...(hp ? { hp } : {}), ...(p.ac && p.ac > 0 ? { ac: Math.round(p.ac) } : {}) };
+      prop = { url: p.url, px: p.px, ...(p.obj ? { obj: String(p.obj) } : {}), ...(p.door ? { door: true } : {}), ...(p.block === 'full' || p.block === 'low' ? { block: p.block } : {}), ...(p.movable ? { movable: true } : {}), ...(hp ? { hp } : {}) };
     }
     const s = ctx.state;
     let charId = a.charId;

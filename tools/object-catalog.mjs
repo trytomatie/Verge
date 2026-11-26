@@ -1,12 +1,14 @@
 // The object catalog (assets/objects/catalog.json + one picture per object): map objects (Token.prop) shared by
 // every campaign. Each entry: id, name, kind (what a blockout layout calls it: crate, door-ew...), set (a look:
 // keep, town...), file, px (picture pixels per 5 ft square) and its rules: block ('full' blocks movement and sight,
-// 'low' blocks movement and gives half cover, none: walk past it), movable (players can push or pull it), hp and
-// ac (it can be broken), door (shown only while the door on its square is closed).
+// 'low' blocks movement and gives half cover, none: walk past it), movable (players can push or pull it), hp
+// (it can be broken: weapon attacks always hit), door (shown only while the door on its square is closed).
 //
 //   node tools/object-catalog.mjs add <picture.png> --id <id> --kind <kind> [--set <set>] [--name <name>]
-//        [--block full|low] [--movable] [--hp N] [--ac N] [--door] [--px 64]
+//        [--block full|low] [--movable] [--hp N] [--door] [--px 64]
 //     copies the picture to assets/objects/<id>.png and adds (or replaces) the entry
+//   node tools/object-catalog.mjs side <id> <picture.png>
+//     adds the picture of the object turned 90 degrees (blockout E/T/K; shown while the token faces left or right)
 //   node tools/object-catalog.mjs list
 //   node tools/object-catalog.mjs scene <blockout.json> --name <name> --map </c/maps/map.png> [--over </c/maps/over.png>]
 //        [--set town,keep]
@@ -44,14 +46,21 @@ if (cmd === 'add') {
     ...(val('block') === 'full' || val('block') === 'low' ? { block: val('block') } : {}),
     ...(flag('movable') ? { movable: true } : {}),
     ...(val('hp') ? { hp: Number(val('hp')) } : {}),
-    ...(val('ac') ? { ac: Number(val('ac')) } : {}),
     ...(flag('door') ? { door: true } : {}),
   };
   cat.objects = [...cat.objects.filter(o => o.id !== id), e].sort((a, b) => a.id.localeCompare(b.id));
   fs.writeFileSync(file, JSON.stringify(cat, null, 2) + '\n');
   console.log(`catalog: ${id} (${cat.objects.length} objects)`);
+} else if (cmd === 'side') {
+  // the picture of an object turned 90 degrees (shown while its token faces left or right)
+  const [id, pic] = pos, cat = load(), e = cat.objects.find(o => o.id === id);
+  if (!e || !pic) throw new Error('side <id> <picture.png>: the id must be in the catalog');
+  fs.copyFileSync(pic, path.join(dir, `${id}-side.png`));
+  e.side = `${id}-side.png`;
+  fs.writeFileSync(file, JSON.stringify(cat, null, 2) + '\n');
+  console.log(`catalog: ${id} has a side picture`);
 } else if (cmd === 'list') {
-  for (const o of load().objects) console.log(`${o.id.padEnd(16)} ${o.kind.padEnd(10)} ${(o.set || '').padEnd(6)} ${(o.block || '-').padEnd(5)} ${o.movable ? 'movable' : '       '} ${o.hp ? `hp ${o.hp} ac ${o.ac}` : ''}${o.door ? ' door' : ''}`);
+  for (const o of load().objects) console.log(`${o.id.padEnd(16)} ${o.kind.padEnd(10)} ${(o.set || '').padEnd(6)} ${(o.block || '-').padEnd(5)} ${o.movable ? 'movable' : '       '} ${o.hp ? `hp ${o.hp}` : ''}${o.door ? ' door' : ''}`);
 } else if (cmd === 'place' || cmd === 'scene') {
   const [blockFile] = pos, sets = (val('set') || '').split(',').filter(Boolean);
   const { objects, walls, doors, px, cols, rows } = JSON.parse(fs.readFileSync(blockFile, 'utf8'));
@@ -70,8 +79,8 @@ if (cmd === 'add') {
     const kind = o.kind !== 'door' ? o.kind : wallSet.has(`${o.x - 1},${o.y}`) || wallSet.has(`${o.x + 1},${o.y}`) ? 'door-ew' : 'door-ns';
     const e = pick(kind);
     if (!e) { console.error(`no catalog object for ${kind} (${o.x},${o.y})`); continue; }
-    const prop = { url: `/assets/objects/${e.file}`, px: e.px, obj: e.id, ...(e.block ? { block: e.block } : {}), ...(e.movable ? { movable: true } : {}), ...(e.hp ? { hp: { max: e.hp } } : {}), ...(e.ac ? { ac: e.ac } : {}), ...(e.door ? { door: true } : {}) };
-    console.log(`placeToken name=${JSON.stringify(e.name)} x=${o.x} y=${o.y} prop=${JSON.stringify(prop)}`);
+    const prop = { url: `/assets/objects/${e.file}`, px: e.px, obj: e.id, ...(e.block ? { block: e.block } : {}), ...(e.movable ? { movable: true } : {}), ...(e.hp ? { hp: { max: e.hp } } : {}), ...(e.door ? { door: true } : {}), ...(e.side ? { side: `/assets/objects/${e.side}` } : {}) };
+    console.log(`placeToken name=${JSON.stringify(e.name)} x=${o.x} y=${o.y}${o.facing ? ` facing=${o.facing}` : ''} prop=${JSON.stringify(prop)}`);
   }
 } else {
   console.log('usage: node tools/object-catalog.mjs add|list|place ... (see the top of this file)');

@@ -312,9 +312,9 @@ export interface Token {
   // creatures by depth (client/src/map/tokens.ts). px: the picture's pixels per 5 ft square. door: shown only while
   // the door on its square is closed (an open door leaves the doorway painted in the map; Scene.doors blocks).
   // obj: its object catalog id (assets/objects/catalog.json); block: 'full' blocks movement and sight, 'low' blocks
-  // movement and gives half cover (shared/collision.ts objectCells); movable: players can push or pull it; hp/ac: it
-  // can be broken.
-  prop?: { url: string; px: number; door?: boolean; obj?: string; block?: 'full' | 'low'; movable?: boolean; hp?: { cur: number; max: number }; ac?: number };
+  // movement and gives half cover (shared/collision.ts objectCells); movable: players can push or pull it; hp: it
+  // can be broken (weapon attacks always hit an object).
+  prop?: { url: string; px: number; door?: boolean; obj?: string; block?: 'full' | 'low'; movable?: boolean; hp?: { cur: number; max: number } };
   seenAt?: string; // "x,y": it attacked from this square, so players know where it is (shown to them until it moves)
 }
 

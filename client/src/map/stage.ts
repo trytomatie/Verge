@@ -336,7 +336,7 @@ export class MapStage {
       const c = held ? this.shown.get(t.id) : this.charOf(t);
       const was = this.shown.get(t.id);
       if (!held) this.shown.set(t.id, c);
-      const d = { t, c, selected: this.p.selected === t.id, showHp: showHp || (!!c && c.sheet.hp.cur < c.sheet.hp.max), animMs: this.state.settings.animMs, turn: turnId === t.id };
+      const d = { t, c, selected: this.p.selected === t.id, showHp: showHp || (!!c && c.sheet.hp.cur < c.sheet.hp.max) || (!!t.prop?.hp && t.prop.hp.cur < t.prop.hp.max), animMs: this.state.settings.animMs, turn: turnId === t.id };
       let v = this.tokens.get(t.id);
       const first = !v;
       if (!v) this.tokens.set(t.id, (v = new TokenView(this.tokenLayer, d)));

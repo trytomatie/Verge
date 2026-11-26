@@ -16,6 +16,7 @@
 //                     D door (in a wall line)   b bed   c crate   t table   o barrel   m market stall   w well
 //                     k cart   n notice board   p guard post   a sack   j jars   u bush   f flower box   y hay bale
 //                     e bench   l lantern post   g woodpile
+//   turned 90 degrees (the catalog's side picture, the token faces right): E bench   T table   K cart
 // Anything else is floor.
 import fs from 'node:fs';
 import sharp from 'sharp';
@@ -54,8 +55,12 @@ const BOX = {
   e: { h: 0.3, top: '#a8703c', face: '#6e4520', mask: false, inset: 0.1 },
   l: { h: 1.2, top: '#f0c860', face: '#4a3a2a', mask: false, inset: 0.38 },
   g: { h: 0.4, top: '#8a5a32', face: '#5e3a1c', mask: false, inset: 0.06 },
+  // turned 90 degrees (long side running north-south): narrow across, long down
+  E: { h: 0.3, top: '#a8703c', face: '#6e4520', mask: false, insetX: 0.32, insetY: 0.04, turned: true },
+  T: { h: 0.35, top: '#a8703c', face: '#6e4520', mask: false, insetX: 0.24, insetY: 0.04, turned: true },
+  K: { h: 0.45, top: '#a8703c', face: '#6e4520', mask: false, insetX: 0.24, insetY: 0.04, turned: true },
 };
-const KIND = { D: 'door', b: 'bed', c: 'crate', t: 'table', o: 'barrel', m: 'stall', w: 'well', k: 'cart', n: 'notice', p: 'post', a: 'sack', j: 'jars', u: 'bush', f: 'flowers', y: 'hay', e: 'bench', l: 'lantern', g: 'woodpile' };
+const KIND = { D: 'door', b: 'bed', c: 'crate', t: 'table', o: 'barrel', m: 'stall', w: 'well', k: 'cart', n: 'notice', p: 'post', a: 'sack', j: 'jars', u: 'bush', f: 'flowers', y: 'hay', e: 'bench', l: 'lantern', g: 'woodpile', E: 'bench', T: 'table', K: 'cart' };
 const thinWall = b => b === BOX['#'] || !!b?.door; // walls and doors are pulled in; buildings fill their squares
 const GROUND = { ',': '#4f7d3a', '~': '#3c6e9a', s: '#4a4a50', '=': '#7a6248' };
 const FLOOR = '#58555a';
@@ -106,14 +111,14 @@ function draw(mask) {
     for (let x = 0; x < cols; x++) {
       const b = styleOf(x, y);
       if (!b || (empty && !b.mask)) continue;
-      const i = (b.inset || 0) * px, h = Math.round(b.h * px);
+      const i = (b.insetX ?? b.inset ?? 0) * px, iy = (b.insetY ?? b.inset ?? 0) * px, h = Math.round(b.h * px);
       // a wall's side with no wall or door next to it is pulled in: a north-south wall comes out --wall wide
       // (ChatGPT paints those thinner than a square and won't keep a full-square silhouette)
       const solid = n => BOX[n]?.mask || BOX[n]?.door;
       const thin = thinWall(b) ? ((1 - wallW) / 2) * px : 0;
       const x0 = Math.round(x * px + i + (solid(at(x - 1, y)) ? 0 : thin)), x1 = Math.round((x + 1) * px - i - (solid(at(x + 1, y)) ? 0 : thin));
       // an east-west wall is --wall deep too, on the south side of its square (its base stays on the grid line)
-      const y0 = Math.round(y * px + i + (thin && !solid(at(x, y - 1)) ? 2 * thin : 0)), y1 = Math.round((y + 1) * px - i);
+      const y0 = Math.round(y * px + iy + (thin && !solid(at(x, y - 1)) ? 2 * thin : 0)), y1 = Math.round((y + 1) * px - iy);
       // walls join their neighbours: no inset, and the top runs on into a wall to the south
       const topY = y0 - h, faceY = y1 - h;
       const southWall = (BOX[at(x, y + 1)] === b && b === BOX['#']) || (b.building && BOX[at(x, y + 1)]?.building);
@@ -149,10 +154,10 @@ for (let y = 0; y < rows; y++)
     if (b?.door) doors.push(`${x},${y}`);
     if (!b || b.mask) continue;
     // the object's own box as drawn (top and face): its picture is cut there (map-over.mjs props)
-    const solid = n => BOX[n]?.mask || BOX[n]?.door, i = (b.inset || 0) * px, thin = b.door ? ((1 - wallW) / 2) * px : 0;
+    const solid = n => BOX[n]?.mask || BOX[n]?.door, i = (b.insetX ?? b.inset ?? 0) * px, iy = (b.insetY ?? b.inset ?? 0) * px, thin = b.door ? ((1 - wallW) / 2) * px : 0;
     const x0 = Math.round(x * px + i + (solid(at(x - 1, y)) ? 0 : thin)), x1 = Math.round((x + 1) * px - i - (solid(at(x + 1, y)) ? 0 : thin));
-    const y1 = Math.round((y + 1) * px - i), topY = Math.round(y * px + i + (thin && !solid(at(x, y - 1)) ? 2 * thin : 0)) - Math.round(b.h * px);
-    objects.push({ kind: KIND[c], x, y, box: [x0, topY, x1 - x0, y1 - topY] });
+    const y1 = Math.round((y + 1) * px - iy), topY = Math.round(y * px + iy + (thin && !solid(at(x, y - 1)) ? 2 * thin : 0)) - Math.round(b.h * px);
+    objects.push({ kind: KIND[c], ...(b.turned ? { facing: 'right' } : {}), x, y, box: [x0, topY, x1 - x0, y1 - topY] });
   }
 fs.writeFileSync(`${out}.json`, JSON.stringify({ px, cols, rows, walls, doors, objects }));
 console.log(`blockout ${cols}x${rows} squares, ${W}x${H} px -> ${out}.png, ${out}-mask.png, ${out}.json`);

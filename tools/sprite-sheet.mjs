@@ -23,7 +23,7 @@ const W = 1536, H = 1024;
 
 /** The kind of an object, doors told apart by the wall they stand in. */
 function kindOf(o, walls) {
-  if (o.kind !== 'door') return o.kind;
+  if (o.kind !== 'door') return o.facing ? `${o.kind}-side` : o.kind; // a turned object needs its side picture
   return walls.has(`${o.x - 1},${o.y}`) || walls.has(`${o.x + 1},${o.y}`) ? 'door-ew' : 'door-ns';
 }
 

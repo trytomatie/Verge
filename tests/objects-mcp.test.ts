@@ -13,7 +13,7 @@ import type { CatalogObject } from '../shared/objects.ts';
 import { makeState } from './fixture.ts';
 
 const CATALOG: CatalogObject[] = [
-  { id: 'crate', name: 'crate', kind: 'crate', set: 'town', file: 'crate.png', px: 64, block: 'low', movable: true, hp: 10, ac: 15 },
+  { id: 'crate', name: 'crate', kind: 'crate', set: 'town', file: 'crate.png', px: 64, block: 'low', movable: true, hp: 10 },
   { id: 'well', name: 'well', kind: 'well', set: 'town', file: 'well.png', px: 64, block: 'full' },
 ];
 const hub = createHub();
@@ -38,7 +38,7 @@ after(async () => {
 
 test('list_objects shows the catalog with what each object does; a query filters it', async () => {
   const all = await call('list_objects');
-  assert.match(all, /crate \(crate, town\): blocks movement, half cover, movable, 10 hp, AC 15/);
+  assert.match(all, /crate \(crate, town\): blocks movement, half cover, movable, 10 hp$/m);
   assert.match(all, /well \(well, town\): blocks movement and sight, unbreakable/);
   assert.doesNotMatch(await call('list_objects', { query: 'well' }), /crate/);
 });

@@ -144,7 +144,8 @@ export class TokenView {
     if (down && this.downT0 === null) this.downT0 = firstSeen ? now - 10000 : now;
     if (!down) this.downT0 = null;
     this.info = kit.info(c?.sheet.sprite);
-    const hpPct = c && c.sheet.hp.max > 0 ? Math.round((100 * c.sheet.hp.cur) / c.sheet.hp.max) : -1;
+    const php = t.prop?.hp; // a breakable map object shows its HP like a creature
+    const hpPct = c && c.sheet.hp.max > 0 ? Math.round((100 * c.sheet.hp.cur) / c.sheet.hp.max) : php && php.max > 0 ? Math.round((100 * php.cur) / php.max) : -1;
     const sig = [t.prop?.url, t.prop?.px, this.info?.id, c?.sheet.portrait, this.name, c?.side, down, t.hidden, d.selected, d.turn, this.size, g.size, d.showHp && hpPct, kit.byId.size, c?.conditions.join()].join('|');
     if (sig !== this.sig) {
       this.sig = sig;
@@ -263,9 +264,10 @@ export class TokenView {
   hasAnim(a: string) { return !!animOf(this.info?.anims, a, this.facing); }
 
   /** A map object: only its picture, its bottom on the bottom edge of the token's square (and the DM's selection). */
-  private buildProp(d: TokenData, g: Grid) {
+  private buildProp(d: TokenData, g: Grid, hpPct: number) {
     const u = this.size * g.size, prop = d.t.prop!;
     for (const x of [this.ring, this.shadow, this.turnG, this.turnArrow, this.hp]) x.clear();
+    this.drawHp(u, d.showHp ? hpPct : -1);
     for (const ch of this.conds.removeChildren()) ch.destroy();
     this.sel.clear();
     if (d.selected) this.sel.rect(-u / 2, -u * 0.9, u, u).stroke({ width: Math.max(2, u * 0.04), color: 0xfde047 });
@@ -288,7 +290,7 @@ export class TokenView {
     const u = this.size * g.size;
     const side = c?.side || 'neutral';
     this.root.alpha = t.hidden ? 0.45 : 1;
-    if (t.prop) return this.buildProp(d, g);
+    if (t.prop) return this.buildProp(d, g, hpPct);
     // ground ring in the side's colour (none while down) and the selection glow
     this.ring.clear();
     if (!down) this.ring.ellipse(0, -u * 0.02, u * 0.4, u * 0.15).fill({ color: SIDE_COLOR[side], alpha: 0.16 }).stroke({ width: Math.max(1.5, u * 0.035), color: SIDE_COLOR[side], alpha: 0.95 });
@@ -359,12 +361,16 @@ export class TokenView {
     });
     // HP bar under the feet
     this.hp.clear();
-    if (d.showHp && hpPct >= 0 && !down) {
-      const w = u * 0.56, h = Math.max(3, u * 0.07), y = u * 0.05;
-      const k = Math.max(0, Math.min(1, hpPct / 100));
-      this.hp.rect(-w / 2 - 1, y - 1, w + 2, h + 2).fill({ color: 0x000000, alpha: 0.7 });
-      this.hp.rect(-w / 2, y, w * k, h).fill(k > 0.5 ? 0x4ade80 : k > 0.25 ? 0xfacc15 : 0xef4444);
-    }
+    this.drawHp(u, d.showHp && !down ? hpPct : -1);
+  }
+
+  /** The HP bar under the feet (hpPct < 0: none). */
+  private drawHp(u: number, hpPct: number) {
+    if (hpPct < 0) return;
+    const w = u * 0.56, h = Math.max(3, u * 0.07), y = u * 0.05;
+    const k = Math.max(0, Math.min(1, hpPct / 100));
+    this.hp.rect(-w / 2 - 1, y - 1, w + 2, h + 2).fill({ color: 0x000000, alpha: 0.7 });
+    this.hp.rect(-w / 2, y, w * k, h).fill(k > 0.5 ? 0x4ade80 : k > 0.25 ? 0xfacc15 : 0xef4444);
   }
 
   /** Per frame: walking, actions, death pose, position. */

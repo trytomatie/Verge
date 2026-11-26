@@ -12,8 +12,7 @@ export interface CatalogObject {
   px: number; // picture pixels per 5 ft square
   block?: 'full' | 'low'; // full: blocks movement and sight; low: blocks movement, half cover
   movable?: boolean; // players can push or pull it
-  hp?: number; // it can be broken
-  ac?: number;
+  hp?: number; // it can be broken: weapon attacks always hit, the damage comes off
   door?: boolean; // shown only while the door on its square is closed
 }
 
@@ -28,13 +27,12 @@ export function objectProp(o: CatalogObject): NonNullable<Token['prop']> {
     ...(o.block ? { block: o.block } : {}),
     ...(o.movable ? { movable: true } : {}),
     ...(o.hp ? { hp: { cur: o.hp, max: o.hp } } : {}),
-    ...(o.ac ? { ac: o.ac } : {}),
     ...(o.door ? { door: true } : {}),
   };
 }
 
 /** One line about an object for the AI and the DM: what it does on the map. */
 export function objectLine(o: CatalogObject): string {
-  const rules = [o.block === 'full' ? 'blocks movement and sight' : o.block === 'low' ? 'blocks movement, half cover' : 'no block', o.movable ? 'movable' : '', o.hp ? `${o.hp} hp, AC ${o.ac ?? 10}` : 'unbreakable', o.door ? 'door' : ''];
+  const rules = [o.block === 'full' ? 'blocks movement and sight' : o.block === 'low' ? 'blocks movement, half cover' : 'no block', o.movable ? 'movable' : '', o.hp ? `${o.hp} hp` : 'unbreakable', o.door ? 'door' : ''];
   return `${o.id} (${o.name}${o.set ? `, ${o.set}` : ''}): ${rules.filter(Boolean).join(', ')}`;
 }
