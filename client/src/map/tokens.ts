@@ -1,5 +1,6 @@
 // One token on the map: ring, shadow, body (sprite / portrait / initials disc), HP bar, selection.
 // Rebuilt only when what it shows changes (signature); position, walking and actions update per frame.
+import { portraitOf } from '../../../shared/portrait.ts';
 import { Assets, ColorMatrixFilter, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import type { Character, Side, Token } from '../../../shared/types.ts';
 import { actLen, along, animOf, cellFor, dodge, FLASH_MS, knockback, landSquash, liftDur, liftPose, turnBounce, walkDur, type Cell, type SpriteInfo } from './anim.ts';
@@ -298,7 +299,7 @@ export class TokenView {
       label.scale.set((u * 0.36) / 64);
       label.position.set(0, cy);
       this.body.addChild(label);
-      const url = c?.sheet.portrait;
+      const url = portraitOf(c); // an outside link a player set never loads (shared/portrait.ts)
       if (url) {
         const sig = this.sig;
         Assets.load<Texture>(url).then(tex => {

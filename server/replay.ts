@@ -3,6 +3,7 @@
 // FIGHTS_KEEP fights stay in GameState.fights (saved with the game, undone with it). Players get them only
 // through view.ts fightFor (what they saw then, no secret lines); the client draws them with the map renderer
 // (shared/replay.ts replayState).
+import { portraitOf } from '../shared/portrait.ts';
 import type { Fight, FightToken, GameState, Id, LogEntry } from '../shared/types.ts';
 import { packKeys } from '../shared/grid.ts';
 import { visionMatters } from '../shared/vision.ts';
@@ -76,7 +77,7 @@ function push(s: GameState, f: Fight, round: number, turn: Id | undefined) {
   for (const t of Object.values(sc.tokens)) {
     const c = t.charId ? s.characters[t.charId] : undefined;
     if (!c) continue; // markers and loot piles
-    f.cast[t.id] = { name: c.sheet.name, kind: c.kind, side: c.side, size: t.size, ...(c.sheet.sprite ? { sprite: c.sheet.sprite } : {}), ...(c.sheet.portrait ? { portrait: c.sheet.portrait } : {}) };
+    f.cast[t.id] = { name: c.sheet.name, kind: c.kind, side: c.side, size: t.size, ...(c.sheet.sprite ? { sprite: c.sheet.sprite } : {}), ...(portraitOf(c) ? { portrait: portraitOf(c) } : {}) };
     const ft: FightToken = { id: t.id, x: t.x, y: t.y, hp: c.sheet.hp.cur, max: c.sheet.hp.max };
     if (t.facing) ft.f = t.facing;
     if (c.conditions.length) ft.c = [...c.conditions];
