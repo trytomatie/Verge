@@ -79,11 +79,12 @@ test('aidm: one event starts exactly one run; its own end starts nothing more', 
 });
 
 test('aidm: a burst becomes one run with all of it', async t => {
-  const { dm, say, runs } = rig();
+  const { dm, say, runs } = rig({ debounceMs: 400 }); // wide enough that a busy test machine's 10 ms gaps stay a burst
   t.after(() => dm.stop());
   await sleep(50);
   for (let i = 1; i <= 5; i++) say('Wen', `line ${i}`), await sleep(10);
-  await sleep(150);
+  assert.equal(runs.length, 0, 'still quiet time');
+  await sleep(900);
   assert.equal(runs.length, 1);
   for (let i = 1; i <= 5; i++) assert.match(runs[0].prompt, new RegExp(`line ${i}`));
 });
