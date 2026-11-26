@@ -8,7 +8,7 @@ import type { Me } from '../net.ts';
 import { onEvent } from '../net.ts';
 import { CELL, diceScene, HEIGHT, TUMBLE } from './dice3d.ts';
 import './dice.css';
-import { isMine, shownRoll, type ShownRoll } from './roll.ts';
+import { isMine, outcome, shownRoll, type ShownRoll } from './roll.ts';
 import { cue } from '../audio/bank.ts';
 import { rollCues } from '../audio/cues.ts';
 import { juiceSound } from '../uifx/sounds.ts';
@@ -47,7 +47,7 @@ export function DiceOverlay({ state, me }: { state: GameState; me: Me }) {
       <div className="dice-chips">
         {chips.map(c => (
           <div key={c.n} className={`win dice-chip ${c.nat ? `nat${c.nat}` : ''}`}>
-            <span className="dim">{c.who}</span> {t('dice.result', { label: c.label, total: c.total })}
+            <span className="dim">{c.who}</span> {t('dice.result', { label: c.label, total: c.total })}{c.res && ` · ${outcome(c)}`}
           </div>
         ))}
       </div>
@@ -130,6 +130,7 @@ function BigRoll({ r, queued, onDone }: { r: Item; queued: boolean; onDone: () =
         {r.secret && <span className="dim">{t('dice.secret')} · </span>}
         {phase === 'roll' ? r.label : t('dice.result', { label: r.label, total: r.total })}
         {r.nat && phase !== 'roll' && <span className="dice-nat">{t(r.nat === 20 ? 'dice.nat20' : 'dice.nat1')}</span>}
+        {r.res && phase !== 'roll' && <span className={`dice-res ${r.res}`}>{outcome(r)}</span>}
       </div>
     </div>
     </>

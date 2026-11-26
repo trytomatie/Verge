@@ -2,7 +2,7 @@
 // and the DM's rulings. Automatic judging: the engine rolls, applies and logs at once (see core.settle).
 import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Combatant, Id, Token } from '../../shared/types.ts';
-import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, pickThrowable, turnBlock, turnInfo, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
+import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, playerTurn, pickThrowable, turnBlock, turnInfo, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
 import { SPELLS, checkBonus, moveSpeed, ridersOf, skillKey, skillLabel, splitDmg, statsOf, title, weaponInfo } from '../../shared/spells.ts';
 import { cleanNote, noteAsk } from '../../shared/spells/notes.ts';
 import { reachBlock, touchBlock } from './control.ts';
@@ -44,7 +44,7 @@ function current(ctx: Ctx) {
 
 /** The start of a creature's turn: a fresh economy (the creative charges stay), Dodge ends, class hooks
  *  (Reckless Attack ends), spell durations. */
-function startTurn(ctx: Ctx) {
+function startTurn(ctx: Ctx, ended?: Id) {
   const s = ctx.state, cb = s.combat!;
   const { tok, c } = current(ctx);
   if (!tok) return;
@@ -54,7 +54,7 @@ function startTurn(ctx: Ctx) {
     hooks.turnStart(ctx, c);
     spellTurnStart(ctx, c); // durations count down, auras
   }
-  ctx.emit({ type: 'turn', token: tok.id, name: c ? name(c) : tok.name || '?' });
+  ctx.emit({ type: 'turn', token: tok.id, name: c ? name(c) : tok.name || '?', ...(ended ? { ended } : {}) });
   recordStep(s); // fight replay: the new turn is a step of its own (server/replay.ts)
 }
 
@@ -74,8 +74,9 @@ function canAct(ctx: Ctx, tokenId: Id, skip?: (tokenId: Id) => boolean) {
 
 /** Ends the current turn and moves on, skipping the dead, tokens no longer on the map and those `skip` names
  *  (leaving the fight). A new round puts late initiative rollers (Combat order `late`) in their place.
- *  Nobody left who can take a turn: nothing changes (no turn for the dead, no rounds counting up), undefined. */
-export function advance(ctx: Ctx, skip?: (tokenId: Id) => boolean) {
+ *  Nobody left who can take a turn: nothing changes (no turn for the dead, no rounds counting up), undefined.
+ *  `ended`: the token whose turn the DM ended for its player (the new turn's event says so). */
+export function advance(ctx: Ctx, skip?: (tokenId: Id) => boolean, ended?: Id) {
   const s = ctx.state, cb = s.combat!;
   if (!cb.order.some(o => canAct(ctx, o.tokenId, skip))) return undefined;
   recordStep(s); // fight replay: how the turn ended, before the next one starts (a monster's turn and the next in one action)
@@ -100,7 +101,7 @@ export function advance(ctx: Ctx, skip?: (tokenId: Id) => boolean) {
     }
     if (canAct(ctx, cb.order[cb.turn].tokenId, skip)) break;
   }
-  startTurn(ctx);
+  startTurn(ctx, ended);
   const n = current(ctx);
   return { token: n.tok?.id, name: n.c ? name(n.c) : n.tok?.name, kind: n.c?.kind, player: holderOf(s, n.c), round: cb.round };
 }
@@ -488,7 +489,10 @@ export const combatHandlers: Record<string, Handler> = {
     if (!s.combat) return refuse('err.noFight');
     if (ctx.actor.role === 'player' && s.settings.playerEndTurn === false) return refuse('err.dmEndsTurns');
     if (!isDmSide(ctx.actor) && !controls(ctx, current(ctx).c?.id)) return refuse('err.notYourTurn');
-    const next = advance(ctx);
+    // the DM (or the AI DM) ends an online player's turn: the log and that player hear it, it isn't silent
+    const theirs = isDmSide(ctx.actor) ? playerTurn(s) : undefined;
+    if (theirs) ctx.log('sys', msg('log.dmEndedTurn', { name: name(theirs) }));
+    const next = advance(ctx, undefined, theirs && tokenOfChar(s, theirs.id)?.id);
     return next ? { data: next } : refuse('err.nobodyToAct');
   },
 

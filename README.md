@@ -278,7 +278,11 @@ has reconnected by itself.
 - **Sheet:** click your portrait or press C. Hover anything for what it means (skills show the bonus
   maths); every number can be rolled with a click. **Inventory:** the button on the bar or I. **Menu**
   (top right, or Esc): language, font and switching characters. **Dice** (top right): roll any dice with a
-  modifier and the Dis | Normal | Adv switch. Every roll tumbles a 3D die. Spell slots: the gems next to your portrait.
+  modifier and the Dis | Normal | Adv switch. Every roll tumbles a 3D die; under an attack roll it says **Hit**,
+  **Critical hit** (with the damage) or **Miss**. Spell slots: the gems next to your portrait.
+- **Curtain:** while the DM has the curtain down you see a waiting screen; the action bar, Gambit, End turn,
+  Draw and Emote are locked ("Curtain down: wait for the DM") until it goes up.
+- **The DM ended your turn:** when the DM presses Next turn on your turn, you get a note and the log says so.
 - **Inventory** (I): your bag as item slots (gold and weight / carrying capacity on top; hover an item for
   damage, AC, weight and value). Click or right-click an item: drink, equip / take off, give to another PC,
   drop it (into a bag on the floor). Drag a potion onto the bar's Custom page for a quick slot (drinking is
@@ -416,7 +420,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   becomes a drawer over the map: **Sidebar** and **Initiative** in the top bar open and close them (one at a
   time; the number on Initiative counts what waits in the DM queue). Opening a card from a list opens the
   sidebar; clicking a token on the map doesn't.
-- **Left:** initiative (Start fight rolls for everyone on the map; Next turn; "Auto turn" runs a
+- **Left:** initiative (Start fight rolls for everyone on the map; Next turn: on the turn of an online player who
+  hasn't done anything yet, the first press only warns, a second press within 5 seconds ends it, and the log
+  and the player hear that you ended it; "Auto turn" runs a
   monster's turn and then ends it, unless a player is still deciding on a reaction) and **DM queue** (gambits and "spell" cards, what a player says their Minor Illusion, Message...
   makes or does, to rule on: allow, optionally with a check and DC, or no). Out of a fight, **Past fights** under the initiative opens a replay of one of the last
   three fights on the map (everything, hidden creatures shown faded; the same controls as the players').
@@ -431,7 +437,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Top bar, right side:** **Saved** lights up green each time the game is written to disk (about a second after a
   change; hover for the time); **Not saved!** in orange means the save failed and Verge keeps trying. **Invite
   players** (see Quick start). **Curtain**: lower it while you set up a scene; players who are in see a waiting
-  screen ("Curtain down: players wait") until you raise it again.
+  screen ("Curtain down: players wait") and can't act (bar, Gambit, moves, drawing; their sheet, the shop and
+  chat still work) until you raise it again.
 - **Empty map:** a scene without a map picture shows **Add a map picture** in the middle; it opens the new-scene
   editor. In a campaign that has only its blank Start scene, the new scene opens as the active one by default.
   **»** (Later) moves to the next time of day; after Midnight it rolls over to Dawn of the next day.
@@ -640,7 +647,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   **Scale to Hard** (or your setting) adds creatures from the library, the same kind as those in the fight
   when there are some, next to them and out of the heroes' sight when it can; they roll initiative and join.
   One **Undo** takes it back. Creatures need a CR (creature editor) to count. The log also gets a line (only you
-  see it) with the rating and what to add. The AI DM aims for the same setting and scales fights itself.
+  see it) in plain words ("This fight looks deadly for the party (harder than your Normal setting)") and what to
+  add when it is too easy; hover it for the XP numbers. The AI DM aims for the same setting and scales fights itself.
 - **Tiled maps:** maps built from a PixelLab room's building kit (`docs/map-workflow.md`) come with an
   overlay: the rock tops and rims are drawn over the characters, so someone standing at the top edge of a rock is
   partly behind it. Their walls follow the rock in the picture on 1 ft cells. **Tile kits** (scenes tab) shows a

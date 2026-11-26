@@ -18,6 +18,7 @@ import uiElements from '../../assets/ui/elements.json';
 import { iconFor } from './icons.ts';
 import { AdvSwitch, DieButton, Toggle, UiIcon } from './toggle.tsx';
 import { act } from './net.ts';
+import { holdTurn } from './dm/nextturn.ts';
 import { HP_FILL, HP_FLASH, hpChange, hpPct, hpSettle, hpStart, isDenial } from './uifx/logic.ts';
 import { denied } from './uifx/denied.ts';
 import { VoiceRow } from './audio/VoiceRow.tsx';
@@ -72,6 +73,8 @@ export const condName = (x: string) => (hasKey(`cond.${x}`) ? t(`cond.${x}`) : x
 export const skillLabel = (k: string) => (hasKey(`skill.${k}`) ? t(`skill.${k}`) : skillName(k));
 export const abbr = (a: string) => (hasKey(`ab.${a}`) ? t(`ab.${a}`) : a.toUpperCase());
 export const logText = (e: LogEntry) => (e.key ? t(e.key, e.params) : e.text);
+/** A log line's details on hover: the "<key>.tip" text when there is one (the fight difficulty's XP numbers). */
+export const logTip = (e: LogEntry) => (e.key && hasKey(`${e.key}.tip`) ? t(`${e.key}.tip`, e.params) : undefined);
 
 /* ------------------------------------------------------------------ toasts + send */
 
@@ -100,6 +103,13 @@ export async function send(a: Action) {
   if (!r.ok && (r.error || r.errorKey)) toast(errorText(r));
   if (!r.ok && isDenial(a.type)) denied(); // out of actions, range or turn: the action bar shakes
   return r;
+}
+
+/** The DM's Next turn: an online player's untouched turn asks once first (dm/nextturn.ts). */
+export function dmNextTurn(state: GameState) {
+  const name = holdTurn(state);
+  if (name) toast(t('dm.endTurnSure', { name }));
+  else void send({ type: 'nextTurn' });
 }
 
 /* --------------------------------------------------------------------- helpers */
@@ -203,7 +213,7 @@ export function LogList({ entries, onPick }: { entries: LogEntry[]; onPick?: (e:
     <div className="scroll grow" ref={setEl}>
       <div className="col" style={{ gap: 1 }}>
         {entries.map(e => (
-          <div key={e.n} className={`log-line ${e.ai ? 'ai' : ''}`} onClick={() => onPick?.(e)}>
+          <div key={e.n} className={`log-line ${e.ai ? 'ai' : ''}`} onClick={() => onPick?.(e)} title={logTip(e)}>
             {e.secret && <span className="ttl" style={{ fontSize: 9 }}>{t('ui.secret')} </span>}
             {e.who && <b>{e.who}{e.kind === 'say' ? ': ' : ' '}</b>}
             {e.kind === 'say' ? `"${e.text}"` : logText(e)}

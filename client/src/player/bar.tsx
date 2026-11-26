@@ -86,6 +86,9 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
   const hb = useMemo(() => hotbarOf(state, mine.id), [state, mine.id]);
   const eco = hb.economy;
   const s = mine.sheet;
+  // the DM's curtain is down (settings.prep): players wait, the bar takes nothing (the server refuses it too);
+  // the DM's own compact bar keeps working
+  const curtain = !compact && !!state.settings.prep;
   const [creative, setCreative] = useState('');
   const [askCreative, setAskCreative] = useState(false);
   const [tip, setTip] = useState<HotbarEntry | null>(null);
@@ -112,7 +115,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
   const cast = (e: HotbarEntry, c: Cast) => (setSlotting(null), go(meta.length ? metaEntry(e, meta) : e, undefined, meta.length ? { ...c, meta } : c));
   // the reaction being offered (Shield while "Cast Shield?" is up): its bar slot answers the prompt, else it
   // would cast a second, useless Shield and the held hit would still land
-  const pick = (e: HotbarEntry) => mine.ask?.spell && e.id === `spell:${mine.ask.spell}` ? void send({ type: 'react', char: mine.id, use: true }) : (e.picks ?setPicking(x => (x ? null : e)) : e.options ? setThrowing(x => (x ? null : e)) : asksSlot(e, !!state.combat) || metaFor(mine, e).length ? (setMeta([]), setSlotting(x => (x ? null : e))) : go(e));
+  const pick = (e: HotbarEntry) => curtain ? denied() : mine.ask?.spell && e.id === `spell:${mine.ask.spell}` ? void send({ type: 'react', char: mine.id, use: true }) : (e.picks ?setPicking(x => (x ? null : e)) : e.options ? setThrowing(x => (x ? null : e)) : asksSlot(e, !!state.combat) || metaFor(mine, e).length ? (setMeta([]), setSlotting(x => (x ? null : e))) : go(e));
   // the bag's "Use" on an item that needs a target or a pick: picked here like a click on its bar slot
   const pickRef = useRef(pick);
   pickRef.current = pick;
@@ -152,7 +155,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
       document.documentElement.style.removeProperty('--bar-h');
     };
   }, [hidden]);
-  const myTurnNow = !!state.combat && hb.myTurn;
+  const myTurnNow = !!state.combat && hb.myTurn && !curtain;
   // Space ends your turn in a fight (not while typing or aiming; a held key doesn't repeat it)
   useEffect(() => {
     if (!myTurnNow) return;
@@ -194,11 +197,11 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
 
   // out of a fight (or not in the running one) a gambit is free: always there, no charges; in a fight only on
   // your turn (the server refuses a player's otherwise; the DM's bar may any time) and while charges are left
-  const gambitOff = !!eco && (!eco.creative || (!compact && !hb.myTurn));
+  const gambitOff = curtain || (!!eco && (!eco.creative || (!compact && !hb.myTurn)));
   const gambitLabel = eco ? t('pl.gambitN', { count: eco.creative }) : t('pl.gambit');
 
   return (
-    <div ref={barRef} className={`win row actionbar ${compact ? 'compact' : ''} ${hidden ? 'down' : ''}`}>
+    <div ref={barRef} className={`win row actionbar ${compact ? 'compact' : ''} ${hidden ? 'down' : ''} ${curtain ? 'locked' : ''}`}>
       <button className="bartab barhandle" onClick={() => setHidden(!hidden)} aria-expanded={!hidden} aria-label={t(hidden ? 'pl.barShow' : 'pl.barHide')} title={t(hidden ? 'pl.barShow' : 'pl.barHide')}>{hidden ? '▲' : '▼'}</button>
       {/* slid away, the gambit stays on screen next to the handle */}
       {hidden && <button className="bartab bargambit" disabled={gambitOff} onClick={() => setAskCreative(true)} title={t('pl.gambitTip')}>{gambitLabel}</button>}
@@ -213,7 +216,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
       {hb.down ? (
         <div className="col" style={{ gap: 6 }}>
           <span className="ttl">{t('pl.down', { ok: hb.down.ok, fail: hb.down.fail })}</span>
-          <button className="btn gold" disabled={!hb.myTurn} onClick={() => send({ type: 'deathSave', char: mine.id })}>{t('pl.deathSave')}</button>
+          <button className="btn gold" disabled={!hb.myTurn || curtain} onClick={() => send({ type: 'deathSave', char: mine.id })}>{t('pl.deathSave')}</button>
         </div>
       ) : (
         <div className="col grow barmain" style={{ gap: 6 }}>
@@ -238,6 +241,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
               {!hb.myTurn && <span className="dim">{t('pl.notYourTurn')}</span>}
             </div>
           )}
+          {curtain && <span className="ttl barwait" role="status">{t('pl.curtainWait')}</span>}
           <div className="icongrid" role="tabpanel" aria-label={t(`pl.tab.${tab}`)}>
             {slots.map((e, i) => {
               const k = i < cols ? <span className="k">{(i + 1) % 10}</span> : null; // the first row: keys 1-9, 0
@@ -273,7 +277,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
       )}
       <div className="col barbtns" style={{ gap: 6, flex: 'none' }}>
         <button className="btn gold" disabled={gambitOff} onClick={() => setAskCreative(true)} title={t('pl.gambitTip')}>{gambitLabel}</button>
-        <button className="btn" disabled={!state.combat || !hb.myTurn} onClick={() => send({ type: 'nextTurn' })} title={t('pl.endTurnTip')}>{t('pl.endTurn')}</button>
+        <button className="btn" disabled={!state.combat || !hb.myTurn || curtain} onClick={() => send({ type: 'nextTurn' })} title={t('pl.endTurnTip')}>{t('pl.endTurn')}</button>
         {onInventory && <button className="btn" data-fx="inventory" onClick={onInventory} title={t('pl.inventoryTip')}>{t('pl.inventory')}</button>}
         {onClose && <button className="btn" onClick={onClose} title={t('dm.barCloseTip')}>{t('ui.close')}</button>}
       </div>

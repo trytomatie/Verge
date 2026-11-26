@@ -160,7 +160,7 @@ export const creatureDe: Record<string, string> = {
   'ce.importPh': 'Goblin\nSmall humanoid (goblinoid), neutral evil\nArmor Class 15 (leather armor, shield)\nHit Points 7 (2d6)\n...',
   'ce.parse': 'Einlesen',
   'ce.imported': 'Importiert. Felder prüfen, dann speichern.',
-  'ce.aiHint': 'Beschreibe die Kreatur; der KI-SL baut sie und sie öffnet sich hier zum Prüfen.',
+  'ce.aiHint': 'Beschreibe die Kreatur; die KI-SL baut sie und sie öffnet sich hier zum Prüfen.',
   'ce.aiPh': 'Das Haustier einer Sumpfhexe: ein aufgedunsener Frosch so groß wie ein Pony, HG 2, verschluckt Halblinge, quakt Beleidigungen auf Goblinisch.',
   'ce.send': 'An die KI senden',
   'ce.aiOff': 'Keine KI verbunden (KI-Rolle im KI-Tab ist aus): die Anfrage wartet, bis eine antwortet.',

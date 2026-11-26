@@ -2,9 +2,15 @@
 // The server's numbers are the truth; this only splits them back into dice for the animation.
 import type { GameState, Id } from '../../../shared/types.ts';
 import { heldBy } from '../../../shared/hotbar.ts';
+import { t } from '../../../shared/i18n/index.ts';
+import type { GameEvent } from '../../../shared/protocol.ts';
 
 export type Die = { sides: number; value: number; dropped?: boolean };
 export type ShownRoll = { dice: Die[]; nat: 20 | 1 | null };
+
+/** An attack roll's outcome under its popup: "Hit · 7 damage", "Critical hit · 14 damage", "Miss". */
+export const outcome = (r: Pick<Extract<GameEvent, { type: 'roll' }>, 'res' | 'dmg'>) =>
+  r.res === 'miss' ? t('dice.miss') : t(r.res === 'crit' ? 'dice.crit' : 'dice.hit', { dmg: r.dmg ?? 0 });
 
 const TERM = /([+-])?(?:(\d*)d(\d+)|(\d+))/gi;
 

@@ -825,7 +825,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     // ---- combat (server/rules, see shared/rules-api.ts)
     {
       name: 'start_combat',
-      description: "Start a fight: the engine rolls initiative for the listed tokens (default: every visible one) and starts round 1. Then set_tactics once. Check the enemies with encounter before (the table's difficulty setting is the target); the result rates the fight, and when it says below the target call scale_fight (no arguments) right away, before the first enemy turn.",
+      description: "Start a fight: the engine rolls initiative for the listed tokens (default: every visible one) and starts round 1. Then set_tactics once. Check the enemies with encounter before (the table's difficulty setting is the target); the result rates the fight, and when it says easier than the setting (below the target) call scale_fight (no arguments) right away, before the first enemy turn.",
       shape: { tokens: z.array(tokArg).optional() },
       fn: a => {
         const ids = tokenIds(a.tokens);

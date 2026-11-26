@@ -27,6 +27,37 @@ test('i18n: German has every English key (and no others) with the same placehold
   assert.deepEqual(differ, [], `placeholders differ: ${differ.join(', ')}`);
 });
 
+// German texts that are the same word as the English one on purpose. A new key whose German text is still the
+// English one fails the test below: translate it, or add it here when German really uses that word.
+const SAME_IN_GERMAN = new Set([
+  // German D&D (the German Player's Handbook) and our own game terms keep these words
+  'race.elf', 'race.drow', 'race.tiefling', 'trait.trance', 'cls.paladin', 'sub.champion', 'sub.alchemist', 'sub.artillerist', 'model.infiltrator',
+  'featc.expertise', 'cc.expertise', 'hb.expertise', 'hb.expertise-bard', 'hb.expertise-bard-10', 'hb.expertise-rogue', 'hb.riposte', 'maneuver.riposte',
+  'extra.riposte', 'iprop.finesse', 'tip.ritual', 'familiar.imp', 'familiar.quasit', 'familiar.sprite', 'sp.shillelagh', 'sp.alarm', 'sp.geas',
+  'pl.gambit', 'pl.gambitN', // "Gambit" (a chess word in German too) is the game's name for a creative action, everywhere
+  'tab.handouts', 'ho.title', // "Handout" is the word German pen-and-paper uses
+  'tab.stream', 'stream.mod', 'stream.ov.chaos', 'stream.ov.complication', // the Twitch stream: German streamers say Stream, Moderator
+  'job.kind.quest', 'ai.token', 'lobby.title', 'set.bloom', 'dm.music.mixerShort',
+  // plain German words spelled like the English ones
+  'bgf.outlander', 'prof.horn', 'featc.element', 'cc.name', 'ce.name', 'ce.atkName', 'scn.name', 'camp.namePh', 'cct.school.ill', 'look.opt.outfit.robe',
+  'look.opt.hairColor.blond', 'rwd.gold', 'loot.gold', 'diff.set.story', 'diff.set.normal', 'diff.set.brutal', 'diff.trivial', 'diff.word.trivial',
+  'itype.ring', 'slot.ring1', 'slot.ring2', 'item.ring', 'aspect.wolf', 'totem.wolf', 'beast.wolf', 'companion.wolf', 'beast.ankylosaurus',
+  'beast.panther', 'companion.panther', 'pactweapon.rapier', 'item.rapier', 'item.pike', 'item.hammer', 'item.sack', 'ce.side.neutral', 'side.neutral',
+  'ce.tac.boss', 'ce.sc.ab.cha', 'pick.cha', 'skill.religion', 'pick.religion', 'pick.halt', 'replay.pause', 'desk.launch.port', 'spage.link',
+  'invite.link', 'seat.run.error', 'dice.normal', 'sh.math', 'sh.init.t', 'dm.initiative', 'dm.drawer.left', 'log.initiative', 'scn.soundAuto',
+  'draw.tool.text', 'ho.text', 'jr.f.status', 'shop.preset.alchemist',
+  // short tags and the creature editor's examples in the English stat block format its import reads
+  'ce.dmgTag.resist', 'ce.dmgTag.immune', 'ce.rangePh', 'ce.plusPh', 'ce.importPh',
+]);
+
+test('i18n: no German text is still the English one (leftovers), except the words German keeps', () => {
+  const words = (s: string) => s.replace(/\{\w+\}/g, '').match(/[A-Za-z]{3,}/g) || []; // placeholders, "ft", "OK" and symbols don't count
+  const same = Object.keys(en).filter(k => de[k] === en[k] && words(en[k]).some(w => w !== 'ft') && !SAME_IN_GERMAN.has(k));
+  assert.deepEqual(same, [], `German text still English: ${same.map(k => `${k} = "${en[k]}"`).join(', ')}`);
+  const stale = [...SAME_IN_GERMAN].filter(k => de[k] !== en[k]);
+  assert.deepEqual(stale, [], `translated now, drop from SAME_IN_GERMAN: ${stale.join(', ')}`);
+});
+
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap(f => {
     const p = join(dir, f);
