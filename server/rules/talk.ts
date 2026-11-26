@@ -10,9 +10,10 @@ import { bodies, checkRoll, gap, isOut, name, skillMsg } from './core.ts';
 import { metNpc } from '../journal.ts';
 
 function say(ctx: Ctx, who: string, text: string, token?: Id) {
-  ctx.emit({ type: 'say', token, who, text, ms: sayMs(text) });
+  const pl = ctx.actor.role === 'player' ? { pl: ctx.actor.id } : {}; // a player's answer: labelled as theirs for the AI (server/ailog.ts)
+  ctx.emit({ type: 'say', token, who, text, ms: sayMs(text), ...pl });
   sayEmote(ctx, token, text);
-  ctx.log('say', text, { who });
+  ctx.log('say', text, { who, ...pl });
   metNpc(ctx, token);
 }
 

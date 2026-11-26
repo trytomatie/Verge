@@ -1,7 +1,7 @@
 // Action schemas for server/rules/monster.ts, talk.ts, create.ts, doors.ts, surfaces.ts, hitdice.ts,
 // server/encounters.ts and server/difficulty.ts (scaleFight).
 import { z } from 'zod';
-import { act, arr, bool, id, jsonObj, NAME, num, sq, str, TEXT } from './base.ts';
+import { act, arr, bool, id, jsonObj, line, NAME, num, sq, str, TEXT } from './base.ts';
 
 /** Cell lists can be long: a brush stroke on a fine (1 ft) scene covers thousands of cells. */
 const CELLS = 100_000;
@@ -24,7 +24,7 @@ export const rulesActions = [
     options: arr(z.object({ text: str(TEXT).optional(), skill: str(NAME).optional(), dc: num().optional(), end: bool().optional() }), 20).optional(),
     end: bool().optional(), // the NPC's last line: no options, the window closes by itself
   }),
-  act('talkReply', { choice: num().nullish(), text: str(TEXT).optional(), char: id().optional() }),
+  act('talkReply', { choice: num().nullish(), text: line(TEXT).optional(), char: id().optional() }),
   act('talkEnd', {}),
   act('talkExpire', {}), // server/app.ts: an ended talk's reading time is up
 

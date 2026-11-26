@@ -34,6 +34,9 @@ export interface TurnCtx {
   key: string; // its bearer token (a seat key, or the DM's MCP token)
   keyEnv?: string; // the env variable the key travels in (default VERGE_SEAT_KEY)
   prompt: string;
+  system?: string; // standing instructions: claude --system-prompt-file (replaces Claude Code's coding prompt), codex
+  // model_instructions_file (replaces its base instructions); the other CLIs get them at the top of the prompt
+  cacheTtl?: '5m' | '1h'; // claude: the prompt cache lifetime (CLAUDE_CODE_PROMPT_CACHE_TTL; unset = its own choice: 1h on a subscription)
   dir: string; // the agent's empty working folder in a private scratch area
   json?: boolean; // claude and codex print JSON lines (token usage as it streams: server/usage.ts) instead of text
 }
@@ -52,7 +55,11 @@ const write = (file: string, data: unknown) => {
   fs.writeFileSync(file, typeof data === 'string' ? data : JSON.stringify(data, null, 2), { mode: 0o600 });
 };
 
-export function buildTurn(agent: AgentConfig, ctx: TurnCtx): TurnRun {
+export function buildTurn(agent: AgentConfig, c: TurnCtx): TurnRun {
+  const own = c.system !== undefined && (agent.cli === 'claude' || agent.cli === 'codex'); // a CLI with a system prompt of its own
+  const ctx = own || c.system === undefined ? c : { ...c, prompt: `${c.system}\n\n${c.prompt}` };
+  const sysFile = own ? path.join(ctx.dir, 'system-prompt.md') : '';
+  if (own) write(sysFile, ctx.system!);
   const keyEnv = ctx.keyEnv || 'VERGE_SEAT_KEY';
   const env: Record<string, string> = { [keyEnv]: ctx.key, VERGE_MCP_URL: ctx.url };
   const auth = { Authorization: `Bearer ${ctx.key}` };
@@ -70,6 +77,7 @@ export function buildTurn(agent: AgentConfig, ctx: TurnCtx): TurnRun {
           '-c', 'mcp_servers.verge.tool_timeout_sec=90', '-c', 'mcp_servers.verge.startup_timeout_sec=30',
           ...(agent.model ? ['-m', agent.model] : []),
           ...(agent.effort ? ['-c', `model_reasoning_effort="${agent.effort}"`] : []),
+          ...(sysFile ? ['-c', `model_instructions_file=${JSON.stringify(sysFile)}`] : []), // a JSON string is a TOML string
           ...(ctx.json ? ['--json'] : []),
           ...extra, '-',
         ],
@@ -84,9 +92,10 @@ export function buildTurn(agent: AgentConfig, ctx: TurnCtx): TurnRun {
           '-p', '--model', agent.model || 'sonnet', '--tools', '', '--strict-mcp-config', '--mcp-config', cfg,
           '--allowedTools', 'mcp__verge__*', '--disallowedTools', CLAUDE_DENY.join(','), '--permission-mode', 'dontAsk',
           '--no-session-persistence', '--disable-slash-commands', ...(ctx.json ? ['--output-format', 'stream-json', '--verbose'] : ['--output-format', 'text']),
+          ...(sysFile ? ['--system-prompt-file', sysFile] : []),
           ...(agent.effort ? ['--effort', agent.effort] : []), ...extra,
         ],
-        env: { ...env, MCP_TOOL_TIMEOUT: '90000' }, stdin: ctx.prompt, cwd: ctx.dir,
+        env: { ...env, MCP_TOOL_TIMEOUT: '90000', ...(ctx.cacheTtl ? { CLAUDE_CODE_PROMPT_CACHE_TTL: ctx.cacheTtl } : {}) }, stdin: ctx.prompt, cwd: ctx.dir,
       };
     }
     case 'gemini':

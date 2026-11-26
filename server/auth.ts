@@ -135,33 +135,55 @@ export function makeAuth(cfg: Config) {
   };
 }
 
-/** The real client IP. Forwarded headers are only trusted from a local proxy (cloudflared). */
+/** Is the request's direct peer this machine (cloudflared, the only proxy Verge trusts)? */
+const fromLoopback = (req: IncomingMessage) => {
+  const peer = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  return peer === '127.0.0.1' || peer === '::1';
+};
+
+/** The real client IP. Forwarded headers (cf-connecting-ip, x-forwarded-for) are only trusted from a local proxy
+ *  (cloudflared on this machine); from anyone else they are ignored, so a client can't pick its own IP. */
 export function clientIp(req: IncomingMessage) {
   const peer = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-  if (peer === '127.0.0.1' || peer === '::1') {
+  if (fromLoopback(req)) {
     const fwd = req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0];
-    if (fwd) return String(fwd).trim();
+    if (fwd) return String(fwd).trim().replace(/^::ffff:/, '');
   }
   return peer;
 }
 
-// Failed logins: 5 per IP per 10 minutes, 50 overall per 10 minutes.
+/** The key failures are counted under: an IPv4 address, or an IPv6 address's /64 (one home or one server gets a
+ *  whole /64, so counting single IPv6 addresses would let one attacker try forever). */
+export function ipKey(ip: string): string {
+  const a = ip.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
+  if (!a.includes(':')) return a;
+  const [head, tail = ''] = a.split('::');
+  const h = head ? head.split(':') : [], t = a.includes('::') && tail ? tail.split(':') : [];
+  const groups = a.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h;
+  return groups.slice(0, 4).map(g => g.replace(/^0+(?=.)/, '') || '0').join(':') + '::/64';
+}
+
+// Failed logins (wrong password, DM key or stream key): 5 per IP (IPv6: per /64) in 10 minutes block that IP.
+// Over 50 failures overall in 10 minutes (many IPs guessing), an IP with a failure of its own is blocked too, but
+// one with none still gets in with the right secret: a flood can't lock the table or the DM out. A correct secret
+// never counts; the caller checks the block first, then the secret (constant time), and records only failures.
 const WINDOW = 10 * 60_000;
+const PER_IP = 5, GLOBAL = 50;
 const failures = new Map<string, number[]>();
 let globalFailures: number[] = [];
 export function loginBlocked(ip: string) {
-  const now = Date.now();
+  const now = Date.now(), k = ipKey(ip);
   globalFailures = globalFailures.filter(t => now - t < WINDOW);
-  const mine = (failures.get(ip) || []).filter(t => now - t < WINDOW);
-  if (mine.length) failures.set(ip, mine);
-  else failures.delete(ip);
-  return mine.length >= 5 || globalFailures.length >= 50;
+  const mine = (failures.get(k) || []).filter(t => now - t < WINDOW);
+  if (mine.length) failures.set(k, mine);
+  else failures.delete(k);
+  return mine.length >= PER_IP || (globalFailures.length >= GLOBAL && mine.length > 0);
 }
 export function recordFailure(ip: string) {
-  const now = Date.now();
+  const now = Date.now(), k = ipKey(ip);
   // forget IPs whose tries are all older than the window, so the map can't grow forever
-  if (failures.size >= 1000) for (const [k, ts] of failures) if (!ts.some(t => now - t < WINDOW)) failures.delete(k);
-  failures.set(ip, [...(failures.get(ip) || []), now].slice(-10));
+  if (failures.size >= 1000) for (const [key, ts] of failures) if (!ts.some(t => now - t < WINDOW)) failures.delete(key);
+  failures.set(k, [...(failures.get(k) || []), now].slice(-10));
   globalFailures.push(now);
   if (globalFailures.length > 100) globalFailures = globalFailures.slice(-100);
 }
@@ -180,7 +202,8 @@ export function originOk(req: IncomingMessage) {
   } catch {
     return false;
   }
-  const hosts = [req.headers.host, req.headers['x-forwarded-host']]
+  // x-forwarded-host only from cloudflared on this machine (like clientIp): anyone else could name any host
+  const hosts = [req.headers.host, fromLoopback(req) ? req.headers['x-forwarded-host'] : undefined]
     .filter(Boolean)
     .flatMap(h => String(h).split(','))
     .map(h => h.trim());

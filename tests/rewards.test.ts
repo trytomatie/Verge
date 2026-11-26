@@ -153,7 +153,7 @@ test('reward drafts: players never see them', () => {
 
 const hub = createHub();
 const mt = setup();
-mt.act(DM, { type: 'settings', patch: { aiRole: 'full' } });
+mt.act(DM, { type: 'settings', patch: { aiRole: 'full', aiGrants: true } }); // these test the reward tool: the AI may give players' PCs things (server/aigrants.ts; tests/aigrants.test.ts has the queue)
 const mcp = createMcp({ table: mt, hub, auth: { checkMcp: x => x === 'tok' } });
 const server = http.createServer((req, res) => void mcp(req, res));
 let client: Client;

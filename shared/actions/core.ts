@@ -1,6 +1,6 @@
 // Action schemas for the core handlers (server/table.ts `core`) and undo / redo (handled in act()).
 import { z } from 'zod';
-import { act, arr, bool, id, jsonObj, LONG, NAME, num, sq, str, TEXT } from './base.ts';
+import { act, arr, bool, id, jsonObj, line, LONG, NAME, num, sq, str, TEXT } from './base.ts';
 
 const SQUARES = 100_000; // a whole fine-grid scene's squares
 const squares = () => arr(sq(), SQUARES).optional();
@@ -18,6 +18,7 @@ const settingsPatch = z.strictObject({
   noPlayerDraw: bool(),
   approval: bool(),
   aiApproves: bool(),
+  aiGrants: bool(),
   allowNames: arr(str(NAME), 1000),
   showDamage: bool(),
   playerEndTurn: bool(),
@@ -40,7 +41,7 @@ export const coreActions = [
   act('undo', {}),
   act('redo', {}),
   act('move', { token: id(), x: num(), y: num(), free: bool().optional(), run: bool().optional() }),
-  act('say', { text: str(TEXT), token: id().optional(), as: str(NAME).optional(), to: id().optional() }),
+  act('say', { text: line(TEXT), token: id().optional(), as: str(NAME).optional(), to: id().optional() }),
   act('narrate', { text: str(LONG), banner: bool().optional() }),
   act('roll', { expr: str(NAME).optional(), label: str(NAME).optional(), secret: bool().optional(), adv: num().optional(), as: str(NAME).optional() }),
   act('ping', { x: num(), y: num() }),
@@ -58,6 +59,7 @@ export const coreActions = [
   act('setSide', { char: id(), side: str(NAME) }),
   act('settings', { patch: settingsPatch }),
   act('queueDone', { id: id() }),
+  act('aiGrantDecide', { id: id(), ok: bool().optional() }), // server/aigrants.ts: the DM allows or turns down an AI grant
   act('notes', { scene: id().optional(), text: str(LONG) }),
   act('walls', { scene: id().optional(), add: squares(), remove: squares(), set: squares(), low: bool().optional(), doors: bool().optional() }),
   act('fog', { scene: id().optional(), all: str(NAME).optional(), reveal: squares(), hide: squares(), auto: bool().optional() }),

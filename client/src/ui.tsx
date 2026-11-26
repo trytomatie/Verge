@@ -1,5 +1,6 @@
 // Shared pieces of both views: portraits, bars, the turn strip, the log, dice, toasts, the info card,
 // and the language (picker, hook, start-up choice).
+import { portraitOf } from '../../shared/portrait.ts';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { errorText, getLang, hasKey, isLang, LANGS, onLang, setLang, t, type Lang } from '../../shared/i18n/index.ts';
 import type { ClientAction as Action } from '../../shared/actions/index.ts';
@@ -133,7 +134,8 @@ export const currentTokenId = (s: GameState) => (s.combat && s.combat.turn >= 0 
 
 export function Portrait({ c, name, on, size = 44, onClick }: { c?: Character; name?: string; on?: boolean; size?: number; onClick?: () => void }) {
   const n = c?.sheet.name || name || '?';
-  const bg = c?.sheet.portrait ? `url("${c.sheet.portrait}")` : undefined;
+  const pic = portraitOf(c); // an outside link a player set never loads (shared/portrait.ts)
+  const bg = pic ? `url("${pic.replace(/["\\]/g, encodeURIComponent)}")` : undefined;
   const ring = c?.side === 'enemy' ? 'var(--enemy)' : c?.side === 'party' ? 'var(--party)' : '#666';
   const props = {
     className: `por ${on ? 'on' : ''} ${isDown(c) ? 'down' : ''}`,

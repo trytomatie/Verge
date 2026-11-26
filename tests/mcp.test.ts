@@ -80,7 +80,7 @@ test('look_at_table: scene, tokens, party with who plays what', async () => {
   const t = await call('look_at_table');
   assert.match(t, /Scene: Cellar \(s1\) 10x8/);
   assert.match(t, /- Wen \(tw\) at \(1,1\) PC 10\/10hp/);
-  assert.match(t, /Wen \(wen, lvl 1\) - Chris/);
+  assert.match(t, /Wen \(wen, lvl 1\) - player Chris/);
   assert.match(t, /Zib \(zib, lvl 1\) - unclaimed -> you play it/);
 });
 
@@ -112,7 +112,7 @@ test('wait_for_events wakes on a player action, collapsing walks', async () => {
   const evs = await waiting;
   assert.doesNotMatch(evs, /moved to \(2,2\)/);
   assert.match(evs, /Wen moved to \(3,2\)/);
-  assert.match(evs, /Wen: "Who goes there\?"/);
+  assert.match(evs, /player Chris \(as Wen\) says: "Who goes there\?"/);
   assert.match(evs, /Chris: creative .*swing on the rope/);
 });
 
@@ -221,7 +221,7 @@ test('DM requests: wait_for_events and look_at_table show them; create_npc answe
     assert.ok(r.ok);
   }, 50);
   const evs = await waiting;
-  assert.match(evs, /DM asks the AI: make a creature: a bog lurker that hates halflings \(request r-\d+\)/);
+  assert.match(evs, /DM asks the AI: make a creature: "a bog lurker that hates halflings" \(request r-\d+\)/);
   assert.doesNotMatch(evs, /DM: aiRequest/); // the log line says it once
   const id = table.state.requests!.at(-1)!.id;
   assert.match(await call('look_at_table'), new RegExp(`DM requests .*\\[${id}\\] make a creature: a bog lurker.*create_npc request=${id}`));

@@ -32,6 +32,9 @@ export function ConnectAi({ state }: { state: GameState }) {
           {(['off', 'full', 'codm', 'npcs'] as const).map(r => <option key={r} value={r}>{t(`ai.role.${r}`)}</option>)}
         </select>
       </label>
+      <label className="row" title={t('ai.grantsTip')} data-slot="ai-grants">
+        <input type="checkbox" checked={!!state.settings.aiGrants} onChange={e => send({ type: 'settings', patch: { aiGrants: e.target.checked } })} /> {t('ai.grants')}
+      </label>
       <div className="col ai-how" style={{ gap: 4 }}>
         <span>{t('aidm.how')}</span>
         <Segmented label={t('aidm.how')} value={how} onChange={setHow} options={[{ v: 'app', label: t('aidm.how.app') }, { v: 'session', label: t('aidm.how.session') }]} />

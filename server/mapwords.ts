@@ -46,8 +46,8 @@ function foeText(s: GameState, sc: Scene, me: Body, f: Body, fight: boolean): st
   return bits.join(', ');
 }
 
-/** The creature lines ("Where ...:" and one "- " line each), or [] when there is nothing to say. */
-export function whereLines(s: GameState): string[] {
+/** The creature lines ("Where ...:" and one "- " line each), or [] when there is nothing to say; `only` = one token's line. */
+export function whereLines(s: GameState, only?: string): string[] {
   const sc = s.scenes[s.activeScene];
   if (!sc) return [];
   const all = bodies(s).filter(b => !has(b.c, 'dead'));
@@ -58,6 +58,7 @@ export function whereLines(s: GameState): string[] {
   const near = adjFt(s);
   const out: string[] = [];
   for (const me of all) {
+    if (only && me.t.id !== only) continue;
     const others = all.filter(o => o !== me).map(o => ({ o, d: gap(s, me.t, o.t) })).sort((a, b) => a.d - b.d);
     const foes = others.filter(x => hostile(me.c, x.o.c) && !isOut(x.o.c));
     const full = !fight || me.t.id === turn || foes.some(x => x.d <= NEAR_FT);

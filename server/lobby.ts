@@ -7,18 +7,22 @@
 // { t: 'lobby' } instead of the state and ignores their actions.
 import type { GameState, Id, Player } from '../shared/types.ts';
 import { msg } from '../shared/i18n/index.ts';
-import { clean } from '../shared/actions/base.ts';
+import { cleanPlayerName, nameSkeleton, reservedName } from '../shared/safetext.ts';
 import { isDmSide, newId, type Handler } from './table.ts';
 
 /** May this player see the table? (Players saved before the lobby existed have no `lobby` field.) */
 export const admitted = (p: Player | undefined) => !!p && !p.lobby;
 
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+/** Two names are the same when they look the same (shared/safetext.ts nameSkeleton): "Alice", "alice", "Alice"
+ *  with a zero-width space or a Cyrillic letter in it. So nobody poses as a known player by a look-alike name. */
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase() || (nameSkeleton(a) !== '' && nameSkeleton(a) === nameSkeleton(b));
 const allowed = (s: GameState, name: string) => (s.settings.allowNames || []).some(n => same(n, name));
 
-const cleanName = (raw: string) => clean(String(raw)).trim().slice(0, 30) || 'Player'; // no control characters (shared/actions/base.ts)
+/** A login name: NFKC, one line, no control or invisible characters (shared/safetext.ts). */
+const cleanName = (raw: string) => cleanPlayerName(raw) || 'Player';
 /** The player who owns this name (a pending claim on it doesn't count). */
-const byName = (s: GameState, name: string) => Object.values(s.players).find(pl => same(pl.name, name) && !pl.claims);/** A record that only waits (or was turned away) goes with its request; its open page gets "gone" (app.ts closes
+const byName = (s: GameState, name: string) => Object.values(s.players).find(pl => same(pl.name, name) && !pl.claims);
+/** A record that only waits (or was turned away) goes with its request; its open page gets "gone" (app.ts closes
  *  the sockets of unknown players). */
 const forget = (s: GameState, id: Id) => {
   delete s.players[id];
@@ -47,8 +51,9 @@ export function leaveLobby(s: GameState, id: Id): boolean {
  *  it is someone else (or the same person on a new device): refused while that player is connected or is an
  *  AI seat ('taken'), otherwise it waits for the DM as a claim (Player.claims); approving it lets this login
  *  play as the known player (GameState.aliases), denying it leaves the known player untouched. */
-export function loginPlayer(s: GameState, rawName: string, cookieId?: Id): Player | 'taken' {
+export function loginPlayer(s: GameState, rawName: string, cookieId?: Id): Player | 'taken' | 'reserved' {
   const name = cleanName(rawName);
+  if (reservedName(name)) return 'reserved'; // "DM", "System", "AI"...: no player passes for the DM or the game
   const known = byName(s, name);
   if (known?.lobby === 'waiting' && known.id !== cookieId) {
     // nobody let this name in yet: the newest login replaces the older one (a closed browser, a second try)

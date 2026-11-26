@@ -3,7 +3,7 @@
 // Clicking anything (token, tracker row, log line, queue item, NPC) opens its card; cards can be pinned.
 import { useEffect, useRef, useState } from 'react';
 import { holderOf, turnInfo } from '../../../shared/hotbar.ts';
-import { t } from '../../../shared/i18n/index.ts';
+import { t, tm } from '../../../shared/i18n/index.ts';
 import { ActionBar, useAim } from '../player/bar.tsx';
 import type { Character, GameState, Id, LogEntry, QueueItem } from '../../../shared/types.ts';
 import { FontPicker } from '../fonts.tsx';
@@ -351,8 +351,13 @@ function QueueCard({ state, q, onOpen }: { state: GameState; q: QueueItem; onOpe
       <span onClick={onOpen} style={{ cursor: onOpen ? 'pointer' : 'default' }}>
         {q.from && <b>{state.players[q.from]?.name || q.from}: </b>}{t(`queue.${q.kind}`)}
       </span>
-      <span className="dim">{q.text}</span>
-      {q.kind === 'creative' || q.kind === 'ruling' || q.kind === 'cast' ? (
+      <span className="dim" title={q.kind === 'aiGrant' ? t('aigrant.tip') : undefined}>{q.kind === 'aiGrant' ? tm((q.data as { msg?: string } | undefined)?.msg || q.text) : q.text}</span>
+      {q.kind === 'aiGrant' ? ( // the AI's grant to a player's PC (server/aigrants.ts)
+        <div className="row wrap" style={{ gap: 4 }} data-slot="ai-grant">
+          <button className="chip" onClick={() => send({ type: 'aiGrantDecide', id: q.id, ok: true })}>{t('dm.allow')}</button>
+          <button className="chip" onClick={() => send({ type: 'aiGrantDecide', id: q.id, ok: false })}>{t('dm.no')}</button>
+        </div>
+      ) : q.kind === 'creative' || q.kind === 'ruling' || q.kind === 'cast' ? (
         <div className="row wrap" style={{ gap: 4 }}>
           <input className="field" style={{ width: 96 }} placeholder={t('dm.checkPh')} value={skill} onChange={e => setSkill(e.target.value)} aria-label={t('dm.check')} />
           <input className="field" style={{ width: 44 }} value={dc} onChange={e => setDc(e.target.value)} aria-label={t('dm.dc')} />
@@ -658,29 +663,14 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
 const BROWSE_TABS = ['npcs', 'scenes', 'fights', 'party', 'notes', 'handouts', 'rewards', 'ai', 'stream', 'settings', 'campaigns', 'trade'] as const;
 type BrowseTab = (typeof BROWSE_TABS)[number];
 
-/** The side panel's tabs: one row that scrolls sideways (the mouse wheel scrolls it too), the open tab kept in view;
- *  the ▾ button lists every tab. */
+/** The side panel's tabs: every tab on screen at once, in as many even rows as the panel's width needs (the DM
+ *  wanted to see all options, not a strip that scrolls). */
 function TabStrip({ tabs, tab, setTab }: { tabs: readonly BrowseTab[]; tab: BrowseTab; setTab: (k: BrowseTab) => void }) {
-  const strip = useRef<HTMLDivElement>(null);
-  const [list, setList] = useState(false);
-  useEffect(() => void strip.current?.querySelector(`[data-tab="${tab}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), [tab]);
-  useEffect(() => {
-    if (!list) return;
-    const away = (e: PointerEvent) => !(e.target as HTMLElement).closest('.dmtabs') && setList(false);
-    addEventListener('pointerdown', away);
-    return () => removeEventListener('pointerdown', away);
-  }, [list]);
   return (
     <div className="row dmtabs">
-      <div ref={strip} className="dmtabs-strip" onWheel={e => strip.current && (strip.current.scrollLeft += e.deltaY + e.deltaX)}>
-        {tabs.map(k => <button key={k} data-tab={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
+      <div className="dmtabs-strip">
+        {tabs.map(k => <button key={k} data-tab={k} aria-pressed={tab === k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
       </div>
-      <button className="icon-btn dmtabs-all" aria-expanded={list} aria-haspopup="menu" title={t('dm.allTabs')} aria-label={t('dm.allTabs')} onClick={() => setList(!list)}>▾</button>
-      {list && (
-        <div className="win col dmtabs-menu" role="menu">
-          {tabs.map(k => <button key={k} role="menuitem" className={`tab ${tab === k ? 'on' : ''}`} onClick={() => (setTab(k), setList(false))}>{t(`tab.${k}`)}</button>)}
-        </div>
-      )}
     </div>
   );
 }
