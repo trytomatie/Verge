@@ -577,8 +577,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
     (made in the browser, no sound files; the AI uses `sfx`). Volume and mute: Settings (DM) or the menu
     (players).
   - **Music** (page 3): background music for everyone, synthesized in the browser (Tavern, Dungeon,
-    Battle, Forest; click again to stop), the built-in songs on the second row (Village, Battle March,
-    Violin Rush, Skirmish, Cathedral Boss, Crazy Battle: real instruments, they loop seamlessly; a saved
+    Battle, Forest; click again to stop), the built-in songs on the second row (Village, Tavern Jig, Forest
+    Path, Dungeon Depths, Campfire, Battle March, Violin Rush, Skirmish, Cathedral Boss, Crazy Battle: real
+    instruments, they loop seamlessly; a saved
     music page gets them from the drawer's Music group) and ambience layers under it (Rain, Fire, Night,
     Forest, Dungeon; up to 4), crossfaded. The AI DM puts on a battle song when a fight starts and the
     place's music after it. **Mixer** shows what plays with its volume, and your own tracks: upload MP3 / OGG
