@@ -121,7 +121,22 @@ has reconnected by itself.
   background, abilities, skills, equipment, spells), so a new player only has to type a name. The new PC is yours and gets a token on the map.
 - **Level up:** when the DM grants a level, a gold "Level up ready" button appears (also on the sheet):
   roll the hit die or take the average, pick the subclass when it's due, the new features' picks, the
-  Ability Score Improvement at 4, new spells and the prepared list; a summary, then Level up.
+  Ability Score Improvement at 4, new spells and the prepared list; a summary, then Level up. Bards, rangers,
+  sorcerers, warlocks, Eldritch Knights and Arcane Tricksters may also **replace a known spell**: pick the one
+  to forget, then the one to learn instead (any level you have slots for).
+- **Prepare spells:** clerics, druids, paladins (from level 2), wizards and artificers have a **Prepare spells**
+  button on their character sheet (C). The window shows the spells you can prepare by level (wizards: the
+  spells in your spellbook; the others: your class list), hover one for what it does. Tick up to the number
+  shown ("4 of 6": your casting ability modifier + your level, half your level for paladins and artificers, at
+  least 1); domain, oath and circle spells are ticked and locked and don't count. **Save**. You can change it any
+  time outside a fight (the rules say after a long rest; the DM can switch on the table rule "Prepared spells
+  only after a long rest": then once after each long rest). Unprepared spells leave your bar; a wizard keeps
+  the book's rituals there to cast as rituals.
+- **Copy into spellbook (wizard):** the same window lists the spell scrolls in your bag with a wizard spell of a
+  level you can cast that isn't in your book yet. **Copy** costs 50 gp and 2 hours per spell level (half for
+  your school's Savant) and uses the scroll up; the spell goes into your book, not yet prepared.
+- **Arcane Recovery / Natural Recovery:** after a short rest the bar entry offers a menu of the spent slots you
+  can get back within your budget ("Slots: 2 + 1"); pick one, or click without picking for the biggest.
 - **Artificer:** INT half caster with slots from level 1. At level 2 you pick infusions on the level-up screen;
   **Infuse Item** on the bar (out of a fight) puts one on an item in your bag: the sword becomes "+1 Longsword
   (Enhanced Weapon)", the shield "+1 Shield (Enhanced Defense)", Replicate Magic Item makes the item, Homunculus
@@ -442,6 +457,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   by level and class, tooltip on hover); pick "With spell slots" (learned for good: always prepared, kept
   on level-ups) or "Innate" (1-3 per long rest or at will), then Grant (or double-click the spell). The card
   lists the granted spells under "Granted spells"; ✕ takes one away.
+- **Prepare spells** (a preparing caster's card): the same window the player has, for any PC; the table rule
+  "only after a long rest" doesn't bind you. In a wizard's window **Copy** writes a scroll's spell into the book.
 - **Layout:** the top bar across the screen; the left rail and the map, with the log, dice and narration
   under both; the side panel (cards and tabs) on the right. On a laptop the rails get narrower and the bottom
   panel only as tall as the dice need. Below 1200 px wide the side panel, and below 1000 px the left rail too,
@@ -782,7 +799,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   players roll their own initiative (a Roll initiative button; until then they wait at the end of the
   order, and when their place comes up they roll before acting; a roll after their place came up counts
   from the next round), DM rulings instead of the engine, enemy HP for players (percent / bar only / hidden), critical
-  hits (double dice / max dice + a roll), feats (optional rule, on by default), fire, water, ice, grease,
+  hits (double dice / max dice + a roll), feats (optional rule, on by default), prepared spells only after a
+  long rest (off by default: players change them any time outside a fight; you always can), fire, water, ice, grease,
   oil and acid on the ground (optional rule like BG3, off by default; see Players), gambits per fight.
   Defaults are the normal behaviour.
 - **Campaigns** tab: open (switch: saves this one, players at the table follow), **Copy**, **Export** (one
@@ -1114,7 +1132,11 @@ back to waiting.
   ASI on the main ability, new spells, average HP), or the subclass/choices/asi/spells you give.
   `feat=` (id or name, e.g. "Great Weapon Master") takes a feat at the first ASI level on the way, with
   `feat_ability` (the half-feat's +1) and `feat_picks` (e.g. `{"element":["fire"]}`); `create_pc` takes the
-  same with a `level` of 4 or more. Prerequisites are checked.
+  same with a `level` of 4 or more. Prerequisites are checked. `swap_from` / `swap_to` replace a known spell
+  (bards, rangers, sorcerers, warlocks, Eldritch Knights, Arcane Tricksters).
+- `prepare_spells char=<PC>` shows what a cleric, druid, paladin, wizard or artificer prepares and can prepare;
+  `spells=[...]` sets the whole new list (outside a fight). `copy_spell char=<wizard> spell=` copies a spell
+  scroll it carries into its spellbook (50 gp and 2 hours a level); `free=true` for a found spellbook.
 - `grant_spell char=<PC> spell=` gives a PC any spell, from any class list. A cantrip or a spell it has
   slots for is learned for good (always prepared, cast with its slots, kept on level-ups); `per=` makes it
   innate instead (uses per long rest, `0` = at will), and a PC without slots for it gets it once per long rest.
@@ -1280,7 +1302,9 @@ cover, the fight and what it has left, a conversation waiting for it, the recent
 square, or `toward` a creature), `attack` (a weapon or an attack cantrip), `cast` (`note` = what an open-ended
 spell makes or does; `look` marks those spells "note:"), `use_action`, `use_item`,
 `end_turn`, `say` (to someone or the party), `choose` (a dialogue answer), `react`, `death_save`,
-`try_something` (a gambit), `remember`, `recall`. The AI DM sees AI players in `look_at_table` and must not act
+`try_something` (a gambit), `remember`, `recall`, `prepare_spells` (without `spells`: what it prepares and can
+prepare; with `spells`: the whole new list; outside a fight), `copy_spell` (a wizard copies a scroll into its
+spellbook). The AI DM sees AI players in `look_at_table` and must not act
 for them.
 
 ## For developers

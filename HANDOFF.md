@@ -109,7 +109,15 @@ other PCs and runs the table).
   `CreateInput` keeping what's given (the builder's start and class switch, "Suggested build", MCP
   `create_pc`), `autoLevel(sheet, given)` = a valid `LevelInput` (MCP `grant_level`); both pick from the data
   generically, the tables only order preferences. Tests: `tests/create.test.ts`, `tests/builds.test.ts`
-  (every class 1-20, every race x background), `tests/e2e/create.spec.ts`. Not yet: no swapping a known spell on level-up; generic "a martial weapon" equipment becomes a fixed weapon (`GENERIC_WEAPONS`: longsword, spear...), no picker yet.
+  (every class 1-20, every race x background), `tests/e2e/create.spec.ts`. Known casters replace one known spell on a
+  level-up (`LevelInput.swap`, `swappable`). Not yet: generic "a martial weapon" equipment becomes a fixed weapon (`GENERIC_WEAPONS`: longsword, spear...), no picker yet.
+- **Class chores between fights** (`shared/prepare.ts`, `server/rules/classui.ts`, window `client/src/player/ClassWindow.tsx`
+  opened by `openPrepare(char)` from the sheet's "Prepare spells" button, `PrepareHost` on both screens; texts
+  `shared/i18n/classui.{en,de}.ts`): `prepareSpells {char, spells}` (preparing casters; outside a fight; table rule
+  `settings.prepRest` = players once per long rest), `copySpell {char, spell, free?}` (wizard, from a spell scroll,
+  gold + hours). MCP `prepare_spells` / `copy_spell` for the AI DM (server/party-mcp.ts) and AI players
+  (server/seat-mcp.ts). Arcane / Natural Recovery bar menus (`recoveryPicks`). See docs/classes.md. Tests:
+  `tests/classui.test.ts`. Not yet: swapping invocations / maneuvers / metamagic / fighting styles on a level-up.
 - **Feats** (optional rule, `Settings.feats` false = off): all 72 official feats (42 PHB, 15 XGtE racial,
   15 TCE) as data in `shared/feats.ts` (`FeatDef`: half-feat `ab`, `pre` (ability / armor / martial /
   caster / race / Small), `choices` by source (skills, tools, languages, weapons, maneuvers, spells from a

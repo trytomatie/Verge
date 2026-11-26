@@ -1,4 +1,4 @@
-// Action schemas for server/rules/monster.ts, talk.ts, create.ts, doors.ts, surfaces.ts, hitdice.ts,
+// Action schemas for server/rules/monster.ts, talk.ts, create.ts, classui.ts, doors.ts, surfaces.ts, hitdice.ts,
 // server/encounters.ts and server/difficulty.ts (scaleFight).
 import { z } from 'zod';
 import { act, arr, bool, id, jsonObj, line, NAME, num, sq, str, TEXT } from './base.ts';
@@ -35,6 +35,10 @@ export const rulesActions = [
   act('grantSpell', { char: id(), spell: str(NAME), per: num().nullish() }),
   act('ungrantSpell', { char: id(), spell: str(NAME) }),
   act('levelUp', { char: id(), input: input().optional(), override: bool().optional() }),
+
+  // server/rules/classui.ts
+  act('prepareSpells', { char: id(), spells: arr(str(NAME), 200) }),
+  act('copySpell', { char: id(), spell: str(NAME), free: bool().optional() }),
 
   // server/rules/doors.ts
   act('door', { door: id().optional(), x: num().optional(), y: num().optional(), char: id().optional(), open: bool().optional(), locked: bool().optional(), scene: id().optional() }),

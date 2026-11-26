@@ -29,6 +29,7 @@ const settingsPatch = z.strictObject({
   deathSavesPublic: bool(),
   playersRollInit: bool(),
   feats: bool(),
+  prepRest: bool(),
   playerHints: bool(),
   surfaces: bool(),
   twitchChannel: str(NAME),

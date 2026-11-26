@@ -25,6 +25,7 @@ import { CreatureButtons, NewCreatureButton } from './CreatureEditor.tsx';
 import { bringParty, openSceneEditor, SceneEditorHost, switchToScene } from './SceneEditor.tsx';
 import { KitEditorHost, openKitEditor } from './KitEditor.tsx';
 import { GrantSpellHost } from './GrantSpell.tsx';
+import { PrepareHost } from '../player/ClassWindow.tsx';
 import { GiveItemHost } from './GiveItem.tsx';
 import { TableInvite } from './TableInvite.tsx';
 import { InviteButton, PrepControls, SavedBadge, StopTable, useDmSession } from './TableControls.tsx';
@@ -238,6 +239,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           <SceneEditorHost state={state} />
           <KitEditorHost state={state} />
           <GrantSpellHost state={state} />
+          <PrepareHost state={state} dm />
           <GiveItemHost state={state} />
           <DmInventoryHost state={state} />
           <LookHost state={state} />

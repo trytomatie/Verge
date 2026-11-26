@@ -13,6 +13,8 @@ import { hdText, hitDice } from '../../shared/hitdice.ts';
 import { grantHow, openGrantSpell, spellIcon } from './dm/GrantSpell.tsx';
 import { openGiveItem } from './dm/GiveItem.tsx';
 import { openInventory } from './dm/DmInventory.tsx';
+import { openPrepare } from './player/ClassWindow.tsx';
+import { prepOffer } from '../../shared/prepare.ts';
 import { bonusParts, featKey } from './sheetTips.ts';
 import items from '../../assets/icons/index.json';
 import uiElements from '../../assets/ui/elements.json';
@@ -423,6 +425,7 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
               </div>
             </SheetSection>
           )}
+          {!readOnly && c.kind === 'pc' && prepOffer(s) && <button type="button" className="btn sh-prep" onClick={() => openPrepare(c.id)}>{t('prep.btn')}</button>}
           {s.spells.length > 0 && (
             <SheetSection title={t('card.spells')}>
               <div className="sh-grid2">

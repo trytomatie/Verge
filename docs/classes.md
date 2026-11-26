@@ -114,6 +114,24 @@ condition you set. Read picks from `c.sheet.choices`. Helpers: `spendUse` (class
 on another creature (immunities, auras). Conditions that last only a fight go in
 `FIGHT_CONDS` (core.ts) - ask the foundation, or clear them yourself in `rest`.
 
+## Between fights: the class window and level-up swaps
+
+- **Prepare spells** (`shared/prepare.ts` `prepOffer` / `validatePrepare` / `applyPrepare`, handler `prepareSpells`
+  in `server/rules/classui.ts`, window `client/src/player/ClassWindow.tsx`, MCP `prepare_spells` for the AI DM and
+  AI players): any class whose `spellcasting.prepared` gives a count at its level. Spellbook classes (`known` +
+  `prepared`: the wizard) pick from the book into `Sheet.prepared`; the others from the class list (+ subclass
+  `expanded`) up to their highest slot level, written as the leveled class spells in `Sheet.spells` (others on the
+  sheet are kept, `Sheet.prepared` is dropped). `alwaysPrepared` spells are locked and not counted. Outside a fight
+  only; `settings.prepRest`: players once per long rest (`resources._prepped`, a long rest clears it).
+- **Copy into spellbook** (`copyOffer` / `canCopy` / `copyCost`, handler `copySpell`, MCP `copy_spell`): a wizard
+  spell of a level with slots, from a spell scroll in the bag (used up), 50 gp + 2 h a level, half for the school's
+  Savant (`<school>-savant`, subclass id = school name). The DM side may pass `free` (no scroll, no gold).
+- **Replace a known spell on a level-up** (`LevelInput.swap {from, to}`, `swappable(sheet, plan)` in shared/create.ts):
+  known casters (`known` without `prepared`): bard, ranger, sorcerer, warlock, Eldritch Knight, Arcane Trickster.
+  Feature picks (Pact of the Tome, Mystic Arcanum), DM grants and racial spells can't be swapped.
+- **Slot recovery menus** (`recoveryPicks` in common.ts): Arcane Recovery (after a short rest) and Natural Recovery
+  offer the slot combinations within the budget as `picks`; the pick comes as `item` "2,1".
+
 ## Adding a feature
 
 1. Data: the feature in `shared/classes/<id>.ts` (`feat(id, name, level, {...})`), its `hb.<id>` (and
@@ -389,7 +407,8 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 ### Wizard
 - [tested] Cantrips + Spellbook picks (6 at 1, 2 a level; `spellbookOf(sheet)` for the UI) - [tested] prepared
   spells (`Sheet.prepared`: unprepared ones leave the bar) - [tested] Ritual Casting from the book, unprepared -
-  [tested] Arcane Recovery (after a short rest; `item` '1,1' picks slots; the AI's wizards recover by themselves)
+  [tested] Arcane Recovery (after a short rest; `item` '1,1' picks slots from the bar menu; the AI's wizards recover by
+  themselves) - [tested] Prepare spells window (from the book) - [tested] copying spells from scrolls into the book
 - Savants: [tested] sheet text (narrated). Abjuration: [tested] Arcane Ward. Conjuration: [tested] Minor
   Conjuration (inventory item, vanishes). Divination: [tested] Portent (button + ask at each turn start, no
   reaction). Enchantment: [tested] Hypnotic Gaze. Evocation: [tested] Sculpt Spells (allies picked by

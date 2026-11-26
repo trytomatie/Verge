@@ -97,7 +97,7 @@ test('wrong or missing key: 401; a seat of a campaign that is not open: 403', as
 
 test('only player tools, persona in the instructions', async () => {
   const names = (await wen.listTools()).tools.map(t => t.name).sort();
-  assert.deepEqual(names, ['attack', 'cast', 'choose', 'death_save', 'end_turn', 'look', 'move', 'react', 'recall', 'remember', 'say', 'try_something', 'use_action', 'use_item', 'wait_for_my_turn'].sort());
+  assert.deepEqual(names, ['attack', 'cast', 'choose', 'copy_spell', 'death_save', 'end_turn', 'look', 'move', 'prepare_spells', 'react', 'recall', 'remember', 'say', 'try_something', 'use_action', 'use_item', 'wait_for_my_turn'].sort());
   assert.match(String(wen.getInstructions()), /You are Wen, a player character .* played by Codex/);
 });
 
@@ -207,6 +207,22 @@ test('remember / recall: the PC\'s own notes, kept between runs', async () => {
   assert.match(await call(c2, 'recall'), /"The kobold answered to \\"friend\\"\." \(written by the player\)/);
   assert.match(await call(c2, 'look'), /Your notes .*\n {2}- "The kobold answered/);
   await c2.close();
+});
+
+test('prepare_spells: shows the list, changes it as the seat\'s player', async () => {
+  assert.match(await call(wen, 'prepare_spells'), /Wen does not prepare spells/);
+  const sh = table.state.characters.wen.sheet, keep = { ...sh };
+  Object.assign(sh, { classId: 'cleric', level: 1, abilities: { ...sh.abilities, wis: 16 } });
+  try {
+    assert.match(await call(wen, 'prepare_spells'), /Wen has 0 of 4 spells prepared .*\n.*Level 1: .*Bless/);
+    const n = acts.length;
+    assert.match(await call(wen, 'prepare_spells', { spells: ['Bless', 'Healing Word'] }), /Wen prepares 2 spells/);
+    assert.deepEqual(acts.slice(n).map(x => [x.actor.role, x.type]), [['player', 'prepareSpells']]);
+    assert.match(await call(wen, 'prepare_spells', { spells: ['Fireball'] }), /^Refused: .*\n.*Wen has 2 of 4/);
+  } finally {
+    for (const k of Object.keys(sh)) delete (sh as any)[k];
+    Object.assign(sh, keep);
+  }
 });
 
 test('a new key stops the old one; the DM giving the PC away unseats it', async () => {

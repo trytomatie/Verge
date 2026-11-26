@@ -23,6 +23,7 @@ import type { Hub } from './events.ts';
 import type { Table } from './table.ts';
 import { pick, strictInput } from './mcp.ts';
 import { recallText } from './memory.ts';
+import { prepText } from './rules/classui.ts';
 import { askLine, logLine, seatLook, seatView } from './seat-look.ts';
 import { seatJoin, seatLeave, type Seat, type SeatStatus, type SeatStore } from './seats.ts';
 import { cleaned } from './validate.ts';
@@ -385,6 +386,27 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
         fn: () => {
           const c = view().me;
           return c ? recallText(st(), memKey(c)) : 'You have no character at the table';
+        },
+      },
+      {
+        name: 'prepare_spells',
+        description: 'Clerics, druids, paladins, wizards and artificers: without spells, shows your prepared spells and what you can prepare (by level, with the most you may prepare). With spells = the whole new list of leveled spells to prepare (names), changes it. Only outside a fight.',
+        shape: { spells: z.array(z.string()).optional().describe('The whole new prepared list, e.g. ["Bless", "Cure Wounds", "Spiritual Weapon"]') },
+        fn: a => {
+          const c = view().me;
+          if (!c) return 'You have no character at the table';
+          if (!a.spells) return prepText(st().characters[c.id] || c, st());
+          const r = run('prepareSpells', { char: c.id, spells: a.spells });
+          return r.startsWith('Refused') ? `${r}\n${prepText(st().characters[c.id] || c, st())}` : r;
+        },
+      },
+      {
+        name: 'copy_spell',
+        description: 'Wizards: copy a spell from a spell scroll in your bag into your spellbook (50 gp and 2 hours per spell level; the scroll is used up). Only outside a fight. prepare_spells lists the scrolls you could copy.',
+        shape: { spell: z.string() },
+        fn: a => {
+          const c = view().me;
+          return c ? run('copySpell', { char: c.id, spell: a.spell }) : 'You have no character at the table';
         },
       },
     ];
