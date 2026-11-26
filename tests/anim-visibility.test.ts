@@ -2,6 +2,7 @@
 // see swinging at one they don't still swings on their screen, aimed at nothing; an unseen attacker stays unseen.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { GameEvent } from '../shared/protocol.ts';
 import { createTable } from '../server/table.ts';
 import { eventFor } from '../server/view.ts';
 import { makeState } from './fixture.ts';
@@ -19,7 +20,7 @@ function setup() {
 
 test('a seen PC swinging at an unseen monster: the swing reaches players without its target', () => {
   const { table, kob } = setup();
-  const e = { type: 'anim', token: 'tw', anim: 'attack', target: kob, at: [6, 6] } as const;
+  const e: GameEvent = { type: 'anim', token: 'tw', anim: 'attack', target: kob, at: [6, 6] };
   assert.deepEqual(eventFor(table.state, e, P1), { type: 'anim', token: 'tw', anim: 'attack' });
 });
 
