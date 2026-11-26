@@ -1,4 +1,4 @@
-// Tile kits (PixelLab building kits, docs/map-workflow.md) of the open campaign: saves/<campaign>/kits/<id>/ holds
+// Tile kits (PixelLab building kits, docs/map-workflow-pixellab.md) of the open campaign: saves/<campaign>/kits/<id>/ holds
 // sheet.png (the tiles), kit.json (tile size and each tile's place and corner pattern), collision.png and over.png
 // (masks the size of the sheet: a non-transparent pixel is solid / is drawn above the tokens). The DM edits the
 // two masks in the kit editor (client/src/dm/KitEditor.tsx); tools/pixellab/kit.mjs imports a kit,

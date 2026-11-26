@@ -1115,7 +1115,17 @@ other PCs and runs the table).
   "Change look..." (token menu, DM on any token, a player on their own; `client/src/LookDialog.tsx`, the creature
   editor's `LookPicker`) sends `setSheet {sprite, portrait}`; players may set those two on their own sheet (sprite
   cleaned by `cleanSpriteId`, null clears). Tests `tests/look-change.test.ts`, e2e in `tests/e2e/table.spec.ts`.
-  Maps from PixelLab building kits (`docs/map-workflow.md`, `tools/pixellab/map.mjs`): a room's kit (a cliff Wang
+  **Maps (the workflow since 2026-11-26, `docs/map-workflow.md`):** a text layout -> `tools/blockout.mjs` (3D boxes
+  in the maps' view, exact wall mask, walls/doors/objects JSON) -> ChatGPT paints the EMPTY blockout (strict
+  "don't change any silhouette" prompt, a small style sample only) -> `tools/map-over.mjs cut` = the overlay. The
+  stage cuts the overlay into square pieces sorted with the tokens by the wall's base line
+  (`client/src/map/overpieces.ts`, `tests/overpieces.test.ts`). Doors and furniture are **map objects**: marker
+  tokens with `Token.prop` (picture, catalog id, block full/low, movable, hp, ac, door), one square, from the shared
+  catalog `assets/objects/catalog.json` (`tools/object-catalog.mjs`, sprites via `tools/sprite-sheet.mjs`). Full and
+  low objects join `blockingWalls()`, low ones `lowCells()` (shared/collision.ts: movement, sight, half cover); a door
+  object hides while its door is open; players click through objects (`tests/objects.test.ts`). Next: push/pull
+  movable objects, attacking objects with hp, a DM Objects tab, an MCP tool.
+  Maps from PixelLab building kits (`docs/map-workflow-pixellab.md`, set aside, `tools/pixellab/map.mjs`): a room's kit (a cliff Wang
   set) + a text layout -> the map PNG, an overlay PNG (rock tops and rims, traced along the black outline) and a
   fine-scene grid with walls traced from the art (wall face + dark rock top block, the stone rim is walkable).
   `Scene.map.over` (sceneAdd checks it like the map url) is drawn above the tokens (stage `overSprite`), masked to

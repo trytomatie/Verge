@@ -6,7 +6,7 @@ export const kitDe: Record<string, string> = {
   'kit.missing': 'Der Kachelsatz dieser Karte ist nicht mehr in der Kampagne.',
   'kit.hintMap': 'Das goldene Feld ist das angeklickte. Jeder Strich ändert die Kachel darunter, überall wo sie benutzt wird.',
   'kit.pick': 'Satz',
-  'kit.none': 'Diese Kampagne hat noch keine Kachelsätze. Importiere einen mit tools/pixellab/kit.mjs (siehe docs/map-workflow.md).',
+  'kit.none': 'Diese Kampagne hat noch keine Kachelsätze. Importiere einen mit tools/pixellab/kit.mjs (siehe docs/map-workflow-pixellab.md).',
   'kit.collision': 'Kollision',
   'kit.over': 'Verdeckt Figuren',
   'kit.hintCollision': 'Rot blockiert Bewegung und Sicht. Linke Taste malt, rechte Taste radiert, mittlere Taste verschiebt die Ansicht, Umschalt-Klick zieht eine gerade Linie vom letzten Strich.',

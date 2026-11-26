@@ -6,7 +6,7 @@ export const kitEn: Record<string, string> = {
   'kit.missing': 'The tile kit of this map is not in the campaign any more.',
   'kit.hintMap': 'The gold square is the one you clicked. Each stroke changes the tile under it, everywhere it is used.',
   'kit.pick': 'Kit',
-  'kit.none': 'This campaign has no tile kits yet. Import one with tools/pixellab/kit.mjs (see docs/map-workflow.md).',
+  'kit.none': 'This campaign has no tile kits yet. Import one with tools/pixellab/kit.mjs (see docs/map-workflow-pixellab.md).',
   'kit.collision': 'Collision',
   'kit.over': 'Covers characters',
   'kit.hintCollision': 'Red blocks movement and sight. Left button paints, right button erases, middle button drags the view, Shift-click draws a straight line from the last stroke.',

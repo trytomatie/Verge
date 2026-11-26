@@ -1,4 +1,4 @@
-// The tile kit editor (DM): a campaign's tile kits (server/kits.ts, docs/map-workflow.md) with their two masks
+// The tile kit editor (DM): a campaign's tile kits (server/kits.ts, docs/map-workflow-pixellab.md) with their two masks
 // painted over the tiles: collision (red: solid for walls and sight) and "covers characters" (blue: drawn above the
 // tokens). Two views: the kit's sheet (scenes tab, "Tile kits"), or a piece of a kit scene's map around a clicked
 // square (DM tools, "Tile collision"): there each stroke lands on the kit tile under it, so every copy of that tile

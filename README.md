@@ -416,6 +416,10 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   **Add monsters and NPCs** (NPC tab), **Invite players** (the invite popup). Done steps get a tick. ✕ hides it
   for this campaign (saved with it, so every browser agrees); Settings > **Show Getting started** brings it back.
   It goes by itself once every step is done.
+- **Map objects:** doors, furniture and clutter (beds, crates, barrels, stalls, wells, carts, bushes...) are objects
+  on the map, one square each, from Verge's object catalog. Big ones (a well, a stall) block movement and sight,
+  low ones (a crate, a bench) block movement and give half cover; drag them like tokens. A door object shows the
+  door while it's closed and the open doorway when it's open. How maps and objects are made: `docs/map-workflow.md`.
 - **Quick bar** (the tool slots down the map's left edge): hover or Tab to a slot for its name and what it does.
 
 - **Characters:** Party tab: "New character" opens the character builder ("DM: skip the checks" makes anything);
@@ -670,7 +674,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   One **Undo** takes it back. Creatures need a CR (creature editor) to count. The log also gets a line (only you
   see it) in plain words ("This fight looks deadly for the party (harder than your Normal setting)") and what to
   add when it is too easy; hover it for the XP numbers. The AI DM aims for the same setting and scales fights itself.
-- **Tiled maps:** maps built from a PixelLab room's building kit (`docs/map-workflow.md`) come with an
+- **Tiled maps:** maps built from a PixelLab room's building kit (`docs/map-workflow-pixellab.md`) come with an
   overlay: the rock tops and rims are drawn over the characters, so someone standing at the top edge of a rock is
   partly behind it. Their walls follow the rock in the picture on 1 ft cells. **Tile kits** (scenes tab) shows a
   kit's tiles: paint what blocks (**Collision**, red) and what is drawn over characters (**Covers characters**,
