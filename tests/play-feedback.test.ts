@@ -84,3 +84,27 @@ test('next turn on the DM screen: an online player\'s untouched turn asks once; 
   table.act(DM, { type: 'nextTurn' }); // Zib: no player
   assert.equal(holdTurn(table.state, 22000), undefined);
 });
+
+test('curtain: while it is down players cannot act on the map (a clear refusal); the DM can, chat still works', () => {
+  const { table, q, kob } = setup(s => (s.settings.prep = true));
+  q.push(15, 10, 5);
+  assert.equal(table.act(DM, { type: 'startCombat' }).ok, true, 'the DM still runs the table');
+  for (const a of [
+    { type: 'use', char: 'wen', action: 'w:0', targets: [kob.token] },
+    { type: 'creative', char: 'wen', text: 'Throw flour in its eyes' },
+    { type: 'nextTurn' },
+    { type: 'move', token: 'tw', x: 3, y: 3 },
+    { type: 'emote', token: 'tw', emote: 'wave' },
+  ]) {
+    const r = table.act(P1, a);
+    assert.equal(r.ok, false, a.type);
+    assert.equal(r.errorKey, 'err.curtain', a.type);
+    assert.match(r.error!, /curtain down/);
+  }
+  assert.equal(table.act(P1, { type: 'say', text: 'Ready when you are' }).ok, true);
+  table.act(DM, { type: 'settings', patch: { prep: false } });
+  q.push(10, 4);
+  assert.equal(table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [kob.token] }).ok, true, 'curtain up: the bar works again');
+});
+
+const rolls = (evs: GameEvent[]) => evs.filter((e): e is Extract<GameEvent, { type: 'roll' }> => e.type === 'roll');

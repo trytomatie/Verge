@@ -225,6 +225,7 @@ button.gambit { cursor: pointer; }
 /* retractable: slides down out of view (H or the handle on its top edge), the handle stays peeking */
 .actionbar { transition: transform .18s ease-out; }
 .actionbar.down { transform: translate(-50%, calc(100% + 8px)); }
+.actionbar.locked .icongrid { opacity: .45; } /* the DM's curtain is down: players wait */
 .barhandle { position: absolute; left: 50%; top: 0; transform: translate(-50%, -100%); font-size: 12px; line-height: 1; padding: 0 6px; z-index: 2; }
 /* the gambit next to the handle while the bar is away: a gold tab like the handle, greyed like .btn when it can't be used */
 .bargambit { position: absolute; left: calc(50% + 20px); top: 0; transform: translateY(-100%); font-size: 12px; line-height: 1; padding: 0 6px; z-index: 2; white-space: nowrap;

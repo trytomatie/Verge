@@ -903,6 +903,8 @@ export const en: Record<string, string> = {
   'dm.prepOn': "Curtain down: players wait",
   'dm.prepTip': "Lower a curtain in front of the players while you set up the scene: they see a waiting screen, you keep working",
   'pl.preparing': "The DM is preparing the scene…",
+  'pl.curtainWait': "Curtain down: wait for the DM",
+  'err.curtain': "The DM has the curtain down: wait until the scene opens",
   'pl.talkTitle': "Say to {name}",
   'pl.talkHint': "Enter sends · Shift+Enter new line",
   'pl.talkSend': "Say",

@@ -167,9 +167,9 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       <PlayerJournal state={state} me={me} />
       <button className="btn optbtn" onClick={() => setOptsOpen(o => !o)} title={t('pl.optionsTip')} aria-expanded={optsOpen}>{t('pl.menu')}</button>
       <button className="btn dicebtn" onClick={() => (setDiceOpen(o => !o), closeDraw())} title={t('pl.diceTip')} aria-expanded={diceOpen}><UiIcon id="icon_dice_cup" />{t('pl.dice')}</button>
-      <button className="btn drawbtn" onClick={() => (drawOpen ? closeDraw() : (setDrawOpen(true), setDiceOpen(false), ds.setTool(ds.tool || 'pen')))} title={t('draw.btnTip')} aria-expanded={drawOpen}>{t('draw.btn')}</button>
-      {drawOpen && <DrawPalette state={state} dm={false} ds={ds} onClose={closeDraw} />}
-      {myToken && <button className="btn emotebtn" onClick={() => setEmoteOpen(o => !o)} title={t('emote.btnTip')} aria-expanded={emoteOpen}>{t('emote.btn')}</button>}
+      <button className="btn drawbtn" disabled={!!state.settings.prep} onClick={() => (drawOpen ? closeDraw() : (setDrawOpen(true), setDiceOpen(false), ds.setTool(ds.tool || 'pen')))} title={t('draw.btnTip')} aria-expanded={drawOpen}>{t('draw.btn')}</button>
+      {drawOpen && !state.settings.prep && <DrawPalette state={state} dm={false} ds={ds} onClose={closeDraw} />}
+      {myToken && <button className="btn emotebtn" disabled={!!state.settings.prep} onClick={() => setEmoteOpen(o => !o)} title={t('emote.btnTip')} aria-expanded={emoteOpen}>{t('emote.btn')}</button>}
       {emoteOpen && myToken && <EmoteWheel onPick={e => send({ type: 'emote', token: myToken.id, emote: e })} onClose={() => setEmoteOpen(false)} />}
       {diceOpen && <DiceTray onClose={() => setDiceOpen(false)} />}
       {optsOpen && (

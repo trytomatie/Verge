@@ -433,7 +433,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Top bar, right side:** **Saved** lights up green each time the game is written to disk (about a second after a
   change; hover for the time); **Not saved!** in orange means the save failed and Verge keeps trying. **Invite
   players** (see Quick start). **Curtain**: lower it while you set up a scene; players who are in see a waiting
-  screen ("Curtain down: players wait") until you raise it again.
+  screen ("Curtain down: players wait") and can't act (bar, Gambit, moves, drawing; their sheet, the shop and
+  chat still work) until you raise it again.
 - **Empty map:** a scene without a map picture shows **Add a map picture** in the middle; it opens the new-scene
   editor. In a campaign that has only its blank Start scene, the new scene opens as the active one by default.
   **»** (Later) moves to the next time of day; after Midnight it rolls over to Dawn of the next day.

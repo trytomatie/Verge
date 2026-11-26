@@ -902,6 +902,8 @@ export const de: Record<string, string> = {
   'dm.prepOn': "Vorhang zu: Spieler warten",
   'dm.prepTip': "Einen Vorhang vor den Spielern herunterlassen, während du die Szene aufbaust: sie sehen einen Warte-Bildschirm, du arbeitest weiter",
   'pl.preparing': "Der SL bereitet die Szene vor…",
+  'pl.curtainWait': "Vorhang zu: warte auf den SL",
+  'err.curtain': "Der SL hat den Vorhang zu: warte, bis die Szene aufgeht",
   'pl.talkTitle': "Zu {name} sagen",
   'pl.talkHint': "Enter sendet · Umschalt+Enter neue Zeile",
   'pl.talkSend': "Sagen",
