@@ -91,8 +91,9 @@ export function aiGrantCheck(s: GameState, a: Action & Record<string, any>): { t
 /** The handler that queues a held grant instead of running it (server/table.ts run swaps it in). */
 export function holdGrant(text: string): Handler {
   return (ctx, a) => {
-    const id = newId('q');
-    ctx.state.queue.push({ id, kind: 'aiGrant', text: english(text), data: { action: a, msg: text } });
+    const same = ctx.state.queue.find(q => q.kind === 'aiGrant' && JSON.stringify((q.data as { action?: unknown } | undefined)?.action) === JSON.stringify(a));
+    const id = same?.id || newId('q'); // the same grant asked again (a later run re-reading the news) waits once
+    if (!same) ctx.state.queue.push({ id, kind: 'aiGrant', text: english(text), data: { action: a, msg: text } });
     return { data: { queued: id, waiting: `Sent to the human DM for approval: ${english(text)}. AI grants to players' PCs wait for the DM's OK (DM setting "The AI may give players' PCs gold, items, levels and healing" is off). Don't repeat it; it happens when the DM allows it.` } };
   };
 }

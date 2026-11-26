@@ -47,6 +47,8 @@ test('aigrants: gold, items, levels, spells, rewards and HP raises for a human\'
   assert.equal(wen().sheet.hp.cur, 3, 'no healing yet');
   assert.equal(wen().levelUps ?? 0, 0);
   assert.equal(held(t).length, calls.length);
+  assert.ok(t.act(AI, { type: 'giveGold', to: 'wen', amount: 500 }).ok);
+  assert.equal(held(t).length, calls.length, 'the same grant asked again waits once');
   // what the DM screen shows, in both languages
   const first = held(t)[0], m = parseMsg((first.data as { msg: string }).msg)!;
   assert.equal(tr('en', m.key, m.params), '500 gp for Wen');
