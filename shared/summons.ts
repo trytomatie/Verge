@@ -27,6 +27,22 @@ export const SUMMONS: Summonable[] = [
     { id: 'hawk', name: 'Hawk', cr: 0, size: 0.5, ac: 13, hp: 1, speed: 60, fly: true, str: 5, dex: 16, con: 8, attacks: [atk('Talons', 5, '1 slashing')], type: 'beast' },
     { id: 'spider', name: 'Spider', cr: 0, size: 0.5, ac: 12, hp: 1, speed: 20, str: 2, dex: 14, con: 8, attacks: [atk('Bite', 4, '1 piercing')], type: 'beast' },
   ].map(r => ({ ...r, sprite: `fam-${r.id}` }))),
+  // Pact of the Chain (PHB p. 107): the special forms (SRD 5.1) and the other Find Familiar beasts; summonable('chain')
+  // adds the sprite, frog, weasel and the familiars above. No sprites drawn for these yet (a plain token).
+  // shortcut: stings and claws hit for their weapon damage only (the poison riders, Invisibility, shapechanging
+  // and Magic Resistance are the DM's), and nonmagical-weapon resistances aren't kept
+  ...of('chain', [
+    { id: 'imp', name: 'Imp', cr: 1, size: 0.5, ac: 13, hp: 10, speed: 40, fly: true, str: 6, dex: 17, con: 13, int: 11, wis: 12, cha: 14, attacks: [atk('Sting', 5, '1d4+3 piercing')], skills: { deception: 4, insight: 3, persuasion: 4, stealth: 5 }, resist: ['cold'], immune: ['fire', 'poison'], type: 'fiend' },
+    { id: 'quasit', name: 'Quasit', cr: 1, size: 0.5, ac: 13, hp: 7, speed: 40, str: 5, dex: 17, con: 10, int: 7, wis: 10, cha: 10, attacks: [atk('Claws', 4, '1d4+3 piercing')], skills: { stealth: 5 }, resist: ['cold', 'fire', 'lightning'], immune: ['poison'], type: 'fiend' },
+    { id: 'pseudodragon', name: 'Pseudodragon', cr: 0.25, size: 0.5, ac: 13, hp: 7, speed: 60, fly: true, str: 6, dex: 15, con: 13, int: 10, wis: 12, cha: 10, attacks: [atk('Bite', 4, '1d4+2 piercing'), atk('Sting', 4, '1d4+2 piercing')], skills: { perception: 3, stealth: 4 }, type: 'dragon' },
+    { id: 'poisonous-snake', name: 'Poisonous Snake', cr: 0.125, size: 0.5, ac: 13, hp: 2, speed: 30, swim: true, str: 2, dex: 16, con: 11, attacks: [atk('Bite', 5, '1 piercing')], type: 'beast' },
+    { id: 'cat', name: 'Cat', cr: 0, size: 0.5, ac: 12, hp: 2, speed: 40, str: 3, dex: 15, con: 10, attacks: [atk('Claws', 0, '1 slashing')], skills: { perception: 3, stealth: 4 }, type: 'beast' },
+    { id: 'octopus', name: 'Octopus', cr: 0, size: 0.5, ac: 12, hp: 3, speed: 30, swim: true, str: 4, dex: 15, con: 11, attacks: [atk('Tentacles', 4, '1 bludgeoning')], skills: { perception: 2, stealth: 4 }, type: 'beast' },
+    { id: 'quipper', name: 'Quipper', cr: 0, size: 0.5, ac: 13, hp: 1, speed: 40, swim: true, str: 2, dex: 16, con: 9, attacks: [atk('Bite', 5, '1 piercing')], type: 'beast' },
+    { id: 'crab', name: 'Crab', cr: 0, size: 0.5, ac: 11, hp: 2, speed: 20, swim: true, str: 2, dex: 11, con: 10, attacks: [atk('Claw', 0, '1 bludgeoning')], skills: { stealth: 2 }, type: 'beast' },
+    { id: 'lizard', name: 'Lizard', cr: 0, size: 0.5, ac: 10, hp: 2, speed: 20, str: 2, dex: 11, con: 10, attacks: [atk('Bite', 0, '1 piercing')], type: 'beast' },
+    { id: 'sea-horse', name: 'Sea Horse', cr: 0, size: 0.5, ac: 11, hp: 1, speed: 20, swim: true, str: 1, dex: 12, con: 8, attacks: [], skills: { stealth: 5 }, type: 'beast' },
+  ]),
   ...of('steed', [
     { id: 'warhorse', name: 'Warhorse', cr: 0.5, size: 2, ac: 11, hp: 19, speed: 60, str: 18, dex: 12, con: 13, attacks: [atk('Hooves', 6, '2d6+4 bludgeoning')], type: 'celestial' },
     { id: 'pony', name: 'Pony', cr: 0.125, size: 1, ac: 10, hp: 11, speed: 40, str: 15, dex: 10, con: 13, attacks: [atk('Hooves', 4, '2d4+2 bludgeoning')], type: 'celestial' },
@@ -93,6 +109,7 @@ export function summonable(group: string): Summonable[] {
     : group === 'fey' ? [...SUMMONS.filter(x => x.group === 'fey'), ...beasts]
     : group === 'tricks' ? [...SUMMONS.filter(x => x.group === 'tricks'), ...beasts.filter(b => ['boar', 'panther', 'giant-badger', 'brown-bear'].includes(b.id))]
     : group === 'vermin' ? SUMMONS.filter(x => x.group === 'vermin' || x.id === 'bat' || x.id === 'rat')
+    : group === 'chain' ? SUMMONS.filter(x => x.group === 'chain' || x.group === 'familiar' || ['sprite', 'frog', 'weasel'].includes(x.id)).map(x => ({ ...x, group: 'chain' }))
     : group === 'insect' ? [...SUMMONS.filter(x => x.group === 'insect'), ...BEASTS.filter(b => /spider|scorpion/.test(b.id)).map(b => ({ ...b, group: 'insect', type: 'beast' }))]
     : SUMMONS.filter(x => x.group === group);
   return list.sort((a, b) => b.cr - a.cr || b.hp - a.hp);

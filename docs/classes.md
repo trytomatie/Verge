@@ -363,7 +363,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   features gated by `when`): Agonizing Blast, Repelling Blast (push), Eldritch Spear (`spellRange`), Armor of Shadows,
   Fiendish Vigor, Beguiling Influence (check bonus), Thief of Five Fates (Bane) automated; Beast Speech, Eldritch Sight,
   Mask of Many Faces, Misty Visions, Gaze of Two Minds narrated; Devil's Sight, Eyes of the Rune Keeper, Book of Ancient
-  Secrets (pick 2 rituals) sheet only - [tested] Pact Boon: Chain (familiar form pick, narrated, no token), Blade (pact
+  Secrets (pick 2 rituals) sheet only - [tested] Pact Boon: Chain (familiar form pick; casts Find Familiar as a ritual, a real token, special forms via `familiarSummon`), Blade (pact
   weapon of a picked form), Tome (pick 3 cantrips; the picks still have to reach `Sheet.spells`)
 - Archfey: [tested] Fey Presence (10-ft cube, `item` "charm" else frightened). Fiend: [tested] Dark One's Blessing (kills on
   your own turn). Great Old One: [tested] Awakened Mind (free, opens Talk). Expanded spells: data done

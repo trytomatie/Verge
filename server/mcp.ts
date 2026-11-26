@@ -17,7 +17,7 @@ import type { Hotbar } from '../shared/rules-api.ts';
 import { SFX } from '../shared/sfx.ts';
 import { isFine } from '../shared/grid.ts';
 import { SPELLS, acOf } from '../shared/spells.ts';
-import { entrySpell, holderOf, humanHolder } from '../shared/hotbar.ts';
+import { entrySpell, holderOf, hotbarOf as hotbarFor, humanHolder } from '../shared/hotbar.ts';
 import { NOTE_ENTRIES, NOTE_MAX, noteAsk } from '../shared/spells/notes.ts';
 import { EMOTES, MAX_AMBIENCE, PROCS, TRACK_IDS, TRACKS } from '../shared/audio.ts';
 import type { AiPresence, AiSession, Character, GameState, LogEntry, Token } from '../shared/types.ts';
@@ -615,14 +615,9 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     return { got: hub.since(c.hub).filter(e => hears(e)), logs: logsAfter(c.log), cursor: { hub: hub.last, log: st().logN } };
   }
 
-  async function hotbarOf(charId: string): Promise<Hotbar | null> {
-    try {
-      const m = await import(new URL('../shared/hotbar.ts', import.meta.url).href);
-      return typeof m.hotbarOf === 'function' ? (m.hotbarOf(st(), charId) as Hotbar) : null;
-    } catch {
-      return null;
-    }
-  }
+  // a static import: the desktop app runs one bundled file (desktop/build.ts) with no shared/hotbar.ts next to
+  // it; the old import by URL failed there every time, so the AI DM got no hotbar and use_action took no names
+  const hotbarOf = (charId: string): Hotbar => hotbarFor(st(), charId);
 
   const tokArg = z.string().describe('Token id or name (unique prefix ok)');
   const charArg = z.string().describe('Character id or name, or its token');
@@ -1012,8 +1007,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       fn: async a => {
         const c = findChar(a.char);
         if (err(c)) return c;
-        const hb = await hotbarOf(c.id);
-        if (!hb) return 'Hotbar not available (rules engine not built yet)';
+        const hb = hotbarOf(c.id);
         const e = hb.entries.map(x => `${x.id}: ${x.name} [${x.cost}, ${x.target}${x.count ? ' x' + x.count : ''}${x.rangeFt ? ` ${x.rangeFt}ft` : ''}${x.hit !== undefined ? ` +${x.hit}` : ''}${x.save ? ` ${x.save.ability} DC${x.save.dc}` : ''}${x.damage ? ` ${x.damage}` : ''}${x.uses ? ` ${x.uses.left}/${x.uses.max}` : ''}]${x.disabled ? ` (no: ${x.disabled})` : ''}${x.options ? ` item: ${x.options.map(o => `${o.id}=${o.name} ${o.rangeFt}/${o.longFt}ft +${o.hit} ${o.dmg}`).join('; ')}` : ''}${x.picks ? ` pick: ${x.picks.map(p => p.id).join('/')}` : ''}${(x.kind === 'spell' ? noteAsk(entrySpell(x.id)) : NOTE_ENTRIES[x.id]) ? ' note: say what it makes or does' : ''}`);
         const sl = hb.slots.map(x => `L${x.level} ${x.left}/${x.max}`).join(' ');
         const eco = hb.economy ? `action ${hb.economy.action ? 'yes' : 'no'}, bonus ${hb.economy.bonus ? 'yes' : 'no'}, moved ${hb.economy.moved}ft, creative ${hb.economy.creative}` : '';
@@ -1031,16 +1025,13 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         const human = humanHolder(s, c); // battle extras too (offline, they fall back to you)
         if (human) return `${c.sheet.name} is played by ${human.name}: never act for them`;
         let action = a.action, item = a.item;
-        const hb = await hotbarOf(c.id);
-        if (hb) {
-          const e = pick(hb.entries, a.action, x => x.id, x => x.name, 'hotbar entry');
-          if (err(e)) return e;
-          action = e.id;
-          if (e.options && item) {
-            const o = pick(e.options, item, x => x.id, x => x.name, 'thing to throw');
-            if (err(o)) return o;
-            item = o.id;
-          }
+        const e = pick(hotbarOf(c.id).entries, a.action, x => x.id, x => x.name, 'hotbar entry');
+        if (err(e)) return e;
+        action = e.id;
+        if (e.options && item) {
+          const o = pick(e.options, item, x => x.id, x => x.name, 'thing to throw');
+          if (err(o)) return o;
+          item = o.id;
         }
         const targets = tokenIds(a.targets);
         if (err(targets)) return targets;

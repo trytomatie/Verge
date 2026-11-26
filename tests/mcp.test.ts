@@ -169,6 +169,13 @@ test('use_action refuses human-played PCs', async () => {
   assert.match(await call('use_action', { char: 'Wen', action: 'Shortsword' }), /played by Chris/);
 });
 
+test('hotbar lists the entries; use_action takes an entry by its name (the AI DM in the desktop app got neither)', async () => {
+  assert.match(await call('hotbar', { char: 'Zib' }), /act:dodge: Dodge \[action/);
+  const r = await call('use_action', { char: 'Zib', action: 'Dodge' });
+  assert.doesNotMatch(r, /has no|not available/);
+  assert.match(r, /Zib/);
+});
+
 test('latency metrics show in look_at_table', async () => {
   assert.match(await call('look_at_table'), /AI speed: .*slowest tools/);
   assert.ok(mcp.metrics.get('say')!.n >= 1);

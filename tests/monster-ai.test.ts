@@ -244,3 +244,18 @@ test('tactics: an archer shoots from where it stands; "aggressive" makes it clos
   const r2 = b.turn(b.place('archer', 8, 1).token);
   assert.deepEqual([r2.at, r2.attack.name], [[3, 1], 'Dagger']);
 });
+
+test('tactics: "guard" someone is not "hold" (a whole fight once stood still: "can\'t reach anyone"); hold the line still holds', () => {
+  assert.equal(parseTactics('boss: Zoran presses the nearest; veterans guard Zoran, aggressive').hold, false);
+  assert.equal(parseTactics('the shaman casts hold person first').hold, false);
+  assert.equal(parseTactics('hold the line').hold, true);
+  assert.equal(parseTactics('stay put').hold, true);
+  const b = setup({ thug: tpl({ attacks: [{ name: 'Club', bonus: 4, damage: '1d4+2 bludgeoning' }] }, 'Thug') });
+  const t = b.place('thug', 5, 1).token;
+  b.table.act(DM, { type: 'startCombat', tokens: ['tw', 'tz', t] });
+  b.table.act(DM, { type: 'tactics', text: 'thugs guard the boss' });
+  const cb = b.table.state.combat!;
+  cb.turn = cb.order.findIndex(o => o.tokenId === t);
+  const r = b.turn(t);
+  assert.equal(r.attack?.name, 'Club');
+});

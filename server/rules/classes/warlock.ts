@@ -1,10 +1,10 @@
 // Warlock behaviour (data: shared/classes/warlock.ts). Hooks: server/rules/classes.ts.
-// shortcut: Pact of the Chain only narrates the familiar (no token), the narrated invocations (Beast Speech,
+// shortcut: the familiar's Pact of the Chain extras (forgoing an attack to let it attack) are the DM's; the narrated invocations (Beast Speech,
 // Eldritch Sight, Mask of Many Faces, Misty Visions, Gaze of Two Minds, Voice of the Chain Master, Devil's Sight,
 // Eyes of the Rune Keeper) are logged for the DM; give them mechanics when the table has vision, illusions and summons.
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import type { Recovery } from '../../../shared/classes/types.ts';
-import { DAMAGE_TYPES, FAMILIARS, PACT_WEAPONS, SLOT_INVOCATIONS, picks } from '../../../shared/classes/warlock.ts';
+import { DAMAGE_TYPES, FAMILIARS, PACT_WEAPONS, SLOT_INVOCATIONS, familiarSummon, picks } from '../../../shared/classes/warlock.ts';
 import { hasFeature, turnInfo, usesLeft, humanPlays } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { SPELLS, acOf, mod, statsOf, title } from '../../../shared/spells.ts';
@@ -187,9 +187,10 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       if (s.combat) return refuse('err.wl.ritualFight');
       const form = formOf(c, f.id, opts.item, FAMILIARS);
       if (!form) return refuse('err.wl.pickForm');
-      ctx.emit({ type: 'anim', token: me.id, anim: 'cast' });
+      // Find Familiar as a ritual (no slot, the spell need not be known): the familiar is a real creature on the
+      // map (familiarSummon lets it be an imp, pseudodragon, quasit or sprite), a new one replaces the old
       ctx.log('act', msg('log.wl.familiar', { _form: `familiar.${form}` }), { who });
-      return { data: { familiar: form } };
+      return castSpell(ctx, c, me, 'find familiar', [], { ritual: true, pick: form, at: opts.at });
     }
     case 'pact-blade': {
       const w = formOf(c, f.id, opts.item, Object.keys(PACT_WEAPONS));
@@ -340,9 +341,11 @@ export function spare(x: SpareInfo) {
   }
 }
 
-/** Casting a spell ends One with Shadows and Misty Escape's invisibility. */
+/** Casting a spell ends One with Shadows and Misty Escape's invisibility. With the Pact of the Chain, Find Familiar
+ *  may call the special forms (an imp, pseudodragon, quasit or sprite). */
 export function casting(x: CastingInfo) {
   unveil(x.c);
+  if (x.sp.summon) x.sp = { ...x.sp, summon: familiarSummon(x.c, x.sp.summon) };
 }
 
 /** Misty Escape's invisibility lasts until the start of the warlock's next turn. */

@@ -15,6 +15,7 @@ import { doorsNear } from './doors.ts';
 import { SURFACE_SPELLS } from './surfaces.ts';
 import { BEASTS, crText } from './classes/druid.ts';
 import { summonable } from './summons.ts';
+import { familiarSummon } from './classes/warlock.ts';
 import { boxFeet, nearFt } from './grid.ts';
 
 // Class features live in shared/classes (one file per class); names and texts are translated: the name key
@@ -315,7 +316,8 @@ function spellEntry(c: Character, key: string, sp: SpellDef, s?: GameState): Hot
       if (sp.control === 'summon') {
         // which creature (the strongest allowed at the spell's own level first), then where they appear
         e.target = 'area';
-        e.picks = summonable(sp.summon!.from).filter(x => x.cr <= sp.summon!.cr).map(x => ({ id: x.id, name: x.name, hint: `CR ${crText(x.cr)}` }));
+        const sm = familiarSummon(c, sp.summon!); // Pact of the Chain: the special familiars too
+        e.picks = summonable(sm.from).filter(x => x.cr <= sm.cr).map(x => ({ id: x.id, name: x.name, hint: `CR ${crText(x.cr)}` }));
       }
       if (sp.quiver && again) e.rangeFt = 600;
       // surfaces on (optional rule): Create or Destroy Water is aimed, it pours water there (shared/surfaces.ts)
