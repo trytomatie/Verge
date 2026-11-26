@@ -41,7 +41,7 @@ test.afterEach(async ({ page }) => {
   }
 });
 
-test('DM screen at 1366x768: map biggest, panels side by side, tabs in one row, card and fight fit', async ({ page }) => {
+test('DM screen at 1366x768: map biggest, panels side by side, every tab on screen, card and fight fit', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(`/dm?key=${cfg.dmKey}`);
   const c = controls(page), map = page.locator('.dm-map');
@@ -63,11 +63,12 @@ test('DM screen at 1366x768: map biggest, panels side by side, tabs in one row, 
   expect((await boxOf(panels.top)).height).toBeLessThan(60);
   await onScreen(c.scene, c.undo, c.redo, c.journal, c.d20, c.narrate, c.say, c.quick, c.dock);
   await clear(page, { scene: c.scene, undo: c.undo, d20: c.d20, narrate: c.narrate, quick: c.quick, dock: c.dock });
-  // the tabs: one row; every tab reachable, also through the ▾ list
+  // the tabs: all twelve on screen at once (a few even rows), no scrolling and no hidden list
   const strip = page.locator('.dmtabs-strip');
-  expect((await boxOf(strip)).height).toBeLessThan(40);
-  await page.getByRole('button', { name: 'All tabs' }).click();
-  await page.getByRole('menuitem', { name: 'Campaigns' }).click();
+  await expect(strip.locator('.tab')).toHaveCount(12);
+  for (const tb of await strip.locator('.tab').all()) await expect(tb).toBeInViewport({ ratio: 1 });
+  expect((await boxOf(strip)).height).toBeLessThan(110);
+  await strip.getByRole('button', { name: 'Campaigns' }).click();
   await expect(page.locator('.dmtabs-strip .tab.on')).toHaveText('Campaigns');
   await expect(page.locator('.dmtabs-strip .tab.on')).toBeInViewport({ ratio: 1 });
   await page.locator('.dmtabs-strip').getByRole('button', { name: 'NPCs' }).click();
@@ -108,7 +109,7 @@ test('DM screen at the smallest desktop window (800x500): drawers from the top b
   await expect(right).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('.dm-right')).toBeVisible();
   await page.locator('.dm-library button.row.chip').first().click();
-  await onScreen(page.locator('.dm-cards .win > .row').first(), page.locator('.dmtabs-strip'), page.locator('.dmtabs-all'));
+  await onScreen(page.locator('.dm-cards .win > .row').first(), page.locator('.dmtabs-strip'));
   await clear(page, { top: page.locator('.dmtopbar'), drawer: page.locator('.dm-right') });
   // the left rail: one drawer at a time
   const left = page.locator('.dm-drawer-toggle.left');

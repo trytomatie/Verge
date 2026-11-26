@@ -381,7 +381,6 @@ export const de: Record<string, string> = {
   'dm.initiative': 'Initiative',
   'dm.drawer.left': 'Initiative',
   'dm.drawer.right': 'Seitenleiste',
-  'dm.allTabs': 'Alle Tabs',
   'dm.initiativeRd': 'Initiative · Rd. {round}',
   'dm.startFight': 'Kampf beginnen',
   'dm.endFight': 'Kampf beenden',

@@ -663,29 +663,14 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
 const BROWSE_TABS = ['npcs', 'scenes', 'fights', 'party', 'notes', 'handouts', 'rewards', 'ai', 'stream', 'settings', 'campaigns', 'trade'] as const;
 type BrowseTab = (typeof BROWSE_TABS)[number];
 
-/** The side panel's tabs: one row that scrolls sideways (the mouse wheel scrolls it too), the open tab kept in view;
- *  the ▾ button lists every tab. */
+/** The side panel's tabs: every tab on screen at once, in as many even rows as the panel's width needs (the DM
+ *  wanted to see all options, not a strip that scrolls). */
 function TabStrip({ tabs, tab, setTab }: { tabs: readonly BrowseTab[]; tab: BrowseTab; setTab: (k: BrowseTab) => void }) {
-  const strip = useRef<HTMLDivElement>(null);
-  const [list, setList] = useState(false);
-  useEffect(() => void strip.current?.querySelector(`[data-tab="${tab}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), [tab]);
-  useEffect(() => {
-    if (!list) return;
-    const away = (e: PointerEvent) => !(e.target as HTMLElement).closest('.dmtabs') && setList(false);
-    addEventListener('pointerdown', away);
-    return () => removeEventListener('pointerdown', away);
-  }, [list]);
   return (
     <div className="row dmtabs">
-      <div ref={strip} className="dmtabs-strip" onWheel={e => strip.current && (strip.current.scrollLeft += e.deltaY + e.deltaX)}>
-        {tabs.map(k => <button key={k} data-tab={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
+      <div className="dmtabs-strip">
+        {tabs.map(k => <button key={k} data-tab={k} aria-pressed={tab === k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{t(`tab.${k}`)}</button>)}
       </div>
-      <button className="icon-btn dmtabs-all" aria-expanded={list} aria-haspopup="menu" title={t('dm.allTabs')} aria-label={t('dm.allTabs')} onClick={() => setList(!list)}>▾</button>
-      {list && (
-        <div className="win col dmtabs-menu" role="menu">
-          {tabs.map(k => <button key={k} role="menuitem" className={`tab ${tab === k ? 'on' : ''}`} onClick={() => (setTab(k), setList(false))}>{t(`tab.${k}`)}</button>)}
-        </div>
-      )}
     </div>
   );
 }
