@@ -15,7 +15,8 @@
 // (the e2e server) refuses every real CLI: only 'custom' runs.
 import fs from 'node:fs';
 import path from 'node:path';
-import { AIDM_NOTES, appDmRules } from '../shared/connect.ts';
+import { AIDM_NOTES, appDmRules, type AiRole } from '../shared/connect.ts';
+import { aiModeOf } from './jobs.ts';
 import { humanHolder } from '../shared/hotbar.ts';
 import type { AiDmView, GameState, LogEntry } from '../shared/types.ts';
 import { unanswered } from './chat.ts';
@@ -36,12 +37,19 @@ export interface DmFeed {
   newsAfter(c: Cursor): { got: HubEvent[]; logs: LogEntry[]; cursor: Cursor };
   lines(got: HubEvent[], logs: LogEntry[]): string[];
   cursor(): Cursor;
+  /** The short briefing (mcp.ts brief): what matters now and what changed since `prev` (a snap). Without it every run gets look(). */
+  brief?(prev?: unknown): string;
+  /** What the next short briefing compares with. */
+  snap?(): unknown;
 }
+/** What decides between a full and a short briefing (needFullBrief). */
+export type BriefMark = { scene: string; fight: boolean; role: string; mode: string };
 
 export const DEFAULTS = { maxPerHour: 120, timeoutS: 300, debounceMs: 1500 };
 const BACKOFF_S = (fails: number) => Math.min(300, 10 * 2 ** Math.min(5, fails - 1));
 const MAX_LINES = 80; // news lines in one prompt (the newest)
 const TURN_TRIES = 2; // runs on one AI turn that didn't end it, then the server ends it
+export const FULL_EVERY = 10; // a full briefing at least every this many runs (the others are short)
 export const KEEP_LOGS = 200; // run logs kept per campaign, the newest (a whole session to look back over)
 
 const MODEL_RE = /^[A-Za-z0-9][\w.:/[\]-]{0,79}$/;
@@ -104,16 +112,46 @@ export function todoReasons(s: GameState): string[] {
   return out;
 }
 
-/** The whole prompt of one run (English: it is for the AI). */
-export function runPrompt(s: GameState, o: { look: string; lines: string[]; reasons: string[]; retry?: string; stuck?: { name: string; why: string } }): string {
+/** What the app-run DM gets on top of the standing rules (connect.ts appDmRules): short briefings, tool profiles. */
+const APP_DM_TAIL = (npcs: boolean) => [
+  '',
+  'Briefings: a run gets either the full table (look_at_table) or a short briefing: what matters now and what changed since the last run. When the short one is not enough (where everyone stands, walls, areas, quests, notes), call look_at_table.',
+  ...(npcs ? [] : ['Tools: a run may get only the tools for the situation. more_tools lists every other Verge tool and runs one (more_tools name=<tool> args={...}).']),
+  'You act only through tool calls; your final text is a log line for the DM, nobody at the table reads it.',
+].join('\n');
+
+/** The run's system prompt (Claude Code --system-prompt-file, Codex model_instructions_file; other CLIs get it at
+ *  the top of the prompt): the same text every run for a role, so the provider caches it with the tools. */
+export function dmSystem(role: AiRole | 'off'): string {
+  return appDmRules(role === 'off' ? 'full' : role) + '\n' + APP_DM_TAIL(role === 'npcs');
+}
+
+/** A full briefing (look_at_table) or a short one: full on the first run, after a failed or stopped run or a
+ *  settings change (`dirty`), when the scene, a fight's start or end, or the AI role or mode changed, and at
+ *  least every FULL_EVERY runs (`shortRuns` = short briefings since the last full one). */
+export function needFullBrief(o: { last?: BriefMark; now: BriefMark; shortRuns: number; dirty: boolean }): boolean {
+  const l = o.last;
+  return o.dirty || !l || l.scene !== o.now.scene || l.fight !== o.now.fight || l.role !== o.now.role || l.mode !== o.now.mode || o.shortRuns >= FULL_EVERY - 1;
+}
+export const briefMark = (s: GameState): BriefMark => ({ scene: s.activeScene, fight: !!s.combat, role: s.settings.aiRole, mode: aiModeOf(s) });
+
+/** Reasons that mean building or prep work (the human DM's chat or requests, jobs): the run gets every tool. */
+const BUILD_RE = /^(the human DM wrote to you|the human DM answered your question|the human DM: (aiRequest|jobAdd|jobRetry)|open DM requests|job \S+ (ready|failed|cancelled)|the human DM pressed Wake)/;
+/** The MCP tool profile of a run (mcp.ts TOOL_PROFILES; 'all' = every tool): npcs for the NPC voice, all for
+ *  building and prep work and a retry after a failed run, else fight or play. */
+export function toolProfile(s: GameState, reasons: string[], retry = false): 'all' | 'fight' | 'play' | 'npcs' {
+  if (s.settings.aiRole === 'npcs') return 'npcs';
+  if (retry || reasons.some(r => BUILD_RE.test(r))) return 'all';
+  return s.combat ? 'fight' : 'play';
+}
+
+/** The run's prompt (English: it is for the AI); the rules go separately (dmSystem). */
+export function runPrompt(s: GameState, o: { look: string; short?: boolean; lines: string[]; reasons: string[]; retry?: string; stuck?: { name: string; why: string } }): string {
   const notes = findTopic(s, AIDM_NOTES);
   const text = notes?.text.trim() || '';
   const lines = o.lines.length > MAX_LINES ? [`(${o.lines.length - MAX_LINES} older lines left out)`, ...o.lines.slice(-MAX_LINES)] : o.lines;
-  const role = s.settings.aiRole === 'off' ? 'full' : s.settings.aiRole;
   return [
-    appDmRules(role),
-    '',
-    '=== Briefing: the table now (look_at_table) ===',
+    o.short ? '=== Briefing: short (what matters now; look_at_table gives the whole table) ===' : '=== Briefing: the table now (look_at_table) ===',
     o.look,
     '',
     `=== Your running notes (note topic "${AIDM_NOTES}") ===`,
@@ -270,6 +308,7 @@ export function createAiDm(d: {
   let burstAt = 0;
   let turnTries = { stamp: '', n: 0 };
   let turnWhy = { stamp: '', why: '', refused: false }; // why the last run left that AI turn open (a refusal, or that it didn't act)
+  let briefed: { mark?: BriefMark; snap?: unknown; shortRuns: number; dirty: boolean } = { shortRuns: 0, dirty: true }; // the last briefing (needFullBrief)
   let catchUp = false; // the next run also looks at what waits on the DM (todoReasons): set when the app DM starts
   let sent = '';
   let stopped = false;
@@ -360,17 +399,22 @@ export function createAiDm(d: {
     const retry = failedFrom ? retryWhy : '';
     cursor = news.cursor;
     failedFrom = null;
-    force = false;
     const stuck = turn && turnWhy.stamp === turn.stamp && turnWhy.why ? { name: turn.name, why: turnWhy.why } : undefined;
-    const prompt = runPrompt(s, { look: d.feed.look(), lines: d.feed.lines(news.got, news.logs), reasons, retry, stuck });
-    launch(prompt, from, reasons[0], turn?.stamp);
+    const mark = briefMark(s), full = !d.feed.brief || needFullBrief({ last: briefed.mark, now: mark, shortRuns: briefed.shortRuns, dirty: briefed.dirty || force || !!retry });
+    const look = full ? d.feed.look() : d.feed.brief!(briefed.snap);
+    briefed = { mark, snap: d.feed.snap?.(), shortRuns: full ? 0 : briefed.shortRuns + 1, dirty: false };
+    const tools = toolProfile(s, reasons, !!retry);
+    force = false;
+    const prompt = runPrompt(s, { look, short: !full, lines: d.feed.lines(news.got, news.logs), reasons, retry, stuck });
+    launch(prompt, from, reasons[0], turn?.stamp, { brief: full ? 'full' : 'short', tools, role: s.settings.aiRole });
   }
 
-  function launch(prompt: string, from: Cursor, why: string, turnStamp?: string) {
+  function launch(prompt: string, from: Cursor, why: string, turnStamp: string | undefined, how: { brief: 'full' | 'short'; tools: ReturnType<typeof toolProfile>; role: AiRole | 'off' }) {
     const o = opt(), t0 = now(), token = d.token(), cli = cfg.cli;
     let turn: TurnRun;
     try {
-      turn = buildTurn(agent(), { url: d.url(), key: token, keyEnv: 'VERGE_MCP_TOKEN', prompt, dir: path.join(d.scratch, 'run'), json: true });
+      const url = how.tools === 'all' ? d.url() : `${d.url()}${d.url().includes('?') ? '&' : '?'}tools=${how.tools}`; // mcp.ts TOOL_PROFILES
+      turn = buildTurn(agent(), { url, key: token, keyEnv: 'VERGE_MCP_TOKEN', prompt, system: dmSystem(how.role), cacheTtl: '5m', dir: path.join(d.scratch, 'run'), json: true });
     } catch (e) {
       return fail(`could not start: ${(e as Error).message}`, from);
     }
@@ -385,7 +429,7 @@ export function createAiDm(d: {
       rd.end();
       tr.end();
       const ok = res.code === 0 && !res.timedOut && !rd.isError();
-      record({ ...rd.usage(), at: t0, ms: now() - t0, cli, model: rd.usage().model || cfg.model, ok });
+      record({ ...rd.usage(), at: t0, ms: now() - t0, cli, model: rd.usage().model || cfg.model, ok, brief: how.brief, tools: how.tools });
       if (reader === rd) reader = null;
       keepLog(logFile, prompt);
       // the run's folder holds the MCP config with the token: gone after each run (a server killed mid-run leaves it)
@@ -413,7 +457,7 @@ export function createAiDm(d: {
   }
 
   /* ---- token usage (server/usage.ts): per run, kept with the campaign; the running one counts live */
-  type RunRecord = Usage & { at: number; ms: number; cli: string; ok: boolean };
+  type RunRecord = Usage & { at: number; ms: number; cli: string; ok: boolean; brief?: 'full' | 'short'; tools?: string };
   const session: RunRecord[] = []; // this server session (every campaign)
   let stored: { file: string; runs: RunRecord[] } | undefined; // the open campaign's usage file
   let reader: UsageReader | null = null;
@@ -484,6 +528,7 @@ export function createAiDm(d: {
 
   function fail(why: string, from: Cursor) {
     fails++;
+    briefed.dirty = true; // the retry gets the whole table
     error = why;
     retryWhy = why.slice(0, 120);
     failedFrom = from;
@@ -505,7 +550,7 @@ export function createAiDm(d: {
     }
     const before = JSON.stringify(agent()), was = cfg.enabled;
     cfg = readAiDmConfig(d.file);
-    if (JSON.stringify(agent()) !== before) check = undefined;
+    if (JSON.stringify(agent()) !== before) (check = undefined), (briefed.dirty = true);
     if (!cfg.enabled && running) {
       const r = running; // switched off: the run stops now
       running = null;
@@ -522,6 +567,7 @@ export function createAiDm(d: {
     retryAt = 0;
     error = '';
     catchUp = true;
+    briefed = { shortRuns: 0, dirty: true }; // a fresh start: the whole table first
     void runCheck(); // pokes when done
   }
 
