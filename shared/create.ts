@@ -524,7 +524,32 @@ export interface LevelInput {
   cantrips?: string[]; // new cantrips
   spells?: string[]; // new known spells / spellbook entries
   prepared?: string[]; // the whole prepared list (omit to keep it)
+  swap?: { from: string; to: string }; // known casters: replace one known spell (swappable) with another of the list
   hp: 'roll' | 'avg';
+}
+
+/** Known spells a level-up may replace (PHB: bard, ranger, sorcerer, warlock, Eldritch Knight, Arcane Trickster
+ *  "replace one of the spells you know"): the sheet's leveled spells from the class list, not a feature pick
+ *  (Pact of the Tome, Mystic Arcanum), a DM grant or a racial spell. Empty for prepared casters and spellbooks. */
+export function swappable(sh: Sheet, plan: SpellPlan | null | undefined): string[] {
+  if (!plan?.known || plan.book || !sh.classId) return [];
+  const def = CLASSES[sh.classId], sub = subOf(def, sh.subclass);
+  const race = raceOf(sh.raceId), rsub = subraceOf(race, sh.subrace);
+  const fixed = new Set([...featureSpells([...def.features, ...(sub?.features || [])], sh.choices || {}), ...(sh.granted || []).map(g => g.key), ...innate(race, rsub, 1, 20)]);
+  return [...new Set(keysOf(sh))].filter(k => ALL_SPELLS[k]?.lvl > 0 && plan.spellList.includes(k) && !fixed.has(k));
+}
+
+const swapKeys = (inp: LevelInput) => (inp.swap ? { from: String(inp.swap.from || '').trim().toLowerCase(), to: String(inp.swap.to || '').trim().toLowerCase() } : undefined);
+
+/** null when the level-up's spell swap (if any) is allowed; `plan` = the new level's. */
+function checkSwap(sh: Sheet, inp: LevelInput, plan: SpellPlan | null): string | null {
+  const sw = swapKeys(inp);
+  if (!sw) return null;
+  if (!plan?.known || plan.book) return msg('err.cc.swapNone');
+  const { from, to } = sw;
+  const taken = new Set([...keysOf(sh), ...asList(inp.spells), ...featureSpells(levelOffer(sh, inp.subclass, inp.choices)?.features || [], inp.choices || {})]);
+  if (!swappable(sh, plan).includes(from) || !plan.spellList.includes(to) || taken.has(to)) return msg('err.cc.swap');
+  return null;
 }
 
 export interface LevelOffer {
@@ -613,7 +638,11 @@ export function validateLevel(sh: Sheet, inp: LevelInput, opts: { noFeats?: bool
     if (ups.reduce((t, [, n]) => t + (n as number), 0) !== 2) return msg('err.cc.asi');
   } else if (inp.asi && Object.values(inp.asi).some(Boolean)) return msg('err.cc.asi');
   o = levelOffer(sh, inp.subclass, inp.choices, withAsi(sh.abilities, o.asi ? (inp.feat ? featAsi(inp.feat) : inp.asi) : undefined))!;
-  return checkSpells(o.plan, inp, keysOf(sh), !o.before, o.before, o.features, inp.choices || {});
+  const e2 = checkSwap(sh, inp, o.plan);
+  if (e2) return e2;
+  const sw = swapKeys(inp);
+  const have = sw ? [...keysOf(sh).filter(k => k !== sw.from), sw.to] : keysOf(sh);
+  return checkSpells(o.plan, inp, have, !o.before, o.before, o.features, inp.choices || {});
 }
 
 /** A feat's +1 as an asi (half-feats). */
@@ -663,6 +692,8 @@ export function applyLevel(sh: Sheet, inp: LevelInput, hpGain: number) {
   const plan = spellPlan(o.def, o.sub, o.level, sh.abilities, picks);
   let keys = [...oldKeys, ...asList(inp.cantrips), ...asList(inp.spells), ...featureSpells(o.features, picks), ...innate(race, rsub, o.level, o.level)];
   if (plan && !o.before) keys.push(...plan.fixedCantrips); // spellcasting new at this level (Eldritch Knight, Arcane Trickster)
+  const sw = swapKeys(inp);
+  if (sw) keys = [...keys.filter(k => k !== sw.from), sw.to];
   if (plan?.prepared && !plan.book && inp.prepared) {
     const keep = new Set([...innate(race, rsub, 1, o.level), ...featureSpells([...o.def.features, ...(o.sub?.features || [])], picks), ...(sh.granted || []).map(g => g.key)]);
     keys = [...keys.filter(k => ALL_SPELLS[k]?.lvl === 0 || keep.has(k) || !ALL_SPELLS[k]), ...asList(inp.prepared)];

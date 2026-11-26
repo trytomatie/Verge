@@ -27,6 +27,7 @@ import { timeEn } from './time.en.ts';
 import { romanceEn } from './romance.en.ts';
 import { restEn } from './rest.en.ts';
 import { flowEn } from './flow.en.ts';
+import { classUiEn } from './classui.en.ts';
 
 export const en: Record<string, string> = {
   ...flowEn, // the DM's flow: new campaign, invite, saved, connection, desktop controls, DM link page
@@ -52,6 +53,7 @@ export const en: Record<string, string> = {
   ...timeEn, // the time of day banner
   ...romanceEn, // relationships: romance setting, likes, stages
   ...restEn, // hit dice, the short rest card
+  ...classUiEn, // preparing spells, copying into a spellbook, swapping a known spell
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
   'app.connecting': 'Connecting...',

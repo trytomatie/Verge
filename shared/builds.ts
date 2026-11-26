@@ -302,6 +302,7 @@ export function autoLevel(sh: Sheet, given: Partial<LevelInput> = {}): LevelInpu
     out.cantrips = given.cantrips || sp.cantrips;
     out.spells = given.spells || sp.spells;
     if (given.prepared || sp.prepared) out.prepared = given.prepared || sp.prepared;
+    if (given.swap) out.swap = given.swap; // replace a known spell (known casters), only when asked
   }
   return out;
 }
