@@ -17,6 +17,7 @@
 //   node tools/object-catalog.mjs place <blockout.json> [--set town,keep]
 //     prints the DM's placeToken lines for every object of a blockout (tools/blockout.mjs), each kind taken from the
 //     catalog, the first listed set that has it first; pipe them into tools/bot.ts --dm
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,19 +30,26 @@ const flag = k => rest.includes(`--${k}`);
 const val = k => (flag(k) ? rest[rest.indexOf(`--${k}`) + 1] : undefined);
 const pos = rest.filter((a, i) => !a.startsWith('--') && !(rest[i - 1]?.startsWith('--') && !['--movable', '--door', '--container'].includes(rest[i - 1])));
 const load = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { objects: [] });
+/** Copies a picture into the catalog under `<base>.<content hash>.png`, so a changed picture gets a new name and no
+ *  browser keeps showing the old one from its cache; the replaced file goes. Returns the new file name. */
+function store(pic, base, old) {
+  const buf = fs.readFileSync(pic), name = `${base}.${crypto.createHash('sha1').update(buf).digest('hex').slice(0, 8)}.png`;
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, name), buf);
+  if (old && old !== name && fs.existsSync(path.join(dir, old))) fs.rmSync(path.join(dir, old));
+  return name;
+}
 
 if (cmd === 'add') {
   const [pic] = pos, id = val('id'), kind = val('kind');
   if (!pic || !id || !kind || !/^[a-z0-9-]+$/.test(id)) throw new Error('add <picture.png> --id <id: a-z 0-9 -> --kind <kind> ...');
-  fs.mkdirSync(dir, { recursive: true });
-  fs.copyFileSync(pic, path.join(dir, `${id}.png`));
   const cat = load();
   const e = {
     id,
     name: val('name') || id.replace(/-/g, ' '),
     kind,
     ...(val('set') ? { set: val('set') } : {}),
-    file: `${id}.png`,
+    file: store(pic, id, cat.objects.find(o => o.id === id)?.file),
     px: Number(val('px') || 64),
     ...(val('block') === 'full' || val('block') === 'low' ? { block: val('block') } : {}),
     ...(flag('movable') ? { movable: true } : {}),
@@ -57,8 +65,7 @@ if (cmd === 'add') {
   // the picture of an object turned 90 degrees (shown while its token faces left or right)
   const [id, pic] = pos, cat = load(), e = cat.objects.find(o => o.id === id);
   if (!e || !pic) throw new Error('side <id> <picture.png>: the id must be in the catalog');
-  fs.copyFileSync(pic, path.join(dir, `${id}-side.png`));
-  e.side = `${id}-side.png`;
+  e.side = store(pic, `${id}-side`, e.side);
   fs.writeFileSync(file, JSON.stringify(cat, null, 2) + '\n');
   console.log(`catalog: ${id} has a side picture`);
 } else if (cmd === 'list') {

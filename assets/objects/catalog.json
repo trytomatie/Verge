@@ -33,7 +33,7 @@
       "block": "low",
       "movable": true,
       "hp": 8,
-      "side": "bench-side.png"
+      "side": "bench-side.811fcedc.png"
     },
     {
       "id": "bush",
@@ -160,7 +160,7 @@
       "block": "full",
       "movable": true,
       "hp": 15,
-      "side": "hand-cart-side.png"
+      "side": "hand-cart-side.7a5f45d0.png"
     },
     {
       "id": "hay-bale",
@@ -306,7 +306,7 @@
       "block": "low",
       "movable": true,
       "hp": 12,
-      "side": "table-side.png"
+      "side": "table-side.a4de5c67.png"
     },
     {
       "id": "tribute-pile",
