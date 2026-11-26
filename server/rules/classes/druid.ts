@@ -177,6 +177,15 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       if (ctx.state.combat) return refuse('err.druid.inFight');
       let budget = naturalRecovery(statsOf(c).level);
       const got: number[] = [];
+      if (opts.item) {
+        // the player's pick from the menu ("2,1"): spent slots of levels 1-5 within the budget
+        const picks = String(opts.item).split(/[^0-9]+/).filter(Boolean).map(Number);
+        const left = Array.from({ length: 5 }, (_x, i) => used(c, `slot${i + 1}`));
+        if (!picks.length || picks.some(l => !(l >= 1 && l <= 5) || !(left[l - 1]-- > 0)) || picks.reduce((a, b) => a + b, 0) > budget) return refuse('err.druid.badSlots', { n: budget });
+        for (const l of picks) c.resources![`slot${l}`]--;
+        got.push(...picks);
+        budget = 0;
+      }
       for (let l = Math.min(5, statsOf(c).slotsMax.length); l >= 1; l--) {
         while (l <= budget && used(c, `slot${l}`) > 0) {
           c.resources![`slot${l}`]--;

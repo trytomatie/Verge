@@ -14,6 +14,7 @@ import { SPELLS, statsOf, title } from '../shared/spells.ts';
 import { assess, DIFFICULTIES, multiplier, partyBudget, xpOfCr } from '../shared/encounter.ts';
 import { bandName, difficultyOf, SETTING_NAME, suggestion, targetOf } from '../shared/difficulty.ts';
 import type { Character, GameState } from '../shared/types.ts';
+import { prepText } from './rules/classui.ts';
 
 type Run = (type: string, args?: Record<string, unknown>) => string;
 type FeatArg = { id: string; ab?: string; picks?: Record<string, string[]> };
@@ -107,6 +108,8 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
         choices: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional().describe('feature id -> pick(s), e.g. {"fighting-style":"defense"}'),
         asi: z.record(z.string(), z.number().int()).optional().describe('{"str":2} or {"dex":1,"con":1}'),
         cantrips: z.array(z.string()).optional(), spells: z.array(z.string()).optional(), prepared: z.array(z.string()).optional(),
+        swap_from: z.string().optional().describe('Bards, rangers, sorcerers, warlocks, Eldritch Knights, Arcane Tricksters: a known spell to forget on this level ...'),
+        swap_to: z.string().optional().describe('... and the spell of the class list learned instead'),
         ...featShape,
       },
       fn: a => {
@@ -129,8 +132,40 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
           if (err(p)) return p;
           sub = p.id;
         }
-        const given: Partial<LevelInput> = { hp: a.hp, subclass: sub, choices: a.choices, asi: a.asi, cantrips: a.cantrips, spells: a.spells, prepared: a.prepared };
+        const given: Partial<LevelInput> = { hp: a.hp, subclass: sub, choices: a.choices, asi: a.asi, cantrips: a.cantrips, spells: a.spells, prepared: a.prepared, ...(a.swap_from && a.swap_to ? { swap: { from: a.swap_from, to: a.swap_to } } : {}) };
         return levelUp(c.id, n, given, feat).join('\n');
+      },
+    },
+    {
+      name: 'prepare_spells',
+      description: 'A cleric, druid, paladin (level 2+), wizard or artificer PC\'s prepared spells. Without spells: what it prepares now and can prepare, by level, and the most it may prepare. spells = the whole new list of leveled spells (names) to prepare it. Only outside a fight. Players change their own on the character sheet; do this for PCs nobody plays or when asked.',
+      shape: {
+        char: z.string().describe('PC id or name, or its token'),
+        spells: z.array(z.string()).optional().describe('The whole new prepared list'),
+      },
+      fn: a => {
+        const c = findChar(a.char);
+        if (err(c)) return c;
+        if (c.kind !== 'pc') return `${c.sheet.name} is not a PC`;
+        if (!a.spells) return prepText(c, st());
+        const r = run('prepareSpells', { char: c.id, spells: a.spells });
+        return refused(r) ? `${r}\n${prepText(st().characters[c.id], st())}` : r;
+      },
+    },
+    {
+      name: 'copy_spell',
+      description: 'A wizard PC copies a spell into its spellbook from a spell scroll it carries: 50 gp and 2 hours per spell level (half for its school\'s Savant), the scroll is used up. free=true: from a found spellbook or a teacher, no scroll and no gold. Only outside a fight; the spell must be a wizard spell of a level it has slots for.',
+      shape: {
+        char: z.string().describe('PC id or name, or its token'),
+        spell: z.string().describe('Spell name'),
+        free: z.boolean().optional(),
+      },
+      fn: a => {
+        const c = findChar(a.char);
+        if (err(c)) return c;
+        const sp = pick(Object.entries(SPELLS), a.spell, ([k]) => k, ([k]) => title(k), 'spell');
+        if (err(sp)) return sp;
+        return run('copySpell', { char: c.id, spell: sp[0], free: a.free });
       },
     },
     {

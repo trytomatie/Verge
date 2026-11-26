@@ -251,6 +251,6 @@ const publicNpc = (s: GameState, c: Character): Character => ({
 
 /** The table rules and switches the player's screen follows; not the lobby (names let in), AI setup or Twitch channel. */
 function playerSettings(st: Settings): Settings {
-  const { creativeCharges, aiRole, dmCalcs, animMs, potionBonus, prep, allowCreate, noPlayerDraw, showDamage, playerEndTurn, enemyHp, hitChance, critRule, flanking, deathSavesPublic, playersRollInit, feats, surfaces, readyCheck } = st;
-  return { creativeCharges, aiRole, dmCalcs, animMs, potionBonus, prep, allowCreate, noPlayerDraw, showDamage, playerEndTurn, enemyHp, hitChance, critRule, flanking, deathSavesPublic, playersRollInit, feats, surfaces, readyCheck };
+  const { creativeCharges, aiRole, dmCalcs, animMs, potionBonus, prep, allowCreate, noPlayerDraw, showDamage, playerEndTurn, enemyHp, hitChance, critRule, flanking, deathSavesPublic, playersRollInit, feats, prepRest, surfaces, readyCheck } = st;
+  return { creativeCharges, aiRole, dmCalcs, animMs, potionBonus, prep, allowCreate, noPlayerDraw, showDamage, playerEndTurn, enemyHp, hitChance, critRule, flanking, deathSavesPublic, playersRollInit, feats, prepRest, surfaces, readyCheck };
 }

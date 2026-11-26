@@ -1,7 +1,8 @@
 // Small pieces several classes share: ability modifier, "value by level" tables, spell slot tables,
 // fighting styles, proficiency labels. No imports from the rest of shared/ (see types.ts).
-import type { Ability, Sheet } from '../types.ts';
-import type { Choice, ClassFeature } from './types.ts';
+import type { Ability, Character, Sheet } from '../types.ts';
+import { msg } from '../i18n/msg.ts';
+import type { Choice, ClassFeature, PickOption } from './types.ts';
 
 /** A feature in one line: feat('danger-sense', 'Danger Sense', 2, { passive: true }). */
 export const feat = (id: string, name: string, level: number, o: Partial<ClassFeature> = {}): ClassFeature => ({ id, name, level, ...o });
@@ -59,6 +60,23 @@ export const thirdKnown = at({ 3: 3, 4: 4, 7: 5, 8: 6, 10: 7, 11: 8, 13: 9, 14: 
 export const preparedFull = (level: number, m: number) => Math.max(1, m + level);
 export const preparedHalf = (level: number, m: number) => Math.max(1, m + Math.floor(level / 2));
 
+/** A `picks` menu, or undefined (no menu) when it has nothing to offer. */
+export const nonEmpty = <T>(list: T[]) => (list.length ? list : undefined);
+
+/** Arcane Recovery / Natural Recovery menus (feature `picks`, sent as `item` "2,1"): the ways to spend up to
+ *  `budget` slot levels on spent slots of levels 1-5 of a full caster, the biggest first; at most 12. */
+export function recoveryPicks(c: Pick<Character, 'sheet' | 'resources'>, budget: number): PickOption[] {
+  const spent = slotsFor('full', c.sheet.level || 1).slice(0, 5).map((max, i) => Math.min(max, c.resources?.[`slot${i + 1}`] || 0));
+  const out: number[][] = [];
+  const walk = (lvl: number, left: number, got: number[]) => {
+    if (lvl < 1) return void (got.length && out.push(got));
+    for (let n = Math.min(spent[lvl - 1] || 0, Math.floor(left / lvl)); n >= 0; n--) walk(lvl - 1, left - n * lvl, [...got, ...Array<number>(n).fill(lvl)]);
+  };
+  walk(Math.min(5, spent.length), budget, []);
+  const sum = (x: number[]) => x.reduce((a, b) => a + b, 0);
+  return out.sort((a, b) => sum(b) - sum(a)).slice(0, 12).map(x => ({ id: x.join(','), name: `Slots ${x.join(' + ')}`, nameMsg: msg('pick.recover', { slots: x.join(' + ') }), hint: msg('pick.recoverHint', { n: sum(x), max: budget }) }));
+}
+
 export const FIGHTING_STYLES = ['archery', 'defense', 'dueling', 'great-weapon', 'protection', 'two-weapon'];
 export const fightingStyle = (options = FIGHTING_STYLES): Choice => ({ count: 1, options, key: 'style' });
 
@@ -113,6 +131,8 @@ export const en: Record<string, string> = {
   'sh.cond.turned': 'Must move away from the one who turned it and can only Dash or try to escape; no reactions. Ends when it takes damage.',
   'cond.diseased': 'diseased',
   'sh.cond.diseased': 'Suffers from a disease (its effects are up to the DM).',
+  'pick.recover': 'Slots: {slots}',
+  'pick.recoverHint': '{n} of {max} levels',
 };
 
 export const de: Record<string, string> = {
@@ -165,4 +185,6 @@ export const de: Record<string, string> = {
   'sh.cond.turned': 'Muss sich vom Vertreibenden entfernen und kann nur spurten oder zu fliehen versuchen; keine Reaktionen. Endet, wenn es Schaden nimmt.',
   'cond.diseased': 'krank',
   'sh.cond.diseased': 'Leidet an einer Krankheit (die Wirkung bestimmt die SL).',
+  'pick.recover': 'Plätze: {slots}',
+  'pick.recoverHint': '{n} von {max} Graden',
 };

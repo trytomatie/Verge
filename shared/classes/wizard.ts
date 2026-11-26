@@ -3,7 +3,7 @@ import { msg } from '../i18n/msg.ts';
 // the spell data imports nothing back (no i18n, no classes), so this is no import cycle
 import { ALL_SPELLS, classSpells } from '../spells/index.ts';
 import type { Character, Sheet } from '../types.ts';
-import { at, feat, mod, preparedFull, slotsFor } from './common.ts';
+import { at, feat, mod, nonEmpty, preparedFull, recoveryPicks, slotsFor } from './common.ts';
 import { BEASTS, crText } from './druid.ts';
 import type { ClassDef, ClassFeature, PickOption, SubclassDef } from './types.ts';
 
@@ -81,7 +81,7 @@ export const wizard: ClassDef = {
     feat('wizard-cantrips', 'Cantrips', 1, { text: d('wizard-cantrips'), choices: { count: 3, options: classSpells('wizard', 0), key: 'sp' } }),
     bookPick(1),
     feat('wizard-rituals', 'Ritual Casting', 1, { text: d('wizard-rituals') }),
-    feat('arcane-recovery', 'Arcane Recovery', 1, { cost: 'free', max: () => 1, rest: 'long', text: L => msg('hb.arcane-recovery.text', { n: recoveryBudget(L) }) }),
+    feat('arcane-recovery', 'Arcane Recovery', 1, { cost: 'free', max: () => 1, rest: 'long', picks: c => (c.resources?._arRest ? nonEmpty(recoveryPicks(c, recoveryBudget(c.sheet.level))) : undefined), text: L => msg('hb.arcane-recovery.text', { n: recoveryBudget(L) }) }),
     // levels 4-12: two spells for the book every level (ASIs at 4/8/12 and cantrips at 4/10 come from the
     // shared level-up; spell levels 3-6 open at 5/7/9/11 through the slot table)
     ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(bookPick),

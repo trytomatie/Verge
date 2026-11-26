@@ -5,6 +5,7 @@
 .sheet { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .sheet button { font: inherit; }
 .sh-ico { width: 20px; height: 20px; flex: none; image-rendering: pixelated; }
+.sh-prep { align-self: flex-start; }
 
 /* header: framed portrait, name, race/class, HP line + bar */
 .sh-head { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }

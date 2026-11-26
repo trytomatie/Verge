@@ -652,6 +652,7 @@ export interface Settings {
   deathSavesPublic?: boolean; // false: players see only their own death saves (default: everyone's)
   playersRollInit?: boolean; // true: online players roll their PC's initiative themselves (default: engine rolls)
   feats?: boolean; // false: no feats at Ability Score Improvement levels (default: the optional feat rule is on)
+  prepRest?: boolean; // true: players change their prepared spells once after each long rest (default: any time outside a fight)
   playerHints?: boolean; // false: the AI DM gets no player hints and nothing is tracked (server/dmtools.ts; default on)
   surfaces?: boolean; // optional rule (BG3): spells leave fire, water, ice, grease, oil, acid on the ground that react (default off)
   twitchChannel?: string; // the Twitch channel whose chat the stream hooks read (server/stream.ts); not secret, no token

@@ -4,7 +4,7 @@
 // Everything offered comes from the class data via shared/create.ts levelOffer; the server checks it again.
 import { useState } from 'react';
 import { slotsFor } from '../../../shared/classes/common.ts';
-import { featureSpells, levelOffer, pickedBefore, schoolLimit, spellCounts, spellPickKind, validateLevel, type LevelInput, type Picks } from '../../../shared/create.ts';
+import { featureSpells, levelOffer, pickedBefore, schoolLimit, spellCounts, spellPickKind, swappable, validateLevel, type LevelInput, type Picks } from '../../../shared/create.ts';
 import { hasKey, t, tm } from '../../../shared/i18n/index.ts';
 import { ABILITIES, type Ability, type Character } from '../../../shared/types.ts';
 import { abbr, send, sign, skillLabel, toast } from '../ui.tsx';
@@ -35,7 +35,7 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
   const plan = o.plan;
   const spFeats = o.features.filter(f => spellPickKind(plan, f));
   const n = plan ? spellCounts(plan, o.before, o.features) : { cantrips: 0, known: 0 };
-  const taken = new Set([...have, ...featureSpells(o.features, picks), ...asList(inp.cantrips), ...asList(inp.spells)]);
+  const taken = new Set([...have, ...featureSpells(o.features, picks), ...asList(inp.cantrips), ...asList(inp.spells), ...(inp.swap?.to ? [inp.swap.to] : [])]);
   const free = (list: string[], mine: string[]) => list.filter(k => !taken.has(k) || mine.includes(k));
   const setPick = (id: string, v: string[], count: number) => set({ choices: { ...picks, [id]: count === 1 ? v[0] ?? '' : v } });
   const asiUsed = Object.values(inp.asi || {}).reduce((a, b) => a + (b || 0), 0);
@@ -49,6 +49,7 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
   const prepPool = plan ? (plan.book ? book : plan.spellList).filter(k => !plan.always.includes(k)) : [];
   const prepNow = inp.prepared ?? (plan?.book ? (sh.prepared || []).map(s => s.toLowerCase()) : [...have].filter(k => prepPool.includes(k)));
   const slots = plan ? slotsFor(plan.sc.kind, o.level) : [];
+  const swapFrom = swappable(sh, plan); // known casters may replace one known spell
 
   const confirm = async () => {
     setBusy(true);
@@ -122,6 +123,10 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
                 {!o.before && plan.fixedCantrips.length > 0 && <SpellGrid title={t('cc.cantrips')} count={0} options={[]} value={[]} locked={plan.fixedCantrips} />}
                 {n.cantrips > 0 && <SpellGrid title={t('lv.newCantrips')} count={n.cantrips} options={free(plan.cantripList.filter(k => !plan.fixedCantrips.includes(k)), asList(inp.cantrips))} value={asList(inp.cantrips)} onChange={v => set({ cantrips: v })} />}
                 {n.known > 0 && <SpellGrid title={plan.book ? t('lv.bookAdd') : t('lv.newSpells')} count={n.known} options={free(plan.spellList, asList(inp.spells))} value={asList(inp.spells)} onChange={v => set({ spells: v })} {...schoolProps(schoolLimit(plan, have, asList(inp.spells)))} />}
+                {swapFrom.length > 0 && <SpellGrid title={t('lv.swap')} note={t('lv.swapFrom')} count={1} options={swapFrom} value={inp.swap ? [inp.swap.from] : []}
+                  onChange={v => set({ swap: v[0] ? { from: v[0], to: inp.swap?.to || '' } : undefined })} />}
+                {inp.swap && <SpellGrid title={t('lv.swapTo')} count={1} options={free(plan.spellList, [inp.swap.to]).filter(k => k !== inp.swap!.from)} value={inp.swap.to ? [inp.swap.to] : []}
+                  onChange={v => set({ swap: { from: inp.swap!.from, to: v[0] || '' } })} {...schoolProps(schoolLimit(plan, [...have].filter(k => k !== inp.swap!.from), [...asList(inp.spells), ...(inp.swap.to ? [inp.swap.to] : [])]))} />}
                 {plan.prepared > 0 && <SpellGrid title={t('cc.prepared')} count={plan.prepared} options={prepPool} value={prepNow.filter(k => prepPool.includes(k))} onChange={v => set({ prepared: v })} />}
                 {plan.always.length > 0 && <SpellGrid title={t('cc.always')} count={0} options={[]} value={[]} locked={plan.always} />}
               </>
@@ -136,6 +141,7 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
             {o.features.map(f => <span key={f.id} className="cc-up">+ {hasKey(`hb.${f.id}`) ? t(`hb.${f.id}`) : f.name}{picks[f.id] && !spellPickKind(plan, f) ? `: ${asList(picks[f.id]).map(x => (f.choices!.key === 'skill' ? skillLabel(x) : label(f.choices!.key, x))).join(', ')}` : ''}</span>)}
             {o.asi && ABILITIES.filter(a => inp.asi?.[a]).map(a => <span key={a} className="cc-up">{abbr(a)} {sign(inp.asi![a]!)}</span>)}
             {o.asi && inp.feat && <span className="cc-up">+ {t('lv.mode.feat')}: {featSummary(inp.feat)}</span>}
+            {inp.swap?.to && <span className="cc-up">{label('sp', inp.swap.from)} → {label('sp', inp.swap.to)}</span>}
             <span className="grow" />
             <span className={err ? 'cc-err' : 'cc-ok'}>{err ? t('cc.missing', { what: tm(err) }) : t('cc.ready')}</span>
             <button className="btn gold" disabled={busy || (!!err && !dm)} onClick={confirm}>{t('lv.confirm')}</button>

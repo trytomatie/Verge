@@ -10,7 +10,8 @@ import { talkHandlers } from './talk.ts';
 import { doorHandlers } from './doors.ts';
 import { surfaceHandlers } from './surfaces.ts';
 import { hitDiceHandlers } from './hitdice.ts';
+import { classUiHandlers } from './classui.ts';
 
 export const rulesHandlers: Record<string, Handler> = Object.fromEntries(
-  Object.entries({ ...combatHandlers, ...monsterHandlers, ...talkHandlers, ...spellHandlers, ...createHandlers, ...doorHandlers, ...surfaceHandlers, ...hitDiceHandlers }).map(([k, h]) => [k, buffered(h)]),
+  Object.entries({ ...combatHandlers, ...monsterHandlers, ...talkHandlers, ...spellHandlers, ...createHandlers, ...doorHandlers, ...surfaceHandlers, ...hitDiceHandlers, ...classUiHandlers }).map(([k, h]) => [k, buffered(h)]),
 );

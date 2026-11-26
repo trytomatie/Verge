@@ -65,20 +65,24 @@ export function schoolProps(lim: ReturnType<typeof schoolLimit>): { note?: strin
 }
 
 /** `blocked`: options that can't be picked right now, with the reason shown greyed in their tooltip (an Arcane Trickster's
- *  picks from other schools used up); `note`: a line under the title explaining the rule. */
-export function SpellGrid({ title, count, options, value, onChange, locked = [], blocked, note }: {
-  title: string; count: number; options: string[]; value: string[]; onChange?: (v: string[]) => void; locked?: string[]; blocked?: (k: string) => string | undefined; note?: string;
+ *  picks from other schools used up); `note`: a line under the title explaining the rule; `free`: how many more may be
+ *  ticked when several grids share one count (`count` is then ignored). */
+export function SpellGrid({ title, count, options, value, onChange, locked = [], blocked, note, free }: {
+  title: string; count: number; options: string[]; value: string[]; onChange?: (v: string[]) => void; locked?: string[]; blocked?: (k: string) => string | undefined; note?: string; free?: number;
 }) {
+  const shared = free !== undefined; // several grids share one count (the Prepare spells window's levels): no counter here
   const need = Math.min(count, options.length);
   const toggle = (k: string) => {
     if (!onChange) return;
     if (value.includes(k)) onChange(value.filter(x => x !== k));
+    else if (shared) free > 0 && onChange([...value, k]);
     else if (count === 1) onChange([k]);
     else if (value.length < count) onChange([...value, k]);
   };
+  const full = shared ? free <= 0 : count > 1 && value.length >= count;
   const tip = usePixelTip();
   return (
-    <Group title={title} right={onChange ? <span className={`cc-count ${value.length === need ? 'ok' : ''}`}>{t('cc.picked', { n: value.length, max: need })}</span> : undefined}>
+    <Group title={title} right={onChange && !shared ? <span className={`cc-count ${value.length === need ? 'ok' : ''}`}>{t('cc.picked', { n: value.length, max: need })}</span> : undefined}>
       {tip.node}
       {note && <span className="dim cc-note">{note}</span>}
       <div className="cc-spells">
@@ -90,7 +94,7 @@ export function SpellGrid({ title, count, options, value, onChange, locked = [],
           const fixed = lock || !onChange || !!why; // shown, not picked: stays focusable for its tooltip
           return (
             <button key={k} type="button" className={`cc-spell ${on ? 'on' : ''} ${lock ? 'lock' : ''} ${why ? 'blocked' : ''}`} {...tip.on(() => <>{why && <div className="cc-why">{why}</div>}<SpellTip k={k} /></>)} aria-pressed={on} aria-label={spellLabel(k)}
-              aria-disabled={fixed || undefined} title={why} disabled={!fixed && !on && count > 1 && value.length >= count} onClick={() => !fixed && toggle(k)}>
+              aria-disabled={fixed || undefined} title={why} disabled={!fixed && !on && full} onClick={() => !fixed && toggle(k)}>
               <span className="cc-slot"><img src={ic.src} alt="" /></span>
               <span className="n">{spellLabel(k)}</span>
             </button>

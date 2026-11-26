@@ -25,6 +25,7 @@ import { Conversation } from './talk.tsx';
 import { AiPresenceBadge } from '../aipresence.tsx';
 import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
+import { PrepareHost } from './ClassWindow.tsx';
 import { TradeLayer } from '../shop/Trade.tsx';
 import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, LangPicker, LogList, Portrait, send, toast, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
 import { AdvSwitch, DieButton, UiIcon } from '../toggle.tsx';
@@ -206,6 +207,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       </LogPanel>
       {!!mine.levelUps && !sheetOpen && !levelOpen && <button className="btn gold cc-levelbtn" style={{ position: 'absolute', left: 8, top: 8, zIndex: 4 }} onClick={() => setLevelOpen(true)}>{t('lv.pending')}</button>}
       {levelOpen && mine.levelUps ? <LevelUp c={mine} onClose={() => setLevelOpen(false)} /> : null}
+      <PrepareHost state={state} />
       <GambitStatus state={state} held={held.map(c => c.id)} />
       <GainFx c={mine} />
       <Toasts />

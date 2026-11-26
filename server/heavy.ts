@@ -34,7 +34,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
     ...COMMON, 'reply_dm', 'pass_to_live', 'job_create', 'job_list',
     // easy things: sounds, windows (handouts, shops), items, rewards, a token, a fight's start
     'sfx', 'music', 'ambience', 'emote', 'handout', 'shop', 'list_shops', 'list_items',
-    'give_item', 'give_gold', 'grant_item', 'ungrant_item', 'equip', 'attune', 'reward', 'grant_level',
+    'give_item', 'give_gold', 'grant_item', 'ungrant_item', 'equip', 'attune', 'reward', 'grant_level', 'prepare_spells', 'copy_spell',
     'place_token', 'remove_token', 'reveal', 'start_combat', 'start_encounter', 'scale_fight', 'list_encounters', 'list_npcs', 'list_scenes', 'encounter', 'note',
     'approve_player', 'deny_player', 'list_campaigns', 'remember', 'feel', 'moment', 'stage_check', 'recall', 'forget',
     'read_topic', 'close_topic', 'search_rulings',

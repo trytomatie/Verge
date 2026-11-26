@@ -15,6 +15,7 @@ const TOGGLES: [Bool, boolean, boolean?][] = [
   ['flanking', false],
   ['playersRollInit', false],
   ['feats', true],
+  ['prepRest', false],
   ['surfaces', false],
   ['dmCalcs', false],
 ];
