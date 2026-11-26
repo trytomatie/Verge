@@ -5,12 +5,15 @@ import { t } from '../../../shared/i18n/index.ts';
 import type { GameState } from '../../../shared/types.ts';
 import { send } from '../ui.tsx';
 import { addJob } from './Jobs.tsx';
+import { AiDmStatus, aiDmWhy } from './AppDm.tsx';
 
 const LINK_COLOR: Record<string, string> = { listening: 'var(--ok)', busy: 'var(--gold)', gone: 'var(--ink-dim)', missing: 'var(--ink-dim)' };
 
 /** "AI listening" / "AI at work" / "No AI connected" / "AI switched off", coloured. In heavy mode one dot per
  *  role instead: Dispatcher, Live DM and the workers (hover: what each does). */
 export function AiLink({ state }: { state: GameState }) {
+  const app = state.aiDm; // the app-run AI DM (server/aidm.ts): its own status instead of the MCP sessions
+  if (app) return <span className="ailink" data-link="app" title={[aiDmWhy(app), app.error].filter(Boolean).join(' ') || t('aidm.how.app')} style={{ fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}><AiDmStatus v={app} /></span>;
   const live = (state.aiLink || []).filter(x => x.status !== 'gone');
   const off = state.settings.aiRole === 'off';
   if (!off && state.settings.aiMode === 'heavy') {

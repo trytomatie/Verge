@@ -277,11 +277,58 @@ other PCs and runs the table).
   (the noSight refusal), light from `lightLevels` / `Scene.obscured`. In a fight only creatures with a foe within
   60 ft (or the turn's) get the full line, the rest area + light; empty lines are dropped.
   Tests: `tests/mcp.test.ts`, `tests/mcp-party.test.ts`. `wait_for_events` long-polls the
-  hub (`server/events.ts`). Connect texts: `shared/connect.ts`; DM skill: `.claude/skills/dm/SKILL.md`.
+  hub (`server/events.ts`; `hub.listen` calls back on every entry). Connect texts: `shared/connect.ts`; DM skill: `.claude/skills/dm/SKILL.md`.
+  **Server instructions** (`shared/connect.ts` `sessionRules` / `splitRules`, mcp.ts `rulesFor` / `rulesNote` /
+  `settingsLine`): on connect the server sends the DM prompt for the table's aiRole + mode (heavy: the role and
+  worker name from the query; no link or token) as its MCP instructions. Claude Code 2.1 cuts them at 4096
+  characters (`CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH`, read from its binary), so the prompt is split at a line
+  at 4000: the rest comes after the table summary in the session's first `look_at_table`. The handler parses the
+  body itself (`handleRequest(req, res, parsed)`) to see `initialize` and keeps per session key the settings it
+  connected under (`connectedWith`) and the rules look_at_table last gave (`briefed`). Role/mode changed since:
+  `wait_for_events` adds one line (`noted`), the next `look_at_table` gives the new rules. Unknown connect (a
+  client ignoring instructions, or one from before a restart): the first look gives the whole prompt. The
+  app-run DM (`?name=app-dm`, `APP_DM`) and watchers get none. The AI tab copies `START_LINE` (one line) for own
+  sessions; the full prompt stays copyable. Tests: `tests/mcp-instructions.test.ts`. shortcut: these maps are in
+  memory (a restart = every session gets the whole prompt once).
   AI presence (`server/presence.ts`, badge `client/src/aipresence.tsx`): here / dozing / waking / away from
   MCP calls; requests with `X-Verge-Watcher: 1` or `?watcher=1` are the watcher script (dozing; its
   wait_for_events returning events = waking until the AI's next call, 2 min max). main.ts adds
-  `aiPresence` to every view (unset while `aiRole` is off), broadcast on change. Tests: `tests/presence.test.ts`.
+  `aiPresence` to every view (unset while `aiRole` is off), broadcast on change; app.ts `presenceNow()` makes it
+  `here` while the app-run DM listens or thinks (also for `dmAway`). Tests: `tests/presence.test.ts`.
+- **App-run AI DM** (`server/aidm.ts`, `server/usage.ts`, adapters `server/cli-agents.ts`, card
+  `client/src/dm/AppDm.tsx`, texts `shared/i18n/aidm.{en,de}.ts`, tests `tests/aidm.test.ts` + fake CLI
+  `tests/aidm/fake-dm.ts`, `tests/usage.test.ts`, e2e `tests/e2e/aidm.spec.ts`): the server drives the AI DM
+  with short headless CLI runs. app.ts makes it after listen (`url` = `http://127.0.0.1:<port>/mcp?name=app-dm`)
+  and pokes it on every hub entry. `tick` (after `debounceMs` quiet, a burst at most 4x): nothing while a run
+  goes, the CLI check isn't ok, aiRole is off, backing off, or `maxPerHour` reached; else `feed.newsAfter(cursor)`
+  (mcp.ts `appDm`: wait_for_events' own filter `hears` + `logsAfter`, so the AI's own actions never wake it) ->
+  `wakeReasons` (speech, rolls, AI turns via `aiTurn`, finished jobs, non-quiet player actions (`QUIET_ACTIONS`;
+  `use` only out of a fight), the human DM only for `DM_WAKES` (dmChat, answerAsk, aiRequest, jobAdd/Retry),
+  sys/act log lines, rules results out of a fight; npcs role: speech and talk only). No reason = the news waits
+  (the cursor only moves when a run starts). An AI turn still open after a run is a reason itself; after
+  `TURN_TRIES` (2) runs on one turn the server ends it (`endTurn` = AI `nextTurn`). `begin` (switched on, CLI
+  changed) checks the CLI and sets `catchUp` (the first run also takes `todoReasons`: AI turn, unanswered DM
+  chat, queue, open requests). Run: `runPrompt` = `appDmRules(role)` (shared/connect.ts: one run, no
+  wait_for_events, the running-notes topic `AIDM_NOTES`) + `look()` + the notes topic (2000 chars) + why + news
+  (newest 80 lines); `buildTurn(..., keyEnv 'VERGE_MCP_TOKEN', json: true)` (claude `--output-format stream-json
+  --verbose`, codex `--json`); `runAgent` with `onOut` feeding `createUsageReader`. Failure (exit != 0, timeout,
+  a result with is_error): `failedFrom` keeps the news for the retry ("your last run stopped early"), backoff 10 s
+  doubling to 5 min, a new CLI check (a lost login turns offline). Usage: per run `{at, ms, cli, model, ok, in,
+  cached, cacheWrite, out, cost?}` to `<saves>/<campaign>/ai-dm-usage.json` (last 1000; seeds the hourly count at
+  start), the run's log + prompt (token hidden) to `ai-dm-logs/` (newest 30); the run folder (MCP config with the
+  token) is deleted after each run. View (`AiDmView`, DM-only `aiDm` in app.ts `stateFor`): status off /
+  listening / thinking / offline / error + `why`, runs, hour, last, error, usage {session, hour, live, counts};
+  live usage updates at most once a second. Settings `<saves>/ai-dm.json` (re-read when its mtime changes);
+  `/api/aidm` (DM only) GET, POST `set` (`cleanPatch`: enabled, cli, model/effort by regex so they can't be
+  flags, maxPerHour 1-1000, timeoutS 30-1800; `command`/`args` file-only), `check`, `wake` (refused while a run
+  goes). Env `VERGE_NO_AI_CLI=1` (playwright) refuses every real CLI. Usage formats: Claude assistant lines carry
+  usage per message id (repeats of one id: the latest wins; output_tokens are partial while streaming), the
+  `result` line has `modelUsage` (per model totals, preferred), `usage`, `total_cost_usd`, `result`; Codex
+  0.166 `exec --json` has thread.started / turn.started / item.* / turn.completed {usage: input_tokens (cached
+  included), cached_input_tokens, cache_write_input_tokens, output_tokens, reasoning_output_tokens} / turn.failed /
+  error (names read from its binary; no live counts, no cost). shortcut: no `claude --resume` / `codex exec
+  resume` (each run is fresh; the system prompt and tools are cached by the provider anyway, and resuming would
+  grow the context with every briefing).
 - **AI player seats** (`server/seats.ts`, `server/seat-mcp.ts`, `server/seat-look.ts`, runner `tools/ai-players/`,
   card `client/src/dm/AiPlayers.tsx`, texts `shared/i18n/seats.{en,de}.ts`, tests `tests/seats.test.ts`,
   `tests/ai-players.test.ts` + fake CLI `tests/ai-players/fake-cli.ts`): a model plays one PC over `/mcp/player`
@@ -302,7 +349,7 @@ other PCs and runs the table).
   `look_at_table` marks seat players "(an AI player ... never act for it)". Runner (`run.ts`): per seat peek ->
   CLI run (prompt on stdin, `turnPrompt`) -> peek(0); a fight turn left open gets up to 2 "still your turn" runs,
   then `end_turn` over MCP; a wake not taken twice is `skip`ped; errors back off 5 s doubling to 2 min. Adapters
-  (`adapters.ts`): codex (`exec --ignore-user-config --ephemeral -s read-only`, `--disable shell_tool,
+  (`server/cli-agents.ts`, shared with the app-run AI DM): codex (`exec --ignore-user-config --ephemeral -s read-only`, `--disable shell_tool,
   unified_exec, ...`, MCP via `-c mcp_servers.verge.url` + `bearer_token_env_var`), claude (`-p --tools ""
   --strict-mcp-config --allowedTools mcp__verge__*` + deny list), untested gemini / qwen (project settings in the
   working folder), copilot (`--additional-mcp-config`), cursor (`.cursor/mcp.json` + `cli.json`), custom.
@@ -1207,6 +1254,8 @@ other PCs and runs the table).
 | Stream page (/stream for OBS, party view, stream key) | unit-tested (party view leaks, key auth, rotation); e2e with 1920 x 1080 screenshots; soak run in Chrome; not tried in OBS itself yet |
 | Time of day (banner, announcement, DM picker, MCP set_time) | unit-tested; e2e on the DM, player and stream pages, screenshots checked (1440 x 900 DM and player, 1920 x 1080 stream) |
 | Relationships (approval limits, stages, moment, stage check, NPC traits, witness hint) | unit-tested + MCP-tested; e2e on the DM card (traits, stage), screenshot checked; not yet played live with the AI DM |
+| App-run AI DM (scheduler, CLI check, usage, AI tab) | unit-tested with fake runs and a fake CLI over real MCP (one run per event, bursts, no overlap, queueing, backoff, timeout kill of the process tree, hourly cap, open AI turn, Wake, presence, DM-only usage, stream parsing incl. split lines and a killed run); e2e on the AI tab with the fake CLI, screenshot checked; live: 2 Claude Code (Haiku) runs on a scratch server (a DM chat line: narrate + reply_dm in 4 s; a Wake: looked and stopped), usage and cost read from the real stream-json; Codex: event names read from its binary, never run live; gemini/qwen/copilot/cursor untested; not yet played through a real session or fight |
+| MCP server instructions (rules on connect, rest + changes in look_at_table) | unit-tested over real MCP per role / mode / heavy role, the 4000 split, the settings-changed note; Claude Code's 4096 limit read from its binary, not watched live |
 | AI player seats (player MCP, runner, DM card) | unit-tested + runner end to end with a fake CLI; live: Claude Code (Sonnet) played a fight turn, shell/file/web refused; Codex flags parse but its live turn is untested (the login on this machine was revoked); gemini/qwen/copilot/cursor adapters untested |
 | Dev review tool (F9: marks, screenshot, review.json) | unit-tested (endpoint, helpers); e2e on the DM page at 2x, shot checked by eye (fonts, frames, map) |
 | Tunnel, real AI (Claude Code) session, phone layout | not tried yet |
@@ -1267,3 +1316,7 @@ same icon sheet prompt; the DM screen uses the kit but isn't redesigned to the m
 7. Windows app later: auto-update, a portable zip, code signing (unsigned now: SmartScreen warns on install).
 8. AI players: one live Codex turn once `codex login` works again (`npm run ai-players -- --once --only <PC>`);
    a longer stream test with several seats (pacing, banter, reactions); try the untested adapters when installed.
+9. App-run AI DM: a real session with it (a fight with several monsters: pacing between runs, how often an AI
+   turn is left open, the cost per hour); one live Codex run (`codex login` works on this machine now) to check
+   `exec --json` usage; tune `QUIET_ACTIONS` / `DM_WAKES` from what wakes it needlessly or not at all; maybe let
+   it hand jobs to a separate background run instead of building them between turns.

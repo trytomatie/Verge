@@ -63,7 +63,7 @@ test('jobs in the DM queue: add, work, ready, open; cancel, retry; make a chat l
   expect(errors).toEqual([]);
 });
 
-test('AI page: the mode switch shows the Light prompt, Budget hides it, Heavy has its slot', async ({ page }) => {
+test('AI page: the mode switch shows the Light rules, Budget its own, Heavy has its slot', async ({ page }) => {
   await page.goto(`/dm?key=${cfg.dmKey}`);
   await page.getByRole('button', { name: 'AI', exact: true }).click({ timeout: 20_000 });
   const modes = page.getByRole('radiogroup', { name: 'AI mode' });
@@ -73,7 +73,8 @@ test('AI page: the mode switch shows the Light prompt, Budget hides it, Heavy ha
   await expect(page.locator('.light-prompt')).toContainText('job_create');
   await modes.getByRole('radio', { name: 'Budget' }).click();
   await expect(modes.getByRole('radio', { name: 'Budget' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('.light-prompt')).toHaveCount(0);
+  await expect(page.locator('.light-prompt')).toContainText('Budget mode'); // the rules the server sends, folded away under the start line
+  await expect(page.locator('.light-prompt')).not.toContainText('background helper');
   await modes.getByRole('radio', { name: 'Heavy' }).click();
   await expect(page.locator('[data-slot=heavy-prompts]')).toBeAttached();
   await modes.getByRole('radio', { name: 'Light' }).click();

@@ -43,6 +43,7 @@ after(async () => {
 
 test('stream over MCP: look lines, chat_vote, the result in wait_for_events, a complication, name_from_chat', async () => {
   // a status of "connected" alone shows the line; no channel and off would show nothing
+  await call('look_at_table'); // the first look also brings the session's rules (they talk about votes and suggestions)
   let look = await call('look_at_table');
   assert.match(look, /^Twitch chat: reading #verge_live; hooks on: votes, cheers, chaos, suggest, names, bets \(chat_vote opens a vote\)$/m);
   assert.doesNotMatch(look, /Chat vote|Chaos meter|Viewer suggestions|name pool/);

@@ -255,6 +255,31 @@ export interface AiSession {
  *  next event, a few seconds), waking (an event came, it's starting up) or away (no MCP traffic). */
 export type AiPresence = 'here' | 'dozing' | 'waking' | 'away';
 
+/** The app-run AI DM (server/aidm.ts) as the DM screen shows it: listening (waits for news), thinking (a run is
+ *  going), offline (switched on but can't run: why), error (backing off after a failed run, or the hourly cap). */
+export interface AiDmView {
+  status: 'off' | 'listening' | 'thinking' | 'offline' | 'error';
+  why?: 'roleOff' | 'checking' | 'missing' | 'login' | 'testMode' | 'capped' | 'failed';
+  runs: number; // this server session
+  hour: number; // runs in the last hour
+  maxPerHour: number;
+  error?: string; // the last failure (cleared by a run that works)
+  retryAt?: number;
+  last?: { at: number; ms: number; ok: boolean; why: string };
+  usage?: { session: AiDmUsage; hour: AiDmUsage; live?: AiDmUsage; counts: boolean }; // counts: this CLI prints usage (claude, codex)
+}
+/** Token usage summed over app-run AI DM runs (server/usage.ts): `in` counts every input token, `cached` the
+ *  ones read from cache; cost = the CLI's estimate at API prices (only claude gives one), over `costRuns` runs. */
+export interface AiDmUsage {
+  runs: number;
+  in: number;
+  cached: number;
+  cacheWrite: number;
+  out: number;
+  cost: number;
+  costRuns: number;
+}
+
 /** A background job for the AI: a big piece of content (NPC, map, scene, shop, quest...) built while the live
  *  DM keeps playing (server/jobs.ts). DM-only. */
 export interface Job {
@@ -780,6 +805,7 @@ export interface GameState {
   aiLink?: AiSession[]; // runtime only: the connected AI sessions, added to the DM's view by main.ts (server/heavy.ts)
   stream?: StreamView; // runtime only: the Twitch chat hooks, added to the DM's view by server/app.ts (server/stream.ts); never saved, players never get it
   aiPresence?: AiPresence; // runtime only: how fast the AI DM reacts, added to every view by main.ts (server/presence.ts); unset = AI off
+  aiDm?: AiDmView; // runtime only: the app-run AI DM's status, the DM's view only (server/aidm.ts); unset = not switched on
   handouts?: Handout[]; // players get the ones shown to them (view.ts)
   rewards?: Reward[]; // reward popups (server/rewards.ts); players get the ones meant for them (view.ts)
   rewardDrafts?: RewardDraft[]; // prepared rewards (server/rewards.ts), DM-only

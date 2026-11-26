@@ -9,7 +9,7 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { WebSocket } from 'ws';
 import { startServer, type Verge } from '../server/app.ts';
-import { buildTurn } from '../tools/ai-players/adapters.ts';
+import { buildTurn } from '../server/cli-agents.ts';
 import { playSeat, turnPrompt } from '../tools/ai-players/run.ts';
 import type { GameState } from '../shared/types.ts';
 
@@ -102,19 +102,19 @@ test('the runner finishes a turn the agent left open, then ends it itself', asyn
 });
 
 test('adapters: only the Verge tools, no shell, no user config; the key stays out of the command line', () => {
-  const ctx = { url: 'http://localhost:1/mcp/player', prompt: turnPrompt('Wen'), dir };
-  const codex = buildTurn({ name: 'Wen', cli: 'codex', key: 'seat_SECRET', model: 'gpt-5.5' }, ctx);
+  const ctx = { url: 'http://localhost:1/mcp/player', key: 'seat_SECRET', prompt: turnPrompt('Wen'), dir };
+  const codex = buildTurn({ cli: 'codex', model: 'gpt-5.5' }, ctx);
   const a = codex.args.join(' ');
   for (const want of ['exec', '--ignore-user-config', '--ephemeral', '-s read-only', 'approval_policy="never"', '--disable shell_tool', '--disable unified_exec', 'web_search="disabled"', 'mcp_servers.verge.url="http://localhost:1/mcp/player"', 'bearer_token_env_var="VERGE_SEAT_KEY"', `-C ${dir}`])
     assert.ok(a.includes(want), want);
   assert.ok(!a.includes('seat_SECRET'));
   assert.equal(codex.env.VERGE_SEAT_KEY, 'seat_SECRET');
-  const claude = buildTurn({ name: 'Zib', cli: 'claude', key: 'seat_SECRET', model: 'haiku' }, ctx);
+  const claude = buildTurn({ cli: 'claude', model: 'haiku' }, ctx);
   const b = claude.args;
   assert.equal(b[b.indexOf('--tools') + 1], '');
   assert.equal(b[b.indexOf('--allowedTools') + 1], 'mcp__verge__*');
   for (const t of ['Bash', 'Edit', 'Write', 'WebFetch']) assert.ok(b[b.indexOf('--disallowedTools') + 1].split(',').includes(t), t);
   assert.ok(b.includes('--strict-mcp-config') && b.includes('-p'));
   assert.ok(!b.join(' ').includes('seat_SECRET'));
-  for (const cli of ['gemini', 'qwen', 'copilot', 'cursor'] as const) assert.ok(buildTurn({ name: 'X', cli, key: 'k' }, ctx).cmd);
+  for (const cli of ['gemini', 'qwen', 'copilot', 'cursor'] as const) assert.ok(buildTurn({ cli }, { ...ctx, key: 'k' }).cmd);
 });

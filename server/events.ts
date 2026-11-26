@@ -12,6 +12,7 @@ export function createHub(keep = 500) {
   const ring: HubEvent[] = [];
   let n = 0;
   let waiters: (() => void)[] = [];
+  const listeners = new Set<(e: HubEvent) => void>();
 
   return {
     push(kind: string, data: Record<string, unknown>) {
@@ -20,6 +21,12 @@ export function createHub(keep = 500) {
       const w = waiters;
       waiters = [];
       for (const f of w) f();
+      for (const f of listeners) f(ring[ring.length - 1]);
+    },
+    /** Calls fn with every new entry (the app-run AI DM, server/aidm.ts); returns the unsubscribe. */
+    listen(fn: (e: HubEvent) => void) {
+      listeners.add(fn);
+      return () => void listeners.delete(fn);
     },
     get last() {
       return n;

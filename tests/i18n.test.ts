@@ -30,6 +30,8 @@ test('i18n: German has every English key (and no others) with the same placehold
 // German texts that are the same word as the English one on purpose. A new key whose German text is still the
 // English one fails the test below: translate it, or add it here when German really uses that word.
 const SAME_IN_GERMAN = new Set([
+  // product names and words German uses as they are (the app-run AI DM's card)
+  'aidm.cli.claude', 'aidm.cli.codex', 'aidm.st.offline', 'aidm.u.title',
   // German D&D (the German Player's Handbook) and our own game terms keep these words
   'race.elf', 'race.drow', 'race.tiefling', 'trait.trance', 'cls.paladin', 'sub.champion', 'sub.alchemist', 'sub.artillerist', 'model.infiltrator',
   'featc.expertise', 'cc.expertise', 'hb.expertise', 'hb.expertise-bard', 'hb.expertise-bard-10', 'hb.expertise-rogue', 'hb.riposte', 'maneuver.riposte',
