@@ -14,6 +14,10 @@ import { condIcon } from '../icons.ts';
 export interface Grid { size: number; offsetX: number; offsetY: number; feet: number; cols: number; rows: number }
 export interface TokenData { t: Token; c?: Character; selected: boolean; showHp: boolean; animMs: number; turn?: boolean }
 
+// where a seated creature sits on its seat, in squares: how far it shifts the way it faces (facing sideways: the hips
+// onto the seat strip next to the backrest) and how far down its square the feet line goes (standing: 0.9)
+const SIT_FWD = 0.07, SIT_Y = 0.86;
+
 export const SIDE_COLOR: Record<Side, number> = { party: 0x3b82f6, enemy: 0xef4444, neutral: 0x9ca3af };
 export const isDown = (c?: Character) => !!c && (c.conditions.includes('down') || c.conditions.includes('dead') || (c.sheet.hp.max > 0 && c.sheet.hp.cur <= 0));
 
@@ -489,7 +493,10 @@ export class TokenView {
     // seated (Token.pose): a little higher, on the seat rather than its front edge, and drawn over the seat below it
     // (benches in a row would hide the sitter's legs)
     const sit = this.data?.t.pose === 'sit' && !this.walk;
-    this.root.position.set(g.offsetX + (this.dx + this.size / 2) * g.size + ox, g.offsetY + (this.dy + this.size * (sit ? 0.72 : 0.9)) * g.size + oy);
+    // on the seat; no drop shadow or ground ring while seated (the seat carries the sitter)
+    const sitX = sit ? (this.facing === 'right' ? SIT_FWD : this.facing === 'left' ? -SIT_FWD : 0) : 0;
+    this.root.position.set(g.offsetX + (this.dx + this.size / 2 + sitX * this.size) * g.size + ox, g.offsetY + (this.dy + this.size * (sit ? SIT_Y : 0.9)) * g.size + oy);
+    this.shadow.visible = this.ring.visible = !sit;
     this.root.zIndex = this.dy + this.size + (sit ? 1 : 0) - (this.data?.t.prop ? 0.002 : 0); // a creature in the same row stands in front
     if (this.conds.children.length) {
       const u = this.size * g.size, h = this.info && !this.down ? (kit.head(this.info) * u) / 40 : u * 0.85;
