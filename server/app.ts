@@ -708,7 +708,7 @@ export async function startServer(opts: ServerOptions = {}) {
   aidm = createAiDm({
     file: path.join(savesDir, 'ai-dm.json'),
     scratch: aidmScratch,
-    url: () => `http://127.0.0.1:${port}/mcp?name=app-dm`,
+    url: () => `http://127.0.0.1:${port}/mcp?name=app-dm`, // mcp.ts APP_DM: instructions and look_at_table leave the session rules out
     token: () => cfg.mcpToken,
     state: () => table.state,
     feed: mcp.appDm,

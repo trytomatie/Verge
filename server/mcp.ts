@@ -35,6 +35,7 @@ import { sightWarning } from './sight.ts';
 import { unanswered } from './chat.ts';
 import { jobTools } from './job-mcp.ts';
 import { aiModeOf, jobLine, openJobs } from './jobs.ts';
+import { sessionRules, splitRules, type AiRole, type HeavyRole } from '../shared/connect.ts';
 import { createSessions, isHeavy, lockRefusal, roleRefusal, routes, sessionOf, waitingJobs, type SessionRole } from './heavy.ts';
 import { answerLine, askTools, openAskLine } from './ask-mcp.ts';
 import { MEMORY_TOOLS, memoryTools } from './memory-mcp.ts';
@@ -70,6 +71,9 @@ import { stuckPlayers } from '../shared/lobby.ts';
 import type { Stream } from './stream.ts';
 
 const AI = { role: 'ai' } as const;
+/** The app-run AI DM's session name (server/aidm.ts adds ?name=app-dm): its prompt carries the rules itself. */
+export const APP_DM = 'app-dm';
+const APP_DM_TEXT = 'Verge app-run AI DM: follow the prompt Verge gave you for this run.';
 type Auth = { checkMcp(token: string): boolean };
 type ToolFn = (a: any) => ToolOut | Promise<ToolOut>; // text, or text + an image (view_map)
 interface ToolDef {
@@ -444,6 +448,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       me().got = true;
     }
     lines.push(...newsContext(got, logs));
+    const changed = settingsLine();
+    if (changed) lines.unshift(changed);
     return [`since: ${h}:${st().logN}`, ...(lines.length ? lines : ['(nothing happened)'])].join('\n');
   }
 
@@ -532,9 +538,9 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     ...streamTools({ stream, st, findChar }), // chat_vote, chat_name (Twitch chat, server/stream.ts)
     {
       name: 'look_at_table',
-      description: 'Compact table summary: scene + grid, tokens (cell, side, HP, conditions; a fine-grid scene says so: 1 ft cells), named areas, a "Where" line per creature from the engine (area, next to, nearest foes with feet, whether they see it, its cover from them, light: use it for distance, sight and cover), prepared fights with triggers, combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, note topics (title + newest line) and DM notes (newest part), who has a memory (recall), recent log, AI role. Start here.',
+      description: 'Compact table summary: scene + grid, tokens (cell, side, HP, conditions; a fine-grid scene says so: 1 ft cells), named areas, a "Where" line per creature from the engine (area, next to, nearest foes with feet, whether they see it, its cover from them, light: use it for distance, sight and cover), prepared fights with triggers, combat turn/order, party with who plays each PC (unclaimed = you play it), queue, talk, note topics (title + newest line) and DM notes (newest part), who has a memory (recall), recent log, AI role. Start here: the first call also brings the rest of your rules, and the new ones after the DM changes the AI role or mode.',
       shape: {},
-      fn: look,
+      fn: () => [look(), rulesNote()].filter(Boolean).join('\n\n'), // the table first (its first line is the header), then any rules
     },
     {
       name: 'wait_for_events',
@@ -1092,10 +1098,47 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     }
   }
 
+  /* ---- the rules: sent as the server's instructions when a session connects (shared/connect.ts sessionRules);
+     the part that doesn't fit, and the new rules after the DM changes the AI role or mode, come with look_at_table */
+  const connectedWith = new Map<string, string>(); // session key -> the settings it got its instructions under
+  const briefed = new Map<string, string>(); // session key -> the settings of the rules look_at_table last gave it
+  const noted = new Map<string, string>(); // session key -> the settings change wait_for_events last told it about
+  const settingsStamp = () => `${st().settings.aiRole}|${aiModeOf(st())}`;
+  const settingsText = () => `AI role: ${st().settings.aiRole}, mode: ${aiModeOf(st())}`;
+  const rulesFor = (sess: Sess) => sessionRules({ aiRole: st().settings.aiRole as AiRole | 'off', mode: aiModeOf(st()), heavyRole: sess.role === 'main' ? undefined : (sess.role as HeavyRole), name: sess.name });
+  /** look_at_table's rules part for the calling session: the rest of its instructions on its first look, all of
+   *  them for a session whose connect we didn't see (it may ignore instructions), the new ones after a change. */
+  function rulesNote(): string {
+    const sess = me();
+    if (sess.name === APP_DM || sess.watcher) return ''; // the app-run DM's prompt has its own rules
+    const now = settingsStamp(), told = briefed.get(sess.key), got = connectedWith.get(sess.key);
+    if (told === now) return '';
+    briefed.set(sess.key, now);
+    noted.set(sess.key, now);
+    const rules = rulesFor(sess);
+    if (told === undefined && got === now) {
+      const rest = splitRules(rules).rest;
+      return rest ? `More of your rules (the rest of the server instructions):\n${rest}` : '';
+    }
+    const before = told ?? got;
+    return before !== undefined && before !== now
+      ? `The DM changed the AI settings (${settingsText()}). Your rules now (they replace the ones you had):\n${rules}`
+      : `Your rules (from the Verge server):\n${rules}`;
+  }
+  /** wait_for_events: one line when the DM changed the AI role or mode since this session got its rules. */
+  function settingsLine(): string {
+    const sess = me();
+    if (sess.name === APP_DM || sess.watcher) return '';
+    const now = settingsStamp(), had = briefed.get(sess.key) ?? connectedWith.get(sess.key);
+    if (had === undefined || had === now || noted.get(sess.key) === now) return '';
+    noted.set(sess.key, now);
+    return `The DM changed the AI settings (${settingsText()}): call look_at_table now for your new rules.`;
+  }
+
   function makeServer(sess: Sess = MAIN) {
     const server = new McpServer(
       { name: 'verge', version: '0.1.0' },
-      { instructions: 'Run the Verge D&D table. Start with look_at_table, then loop on wait_for_events and react. Never act for PCs that humans play.' },
+      { instructions: sess.name === APP_DM ? APP_DM_TEXT : splitRules(rulesFor(sess)).connect }, // the whole prompt (Claude Code keeps 4096 characters: the rest comes with look_at_table)
     );
     for (const def of tools) {
       // shortcut: loose typing; the SDK's generic tool types are heavy for 30 tools and zod validates anyway.
@@ -1124,14 +1167,32 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       res.writeHead(405, { allow: 'POST' }).end();
       return;
     }
-    const server = makeServer({ ...sessionOf(req.url || '', req.headers), watcher: isWatcher(req.url || '', req.headers) }); // ?role=dispatch|live|worker&name=, ?watcher=1
+    // the body is read here to see a connect (initialize): that session got the rules of the settings now
+    let parsed: any;
+    try {
+      let raw = '';
+      for await (const chunk of req) {
+        raw += chunk;
+        if (raw.length > MAP_MAX_BYTES * 2) throw new Error('too big');
+      }
+      parsed = JSON.parse(raw);
+    } catch {
+      res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32700, message: 'Parse error' }, id: null }));
+      return;
+    }
+    const sess: Sess = { ...sessionOf(req.url || '', req.headers), watcher: isWatcher(req.url || '', req.headers) }; // ?role=dispatch|live|worker&name=, ?watcher=1
+    if ((Array.isArray(parsed) ? parsed : [parsed]).some(m => m?.method === 'initialize') && !sess.watcher) {
+      connectedWith.set(sess.key, settingsStamp());
+      briefed.delete(sess.key); // a new connection: its first look_at_table brings the rest of the rules
+    }
+    const server = makeServer(sess);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on('close', () => {
       transport.close();
       server.close();
     });
     await server.connect(transport);
-    await transport.handleRequest(req, res);
+    await transport.handleRequest(req, res, parsed);
   };
   /** The app-run AI DM's view of the table (server/aidm.ts): the same briefing and news as the tools give. */
   const appDm = {

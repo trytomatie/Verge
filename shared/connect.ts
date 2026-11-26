@@ -69,12 +69,13 @@ const LIGHT_TEXT = [
   '- If you cannot start background helpers (no subagents in this client), do the job yourself right away: job_take id=<job id> worker=live, build it, job_done; tell the DM "No helper here, doing it myself" so they know the table pauses briefly.',
 ];
 
-export function connectPrompt(opts: { url: string; token: string; role: AiRole; mode?: AiMode }): string {
+/** The whole DM prompt. Without `url` (the MCP server's own instructions: the connection has it) the link is left out. */
+export function connectPrompt(opts: { url?: string; token?: string; role: AiRole; mode?: AiMode }): string {
   const role = ROLE_TEXT[opts.role];
   const full = opts.role !== 'npcs';
   const light = (opts.mode ?? 'light') === 'light' && full;
   return [
-    `${role} The table is Verge, a web VTT for D&D 5e; you reach it through the "verge" MCP tools (${opts.url}).`,
+    `${role} The table is Verge, a web VTT for D&D 5e; you reach it through the "verge" MCP tools${opts.url ? ` (${opts.url})` : ''}.`,
     '',
     'How to run it:',
     '1. Start with look_at_table. Then loop: wait_for_events (pass the `since` it returns) -> react -> wait again. Never stop the loop on your own.',
@@ -196,11 +197,38 @@ const HEAVY_TEXT: Record<HeavyRole, string[]> = {
 };
 
 /** The ready prompt for one heavy session (English: it is for the AI). */
-export function heavyPrompt(opts: { url: string; role: HeavyRole; name?: string }): string {
+export function heavyPrompt(opts: { url?: string; role: HeavyRole; name?: string }): string {
   const name = opts.role === 'worker' ? `\nYour worker name: ${opts.name || 'worker'}.` : '';
   return [
     ...HEAVY_TEXT[opts.role],
     '',
-    `The table is Verge, a web VTT for D&D 5e; you reach it through the "verge" MCP tools (${heavyUrl(opts.url, opts.role, opts.name)}). Tools outside your role are refused with a short note saying whose job it is.${name}`,
+    `The table is Verge, a web VTT for D&D 5e; you reach it through the "verge" MCP tools${opts.url ? ` (${heavyUrl(opts.url, opts.role, opts.name)})` : ''}. Tools outside your role are refused with a short note saying whose job it is.${name}`,
   ].join('\n');
 }
+
+/* ------------------------------------------- the MCP server's own instructions (server/mcp.ts) */
+
+/** Claude Code cuts MCP server instructions after 4096 characters (2.1.x, CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH);
+ *  what doesn't fit comes with the session's first look_at_table. */
+export const INSTRUCTIONS_MAX = 4000;
+const MORE = 'The rest of your rules comes with your first look_at_table answer: read it.';
+
+/** The rules a connecting AI session gets, from the table's settings and its heavy role (no link, no token). */
+export function sessionRules(o: { aiRole: AiRole | 'off'; mode: AiMode; heavyRole?: HeavyRole; name?: string }): string {
+  const off = o.aiRole === 'off' ? 'Right now the human DM has switched the AI off: tools refuse until it is switched on again (look_at_table shows the AI role).\n\n' : '';
+  const role = o.aiRole === 'off' ? 'full' : o.aiRole;
+  return off + (o.mode === 'heavy' && o.heavyRole ? heavyPrompt({ role: o.heavyRole, name: o.name }) : connectPrompt({ role, mode: o.mode }));
+}
+
+/** The rules split at a line so the first part fits INSTRUCTIONS_MAX: `connect` = the server instructions, `rest`
+ *  = what the first look_at_table adds ('' when it all fits). */
+export function splitRules(rules: string, max = INSTRUCTIONS_MAX): { connect: string; rest: string } {
+  if (rules.length <= max) return { connect: rules, rest: '' };
+  const lines = rules.split('\n');
+  let n = 0, used = MORE.length + 2;
+  while (n < lines.length && used + lines[n].length + 1 <= max) used += lines[n++].length + 1;
+  return { connect: [...lines.slice(0, n), '', MORE].join('\n'), rest: lines.slice(n).join('\n').trim() };
+}
+
+/** What the DM pastes into an AI chat now that the server sends the rules itself (English: for the AI). */
+export const START_LINE = 'Run the Verge table as the DM through the "verge" MCP tools. Your rules come from the server (its instructions and your first look_at_table): start with look_at_table, then follow them.';
