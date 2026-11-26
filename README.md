@@ -423,7 +423,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   doorway when it's open. Players right-click an object: **Push** or **Pull** a movable one (stand next to it; in a
   fight it costs 5 ft of movement), or attack a breakable one with a weapon until it breaks (a weapon always hits an
   object; an HP bar shows once it's damaged). Crates and barrels can hold loot: open them like a loot pile. Some
-  objects (a ladder, a hatch) have **Use**, which asks the DM what happens. The DM can **Turn** benches, tables and
+  objects (a ladder, a hatch) have **Use**, which asks the DM what happens. Next to a bench, **Sit** sits your
+  character down on it (walking away stands up); characters with a sitting pose show it. The DM can **Turn** benches, tables and
   carts. How maps and objects are made: `docs/map-workflow.md`.
 - **Quick bar** (the tool slots down the map's left edge): hover or Tab to a slot for its name and what it does.
 

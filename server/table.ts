@@ -188,7 +188,10 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     // walls: WASD slides in a straight line and stops at one (the client tries another key); clicks walk
     // around them on the shortest path. Where no path leads, the DM's hand picks the token up and sets it down
     // there (`lift`: drawn as a carry, provokes nothing); WASD never goes through, not even for the DM.
-    const sc = scene(s), from = { x: t.x, y: t.y };
+    const sc0 = scene(s), from = { x: t.x, y: t.y };
+    // sitting on a seat: the move stands it up, and the seat's square doesn't block the way off it
+    const seat = t.pose === 'sit' ? Object.values(sc0.tokens).find(k => k.prop?.seat && k.x === t.x && k.y === t.y) : undefined;
+    const sc = seat ? { ...sc0, tokens: Object.fromEntries(Object.entries(sc0.tokens).filter(([k]) => k !== seat.id)) } : sc0;
     // a player's fighter walks around enemies (through allies, and through a foe two sizes apart) and never stops on
     // another creature (shared/collision.ts crowd); the DM's drags stay free
     let occupied: ((x: number, y: number) => boolean) | undefined;
@@ -224,6 +227,34 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     const facing = Math.abs(x - lx) >= Math.abs(y - ly) ? (x > lx ? 'right' : 'left') : y > ly ? 'down' : 'up';
     ctx.emit({ type: 'walk', token: t.id, path, ...(a.run ? { run: true as const } : {}), ...(lift ? { lift: true as const } : {}) });
     Object.assign(t, { x, y, facing });
+    delete t.pose;
+  },
+
+  /** Sit on a seat object next to you (a bench): the creature moves onto its square, seated, facing the way the
+   *  seat faces (a turned bench: its side; else down). Its next move stands it up. In a fight: on your turn, 5 ft. */
+  sit(ctx, a: { token: Id; object: Id }) {
+    const s = ctx.state, sc = scene(s), g = sc.grid;
+    const t = tokenOf(s, a.token), o = tokenOf(s, a.object);
+    if (!t || !o) return refuse('err.noToken');
+    const ch = t.charId ? s.characters[t.charId] : undefined;
+    if (!ch || !controls(ctx, t.charId)) return refuse('err.notYourToken');
+    if (!o.prop?.seat) return refuse('err.notASeat');
+    if (ch.conditions.includes('down') || ch.conditions.includes('dead')) return refuse('err.isDown', { name: ch.sheet.name });
+    const stuck = !isDmSide(ctx.actor) ? stuckBy(ch) : undefined;
+    if (stuck) return refuse('err.stuck', { name: ch.sheet.name, _cond: `cond.${stuck}` });
+    const n = perSquare(g), ts = t.size || 1;
+    const gapX = Math.max(o.x - (t.x + ts), t.x - (o.x + n)), gapY = Math.max(o.y - (t.y + ts), t.y - (o.y + n));
+    if (gapX > 0 || gapY > 0) return refuse('err.notNextTo');
+    if (Object.values(sc.tokens).some(k => k.id !== t.id && k.pose === 'sit' && k.x === o.x && k.y === o.y)) return refuse('err.seatTaken');
+    if (s.combat && ctx.actor.role === 'player') {
+      if (turnChar(s)?.id !== ch.id) return refuse('err.notYourTurn');
+      const eco = s.combat.economy[ch.id], cost = g.feet || 5;
+      if (eco && eco.moved + cost > moveSpeed(ch) + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, moveSpeed(ch) - eco.moved) });
+      if (eco) eco.moved += cost;
+    }
+    if (t.x !== o.x || t.y !== o.y) ctx.emit({ type: 'walk', token: t.id, path: [[t.x, t.y], [o.x, o.y]] });
+    Object.assign(t, { x: o.x, y: o.y, facing: o.facing === 'left' || o.facing === 'right' ? o.facing : 'down', pose: 'sit' as const });
+    ctx.log('act', msg('log.sit', { name: ch.sheet.name, obj: o.name || 'seat' }));
   },
 
   /** Push a movable map object (Token.prop.movable) one square straight away, or pull it: step one square back
@@ -400,7 +431,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
       const pic = (u: string) => /^\/(c\/maps|assets\/objects)\/[\w.-]+$/.test(u);
       if (!pic(p.url) || (p.side && !pic(p.side)) || !(p.px >= 8 && p.px <= 1024)) return 'The object picture must be a catalog or uploaded map picture';
       const hp = p.hp && p.hp.max >= 1 ? { max: Math.round(p.hp.max), cur: Math.max(0, Math.min(Math.round(p.hp.max), Math.round(p.hp.cur ?? p.hp.max))) } : undefined;
-      prop = { url: p.url, px: p.px, ...(p.obj ? { obj: String(p.obj) } : {}), ...(p.door ? { door: true } : {}), ...(p.block === 'full' || p.block === 'low' ? { block: p.block } : {}), ...(p.movable ? { movable: true } : {}), ...(hp ? { hp } : {}), ...(p.side ? { side: p.side } : {}), ...(p.container ? { container: true } : {}), ...(p.use ? { use: String(p.use).slice(0, 200) } : {}) };
+      prop = { url: p.url, px: p.px, ...(p.obj ? { obj: String(p.obj) } : {}), ...(p.door ? { door: true } : {}), ...(p.block === 'full' || p.block === 'low' ? { block: p.block } : {}), ...(p.movable ? { movable: true } : {}), ...(hp ? { hp } : {}), ...(p.side ? { side: p.side } : {}), ...(p.container ? { container: true } : {}), ...(p.use ? { use: String(p.use).slice(0, 200) } : {}), ...(p.seat ? { seat: true } : {}) };
     }
     const s = ctx.state;
     let charId = a.charId;

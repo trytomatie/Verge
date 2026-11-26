@@ -33,7 +33,8 @@
       "block": "low",
       "movable": true,
       "hp": 8,
-      "side": "bench-side.811fcedc.png"
+      "side": "bench-side.811fcedc.png",
+      "seat": true
     },
     {
       "id": "bush",

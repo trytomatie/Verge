@@ -6,7 +6,8 @@
 //   node tools/pixellab/char.mjs <work dir> <spec.json> [spec.json...]   (env CONC=3)
 // spec: { "id": "chris", "name": "Chris", "kind": "player", "subj": "what he looks like, one noun phrase",
 //         "base": { "south": "a.png", "east": "b.png", "north": "c.png" },   // still frames, feet at the bottom
-//         "actions": { "atk": "...", "shoot": "...", "cast": "...", "wave": "...", "laugh": "...", "angry": "...", "cheer": "..." } }
+//         "actions": { "atk": "...", "shoot": "...", "cast": "...", "wave": "...", "laugh": "...", "angry": "...", "cheer": "..." },
+//         "extra": [{ "n": "sit", "dirs": ["south", "east"], "action": "sits down on a bench and stays seated", "frames": 4 }] }
 // Idle = the base frame per facing (no idle animation), unless the spec has actions.idle (e.g. hair moving): then an
 // idle animation per facing that starts on the base frame. Left = right mirrored. Writes <work>/<id>/<id>.png + .json.
 import fs from 'node:fs';
@@ -59,6 +60,8 @@ const plan = spec => [
   ...['south', 'east', 'north'].map(d => ({ n: 'atk', d, body: { action_description: (d === 'north' ? 'seen from behind with the back to the viewer the whole time and the feet planted, ' : '') + (spec.actions?.atk || DEFAULTS.atk), frame_count: 8 } })),
   ...['south', 'east', 'north'].map(d => ({ n: 'shoot', d, body: { action_description: (d === 'north' ? 'seen from behind: the back of the head and the back face the viewer in every frame, feet planted, the throw or shot goes straight away from the viewer (up the screen); never turns around or sideways, the face is never visible; ' : '') + (spec.actions?.shoot || DEFAULTS.shoot), frame_count: 8 } })),
   ...['cast', ...(spec.emotes === false ? [] : ['wave', 'laugh', 'angry', 'cheer'])].map(n => ({ n, d: 'south', body: { action_description: spec.actions?.[n] || DEFAULTS[n], frame_count: 8 } })),
+  // extra animations beyond the standard set, e.g. { "n": "sit", "dirs": ["south", "east"], "action": "...", "frames": 4 }
+  ...(spec.extra || []).flatMap(x => x.dirs.map(d => ({ n: x.n, d, body: { action_description: x.action, frame_count: x.frames || 8 } }))),
 ];
 
 const chars = specFiles.map(f => {

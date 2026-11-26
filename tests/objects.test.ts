@@ -134,3 +134,15 @@ test('placing a container object gives it empty loot to open', () => {
   const tok = Object.values(t.state.scenes.s1.tokens).find(k => k.prop?.container)!;
   assert.deepEqual([tok.loot, tok.prop!.use], [{ items: [], gold: 0 }, 'pry it open']);
 });
+
+test('sitting: a player next to a bench sits on its square facing the bench\'s way; moving stands up and steps off', () => {
+  const bench: Token = { id: 'bn', name: 'bench', x: 2, y: 1, size: 1, facing: 'right', prop: { url: '/assets/objects/bench.png', px: 64, block: 'low', seat: true } };
+  const t = play([bench]);
+  assert.ok(t.act(P1, { type: 'sit', token: 'tw', object: 'bn' }).ok);
+  const me = t.state.scenes.s1.tokens.tw;
+  assert.deepEqual([me.x, me.y, me.pose, me.facing], [2, 1, 'sit', 'right']);
+  assert.ok(t.act(P1, { type: 'move', token: 'tw', x: 3, y: 1 }).ok, 'the bench under her does not block the step off');
+  assert.deepEqual([t.state.scenes.s1.tokens.tw.x, t.state.scenes.s1.tokens.tw.pose], [3, undefined]);
+  assert.equal(play([{ ...bench, x: 4 }]).act(P1, { type: 'sit', token: 'tw', object: 'bn' }).ok, false, 'not next to it');
+  assert.equal(play([{ ...bench, prop: { ...bench.prop!, seat: false } }]).act(P1, { type: 'sit', token: 'tw', object: 'bn' }).ok, false, 'not a seat');
+});

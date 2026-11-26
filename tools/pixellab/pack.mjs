@@ -8,8 +8,9 @@ import sharp from 'sharp';
 import fs from 'node:fs';
 const [dir, out, id, name] = process.argv.slice(2);
 const DIRS = { south: 'down', north: 'up', east: 'right' };
-const FPS = { idle: 6, walk: 10, run: 12, atk: 12, shoot: 12, cast: 10, wave: 8, laugh: 8, angry: 8, cheer: 8 };
-const ONE_DIR = ['cast', 'wave', 'laugh', 'angry', 'cheer']; // Verge plays these unrotated (south)
+const FPS = { idle: 6, walk: 10, run: 12, atk: 12, shoot: 12, cast: 10, wave: 8, laugh: 8, angry: 8, cheer: 8, sit: 1 };
+const STILL = ['sit']; // a pose: only the animation's last frame goes on the sheet (sitting = settled on the bench)
+const ONE_DIR = ['cast', 'wave', 'laugh', 'angry', 'cheer', 'sit_down', 'sit_up', 'sit_right', 'sit_left']; // Verge plays these unrotated (south)
 const load = async f => { const { data, info } = await sharp(f).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { p: data, w: info.width, h: info.height }; };
 const sets = []; // { anim, frames: [{p,w,h,dx}], ground, cx }
 for (const sub of fs.readdirSync(dir)) {
@@ -46,12 +47,12 @@ const cellOf = (s, f, mirror) => {
   }
   return o;
 };
-const ORDER = ['idle_down', 'idle_up', 'idle_right', 'idle_left', 'walk_down', 'walk_up', 'walk_right', 'walk_left', 'run_down', 'run_up', 'run_right', 'run_left', 'atk_down', 'atk_up', 'atk_right', 'atk_left', 'shoot_down', 'shoot_up', 'shoot_right', 'shoot_left', 'cast', 'wave', 'laugh', 'angry', 'cheer'];
+const ORDER = ['idle_down', 'idle_up', 'idle_right', 'idle_left', 'walk_down', 'walk_up', 'walk_right', 'walk_left', 'run_down', 'run_up', 'run_right', 'run_left', 'atk_down', 'atk_up', 'atk_right', 'atk_left', 'shoot_down', 'shoot_up', 'shoot_right', 'shoot_left', 'cast', 'wave', 'laugh', 'angry', 'cheer', 'sit_down', 'sit_up', 'sit_right', 'sit_left'];
 const rows = [];
 for (const a of ORDER) {
   const mirror = a.endsWith('_left');
   const s = sets.find(q => q.anim === (mirror ? a.replace('_left', '_right') : a));
-  if (s) rows.push({ a, cells: s.frames.map(f => cellOf(s, f, mirror)) });
+  if (s) rows.push({ a, cells: (STILL.includes(a.split('_')[0]) ? s.frames.slice(-1) : s.frames).map(f => cellOf(s, f, mirror)) });
 }
 const cols = Math.max(...rows.map(r => r.cells.length));
 const comp = [], anims = {};

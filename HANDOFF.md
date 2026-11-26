@@ -1195,8 +1195,11 @@ other PCs and runs the table).
   (`attackObject` in server/rules/combat.ts: always hits, no AC; breaks at 0, a broken door stays open), with an
   HP bar. `prop.side` + Token.facing = a turned object (DM menu Turn, `updateToken {facing}`); `prop.container` =
   loot inside (server/shop.ts: lootPile fills it, clearIfEmpty keeps objects); `prop.use` = an event marker (the
-  player's Use sends a `creative` gambit). Open: spells and area damage at objects, monsters using objects, sitting
-  (needs sit animations).
+  player's Use sends a `creative` gambit); `prop.seat` + the `sit` action = Token.pose 'sit' (the next move stands up
+  and may step off the seat's blocked square; tokens.ts draws the sprite's sit still, a little higher, sorted over the
+  seat below). Sit poses: char.mjs spec `extra` (sit south + east, 4 frames, ~2 generations per character) and
+  pack.mjs keeps only the last frame of `sit` (a still). Yume has them. Open: spells and area damage at objects,
+  monsters using objects, sit poses for the other sprites.
   Maps from PixelLab building kits (`docs/map-workflow-pixellab.md`, set aside, `tools/pixellab/map.mjs`): a room's kit (a cliff Wang
   set) + a text layout -> the map PNG, an overlay PNG (rock tops and rims, traced along the black outline) and a
   fine-scene grid with walls traced from the art (wall face + dark rock top block, the stone rim is walkable).

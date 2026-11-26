@@ -350,6 +350,8 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
       out.push({ id: 'push', label: t('obj.push'), icon: uiIcon('icon_skill_athletics'), on: shove(false), disabled: near });
       out.push({ id: 'pull', label: t('obj.pull'), icon: uiIcon('icon_skill_athletics'), on: shove(true), disabled: near });
     }
+    // a seat (a bench): sit on it
+    if (tk.prop.seat) out.push({ id: 'sit', label: t('obj.sit'), icon: uiIcon('icon_skill_acrobatics'), disabled: ft > 5 ? t('err.notNextTo') : undefined, on: () => void send({ type: 'sit', token: me.id, object: tk.id }) });
     // an event marker (a ladder, a hatch): using it goes to the DM like a gambit
     if (tk.prop.use) out.push({ id: 'use', label: t('obj.use'), icon: uiIcon('icon_skill_investigation'), hint: tk.prop.use, disabled: ft > 5 ? t('err.notNextTo') : undefined,
       on: () => void send({ type: 'creative', char: mine.id, text: t('obj.useText', { obj: tk.name || '', what: tk.prop!.use! }) }) });

@@ -35,6 +35,11 @@ each, about 1 generation per animation and facing (about 21 per character):
 - idle = the still base frame per facing (no idle animation, the user's rule). Exception: a spec with
   `actions.idle` (Pink Doll and Tiny Doll: hair flowing) gets an idle animation per facing that starts on the base frame.
 
+Extra animations: a spec's `extra` list, e.g. `{ "n": "sit", "dirs": ["south", "east"], "action": "sits down on a
+low wooden bench behind them and stays seated, hands on the knees", "frames": 4 }` (about 1 generation per facing).
+`sit` is a still: pack.mjs keeps only the last frame (the settled pose); facing left mirrors right. Rerunning
+char.mjs on an existing character's work folder only makes what's missing.
+
 One shared queue, 3 jobs at a time (`CONC`), resumable: `<work>/<id>/state.json` keeps the character id and every
 finished animation. To redo one facing, delete its key from `state.done` (e.g. `"atk_north"`), set
 `state.groups["atk_north"] = "redo"` and run again: it is drawn in a fresh group that replaces that facing.

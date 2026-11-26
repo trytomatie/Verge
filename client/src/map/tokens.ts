@@ -430,7 +430,9 @@ export class TokenView {
     // second, they may arrive a little late) doesn't flicker to idle and back
     const hold = (!walking && !act && now - this.walkedAt < HOLD_MS) || frozen;
     if (this.spr && this.info && !hold) {
-      const c = cellFor(this.info.anims, walking, this.facing, walking ? now - this.walkClock0 : now + this.idleOff, act, this.walk?.stepMs ?? Math.max(90, Math.min(150, this.data.animMs * 0.45)), this.info.fps, walking && this.running);
+      // seated (Token.pose): the sprite's sit still for its facing, when it has one
+      const sit = !walking && !act && this.data?.t.pose === 'sit' ? animOf(this.info.anims, 'sit', this.facing)?.[0] : undefined;
+      const c = sit || cellFor(this.info.anims, walking, this.facing, walking ? now - this.walkClock0 : now + this.idleOff, act, this.walk?.stepMs ?? Math.max(90, Math.min(150, this.data.animMs * 0.45)), this.info.fps, walking && this.running);
       this.cell = c;
       const tex = c && kit.frame(this.info, c);
       if (tex && this.spr.texture !== tex) this.spr.texture = tex;
@@ -484,8 +486,11 @@ export class TokenView {
       this.turnG.alpha = 0.75 + 0.25 * Math.sin(now / 200);
       this.turnArrow.position.set(0, -h - unitPx(g) * (this.conds.children.length ? 0.55 : 0.2) - Math.abs(Math.sin(now / 260)) * unitPx(g) * 0.12);
     }
-    this.root.position.set(g.offsetX + (this.dx + this.size / 2) * g.size + ox, g.offsetY + (this.dy + this.size * 0.9) * g.size + oy);
-    this.root.zIndex = this.dy + this.size - (this.data?.t.prop ? 0.002 : 0); // a creature in the same row stands in front
+    // seated (Token.pose): a little higher, on the seat rather than its front edge, and drawn over the seat below it
+    // (benches in a row would hide the sitter's legs)
+    const sit = this.data?.t.pose === 'sit' && !this.walk;
+    this.root.position.set(g.offsetX + (this.dx + this.size / 2) * g.size + ox, g.offsetY + (this.dy + this.size * (sit ? 0.72 : 0.9)) * g.size + oy);
+    this.root.zIndex = this.dy + this.size + (sit ? 1 : 0) - (this.data?.t.prop ? 0.002 : 0); // a creature in the same row stands in front
     if (this.conds.children.length) {
       const u = this.size * g.size, h = this.info && !this.down ? (kit.head(this.info) * u) / 40 : u * 0.85;
       this.conds.scale.set(icon);
