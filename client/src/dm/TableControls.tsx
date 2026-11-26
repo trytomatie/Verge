@@ -43,28 +43,32 @@ export function PrepControls() {
 /** "Invite players" and its popup: the links, the password behind Show, Copy invite (dm/TableInvite.tsx). */
 export function InviteButton({ label }: { label?: string }) {
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
-  }, [open]);
   return (
     <>
       <button className={label ? 'linkish dim' : 'chip'} onClick={() => setOpen(true)} aria-haspopup="dialog">{label || t('flow.invite')}</button>
-      {open && (
-        <div className="invite-back" onMouseDown={e => e.target === e.currentTarget && setOpen(false)}>
-          <div className="win col invite-pop" role="dialog" aria-label={t('flow.invite')}>
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <span className="ttl">{t('flow.invite')}</span>
-              <button className="icon-btn" onClick={() => setOpen(false)} aria-label={t('ui.close')}>✕</button>
-            </div>
-            <TableInvite bare />
-            <span className="dim">{t('flow.inviteSettings')}</span>
-          </div>
-        </div>
-      )}
+      {open && <InvitePopup onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+/** The Invite players popup itself (also opened from the Getting started card); Esc or a click outside closes it. */
+export function InvitePopup({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [onClose]);
+  return (
+    <div className="invite-back" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <div className="win col invite-pop" role="dialog" aria-label={t('flow.invite')}>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <span className="ttl">{t('flow.invite')}</span>
+          <button className="icon-btn" onClick={onClose} aria-label={t('ui.close')}>✕</button>
+        </div>
+        <TableInvite bare />
+        <span className="dim">{t('flow.inviteSettings')}</span>
+      </div>
+    </div>
   );
 }
 

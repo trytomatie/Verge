@@ -58,6 +58,9 @@ import { HintsToggle, PaceReadout } from './AiExtras.tsx';
 import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
 import { FightPicker, noSend, ReplayBar, useReplay, type Replay } from '../replay/Replay.tsx';
+import { DM_TAB, GettingStarted, GettingStartedToggle } from './GettingStarted.tsx';
+import { NotesBox } from './NotesBox.tsx';
+import { WALK_SPEEDS, walkSpeedOf, type WalkSpeed as WalkSpeedKey } from '../../../shared/setup.ts';
 import './dmscreen.css';
 
 export type CardRef = { kind: 'token' | 'char' | 'npc' | 'scene' | 'queue'; id: Id } | { kind: 'log'; n: number };
@@ -219,6 +222,7 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
           <div className="join-stack">
             <JoinToast state={state} />
             <StuckNotice state={state} />
+            {!rv && <GettingStarted state={state} onPanel={() => setDrawer('right')} />}
           </div>
           <DockTabs mode={dock} setMode={setDockMode} />
           <SceneEditorHost state={state} />
@@ -530,13 +534,12 @@ function LogDetail({ state, e, open }: { state: GameState; e: LogEntry; open: (c
 
 function SceneCard({ state, id }: { state: GameState; id: Id }) {
   const s = state.scenes[id];
-  const [notes, setNotes] = useState(s.notes || '');
   return (
     <div className="col">
       <span className="dim">{t('dm.sceneInfo', { cols: s.grid.cols, rows: s.grid.rows, tokens: Object.keys(s.tokens).length })}</span>
       {state.activeScene !== id && <button className="btn" onClick={() => switchToScene(id)}>{t('dm.switchScene')}</button>}
       <button className="btn" onClick={() => openSceneEditor(id)}>{t('scn.edit')}</button>
-      <textarea className="field" rows={4} value={notes} onChange={e => setNotes(e.target.value)} onBlur={() => notes !== (s.notes || '') && send({ type: 'notes', scene: id, text: notes })} aria-label={t('dm.sceneNotes')} />
+      <NotesBox key={id} label={t('dm.sceneNotes')} ph={t('setup.notes.scenePh')} rows={4} value={s.notes || ''} onSave={text => send({ type: 'notes', scene: id, text })} />
     </div>
   );
 }
@@ -563,9 +566,14 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
       else if (r.type === 'handout') setTab('handouts');
     };
     window.addEventListener(OPEN_REF, go);
-    return () => window.removeEventListener(OPEN_REF, go);
+    // the Getting started card's buttons (GettingStarted.tsx showDmTab)
+    const pick = (e: Event) => {
+      const k = (e as CustomEvent<string>).detail;
+      if ((BROWSE_TABS as readonly string[]).includes(k)) setTab(k as BrowseTab);
+    };
+    window.addEventListener(DM_TAB, pick);
+    return () => (window.removeEventListener(OPEN_REF, go), window.removeEventListener(DM_TAB, pick));
   }, []);
-  const [notes, setNotes] = useState(state.notes || '');
   const pcs = Object.values(state.characters).filter(c => c.kind === 'pc');
   const [creating, setCreating] = useState(false); // character creation (create/Create.tsx)
   const [leveling, setLeveling] = useState<Id | null>(null); // the level-up screen for this PC
@@ -628,7 +636,7 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
       )}
       {tab === 'notes' && (
         <div className="col">
-          <textarea className="field" rows={12} value={notes} onChange={e => setNotes(e.target.value)} onBlur={() => notes !== (state.notes || '') && send({ type: 'notes', text: notes })} aria-label={t('dm.campaignNotes')} />
+          <NotesBox label={t('dm.campaignNotes')} ph={t('setup.notes.campaignPh')} rows={12} value={state.notes || ''} onSave={text => send({ type: 'notes', text })} />
           <NoteTopics state={state} />
           <Rulings state={state} />
         </div>
@@ -677,12 +685,28 @@ function TabStrip({ tabs, tab, setTab }: { tabs: readonly BrowseTab[]; tab: Brow
   );
 }
 
+/** How fast tokens walk on everyone's map (Settings.animMs = ms per square, shared/setup.ts WALK_SPEEDS). A value set
+ *  some other way (the AI, an old save) shows as its own entry until another is picked. */
+function WalkSpeed({ ms, onChange }: { ms: number; onChange: (ms: number) => void }) {
+  const cur = walkSpeedOf(ms);
+  return (
+    <label className="row" title={t('setup.walk.tip')}>
+      {t('setup.walk')}
+      <select className="field" value={cur ?? 'other'} aria-label={t('setup.walk')} onChange={e => e.target.value !== 'other' && onChange(WALK_SPEEDS[e.target.value as WalkSpeedKey])}>
+        {(Object.keys(WALK_SPEEDS) as WalkSpeedKey[]).map(k => <option key={k} value={k}>{t(`setup.walk.${k}`)}</option>)}
+        {!cur && <option value="other">{t('setup.walk.other', { ms })}</option>}
+      </select>
+    </label>
+  );
+}
+
 function SettingsPanel({ state }: { state: GameState }) {
   const st = state.settings;
   const set = (patch: Partial<GameState['settings']>) => send({ type: 'settings', patch });
   return (
-    <div className="col">
+    <div className="col dm-settings">
       <LangPicker />
+      <GettingStartedToggle state={state} />
       <StopTable />
       <TableInvite />
       <LobbySettings state={state} />
@@ -692,7 +716,7 @@ function SettingsPanel({ state }: { state: GameState }) {
       <label className="row"><input type="checkbox" checked={!!st.allowCreate} onChange={e => set({ allowCreate: e.target.checked })} /> {t('set.allowCreate')}</label>
       <label className="row"><input type="checkbox" checked={!!st.potionBonus} onChange={e => set({ potionBonus: e.target.checked })} /> {t('set.potionBonus')}</label>
       <label className="row"><input type="checkbox" checked={!st.noPlayerDraw} onChange={e => set({ noPlayerDraw: !e.target.checked })} /> {t('set.playerDraw')}</label>
-      <label className="row">{t('set.anim')} <input className="field" type="number" min={0} max={300} step={10} style={{ width: 64 }} value={st.animMs} onChange={e => set({ animMs: Number(e.target.value) })} /></label>
+      <WalkSpeed ms={st.animMs} onChange={animMs => set({ animMs })} />
       <FontPicker />
       <SoundPicker />
       <AudioSettings />

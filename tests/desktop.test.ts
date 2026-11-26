@@ -230,7 +230,8 @@ test('desktop launcher: lists campaigns with no server, Start listens, Stop save
   const ctl2 = tableControl({ data, resources: res, port: busy.port });
   try {
     const fail = await ctl2.start('seed-a');
-    assert.ok(!fail.ok && fail.title === t('desk.port.title', { port: busy.port }) && fail.error.includes(t('desk.launch.port')), JSON.stringify(fail));
+    assert.ok(!fail.ok && fail.title === t('desk.port.title', { port: busy.port }) && fail.error === t('desk.port.text', { port: busy.port }), JSON.stringify(fail));
+    assert.equal(!fail.ok && fail.code, 'port', 'the launcher opens Advanced at the Port field');
     assert.equal(ctl2.verge, null);
   } finally {
     await busy.stop();
@@ -241,6 +242,31 @@ test('desktop launcher: lists campaigns with no server, Start listens, Stop save
     assert.equal(ctl2.verge!.campaigns.active(), 'mine', 'no pick: the configured campaign');
   } finally {
     await ctl2.stop();
+  }
+});
+
+test('desktop launcher: New campaign makes an empty campaign through the store, no server needed', async () => {
+  const res = tmp();
+  write(path.join(res, 'dist', 'index.html'), '<!doctype html><title>Verge test</title>');
+  fs.mkdirSync(path.join(res, 'campaigns'));
+  fs.mkdirSync(path.join(res, 'assets'));
+  const data = prepareDataDir(path.join(tmp(), 'data'));
+  const ctl = tableControl({ data, resources: res, port: 0 });
+  assert.deepEqual(ctl.info().campaigns, [], 'nothing yet: the launcher offers New campaign');
+  assert.deepEqual(ctl.create('   '), { ok: false, error: t('setup.launch.nameNeeded') });
+  const r = ctl.create('The Sunken Keep');
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.equal(r.id, 'the-sunken-keep');
+  assert.deepEqual(ctl.info().campaigns, [{ id: 'the-sunken-keep', name: 'The Sunken Keep' }]);
+  assert.equal(ctl.verge, null, 'still no server');
+  const again = ctl.create('The Sunken Keep');
+  assert.ok(again.ok && again.id === 'the-sunken-keep-2', 'a second one of the same name gets its own id');
+  const s = await ctl.start(r.id);
+  try {
+    assert.ok(s.ok, JSON.stringify(s));
+    assert.equal(ctl.verge!.campaigns.active(), 'the-sunken-keep');
+  } finally {
+    await ctl.stop();
   }
 });
 

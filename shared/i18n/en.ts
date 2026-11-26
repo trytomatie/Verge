@@ -16,6 +16,7 @@ import { fightEn } from './fight.en.ts';
 import { magicEn } from './magic.en.ts';
 import { magicTexts } from '../magic/texts.ts';
 import { desktopEn } from './desktop.en.ts';
+import { setupEn } from './setup.en.ts';
 import { dmtoolsEn } from './dmtools.en.ts';
 import { streamEn } from './stream.en.ts';
 import { streampageEn } from './streampage.en.ts';
@@ -41,6 +42,7 @@ export const en: Record<string, string> = {
   ...replayEn, // fight replay
   ...jobEn, // background jobs, AI mode
   ...desktopEn, // the Windows app: tray and dialogs
+  ...setupEn, // setting up a table: launcher, getting started, scene editor, settings, campaign backups
   ...dmtoolsEn, // note topics, rulings, pacing, player hints
   ...streampageEn, // the stream page (/stream) and its link card
   ...seatsEn, // AI players (seat keys)
@@ -164,7 +166,6 @@ export const en: Record<string, string> = {
   'camp.resetTip': 'Delete the save; the campaign starts fresh',
   'camp.delete': 'Delete',
   'camp.deleteTip': 'Delete this campaign and its files',
-  'camp.deleteSure': 'Sure? Click again',
   'camp.deleted': 'Deleted',
   'camp.new': 'New campaign',
   'camp.namePh': 'Name',
@@ -517,7 +518,6 @@ export const en: Record<string, string> = {
   'sfx.bell': 'Bell',
   'set.sound': 'Sound',
   'set.mute': 'Mute',
-  'set.unmute': 'Sound on',
   // audio and emotes (client/src/audio)
   'set.vol.music': 'Music',
   'set.vol.ambience': 'Ambience',
@@ -716,7 +716,6 @@ export const en: Record<string, string> = {
   'logkind.sys': 'system',
   'set.gambits': 'Gambits per fight',
   'set.dmCalcs': 'DM rules on hits and saves (instead of the game)',
-  'set.anim': 'Walk animation per square (ms)',
   'set.font': 'Font',
 
   /* ------------------------------------------------------------ connect the AI */

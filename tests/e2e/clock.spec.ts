@@ -5,7 +5,7 @@
 import { expect, test } from '@playwright/test';
 import WebSocket from 'ws';
 import cfg from './test-config.json' with { type: 'json' };
-import { joinTable } from './join.ts';
+import { joinTable, timeMenu } from './join.ts';
 
 const base = `http://localhost:${cfg.port}`;
 const SHOTS = process.env.VERGE_CLOCK_SHOTS; // a folder for the screenshots, when set
@@ -106,7 +106,7 @@ test('calendar clock: on by default, the DM drags it and the player sees it ther
     await expect(pc.locator('.clock-out')).toHaveCount(0, { timeout: 3000 }); // the last swap has played out
 
     // a calendar: weekdays, a month, the year; then "Today is" the 5th
-    await page.getByLabel('Time', { exact: true }).selectOption('__cal');
+    await timeMenu(page, 'Calendar…');
     const ed = page.getByRole('dialog', { name: 'Calendar' });
     await ed.getByLabel('Weekdays').fill('Moonday\nToilday\nWealday');
     await ed.getByLabel('Months').fill('Frostfall 30\nThawmoon 30');
@@ -120,7 +120,7 @@ test('calendar clock: on by default, the DM drags it and the player sees it ther
     expect(lab.y).toBeGreaterThanOrEqual(pan.y + 7);
     expect(lab.y + lab.height).toBeLessThanOrEqual(pan.y + pan.height);
     await expect(pc.locator('.clock-top')).toHaveText('Frostfall');
-    await page.getByLabel('Time', { exact: true }).selectOption('__cal');
+    await timeMenu(page, 'Calendar…');
     await ed.getByLabel('Date', { exact: true }).fill('5');
     await ed.getByRole('button', { name: 'Set the date' }).click();
     await expect(pc.getByTestId('clock-date')).toHaveText('5');
@@ -150,7 +150,7 @@ test('calendar clock: on by default, the DM drags it and the player sees it ther
     await page.getByRole('button', { name: 'Hide the clock' }).click();
     await expect(pc).toHaveCount(0);
     await expect(pl.locator('.hud-top .timeplaque')).toHaveText('Day 5 · Dawn');
-    await page.getByLabel('Time', { exact: true }).selectOption('__clock');
+    await timeMenu(page, 'Show the calendar clock');
     await expect(pc).toHaveClass(/size-l/);
     await expect(pl.locator('.timeplaque')).toHaveCount(0);
 

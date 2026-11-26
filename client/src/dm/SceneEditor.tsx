@@ -14,6 +14,8 @@ import { Segmented, Toggle, UiIcon } from '../toggle.tsx';
 import { spaceOf, type Space } from '../audio/cues.ts';
 import { useUnits } from '../units.tsx';
 import { metres } from '../../../shared/units.ts';
+import { sceneNameFromFile } from '../../../shared/setup.ts';
+import './setup.css';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -97,7 +99,7 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
     setFile(f);
     setSrc(URL.createObjectURL(f));
     setSugg(new Map());
-    if (!name) setName(f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 60));
+    if (!name) setName(sceneNameFromFile(f.name)); // "2 Guild Hall 0d2dbcdf.png" -> "Guild Hall"
   };
 
   // fine grid: suggestions and clicks work on 5 ft blocks of cells (the tuning is per 5 ft square)
@@ -179,8 +181,10 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
       setEntry(on ? `${x * 5 + 2},${y * 5 + 2}` : `${Math.floor(x / 5)},${Math.floor(y / 5)}`);
     }
   };
+  const title = sc ? t('scn.titleEdit', { name: sc.name }) : t('scn.titleNew');
   return (
-    <div className="scened win" onKeyDown={e => e.key === 'Escape' && (e.stopPropagation(), close())}>
+    <div className="scened-back" onMouseDown={e => e.target === e.currentTarget && close()}>
+    <div className="scened win" role="dialog" aria-label={title} onKeyDown={e => e.key === 'Escape' && (e.stopPropagation(), close())}>
       <div className="scened-view"
         onDragOver={e => e.preventDefault()} onDrop={e => (e.preventDefault(), id === 'new' && pick(e.dataTransfer.files[0]))}>
         {img ? (
@@ -197,7 +201,9 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
       </div>
 
       <div className="scened-side col">
-        <span className="ttl">{sc ? t('scn.titleEdit', { name: sc.name }) : t('scn.titleNew')}</span>
+        <span className="ttl scened-title">{title}</span>
+        {/* the settings scroll; Create / Save and Close stay at the bottom, always in view */}
+        <div className="col scened-body">
         <label className="col">{t('scn.name')}<input className="field" value={name} maxLength={60} onChange={e => setName(e.target.value)} /></label>
         {id === 'new' && img && <button className="chip" onClick={() => fileIn.current?.click()}>{t('scn.otherFile')}</button>}
         {id === 'new' && !img && <AskAi state={state} />}
@@ -212,25 +218,29 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
         ) : fine ? (
           <>
             {/* shown in the chosen units (shared/units.ts), kept in feet: 1 m = 1 / 0.3 ft */}
-            {m ? <Num label={t('scn.pxPerM')} value={Math.round((g.size / 0.3) * 10) / 10} step={1} onChange={v => set({ size: v * 0.3 })} />
-              : <Num label={t('scn.pxPerFt')} value={g.size} step={0.5} onChange={v => set({ size: v })} />}
+            {/* first the easy way (drag a line over something of known length), then the numbers */}
             {m ? <Num label={t('scn.lineM')} value={metres(lineFt)} step={1.5} onChange={v => setLineFt(Math.max(1, Math.min(500, Math.round(v / 0.3))))} />
               : <Num label={t('scn.lineFt')} value={lineFt} step={5} onChange={v => setLineFt(Math.max(1, Math.min(500, Math.round(v))))} />}
             <div className="row wrap">
-              <button className={`chip ${helper === 'line' ? 'on' : ''}`} disabled={!img} onClick={() => setHelper(helper === 'line' ? 0 : 'line')} title={t('scn.lineTip', { ft: lineFt })}>{t('scn.line')}</button>
+              <button className={`chip scened-lead ${helper === 'line' ? 'on' : ''}`} disabled={!img} onClick={() => setHelper(helper === 'line' ? 0 : 'line')} title={t('scn.lineTip', { ft: lineFt })}>{t('scn.line')}</button>
             </div>
-            {helper === 'line' && <span className="dim">{t('scn.lineTip', { ft: lineFt })}</span>}
+            <span className="dim">{t('scn.lineTip', { ft: lineFt })}</span>
+            <span className="scened-sub">{t('setup.scn.exact')}</span>
+            {m ? <Num label={t('scn.pxPerM')} value={Math.round((g.size / 0.3) * 10) / 10} step={1} onChange={v => set({ size: v * 0.3 })} />
+              : <Num label={t('scn.pxPerFt')} value={g.size} step={0.5} onChange={v => set({ size: v })} />}
           </>
         ) : (
           <>
+            {/* first the easy way: drag over one square of the picture's grid (or a 3x3 box); the pixel fields after */}
+            <div className="row wrap">
+              <button className={`chip scened-lead ${helper === 1 ? 'on' : ''}`} disabled={!img} onClick={() => setHelper(helper === 1 ? 0 : 1)} title={t('scn.boxTip', { n: 1 })}>{t('scn.box1')}</button>
+              <button className={`chip ${helper === 3 ? 'on' : ''}`} disabled={!img} onClick={() => setHelper(helper === 3 ? 0 : 3)} title={t('scn.boxTip', { n: 3 })}>{t('scn.box3')}</button>
+            </div>
+            <span className="dim">{typeof helper === 'number' && helper > 0 ? t('scn.boxTip', { n: helper }) : t('setup.scn.dragFirst')}</span>
+            <span className="scened-sub">{t('setup.scn.exact')}</span>
             <Num label={t('scn.size')} value={g.size} step={1} onChange={v => set({ size: v })} />
             <Num label={t('scn.offX')} value={g.offsetX} step={1} onChange={v => set({ offsetX: v })} />
             <Num label={t('scn.offY')} value={g.offsetY} step={1} onChange={v => set({ offsetY: v })} />
-            <div className="row wrap">
-              <button className={`chip ${helper === 1 ? 'on' : ''}`} disabled={!img} onClick={() => setHelper(helper === 1 ? 0 : 1)} title={t('scn.boxTip', { n: 1 })}>{t('scn.box1')}</button>
-              <button className={`chip ${helper === 3 ? 'on' : ''}`} disabled={!img} onClick={() => setHelper(helper === 3 ? 0 : 3)} title={t('scn.boxTip', { n: 3 })}>{t('scn.box3')}</button>
-            </div>
-            {typeof helper === 'number' && helper > 0 && <span className="dim">{t('scn.boxTip', { n: helper })}</span>}
           </>
         )}
         {!fine && (m ? <Num label={t('scn.metres')} value={metres(g.feet)} step={1.5} onChange={v => set({ feet: Math.max(5, Math.min(100, Math.round(v / 0.3 / 5) * 5)) })} />
@@ -269,15 +279,17 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
           <button className="chip" onClick={() => switchToScene(sc!.id)}>{t('scn.activate')}</button>
         )}
 
-        <div className="grow" />
-        <div className="row wrap">
+        {sc && state.activeScene !== sc.id && <button className="btn red" onClick={remove} onBlur={() => setSure(false)}>{sure ? t('scn.deleteSure') : t('scn.delete')}</button>}
+        </div>
+        <div className="row wrap scened-foot">
           {id === 'new'
             ? <button className="btn gold" disabled={!file || !name.trim() || busy} onClick={create}>{busy ? t('scn.uploading') : t('scn.create')}</button>
             : <button className="btn gold" disabled={!name.trim()} onClick={save}>{sugg.size ? t('scn.saveWalls', { n: sugg.size }) : t('scn.save')}</button>}
           <button className="btn" onClick={close}>{t('scn.close')}</button>
+          {id === 'new' && !file && <span className="dim">{t('setup.scn.pickFirst')}</span>}
         </div>
-        {sc && state.activeScene !== sc.id && <button className="btn red" onClick={remove} onBlur={() => setSure(false)}>{sure ? t('scn.deleteSure') : t('scn.delete')}</button>}
       </div>
+    </div>
     </div>
   );
 }

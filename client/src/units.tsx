@@ -2,7 +2,7 @@
 // the switch next to the language picker. Unset = by language (German: metres).
 import { useSyncExternalStore } from 'react';
 import { t } from '../../shared/i18n/index.ts';
-import { getUnits, isUnits, onUnits, setUnits, type Units } from '../../shared/units.ts';
+import { getUnits, isUnits, keepUnits, onUnits, setUnits, unitsChosen, type Units } from '../../shared/units.ts';
 import { Segmented } from './toggle.tsx';
 
 const KEY = 'verge.units';
@@ -16,6 +16,15 @@ export function initUnits() {
   const q = new URLSearchParams(location.search).get('units');
   const u = [q, saved].find(isUnits);
   if (u) setUnits(u);
+}
+
+/** The language picker calls this before switching: the units on screen stay (saved as this browser's choice). */
+export function keepUnitsOnLangSwitch() {
+  if (unitsChosen()) return;
+  const u = keepUnits();
+  try {
+    localStorage.setItem(KEY, u);
+  } catch {}
 }
 
 /** Re-renders on a units change (App uses it near the top, like useLang). */

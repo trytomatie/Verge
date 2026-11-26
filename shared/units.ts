@@ -21,6 +21,14 @@ export function setUnits(u: Units | null) {
   chosen = u;
   subs.forEach(f => f());
 }
+/** True once the browser has a choice of its own (the switch, ?units=, or a kept one, see keepUnits). */
+export const unitsChosen = () => chosen !== null;
+/** Before a language switch by hand: the units shown now become the choice, so switching to German doesn't silently
+ *  turn feet into metres (only the very first default follows the language). Returns the units. */
+export function keepUnits(): Units {
+  if (chosen === null) setUnits(getUnits());
+  return getUnits();
+}
 /** Told by shared/i18n when the language changes (the default follows it). */
 export function unitsLang(l: L) {
   langNow = l;

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { campaignStore, emptyState, slug } from '../server/campaigns.ts';
+import { BACKUPS_KEEP, campaignStore, emptyState, slug } from '../server/campaigns.ts';
 import { campaignDir, load, ROOT } from '../server/store.ts';
 
 const SEED = 'guild-of-last-resort';
@@ -49,6 +49,54 @@ test('campaigns: duplicate keeps players; delete needs another active campaign a
   assert.ok(!c.exists(a.id));
   assert.match(String(c.remove(SEED, d.id)), /nothing to delete/);
   assert.ok(c.exists(SEED));
+});
+
+test('campaigns: Reset keeps the old save (history too) as a backup; Restore brings it back and can be undone', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verge-camps-'));
+  const c = campaignStore(dir);
+  const other = c.create('Other') as { id: string };
+  // the built-in campaign has been played: a save with players and a history copy
+  const s = c.read(SEED);
+  s.players.p1 = { id: 'p1', name: 'Chris' };
+  fs.mkdirSync(path.join(dir, SEED, 'history'), { recursive: true });
+  fs.writeFileSync(path.join(dir, SEED, 'state.json'), JSON.stringify(s));
+  fs.writeFileSync(path.join(dir, SEED, 'history', 'h1.json'), '{}');
+  assert.equal(c.list().find(x => x.id === SEED)?.backup, undefined);
+
+  assert.deepEqual(c.remove(SEED, other.id), { reset: true });
+  assert.ok(!fs.existsSync(path.join(dir, SEED, 'state.json')), 'reset: the seed again');
+  assert.deepEqual(c.read(SEED).players, {});
+  const info = c.list().find(x => x.id === SEED)!;
+  assert.ok(info.backup && info.backup <= Date.now(), 'the list says when the backup was made');
+  assert.ok(!c.list().some(x => x.id.startsWith('.')), 'the backups folder is no campaign');
+
+  assert.equal(c.restore(SEED, SEED), 'Switch to another campaign before restoring this one');
+  assert.equal(c.restore(other.id, SEED), 'This campaign has no backup');
+  assert.deepEqual(c.restore(SEED, other.id), { id: SEED });
+  assert.equal(c.read(SEED).players.p1.name, 'Chris', 'the old save is back');
+  assert.ok(fs.existsSync(path.join(dir, SEED, 'history', 'h1.json')), 'with its history');
+
+  // played after the reset, then restored: the newer save becomes the backup, so restoring again swaps back
+  assert.deepEqual(c.remove(SEED, other.id), { reset: true });
+  const fresh2 = c.read(SEED);
+  fresh2.notes = 'played after the reset';
+  fs.mkdirSync(path.join(dir, SEED), { recursive: true });
+  fs.writeFileSync(path.join(dir, SEED, 'state.json'), JSON.stringify(fresh2));
+  assert.deepEqual(c.restore(SEED, other.id), { id: SEED });
+  assert.equal(c.read(SEED).players.p1?.name, 'Chris');
+  assert.deepEqual(c.restore(SEED, other.id), { id: SEED });
+  assert.equal(c.read(SEED).notes, 'played after the reset');
+
+  // at most BACKUPS_KEEP old saves per campaign
+  for (let i = 0; i < 5; i++) {
+    fs.mkdirSync(path.join(dir, SEED), { recursive: true });
+    fs.writeFileSync(path.join(dir, SEED, 'state.json'), JSON.stringify(c.read(SEED)));
+    c.remove(SEED, other.id);
+  }
+  assert.equal(fs.readdirSync(path.join(dir, '.backups', SEED)).length, BACKUPS_KEEP);
+  // a custom campaign without a seed is still deleted for good
+  assert.deepEqual(c.remove(other.id, SEED), { reset: false });
+  assert.ok(!fs.existsSync(path.join(dir, '.backups', other.id)));
 });
 
 test('campaigns: export and import round trip; import refuses junk and paths outside', () => {

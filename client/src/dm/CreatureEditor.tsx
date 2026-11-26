@@ -14,7 +14,8 @@ import { animOf, sheetUrl, type SpriteInfo } from '../map/anim.ts';
 import { isLook, lookId, randomLook } from '../../../shared/look.ts';
 import { LookBuilder } from '../create/LookBuilder.tsx';
 import { Segmented } from '../toggle.tsx';
-import { CharCard, mod, send, sign } from '../ui.tsx';
+import { CharCard, mod, send, sign, toast } from '../ui.tsx';
+import './setup.css';
 import { SpellBlock, SpellcastingGroup } from './CreatureSpells.tsx';
 import { IconPickButton } from '../IconPicker.tsx';
 import { distText, getUnits, metres } from '../../../shared/units.ts';
@@ -112,7 +113,9 @@ function CreatureEditor({ state, mode, onClose }: { state: GameState; mode: NonN
 
   const save = async () => {
     const r = await send(editId ? { type: 'libraryUpdate', id: editId, npc: out } : { type: 'libraryAdd', npc: out });
-    if (r.ok) onClose();
+    if (!r.ok) return;
+    toast(t(editId ? 'setup.lib.saved' : 'setup.lib.added', { name: out.sheet.name || '' }));
+    onClose();
   };
   const remove = async () => {
     if (!armed) return setArmed(true);
@@ -416,7 +419,11 @@ export function LookPicker({ state, portrait, sprite, onPortrait, onSprite }: { 
       {built ? <LookBuilder value={sprite!} onChange={setSprite} /> : (
         <div className="ce-pick">
           <button className={`ce-cell ${!sprite ? 'on' : ''}`} onClick={() => onSprite('')} title={t('ce.none')}>-</button>
-          {list.map(s => <button key={s.id} className={`ce-cell ${sprite === s.id ? 'on' : ''}`} onClick={() => onSprite(s.id)} title={s.name || s.id}><SpriteThumb s={s} /></button>)}
+          {list.map(s => (
+            <button key={s.id} className={`ce-cell named ${sprite === s.id ? 'on' : ''}`} onClick={() => onSprite(s.id)} title={s.name || s.id} aria-label={s.name || s.id} aria-pressed={sprite === s.id}>
+              <SpriteThumb s={s} size={56} /><span className="sprite-cap">{s.name || s.id}</span>
+            </button>
+          ))}
         </div>
       )}
       <span className="dim">{t('ce.portrait')}</span>

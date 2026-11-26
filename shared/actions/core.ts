@@ -33,6 +33,7 @@ const settingsPatch = z.strictObject({
   twitchChannel: str(NAME),
   readyCheck: bool(),
   difficulty: z.enum(['story', 'normal', 'hard', 'brutal']),
+  setupHidden: bool(),
 }).partial();
 
 export const coreActions = [

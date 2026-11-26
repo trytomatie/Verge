@@ -13,6 +13,7 @@ import { createDe } from './create.de.ts';
 import { magicDe } from './magic.de.ts';
 import { magicTexts } from '../magic/texts.ts';
 import { desktopDe } from './desktop.de.ts';
+import { setupDe } from './setup.de.ts';
 import { rewardDe } from './reward.de.ts';
 import { dmtoolsDe } from './dmtools.de.ts';
 import { fightDe } from './fight.de.ts';
@@ -39,6 +40,7 @@ export const de: Record<string, string> = {
   ...chatDe, // Chat der SL mit der KI-SL
   ...replayDe, // Kampf noch einmal ansehen
   ...desktopDe, // the Windows app: tray and dialogs
+  ...setupDe, // einen Tisch einrichten: Startfenster, Erste Schritte, Szenen-Editor, Einstellungen, Sicherungen
   ...jobDe, // background jobs, AI mode
   ...dmtoolsDe, // Themen, Entscheidungen, Tempo, Spielerhinweise
   ...streampageDe, // die Stream-Seite (/stream) und ihre Link-Karte
@@ -163,7 +165,6 @@ export const de: Record<string, string> = {
   'camp.resetTip': 'Den Spielstand löschen; die Kampagne beginnt neu',
   'camp.delete': 'Löschen',
   'camp.deleteTip': 'Diese Kampagne und ihre Dateien löschen',
-  'camp.deleteSure': 'Sicher? Nochmal klicken',
   'camp.deleted': 'Gelöscht',
   'camp.new': 'Neue Kampagne',
   'camp.namePh': 'Name',
@@ -516,7 +517,6 @@ export const de: Record<string, string> = {
   'sfx.bell': 'Glocke',
   'set.sound': 'Ton',
   'set.mute': 'Stumm',
-  'set.unmute': 'Ton an',
   // audio and emotes (client/src/audio)
   'set.vol.music': 'Musik',
   'set.vol.ambience': 'Atmosphäre',
@@ -715,7 +715,6 @@ export const de: Record<string, string> = {
   'logkind.sys': 'System',
   'set.gambits': 'Gambits pro Kampf',
   'set.dmCalcs': 'Der SL entscheidet über Treffer und Rettungswürfe (statt des Spiels)',
-  'set.anim': 'Laufanimation pro Feld (ms)',
   'set.font': 'Schrift',
 
   /* ------------------------------------------------------------ connect the AI */

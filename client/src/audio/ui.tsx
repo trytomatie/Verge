@@ -68,7 +68,8 @@ function VolumeRow({ ch }: { ch: Channel }) {
     <label className="row" style={{ gap: 6 }}>
       <span style={{ minWidth: 64 }}>{label}</span>
       <input type="range" min={0} max={1} step={0.05} value={v} onChange={e => set(Number(e.target.value))} aria-label={label} style={{ flex: 1, minWidth: 60 }} />
-      <Toggle on={!!v} onChange={on => set(on ? defaultVolume(ch) : 0)} label={t('set.unmute')} />
+      {/* a bare switch: the row's name says what it turns on (no "Sound on" repeated on every row) */}
+      <Toggle on={!!v} onChange={on => set(on ? defaultVolume(ch) : 0)} label="" ariaLabel={t('setup.snd.on', { name: label })} title={t('setup.snd.on', { name: label })} />
     </label>
   );
 }
@@ -102,9 +103,10 @@ export function AudioSettings() {
       <VolumeRow ch="music" />
       <VolumeRow ch="ambience" />
       <VolumeRow ch="voices" />
+      <label className="row"><input type="checkbox" checked={narr} onChange={e => (setNarratorOn(e.target.checked), setNarr(e.target.checked))} /> {t('set.narrator')}</label>
+      <span className="ttl">{t('setup.snd.looks')}</span>
       <BloomRow />
       <JuiceRow />
-      <label className="row"><input type="checkbox" checked={narr} onChange={e => (setNarratorOn(e.target.checked), setNarr(e.target.checked))} /> {t('set.narrator')}</label>
     </>
   );
 }

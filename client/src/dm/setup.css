@@ -1,0 +1,56 @@
+/* Setting up a table (DM screen): campaign reset warning and backups, the Getting started card, the scene editor
+   as a dialog, notes with a saved note, sprite captions, settings rows. Kept apart from theme.css / dmscreen.css. */
+
+/* Campaigns tab: what a Reset loses, and the backup it keeps */
+.camp-box { gap: 2px; }
+.camp-name { min-width: 0; overflow-wrap: anywhere; }
+.camp-warn { gap: 6px; padding: 6px 8px; border: 2px solid var(--warn, #d9734e); background: rgba(217, 115, 78, .08); }
+.camp-backup { gap: 6px; padding: 0 4px; font-size: 14px; }
+
+/* the scene editor as a dialog over the whole DM screen: the picture left, the settings right; the settings scroll
+   and the footer (Create / Save, Close) stays in view. Under 900 px the picture goes on top. */
+.scened-back { position: fixed; inset: 0; z-index: 40; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: clamp(8px, 2.5vw, 32px); background: rgba(6, 5, 9, .7); }
+.scened-back > .scened { position: relative; inset: auto; min-height: 0; grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 380px); grid-template-rows: minmax(0, 1fr); gap: 10px; padding: 10px; }
+.scened-back .scened-side { overflow: hidden; gap: 8px; padding-right: 0; min-height: 0; }
+.scened-title { flex: none; }
+.scened-back .scened-side > .scened-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; gap: 6px; padding-right: 4px; }
+.scened-body > * { flex-shrink: 0; }
+.scened-foot { flex: none; gap: 6px; padding-top: 8px; border-top: 2px solid var(--edge-in); align-items: center; }
+.scened-foot .btn.gold { min-width: 140px; }
+.scened-sub { color: var(--ink-dim); font-size: 14px; margin-top: 4px; }
+.scened-lead.chip:not(.on) { color: var(--gold); box-shadow: 0 0 0 1px var(--gold-dim); }
+@media (max-width: 899px) {
+  .scened-back > .scened { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(160px, 40%) minmax(0, 1fr); }
+}
+
+/* notes with a label, a placeholder and a short "Saved" after each save */
+.notes-box { gap: 3px; }
+.notes-box > .notes-label { color: var(--ink-dim); font-size: 14px; }
+.notes-saved { min-height: 16px; font-size: 13px; color: var(--ok, #8fd18f); }
+
+/* Settings: a select never cuts its text ("Normal (medium to hard)"); with no room it moves under its label */
+.dm-settings label.row:has(> select) { flex-wrap: wrap; row-gap: 2px; }
+.dm-settings label.row > select.field { flex: 1 0 auto; max-width: 100%; }
+
+/* the time picker's ⋯ menu (calendar, clock, clear) */
+.timepick-wrap { position: relative; display: inline-flex; }
+.timepick-menu { position: absolute; top: 100%; right: 0; z-index: 30; gap: 0; min-width: 210px; padding: 2px 4px; }
+.timepick-menu .tab { text-align: left; border: 0; white-space: nowrap; padding: 4px 6px; }
+.timepick-menu .tab:disabled { opacity: .45; cursor: default; }
+
+/* sprite pickers (creature editor, character builder): the sprite's name under its picture */
+.ce-cell.named, .cc-cell.named { height: 88px; grid-template-rows: minmax(0, 1fr) auto; gap: 1px; }
+.sprite-cap { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.2; color: var(--ink-dim); }
+.on > .sprite-cap { color: var(--gold); }
+
+/* the card's Memory section folded for a creature with no story yet */
+.mem-folded { gap: 4px; }
+
+/* Getting started: in the map's top-right join stack, under any join request */
+.setup-card { gap: 6px; max-height: calc(100% - 16px); overflow: auto; }
+.setup-lead, .setup-foot { font-size: 14px; }
+.setup-steps { margin: 0; padding: 0; list-style: none; gap: 4px; }
+.setup-step { display: flex; align-items: center; gap: 6px; }
+.setup-step .chip { flex: 1 1 auto; text-align: left; white-space: normal; }
+.setup-tick { flex: none; width: 16px; color: var(--ok, #8fd18f); text-align: center; }
+.setup-step.done .chip { color: var(--ink-dim); }

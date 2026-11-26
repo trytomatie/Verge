@@ -48,6 +48,8 @@ test('stream page: the map, the turn order, subtitles and dice for OBS; no butto
   await dmPage.goto(`/dm?key=${cfg.dmKey}`);
   await dmPage.getByRole('button', { name: 'settings' }).click();
   await expect(dmPage.getByText('Stream page')).toBeVisible();
+  await expect(dmPage.locator('.stream-link code').first()).not.toContainText(cfg.streamKey); // hidden until Show
+  await dmPage.locator('.stream-link').getByRole('button', { name: 'Show the key' }).click();
   await expect(dmPage.locator('.stream-link code').first()).toHaveText(`${base}/stream?key=${cfg.streamKey}`);
   await expect(dmPage.getByRole('button', { name: 'New link' })).toBeVisible();
   await dmPage.locator('.stream-link').screenshot({ path: 'test-results/stream-dm-card.png' });

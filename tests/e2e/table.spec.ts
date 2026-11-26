@@ -117,8 +117,12 @@ test('the DM sees the table, opens an NPC card and starts a fight', async ({ pag
 test('the language picker switches the DM screen to German at once; ?lang=de works too', async ({ page }) => {
   await page.goto(`/dm?key=${cfg.dmKey}`);
   await page.getByRole('button', { name: 'settings' }).click();
+  const ft = page.locator('.units-pick [role=radio]').first(); // ft, then m
+  const wasFt = (await ft.getAttribute('aria-checked')) === 'true';
   await page.getByLabel('Language').selectOption('de');
   await expect(page.getByRole('button', { name: /Nächster Zug/ }).first()).toBeVisible(); // the fight from the test before (first: the initiative panel's, the quick bar has one too)
+  // the units don't switch with the language
+  if (wasFt) await expect(ft).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('button', { name: 'Einstellungen' })).toBeVisible();
   await page.reload(); // the choice is remembered
   await expect(page.getByRole('button', { name: 'Kampf beenden' }).first()).toBeVisible();

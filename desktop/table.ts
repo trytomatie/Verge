@@ -28,7 +28,9 @@ export interface LauncherInfo {
 
 /** off: the launcher waits; prep: preparing (127.0.0.1 only, curtain down); live: open to players. */
 export type Mode = 'off' | 'prep' | 'live';
-export type StartResult = { ok: true; url: string } | { ok: false; title: string; error: string };
+/** code 'port': the port is taken or not allowed (the launcher opens its Advanced box at the Port field). */
+export type StartResult = { ok: true; url: string } | { ok: false; title: string; error: string; code?: 'port' };
+export type CreateResult = { ok: true; id: string } | { ok: false; error: string };
 
 const DEFAULT_PORT = 8090; // server/auth.ts loadConfig
 
@@ -107,7 +109,7 @@ export function tableControl(o: TableOptions) {
       });
     } catch (err) {
       const e = err as NodeJS.ErrnoException & { port?: number };
-      if (e?.code === 'EADDRINUSE') return { ok: false, title: t('desk.port.title', { port: e.port ?? '' }), error: t('desk.port.text', { port: e.port ?? '' }) };
+      if (e?.code === 'EADDRINUSE') return { ok: false, title: t('desk.port.title', { port: e.port ?? '' }), error: t('desk.port.text', { port: e.port ?? '' }), code: 'port' };
       return { ok: false, title: t('desk.fail.title'), error: String(e?.message || e) };
     }
     // the next launch preselects it (a switch inside the game writes it the same way)
@@ -142,10 +144,24 @@ export function tableControl(o: TableOptions) {
     return next;
   };
 
+  /** "New campaign" in the launcher: an empty campaign (one blank scene) made by the campaign store, the same as
+   *  the DM screen's Campaigns tab makes; the launcher then selects it. Works while no table runs. */
+  function create(rawName: unknown): CreateResult {
+    const name = String(rawName ?? '').trim();
+    if (!name) return { ok: false, error: t('setup.launch.nameNeeded') };
+    try {
+      const r = store().create(name);
+      return typeof r === 'string' ? { ok: false, error: r } : { ok: true, id: r.id };
+    } catch (e) {
+      return { ok: false, error: String((e as Error)?.message || e) };
+    }
+  }
+
   return {
     info,
     mode,
     setPort,
+    create,
     /** The running server, or null while the launcher waits. */
     get verge() {
       return verge;

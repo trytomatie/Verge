@@ -44,24 +44,27 @@ The DM can run Verge as a normal Windows program instead of a terminal: install 
 `Verge-Setup-<version>.exe` (Start menu entry and desktop shortcut "Verge"; no admin rights needed). Players
 still only need the link and the password in their browser.
 
-- **First start** asks where to keep your campaigns, saves and settings: the standard folder
+- **First start** ("Welcome to Verge") asks where to keep your campaigns, saves and settings: the standard folder
   `%APPDATA%\Verge` or a folder you choose. A folder that already holds a Verge table (with
   `verge.config.json`) is used as it is. Otherwise it offers to copy an existing table in (pick the folder
   you ran Verge from before): `verge.config.json` (the table password, DM key and AI token stay the same),
   your custom campaigns and `saves/`. Nothing is ever kept in the install folder.
-- **Starting** Verge opens the launcher: pick the campaign (the last one played is selected), check the
-  **Port** (8090 by default; type another, e.g. 8091 while another Verge uses 8090: 1024 to 65535, saved
-  in `verge.config.json` when you start), then **Start table** or **Prepare**. Nothing runs and no port is
-  open before that, so players can't join yet. The launcher also opens the campaigns, saves and data
-  folders; closing it quits Verge.
+- **Starting** Verge opens the launcher: pick the campaign (the last one played is selected; arrow keys move
+  the pick, "More below" shows while the list goes on), or **+ New campaign...**: type a name, **Create**, and
+  the new empty campaign is picked (with no campaigns yet the name field is there at once). Then **Start
+  table** or **Prepare**. Nothing runs and no port is open before that, so players can't join yet. **Open
+  data folder** opens the folder with your campaigns, saves and settings. **Advanced** holds the **Port**
+  (8090 by default; type another, e.g. 8091 while another Verge uses 8090: 1024 to 65535, saved in
+  `verge.config.json` when you start) and the campaigns and saves folders; it opens by itself when the
+  port is taken. Closing the launcher quits Verge.
 - **Start table** starts the table and opens the DM screen, already signed in as DM, with the curtain open
   (players see the map; also after a Prepare that was stopped without opening). The window remembers
   its size and place. The first time you close it, Verge asks: **Keep running** (the table stays on in the tray,
   the d20 icon by the clock; click the icon to open the DM screen again; later closes just hide the window) or
   **Stop table**. **Stop table** is also in the DM screen's **Settings** (two clicks) and in the tray: it saves,
   stops the table and brings the launcher back. Starting Verge a second time brings the launcher or the DM screen to the front. If the port
-  is taken, for example by a Verge started from a terminal, the launcher says so; type another port in
-  the Port field or close the other program, then start again.
+  is taken, for example by a Verge started from a terminal, the launcher says so and opens **Advanced** at the
+  Port field; type another port or close the other program, then start again.
 - **Prepare** starts the table for you alone: only this PC can reach it (not your home network, no
   internet link), players can't log in, and the **Curtain** is down. The window title, the tray icon and the
   DM screen's top bar say "preparing". The AI DM can connect as usual (`http://localhost:<port>/mcp`). When you are
@@ -395,13 +398,21 @@ has reconnected by itself.
   browser's language; `?lang=de` / `?lang=en` in the link picks one. Each player sees the table in their
   own language; names and what people type stay as they are.
 - **Units:** feet or metres (5 ft = 1.5 m, the German D&D convention), next to the language: a switch
-  **ft | m**. It starts with the language (Deutsch: metres) and is remembered per browser; `?units=m` in
+  **ft | m**. A new browser starts with its language's (Deutsch: metres); after that switching the language by
+  hand keeps the units you see. Remembered per browser; `?units=m` in
   the link picks one. Only the display changes: ranges, reach, speed, areas, walk and measure labels, the
   log, spell and feature texts. The rules, saves and the AI DM stay in feet.
 
 ## The DM
 
 Open `/dm?key=<dmKey>` once; the browser remembers it.
+
+- **Getting started:** a new campaign shows a card in the map's top-right corner with the first steps, each a
+  button to the place where it's done: **New campaign...** (Campaigns tab), **Add a map** (the scene editor),
+  **Add monsters and NPCs** (NPC tab), **Invite players** (the invite popup). Done steps get a tick. ✕ hides it
+  for this campaign (saved with it, so every browser agrees); Settings > **Show Getting started** brings it back.
+  It goes by itself once every step is done.
+- **Quick bar** (the tool slots down the map's left edge): hover or Tab to a slot for its name and what it does.
 
 - **Characters:** Party tab: "New character" opens the character builder ("DM: skip the checks" makes anything);
   "Lv +1" (or the token menu's "Grant a level") lets a PC level up, "Level up" opens the screen for a PC
@@ -430,7 +441,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   (Banner shows it over the map, under the players' turn order and plaque; Say speaks as the selected token).
 - **Time of day** (top bar, next to Bring the party): pick Dawn, Morning, Noon, Afternoon, Evening, Night or
   Midnight, or **Custom…** to type your own words (up to 40 characters, Enter or Set); − / + step the day
-  ("Day 3"; − from day 1 drops the day); **Clear the time** (last in the list) hides it. Everyone sees it as a
+  ("Day 3"; − from day 1 drops the day). **⋯** (Time options, after the day) holds **Calendar…**, **Show / Hide
+  the calendar clock** and **Clear the time** (hides it). Everyone sees it as a
   small plaque at the top centre ("Day 3 · Evening", with a sun or a moon), on your map too and on the stream
   page; each change shows big in the middle of every screen for a moment and goes in the log ("Day 3,
   evening."). Nothing is shown until you set it. If the top bar doesn't fit in one row it takes two.
@@ -446,9 +458,10 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   the turn order, the top-right buttons and the action bar), and it stands in for the plaque. **Drag** it on
   your map to move it for everyone (it snaps to the four corners and the top middle; players see it in the same
   spot on their screens and the stream page, whatever their screen size). Hover it for **S / M / L** (size) and
-  **×** (hide); **Show / Hide the calendar clock** in the time list turns it back on. On small screens it
+  **×** (hide); **Show the calendar clock** in the **⋯** menu turns it back on. On small screens it
   shows one size smaller.
-- **Calendar** (the time list > **Calendar…**): weekday names (one per line), months with their days
+- **Calendar** (**⋯** > **Calendar…**; saving says "Calendar saved", and with no day set yet starts at day 1 so
+  the clock shows the date at once): weekday names (one per line), months with their days
   ("Frostfall 30", one per line), the year of day 1 and an era label ("DR"); all optional, empty = a plain
   "Day N". Day 1 is the first weekday and the first day of the first month; the year counts up after the last
   month. **Today is** jumps to a date (or, without months, a day number). The clock shows the day and time only;
@@ -463,7 +476,11 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   on map), scenes, party (who plays which PC), campaign notes (with **Topics** below: one secret or plot
   thread each, which you or the AI DM add; open one to edit it, **Resolved** when it's done, Delete asks
   twice; and **Rulings**: the calls made at the table, newest first, ✕ deletes one), the AI, settings (language English /
-  Deutsch, gambits per fight, DM rulings, walk speed, font).
+  Deutsch, gambits per fight, DM rulings, **Walking speed** (Off / Fast / Normal / Slow), font, one **Sound**
+  section: Effects, Music, Ambience, Voices, each a slider and an on/off switch). Notes boxes (campaign and
+  scene notes) save when you click away and say **Saved** under the box. Adding a creature to the library
+  says so; the sprite pickers show each sprite's name. A creature card with no story yet shows **+ Add story
+  details** instead of the Memory, feelings, romance, likes and boundaries fields.
 - **Right-click a token** on the map: open card, take control (its action bar), damage / heal by an amount,
   conditions, hide / reveal, side (enemy / neutral / party), speak as it (fills the Say box), **Change
   look...** (its map sprite and portrait), roll an
@@ -657,10 +674,12 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   Scenes built from the kit follow at once (their walls and overlay are rebuilt). On such a map the DM tool **Tile
   collision** (walls group) opens the same editor on the map around the square you click: what you paint there
   changes that tile everywhere it is used. The map's brushes show their size under the pointer.
-- **Scenes (Map Creator):** in the **scenes** tab, **+ New scene** opens the scene editor over the map.
+- **Scenes (Map Creator):** in the **scenes** tab, **+ New scene** opens the scene editor, a window over the
+  whole screen (Create / Save and Close always at the bottom of its side panel).
   Drop a map picture on it or click to pick one (PNG, JPG or WEBP, up to 25 MB; stored in
-  `saves/<campaign>/maps/`), name it, then line the grid up on the picture: square size (type it, -/+, or
-  **Drag one square** / **Drag a 3x3 box** from one grid corner to the opposite one), offset x/y and feet
+  `saves/<campaign>/maps/`); the name comes from the file without numbers and hashes ("2 Guild Hall
+  0d2dbcdf.png" -> "Guild Hall"). Then line the grid up on the picture: first **Drag one square** (or **Drag
+  a 3x3 box**) from one grid corner to the opposite one, or type the square size (-/+), offset x/y and feet
   per square; the squares that fit are counted for you. Wheel zooms, drag pans. **Suggest walls** marks
   dark or busy squares: orange = walls (they block sight: the building's outline, anything touching the
   picture's edge, big or long runs), teal = furniture (small islands inside like tables and the bar: they
@@ -734,8 +753,12 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   oil and acid on the ground (optional rule like BG3, off by default; see Players), gambits per fight.
   Defaults are the normal behaviour.
 - **Campaigns** tab: open (switch: saves this one, players at the table follow), **Copy**, **Export** (one
-  JSON with the maps and pictures), **Delete** (two clicks; never the open one; a campaign with its own
-  folder only loses its save: **Reset**), **New campaign** (empty or a copy of another; **Create** opens it right
+  JSON with the maps and pictures), **Delete** (the first click says what is lost, the second deletes; never the
+  open one), **Reset** for a campaign with its own folder (built-in ones): it starts over as it first was; the
+  warning names what is replaced, and the old save, with its history, is kept as a backup (the last three, in
+  `saves/.backups/<id>/`): **Restore** next to "Backup from <time>" brings it back (the save it replaces becomes
+  the backup, so you can switch back; open another campaign first). The folder name (id) shows on hover over
+  the name. **New campaign** (empty or a copy of another; **Create** opens it right
   away and players at the table move along, as on a switch; new PCs stand at the scene's party entry), **Import a campaign
   file**. The list has two groups: **Built-in** (ship with Verge, in `campaigns/`) and **Custom** (your own:
   made here, or a campaign folder you added, see below). The open campaign is remembered in
@@ -1022,8 +1045,8 @@ own texts.
 For streaming a game (on Twitch, say) there is a clean page for OBS to capture: the game as the audience
 should see it, with no buttons and no secrets.
 
-1. In the DM screen open **Settings**: the **Stream page** card has the link (`http://localhost:<port>/stream?key=...`).
-   **Copy** it. With the tunnel open there is an internet link too.
+1. In the DM screen open **Settings**: the **Stream page** card has the link (`http://localhost:<port>/stream?key=...`;
+   the key stays hidden until **Show the key**, in case you stream that screen). **Copy** it. With the tunnel open there is an internet link too.
 2. In OBS add a **Browser** source, paste the link, and set the width to 1920 and the height to 1080. To hear the
    game's music and sounds on the stream, tick **Control audio via OBS**.
 

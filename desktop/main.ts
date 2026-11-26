@@ -136,6 +136,7 @@ function listenLauncher() {
   const ok = (e: IpcMainInvokeEvent) => !!launcher && e.sender === launcher.webContents && e.senderFrame?.url.startsWith('verge://app/');
   ipcMain.handle('launcher:info', e => (ok(e) && table ? table.info() : null));
   ipcMain.handle('launcher:start', (e, id: unknown, port: unknown, prepare: unknown) => (ok(e) ? startTable(String(id), Number(port), prepare === true) : null));
+  ipcMain.handle('launcher:create', (e, name: unknown) => (ok(e) && table ? table.create(name) : null));
   ipcMain.handle('launcher:open', (e, what: unknown) => {
     if (!ok(e)) return;
     const dir = what === 'campaigns' ? data.customCampaignsDir : what === 'saves' ? data.savesDir : what === 'data' ? data.dir : '';
@@ -154,7 +155,7 @@ async function startTable(campaign: string, port: number, prepare: boolean) {
   if (!table) return null;
   if (!table.verge && port !== table.info().port) {
     const err = table.setPort(port);
-    if (err) return { ok: false, title: t('desk.launch.port'), error: err };
+    if (err) return { ok: false, title: t('desk.launch.port'), error: err, code: 'port' as const };
   }
   const r = await table.start(campaign, prepare);
   if (!r.ok) return r;
@@ -203,7 +204,7 @@ const ask = (o: Electron.MessageBoxOptions) => dialog.showMessageBox({ noLink: t
 async function firstStart(): Promise<string | null> {
   const std = defaultDataDir(process.env, app.getPath('home'));
   for (;;) {
-    const r = await ask({ type: 'question', message: t('desk.first.text'), detail: t('desk.first.detail', { dir: std }), buttons: [t('desk.first.standard'), t('desk.first.choose'), t('desk.quit')], defaultId: 0, cancelId: 2 });
+    const r = await ask({ type: 'question', message: t('desk.first.title'), detail: `${t('desk.first.text')}\n\n${t('desk.first.detail', { dir: std })}`, buttons: [t('desk.first.standard'), t('desk.first.choose'), t('desk.quit')], defaultId: 0, cancelId: 2 });
     if (r.response === 2) return null;
     let dir = std;
     if (r.response === 1) {

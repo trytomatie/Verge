@@ -1,11 +1,13 @@
 // The DM's Campaigns panel: list (Built-in, then Custom), switch, create (empty or from a template),
-// duplicate, export/import and delete (two clicks; never the open campaign; a custom campaign folder
-// without a save is removed by hand). Talks to /api/campaigns (server/app.ts, server/campaigns.ts).
+// duplicate, export/import and delete (the first click says what is lost, the second does it; never the open
+// campaign; a custom campaign folder without a save is removed by hand). Reset (a campaign with a seed) keeps the
+// old save as a backup that Restore brings back. Talks to /api/campaigns (server/app.ts, server/campaigns.ts).
 import { useEffect, useRef, useState } from 'react';
 import { errorText, t } from '../../../shared/i18n/index.ts';
 import { toast } from '../ui.tsx';
+import './setup.css';
 
-type Info = { id: string; name: string; seed: boolean; builtIn: boolean; saved: boolean };
+type Info = { id: string; name: string; seed: boolean; builtIn: boolean; saved: boolean; backup?: number };
 type List = { active: string; list: Info[] };
 
 async function call(body?: object): Promise<List | null> {
@@ -65,23 +67,43 @@ export function Campaigns({ online = 0 }: { online?: number }) {
         <span key={`g-${builtIn}`} className="ttl camp-group">{t(builtIn ? 'camp.builtin' : 'camp.custom')}</span>,
         ...data.list.filter(c => !!c.builtIn === builtIn).map(c => {
         const active = c.id === data.active;
+        const when = c.backup ? new Date(c.backup).toLocaleString() : '';
         return (
-          <div key={c.id} className={`row camp ${active ? 'on' : ''}`}>
-            <div className="col grow" style={{ gap: 0 }}>
-              <span className={active ? 'ttl' : ''}>{c.name}</span>
-              <span className="dim camp-id">{c.id}</span>
+          <div key={c.id} className={`col camp-box ${active ? 'on' : ''}`} data-camp={c.id}>
+            <div className={`row camp ${active ? 'on' : ''}`}>
+              {/* the id (folder name) only on hover: the DM thinks in names */}
+              <span className={`grow camp-name ${active ? 'ttl' : ''}`} title={t('setup.camp.idTip', { id: c.id })}>{c.name}</span>
+              {active ? <span className="dim">{t('camp.open')}</span> : (
+                <button className="chip" disabled={busy} onClick={() => run({ op: 'switch', id: c.id }, t('camp.switched', { name: c.name }))}>{t('camp.switch')}</button>
+              )}
+              <button className="chip" disabled={busy} onClick={() => run({ op: 'duplicate', id: c.id }, t('camp.duplicated'))} title={t('camp.duplicateTip')}>{t('camp.duplicate')}</button>
+              <a className="chip" href={`/api/campaigns/export?id=${encodeURIComponent(c.id)}`} download={`${c.id}.verge.json`}>{t('camp.export')}</a>
+              {!active && c.saved && (
+                <button className={`chip ${armed === c.id ? 'on' : ''}`} disabled={busy} aria-expanded={armed === c.id}
+                  onClick={() => setArmed(armed === c.id ? '' : c.id)} title={c.seed ? t('camp.resetTip') : t('camp.deleteTip')}>
+                  {c.seed ? t('camp.reset') : t('camp.delete')}
+                </button>
+              )}
             </div>
-            {active ? <span className="dim">{t('camp.open')}</span> : (
-              <button className="chip" disabled={busy} onClick={() => run({ op: 'switch', id: c.id }, t('camp.switched', { name: c.name }))}>{t('camp.switch')}</button>
+            {/* the first click only explains what goes; the second one, here, does it */}
+            {armed === c.id && (
+              <div className="col camp-warn" role="alert">
+                <span>{c.seed ? t('setup.camp.resetWarn', { name: c.name }) : t('setup.camp.deleteWarn', { name: c.name })}</span>
+                <div className="row" style={{ gap: 6 }}>
+                  <button className="btn red" disabled={busy} onClick={() => run({ op: 'delete', id: c.id, confirm: true }, c.seed ? t('setup.camp.resetDone', { name: c.name }) : t('camp.deleted'))}>
+                    {c.seed ? t('setup.camp.resetDo') : t('setup.camp.deleteDo')}
+                  </button>
+                  <button className="btn" onClick={() => setArmed('')}>{t('setup.camp.cancel')}</button>
+                </div>
+              </div>
             )}
-            <button className="chip" disabled={busy} onClick={() => run({ op: 'duplicate', id: c.id }, t('camp.duplicated'))} title={t('camp.duplicateTip')}>{t('camp.duplicate')}</button>
-            <a className="chip" href={`/api/campaigns/export?id=${encodeURIComponent(c.id)}`} download={`${c.id}.verge.json`}>{t('camp.export')}</a>
-            {!active && c.saved && (
-              <button className={`chip ${armed === c.id ? 'on' : ''}`} disabled={busy}
-                onClick={() => (armed === c.id ? run({ op: 'delete', id: c.id, confirm: true }, t('camp.deleted')) : setArmed(c.id))}
-                title={c.seed ? t('camp.resetTip') : t('camp.deleteTip')}>
-                {armed === c.id ? t('camp.deleteSure') : c.seed ? t('camp.reset') : t('camp.delete')}
-              </button>
+            {c.backup && (
+              <div className="row camp-backup">
+                <span className="dim grow">{t('setup.camp.backup', { time: when })}</span>
+                {active ? <span className="dim">{t('setup.camp.restoreActive')}</span> : (
+                  <button className="chip" disabled={busy} title={t('setup.camp.restoreTip')} onClick={() => run({ op: 'restore', id: c.id }, t('setup.camp.restored', { name: c.name }))}>{t('setup.camp.restore')}</button>
+                )}
+              </div>
             )}
           </div>
         );

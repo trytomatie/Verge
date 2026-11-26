@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 import WebSocket from 'ws';
 import cfg from './test-config.json' with { type: 'json' };
-import { joinTable } from './join.ts';
+import { joinTable, timeMenu } from './join.ts';
 
 const base = `http://localhost:${cfg.port}`;
 const SHOTS = process.env.VERGE_TIME_SHOTS; // a folder for the screenshots, when set
@@ -86,7 +86,7 @@ test('time of day: the DM sets it in the top bar, the player sees the plaque and
   await sctx.close();
 
   // clear: no plaque anywhere
-  await pick.selectOption('__clear');
+  await timeMenu(page, 'Clear the time');
   await expect(pl.locator('.timeplaque')).toHaveCount(0);
   await expect(page.locator('.timeplaque')).toHaveCount(0);
   expect(errors).toEqual([]);

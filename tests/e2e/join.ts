@@ -26,6 +26,12 @@ export async function dmApproveIfWaiting(player: string) {
   });
 }
 
+/** The DM top bar's time ⋯ menu (client/src/dm/TimePicker.tsx): opens it and picks an entry. */
+export async function timeMenu(page: Page, entry: string) {
+  await page.getByRole('button', { name: 'Time options' }).click();
+  await page.getByRole('menu', { name: 'Time options' }).getByRole('menuitem', { name: entry }).click();
+}
+
 /** Opens `url` (default '/'), logs in as `name` with the table password and gets let in. */
 export async function joinTable(page: Page, name: string, url = '/') {
   await page.goto(url);

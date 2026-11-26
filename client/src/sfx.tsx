@@ -128,11 +128,16 @@ export function SoundPicker() {
     setSfxVolume(x);
     setV(x);
   };
+  // the head of the Sound section: AudioSettings follows with music, ambience and voices in the same row shape
+  const label = t('setup.snd.effects');
   return (
-    <label className="row" style={{ gap: 6 }}>
-      {t('set.sound')}
-      <input type="range" min={0} max={1} step={0.05} value={v} onChange={e => set(Number(e.target.value))} aria-label={t('set.sound')} style={{ flex: 1, minWidth: 60 }} />
-      <Toggle on={!!v} onChange={on => set(on ? 0.6 : 0)} label={t('set.unmute')} />
-    </label>
+    <>
+      <span className="ttl">{t('set.sound')}</span>
+      <label className="row" style={{ gap: 6 }}>
+        <span style={{ minWidth: 64 }}>{label}</span>
+        <input type="range" min={0} max={1} step={0.05} value={v} onChange={e => set(Number(e.target.value))} aria-label={label} style={{ flex: 1, minWidth: 60 }} />
+        <Toggle on={!!v} onChange={on => set(on ? 0.6 : 0)} label="" ariaLabel={t('setup.snd.on', { name: label })} title={t('setup.snd.on', { name: label })} />
+      </label>
+    </>
   );
 }

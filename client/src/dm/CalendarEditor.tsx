@@ -36,11 +36,17 @@ export function CalendarEditor({ state, onClose }: { state: GameState; onClose: 
     const ms = parseMonths(months);
     if (!ms) return toast(t('cal.badMonths'));
     const r = await send({ type: 'setCalendar', weekdays: lines(weekdays), months: ms, year: year.trim() || null, era: era.trim() || null });
-    if (r?.ok !== false) onClose();
+    if (r?.ok === false) return;
+    // no day yet: start at day 1, so the clock shows the new calendar's date right away
+    if (!state.time?.day) await send({ type: 'setTime', day: 1 });
+    toast(t('setup.cal.saved'));
+    onClose();
   };
-  const go = () => {
-    if (cal?.months?.length) send({ type: 'setTime', date: { month: Number(month), date: Number(date), ...(atYear.trim() && cal.year !== undefined ? { year: Number(atYear) } : {}) } });
-    else send({ type: 'setTime', day: Number(day) });
+  const go = async () => {
+    const r = cal?.months?.length
+      ? await send({ type: 'setTime', date: { month: Number(month), date: Number(date), ...(atYear.trim() && cal.year !== undefined ? { year: Number(atYear) } : {}) } })
+      : await send({ type: 'setTime', day: Number(day) });
+    if (r?.ok !== false) toast(t('setup.cal.dateSet'));
   };
   const words = today && calDateMsg(today);
   return (
