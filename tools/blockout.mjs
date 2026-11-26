@@ -1,0 +1,158 @@
+// A map blockout: a text layout (one character per 5 ft square) drawn as simple 3D boxes in the maps' tilted
+// top-down view (a box's top is raised by its height, its front face shows below; nearer rows are drawn last).
+// ChatGPT paints over the blockout; because the layout is ours, the wall mask and the grid come out exact.
+//
+//   node tools/blockout.mjs <layout.txt> <out prefix> [--px 64] [--wall 0.6] [--empty]
+//     writes <out>.png (the blockout), <out>-mask.png (walls, top and face, as seen: white) and <out>.json
+//     ({ px, cols, rows, walls: ["x,y"] (walls, houses: Scene.walls), doors: ["x,y"] (Scene.doors),
+//     objects: [{ kind, x, y, box: [x, y, w, h] px }] }).
+//     --empty leaves out doors and furniture (open doorways, bare rooms): those become map objects (Token.prop)
+//     placed on the painted map, their pictures cut from a painting of the full blockout (map-over.mjs props).
+//
+// Layout characters:  # wall   . floor   , grass   = mud street   ~ water   s stairs going down (floor-level)
+//   buildings (a full square each, one square tall: roof on top, house front below, hide what stands behind):
+//                     H house   B timber house (the lodging house)   d house front with an entrance
+//   objects (map objects, left out with --empty):
+//                     D door (in a wall line)   b bed   c crate   t table   o barrel   m market stall   w well
+//                     k cart   n notice board   p guard post   a sack   j jars   u bush   f flower box   y hay bale
+//                     e bench   l lantern post   g woodpile
+// Anything else is floor.
+import fs from 'node:fs';
+import sharp from 'sharp';
+
+const argv = process.argv.slice(2);
+const [layoutFile, out] = argv.filter((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--'));
+const px = Number(argv.includes('--px') ? argv[argv.indexOf('--px') + 1] : 64);
+const empty = argv.includes('--empty'); // doorways open, no furniture: those become map objects
+const wallW = Number(argv.includes('--wall') ? argv[argv.indexOf('--wall') + 1] : 0.6); // a north-south wall's width, in squares
+const lines = fs.readFileSync(layoutFile, 'utf8').replace(/\r/g, '').split('\n').filter(l => l.length);
+const rows = lines.length, cols = Math.max(...lines.map(l => l.length));
+const at = (x, y) => lines[y]?.[x] ?? ',';
+const W = cols * px, H = rows * px;
+
+// height in squares, top colour, face colour; mask: drawn white in the wall mask
+const BOX = {
+  '#': { h: 0.5, top: '#d2cec8', face: '#8e8790', mask: true },
+  D: { h: 0.5, top: '#6b4423', face: '#8b5a2b', mask: false, door: true }, // a door fills its whole wall slot
+  b: { h: 0.22, top: '#3f5592', face: '#5a3a1e', mask: false, inset: 0.12 },
+  c: { h: 0.5, top: '#c48a4e', face: '#94602e', mask: false, inset: 0.12 },
+  t: { h: 0.35, top: '#a8703c', face: '#6e4520', mask: false, inset: 0.06 },
+  o: { h: 0.5, top: '#8a5a32', face: '#5e3a1c', mask: false, inset: 0.22 },
+  H: { h: 1, top: '#8e3a2c', face: '#c9b28a', mask: true, building: true },
+  B: { h: 1, top: '#6b4a2e', face: '#9a7448', mask: true, building: true },
+  d: { h: 1, top: '#8e3a2c', face: '#c9b28a', mask: true, building: true, entrance: true },
+  m: { h: 0.8, top: '#e8e0d0', face: '#8a5a2b', mask: false, inset: 0.06 },
+  w: { h: 0.45, top: '#3c6e9a', face: '#8e8790', mask: false, inset: 0.1 },
+  k: { h: 0.45, top: '#a8703c', face: '#6e4520', mask: false, inset: 0.06 },
+  n: { h: 0.9, top: '#c8a070', face: '#6e4520', mask: false, inset: 0.2 },
+  p: { h: 1.1, top: '#7a2e2e', face: '#8b5a2b', mask: false, inset: 0.05 },
+  a: { h: 0.35, top: '#c8b088', face: '#9a8058', mask: false, inset: 0.25 },
+  j: { h: 0.3, top: '#b0683c', face: '#7a4424', mask: false, inset: 0.25 },
+  u: { h: 0.5, top: '#4f8a3a', face: '#3a6a2a', mask: false, inset: 0.1 },
+  f: { h: 0.3, top: '#c05a6a', face: '#6e4520', mask: false, inset: 0.12 },
+  y: { h: 0.45, top: '#d8b860', face: '#b09040', mask: false, inset: 0.08 },
+  e: { h: 0.3, top: '#a8703c', face: '#6e4520', mask: false, inset: 0.1 },
+  l: { h: 1.2, top: '#f0c860', face: '#4a3a2a', mask: false, inset: 0.38 },
+  g: { h: 0.4, top: '#8a5a32', face: '#5e3a1c', mask: false, inset: 0.06 },
+};
+const KIND = { D: 'door', b: 'bed', c: 'crate', t: 'table', o: 'barrel', m: 'stall', w: 'well', k: 'cart', n: 'notice', p: 'post', a: 'sack', j: 'jars', u: 'bush', f: 'flowers', y: 'hay', e: 'bench', l: 'lantern', g: 'woodpile' };
+const thinWall = b => b === BOX['#'] || !!b?.door; // walls and doors are pulled in; buildings fill their squares
+const GROUND = { ',': '#4f7d3a', '~': '#3c6e9a', s: '#4a4a50', '=': '#7a6248' };
+const FLOOR = '#58555a';
+
+const rect = (x, y, w, h, fill, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"${extra}/>`;
+const line = '#16141a';
+
+/** The ground under a square: its own, or for an object or a building the ground most common around it. */
+function groundAt(x, y) {
+  const c = at(x, y);
+  if (GROUND[c] || c === '.' || !BOX[c]) return GROUND[c] || FLOOR;
+  const n = {};
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const k = at(x + dx, y + dy);
+    if (!BOX[k]) n[GROUND[k] || FLOOR] = (n[GROUND[k] || FLOOR] || 0) + 1;
+  }
+  return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || FLOOR;
+}
+
+/** A house front's entrance looks like the building it is part of (the house left or right of it). */
+function styleOf(x, y) {
+  const b = BOX[at(x, y)];
+  if (!b?.entrance) return b;
+  const n = [BOX[at(x - 1, y)], BOX[at(x + 1, y)]].find(o => o?.building && !o.entrance);
+  return n ? { ...b, top: n.top, face: n.face } : b;
+}
+
+function draw(mask) {
+  const g = [];
+  // ground
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < cols; x++) {
+      const c = at(x, y);
+      if (mask) continue;
+      g.push(rect(x * px, y * px, px, px, groundAt(x, y)));
+      // a wall's pulled-in sides show the ground next to it (grass outside, floor inside)
+      if (thinWall(BOX[c])) {
+        const t = Math.round(((1 - wallW) / 2) * px), l = at(x - 1, y), r = at(x + 1, y);
+        if (GROUND[l] && !BOX[l]) g.push(rect(x * px, y * px, t, px, GROUND[l]));
+        if (GROUND[r] && !BOX[r]) g.push(rect((x + 1) * px - t, y * px, t, px, GROUND[r]));
+        const n = at(x, y - 1);
+        if (GROUND[n] && !BOX[n]) g.push(rect(x * px, y * px, px, 2 * t, GROUND[n]));
+      }
+      if (c === 's') for (let k = 1; k < 4; k++) g.push(rect(x * px, y * px + (k * px) / 4 - 1, px, 2, line)); // steps
+    }
+  // boxes, north to south, so nearer ones cover farther ones
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < cols; x++) {
+      const b = styleOf(x, y);
+      if (!b || (empty && !b.mask)) continue;
+      const i = (b.inset || 0) * px, h = Math.round(b.h * px);
+      // a wall's side with no wall or door next to it is pulled in: a north-south wall comes out --wall wide
+      // (ChatGPT paints those thinner than a square and won't keep a full-square silhouette)
+      const solid = n => BOX[n]?.mask || BOX[n]?.door;
+      const thin = thinWall(b) ? ((1 - wallW) / 2) * px : 0;
+      const x0 = Math.round(x * px + i + (solid(at(x - 1, y)) ? 0 : thin)), x1 = Math.round((x + 1) * px - i - (solid(at(x + 1, y)) ? 0 : thin));
+      // an east-west wall is --wall deep too, on the south side of its square (its base stays on the grid line)
+      const y0 = Math.round(y * px + i + (thin && !solid(at(x, y - 1)) ? 2 * thin : 0)), y1 = Math.round((y + 1) * px - i);
+      // walls join their neighbours: no inset, and the top runs on into a wall to the south
+      const topY = y0 - h, faceY = y1 - h;
+      const southWall = (BOX[at(x, y + 1)] === b && b === BOX['#']) || (b.building && BOX[at(x, y + 1)]?.building);
+      if (mask) {
+        const fill = b.mask ? '#fff' : '#000';
+        g.push(rect(x0, topY, x1 - x0, y1 - topY, fill));
+      } else {
+        // a door in a north-south wall is seen from above: a wooden slab instead of the lintel
+        g.push(rect(x0, topY, x1 - x0, faceY - topY, b.top));
+        if (!southWall) g.push(rect(x0, faceY, x1 - x0, y1 - faceY, b.face), rect(x0, faceY, x1 - x0, 2, line), rect(x0, y1 - 2, x1 - x0, 2, line));
+        if (b === BOX['#'] && !southWall) for (let k = 1; k < 3; k++) g.push(rect(x0, faceY + Math.round(((y1 - faceY) * k) / 3), x1 - x0, 1, '#5e5862')); // brick courses
+        if (b.building && !southWall) for (let k = 16; k < x1 - x0; k += 32) g.push(rect(x0 + k, faceY + 4, 3, y1 - faceY - 6, '#6e4a2a')); // timber posts
+        if (b.entrance && !southWall) g.push(rect(x0 + 18, faceY + 22, x1 - x0 - 36, y1 - faceY - 22, '#2a1c12'));
+        if (b.door) g.push(rect(x0 + 6, faceY + 2, x1 - x0 - 12, y1 - faceY - 2, b.face), rect(x0 + 6, faceY + 2, 3, y1 - faceY - 2, line), rect(x1 - 9, faceY + 2, 3, y1 - faceY - 2, line), rect(x0 + Math.round((x1 - x0) / 2), faceY + 4, 1, y1 - faceY - 6, line));
+        // outlines on the sides where the neighbour is not the same kind of box
+        const same = n => BOX[n] === b || (b.mask || b.door) && (BOX[n]?.mask || BOX[n]?.door);
+        if (!same(at(x - 1, y))) g.push(rect(x0, topY, 2, y1 - topY, line));
+        if (!same(at(x + 1, y))) g.push(rect(x1 - 2, topY, 2, y1 - topY, line));
+        if (BOX[at(x, y - 1)] !== b && !(b.building && BOX[at(x, y - 1)]?.building)) g.push(rect(x0, topY, x1 - x0, 2, line));
+        if (at(x, y) === 'b') g.push(rect(x0 + 4, topY + 4, x1 - x0 - 8, Math.round(px * 0.18), '#d8d0c4')); // pillow
+      }
+    }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" shape-rendering="crispEdges">${mask ? rect(0, 0, W, H, '#000') : ''}${g.join('')}</svg>`;
+}
+
+await sharp(Buffer.from(draw(false))).png().toFile(`${out}.png`);
+await sharp(Buffer.from(draw(true))).extractChannel(0).png().toFile(`${out}-mask.png`);
+const walls = [], doors = [], objects = []; // walls: every square a wall, house or house front stands on (Scene.walls)
+for (let y = 0; y < rows; y++)
+  for (let x = 0; x < cols; x++) {
+    const c = at(x, y), b = BOX[c];
+    if (b?.mask) walls.push(`${x},${y}`);
+    if (b?.door) doors.push(`${x},${y}`);
+    if (!b || b.mask) continue;
+    // the object's own box as drawn (top and face): its picture is cut there (map-over.mjs props)
+    const solid = n => BOX[n]?.mask || BOX[n]?.door, i = (b.inset || 0) * px, thin = b.door ? ((1 - wallW) / 2) * px : 0;
+    const x0 = Math.round(x * px + i + (solid(at(x - 1, y)) ? 0 : thin)), x1 = Math.round((x + 1) * px - i - (solid(at(x + 1, y)) ? 0 : thin));
+    const y1 = Math.round((y + 1) * px - i), topY = Math.round(y * px + i + (thin && !solid(at(x, y - 1)) ? 2 * thin : 0)) - Math.round(b.h * px);
+    objects.push({ kind: KIND[c], x, y, box: [x0, topY, x1 - x0, y1 - topY] });
+  }
+fs.writeFileSync(`${out}.json`, JSON.stringify({ px, cols, rows, walls, doors, objects }));
+console.log(`blockout ${cols}x${rows} squares, ${W}x${H} px -> ${out}.png, ${out}-mask.png, ${out}.json`);

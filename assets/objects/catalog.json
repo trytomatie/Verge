@@ -1,0 +1,242 @@
+{
+  "objects": [
+    {
+      "id": "barrel",
+      "name": "barrel",
+      "kind": "barrel",
+      "set": "town",
+      "file": "barrel.png",
+      "px": 64,
+      "block": "low",
+      "movable": true,
+      "hp": 10,
+      "ac": 15
+    },
+    {
+      "id": "bed",
+      "name": "bed",
+      "kind": "bed",
+      "set": "keep",
+      "file": "bed.png",
+      "px": 64,
+      "block": "low",
+      "movable": true,
+      "hp": 12,
+      "ac": 15
+    },
+    {
+      "id": "bench",
+      "name": "bench",
+      "kind": "bench",
+      "set": "town",
+      "file": "bench.png",
+      "px": 64,
+      "block": "low",
+      "movable": true,
+      "hp": 8,
+      "ac": 15
+    },
+    {
+      "id": "bush",
+      "name": "bush",
+      "kind": "bush",
+      "set": "town",
+      "file": "bush.png",
+      "px": 64,
+      "block": "low",
+      "hp": 5,
+      "ac": 10
+    },
+    {
+      "id": "clay-jars",
+      "name": "clay jars",
+      "kind": "jars",
+      "set": "town",
+      "file": "clay-jars.png",
+      "px": 64,
+      "movable": true,
+      "hp": 3,
+      "ac": 13
+    },
+    {
+      "id": "crate",
+      "name": "crate",
+      "kind": "crate",
+      "set": "town",
+      "file": "crate.png",
+      "px": 64,
+      "block": "low",
+      "movable": true,
+      "hp": 10,
+      "ac": 15
+    },
+    {
+      "id": "door-ew",
+      "name": "door",
+      "kind": "door-ew",
+      "set": "keep",
+      "file": "door-ew.png",
+      "px": 64,
+      "hp": 18,
+      "ac": 15,
+      "door": true
+    },
+    {
+      "id": "door-ns",
+      "name": "door",
+      "kind": "door-ns",
+      "set": "keep",
+      "file": "door-ns.png",
+      "px": 64,
+      "hp": 18,
+      "ac": 15,
+      "door": true
+    },
+    {
+      "id": "flower-box",
+      "name": "flower box",
+      "kind": "flowers",
+      "set": "town",
+      "file": "flower-box.png",
+      "px": 64,
+      "block": "low",
+      "movable": true,
+      "hp": 5,
+      "ac": 15
+    },
+    {
+      "id": "grain-sack",
+      "name": "grain sack",
+      "kind": "sack",
+      "set": "town",
+      "file": "grain-sack.png",
+      "px": 64,
+      "movable": true,
+      "hp": 4,
+      "ac": 10
+    },
+    {
+      "id": "guard-post",
+      "name": "guard post",
+      "kind": "post",
+      "set": "town",
+      "file": "guard-post.png",
+      "px": 64,
+      "block": "full",
+      "hp": 20,
+      "ac": 15
+    },
+    {
+      "id": "hand-cart",
+      "name": "hand cart",
+      "kind": "cart",
+      "set": "town",
+      "file": "hand-cart.png",
+      "px": 64,
+      "block": "full",
+      "movable": true,
+      "hp": 15,
+      "ac": 15
+    },
+    {
+      "id": "hay-bale",
+      "name": "hay bale",
+      "kind": "hay",
+      "set": "town",
+      "file": "hay-bale.png",
+      "px": 64,
+      "block": "low",
+      "movable": true,
+      "hp": 6,
+      "ac": 10
+    },
+    {
+      "id": "keep-barrel",
+      "name": "barrel",
+      "kind": "barrel",
+      "set": "keep",
+      "file": "keep-barrel.png",
+      "px": 64,
+      "block": "low",
+      "movable": true,
+      "hp": 10,
+      "ac": 15
+    },
+    {
+      "id": "keep-crate",
+      "name": "crate",
+      "kind": "crate",
+      "set": "keep",
+      "file": "keep-crate.png",
+      "px": 64,
+      "block": "low",
+      "movable": true,
+      "hp": 10,
+      "ac": 15
+    },
+    {
+      "id": "market-stall",
+      "name": "market stall",
+      "kind": "stall",
+      "set": "town",
+      "file": "market-stall.png",
+      "px": 64,
+      "block": "full",
+      "hp": 15,
+      "ac": 13
+    },
+    {
+      "id": "notice-board",
+      "name": "notice board",
+      "kind": "notice",
+      "set": "town",
+      "file": "notice-board.png",
+      "px": 64,
+      "block": "low",
+      "hp": 8,
+      "ac": 15
+    },
+    {
+      "id": "street-lantern",
+      "name": "street lantern",
+      "kind": "lantern",
+      "set": "town",
+      "file": "street-lantern.png",
+      "px": 64,
+      "hp": 6,
+      "ac": 17
+    },
+    {
+      "id": "table",
+      "name": "table",
+      "kind": "table",
+      "set": "keep",
+      "file": "table.png",
+      "px": 64,
+      "block": "low",
+      "movable": true,
+      "hp": 12,
+      "ac": 15
+    },
+    {
+      "id": "well",
+      "name": "well",
+      "kind": "well",
+      "set": "town",
+      "file": "well.png",
+      "px": 64,
+      "block": "full"
+    },
+    {
+      "id": "woodpile",
+      "name": "woodpile",
+      "kind": "woodpile",
+      "set": "town",
+      "file": "woodpile.png",
+      "px": 64,
+      "block": "full",
+      "hp": 15,
+      "ac": 15
+    }
+  ]
+}
