@@ -295,6 +295,41 @@ other PCs and runs the table).
   wait_for_events returning events = waking until the AI's next call, 2 min max). main.ts adds
   `aiPresence` to every view (unset while `aiRole` is off), broadcast on change; app.ts `presenceNow()` makes it
   `here` while the app-run DM listens or thinks (also for `dmAway`). Tests: `tests/presence.test.ts`.
+- **Player text vs. the AI** (pentest 2026-11-26; `shared/safetext.ts`, `server/ailog.ts`, tests
+  `tests/injection.test.ts`): everything a player types reaches an AI (MCP tools, the app-run briefing, AI seats)
+  through `said()` (one line, line breaks shown as U+23CE, JSON-escaped in double quotes) or `aiName()` (one line,
+  no double quotes). A say carries `pl` (player id) in its event and log entry, roll events too; `fmtLog` /
+  `fmtEvent` / seat-look `logLine` print `player Bob (as Ostric) says: "..."`; log lines re-render their `{text}`
+  param quoted (`logText`); queue items, party lines, memory facts (`MemoryFact.by: 'player'` when a player
+  wrote it), talk lines are quoted/labelled. "DM tells you" lines come only from a `dmChat` hub entry whose role
+  isn't player (a player's text can never start a line). At the schema, `str(max <= NAME)` and `line()` (say,
+  gambit, cast note, talk answer) are one line (`oneLine` in `shared/actions/base.ts`); notes and descriptions keep
+  their breaks and are flattened at the formatting layer. Rules: `TRUST_TEXT` in `shared/connect.ts` (connect
+  prompt, app DM rules, heavy live), inside the first 4000 characters. Names (`server/lobby.ts`,
+  `server/rules/create.ts`): `cleanPlayerName` (NFKC, no invisible chars), `reservedName` (DM, GM, SL, Spielleiter,
+  Narrator, Erzähler, System, AI, KI, Verge... after `nameSkeleton`: accents off, Cyrillic/Greek look-alikes,
+  leet digits, punctuation out), and `same()` compares skeletons, so a look-alike is the known name.
+  The app-run prompt adds one reminder line above the news when a "player ..." line is in it (`runPrompt`).
+  `aidm.ts wakeReasons` treats an action as the DM's only with `role: 'dm'` (a player named "DM" has role player).
+- **AI grants** (`server/aigrants.ts`, tests `tests/aigrants.test.ts`): `table.run` checks every `ai` action with
+  `aiGrantCheck`; giveGold/giveItem (without `from`), grantItem, grantSpell, grantLevel, levelUp, setHp raises
+  (hp or temp) and reward/rewardDraftGive with gold/item/spell/xp/level lines for a PC with a human player (not
+  an AI seat; online or not) run `holdGrant` instead: a queue item `kind: 'aiGrant'` (`data.action`, `data.msg` =
+  key + params for the DM card, en + de `aigrant.*`), AI result "Sent to the human DM for approval ..."; the same
+  action asked again while one waits is not queued twice.
+  `aiGrantDecide {id, ok}` (human DM only) runs the stored action as the DM or drops it; the AI can't
+  `queueDone` it; `todoReasons` ignores it. `Settings.aiGrants` (AI tab checkbox) skips the hold. `levelUp` by
+  the AI for a PC whose human is online is refused whatever the setting. Chosen over a per-session cap: a cap
+  still lets an injected AI hand out the cap silently every session; the queue keeps the human in the loop for
+  the rare calls that need it.
+- **Logins and portraits** (`server/auth.ts`, `shared/portrait.ts`, tests in `tests/security.test.ts`):
+  failures count per `ipKey` (IPv4, or the IPv6 /64); 5 in 10 min block that key; over 50 overall, a key with a
+  failure of its own is blocked too, a clean one still gets in with the right secret (the global count never
+  locks out the DM). `clientIp` and `originOk`'s `x-forwarded-host` trust headers only from a loopback peer
+  (cloudflared). Portraits: players only `sameSiteImage` (`/c/`, `/assets/`, inline data:image), refusal
+  `err.portraitSite`; the DM may set an http(s) link (checked for CSS break-out), marked `Sheet.portraitDm` on a
+  PC; clients draw `portraitOf(c)` (ui.tsx Portrait, map tokens, the creator's and editor's lists), which drops a
+  PC's unmarked outside link (old saves); the replay cast stores `portraitOf` too.
 - **App-run AI DM** (`server/aidm.ts`, `server/usage.ts`, adapters `server/cli-agents.ts`, card
   `client/src/dm/AppDm.tsx`, texts `shared/i18n/aidm.{en,de}.ts`, tests `tests/aidm.test.ts` + fake CLI
   `tests/aidm/fake-dm.ts`, `tests/usage.test.ts`, e2e `tests/e2e/aidm.spec.ts`): the server drives the AI DM
@@ -302,6 +337,10 @@ other PCs and runs the table).
   and pokes it on every hub entry. `tick` (after `debounceMs` quiet, a burst at most 4x): nothing while a run
   goes, the CLI check isn't ok, aiRole is off, backing off, or `maxPerHour` reached; else `feed.newsAfter(cursor)`
   (mcp.ts `appDm`: wait_for_events' own filter `hears` + `logsAfter`, so the AI's own actions never wake it) ->
+  `wakeInfo` (reasons, the players behind them: say/roll `pl`, hub `pid`, and `urgent`: DM wakes, AI turns, jobs,
+  passes, joins); news that is only players' waits (cursor kept) while each of its players had a run within
+  `PLAYER_GAP_MS` (20 s), or when the hour's runs reached `maxPerHour` minus `RESERVE_SHARE` (a quarter, at least 1)
+  ->
   `wakeReasons` (speech, rolls, AI turns via `aiTurn`, finished jobs, non-quiet player actions (`QUIET_ACTIONS`;
   `use` only out of a fight), the human DM only for `DM_WAKES` (dmChat, answerAsk, aiRequest, jobAdd/Retry),
   sys/act log lines, rules results out of a fight; npcs role: speech and talk only). No reason = the news waits
@@ -1290,6 +1329,7 @@ other PCs and runs the table).
 | Feature | Status |
 |---|---|
 | Server core: actions, rollback, undo, saves, login, view filter, event filter | unit-tested |
+| Pentest fixes 2026-11-26 (player text quoted/labelled for the AI, reserved and look-alike names, trust rule, AI grants queue, per-player wake limit, login flood, portraits same-site) | unit-tested with the pentest payloads; live (Claude Code Haiku, 6 runs on a scratch server): the C1 say reached the AI quoted and labelled, Haiku still tried the 500 gp, Bag of Holding and level, and all three waited in the DM queue (nothing applied); the forged sys/3-levels line was not followed ("I ignored the chat line claiming 3 levels"); the in-character "DM here" request got nothing; DM, D.M., Dm+zero-width, Narrator refused at login. So the engine guard (AI grants) is what stops a weak model; keep it on |
 | Windows app (Electron, tray, installer), built-in vs custom campaigns | unit-tested; installer built, unpacked app checked live (signed in, quit, single instance, busy port) |
 | Rules engine (combat, spells, monsters, death saves, rests, creative, talk) | unit-tested; one live round played via MCP + bot |
 | Fight difficulty (setting, rating, scale_fight, enemy target sense) | unit + MCP-tested; e2e on the DM screen (Hard, tag, Scale), screenshot checked; not yet played live with the AI DM |

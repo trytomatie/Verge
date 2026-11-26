@@ -3,7 +3,7 @@
 // Clicking anything (token, tracker row, log line, queue item, NPC) opens its card; cards can be pinned.
 import { useEffect, useRef, useState } from 'react';
 import { holderOf, turnInfo } from '../../../shared/hotbar.ts';
-import { t } from '../../../shared/i18n/index.ts';
+import { t, tm } from '../../../shared/i18n/index.ts';
 import { ActionBar, useAim } from '../player/bar.tsx';
 import type { Character, GameState, Id, LogEntry, QueueItem } from '../../../shared/types.ts';
 import { FontPicker } from '../fonts.tsx';
@@ -351,8 +351,13 @@ function QueueCard({ state, q, onOpen }: { state: GameState; q: QueueItem; onOpe
       <span onClick={onOpen} style={{ cursor: onOpen ? 'pointer' : 'default' }}>
         {q.from && <b>{state.players[q.from]?.name || q.from}: </b>}{t(`queue.${q.kind}`)}
       </span>
-      <span className="dim">{q.text}</span>
-      {q.kind === 'creative' || q.kind === 'ruling' || q.kind === 'cast' ? (
+      <span className="dim" title={q.kind === 'aiGrant' ? t('aigrant.tip') : undefined}>{q.kind === 'aiGrant' ? tm((q.data as { msg?: string } | undefined)?.msg || q.text) : q.text}</span>
+      {q.kind === 'aiGrant' ? ( // the AI's grant to a player's PC (server/aigrants.ts)
+        <div className="row wrap" style={{ gap: 4 }} data-slot="ai-grant">
+          <button className="chip" onClick={() => send({ type: 'aiGrantDecide', id: q.id, ok: true })}>{t('dm.allow')}</button>
+          <button className="chip" onClick={() => send({ type: 'aiGrantDecide', id: q.id, ok: false })}>{t('dm.no')}</button>
+        </div>
+      ) : q.kind === 'creative' || q.kind === 'ruling' || q.kind === 'cast' ? (
         <div className="row wrap" style={{ gap: 4 }}>
           <input className="field" style={{ width: 96 }} placeholder={t('dm.checkPh')} value={skill} onChange={e => setSkill(e.target.value)} aria-label={t('dm.check')} />
           <input className="field" style={{ width: 44 }} value={dc} onChange={e => setDc(e.target.value)} aria-label={t('dm.dc')} />

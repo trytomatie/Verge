@@ -69,6 +69,8 @@ import { difficultyHeader, rateTable, ratingLine } from '../shared/difficulty.ts
 import { tacticHint } from './rules/tactic-hint.ts';
 import { stuckPlayers } from '../shared/lobby.ts';
 import type { Stream } from './stream.ts';
+import { aiName, flat, said } from '../shared/safetext.ts';
+import { logText, sayLine } from './ailog.ts';
 
 const AI = { role: 'ai' } as const;
 /** The app-run AI DM's session name (server/aidm.ts adds ?name=app-dm): its prompt carries the rules itself. */
@@ -131,10 +133,10 @@ export function strictInput(tool: string, shape: z.ZodRawShape) {
 }
 const tokensOf = (s: GameState): Token[] => Object.values(s.scenes[s.activeScene]?.tokens || {});
 const charOf = (s: GameState, t?: Token): Character | undefined => (t?.charId ? s.characters[t.charId] : undefined);
-const tokName = (s: GameState, t: Token) => charOf(s, t)?.sheet.name || t.name || t.id;
+const tokName = (s: GameState, t: Token) => aiName(charOf(s, t)?.sheet.name || t.name || t.id, 100); // one line, no quotes (shared/safetext.ts)
 const nameById = (s: GameState, id: string) => {
   const t = s.scenes[s.activeScene]?.tokens[id];
-  return t ? tokName(s, t) : s.characters[id]?.sheet.name || id;
+  return t ? tokName(s, t) : aiName(s.characters[id]?.sheet.name || id, 100);
 };
 
 // Case, spaces and punctuation don't matter: "spell:fire-bolt", "Fire Bolt" and "firebolt" all match.
@@ -155,34 +157,37 @@ export function pick<T>(items: T[], query: string, id: (x: T) => string, name: (
   return `No ${what} "${query}" (have: ${items.map(name).join(', ') || 'none'})`;
 }
 
-const fmtLog = (e: LogEntry) => {
+/** A log line for the AI: player text on one line and quoted, a player's say labelled (server/ailog.ts). */
+const fmtLog = (e: LogEntry, s?: GameState) => {
   const sec = e.secret ? ' [secret]' : '';
   const ai = e.ai ? ' (AI)' : '';
-  if (e.kind === 'say') return `${e.who}${ai}: "${e.text}"`;
-  if (e.kind === 'narr') return `narration${ai}: ${e.text}`;
-  if (e.kind === 'roll' && e.key && e.key !== 'log.roll') return `${e.who ? e.who + ': ' : ''}${e.text}${ai}${sec}`; // a rules result: "Ostric: Chill Touch -> Wen: 11 vs AC 14, miss"
-  if (e.kind === 'roll') return `${e.who} rolled ${e.text}${sec}`;
-  return `${e.who ? e.who + ' ' : ''}${e.text}${ai}${sec}`;
+  const who = e.who ? aiName(e.who, 80) : '';
+  if (e.kind === 'say') return sayLine(s, e.who, e.text, e.pl, ai);
+  if (e.kind === 'narr') return `narration${ai}: ${flat(e.text)}`;
+  const text = logText(e);
+  if (e.kind === 'roll' && e.key && e.key !== 'log.roll') return `${who ? who + ': ' : ''}${text}${ai}${sec}`; // a rules result: "Ostric: Chill Touch -> Wen: 11 vs AC 14, miss"
+  if (e.kind === 'roll') return `${who} rolled ${text}${sec}`;
+  return `${who ? who + ' ' : ''}${text}${ai}${sec}`;
 };
 
 function fmtEvent(s: GameState, e: GameEvent): string | null {
   switch (e.type) {
     case 'say':
-      return `${e.who}: "${e.text}"`;
+      return sayLine(s, e.who, e.text, e.pl);
     case 'narrate':
-      return `narration: ${e.text}`;
+      return `narration: ${flat(e.text)}`;
     case 'roll':
-      return `${e.who} rolled ${e.label}: ${e.total} (${e.dice.join(', ')})${e.secret ? ' [secret]' : ''}`;
+      return `${aiName(e.who, 80)} rolled ${aiName(e.label, 80)}: ${e.total} (${e.dice.join(', ')})${e.secret ? ' [secret]' : ''}`;
     case 'damage':
       return e.miss ? `${nameById(s, e.token)}: miss` : `${nameById(s, e.token)} ${e.heal ? 'heals' : 'takes'} ${e.amount}${e.crit ? ' (crit)' : ''}`;
     case 'ping':
-      return `${e.who} pings (${e.x},${e.y})`;
+      return `${aiName(e.who, 80)} pings (${e.x},${e.y})`;
     case 'turn': {
       const hint = tacticHint(s, e.token); // an NPC's turn: who is worth going for (server/rules/tactic-hint.ts)
       return `Turn: ${e.name}${hint ? ` (${hint})` : ''}`;
     }
     case 'talkEnded':
-      return `The conversation with ${e.npc} is over (${TALK_ENDED[e.why]}${e.who ? `: ${e.who} said goodbye` : ''}); the window is closed. A closing say on the map is fine; don't reopen it.`;
+      return `The conversation with ${aiName(e.npc)} is over (${TALK_ENDED[e.why]}${e.who ? `: ${aiName(e.who)} said goodbye` : ''}); the window is closed. A closing say on the map is fine; don't reopen it.`;
     case 'job':
       return `Job ${e.id} (${e.kind}) ${e.status === 'waiting' ? 'waiting' : e.status}: ${e.brief}${e.text ? ` -> ${e.text}` : ''}`;
     default:
@@ -228,13 +233,15 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
         continue;
       }
       if (a.type === 'dmChat') {
-        out.push(`${DM_SAYS}: "${cut(String(a.text ?? ''), 2000)}"`);
+        // the only source of a "DM tells you" line: the human DM's own chat (a player's text is always quoted and
+        // labelled "player ...", so it can never start a line like this)
+        if (h.role !== 'player') out.push(`${DM_SAYS}: ${said(a.text, 2000)}`);
         continue;
       }
       const { type, ...rest } = a;
-      const args = Object.keys(rest).length ? ' ' + cut(JSON.stringify(rest), 160) : '';
-      out.push(`${h.who || '?'}: ${type}${args}`);
-    } else if (h.kind === 'pass') out.push(`${PASSED}: "${cut(String(h.text ?? ''), 2000)}"`);
+      const args = Object.keys(rest).length ? ' ' + cut(JSON.stringify(rest), 160) : ''; // JSON: player text stays in its quotes
+      out.push(`${h.role === 'player' ? `player ${aiName(h.who || '?', 40)}` : aiName(h.who || '?', 40)}: ${type}${args}`);
+    } else if (h.kind === 'pass') out.push(`${PASSED}: ${said(h.text, 2000)}`);
     else if (h.kind === 'stream') continue; // the Twitch chat hooks only wake the wait: their log line says what happened (server/stream.ts)
     else out.push(cut(`${h.kind}: ${JSON.stringify({ ...h, n: undefined, t: undefined, kind: undefined })}`, 200));
   }
@@ -303,7 +310,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     const caused = hub.since(hubN);
     for (const h of caused) own.add(h.n), ownBy.set(h.n, me().key);
     if (own.size > 2000) for (const n of [...own].slice(0, 1000)) own.delete(n), ownBy.delete(n);
-    const lines = st().log.filter(e => e.n > logN).map(fmtLog);
+    const lines = st().log.filter(e => e.n > logN).map(e => fmtLog(e, st()));
     lines.push(...compact(st(), caused.filter(h => SHOW.has((h.event as GameEvent | undefined)?.type || ''))));
     const data = r.data === undefined ? '' : cut(JSON.stringify(r.data), 600);
     return [...lines, data, sightNote(type === 'startCombat')].filter(Boolean).join('\n') || 'ok';
@@ -388,22 +395,24 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
             .map(c => {
               const h = holderOf(s, c), p = h ? s.players[h] : undefined;
               // a battle extra (this fight only): while its player is offline, it falls back to you
-              const who = !p ? 'unclaimed -> you play it' : s.combat?.extra?.[c.id] ? `${p.name} (this fight${p.online ? '' : ', offline -> you play it'})` : `${p.name}${p.seat ? ' (an AI player: it plays its own turns and answers your talk; never act for it)' : ''}${p.online ? '' : ' (offline)'}`;
-              return `${c.sheet.name} (${c.id}, ${c.sheet.cls || 'lvl ' + c.sheet.level}) - ${who}`;
+              const pn = p ? `player ${aiName(p.name, 40)}` : ''; // players are always labelled as players (shared/safetext.ts)
+              const who = !p ? 'unclaimed -> you play it' : s.combat?.extra?.[c.id] ? `${pn} (this fight${p.online ? '' : ', offline -> you play it'})` : `${pn}${p.seat ? ' (an AI player: it plays its own turns and answers your talk; never act for it)' : ''}${p.online ? '' : ' (offline)'}`;
+              return `${aiName(c.sheet.name, 100)} (${c.id}, ${aiName(c.sheet.cls || 'lvl ' + c.sheet.level)}) - ${who}`;
             })
             .join('; '),
       );
     const idle = Object.values(s.players).filter(p => !p.charId);
-    if (idle.length) L.push(`Players without a PC: ${idle.map(p => p.name).join(', ')}`);
+    if (idle.length) L.push(`Players without a PC: ${idle.map(p => aiName(p.name, 40)).join(', ')}`);
     const stuck = stuckPlayers(s);
-    if (stuck.length) L.push(`Waiting with no character to pick (no free PC, creating is off; the DM allows creating or gives them a PC): ${stuck.map(p => p.name).join(', ')}`);
+    if (stuck.length) L.push(`Waiting with no character to pick (no free PC, creating is off; the DM allows creating or gives them a PC): ${stuck.map(p => aiName(p.name, 40)).join(', ')}`);
     return L;
   }
   /** What waits on the DM: the queue (with past rulings), jobs, DM requests, ask_dm, the DM chat, heavy mode, the talk. */
   function pendingLines(s: GameState): string[] {
     const L: string[] = [];
     // cast = a spell the player said what it makes or does (Minor Illusion, Message): rule on it like a gambit
-    if (s.queue.length) L.push('Queue: ' + s.queue.map(q => `[${q.id}] ${q.kind === 'cast' ? 'spell to rule on' : q.kind}${q.from ? ` from ${s.players[q.from]?.name || q.from}` : ''}: ${cut(q.text, q.kind === 'cast' ? 300 : 120)}`).join(' | '));
+    // player text (a gambit, a cast note, a join name) quoted and labelled; the AI's own grants wait for the human DM
+    if (s.queue.length) L.push('Queue: ' + s.queue.map(q => q.kind === 'aiGrant' ? `[${q.id}] your grant, waiting for the human DM's OK (not yours to decide): ${flat(q.text)}` : `[${q.id}] ${q.kind === 'cast' ? 'spell to rule on' : q.kind}${q.from ? ` from player ${aiName(s.players[q.from]?.name || q.from, 40)}` : ''}: ${said(q.text, q.kind === 'cast' ? 300 : 120)}`).join(' | '));
     for (const q of s.queue.filter(x => x.kind === 'creative' || x.kind === 'cast')) {
       const like = rulingsLine(s, q.text, undefined, `  Past rulings like ${q.id}`); // rule consistently (server/dmtools.ts)
       if (like) L.push(like);
@@ -415,11 +424,11 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     const asked = openAskLine(s); // ask_dm
     if (asked) L.push(asked);
     const told = deskIsMine() ? unanswered(s) : []; // heavy mode: the dispatcher answers the DM chat
-    if (told.length) L.push(`${DM_SAYS}, unanswered: ` + told.map(c => `"${cut(c.text, 500)}"`).join(' | '));
+    if (told.length) L.push(`${DM_SAYS}, unanswered: ` + told.map(c => said(c.text, 500)).join(' | '));
     if (isHeavy(s)) L.push(heavyLine(s));
     if (s.talk) {
       const v = talksLike(s, { charId: s.talk.tokenId && s.scenes[s.activeScene]?.tokens[s.talk.tokenId]?.charId, name: s.talk.npc });
-      L.push(`Talk: ${s.talk.npc} said "${cut(s.talk.line, 120)}"${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.end ? 'its last line (the window closes by itself)' : `${s.talk.options.length} options open`}${v ? `; talks: ${cut(v.voice, 100)}` : ''}`);
+      L.push(`Talk: ${aiName(s.talk.npc)} said ${said(s.talk.line, 120)}${s.talk.to ? ` to ${nameById(s, s.talk.to)}` : ''}, ${s.talk.end ? 'its last line (the window closes by itself)' : `${s.talk.options.length} options open`}${v ? `; talks: ${cut(v.voice, 100)}` : ''}`);
     }
     return L;
   }
@@ -466,7 +475,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     const mem = memoryListLine(s);
     if (mem) L.push(mem);
     const recent = s.log.slice(s.combat ? -20 : -8); // a fight needs more of the story
-    if (recent.length) L.push('Recent log:', ...recent.map(e => '  ' + fmtLog(e)));
+    if (recent.length) L.push('Recent log:', ...recent.map(e => '  ' + fmtLog(e, s)));
     const react = metrics.get('react');
     const slow = [...metrics].filter(([k]) => k !== 'react').map(([k, m]) => [k, Math.round(m.ms / m.n)] as const).sort((a, b) => b[1] - a[1]).slice(0, 3);
     if (react || slow.length)
@@ -518,7 +527,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     if (tok) L.push(`Acting now: ${tokenLine(s, tok).slice(2)}`, ...whereLines(s, tok.id));
     L.push(...partyLines(s), ...pendingLines(s));
     const recent = s.log.slice(s.combat ? -10 : -6);
-    if (recent.length) L.push('Recent log:', ...recent.map(e => '  ' + fmtLog(e)));
+    if (recent.length) L.push('Recent log:', ...recent.map(e => '  ' + fmtLog(e, s)));
     L.push('(A short briefing: look_at_table gives the whole table: walls, doors, every creature\'s "Where" line, areas, prepared fights, quests, notes, pacing.)');
     return L.join('\n');
   }
@@ -526,7 +535,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
   async function waitEvents(a: { since?: string | number; timeout_s?: number; include_own?: boolean }): Promise<string> {
     const s0 = st();
     if (a.since === undefined || a.since === '') {
-      const recent = s0.log.slice(-8).map(e => '  ' + fmtLog(e));
+      const recent = s0.log.slice(-8).map(e => '  ' + fmtLog(e, s0));
       return [`since: ${hub.last}:${s0.logN}`, 'First call: nothing waited for. Recent log:', ...recent].join('\n');
     }
     const [hs, ls] = String(a.since).split(':');
@@ -583,7 +592,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       const ev = e.kind === 'event' ? (e.event as GameEvent) : undefined;
       return ev?.type !== 'damage' || !logText.includes(nameById(st(), ev.token));
     });
-    return [...compact(st(), evs), ...logs.map(fmtLog)];
+    return [...compact(st(), evs), ...logs.map(e => fmtLog(e, st()))];
   }
   /** What goes with the news: the memory of the ones talking, past rulings like a new gambit, the sight warning. */
   function newsContext(got: HubEvent[], logs: LogEntry[]): string[] {

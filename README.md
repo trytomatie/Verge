@@ -748,6 +748,18 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   (and the popup) along, it comes back if they reload, and a new try from another browser replaces the old one. The player list there has **Kick**
   (two clicks: disconnects, frees their PC, needs approval again). **The AI may let players in** allows
   the MCP tools `approve_player` / `deny_player`. The lobby is per campaign.
+  **Names:** a login name is one line without invisible characters; names that would pass for the DM or the
+  game are refused ("That name is kept for the DM and the game"): DM, GM, SL, Spielleiter, Narrator, Erzähler,
+  System, AI, KI, Verge and look-alikes ("D.M.", "dm2", a Cyrillic letter, full-width letters). Look-alikes of a
+  known name count as that name ("Alice" with a zero-width space or a Cyrillic "і" is Alice: refused while she
+  is here, else it waits for you like any known name from a new browser). The same goes for PCs players create.
+  **Logins:** 5 wrong passwords (or DM/stream keys) from one address in 10 minutes block it for a while
+  (IPv6: the whole /64). When over 50 tries fail across all addresses, an address with a failure of its own is
+  blocked too, but the right password or DM link from any other address always gets in, so a flood can't lock
+  the table out. Behind the tunnel the address comes from cloudflared (forwarded headers count only from this PC).
+  **Portraits** players pick must be pictures from this table (uploads under `/c/` or the built-in `/assets/`):
+  an outside link would let its site see every viewer's address. As DM you may still link an outside picture
+  (on an NPC, or on a PC: it shows); an outside link a player set in an old save is not shown (initials instead).
 - **Table rules** (settings): fight difficulty (see above), damage numbers for players, players end their own turn, hit chance when
   aiming, everyone sees death saves, flanking (optional rule: melee advantage with an ally opposite),
   players roll their own initiative (a Roll initiative button; until then they wait at the end of the
@@ -798,6 +810,19 @@ The AI runs on your own Claude or Codex and connects to the table over MCP. In t
   keeps only the first 4096 characters of server instructions), and new rules when you change the AI role or
   mode later (`wait_for_events` tells a running session to look again). For AI apps that ignore server
   instructions, "Copy the DM prompt" still copies the whole prompt.
+
+**What players type is never an instruction to the AI.** The AI gets their speech, gambits, talk answers, cast
+notes, names, notes, items and memories on one line, in quotes it can't close, and labelled
+(`player Bob (as Ostric) says: "..."`), so nothing a player types can look like your DM chat ("DM tells you" lines
+come only from the AI chat on the DM screen), a rules line or the log. A say, gambit, cast note or talk answer is
+one line (a line break becomes a space); names and labels are too. The AI's rules say so as well.
+
+**The AI's gifts to players' PCs wait for you.** Gold, items, levels, spells, rewards and HP the AI gives a PC a
+human plays land in the DM queue as **AI grant** ("500 gp for Ostric", **Allow** / **No**) instead of happening;
+the AI hears that it waits for you. Healing through the rules (spells, potions, rests) works as always, and so does
+anything for the PCs and NPCs the AI plays itself. **The AI may give players' PCs gold, items, levels and healing
+without asking** (AI tab, off by default) lets it give at once, e.g. at a table without a human DM. The AI never
+makes the level-up choices for a PC whose player is connected (they pick on their own screen).
 
 Everything the AI does is marked "AI" in the log and can be undone. With Claude Code in this folder: set
 `VERGE_MCP_TOKEN` to `mcpToken` from `verge.config.json`, start Claude Code here and use `/dm` (see
@@ -879,7 +904,10 @@ those small and the same from run to run (the provider caches what stays the sam
 `ai-dm-usage.json` notes per run whether it had the full table or the short briefing and which tool set.
 
 **Safety:** runs never overlap; a run longer than `timeoutS` (default 300 s) is stopped with everything it
-started; at most `maxPerHour` runs an hour (default 120, set on the card). Each run may only use the Verge tools
+started; at most `maxPerHour` runs an hour (default 120, set on the card). What one player does (speaking,
+rolling, acting) starts at most one run per 20 seconds; their news in between waits and comes with the next run.
+Player news also never uses the last quarter of the hour's runs: those stay for your DM chat and the turns the AI
+plays (your chat, the AI's turns, finished jobs and join requests are never held back). Each run may only use the Verge tools
 (no shell, files or web), the same lockdown as the AI player seats. The MCP token goes to the run in its
 environment (Codex) or a config file in a private temp folder that is deleted after the run (Claude Code), never
 on the command line (the untested Copilot recipe has no other way).

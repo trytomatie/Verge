@@ -2,6 +2,7 @@
 // stat block preview, an importer (pasted 5e stat block or library JSON, shared/statblock.ts) and an
 // "Ask the AI" box (action aiRequest; the AI answers with create_npc and the result opens here for review).
 // Saving sends libraryAdd / libraryUpdate; the server validates (cleanTemplate) and keeps an undo step.
+import { portraitOf } from '../../../shared/portrait.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../../../shared/i18n/index.ts';
@@ -407,7 +408,7 @@ function SpriteThumb({ s, size = 80 }: { s: SpriteInfo; size?: number }) {
 export function LookPicker({ state, portrait, sprite, onPortrait, onSprite }: { state: GameState; portrait?: string; sprite?: string; onPortrait: (v: string) => void; onSprite: (v: string) => void }) {
   const [list, setList] = useState<SpriteInfo[]>([]);
   useEffect(() => void sprites().then(setList), []);
-  const portraits = [...new Set([...Object.values(state.library).map(n => n.sheet.portrait), ...Object.values(state.characters).map(c => c.sheet.portrait)].filter(Boolean) as string[])];
+  const portraits = [...new Set([...Object.values(state.library).map(n => n.sheet.portrait), ...Object.values(state.characters).map(c => portraitOf(c))].filter(Boolean) as string[])]; // a PC's outside link from an old save never loads (shared/portrait.ts)
   const built = isLook(sprite);
   const [lastLook, setLastLook] = useState(built ? sprite! : lookId(randomLook()));
   const setSprite = (v: string) => (isLook(v) && setLastLook(v), onSprite(v));

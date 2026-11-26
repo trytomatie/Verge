@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { WebSocket } from 'ws';
-import { aiTurn, briefMark, cleanPatch, createAiDm, dmSystem, FULL_EVERY, needFullBrief, toolProfile, createTroubleReader, KEEP_LOGS, runPrompt, todoReasons, turnTrouble, wakeReasons, type DmFeed } from '../server/aidm.ts';
+import { aiTurn, briefMark, cleanPatch, createAiDm, dmSystem, FULL_EVERY, needFullBrief, PLAYER_GAP_MS, toolProfile, createTroubleReader, KEEP_LOGS, runPrompt, todoReasons, turnTrouble, wakeReasons, type DmFeed } from '../server/aidm.ts';
 import { tr } from '../shared/i18n/index.ts';
 import { startServer, type Verge } from '../server/app.ts';
 import { buildTurn, type RunResult, type TurnRun } from '../server/cli-agents.ts';
@@ -37,7 +37,7 @@ function rig(file: object | null = {}, s: GameState = (() => { const x = makeSta
   const feed: DmFeed = {
     look: () => 'LOOK-AT-TABLE',
     newsAfter: c => ({ got: hub.filter(e => e.n > c.hub), logs: [], cursor: { hub: hub.length, log: 0 } }),
-    lines: got => got.map(e => `${(e.event as any).who}: "${(e.event as any).text}"`),
+    lines: got => got.map(e => `${((e.event || e) as any).who}: "${((e.event || e.action) as any).text}"`),
     cursor: () => ({ hub: hub.length, log: 0 }),
     brief: prev => `SHORT-BRIEF after ${prev}`,
     snap: () => `snap@${hub.length}`,
@@ -166,6 +166,64 @@ test('aidm: the hourly cap stops runs until the oldest is an hour old', async t 
   await sleep(100);
   assert.equal(runs.length, 3);
   assert.match(runs[2].prompt, /n2/, 'the news waited');
+});
+
+test('aidm wake limit: one run per player per PLAYER_GAP_MS for their own news; a flood waits and merges; the DM chat and other players are not held', async t => {
+  const { dm, runs, hub, tick } = rig();
+  t.after(() => dm.stop());
+  await sleep(50);
+  const push = (e: object) => (hub.push({ n: hub.length + 1, t: 0, ...e } as HubEvent), dm.poke());
+  const says = (pl: string, who: string, text: string) => push({ kind: 'event', event: { type: 'say', who, text, pl } });
+  says('p2', 'Zib', 'one');
+  await sleep(120);
+  assert.equal(runs.length, 1);
+  runs[0].end();
+  await sleep(80);
+  for (let i = 0; i < 10; i++) says('p2', 'Zib', `flood ${i}`); // the pentest's run-burner, faster
+  await sleep(200);
+  assert.equal(runs.length, 1, 'the same player within the gap: held');
+  push({ kind: 'action', who: 'DM', role: 'dm', action: { type: 'dmChat', text: 'carry on' } });
+  await sleep(150);
+  assert.equal(runs.length, 2, 'the human DM is never held');
+  assert.match(runs[1].prompt, /flood 0[\s\S]*flood 9/, 'the held news came with it');
+  runs[1].end();
+  await sleep(80);
+  says('p2', 'Zib', 'again');
+  await sleep(150);
+  assert.equal(runs.length, 2, 'the gap counts from the last run that took their news');
+  says('p1', 'Wen', 'me too');
+  await sleep(150);
+  assert.equal(runs.length, 3, 'another player is not held');
+  assert.match(runs[2].prompt, /again[\s\S]*me too/);
+  runs[2].end();
+  await sleep(80);
+  says('p2', 'Zib', 'later');
+  await sleep(120);
+  assert.equal(runs.length, 3);
+  tick(PLAYER_GAP_MS);
+  dm.poke();
+  await sleep(150);
+  assert.equal(runs.length, 4, 'after the gap their news runs');
+  assert.match(runs[3].prompt, /later/);
+});
+
+test('aidm wake limit: player news never uses up the hour\'s reserve; the DM chat still gets a run', async t => {
+  const { dm, runs, hub, tick } = rig({ maxPerHour: 4 }); // reserve: 1 run
+  t.after(() => dm.stop());
+  await sleep(50);
+  const push = (e: object) => (hub.push({ n: hub.length + 1, t: 0, ...e } as HubEvent), dm.poke());
+  for (let i = 0; i < 4; i++) {
+    push({ kind: 'event', event: { type: 'say', who: 'Zib', text: `say ${i}`, pl: 'p2' } });
+    await sleep(120);
+    runs.at(-1)?.end();
+    await sleep(60);
+    tick(PLAYER_GAP_MS);
+  }
+  assert.equal(runs.length, 3, 'player news stops at 3 of 4');
+  push({ kind: 'action', who: 'DM', role: 'dm', action: { type: 'dmChat', text: 'status?' } });
+  await sleep(150);
+  assert.equal(runs.length, 4, 'the reserved run goes to the DM');
+  assert.match(runs[3].prompt, /say 3/, 'with the held news');
 });
 
 test('aidm: an AI turn left open gets two more runs, then the server ends it', async t => {
@@ -581,8 +639,8 @@ test('aidm wakes: speech, a gambit, the DM chat and an AI turn wake it; walks, t
   assert.deepEqual(wakeReasons(s, [ac('Chris', 'player', { type: 'move' }), ac('DM', 'dm', { type: 'settings' }), ac('DM', 'dm', { type: 'placeToken' })], []), []);
   assert.deepEqual(wakeReasons(s, [ev({ type: 'say', who: 'Wen', text: 'hi' })], []), ['Wen spoke']);
   assert.deepEqual(wakeReasons(s, [ac('DM', 'dm', { type: 'dmChat', text: 'spawn goblins' })], []), ['the human DM wrote to you']);
-  assert.deepEqual(wakeReasons(s, [ac('Chris', 'player', { type: 'talkReply' })], []), ['Chris: talkReply']);
-  assert.deepEqual(wakeReasons(s, [ac('Chris', 'player', { type: 'use' })], []), ['Chris: use'], 'out of a fight a hotbar use may need the DM');
+  assert.deepEqual(wakeReasons(s, [ac('Chris', 'player', { type: 'talkReply' })], []), ['player Chris: talkReply']);
+  assert.deepEqual(wakeReasons(s, [ac('Chris', 'player', { type: 'use' })], []), ['player Chris: use'], 'out of a fight a hotbar use may need the DM');
   assert.deepEqual(wakeReasons(s, [ac('Mia', undefined, { type: 'join', waiting: true })], []), ['Mia: join']);
   assert.deepEqual(wakeReasons(s, [], [{ n: 1, t: 0, kind: 'act', text: 'Wen tries to swing on the chandelier' } as any]), ['Wen tries to swing on the chandelier']);
   const table = createTable(s, { rng: () => 1 });

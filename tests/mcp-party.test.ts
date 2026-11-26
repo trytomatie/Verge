@@ -85,11 +85,20 @@ test('create_pc: a starter build for the class, at a level; grant_level levels i
   assert.match(await call('grant_level', { char: 'Ilse', subclass: 'Divination' }), /Ilse is now Wizard 2 \(School of Divination\)/);
   assert.match(await call('grant_level', { char: 'Ilse', subclass: 'Pyromancy' }), /No subclass "Pyromancy"/);
 
-  // a human plays it: the levels are granted, the player picks
+  // a human plays it: the levels are granted (once the DM allows the AI's grant: server/aigrants.ts), the player picks
   table.act(DM, { type: 'assign', player: 'p1', char: bram.id });
-  assert.match(await call('grant_level', { char: 'Bram', n: 2 }), /Chris picks on their level-up screen/);
+  assert.match(await call('grant_level', { char: 'Bram', n: 2 }), /Sent to the human DM for approval: 2 levels for Bram[\s\S]*Chris picks on their level-up screen/);
+  assert.equal(table.state.characters[bram.id].levelUps ?? 0, 0, 'nothing yet');
+  const held = table.state.queue.find(q => q.kind === 'aiGrant')!;
+  assert.ok(table.act(DM, { type: 'aiGrantDecide', id: held.id, ok: true }).ok);
   assert.equal(table.state.characters[bram.id].levelUps, 2);
   assert.equal(table.state.characters[bram.id].sheet.level, 4);
+  // its player is connected: the AI makes no level-up choices for them, setting or not
+  table.state.players.p1.online = true;
+  table.act(DM, { type: 'settings', patch: { aiGrants: true } });
+  assert.match(await call('grant_level', { char: 'Bram', auto: true }), /^Refused: Bram's player Chris is connected: they make their own level-up choices/);
+  table.state.players.p1.online = false;
   assert.match(await call('grant_level', { char: 'Bram', auto: true }), /Fighter 5/);
+  table.act(DM, { type: 'settings', patch: { aiGrants: false } });
   assert.match(await call('grant_level', { char: 'Kobold' }), /not a PC/);
 });

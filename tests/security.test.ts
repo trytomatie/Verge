@@ -11,10 +11,11 @@ import WebSocket from 'ws';
 import type { IncomingMessage } from 'node:http';
 import type { GameState } from '../shared/types.ts';
 import { startServer } from '../server/app.ts';
-import { COOKIE, failureCount, loginBlocked, makeAuth, originOk, recordFailure, resetFailures, type Config } from '../server/auth.ts';
+import { clientIp, COOKIE, failureCount, ipKey, loginBlocked, makeAuth, originOk, recordFailure, resetFailures, type Config } from '../server/auth.ts';
 import { admitted, joinPlayer, loginPlayer } from '../server/lobby.ts';
 import { createTable } from '../server/table.ts';
 import { viewFor } from '../server/view.ts';
+import { portraitOf, sameSiteImage } from '../shared/portrait.ts';
 import { makeState, sheet } from './fixture.ts';
 
 const DM = { role: 'dm' } as const;
@@ -87,6 +88,28 @@ test('auth: 5 failed logins per IP in 10 minutes block it; the failures map is p
   }
 });
 
+test('auth: a flood of failures from many IPs blocks only IPs that failed; IPv6 counts per /64; forwarded headers only from this machine', () => {
+  resetFailures();
+  for (let i = 0; i < 60; i++) recordFailure(`5.0.${i >> 8}.${i & 255}`);
+  assert.equal(loginBlocked('9.9.9.9'), false, 'a clean IP still gets its try (with the right secret it gets in)');
+  assert.equal(loginBlocked('5.0.0.1'), true, 'an IP with a failure of its own is blocked during the flood');
+  resetFailures();
+  assert.equal(ipKey('2001:db8:1:2:aaaa::1'), ipKey('2001:db8:1:2:ffff:1:2:3'), 'one /64');
+  assert.notEqual(ipKey('2001:db8:1:2::1'), ipKey('2001:db8:1:3::1'));
+  assert.equal(ipKey('2001:0db8:0001:0002:0:0:0:1'), '2001:db8:1:2::/64');
+  assert.equal(ipKey('::1'), '0:0:0:0::/64');
+  assert.equal(ipKey('1.2.3.4'), '1.2.3.4');
+  for (let i = 0; i < 5; i++) recordFailure(`2001:db8:1:2::${i + 1}`); // a new address per try
+  assert.equal(loginBlocked('2001:db8:1:2::abcd'), true, 'the whole /64 is blocked');
+  assert.equal(loginBlocked('2001:db8:1:3::1'), false);
+  resetFailures();
+  const peer = (remoteAddress: string, headers: Record<string, string>) => ({ headers, socket: { remoteAddress } }) as unknown as IncomingMessage;
+  assert.equal(clientIp(peer('127.0.0.1', { 'cf-connecting-ip': '8.8.8.8' })), '8.8.8.8', 'cloudflared on this machine');
+  assert.equal(clientIp(peer('10.0.0.5', { 'cf-connecting-ip': '8.8.8.8', 'x-forwarded-for': '8.8.4.4' })), '10.0.0.5', 'anyone else: their own address');
+  assert.equal(originOk(peer('10.0.0.5', { host: '10.0.0.9:8090', 'x-forwarded-host': 'evil.example', origin: 'https://evil.example' })), false, 'x-forwarded-host only from this machine');
+  assert.equal(originOk(peer('127.0.0.1', { host: '127.0.0.1:8090', 'x-forwarded-host': 'table.example.com', origin: 'https://table.example.com' })), true);
+});
+
 /* ------------------------------------------------------------- the lobby */
 
 test('name takeover: a known name without its cookie waits for the DM, or is refused while that player is here', () => {
@@ -153,14 +176,47 @@ test('setSheet: a player may change their own look and notes, never gold, invent
   assert.equal(sh().notes, 'Scar over the left eye');
   assert.equal(table.act(P1, { type: 'setSheet', char: 'wen', patch: { notes: { evil: true } } }).ok, false, 'notes are text');
   assert.equal(table.act(P1, { type: 'setSheet', char: 'wen', patch: { notes: 'x'.repeat(5001) } }).ok, false, 'and not huge');
-  for (const portrait of ['javascript:alert(1)', 'data:text/html,<b>', '//evil.example/x.png', '/c/x.png" onerror="alert(1)', 'x'.repeat(600), 42])
+  // portraits: only pictures from this server; an outside link would leak every viewer's IP to its host (L1)
+  for (const portrait of ['javascript:alert(1)', 'data:text/html,<b>', '//evil.example/x.png', '/c/x.png" onerror="alert(1)', 'x'.repeat(600), 42, 'https://tracker.example/p.png?u=1', 'http://example.com/a.png', '/c/../verge.config.json', '/api/session', '/assets/x.png?u=1'])
     assert.equal(table.act(P1, { type: 'setSheet', char: 'wen', patch: { portrait } }).ok, false, String(portrait));
-  for (const portrait of ['/c/portraits/wen.png', '/assets/portraits/a.png', 'https://example.com/a.png'])
+  assert.equal(table.act(P1, { type: 'setSheet', char: 'wen', patch: { portrait: 'https://tracker.example/p.png?u=1' } }).errorKey, 'err.portraitSite');
+  for (const portrait of ['/c/portraits/wen.png', '/assets/portraits/a.png', '/c/guild-of-last-resort/maps/uploaded%20pic.webp'])
     assert.ok(table.act(P1, { type: 'setSheet', char: 'wen', patch: { portrait } }).ok, portrait);
+  assert.equal(table.act(P1, { type: 'setSheet', char: 'wen', patch: { portraitDm: true } }).errorKey, 'err.notAllowed', 'players cannot mark their own link as the DM\'s');
   assert.equal(table.act(P1, { type: 'setSheet', char: 'wen', patch: null }).ok, false);
-  // the DM still sets anything
+  // the DM still sets anything, an outside portrait too (their choice): marked, so it shows on the PC
   assert.ok(table.act(DM, { type: 'setSheet', char: 'wen', patch: { gold: 50, inventory: [{ name: 'Rope' }] } }).ok);
   assert.equal(sh().gold, 50);
+  assert.ok(table.act(DM, { type: 'setSheet', char: 'wen', patch: { portrait: 'https://example.com/a.png' } }).ok);
+  assert.equal(sh().portraitDm, true);
+  assert.equal(portraitOf(table.state.characters.wen), 'https://example.com/a.png');
+  assert.equal(table.act(DM, { type: 'setSheet', char: 'wen', patch: { portrait: 'https://x.example/a.png") url("y' } }).ok, false, 'no CSS break-out');
+  table.act(P1, { type: 'setSheet', char: 'wen', patch: { portrait: '/c/portraits/wen.png' } });
+  assert.equal(sh().portraitDm, undefined, 'a player picture clears the mark');
+});
+
+test('portraits: an outside link a player set in an old save is never loaded; NPCs keep the DM\'s links; the creator keeps same-site only', () => {
+  const s = makeState();
+  s.characters.wen.player = 'p1';
+  s.characters.wen.sheet.portrait = 'https://tracker.example/p.png?u=1'; // an old save from before the fix
+  assert.equal(portraitOf(s.characters.wen), undefined, 'the clients draw the initials instead');
+  assert.equal(portraitOf({ kind: 'npc', sheet: { portrait: 'https://art.example/kobold.png' } }), 'https://art.example/kobold.png', 'only the DM side edits NPCs');
+  assert.equal(portraitOf({ kind: 'pc', sheet: { portrait: '/assets/portraits/a.png' } }), '/assets/portraits/a.png');
+  assert.equal(portraitOf({ kind: 'pc', sheet: { portrait: 'data:image/png;base64,iVBORw0KGgo=' } }), 'data:image/png;base64,iVBORw0KGgo=');
+  assert.ok(!sameSiteImage('/c/a/../../x.png') && !sameSiteImage('https://example.com/a.png') && sameSiteImage('/c/x/a.png'));
+  // the client's Portrait and token draw through portraitOf (client/src/ui.tsx, client/src/map/tokens.ts)
+  for (const f of ['client/src/ui.tsx', 'client/src/map/tokens.ts']) assert.match(fs.readFileSync(f, 'utf8'), /portraitOf\(c\)/, f);
+  // the fight replay keeps no outside link of a PC either
+  const table = createTable(s);
+  table.act(DM, { type: 'startCombat' });
+  const cast = Object.values(table.state.fights?.at(-1)?.cast || {}) as { name: string; portrait?: string }[];
+  assert.ok(cast.length && !cast.some(c => c.portrait?.startsWith('http')), JSON.stringify(cast));
+  // a new PC from the creator: an outside portrait is dropped
+  s.settings.allowCreate = true;
+  const t2 = createTable(s);
+  t2.act(P1, { type: 'rollAbilities' });
+  const r = t2.act(P1, { type: 'createCharacter', input: { name: 'Mira', race: 'human', cls: 'fighter', background: 'soldier', method: 'standard', base: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }, portrait: 'https://tracker.example/p.png' } });
+  if (r.ok) assert.ok(!Object.values(t2.state.characters).some(c => c.sheet.portrait?.startsWith('http')));
 });
 
 test('say: a player speaks only as their own PC or name; `as` is for the DM side voicing NPCs', () => {
@@ -295,6 +351,25 @@ test('HTTP: no path trick reaches the config or the saves; /c/ serves only media
     assert.deepEqual(await (await fetch(`${v.url}/api/tunnel`, { headers: dmc })).json(), { running: false, url: '', missing: false });
     assert.deepEqual(await (await fetch(`${v.url}/api/tunnel`, { method: 'POST', headers: dmc, body: '{"op":"close"}' })).json(), { running: false, url: '', missing: false });
   } finally {
+    await v.stop();
+  }
+});
+
+test('HTTP login: during a flood of wrong passwords from many IPs the right password and the DM link still work; reserved names are refused', async () => {
+  resetFailures();
+  const v = await startServer(server());
+  try {
+    const from = (ip: string) => ({ 'x-forwarded-for': ip }); // the server's peer is this machine: as cloudflared sends it
+    for (let i = 0; i < 60; i++) assert.equal((await login(v.url, 'Eve', 'guess' + i, from(`5.0.0.${i}`))).status, 401);
+    assert.equal((await login(v.url, 'Ana', v.cfg.password, from('9.9.9.9'))).status, 200, 'the right password from a clean IP');
+    assert.equal((await login(v.url, 'Eve', v.cfg.password, from('5.0.0.1'))).status, 429, 'an IP that failed waits');
+    const dm = await fetch(`${v.url}/dm?key=${encodeURIComponent(v.cfg.dmKey)}`, { redirect: 'manual', headers: from('9.9.9.10') });
+    assert.equal(dm.status, 302, 'the DM link works');
+    const r = await login(v.url, 'D.M.', v.cfg.password, from('9.9.9.11'));
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).errorKey, 'err.nameReserved');
+  } finally {
+    resetFailures();
     await v.stop();
   }
 });

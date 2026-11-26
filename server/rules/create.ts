@@ -14,6 +14,8 @@ import { cleanSpriteId } from '../../shared/look.ts';
 import { sizeCells } from '../../shared/grid.ts';
 import { arrivalSquares } from '../../shared/scenes.ts';
 import { controls, isDmSide, newId, refuse, scene, type Ctx, type Handler } from '../table.ts';
+import { cleanPlayerName, reservedName } from '../../shared/safetext.ts';
+import { sameSiteImage } from '../../shared/portrait.ts';
 
 const PORTRAIT = /^(\/c\/[\w./-]{1,200}|\/assets\/[\w./-]{1,200}|data:image\/png;base64,[A-Za-z0-9+/=]{1,60000})$/;
 
@@ -47,13 +49,16 @@ export const createHandlers: Record<string, Handler> = {
     if (!dm && !s.settings.allowCreate) return refuse('err.cc.notAllowed');
     const inp = a.input;
     if (!inp || typeof inp !== 'object' || !String(inp.name || '').trim()) return refuse('err.cc.name');
+    inp.name = cleanPlayerName(inp.name, 60); // one line, no invisible characters (shared/safetext.ts)
+    if (!inp.name) return refuse('err.cc.name');
+    if (!dm && reservedName(inp.name)) return refuse('err.nameReserved'); // a PC named "DM" or "System" would pass for the DM
     if (!(dm && a.override)) {
       // the DM rolls in the open too, but keeps no roll record: a DM creation with method 'roll' only needs sane scores
       const rolled = dm && inp.method === 'roll' ? Object.values(inp.base || {}).map(Number) : pl?.rolls;
       const err = validateCreate(inp, rolled);
       if (err) return err;
     }
-    if (inp.portrait && !PORTRAIT.test(String(inp.portrait))) inp.portrait = undefined;
+    if (inp.portrait && !(PORTRAIT.test(String(inp.portrait)) && sameSiteImage(inp.portrait))) inp.portrait = undefined; // same-site only (shared/portrait.ts)
     inp.sprite = cleanSpriteId(inp.sprite);
     let gold = 0;
     if (inp.gold && START_GOLD[inp.cls]) {

@@ -1,6 +1,7 @@
 // Character creation, BG3-style: steps on the left (Race, Class, Background, Abilities, Spells,
 // Appearance, Review), the step in the middle, the live sheet on the right. Rules and checks come from
 // shared/create.ts (the same code the server validates with); the server rolls the dice.
+import { sameSiteImage } from '../../../shared/portrait.ts';
 import { useMemo, useState } from 'react';
 import '../dm/setup.css'; // the sprite picker's captions
 import { BACKGROUNDS, backgroundOf, TOOL_GROUPS } from '../../../shared/backgrounds.ts';
@@ -379,7 +380,7 @@ function SpellStep({ inp, set }: StepProps) {
 function LookStep({ state, inp, set }: StepProps & { state: GameState }) {
   const list = useSprites();
   const [fromSprite, setFromSprite] = useState('');
-  const portraits = [...new Set(Object.values(state.characters).map(c => c.sheet.portrait).filter((p): p is string => !!p && !p.startsWith('data:')))];
+  const portraits = [...new Set(Object.values(state.characters).map(c => c.sheet.portrait).filter((p): p is string => sameSiteImage(p) && !p.startsWith('data:')))]; // same-site only (shared/portrait.ts)
   const [lastLook, setLastLook] = useState(isLook(inp.sprite) ? inp.sprite : lookId(DEFAULT_LOOK));
   const built = isLook(inp.sprite);
   const pickSprite = async (id: string) => {

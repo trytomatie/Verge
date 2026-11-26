@@ -178,19 +178,19 @@ test('AI player: look marks the spell "note:", cast refuses without one and take
   assert.match(await call(zibAi, 'look'), /Minor Illusion \([^)]*note: What does the illusion look or sound like\?/);
   assert.match(await call(zibAi, 'cast', { spell: 'Minor Illusion', at: [4, 4] }), /^Refused: Say what Minor Illusion does/);
   const out = await call(zibAi, 'cast', { spell: 'Minor Illusion', at: [4, 4], note: 'A locked chest that rattles' });
-  assert.match(out, /says what Minor Illusion does: A locked chest that rattles/);
+  assert.match(out, /says what Minor Illusion does: "A locked chest that rattles"/);
   const q = aiTable.state.queue.find(x => x.kind === 'cast');
   assert.ok(q && q.from === 'ai-zib' && q.text.includes('A locked chest that rattles'));
 });
 
 test('AI DM: look_at_table lists the spell to rule on, rule settles it; use_action passes a note', async () => {
-  assert.match(await call(dmAi, 'look_at_table'), /spell to rule on from Codex: Zib: Minor Illusion: A locked chest that rattles/);
+  assert.match(await call(dmAi, 'look_at_table'), /spell to rule on from player Codex: "Zib: Minor Illusion: A locked chest that rattles"/);
   assert.match(await call(dmAi, 'hotbar', { char: 'Wen' }), /Message \[.*note: say what it makes or does/);
   const q = aiTable.state.queue.find(x => x.kind === 'cast')!;
   const r = await call(dmAi, 'rule', { queue: q.id, allow: true, text: 'The chest rattles; the guard looks over' });
   assert.doesNotMatch(r, /Refused/);
   assert.equal(aiTable.state.queue.length, 0);
   const said = await call(dmAi, 'use_action', { char: 'Wen', action: 'Message', targets: ['Zib'], note: 'Zib: run, now' });
-  assert.match(said, /says what Message does: Zib: run, now/);
+  assert.match(said, /says what Message does: "Zib: run, now/);
   assert.equal(aiTable.state.queue.length, 0, 'the DM side queues nothing for itself');
 });

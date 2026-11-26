@@ -15,8 +15,16 @@ export const TEXT = 4000; // a line, a description, a chat message
 export const LONG = 50000; // notes, journal and handout bodies, memory summaries
 export const URL = 2_000_000; // an image url or data: url
 
-/** A string, control characters removed, at most `max` long. */
-export const str = (max = TEXT) => z.string().max(max).transform(clean);
+/** One line: line breaks and tabs become spaces, then clean. Names and one-line texts (a say, a gambit): a line
+ *  break there has no use, and in text that reaches the AI it could start a line that looks like the DM's
+ *  (shared/safetext.ts renders player text for the AI on top of this). */
+export const oneLine = (s: string) => clean(s.replace(/\r\n|[\n\r\u000b\u000c\u0085\u2028\u2029\t]/g, ' '));
+
+/** A string, control characters removed, at most `max` long. Up to NAME long (names, labels, titles, ids) it is
+ *  one line (oneLine); longer texts keep their line breaks (notes, descriptions). */
+export const str = (max = TEXT) => z.string().max(max).transform(max <= NAME ? oneLine : clean);
+/** A one-line text longer than a name (a say, a gambit, a cast note, a talk answer). */
+export const line = (max = TEXT) => z.string().max(max).transform(oneLine);
 /** An id (token, character, scene...). */
 export const id = () => str(ID);
 /** A finite number (NaN and Infinity are refused). */
