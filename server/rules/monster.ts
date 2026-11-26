@@ -39,7 +39,8 @@ export function parseTactics(text = '') {
     support: /support|heal/.test(t), // heals allies sooner
     weakest: /weak|lowest|wounded|skirmish/.test(t),
     distance: /keep (?:their |its )?distance|ranged|snipe|skirmish/.test(t),
-    hold: /\bhold\b|\bguard\b|stay put/.test(t),
+    // not "guard": "veterans guard Zoran" (protect him) froze the whole fight, Zoran too; not the spells Hold Person / Monster
+    hold: /\bhold\b(?! (?:person|monster))|stay put/.test(t),
     finish: /finish|downed|fallen/.test(t),
     aggressive: /aggress|berserk|reckless|charge/.test(t), // closes in even with a bow or spells
     boss: /\bboss\b/.test(t), // daily spells first, control all fight

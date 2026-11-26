@@ -381,6 +381,9 @@ test('bundled server (esbuild, as in the app) starts outside the repo and answer
   );
   const out = path.join(dir, 'out', 'server.mjs');
   await build(bundleOptions(entry, out));
+  // no code loads a .ts file by path at runtime: the app has only this one file (the AI DM's hotbar did that once
+  // and failed in every installed app)
+  assert.doesNotMatch(fs.readFileSync(out, 'utf8'), /\.ts["'`]\s*,\s*import\.meta\.url/);
   const child = spawn(process.execPath, [out], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });
   try {
     const url = await new Promise<string>((ok, fail) => {
