@@ -965,6 +965,18 @@ other PCs and runs the table).
   picks `?lang=`, then localStorage `verge.lang`, then the browser; pickers in DM Settings and the sheet
   drawer. Still English: DM-only refusals (fight/initiative/rest/rule/scene/token admin), DM queue texts,
   spell descriptions and damage types, roll labels, the AI prompt, the map dev harness.
+- **Setting up a table** (`shared/setup.ts`, texts `shared/i18n/setup.{en,de}.ts`, CSS `client/src/dm/setup.css`, tests
+  `tests/setup.test.ts`, e2e `getting-started`, `scene-editor`, `library`, `campaign-reset`, `launcher` specs):
+  Getting started card (`dm/GettingStarted.tsx`, in the map's `.join-stack`): `setupSteps` (map picture, library entry,
+  a non-seat player), `showSetup` = not `settings.setupHidden` (DM-only, saved per campaign) and not all done; its
+  buttons ask Browse for a tab through the window event `DM_TAB` and open `InvitePopup` (TableControls.tsx). Scene
+  editor = a fixed dialog (`.scened-back`), `sceneNameFromFile` names a picked picture, drag helpers before the pixel
+  fields. `NotesBox` (label, placeholder, "Saved"). `hasStory` folds MemorySection for NPCs behind "+ Add story
+  details". Settings: `WALK_SPEEDS` / `walkSpeedOf` for `animMs`; one Sound section (SoundPicker heads it, Toggle
+  `ariaLabel` with no visible label); StreamLink masks the key until Show; `keepUnits` (shared/units.ts) pins the
+  shown units before a language switch by hand (units.tsx `keepUnitsOnLangSwitch`, called by LangPicker). TimePicker's
+  calendar / clock / clear live in a ⋯ menu (e2e helper `timeMenu` in `tests/e2e/join.ts`); saving a calendar with
+  no day sets day 1. Quick-bar tips show on focus too.
 - **Lobby** (`server/lobby.ts`): `settings.approval` (set at start with `--tunnel`): `joinPlayer` gives a
   new name `Player.lobby = 'waiting'` + a 'join' queue item; handlers `approve` (`always` ->
   `settings.allowNames`), `deny`, `kick` (DM; the AI only with `settings.aiApproves`). main.ts sends a
@@ -983,7 +995,9 @@ other PCs and runs the table).
   playersRollInit (startCombat: `Combatant.waiting`, handler `rollInitiative`), surfaces (see Surfaces). UI
   `client/src/dm/TableRules.tsx`.
 - **Campaigns** (`server/campaigns.ts`): list/create (empty or template, files copied into the save)/
-  duplicate/remove (never the active one)/export+import (one JSON, files base64). Seeds come from two folders:
+  duplicate/remove (never the active one; a campaign with a seed is reset: its save folder with history moves to
+  `saves/.backups/<id>/<ms>/`, `BACKUPS_KEEP` = 3, `CampaignInfo.backup` = the newest; op `restore` swaps the
+  newest back, the replaced save becoming a backup; never the active one)/export+import (one JSON, files base64). Seeds come from two folders:
   **built-in** `campaigns/<id>/` (in git; the installer ships only the ids in `desktop/check-package.ts`
   `SEEDS`) and **custom** (`campaigns-custom/`, gitignored; `--custom-campaigns <dir>`; the app's
   `<data>/campaigns`), same shape, resolved by `store.ts campaignDir(id, [builtIn, custom])`; a built-in id wins
@@ -1142,7 +1156,10 @@ other PCs and runs the table).
   externals electron, vite, ws's optional natives, sharp). On open `desktop/main.ts` shows the launcher
   (`client/launcher.html` + `client/src/launcher/`, a Vite page in dist/, served over `verge://app/` from
   `dist/` and `assets/` so the UI kit's `/assets/` URLs work; sandboxed, talks only through
-  `desktop/preload.ts` -> `desktop/dist/preload.cjs` IPC: info/start/open/quit) and no server runs. Start
+  `desktop/preload.ts` -> `desktop/dist/preload.cjs` IPC: info/start/create/open/quit; create = `table.create` ->
+  `campaignStore.create(name)`, an empty save-only campaign, then the launcher re-renders with it picked; the Port
+  and the campaigns / saves folders sit under Advanced, opened when `StartResult.code === 'port'`; e2e
+  `launcher.spec.ts` with a fake `window.verge`) and no server runs. Start
   runs `startServer` in the main process (`desktop/table.ts`: no Electron, unit-tested; campaign list straight
   from `campaignStore`, the pick is written to the config), then sets the DM cookie (`auth.token`) in the
   window's session (no key in a URL); tray Stop table saves, stops and shows the launcher again; closing the
