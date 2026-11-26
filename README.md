@@ -476,7 +476,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   the turn to every creature you run (monsters, and PCs no online player has); a player's turn closes it.
 - **Right:** cards. Clicking a token, an initiative row, a log line or an NPC opens its card (HP change,
   conditions, hide/reveal, rollable stat block). **Pin** keeps a card on the side. Cards scroll by themselves, so the tabs below stay on screen. The tabs
-  are one row (scroll it sideways, or **▾** lists them all): NPC library (Place
+  all show at once, in as many rows as the panel needs: NPC library (Place
   on map), scenes, party (who plays which PC), campaign notes (with **Topics** below: one secret or plot
   thread each, which you or the AI DM add; open one to edit it, **Resolved** when it's done, Delete asks
   twice; and **Rulings**: the calls made at the table, newest first, ✕ deletes one), the AI, settings (language English /
