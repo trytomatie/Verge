@@ -70,7 +70,7 @@ test('stream over MCP: look lines, chat_vote, the result in wait_for_events, a c
   const since2 = sinceOf(got);
   const w2 = call('wait_for_events', { since: since2, timeout_s: 5 });
   setTimeout(() => stream.act(DM, { type: 'streamApprove', id: stream.saved.pending[0].id, ok: true }), 50);
-  assert.match(await w2, /Twitch chat filled the chaos meter\. Something from the DM's list, to weave in when it fits: A sudden downpour/);
+  assert.match(await w2, /Twitch chat filled the chaos meter\. Something from the DM's list, to weave in when it fits: "A sudden downpour/);
   // a background NPC named after a viewer
   const placed = await call('place_token', { libraryId: 'Kobold', x: 6, y: 6, name_from_chat: true });
   assert.match(placed, /Named zed \(a viewer's name from the pool\)/);

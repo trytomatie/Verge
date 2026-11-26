@@ -128,7 +128,7 @@ test('actions go through table.act as the seat\'s player; refusals are the engin
   assert.match(await call(wen, 'move', { toward: 'Kobold' }), /Done|moved|^$/);
   const tw = table.state.scenes.s1.tokens.tw;
   assert.ok(Math.max(Math.abs(tw.x - 5), Math.abs(tw.y - 1)) === 1, `next to the kobold: ${tw.x},${tw.y}`);
-  assert.match(await call(wen, 'say', { text: 'Hello there', to: 'Kobold' }), /Wen → Kobold: "Hello there"/);
+  assert.match(await call(wen, 'say', { text: 'Hello there', to: 'Kobold' }), /player Codex \(as Wen → Kobold\) says: "Hello there"/);
 });
 
 test('a seat cannot act for another PC or as the DM', async () => {
@@ -175,7 +175,7 @@ test('wakes when an NPC talks to the PC with options; choose answers', async () 
   const t = await call(wen, 'wait_for_my_turn', { timeout_s: 2 });
   assert.match(t, /Kobold talks to you/);
   assert.match(t, /1\. "A friend\."/);
-  assert.match(await call(wen, 'choose', { option: 1 }), /Wen: "A friend\."/);
+  assert.match(await call(wen, 'choose', { option: 1 }), /player Codex \(as Wen\) says: "A friend\."/);
   assert.match(await call(wen, 'wait_for_my_turn', { timeout_s: 0 }), /Nothing needs you/);
 });
 
@@ -204,8 +204,8 @@ test('wakes when someone names the PC or the DM asks the table; AI seats stop wa
 test('remember / recall: the PC\'s own notes, kept between runs', async () => {
   assert.match(await call(wen, 'remember', { text: 'The kobold answered to "friend".', pin: true }), /Noted/);
   const c2 = await connect(wenKey); // a fresh run
-  assert.match(await call(c2, 'recall'), /The kobold answered to "friend"\./);
-  assert.match(await call(c2, 'look'), /Your notes .*\n {2}- The kobold answered/);
+  assert.match(await call(c2, 'recall'), /"The kobold answered to \\"friend\\"\." \(written by the player\)/);
+  assert.match(await call(c2, 'look'), /Your notes .*\n {2}- "The kobold answered/);
   await c2.close();
 });
 

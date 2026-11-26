@@ -43,6 +43,7 @@ export interface Sheet {
   background?: string;
   role?: string; // one line: "the city's worst pickpocket"
   portrait?: string; // asset url
+  portraitDm?: boolean; // the DM set an outside portrait link on this PC: shown (shared/portrait.ts); players only use same-site pictures
   sprite?: string; // sprite id (assets/sprites/index.json)
   voice?: Voice; // speech blips (shared/audio.ts); unset = defaultVoice from name and size
   abilities: Record<Ability, number>;
@@ -590,6 +591,7 @@ export interface LogEntry {
   key?: string; // translation key (shared/i18n): clients render t(key, params) in their own language
   params?: Record<string, string | number>;
   who?: string; // speaker / actor name
+  pl?: Id; // a say a player sent (their id): the AI reads it as "player <name> says" (server/ailog.ts)
   secret?: boolean; // DM-only
   for?: Id; // a secret line this player sees too (what a magic item tells its user alone)
   ai?: boolean; // made by the AI (labelled)
@@ -598,7 +600,7 @@ export interface LogEntry {
 
 export interface QueueItem {
   id: Id;
-  kind: 'creative' | 'ruling' | 'join' | 'ai' | 'cast'; // cast: what a spell makes or does, for the DM to rule on (shared/spells/notes.ts)
+  kind: 'creative' | 'ruling' | 'join' | 'ai' | 'cast' | 'aiGrant'; // cast: what a spell makes or does, for the DM to rule on (shared/spells/notes.ts); aiGrant: the AI's grant to a player's PC, waiting for the DM (server/aigrants.ts)
   text: string;
   from?: string;
   data?: unknown;
@@ -628,6 +630,7 @@ export interface Settings {
   // lobby (server/lobby.ts)
   approval?: boolean; // new names wait for the DM's OK (switched on at start when tunnelled)
   aiApproves?: boolean; // the AI may approve/deny joins
+  aiGrants?: boolean; // the AI may give players' PCs gold, items, levels and healing without the DM's OK (server/aigrants.ts; default off)
   allowNames?: string[]; // names let in without asking
   // table rules; unset = the default behaviour named here
   showDamage?: boolean; // false: players see no damage numbers (default: they do)
@@ -700,6 +703,7 @@ export interface MemoryFact {
   text: string;
   about?: Id[]; // character ids it concerns
   pin?: boolean; // important: never folded into `earlier`
+  by?: 'player'; // written by the PC's own player (an AI seat's notes): the AI DM reads it as theirs, not as fact
 }
 
 /** A DM note topic (server/dmtools.ts): one secret or plot thread kept apart from the general notes, so it

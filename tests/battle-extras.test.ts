@@ -201,7 +201,7 @@ test('assign_battle over real MCP: strict arguments, hand out and take back, loo
     assert.match(await call('assign_battle', { char: 'Zib', player: 'Nobody' }), /No player "Nobody"/);
     assert.match(await call('assign_battle', { char: 'Zib', player: 'chris' }), /Chris also plays Zib in this fight/);
     assert.equal(table.state.combat?.extra?.zib, 'p1');
-    assert.match(await call('look_at_table'), /Zib \(zib, [^)]*\) - Chris \(this fight\)/);
+    assert.match(await call('look_at_table'), /Zib \(zib, [^)]*\) - player Chris \(this fight\)/);
     assert.match(await call('use_action', { char: 'Zib', action: 'Dodge' }), /Zib is played by Chris: never act for them/);
     table.state.players.p1.online = false;
     assert.match(await call('look_at_table'), /Chris \(this fight, offline -> you play it\)/);

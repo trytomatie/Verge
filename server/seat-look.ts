@@ -15,18 +15,22 @@ import { hdText, hitDice } from '../shared/hitdice.ts';
 import { adjFt, coverAc, gap } from './rules/core.ts';
 import { reachOf } from './rules/opportunity.ts';
 import { viewFor } from './view.ts';
+import { aiName, flat, said } from '../shared/safetext.ts';
+import { logText, sayLine } from './ailog.ts';
 
 const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 3) + '...' : s);
 const mod = (n: number) => { const m = Math.floor((n - 10) / 2); return m >= 0 ? `+${m}` : String(m); };
 const ORD = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
 
-/** A log line as the player reads it (no AI or secret markers: players never get secret lines). */
-export function logLine(e: LogEntry): string {
-  if (e.kind === 'say') return `${e.who}: "${e.text}"`;
-  if (e.kind === 'narr') return `DM (narration): ${e.text}`;
-  if (e.kind === 'roll' && e.key && e.key !== 'log.roll') return `${e.who ? e.who + ': ' : ''}${e.text}`;
-  if (e.kind === 'roll') return `${e.who} rolled ${e.text}`;
-  return `${e.who ? e.who + ' ' : ''}${e.text}`;
+/** A log line as the player reads it (no AI or secret markers: players never get secret lines). Other players'
+ *  text on one line, quoted and labelled (server/ailog.ts), so a human can't pass for the DM to an AI seat. */
+export function logLine(e: LogEntry, s?: Pick<GameState, 'players'>): string {
+  if (e.kind === 'say') return sayLine(s, e.who, e.text, e.pl);
+  if (e.kind === 'narr') return `DM (narration): ${flat(e.text)}`;
+  const who = e.who ? aiName(e.who, 80) : '', text = logText(e);
+  if (e.kind === 'roll' && e.key && e.key !== 'log.roll') return `${who ? who + ': ' : ''}${text}`;
+  if (e.kind === 'roll') return `${who} rolled ${text}`;
+  return `${who ? who + ' ' : ''}${text}`;
 }
 
 /** The player's view, their PC and its token. */
@@ -145,16 +149,16 @@ export function seatLook(s: GameState, pid: Id, label: string): string {
   if (v.talk) {
     const tk = v.talk;
     const forMe = tk.to === me.id && tk.options.length;
-    L.push(`Conversation: ${tk.npc} says "${cut(tk.line, 400)}"${tk.to && tk.to !== me.id ? ` (to ${v.characters[tk.to]?.sheet.name || 'someone else'})` : ''}`);
+    L.push(`Conversation: ${aiName(tk.npc)} says ${said(tk.line, 400)}${tk.to && tk.to !== me.id ? ` (to ${v.characters[tk.to]?.sheet.name || 'someone else'})` : ''}`);
     if (forMe) L.push('Your answers (choose option=N, or say your own words with choose text=...):', ...tk.options.map((o, i) => `  ${i + 1}. "${o.text}"${o.skill ? ` (${o.skill}${o.dc ? ` DC ${o.dc}` : ''} check)` : ''}`));
   }
   if (v.narration?.text) L.push(`Last narration: ${cut(v.narration.text, 400)}`);
   const m = s.memory?.[memKey(me)]; // the PC's own memory only (others' stay DM-only)
   if (m && (m.facts.length || m.summary)) {
     L.push(`Your notes (remember adds one; recall shows all):${m.summary ? ` ${cut(m.summary, 200)}` : ''}`);
-    for (const f of m.facts.slice(-6)) L.push(`  - ${cut(f.text, 160)}`);
+    for (const f of m.facts.slice(-6)) L.push(`  - ${said(f.text, 160)}`);
   }
   const recent = v.log.slice(cb ? -15 : -10);
-  if (recent.length) L.push('Recent:', ...recent.map(e => '  ' + cut(logLine(e), 300)));
+  if (recent.length) L.push('Recent:', ...recent.map(e => '  ' + cut(logLine(e, v), 300)));
   return L.join('\n');
 }

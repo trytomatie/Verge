@@ -1,7 +1,7 @@
 // Action schemas for the fight handlers: server/rules/combat.ts (initiative, turns, the hotbar's `use`, death
 // saves, rests, gambits and rulings) and server/rules/spells.ts (`react`).
 import { z } from 'zod';
-import { act, arr, bool, id, ID, NAME, num, pt, str, TEXT } from './base.ts';
+import { act, arr, bool, id, ID, line, NAME, num, pt, str, TEXT } from './base.ts';
 
 const ids = (max = 500) => arr(id(), max);
 
@@ -26,12 +26,12 @@ export const combatActions = [
     slot: num().optional(),
     ritual: bool().optional(),
     meta: arr(str(ID), 20).optional(), // Metamagic options
-    note: str(TEXT).optional(), // what an open-ended spell makes or does (cleanNote keeps 200)
+    note: line(TEXT).optional(), // what an open-ended spell makes or does (cleanNote keeps 200)
   }),
   act('deathSave', { char: id().optional() }),
   // kind optional: the handler refuses anything but short / long itself ("Short or long rest?")
   act('rest', { kind: str(ID).optional(), chars: ids(100).optional() }),
-  act('creative', { char: id().optional(), text: str(TEXT).optional() }), // the handler keeps 300
+  act('creative', { char: id().optional(), text: line(TEXT).optional() }), // the handler keeps 300
   act('rule', {
     queue: id(),
     allow: bool().optional(),

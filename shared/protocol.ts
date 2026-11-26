@@ -14,9 +14,9 @@ export interface Action {
 /** One-off things that happened, for animations and sounds. State changes come separately as state. */
 export type GameEvent =
   | { type: 'walk'; token: Id; path: [number, number][]; run?: true; lift?: true } // run: Shift held (run animation; faster out of a fight); lift: no way there, the DM's hand carries it over
-  | { type: 'say'; token?: Id; who: string; text: string; ms: number }
+  | { type: 'say'; token?: Id; who: string; text: string; ms: number; pl?: Id } // pl: sent by this player (server/ailog.ts labels it for the AI)
   | { type: 'narrate'; text: string; banner: boolean }
-  | { type: 'roll'; who: string; label: string; expr: string; dice: number[]; total: number; secret?: boolean; token?: Id; res?: 'hit' | 'miss' | 'crit'; dmg?: number } // res, dmg: an attack roll's outcome for its popup, added once known (server/rules/core.ts attackRoll; the same as its log line says)
+  | { type: 'roll'; who: string; label: string; expr: string; dice: number[]; total: number; secret?: boolean; token?: Id; pl?: Id; res?: 'hit' | 'miss' | 'crit'; dmg?: number } // res, dmg: an attack roll's outcome for its popup, added once known (server/rules/core.ts attackRoll; the same as its log line says)
   | { type: 'anim'; token: Id; anim: string; target?: Id; at?: [number, number] }
   | { type: 'damage'; token: Id; amount: number; heal?: boolean; crit?: boolean; miss?: boolean; noNum?: boolean; kind?: string } // noNum: table rule hides the number; kind: the damage type (fire, slashing...), for the hit sound
   | { type: 'save'; token: Id; ok: boolean } // a saving throw against a known DC (the map tags it "Saved" / "Failed")

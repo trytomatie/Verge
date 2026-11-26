@@ -14,6 +14,7 @@ import type { Character, GameState, Id, Memory, MemoryFact } from '../shared/typ
 import { msg } from '../shared/i18n/index.ts';
 import { memKey } from '../shared/memory.ts';
 import type { HubEvent } from './events.ts';
+import { said } from '../shared/safetext.ts';
 import type { GameEvent } from '../shared/protocol.ts';
 import { isDmSide, type Ctx, type Handler } from './table.ts';
 import { isRomance, isStage, SETBACK, STAGES, TRAIT_MAX, nextStage, type NpcTraits, type Stage } from '../shared/romance.ts';
@@ -122,7 +123,7 @@ export const memoryHandlers: Record<string, Handler> = {
     let fact: MemoryFact | undefined;
     if (text) {
       if (a.pin && m.facts.filter(f => f.pin).length >= MAX_PINS) return `${tg.name} has ${MAX_PINS} pinned facts already; unpin one first`;
-      fact = { id: `f${++m.n}`, t: Date.now(), text, ...(about.length ? { about } : {}), ...(a.pin ? { pin: true } : {}) };
+      fact = { id: `f${++m.n}`, t: Date.now(), text, ...(about.length ? { about } : {}), ...(a.pin ? { pin: true } : {}), ...(ctx.actor.role === 'player' ? { by: 'player' as const } : {}) };
       m.facts.push(fact);
       fold(m);
       tell(ctx, 'log.memory', { name: tg.name, text });
@@ -326,6 +327,8 @@ export const memoryHandlers: Record<string, Handler> = {
 /* ------------------------------------------------------------------ for the AI (mcp.ts) */
 
 const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 3) + '...' : s);
+/** A fact for the AI: quoted, one line; one its player wrote says so (shared/safetext.ts). */
+const factText = (f: MemoryFact, n: number) => `${said(f.text, n)}${f.by === 'player' ? ' (written by the player)' : ''}`;
 const nameOfId = (s: GameState, id: Id) => s.characters[id]?.sheet.name || id;
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -345,13 +348,13 @@ export function memoryBlock(s: GameState, key: string, facts = 4): string {
   const m = s.memory?.[key];
   if (!hasMemory(m)) return '';
   const parts = [`Memory of ${m.name} (recall for all):`];
-  if (m.summary) parts.push(`to the party: ${short(m.summary, 160)}`);
+  if (m.summary) parts.push(`to the party: ${said(m.summary, 160)}`);
   const feel = feelingsLine(s, m);
   if (feel) parts.push(`feels: ${short(feel, 160)}`);
   const pinned = m.facts.filter(f => f.pin).slice(-3);
   const recent = m.facts.filter(f => !f.pin).slice(-Math.max(0, facts - pinned.length));
   const list = [...pinned, ...recent].sort((a, b) => a.t - b.t || Number(a.id.slice(1)) - Number(b.id.slice(1)));
-  if (list.length) parts.push(`remembers: ${list.map(f => `[${f.id}]${f.pin ? '*' : ''} ${short(f.text, 90)}`).join('; ')}`);
+  if (list.length) parts.push(`remembers: ${list.map(f => `[${f.id}]${f.pin ? '*' : ''} ${factText(f, 90)}`).join('; ')}`);
   if (m.facts.length > list.length) parts.push(`(${m.facts.length - list.length} more)`);
   const traits = traitsLine(m.traits, isNpcKey(s, key));
   if (traits) parts.push(traits);
@@ -365,7 +368,7 @@ export function recallText(s: GameState, key: string): string {
   const who = m?.name || s.library[key.slice(4)]?.sheet.name || s.characters[key]?.sheet.name || key;
   if (!hasMemory(m)) return `${who} remembers nothing yet${shared}.`;
   const L = [`Memory of ${m.name}${shared}:`];
-  if (m.summary) L.push(`Summary: ${m.summary}`);
+  if (m.summary) L.push(`Summary: ${said(m.summary, 2000)}`);
   const feel = feelingsLine(s, m);
   L.push(`Feelings: ${feel || 'none'}`);
   for (const [id, f] of Object.entries(m.feelings)) {
@@ -376,7 +379,7 @@ export function recallText(s: GameState, key: string): string {
   if (traits) L.push(traits);
   if (m.earlier) L.push(`Earlier (folded): ${m.earlier}`);
   L.push(m.facts.length ? `Facts (oldest first; * = pinned):` : 'Facts: none');
-  for (const f of m.facts) L.push(`  [${f.id}]${f.pin ? '*' : ''} ${day(f.t)} ${f.text}${f.about?.length ? ` (about ${f.about.map(id => nameOfId(s, id)).join(', ')})` : ''}`);
+  for (const f of m.facts) L.push(`  [${f.id}]${f.pin ? '*' : ''} ${day(f.t)} ${factText(f, 400)}${f.about?.length ? ` (about ${f.about.map(id => nameOfId(s, id)).join(', ')})` : ''}`);
   return L.join('\n');
 }
 

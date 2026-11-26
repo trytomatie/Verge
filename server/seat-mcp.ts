@@ -69,7 +69,7 @@ export function wakeReasons(s: GameState, pid: Id, cur: Cursor): string[] {
     if (bySeat && run > BANTER) continue;
     const toYou = who.includes('→') && named.test(who.split('→')[1]);
     if (toYou || named.test(e.text)) out.push(`${e.kind === 'narr' ? 'The DM' : who.split('→')[0].trim() || 'Someone'} speaks to you or about you.`);
-    else if (!s.combat && /\?\s*$/.test(e.text) && (e.kind === 'narr' || !who || /^(DM|AI DM)$/.test(who))) out.push('The DM asks the table a question.');
+    else if (!s.combat && /\?\s*$/.test(e.text) && (e.kind === 'narr' || (!e.pl && (!who || /^(DM|AI DM)$/.test(who))))) out.push('The DM asks the table a question.');
   }
   return [...new Set(out)];
 }
@@ -197,8 +197,8 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
       const action = { type, ...args };
       const r = table.act(who, action);
       if (!r.ok) return `Refused: ${r.error}`;
-      hub.push('action', { who: st().players[pid]?.name, role: 'player', action: cleaned(action) }); // the AI DM hears it like a browser player's
-      const lines = view().v.log.filter(e => e.n > logN).map(e => cut(logLine(e), 300));
+      hub.push('action', { who: st().players[pid]?.name, role: 'player', pid, action: cleaned(action) }); // the AI DM hears it like a browser player's
+      const lines = view().v.log.filter(e => e.n > logN).map(e => cut(logLine(e, view().v), 300));
       return [...lines, turnLine(stamp)].filter(Boolean).join('\n') || 'Done.';
     }
     const entries = (): HotbarEntry[] => {
@@ -237,7 +237,7 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
           const before = cursorOf(pid).log;
           const why = await waitFor(pid, a.timeout_s ?? 30);
           const s = st();
-          const since = view().v.log.filter(e => e.n > before).slice(-25).map(e => '  ' + cut(logLine(e), 300));
+          const since = view().v.log.filter(e => e.n > before).slice(-25).map(e => '  ' + cut(logLine(e, view().v), 300));
           if (!why.length) return ['Nothing needs you right now. Stop here; you will be called again when something happens.', ...(since.length ? ['Since last time:', ...since] : [])].join('\n');
           consume(pid);
           statusOf(pid).status = 'playing';

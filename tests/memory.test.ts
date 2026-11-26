@@ -66,9 +66,9 @@ test('remember, feel, recall, forget over MCP; the AI\'s changes leave a secret 
   assert.match(await call('feel', { char: 'Zib', toward: 'Wen', delta: 1, score: 3 }), /not both/);
   assert.match(await call('remember', { char: 'Zib', summary: 'Wen\'s quiet admirer' }), /Summary of Zib: Wen's quiet admirer/);
   const r = await call('recall', { char: 'Zib' });
-  assert.match(r, /Summary: Wen's quiet admirer/);
+  assert.match(r, /Summary: "Wen's quiet admirer"/);
   assert.match(r, /Feelings: Wen \+25 grateful/);
-  assert.match(r, /\[f1\]\* \d{4}-\d\d-\d\d Wen gave her a silver locket \(about Wen\)/);
+  assert.match(r, /\[f1\]\* \d{4}-\d\d-\d\d "Wen gave her a silver locket" \(about Wen\)/);
   assert.match(r, /\[f2\] .*Promised to keep the map secret/);
   assert.match(await call('forget', { char: 'Zib', fact: 'f2' }), /Zib forgot f2/);
   assert.match(await call('forget', { char: 'Zib', fact: 'f2' }), /no fact f2/);
@@ -176,8 +176,8 @@ test('context block: when a character with memory speaks or is spoken to, wait_f
   let since = sinceOf(await call('look_at_table'));
   setTimeout(() => table.act(P1, { type: 'say', text: 'Remember me?', to: k.token }), 30);
   let evs = await call('wait_for_events', { since, timeout_s: 5 });
-  assert.match(evs, new RegExp(`Wen → ${kname}: "Remember me\\?"`));
-  assert.match(evs, /Memory of Kobold \(recall for all\): .*remembers: \[f1\] Wen spared his life; \[f2\] Likes shiny things/);
+  assert.match(evs, new RegExp(`player Chris \\(as Wen → ${kname}\\) says: "Remember me\\?"`));
+  assert.match(evs, /Memory of Kobold \(recall for all\): .*remembers: \[f1\] "Wen spared his life"; \[f2\] "Likes shiny things"/);
   // once per conversation: not again for the next line
   since = sinceOf(evs);
   setTimeout(() => table.act(P1, { type: 'say', text: 'Hello?', to: k.token }), 30);
@@ -198,7 +198,7 @@ test('context block: when a character with memory speaks or is spoken to, wait_f
   since = sinceOf(await call('look_at_table'));
   setTimeout(() => table.act(P1, { type: 'talkReply', choice: 0 }), 30);
   evs = await call('wait_for_events', { since, timeout_s: 5 });
-  assert.match(evs, /Wen: "I did\."/);
+  assert.match(evs, /player Chris \(as Wen\) says: "I did\."/);
   assert.doesNotMatch(evs, /Memory of/);
   table.act(DM, { type: 'talkEnd' });
 });

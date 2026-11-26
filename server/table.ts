@@ -46,6 +46,8 @@ import { itemsAfter } from './rules/items.ts';
 import { beginFight, finishFight, openFight, recordStep } from './replay.ts';
 import { carryOf, carryOver } from './undo.ts';
 import { checkAction } from './validate.ts';
+import { sameSiteImage } from '../shared/portrait.ts';
+import { aiGrantCheck, grantHandlers, holdGrant } from './aigrants.ts';
 
 export interface Ctx {
   state: GameState;
@@ -240,9 +242,10 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     // a hidden character who speaks out loud gives itself away: shown on the map (else players read words from nobody)
     const spk = token ? tokenOf(s, token) : undefined;
     if (spk?.hidden) spk.hidden = false;
-    ctx.emit({ type: 'say', token, who, text, ms: sayMs(text) });
+    const pl = ctx.actor.role === 'player' ? { pl: ctx.actor.id } : {}; // a player's words: labelled as theirs for the AI (server/ailog.ts)
+    ctx.emit({ type: 'say', token, who, text, ms: sayMs(text), ...pl });
     sayEmote(ctx, token, text);
-    ctx.log('say', text, { who });
+    ctx.log('say', text, { who, ...pl });
     metNpc(ctx, token); // a library NPC's first words: suggested for the journal's People
   },
 
@@ -264,7 +267,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     const pl = ctx.actor.role === 'player' ? ctx.state.players[ctx.actor.id] : undefined;
     const who = pl ? actingChar(ctx.state, pl.id)?.sheet.name || pl.name : a.as || (ctx.actor.role === 'ai' ? 'AI DM' : 'DM');
     const label = String(a.label || r.expr).slice(0, 80);
-    ctx.emit({ type: 'roll', who, label, expr: r.expr, dice: r.dice, total: r.total, secret });
+    ctx.emit({ type: 'roll', who, label, expr: r.expr, dice: r.dice, total: r.total, secret, ...(pl ? { pl: pl.id } : {}) }); // pl: a player's roll (the AI DM's wake limit, server/aidm.ts)
     ctx.log('roll', msg('log.roll', { label, total: r.total, dice: r.dice.join(', ') }), { who, secret });
     return { data: r };
   },
@@ -417,8 +420,11 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
       const own = ['notes', 'sprite', 'portrait'], { notes, portrait } = a.patch;
       if (!(controls(ctx, c.id) && Object.keys(a.patch).every(k => own.includes(k)))) return refuse('err.notAllowed');
       if (notes != null && (typeof notes !== 'string' || notes.length > 5000)) return 'Notes are text, up to 5000 characters';
-      // a picture path on this server (/c/..., /assets/...) or an http(s) link, nothing that could run or break out
-      if (portrait && (typeof portrait !== 'string' || portrait.length > 500 || !/^(\/(?![/\\])|https?:\/\/)[^\s"'<>\\`()]*$/i.test(portrait))) return 'A portrait is a picture path or an http(s) link';
+      // only a picture on this server (/c/..., /assets/...): an outside link would tell its host every viewer's IP (shared/portrait.ts)
+      if (portrait && (typeof portrait !== 'string' || portrait.length > 500 || !sameSiteImage(portrait))) return refuse('err.portraitSite');
+    } else if (typeof a.patch.portrait === 'string' && a.patch.portrait && !sameSiteImage(a.patch.portrait)) {
+      // the DM may link an outside picture (their choice), but nothing that could break out of a CSS url("...")
+      if (!/^https?:\/\/[^\s"'<>\\`()]{1,490}$/i.test(a.patch.portrait)) return 'A portrait is a picture on this server (/c/..., /assets/...) or an http(s) link';
     }
     for (const [k, v] of Object.entries(a.patch)) {
       if (k === 'hp') continue;
@@ -427,8 +433,12 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
         const sp = v ? cleanSpriteId(v) : undefined;
         if (v && !sp) return 'Unknown sprite';
         c.sheet.sprite = sp;
-      } else if (k === 'portrait') c.sheet.portrait = typeof v === 'string' && v ? v.slice(0, 500) : undefined;
-      else (c.sheet as any)[k] = v;
+      } else if (k === 'portrait') {
+        c.sheet.portrait = typeof v === 'string' && v ? v.slice(0, 500) : undefined;
+        // an outside link the DM set on a PC is shown (shared/portrait.ts portraitOf); one in an old save is not
+        if (c.sheet.portrait && !sameSiteImage(c.sheet.portrait) && isDmSide(ctx.actor)) c.sheet.portraitDm = true;
+        else delete c.sheet.portraitDm;
+      } else if (k !== 'portraitDm') (c.sheet as any)[k] = v;
     }
   },
 
@@ -457,6 +467,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
 
   queueDone(ctx, a: { id: Id }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM clears the queue';
+    if (ctx.actor.role !== 'dm' && ctx.state.queue.some(q => q.id === a.id && q.kind === 'aiGrant')) return 'Your grant waits for the human DM\'s OK: leave it in the queue'; // server/aigrants.ts
     ctx.state.queue = ctx.state.queue.filter(q => q.id !== a.id);
   },
 
@@ -589,7 +600,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
   // log lines of moves (no undo step of their own): an opportunity attack's damage goes back with the step before
   // the move, so its line must not be kept by carryOver (server/undo.ts)
   const moveLog = new Set<number>();
-  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...askHandlers, ...jobHandlers, ...memoryHandlers, ...dmToolHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...areaHandlers, ...encounterHandlers, ...streamHandlers, ...sceneReadyHandlers, ...timeHandlers, ...rulesHandlers };
+  const handlers: Record<string, Handler> = { ...core, ...sceneHandlers, ...drawingHandlers, ...handoutHandlers, ...rewardHandlers, ...journalHandlers, ...libraryHandlers, ...chatHandlers, ...askHandlers, ...jobHandlers, ...memoryHandlers, ...dmToolHandlers, ...shopHandlers, ...audioHandlers, ...lobbyHandlers, ...lightHandlers, ...areaHandlers, ...encounterHandlers, ...streamHandlers, ...sceneReadyHandlers, ...timeHandlers, ...rulesHandlers, ...grantHandlers(() => handlers) };
 
   /** Events of the action running now: sent only once it went through (act). */
   let pendingEvents: [GameEvent, (() => void) | void][] = [];
@@ -654,8 +665,13 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       if (!redoStack.length) return { ok: false, error: 'Nothing to redo' };
       return travel(redoStack, undoStack);
     }
-    const h = Object.hasOwn(handlers, action.type) ? handlers[action.type] : undefined;
+    let h = Object.hasOwn(handlers, action.type) ? handlers[action.type] : undefined;
     if (!h) return { ok: false, error: `Unknown action "${action.type}"` };
+    if (actor.role === 'ai') { // the AI's grants to players' PCs wait for the human DM (server/aigrants.ts)
+      const g = aiGrantCheck(state, action as Action & Record<string, any>);
+      if (g && 'refuse' in g) return { ok: false, error: g.refuse };
+      if (g) h = holdGrant(g.text);
+    }
     if (actor.role === 'player' && state.settings.prep && CURTAIN_LOCKED.has(action.type)) return { ok: false, error: english(msg('err.curtain')), errorKey: 'err.curtain' };
     if (!state.combat && openFight(state)) finishFight(state); // a recording left open (no fight any more)
     const hadFight = !!state.combat, logFrom = state.logN;
