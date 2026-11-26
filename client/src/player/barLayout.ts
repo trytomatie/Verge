@@ -7,7 +7,8 @@ import { AMBIENCES, MUSIC_MOODS, TRACK_IDS } from '../../../shared/audio.ts';
 
 export const COLS = 10;
 export const ROWS = 3;
-export const TABS = ['custom', 'action', 'bonus', 'free', 'reaction'] as const;
+// no Free tab: free entries (Stand up, Stop concentrating, Talk...) sit at the end of Actions; Cantrips lists every cantrip
+export const TABS = ['custom', 'action', 'bonus', 'reaction', 'cantrip'] as const;
 export type Tab = (typeof TABS)[number];
 
 export type Layout = (string | null)[];
@@ -70,8 +71,9 @@ export function remove(bar: Bar, i: number): Bar {
 }
 
 /** A cost page: that cost's entries in the bar's order, padded to full rows. */
-export function page(entries: HotbarEntry[], cost: Exclude<Tab, 'custom'>): Layout {
-  const ids: Layout = entries.filter(e => e.cost === cost).map(e => e.id);
+export function page(entries: HotbarEntry[], tab: Exclude<Tab, 'custom'>): Layout {
+  const on = (e: HotbarEntry) => (tab === 'cantrip' ? e.kind === 'spell' && !e.slot && !e.innate : tab === 'action' ? e.cost === 'action' || e.cost === 'free' : e.cost === tab);
+  const ids: Layout = [...entries.filter(e => on(e) && e.cost !== 'free'), ...entries.filter(e => on(e) && e.cost === 'free')].map(e => e.id);
   const n = Math.max(COLS * ROWS, Math.ceil(ids.length / COLS) * COLS);
   return [...ids, ...empty(n - ids.length)];
 }

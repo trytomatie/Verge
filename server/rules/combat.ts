@@ -7,7 +7,7 @@ import { SPELLS, checkBonus, moveSpeed, ridersOf, skillKey, skillLabel, splitDmg
 import { cleanNote, NOTE_ENTRIES, noteAsk } from '../../shared/spells/notes.ts';
 import { reachBlock, touchBlock } from './control.ts';
 import { shellBlocks } from './zones.ts';
-import { castSpell, escapeSpell, reapply, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
+import { castSpell, concOf, endConcentration, escapeSpell, reapply, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
 import { itemsFightOver, useItem } from './items.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { MODULES, hooks, type UseOpts } from './classes.ts';
@@ -561,6 +561,12 @@ export const combatHandlers: Record<string, Handler> = {
     const entry = buildEntries(c, s).find(e => e.id === a.action);
     if (!entry) return refuse('err.noEntry', { name: name(c), action: String(a.action) });
     if (entry.disabled && !(a.ritual && entry.ritual)) return entry.disabledMsg || entry.disabled;
+    if (a.action === 'act:drop-conc') { // free, any time, even on someone else's turn
+      const e = concOf(c);
+      if (e) ctx.log('act', msg('log.concDrop', { name: name(c), _sp: e.spell.startsWith('item:') ? `item.${e.spell.slice(5)}` : `sp.${e.spell}` }), { who: name(c) });
+      endConcentration(ctx, c);
+      return { data: { done: 'drop-conc' } };
+    }
     hooks.entry(ctx, c, entry, a); // class hooks may change it for this use (Metamagic: Quickened cost, Distant range)
     const spellKey = entry.kind === 'spell' ? entrySpell(a.action) : '';
     const tag = spellKey ? castTag(c, spellKey, entry.cost, s) : undefined;

@@ -165,7 +165,7 @@ has reconnected by itself.
 - **Action bar** (bottom): your portrait with HP on the left (click: sheet), then tabs over a 3 x 10 grid:
   **Custom** is your own page (drag icons to rearrange; drop icons from the other tabs on its tab to add
   them; drag one off the bar to remove it; remembered in this browser), **Actions /
-  Bonus actions / Free actions / Reactions** list that kind. Keys 1-9, 0 use the first row of the open tab. H (or the
+  Bonus actions / Reactions** list that kind (free ones like Stand up, Open door and Stop concentrating sit at the end of Actions), **Cantrips** lists your cantrips. Keys 1-9, 0 use the first row of the open tab. H (or the
   handle on top) slides the bar away; it comes back by itself when your turn starts. While it is away, a
   small Gambit button stays next to the handle.
   Pick one, then click the target (the hit chance shows on hover) or place the area template; Esc or right
@@ -216,7 +216,8 @@ has reconnected by itself.
   cast menu also shows their Metamagic (sorcery point cost; greyed when it doesn't fit or points are short),
   cantrips included. Scorching
   Ray, Magic Missile and Eldritch Blast take one pick per ray/dart/beam (click a creature again to stack).
-  One concentration spell at a time (a new one ends the old one, damage asks for a CON save). Spiritual
+  One concentration spell at a time (a new one ends the old one, damage asks for a CON save; **Stop concentrating**
+  on the hotbar ends it yourself, free and at any time). Spiritual
   Weapon, Flaming Sphere & co. attack again on later turns without a slot; Hex and Hunter's Mark move for
   free once their target drops. When you're hit (or Magic Missile is coming) and could cast **Shield** (or are hurt and could answer
   with **Hellish Rebuke**), a box asks you; unanswered by the end of the turn means no. The same box offers
@@ -241,7 +242,7 @@ has reconnected by itself.
   lightning spell (Fireball, Fire Bolt, Burning Hands, Ray of Frost, Cone of Cold, Lightning Bolt, Call
   Lightning, Chromatic Orb...) reacts with what lies in its area or under its target.
 - **Doors:** click a door next to you (within 5 ft) to open or close it, or use **Open door** in the bar's
-  Free tab or your token's right-click menu. It's a free action; in a fight only on your turn. A locked door
+  Actions tab or your token's right-click menu. It's a free action; in a fight only on your turn. A locked door
   doesn't open: the log says so, a padlock shows on it from then on, and the DM decides how you get through.
 - **Sight and darkness:** walls block sight: no attacking or casting at what you can't see, and creatures
   behind cover (part of a wall, another creature) get +2 or +5 AC. In dim or dark scenes you see what your
@@ -254,7 +255,7 @@ has reconnected by itself.
 - **Advantage and disadvantage** cancel out: one reason for each (however many of either) makes a straight roll;
   the log line names the reasons. Paralyzed, stunned, asleep, unconscious, petrified or incapacitated (Hypnotic
   Pattern) you can't move or act; at 0 HP, paralyzed, stunned, petrified or unconscious you fail STR and DEX saves.
-- **Prone:** **Stand up** (Free tab, while you lie prone) costs half your speed; it's refused when less movement is
+- **Prone:** **Stand up** (end of the Actions tab, while you lie prone) costs half your speed; it's refused when less movement is
   left, or while your speed is 0 (grappled, restrained). Monsters on Auto turn get up by themselves, and everyone stands up when the fight ends.
 - **End turn** (or **Space**) when you're done. At 0 HP the bar turns into death saves. Damage at 0 HP of at least
   your HP maximum kills outright (massive damage), as does dropping to 0 with that much damage left over (temporary

@@ -53,6 +53,13 @@ test('a cost page lists that cost in bar order', () => {
   assert.equal(p.length, COLS * ROWS);
 });
 
+test('no Free tab: free entries close the Actions page; Cantrips lists slot-less class spells of any cost', () => {
+  const e = (id: string, cost: HotbarEntry['cost'], more: Partial<HotbarEntry> = {}) => ({ id, cost, kind: 'action', ...more }) as HotbarEntry;
+  const list = [e('stand', 'free'), e('x', 'action'), e('fb', 'action', { kind: 'spell' }), e('mm', 'action', { kind: 'spell', slot: 1 }), e('sh', 'bonus', { kind: 'spell' })];
+  assert.deepEqual(page(list, 'action').slice(0, 5), ['x', 'fb', 'mm', 'stand', null]);
+  assert.deepEqual(page(list, 'cantrip').slice(0, 3), ['fb', 'sh', null]);
+});
+
 test('DM tools: page 1 holds the table tools, page 2 the sounds (labelled Sounds), page 3 the music (labelled Music), the rest empty; all full-size', () => {
   const p = toolPages(undefined);
   assert.equal(p.length, TOOL_PAGES);

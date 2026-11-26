@@ -222,7 +222,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
         <div className="col grow barmain" style={{ gap: 6 }}>
           <div className="row wrap bartabs" style={{ gap: 4 }} role="tablist" aria-label={t('pl.bar')}>
             {TABS.map(x => {
-              const gem = x !== 'custom' && x !== 'free';
+              const gem = x !== 'custom' && x !== 'cantrip';
               const lit = !gem || !eco || eco[x]; // out of combat nothing is spent
               return (
                 <button key={x} role="tab" aria-selected={tab === x} className={`bartab ${tab === x ? 'on' : ''}`} onClick={() => (tab !== x && cue('ui.click'), setTab(x))}

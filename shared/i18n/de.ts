@@ -844,7 +844,7 @@ export const de: Record<string, string> = {
   'pl.tab.custom': 'Eigene',
   'pl.tab.action': 'Aktionen',
   'pl.tab.bonus': 'Bonusaktionen',
-  'pl.tab.free': 'Freie Aktionen',
+  'pl.tab.cantrip': 'Zaubertricks',
   'pl.tab.reaction': 'Reaktionen',
   'pl.tabCustomTip': 'Deine eigene Seite: Symbole hierher (oder auf diesen Reiter) ziehen fügt sie hinzu; von der Leiste ziehen entfernt sie',
   'pl.spent': '(verbraucht)',

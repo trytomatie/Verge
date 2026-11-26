@@ -845,7 +845,7 @@ export const en: Record<string, string> = {
   'pl.tab.custom': 'Custom',
   'pl.tab.action': 'Actions',
   'pl.tab.bonus': 'Bonus actions',
-  'pl.tab.free': 'Free actions',
+  'pl.tab.cantrip': 'Cantrips',
   'pl.tab.reaction': 'Reactions',
   'pl.tabCustomTip': 'Your own page: drag icons here (or onto this tab) to add them; drag one off the bar to remove it',
   'pl.spent': '(spent)',
