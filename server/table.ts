@@ -41,6 +41,7 @@ import { actionEmote } from '../shared/speech.ts';
 import { editDoors } from '../shared/doors.ts';
 import { syncItems } from '../shared/magic.ts';
 import { syncZones } from './rules/zones.ts';
+import { talkAfter } from './rules/talk.ts';
 import { itemsAfter } from './rules/items.ts';
 import { beginFight, finishFight, openFight, recordStep } from './replay.ts';
 import { carryOf, carryOver } from './undo.ts';
@@ -67,7 +68,7 @@ export type ActResult = { ok: boolean; error?: string; errorKey?: string; errorP
 const LOG_KEEP = 300;
 const UNDO_KEEP = 40;
 // Frequent, harmless actions don't get an undo step each.
-const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'redo', 'sfx', 'emote', 'measure', 'dmChat', 'aiReply', 'askDm', 'answerAsk', 'jobAdd', 'jobClaim', 'jobDone', 'jobFail', 'jobCancel', 'jobRetry',
+const NO_UNDO = new Set(['move', 'say', 'talkExpire', 'ping', 'roll', 'undo', 'redo', 'sfx', 'emote', 'measure', 'dmChat', 'aiReply', 'askDm', 'answerAsk', 'jobAdd', 'jobClaim', 'jobDone', 'jobFail', 'jobCancel', 'jobRetry',
   // memory: the AI writes it often, and its steps must not stand between the DM and the fight's undo
   'memoryRemember', 'memoryFeel', 'memoryForget', 'memoryEdit', 'memorySummary', 'memoryMoment', 'memoryStageCheck', 'memoryTraits',
   // the AI's topic notes (server/dmtools.ts), same reason
@@ -669,6 +670,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       if (typeof r !== 'string') itemsAfter(makeCtx({ role: 'dm' })); // a Staff of the Python's dead snake takes the staff along (server/rules/items.ts)
       if (typeof r !== 'string') for (const c of Object.values(state.characters)) syncItems(c); // magic items' AC, scores, speed (shared/magic.ts)
       if (typeof r !== 'string') syncZones(state); // spell areas on the scene: drawn, difficult terrain, darkness (server/rules/zones.ts)
+      if (typeof r !== 'string') talkAfter(makeCtx({ role: 'dm' }), !hadFight && !!state.combat); // a talk that can't go on closes (server/rules/talk.ts)
     } catch (err) {
       state = JSON.parse(before); // a crash mid-action must not leave half a change
       console.error(`[table] ${action.type} failed:`, err);

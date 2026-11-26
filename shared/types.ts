@@ -687,7 +687,10 @@ export interface Talk {
   tokenId?: Id;
   line: string;
   to?: Id; // character id the options are for
-  options: { text: string; skill?: string; dc?: number }[];
+  options: { text: string; skill?: string; dc?: number; end?: boolean }[]; // end: a farewell, picking it ends the talk
+  scene?: Id; // the scene it started on (a scene change ends it)
+  end?: boolean; // the NPC's last line: no options; the window closes by itself at closeAt (server/app.ts)
+  closeAt?: number; // ms epoch
 }
 
 /** One thing a character remembers ("Shared a kiss with Wen at the harvest fire"); server/memory.ts. */

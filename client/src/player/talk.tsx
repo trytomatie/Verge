@@ -27,6 +27,12 @@ export function Conversation({ state, mine, talkTo, onClose }: { state: GameStat
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest' });
   }, [lines.length]);
+  // the conversation ended on the server (a farewell, the last line read, a fight...): the window goes for everyone
+  const was = useRef(tk?.id);
+  useEffect(() => {
+    if (was.current && !tk) onClose();
+    was.current = tk?.id;
+  }, [tk, onClose]);
   if (!open) return null;
 
   const npcName = tk?.npc || talkTo?.name || '';
@@ -62,11 +68,18 @@ export function Conversation({ state, mine, talkTo, onClose }: { state: GameStat
         <div ref={end} />
       </div>
       {tk && forMe && tk.options.map((o, i) => (
-        <button key={i} type="button" className="chip cursor" style={{ textAlign: 'left' }} onClick={() => send({ type: 'talkReply', choice: i })}>
+        <button key={i} type="button" className={o.end ? 'chip cursor farewell' : 'chip cursor'} style={{ textAlign: 'left' }} title={o.end ? t('pl.talkFarewell') : undefined} onClick={() => send({ type: 'talkReply', choice: i })}>
           {o.skill && <span className="ttl" style={{ fontSize: 10 }}>[{skillLabel(o.skill)}{o.dc ? ` ${t('dm.dc')} ${o.dc}` : ''}] </span>}{o.text}
         </button>
       ))}
-      {tk && !forMe && <span className="dim">{t('pl.answering', { name: String(state.characters[tk.to!]?.sheet.name) })}</span>}
+      {tk?.end && (
+        <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+          <span className="dim grow">{t('pl.talkOver')}</span>
+          <button type="button" className="btn gold" autoFocus onClick={close}>{t('ui.close')}</button>
+        </div>
+      )}
+      {tk && !tk.end && !forMe && <span className="dim">{t('pl.answering', { name: String(state.characters[tk.to!]?.sheet.name) })}</span>}
+      {!tk?.end && <>
       <textarea autoFocus className="field" rows={2} maxLength={500} placeholder={tk?.options.length && forMe ? t('pl.ownWords') : t('pl.talkTo', { name: npcName })} value={text} onChange={e => setText(e.target.value)}
         onKeyDown={e => {
           e.stopPropagation(); // typing must not trigger WASD / hotbar keys
@@ -77,6 +90,7 @@ export function Conversation({ state, mine, talkTo, onClose }: { state: GameStat
         <span className="dim grow">{t('pl.talkHint')}</span>
         <button className="btn gold" disabled={!text.trim()}>{t('pl.talkSend')}</button>
       </div>
+      </>}
     </form>
   );
 }

@@ -908,6 +908,8 @@ export const en: Record<string, string> = {
   'err.curtain': "The DM has the curtain down: wait until the scene opens",
   'pl.talkTitle': "Say to {name}",
   'pl.talkHint': "Enter sends · Shift+Enter new line",
+  'pl.talkOver': 'The conversation is over. This window closes by itself.',
+  'pl.talkFarewell': 'Ends the conversation',
   'pl.talkSend': "Say",
   'log.joins': "{name} joins the fight (initiative {init})",
   'tm.join': "Join fight (roll initiative)",

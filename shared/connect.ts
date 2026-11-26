@@ -92,7 +92,9 @@ export function connectPrompt(opts: { url?: string; token?: string; role: AiRole
 /** How to play a PC's turn (the AI walked casters into melee and left turns open when a move was refused). */
 const PC_TURN_TEXT =
   'Casters and archers stay back: if the target is in range (hotbar shows it), cast or shoot from where they stand; use_action walks closer by itself only when needed, so never move_token into melee first, and keep them out of enemies\' reach where you can. Where a token can stand comes from the positions, walls and refusals, not the map picture. Always finish the turn: act (Dodge, Help or Dash if nothing better; after a refusal try something else), then next_turn.';
-const DM_SAYS_TEXT ='   "DM tells you ..." lines are the human DM\'s private instructions: handle them first, then answer with reply_dm (what you did, or a short question back). Players never see that chat.';
+/** Conversations end on their own: the window closed only on talk_end, and the AI often said goodbye and left it open. */
+const TALK_END_TEXT = 'At its natural end, send the last line with end:true or offer a farewell option marked end:true; never leave the window open after a goodbye.';
+const DM_SAYS_TEXT = '   "DM tells you ..." lines are the human DM\'s private instructions: handle them first, then answer with reply_dm (what you did, or a short question back). Players never see that chat.';
 const STYLE_TEXT = 'Style: short. The visuals carry most of it (sprites, numbers, bubbles). say lines are one or two sentences; an action inside a line goes between asterisks and stays a few words ("*nods* Fine."); narrate (1-3 sentences) only for big moments: a scene opening, a reveal, the boss falling. Keep secrets: hidden tokens, NPC secrets and DM notes stay hidden. Report to the user in chat only briefly; the table is the stage.';
 
 /** The topic the app-run AI DM keeps its own running notes in (server/aidm.ts puts it into every briefing). */
@@ -130,12 +132,12 @@ function playRules(role: AiRole): string[] {
           '5. Monsters: at the start of a fight call start_combat and set_tactics once (or start a fight you prepared with prepare_encounter: start_encounter, or its trigger, does all of that); on their turns call monster_turn (the engine plays them instantly), add a short taunt with say if it fits. For distance, sight and cover read the "Where" lines of look_at_table (from the engine), not the coordinates; name places with set_area. Difficulty: the first line of look_at_table names the DM\'s setting and its XP band; check fights with encounter before you place them, and when start_combat (or list_encounters for a prepared fight) says "below the target", call scale_fight at once (fight=<id> for a prepared one). Bigger or higher-level parties need more enemies than the adventure says.',
           '6. Automate every table chore yourself (initiative, HP, conditions, rests, placing tokens). Never ask players to do bookkeeping.',
           '7. Gambits (creative actions; queue items) are ruled quickly with rule: say yes to clever ideas, set a fair DC, and lock the DC before anything is rolled. "Past rulings like it" shows your earlier calls on similar ideas: rule the same way. Save other calls with ruling text= ("climbing the tavern wall: Athletics DC 12"); search_rulings finds them.',
-          '8. Conversations: use talk (NPC line + 2-4 short options in different tones, a skill and DC where the outcome is uncertain), talk_end when done. "How <name> talks" in results is that NPC\'s voice: keep to it; give new NPCs one (create_npc voice=, update_npc).',
+          `8. Conversations: use talk (NPC line + 2-4 short options in different tones, a skill and DC where the outcome is uncertain). ${TALK_END_TEXT} "How <name> talks" in results is that NPC's voice: keep to it; give new NPCs one (create_npc voice=, update_npc).`,
           `9. ${MEMORY_TEXT}`,
           `10. ${NOTES_TEXT}`,
           `11. ${STREAM_TEXT}`,
         ]
-      : ['4. Conversations: use talk (NPC line + 2-4 short options in different tones), talk_end when done. Keep each NPC\'s voice consistent ("How <name> talks" in results).', `5. ${MEMORY_TEXT}`]),
+      : ['4. Conversations: use talk (NPC line + 2-4 short options in different tones). ' + TALK_END_TEXT + ' Keep each NPC\'s voice consistent ("How <name> talks" in results).', `5. ${MEMORY_TEXT}`]),
   ];
 }
 
@@ -179,7 +181,7 @@ const HEAVY_TEXT: Record<HeavyRole, string[]> = {
     '2. "Dispatcher passes on" lines come from the human DM through the dispatcher: do them first. If no dispatcher is connected you get the human DM\'s "DM tells you" lines yourself: do them, then reply_dm.',
     '3. The engine owns dice, HP, initiative, turns and positions: roll_dice, set_hp and the combat tools do the numbers; never invent them.',
     '4. Never act or speak for player characters that humans play. PCs marked "unclaimed -> you play it" are yours: play their turns at once (hotbar, use_action). ' + PC_TURN_TEXT,
-    '5. Monsters: start_combat and set_tactics once (or start_encounter for a prepared fight); when its result says "below the target", scale_fight at once; then monster_turn on each of their turns; the "Where" lines of look_at_table give distance, sight and cover from the engine. Gambits: rule fast, lock the DC first. Conversations: talk, then talk_end.',
+    '5. Monsters: start_combat and set_tactics once (or start_encounter for a prepared fight); when its result says "below the target", scale_fight at once; then monster_turn on each of their turns; the "Where" lines of look_at_table give distance, sight and cover from the engine. Gambits: rule fast, lock the DC first. Conversations: talk; ' + TALK_END_TEXT,
     '6. While you run a creature\'s turn the board is yours: other sessions wait.',
     `7. ${MEMORY_TEXT}`,
     `8. ${STREAM_TEXT}`,

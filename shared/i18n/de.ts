@@ -907,6 +907,8 @@ export const de: Record<string, string> = {
   'err.curtain': "Der SL hat den Vorhang zu: warte, bis die Szene aufgeht",
   'pl.talkTitle': "Zu {name} sagen",
   'pl.talkHint': "Enter sendet · Umschalt+Enter neue Zeile",
+  'pl.talkOver': 'Das Gespräch ist zu Ende. Dieses Fenster schließt sich von selbst.',
+  'pl.talkFarewell': 'Beendet das Gespräch',
   'pl.talkSend': "Sagen",
   'log.joins': "{name} steigt in den Kampf ein (Initiative {init})",
   'tm.join': "In den Kampf (Initiative würfeln)",

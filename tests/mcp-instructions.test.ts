@@ -135,3 +135,8 @@ test('instructions: how to play an unclaimed PC (stay back, collision over the p
     }
   assert.match(sessionRules({ aiRole: 'full', mode: 'heavy', heavyRole: 'live' }), /never move_token into melee first[\s\S]*between asterisks, a few words/);
 });
+
+test('instructions: conversations end with end:true (last line or a farewell option), never left open after a goodbye', () => {
+  for (const role of ['full', 'codm', 'npcs'] as const) assert.match(sessionRules({ aiRole: role, mode: 'light' }), /last line with end:true or offer a farewell option marked end:true; never leave the window open after a goodbye/, role);
+  assert.match(sessionRules({ aiRole: 'full', mode: 'heavy', heavyRole: 'live' }), /farewell option marked end:true/);
+});

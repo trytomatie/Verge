@@ -21,10 +21,12 @@ export const rulesActions = [
     token: id().optional(),
     line: str(TEXT).optional(), // handler refuses an empty line itself
     to: id().optional(),
-    options: arr(z.object({ text: str(TEXT).optional(), skill: str(NAME).optional(), dc: num().optional() }), 20).optional(),
+    options: arr(z.object({ text: str(TEXT).optional(), skill: str(NAME).optional(), dc: num().optional(), end: bool().optional() }), 20).optional(),
+    end: bool().optional(), // the NPC's last line: no options, the window closes by itself
   }),
   act('talkReply', { choice: num().nullish(), text: str(TEXT).optional(), char: id().optional() }),
   act('talkEnd', {}),
+  act('talkExpire', {}), // server/app.ts: an ended talk's reading time is up
 
   // server/rules/create.ts
   act('rollAbilities', {}),
