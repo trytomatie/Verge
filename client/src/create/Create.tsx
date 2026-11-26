@@ -2,6 +2,7 @@
 // Appearance, Review), the step in the middle, the live sheet on the right. Rules and checks come from
 // shared/create.ts (the same code the server validates with); the server rolls the dice.
 import { useMemo, useState } from 'react';
+import '../dm/setup.css'; // the sprite picker's captions
 import { BACKGROUNDS, backgroundOf, TOOL_GROUPS } from '../../../shared/backgrounds.ts';
 import { CLASSES } from '../../../shared/classes/index.ts';
 import { CLASS_IDS, type ClassId } from '../../../shared/classes/types.ts';
@@ -399,7 +400,11 @@ function LookStep({ state, inp, set }: StepProps & { state: GameState }) {
         {built ? <LookBuilder value={inp.sprite!} onChange={pickSprite} /> : (
           <div className="cc-pick">
             <button className={`cc-cell ${!inp.sprite ? 'on' : ''}`} onClick={() => pickSprite('')} title={t('cc.none')}>-</button>
-            {list.map(s => <button key={s.id} className={`cc-cell ${inp.sprite === s.id ? 'on' : ''}`} onClick={() => pickSprite(s.id)} title={s.name || s.id} aria-label={s.name || s.id}><SpriteThumb s={s} /></button>)}
+            {list.map(s => (
+              <button key={s.id} className={`cc-cell named ${inp.sprite === s.id ? 'on' : ''}`} onClick={() => pickSprite(s.id)} title={s.name || s.id} aria-label={s.name || s.id}>
+                <SpriteThumb s={s} size={52} /><span className="sprite-cap">{s.name || s.id}</span>
+              </button>
+            ))}
           </div>
         )}
       </Group>

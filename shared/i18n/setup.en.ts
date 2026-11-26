@@ -38,4 +38,34 @@ export const setupEn: Record<string, string> = {
   'setup.start.hideTip': 'Hide this card for this campaign (Settings can bring it back)',
   'setup.start.show': 'Show Getting started',
   'setup.start.showTip': 'The card with the first steps on the map, until every step is done',
+  // the scene editor (client/src/dm/SceneEditor.tsx)
+  'setup.scn.dragFirst': 'Click "Drag one square", then drag over one square of the grid drawn on the picture. The grid lines up by itself.',
+  'setup.scn.exact': 'Or type the numbers (pixels):',
+  'setup.scn.pickFirst': 'Pick a map picture first.',
+  // the library and the cards
+  'setup.lib.added': 'Added to the library: {name}',
+  'setup.lib.saved': 'Saved in the library: {name}',
+  'setup.mem.add': '+ Add story details',
+  'setup.mem.addTip': 'Memory, feelings, likes and boundaries: for NPCs the party talks to. Plain monsters need none.',
+  // settings: sound section, walking speed, stream key
+  'setup.snd.effects': 'Effects',
+  'setup.snd.on': '{name}: on',
+  'setup.snd.looks': 'Map effects',
+  'setup.walk': 'Walking speed',
+  'setup.walk.tip': 'How fast tokens walk on everyone\'s map',
+  'setup.walk.off': 'Off (tokens jump)',
+  'setup.walk.fast': 'Fast',
+  'setup.walk.normal': 'Normal',
+  'setup.walk.slow': 'Slow',
+  'setup.walk.other': 'Custom ({ms} ms per square)',
+  'setup.stream.showKey': 'Show the key',
+  'setup.stream.hideKey': 'Hide the key',
+  // the time picker's menu and the calendar
+  'setup.time.menu': 'Time options',
+  'setup.cal.saved': 'Calendar saved',
+  'setup.cal.dateSet': 'Date set',
+  // notes boxes (campaign notes, scene notes)
+  'setup.notes.saved': 'Saved',
+  'setup.notes.campaignPh': 'The story so far, open threads, names to remember... Only you see this.',
+  'setup.notes.scenePh': 'What is here, who waits, what happens when the party arrives... Only you see this.',
 };

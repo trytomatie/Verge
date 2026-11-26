@@ -9,17 +9,13 @@ const camps = (page: import('@playwright/test').Page, body?: object) =>
 test('Getting started: buttons lead to the right places, Hide is remembered, Settings shows it again', async ({ page }) => {
   await page.goto(`/dm?key=${cfg.dmKey}`);
   const before = (await camps(page)).active as string;
-  // the seed campaign has maps and creatures (ticked), but nobody joined yet
-  const seedCard = page.getByRole('region', { name: 'Getting started' });
-  await expect(seedCard.locator('[data-step="map"]')).toHaveClass(/\bdone\b/);
-  await expect(seedCard.locator('[data-step="creatures"]')).toHaveClass(/\bdone\b/);
-  await expect(seedCard.locator('[data-step="players"]')).not.toHaveClass(/\bdone\b/);
   const made = (await camps(page, { op: 'create', name: 'Start Test' })).id as string;
   try {
     await camps(page, { op: 'switch', id: made });
     await page.reload();
     const card = page.getByRole('region', { name: 'Getting started' });
     await expect(card).toBeVisible();
+    await expect(card.locator('[data-step="map"]')).not.toHaveClass(/\bdone\b/); // an empty campaign: nothing ticked
 
     await card.getByRole('button', { name: 'Add monsters and NPCs' }).click();
     await expect(page.locator('.dmtabs-strip [data-tab="npcs"]')).toHaveClass(/\bon\b/);

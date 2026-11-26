@@ -515,7 +515,6 @@ export const en: Record<string, string> = {
   'sfx.bell': 'Bell',
   'set.sound': 'Sound',
   'set.mute': 'Mute',
-  'set.unmute': 'Sound on',
   // audio and emotes (client/src/audio)
   'set.vol.music': 'Music',
   'set.vol.ambience': 'Ambience',
@@ -714,7 +713,6 @@ export const en: Record<string, string> = {
   'logkind.sys': 'system',
   'set.gambits': 'Gambits per fight',
   'set.dmCalcs': 'DM rules on hits and saves (instead of the game)',
-  'set.anim': 'Walk animation per square (ms)',
   'set.font': 'Font',
 
   /* ------------------------------------------------------------ connect the AI */

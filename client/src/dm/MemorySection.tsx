@@ -6,6 +6,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../../../shared/i18n/index.ts';
 import { memKey } from '../../../shared/memory.ts';
+import { hasStory } from '../../../shared/setup.ts';
+import './setup.css';
 import { ROMANCE, STAGES, TRAIT_MAX, daysKnown, readyStage, type NpcTraits } from '../../../shared/romance.ts';
 import type { Character, Feeling, GameState, Memory, MemoryFact } from '../../../shared/types.ts';
 import { act } from '../net.ts';
@@ -20,6 +22,14 @@ export function MemorySection({ state, c }: { state: GameState; c: Character }) 
   const others = Object.keys(m?.feelings || {}).map(id => state.characters[id]).filter(x => x && x.kind !== 'pc' && x.id !== c.id);
   const facts = [...(m?.facts || [])].reverse(); // newest first
   const [text, setText] = useState('');
+  // a plain monster has no story: the memory and relationship fields wait behind "Add story details"
+  const [open, setOpen] = useState(false);
+  if (c.kind === 'npc' && !open && !hasStory(m))
+    return (
+      <div className="sh-sec mem mem-folded" aria-label={t('mem.title')} data-testid="memory">
+        <button type="button" className="chip" onClick={() => setOpen(true)} title={t('setup.mem.addTip')}>{t('setup.mem.add')}</button>
+      </div>
+    );
   return (
     <div className="sh-sec mem" aria-label={t('mem.title')} data-testid="memory">
       <span className="ttl">{t('mem.title')}</span>

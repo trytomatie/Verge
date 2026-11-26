@@ -38,4 +38,34 @@ export const setupDe: Record<string, string> = {
   'setup.start.hideTip': 'Diese Karte für diese Kampagne ausblenden (die Einstellungen holen sie zurück)',
   'setup.start.show': 'Erste Schritte zeigen',
   'setup.start.showTip': 'Der Kasten mit den ersten Schritten über der Spielkarte, bis jeder Schritt erledigt ist',
+  // der Szenen-Editor
+  'setup.scn.dragFirst': 'Klick auf "Ein Feld aufziehen" und zieh dann über ein Feld des Rasters, das auf das Bild gemalt ist. Das Raster richtet sich von selbst aus.',
+  'setup.scn.exact': 'Oder die Zahlen eintippen (Pixel):',
+  'setup.scn.pickFirst': 'Wähle zuerst ein Kartenbild.',
+  // die Bibliothek und die Karten
+  'setup.lib.added': 'In die Bibliothek aufgenommen: {name}',
+  'setup.lib.saved': 'In der Bibliothek gespeichert: {name}',
+  'setup.mem.add': '+ Geschichte hinzufügen',
+  'setup.mem.addTip': 'Erinnerung, Gefühle, Vorlieben und Grenzen: für NSC, mit denen die Gruppe redet. Einfache Monster brauchen das nicht.',
+  // Einstellungen: Ton, Laufgeschwindigkeit, Stream-Schlüssel
+  'setup.snd.effects': 'Geräusche',
+  'setup.snd.on': '{name}: an',
+  'setup.snd.looks': 'Karteneffekte',
+  'setup.walk': 'Laufgeschwindigkeit',
+  'setup.walk.tip': 'Wie schnell Spielfiguren auf allen Karten laufen',
+  'setup.walk.off': 'Aus (Figuren springen)',
+  'setup.walk.fast': 'Schnell',
+  'setup.walk.normal': 'Mittel',
+  'setup.walk.slow': 'Langsam',
+  'setup.walk.other': 'Eigene ({ms} ms pro Feld)',
+  'setup.stream.showKey': 'Schlüssel zeigen',
+  'setup.stream.hideKey': 'Schlüssel verbergen',
+  // das Menü der Tageszeit und der Kalender
+  'setup.time.menu': 'Zeit-Optionen',
+  'setup.cal.saved': 'Kalender gespeichert',
+  'setup.cal.dateSet': 'Datum gesetzt',
+  // Notizfelder (Kampagnen-Notizen, Szenen-Notizen)
+  'setup.notes.saved': 'Gespeichert',
+  'setup.notes.campaignPh': 'Die Geschichte bisher, offene Fäden, Namen zum Merken... Nur du siehst das.',
+  'setup.notes.scenePh': 'Was hier ist, wer wartet, was passiert, wenn die Gruppe ankommt... Nur du siehst das.',
 };

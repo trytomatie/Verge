@@ -39,6 +39,9 @@ test('DM card: romance setting and likes of an NPC; a feeling shows its stage', 
 
   const sec = page.getByTestId('memory');
   await sec.scrollIntoViewIfNeeded();
+  // a creature without story data keeps these fields folded away
+  const add = sec.getByRole('button', { name: '+ Add story details' });
+  if (await add.count()) await add.click();
   await expect(sec.getByText('Relationships', { exact: true })).toBeVisible();
 
   // romance setting (a select) and likes (saved when the field loses focus)
