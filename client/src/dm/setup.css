@@ -1,0 +1,8 @@
+/* Setting up a table (DM screen): campaign reset warning and backups, the Getting started card, the scene editor
+   as a dialog, notes with a saved note, sprite captions, settings rows. Kept apart from theme.css / dmscreen.css. */
+
+/* Campaigns tab: what a Reset loses, and the backup it keeps */
+.camp-box { gap: 2px; }
+.camp-name { min-width: 0; overflow-wrap: anywhere; }
+.camp-warn { gap: 6px; padding: 6px 8px; border: 2px solid var(--warn, #d9734e); background: rgba(217, 115, 78, .08); }
+.camp-backup { gap: 6px; padding: 0 4px; font-size: 14px; }

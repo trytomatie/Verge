@@ -277,6 +277,7 @@ export async function startServer(opts: ServerOptions = {}) {
       return campaigns.duplicate(id, b.name);
     }
     if (b.op === 'delete') return b.confirm === true ? campaigns.remove(id, cfg.campaign) : 'Confirm the delete';
+    if (b.op === 'restore') return campaigns.restore(id, cfg.campaign); // a reset campaign's old save back
     if (b.op === 'import') return campaigns.importFrom(b.data, b.name);
     return 'Unknown campaign operation';
   }

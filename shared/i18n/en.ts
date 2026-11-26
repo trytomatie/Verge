@@ -167,7 +167,6 @@ export const en: Record<string, string> = {
   'camp.resetTip': 'Delete the save; the campaign starts fresh',
   'camp.delete': 'Delete',
   'camp.deleteTip': 'Delete this campaign and its files',
-  'camp.deleteSure': 'Sure? Click again',
   'camp.deleted': 'Deleted',
   'camp.new': 'New campaign',
   'camp.namePh': 'Name',

@@ -15,6 +15,7 @@ export interface CampaignInfo {
   seed: boolean; // has a seed, built-in or custom (deleting only drops the save)
   builtIn: boolean; // its seed is a built-in one (else custom: a custom seed or only a save)
   saved: boolean; // has a save
+  backup?: number; // when the newest backup of its save was made (ms): a Reset keeps the old save, Restore brings it back
 }
 /** Export format: the state and every file the campaign serves under /c/ (base64), in one JSON. */
 export interface CampaignExport {
@@ -25,6 +26,8 @@ export interface CampaignExport {
 }
 
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
+/** Old saves a Reset keeps per campaign (saves/.backups/<id>/<ms>/, the whole save folder with its history). */
+export const BACKUPS_KEEP = 3;
 const SKIP = new Set(['campaign.json', 'state.json', 'state.json.tmp', 'history']);
 export const slug = (name: string) =>
   name.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'campaign';
@@ -90,6 +93,18 @@ export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'camp
   const read = (id: string): GameState =>
     migrate(JSON.parse(fs.readFileSync(hasSave(id) ? path.join(saveOf(id), 'state.json') : path.join(seedOf(id), 'campaign.json'), 'utf8')));
   const dirs = (d: string) => (fs.existsSync(d) ? fs.readdirSync(d) : []);
+  // backups: saves/.backups/<id>/<ms>/ (a dot folder, so never listed as a campaign), newest last
+  const backupsOf = (id: string) => path.join(savesDir, '.backups', id);
+  const backups = (id: string) => dirs(backupsOf(id)).filter(f => /^\d+$/.test(f)).sort((a, b) => Number(a) - Number(b));
+  /** Moves the save folder into the backups (dropping the oldest beyond BACKUPS_KEEP). */
+  function backUp(id: string) {
+    const dir = backupsOf(id);
+    fs.mkdirSync(dir, { recursive: true });
+    const last = Number(backups(id).at(-1) || 0);
+    fs.renameSync(saveOf(id), path.join(dir, String(Math.max(Date.now(), last + 1))));
+    const all = backups(id);
+    for (const f of all.slice(0, Math.max(0, all.length - BACKUPS_KEEP))) fs.rmSync(path.join(dir, f), { recursive: true, force: true });
+  }
 
   function freeId(name: string) {
     const base = slug(name);
@@ -130,7 +145,8 @@ export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'camp
         try {
           name = read(id).campaign.name || id;
         } catch {}
-        return { id, name, seed: hasSeed(id), builtIn, saved: hasSave(id) };
+        const last = backups(id).at(-1);
+        return { id, name, seed: hasSeed(id), builtIn, saved: hasSave(id), ...(last ? { backup: Number(last) } : {}) };
       });
     },
 
@@ -153,13 +169,31 @@ export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'camp
       return write(freeId(name), name, s, [src]);
     },
 
-    /** Deletes a save. Never the running campaign; a built-in seed stays (it starts fresh next time). */
+    /** Deletes a save. Never the running campaign. A campaign with a seed is reset: it starts fresh next time and
+     *  its old save (with its history) is kept as a backup that `restore` brings back. */
     remove(id: string, active: string): { reset: boolean } | string {
       if (id === active) return 'Switch to another campaign before deleting this one';
       if (!exists(id)) return `No campaign "${id}"`;
       if (!hasSave(id)) return isBuiltIn(id) ? 'A built-in campaign without a save: nothing to delete' : 'A custom campaign without a save: remove its folder to delete it';
+      if (hasSeed(id)) {
+        backUp(id);
+        return { reset: true };
+      }
       fs.rmSync(saveOf(id), { recursive: true, force: true });
-      return { reset: hasSeed(id) };
+      return { reset: false };
+    },
+
+    /** Brings back the newest backup of a reset campaign. The save it replaces becomes a backup itself, so a restore
+     *  can be undone the same way. Never the running campaign (its state is in memory). */
+    restore(id: string, active: string): { id: string } | string {
+      if (id === active) return 'Switch to another campaign before restoring this one';
+      if (!ID.test(id)) return `No campaign "${id}"`;
+      const last = backups(id).at(-1);
+      if (!last) return 'This campaign has no backup';
+      const from = path.join(backupsOf(id), last);
+      if (fs.existsSync(saveOf(id))) backUp(id);
+      fs.renameSync(from, saveOf(id));
+      return { id };
     },
 
     exportOf(id: string): CampaignExport | string {

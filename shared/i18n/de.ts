@@ -166,7 +166,6 @@ export const de: Record<string, string> = {
   'camp.resetTip': 'Den Spielstand löschen; die Kampagne beginnt neu',
   'camp.delete': 'Löschen',
   'camp.deleteTip': 'Diese Kampagne und ihre Dateien löschen',
-  'camp.deleteSure': 'Sicher? Nochmal klicken',
   'camp.deleted': 'Gelöscht',
   'camp.new': 'Neue Kampagne',
   'camp.namePh': 'Name',
