@@ -838,8 +838,17 @@ one line (a line break becomes a space); names and labels are too. The AI's rule
 human plays land in the DM queue as **AI grant** ("500 gp for Ostric", **Allow** / **No**) instead of happening;
 the AI hears that it waits for you. Healing through the rules (spells, potions, rests) works as always, and so does
 anything for the PCs and NPCs the AI plays itself. **The AI may give players' PCs gold, items, levels and healing
-without asking** (AI tab, off by default) lets it give at once, e.g. at a table without a human DM. The AI never
-makes the level-up choices for a PC whose player is connected (they pick on their own screen).
+without asking** (AI tab, off by default) lets it give at once. The AI never makes the level-up choices for a PC
+whose player is connected (they pick on their own screen).
+
+**With the AI running the whole table, the players decide instead.** When the AI role is the full DM, nobody
+watches the DM queue, so these cards go to the players: their screen shows "The AI DM wants to: heal Wen: 5 to
+15/31 HP" with **Allow** / **No**. A player can't allow what their own PC gets while another (human) player is
+online: someone else decides. If the only players online are the ones getting it (you play alone, or it's a
+reward for the whole party), they decide themselves. AI player seats never decide. The first answer counts, the
+card goes away for everyone, and the log says who allowed it or turned it down. If you are at the DM screen, you
+can still decide there. Players see only these cards, nothing else from the DM queue. A new heal for a PC
+replaces the one still waiting for that PC, so cards don't pile up.
 
 Everything the AI does is marked "AI" in the log and can be undone. With Claude Code in this folder: set
 `VERGE_MCP_TOKEN` to `mcpToken` from `verge.config.json`, start Claude Code here and use `/dm` (see

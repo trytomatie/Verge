@@ -8,10 +8,12 @@
 // player is connected (they pick on their own screen; grant_level gives them the level).
 // Why a queue and not a per-session cap: a cap still lets an injected AI hand out the cap, silently, every session;
 // the queue keeps the human in the loop for exactly these calls, and the AI rarely needs them (milestone rewards).
+// With the AI DM running the whole table (aiRole 'full') there is no human DM watching the queue: the players
+// decide instead (grantDeciders; their screen shows only these cards, server/view.ts).
 import type { Action } from '../shared/protocol.ts';
-import type { Character, GameState, Id, Player, RewardLine } from '../shared/types.ts';
-import { english, msg } from '../shared/i18n/index.ts';
-import { isDmSide, newId, type Handler } from './table.ts';
+import type { Character, GameState, Id, Player, QueueItem, RewardLine } from '../shared/types.ts';
+import { english, msg, nest, parseMsg } from '../shared/i18n/index.ts';
+import { newId, type Ctx, type Handler, type Result } from './table.ts';
 
 /** The human player of a PC (not an AI seat), online or not. */
 function humanOf(s: GameState, id: unknown): { c: Character; p: Player } | undefined {
@@ -88,29 +90,80 @@ export function aiGrantCheck(s: GameState, a: Action & Record<string, any>): { t
   return undefined;
 }
 
+const actionOf = (q: QueueItem) => (q.data as { action?: Record<string, any> } | undefined)?.action;
+
+/** A waiting heal (or temporary HP) for one PC: a later one replaces it instead of stacking a second card. */
+const healKey = (a: Record<string, any> | undefined) => (a?.type === 'setHp' ? `${String(a.char)}:${a.temp !== undefined && a.hp === undefined && a.delta === undefined ? 'temp' : 'hp'}` : undefined);
+
+/** The human players (ids) whose PCs a held grant goes to. */
+export function grantRecipients(s: GameState, act: Record<string, any> | undefined): Id[] {
+  if (!act) return [];
+  let chars: unknown[];
+  if (act.type === 'reward') chars = rewardTargets(s, act.to);
+  else if (act.type === 'rewardDraftGive') {
+    const d = s.rewardDrafts?.find(x => x.id === act.id);
+    const to = act.to === undefined || act.to === null || (Array.isArray(act.to) && !act.to.length) ? d?.to : act.to;
+    chars = rewardTargets(s, to);
+  } else chars = [act.char ?? act.to];
+  return [...new Set(chars.map(c => humanOf(s, c)?.p.id).filter((x): x is Id => !!x))];
+}
+
+/** With the AI DM running the whole table (aiRole 'full') nobody watches the DM queue: the players decide on the
+ *  AI's grants instead. Who: the human players online other than the ones getting it (a second pair of eyes: a
+ *  player can't allow the loot they talked the AI into); when the only humans online are the ones getting it
+ *  (solo, or a party reward), they decide themselves. Never AI seats. The human DM decides in every mode. */
+export function grantDeciders(s: GameState, q: QueueItem): Id[] {
+  if (s.settings.aiRole !== 'full' || q.kind !== 'aiGrant') return [];
+  const humans = Object.values(s.players).filter(p => p.online && !p.seat && !p.lobby).map(p => p.id);
+  const to = new Set(grantRecipients(s, actionOf(q)));
+  const others = humans.filter(id => !to.has(id));
+  return others.length ? others : humans;
+}
+
 /** The handler that queues a held grant instead of running it (server/table.ts run swaps it in). */
 export function holdGrant(text: string): Handler {
   return (ctx, a) => {
-    const same = ctx.state.queue.find(q => q.kind === 'aiGrant' && JSON.stringify((q.data as { action?: unknown } | undefined)?.action) === JSON.stringify(a));
+    const s = ctx.state;
+    const same = s.queue.find(q => q.kind === 'aiGrant' && JSON.stringify(actionOf(q)) === JSON.stringify(a));
     const id = same?.id || newId('q'); // the same grant asked again (a later run re-reading the news) waits once
-    if (!same) ctx.state.queue.push({ id, kind: 'aiGrant', text: english(text), data: { action: a, msg: text } });
-    return { data: { queued: id, waiting: `Sent to the human DM for approval: ${english(text)}. AI grants to players' PCs wait for the DM's OK (DM setting "The AI may give players' PCs gold, items, levels and healing" is off). Don't repeat it; it happens when the DM allows it.` } };
+    if (!same) {
+      const heal = healKey(a);
+      if (heal) s.queue = s.queue.filter(q => q.kind !== 'aiGrant' || healKey(actionOf(q)) !== heal); // the newest heal for a PC replaces the waiting one
+      s.queue.push({ id, kind: 'aiGrant', text: english(text), data: { action: a, msg: text } });
+    }
+    const waiting = s.settings.aiRole === 'full'
+      ? `Sent to the players for approval: ${english(text)}. With no human DM, AI grants to players' PCs wait for a player's OK (another player than the one getting it, when one is online). Don't repeat it; it happens when a player allows it.`
+      : `Sent to the human DM for approval: ${english(text)}. AI grants to players' PCs wait for the DM's OK (DM setting "The AI may give players' PCs gold, items, levels and healing" is off). Don't repeat it; it happens when the DM allows it.`;
+    return { data: { queued: id, waiting } };
   };
 }
 
-/** Allow (`ok`) or turn down a held AI grant: the human DM only. Allowed, it runs as the DM would run it. */
+/** Allow (`ok`) or turn down a held AI grant: the human DM, or in full AI DM mode the players grantDeciders
+ *  names. Allowed, it runs as the DM would run it. */
 export function grantHandlers(handlers: () => Record<string, Handler>): Record<string, Handler> {
   return {
     aiGrantDecide(ctx, a: { id: Id; ok?: boolean }) {
-      if (ctx.actor.role !== 'dm') return 'Only the human DM decides on the AI\'s grants';
-      const s = ctx.state, q = s.queue.find(x => x.id === a.id && x.kind === 'aiGrant');
+      const s = ctx.state, q = typeof a.id === 'string' ? s.queue.find(x => x.id === a.id && x.kind === 'aiGrant') : undefined;
+      const player = ctx.actor.role === 'player' ? s.players[ctx.actor.id] : undefined;
+      if (ctx.actor.role !== 'dm' && !(player && q && grantDeciders(s, q).includes(player.id))) return 'Only the human DM decides on the AI\'s grants';
       if (!q) return 'No such grant waiting';
-      s.queue = s.queue.filter(x => x !== q);
-      const act = (q.data as { action?: Record<string, unknown> } | undefined)?.action;
-      if (!a.ok || !act || typeof act.type !== 'string') return;
-      const h = Object.hasOwn(handlers(), act.type) ? handlers()[act.type] : undefined;
-      if (!h || !isDmSide(ctx.actor)) return 'That grant can no longer be given';
-      return h(ctx, act); // a refusal (the PC is gone, the draft was given) rolls the whole decision back
+      const act = actionOf(q), heal = healKey(act);
+      // deciding a heal settles the older ones for that PC too (they stacked up before heals replaced each other)
+      s.queue = s.queue.filter(x => x !== q && !(heal && x.kind === 'aiGrant' && healKey(actionOf(x)) === heal));
+      let r: Result = undefined;
+      if (a.ok && act && typeof act.type === 'string') {
+        const h = Object.hasOwn(handlers(), act.type) ? handlers()[act.type] : undefined;
+        if (!h) return 'That grant can no longer be given';
+        // a player's OK runs it as the DM would (a plain object: handlers pass `{ ...ctx }` on)
+        const dm: Ctx = { get state() { return ctx.state; }, actor: { role: 'dm' }, rng: ctx.rng, get dmAway() { return ctx.dmAway; }, emit: e => ctx.emit(e), log: (k, t, x) => ctx.log(k, t, x) };
+        r = h(dm, act);
+        if (typeof r === 'string') return r; // a refusal (the PC is gone, the draft was given) rolls the whole decision back
+      }
+      if (s.settings.aiRole === 'full') { // nobody watches the queue: everyone sees who decided
+        const what = (q.data as { msg?: string } | undefined)?.msg || q.text;
+        ctx.log('sys', msg(a.ok ? 'aigrant.allowedBy' : 'aigrant.declinedBy', { who: player ? player.name : 'DM', ...(parseMsg(what) ? nest(what, '_what') : { _what: '' }) }));
+      }
+      return r;
     },
   };
 }

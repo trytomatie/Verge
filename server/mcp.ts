@@ -414,7 +414,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     const L: string[] = [];
     // cast = a spell the player said what it makes or does (Minor Illusion, Message): rule on it like a gambit
     // player text (a gambit, a cast note, a join name) quoted and labelled; the AI's own grants wait for the human DM
-    if (s.queue.length) L.push('Queue: ' + s.queue.map(q => q.kind === 'aiGrant' ? `[${q.id}] your grant, waiting for the human DM's OK (not yours to decide): ${flat(q.text)}` : `[${q.id}] ${q.kind === 'cast' ? 'spell to rule on' : q.kind}${q.from ? ` from player ${aiName(s.players[q.from]?.name || q.from, 40)}` : ''}: ${said(q.text, q.kind === 'cast' ? 300 : 120)}`).join(' | '));
+    if (s.queue.length) L.push('Queue: ' + s.queue.map(q => q.kind === 'aiGrant' ? `[${q.id}] your grant, waiting for ${s.settings.aiRole === 'full' ? 'a player\'s' : 'the human DM\'s'} OK (not yours to decide): ${flat(q.text)}` : `[${q.id}] ${q.kind === 'cast' ? 'spell to rule on' : q.kind}${q.from ? ` from player ${aiName(s.players[q.from]?.name || q.from, 40)}` : ''}: ${said(q.text, q.kind === 'cast' ? 300 : 120)}`).join(' | '));
     for (const q of s.queue.filter(x => x.kind === 'creative' || x.kind === 'cast')) {
       const like = rulingsLine(s, q.text, undefined, `  Past rulings like ${q.id}`); // rule consistently (server/dmtools.ts)
       if (like) L.push(like);

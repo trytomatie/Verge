@@ -8,6 +8,7 @@ import type { Who } from './auth.ts';
 import { playerDrawings } from './drawings.ts';
 import { playerHandouts } from './handouts.ts';
 import { playerRewards } from './rewards.ts';
+import { grantDeciders } from './aigrants.ts';
 import { journalFor } from './journal.ts';
 import { boxSeen, visionFor, visionMatters, visToString } from '../shared/vision.ts';
 import { isFine, keySet } from '../shared/grid.ts';
@@ -223,7 +224,9 @@ export function viewFor(s: GameState, who: Who): GameState {
       extra: seen(s.combat.extra),
     },
     log: s.log.filter(e => !e.secret || e.for === who.id),
-    queue: s.queue.filter(q => q.from === who.id),
+    // their own requests, and in full AI DM mode the AI's grants this player may decide (server/aigrants.ts):
+    // only the card's words, not the held action
+    queue: s.queue.filter(q => q.from === who.id && q.kind !== 'aiGrant').concat(s.queue.filter(q => grantDeciders(s, q).includes(who.id)).map(q => ({ id: q.id, kind: q.kind, text: q.text, data: { msg: (q.data as { msg?: string } | undefined)?.msg } }))),
     narration: s.narration,
     talk: s.talk?.tokenId && !tokens[s.talk.tokenId] ? { ...s.talk, tokenId: undefined } : s.talk, // an unseen speaker keeps its words, not its token
     shops: playerShops(s, who.id), // only open ones this player's PC may trade with

@@ -87,7 +87,7 @@ test('create_pc: a starter build for the class, at a level; grant_level levels i
 
   // a human plays it: the levels are granted (once the DM allows the AI's grant: server/aigrants.ts), the player picks
   table.act(DM, { type: 'assign', player: 'p1', char: bram.id });
-  assert.match(await call('grant_level', { char: 'Bram', n: 2 }), /Sent to the human DM for approval: 2 levels for Bram[\s\S]*Chris picks on their level-up screen/);
+  assert.match(await call('grant_level', { char: 'Bram', n: 2 }), /Sent to the players for approval: 2 levels for Bram[\s\S]*Chris picks on their level-up screen/);
   assert.equal(table.state.characters[bram.id].levelUps ?? 0, 0, 'nothing yet');
   const held = table.state.queue.find(q => q.kind === 'aiGrant')!;
   assert.ok(table.act(DM, { type: 'aiGrantDecide', id: held.id, ok: true }).ok);
