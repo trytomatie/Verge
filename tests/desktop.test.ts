@@ -288,7 +288,7 @@ test('desktop launcher: the port field is checked, saved to the config and used 
   assert.equal(flagged.info().port, port);
 });
 
-test('desktop launcher: Prepare listens on this PC only with the curtain up; Open to players restarts it for everyone', async () => {
+test('desktop launcher: Prepare listens on this PC only with the curtain down; Open to players restarts it for everyone', async () => {
   const res = tmp();
   write(path.join(res, 'dist', 'index.html'), '<!doctype html><title>Verge test</title>');
   write(path.join(res, 'campaigns', 'seed-a', 'campaign.json'), JSON.stringify(emptyState('seed-a', 'Seed A')));

@@ -50,7 +50,6 @@ export const de: Record<string, string> = {
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
   'app.connecting': 'Verbinde...',
-  'app.reconnecting': 'Verbinde neu...',
   'login.name': 'Dein Name',
   'login.password': 'Tisch-Passwort',
   'login.join': 'An den Tisch',
@@ -173,7 +172,6 @@ export const de: Record<string, string> = {
   'camp.empty': 'Leer',
   'camp.from': 'Kopie von {name}',
   'camp.create': 'Erstellen',
-  'camp.created': 'Kampagne erstellt',
   'camp.import': 'Kampagnendatei importieren',
   'lang.label': 'Sprache',
   'units.label': 'Einheiten',

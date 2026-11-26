@@ -1,5 +1,5 @@
 // The Windows app's table: what the launcher shows before a game (campaigns, port, folders) and starting/stopping
-// the server (server/app.ts) when the DM wants to play, or to prepare (this PC only, curtain up, no players).
+// the server (server/app.ts) when the DM wants to play, or to prepare (this PC only, curtain down, no players).
 // No Electron in here, so tests run it under plain Node.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,7 +26,7 @@ export interface LauncherInfo {
   configFile: string;
 }
 
-/** off: the launcher waits; prep: preparing (127.0.0.1 only, curtain up); live: open to players. */
+/** off: the launcher waits; prep: preparing (127.0.0.1 only, curtain down); live: open to players. */
 export type Mode = 'off' | 'prep' | 'live';
 export type StartResult = { ok: true; url: string } | { ok: false; title: string; error: string };
 
@@ -86,7 +86,7 @@ export function tableControl(o: TableOptions) {
     return null;
   }
 
-  /** prepare: this PC only with the curtain up; otherwise the table opens to players with the curtain down (a
+  /** prepare: this PC only with the curtain down; otherwise the table opens to players with the curtain up (a
    *  Prepare session that was stopped without opening must not leave the next Start table behind a curtain). */
   async function doStart(campaign: string | undefined, prepare: boolean): Promise<StartResult> {
     if (verge) return { ok: true, url: verge.url };
@@ -126,7 +126,7 @@ export function tableControl(o: TableOptions) {
     await v?.stop(); // saves first
   }
 
-  /** Preparing -> open to players: saves, stops and starts again on every network card, curtain down. */
+  /** Preparing -> open to players: saves, stops and starts again on every network card, curtain up. */
   async function doOpen(): Promise<StartResult> {
     if (!verge) return { ok: false, title: t('desk.fail.title'), error: 'No table' };
     if (!verge.localOnly) return { ok: true, url: verge.url };
@@ -150,7 +150,7 @@ export function tableControl(o: TableOptions) {
     get verge() {
       return verge;
     },
-    /** Starts the table for the players (prepare: false) or for preparing only (this PC, curtain up, no logins). */
+    /** Starts the table for the players (prepare: false) or for preparing only (this PC, curtain down, no logins). */
     start: (campaign?: string, prepare = false) => serial(() => doStart(campaign, prepare)),
     openToPlayers: () => serial(doOpen),
     /** Saves the game and closes the port (nothing when no table runs). */
