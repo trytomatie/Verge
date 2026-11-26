@@ -1,6 +1,6 @@
 // The map renderer behind <MapView>: one Pixi application, a camera (pan/zoom), the map image and grid,
 // tokens (diffed by id), movement range, dragging and WASD, aiming, and animations from game events.
-import { Application, CanvasSource, Container, Graphics, ImageSource, Sprite, Text, Texture } from 'pixi.js';
+import { Application, CanvasSource, Container, Graphics, ImageSource, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { errorText, t } from '../../../shared/i18n/index.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
 import type { Character, GameState, Id, Scene, Token } from '../../../shared/types.ts';
@@ -9,7 +9,7 @@ import { type MapViewProps, NPC_DRAG } from './api.ts';
 import { camEase, camNeeded, drawIn, dustDue, eventTokens, HITSTOP_MS, missileFor, normAnim, releaseAt, shake } from './anim.ts';
 import { juiceFull } from '../juice.ts';
 import { areaSquares, facingTo, fitStep, gapFeet, key, stepFrom, zoomSteps, type Sq } from './geometry.ts';
-import { crowd, reachable, segmentClear } from '../../../shared/collision.ts';
+import { crowd, objectCells, reachable, segmentClear } from '../../../shared/collision.ts';
 import { moveSpeed } from '../../../shared/spells.ts';
 import { doorAt } from '../../../shared/doors.ts';
 import { drawDoors } from './doors.ts';
@@ -24,6 +24,7 @@ import { DrawLayer } from './drawings.ts';
 import { ZoneLayer } from './zones.ts';
 import { SurfaceLayer } from './surfaces.ts';
 import { WallShape } from './wallshape.ts';
+import { overPieces, type OverPiece } from './overpieces.ts';
 import { onPreview, previewAs, VisionLayer, visionToDraw } from './vision.ts';
 import { collisionShown, onCollision, showCollision } from './showCollision.ts';
 import { emoteGrid, isEmote, PALETTE as EMOTE_PALETTE } from '../audio/emotes.ts';
@@ -55,12 +56,14 @@ export class MapStage {
   kit = spriteKit();
   private world = new Container();
   private mapSprite = new Sprite();
-  // the map's optional overlay (Scene.map.over): wall tops and rims drawn above the tokens, so a character standing
-  // at the top edge of a rock is partly behind it. Hidden where the viewer sees nothing (fog, unseen darkness).
-  private overSprite = new Sprite();
-  private overMask = new Graphics();
+  // the map's optional overlay (Scene.map.over): wall tops cut from the map, in square-sized pieces sorted with the
+  // tokens (overpieces.ts), so a character behind a wall is partly hidden and one in front is not. A piece is hidden
+  // where the viewer sees nothing (fog, unseen darkness).
   private overUrl = '';
   private overTex: Texture | null = null;
+  private overAlpha: { a: Uint8Array; w: number; h: number } | null = null;
+  private overPieces: { s: Sprite; p: OverPiece }[] = [];
+  private overGrid = '';
   private overSig = '';
   private wallG = new Graphics(); // the DM's wall tint, above the overlay so walls under rock tops show too
   private brushG = new Graphics(); // the painting brush's reticle: the squares a stroke would cover
@@ -190,7 +193,7 @@ export class MapStage {
     this.host.appendChild(app.canvas);
     this.off.push(onPreview(() => this.update()));
     this.off.push(onCollision(() => this.update()));
-    this.world.addChild(this.mapSprite, this.gridG, this.surfL.root, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.areasL.root, this.groundG, this.pathG, this.aimG, this.drawL.world, this.tokenLayer, this.overSprite, this.overMask, this.wallG, this.brushG, this.effects.world);
+    this.world.addChild(this.mapSprite, this.gridG, this.surfL.root, this.zonesL.root, this.fogG, this.vision.root, this.doorG, this.areasL.root, this.groundG, this.pathG, this.aimG, this.drawL.world, this.tokenLayer, this.wallG, this.brushG, this.effects.world);
     this.overlay.addChild(this.drawL.screen, this.effects.screen, this.label);
     // bloom and grade on the map and its overlay; the speech bubbles go on top, clean, so they stay readable
     const scene = new Container();
@@ -250,6 +253,8 @@ export class MapStage {
     this.app.destroy(true, { children: true });
     this.mapTex?.destroy(true);
     this.mapTex = null;
+    this.overTex?.destroy(true);
+    this.overTex = null;
   }
 
   private get p() { return this.get(); }
@@ -299,14 +304,14 @@ export class MapStage {
     this.zonesL.update(sc, !!this.state.settings.surfaces); // spell zones: Spirit Guardians, Cloudkill drifting, Web, Darkness, Fog Cloud...
     this.surfL.update(sc, !!this.state.settings.surfaces); // surfaces on the ground (optional rule)
     const dm = this.p.me.role === 'dm';
-    const fs = JSON.stringify([gs, dm, sc.fog?.revealed, dm && sc.walls, dm && sc.low, dm && sc.doors?.map(d => d.cells)]);
+    const fs = JSON.stringify([gs, dm, sc.fog?.revealed, dm && sc.walls, dm && sc.low, dm && sc.doors?.map(d => d.cells), dm && objectCells(sc).sig]);
     if (fs !== this.fogSig) {
       this.fogSig = fs;
       this.drawFog(sc, dm);
     }
     const coll = dm && collisionShown(showCollision(), this.p.brush); // the DM's Show collision switch (showCollision.ts)
     this.wallG.visible = coll;
-    const ds = JSON.stringify([gs, dm, coll, sc.doors, sc.walls?.length]);
+    const ds = JSON.stringify([gs, dm, coll, sc.doors, sc.walls?.length, Object.values(sc.tokens).filter(t => t.prop?.door).map(t => [t.x, t.y])]);
     if (ds !== this.doorSig) {
       this.doorSig = ds;
       drawDoors(this.doorG.clear(), sc, coll);
@@ -336,6 +341,7 @@ export class MapStage {
       const first = !v;
       if (!v) this.tokens.set(t.id, (v = new TokenView(this.tokenLayer, d)));
       v.update(d, g, this.kit, now, first || force);
+      if (t.prop?.door) v.root.visible = !doorAt(sc, t.x, t.y)?.open; // an open door: the painted doorway shows
       if (!held && !first && was !== c) this.heard(t.id, v, was, c);
     }
     for (const [id, v] of this.tokens) if (!seen.has(id) && !this.holding(id, now)) v.destroy(), this.tokens.delete(id), this.shown.delete(id);
@@ -395,25 +401,29 @@ export class MapStage {
   /** Loads the overlay picture (Scene.map.over), sized like the map; freed on a switch like the map. */
   private async loadOver(sc: Scene) {
     const url = sc.map?.over;
-    this.overSprite.visible = false;
+    this.dropOverPieces();
     const old = this.overTex;
     this.overTex = null;
-    if (old) {
-      this.overSprite.texture = Texture.EMPTY;
-      setTimeout(() => old.destroy(true), 500);
-    }
+    this.overAlpha = null;
+    if (old) setTimeout(() => old.destroy(true), 500);
     if (!url) return;
     try {
       const img = new Image();
       img.src = url;
       await img.decode();
       if (this.dead || this.overUrl !== url) return;
-      const tex = new Texture({ source: new ImageSource({ resource: img, scaleMode: 'nearest' }) });
-      this.overTex = tex;
-      this.overSprite.texture = tex;
-      this.overSprite.width = sc.map!.w;
-      this.overSprite.height = sc.map!.h;
-      this.overSprite.visible = true;
+      const w = img.naturalWidth, h = img.naturalHeight;
+      const cv = document.createElement('canvas');
+      cv.width = w;
+      cv.height = h;
+      const cx = cv.getContext('2d', { willReadFrequently: true })!;
+      cx.drawImage(img, 0, 0);
+      const rgba = cx.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h);
+      for (let i = 0; i < a.length; i++) a[i] = rgba[i * 4 + 3];
+      this.overAlpha = { a, w, h };
+      this.overTex = new Texture({ source: new ImageSource({ resource: img, scaleMode: 'nearest' }) });
+      this.overGrid = '';
+      this.update(); // maskOver builds the pieces
     } catch (err) {
       console.warn('[map] could not load', url, err);
     }
@@ -422,25 +432,38 @@ export class MapStage {
   /** The overlay shows only on squares the viewer sees: not under the players' fog, not where their vision has
    *  nothing (digit 0). The DM sees it everywhere unless previewing a PC's vision. */
   private maskOver(sc: Scene, dm: boolean, vis: Uint8Array | null) {
-    if (!sc.map?.over) return;
+    if (!sc.map?.over || !this.overTex || !this.overAlpha) return;
+    const gs = JSON.stringify(sc.grid);
+    if (gs !== this.overGrid) {
+      // (re)cut the pieces: a new picture or a changed grid
+      this.dropOverPieces();
+      this.overGrid = gs;
+      this.overSig = '';
+      const { a, w, h } = this.overAlpha, src = this.overTex.source;
+      for (const p of overPieces(a, w, h, sc.grid)) {
+        const s = new Sprite(new Texture({ source: src, frame: new Rectangle(p.x, p.y, p.w, p.h) }));
+        s.position.set(p.x, p.y);
+        s.zIndex = p.z;
+        this.tokenLayer.addChild(s);
+        this.overPieces.push({ s, p });
+      }
+    }
     const fog = sc.fog && !dm ? sc.fog.revealed : null;
-    const sig = [sc.id, JSON.stringify(sc.grid), fog ? fog.join(';') : '-', vis ? vis.join('') : '-'].join('|');
+    const sig = [sc.id, gs, fog ? fog.join(';') : '-', vis ? vis.join('') : '-'].join('|');
     if (sig === this.overSig) return;
     this.overSig = sig;
-    const m = this.overMask.clear();
-    if (!fog && !vis) {
-      this.overSprite.mask = null;
-      m.visible = false;
-      return;
-    }
-    const { size, offsetX: ox, offsetY: oy, cols, rows } = sc.grid;
+    const { cols, rows } = sc.grid;
     const open = fog ? new Set(fog) : null;
-    for (let y = 0; y < rows; y++)
-      for (let x = 0; x < cols; x++)
-        if ((!open || open.has(`${x},${y}`)) && (!vis || vis[y * cols + x] > 0)) m.rect(ox + x * size, oy + y * size, size, size);
-    m.fill({ color: 0xffffff });
-    m.visible = true;
-    this.overSprite.mask = m;
+    for (const { s, p } of this.overPieces) {
+      const [x, y] = p.cell, inside = x >= 0 && y >= 0 && x < cols && y < rows;
+      s.visible = (!open || open.has(`${x},${y}`)) && (!vis || (inside && vis[y * cols + x] > 0));
+    }
+  }
+
+  private dropOverPieces() {
+    for (const { s } of this.overPieces) s.destroy({ texture: true, textureSource: false }); // the shared picture stays (loadOver frees it)
+    this.overPieces = [];
+    this.overGrid = '';
   }
 
   private drawGrid(sc: Scene) {
@@ -472,9 +495,10 @@ export class MapStage {
         }
       f.fill(dm ? { color: 0x0a1028, alpha: 0.55 } : { color: 0x07080c, alpha: 1 });
     }
-    if (dm && sc.walls?.length) {
-      // walls red, low furniture (Scene.low: no sight block) teal
-      const low = new Set(sc.low || []);
+    const obj = dm ? objectCells(sc) : null;
+    if (dm && (sc.walls?.length || obj?.sig)) {
+      // walls and full map objects red, low furniture (Scene.low, low map objects: no sight block) teal
+      const low = new Set([...(sc.low || []), ...(obj?.low || [])]);
       for (const d of sc.doors || []) for (const k of d.cells) low.add(k); // a door overrides the wall under it (drawn by doors.ts)
       // fine scenes (1 ft cells): runs of cells as one rect and no line per cell (it read as graph paper)
       const fine = isFine(sc.grid);
@@ -499,8 +523,8 @@ export class MapStage {
         }
         w.fill({ color: fill, alpha: 0.22 }).stroke({ width: 1, color: line, alpha: 0.45, pixelLine: true });
       };
-      squares(sc.walls.filter(k => !low.has(k)), 0xd04040, 0xff7a7a);
-      squares((sc.low || []).filter(k => !doorAt(sc, ...(k.split(',').map(Number) as [number, number]))), 0x30b0a0, 0x7ae0d4);
+      squares([...(sc.walls || []), ...(obj?.full || [])].filter(k => !low.has(k)), 0xd04040, 0xff7a7a);
+      squares([...(sc.low || []), ...(obj?.low || [])].filter(k => !doorAt(sc, ...(k.split(',').map(Number) as [number, number]))), 0x30b0a0, 0x7ae0d4);
     }
   }
 
@@ -557,7 +581,7 @@ export class MapStage {
     if (!sig || !t || !sc) return;
     const g = sc.grid, size = t.size || 1;
     // where the token can end its move: around the walls and enemies (shared/collision.ts crowd, the server's rule), not on others
-    const others = Object.values(sc.tokens).filter(o => o.id !== t.id && !o.loot && !isDown(this.charOf(o)));
+    const others = Object.values(sc.tokens).filter(o => o.id !== t.id && !o.loot && !o.prop && !isDown(this.charOf(o)));
     const near = crowd({ x: t.x, y: t.y, size, side: c?.side }, others.map(o => ({ x: o.x, y: o.y, size: o.size || 1, side: this.charOf(o)?.side })), perSquare(sc.grid));
     const overlaps = near.taken;
     const fine = isFine(g), gap = fine ? 0 : 1;
@@ -633,7 +657,11 @@ export class MapStage {
   private tokenAt(sx: number, sy: number): TokenView | null {
     const g = this.grid, w = this.toWorld(sx, sy);
     let best: TokenView | null = null;
+    const dm = this.p.me.role === 'dm';
     for (const v of this.tokens.values()) {
+      // map objects: the DM picks them to move them; for players they are scenery (clicks reach the door below)
+      const prop = v.data?.t.prop;
+      if (prop && (prop.door || !dm)) continue;
       const left = g.offsetX + v.dx * g.size, top = g.offsetY + v.dy * g.size, u = v.size * g.size;
       if (w.x >= left && w.x < left + u && w.y >= top - (v.info ? u * 0.35 : 0) && w.y < top + u && (!best || (best.down && !v.down) || (best.down === v.down && v.root.zIndex > best.root.zIndex))) best = v;
     }

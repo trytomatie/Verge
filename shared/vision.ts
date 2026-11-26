@@ -13,7 +13,7 @@
 // sight to: bright within the bright radius, dim within bright + dim. Darkvision sees dim as bright and
 // dark as dim (in grey) within its range.
 import type { Character, GameState, Id, Scene, Token } from './types.ts';
-import { blockingWalls, footprint, sqKey } from './collision.ts';
+import { blockingWalls, footprint, lowCells, sqKey } from './collision.ts';
 import { boxFeet, keySet, keysToMask } from './grid.ts';
 import { itemFx } from './magic.ts';
 
@@ -28,10 +28,10 @@ const wallCache = new WeakMap<object, { low: unknown; cols: number; rows: number
 const NONE: string[] = [];
 let wallIds = 0;
 function wallsOf(sc: Scene): Walls {
-  const list = blockingWalls(sc), { cols, rows } = sc.grid; // walls and closed doors
+  const list = blockingWalls(sc), lows = lowCells(sc), { cols, rows } = sc.grid; // walls, closed doors, map objects
   const c = wallCache.get(list);
-  if (c && c.low === sc.low && c.cols === cols && c.rows === rows) return c.w;
-  const m = new Uint8Array(cols * rows), low = new Set(sc.low || []);
+  if (c && c.low === lows && c.cols === cols && c.rows === rows) return c.w;
+  const m = new Uint8Array(cols * rows), low = new Set(lows);
   let size = 0;
   for (const k of list) {
     if (low.has(k)) continue;
@@ -39,7 +39,7 @@ function wallsOf(sc: Scene): Walls {
     if (x >= 0 && y >= 0 && x < cols && y < rows && !m[y * cols + x]) (m[y * cols + x] = 1), size++;
   }
   const w: Walls = { size, id: size ? ++wallIds : 0, has: (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && m[y * cols + x] === 1 };
-  wallCache.set(list, { low: sc.low, cols, rows, w });
+  wallCache.set(list, { low: lows, cols, rows, w });
   return w;
 }
 
@@ -98,7 +98,7 @@ export function coverOf(sc: Scene, att: Box, tgt: Box, others: Box[] = []) {
   const wallAt = (x: number, y: number) => walls.has(Math.floor(x), Math.floor(y));
   const n = walls.size ? corners.filter(([x, y]) => blocked(x, y, wallAt)).length : 0;
   let cover = n >= 3 ? 5 : n >= 1 ? 2 : 0;
-  const low = keySet(sc.low || NONE);
+  const low = keySet(lowCells(sc));
   if (!cover && low.size && blocked(tx + s / 2, ty + s / 2, (x, y) => low.has(sqKey(Math.floor(x), Math.floor(y))))) cover = 2;
   if (!cover && others.length && blocked(tx + s / 2, ty + s / 2, (x, y) => others.some(o => near(x, y, o)))) cover = 2;
   return cover;

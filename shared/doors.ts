@@ -51,7 +51,7 @@ export function doorsNear(sc: Scene, t: Box): Door[] {
 /** Does any token overlap one of the door's cells (then it can't close)? */
 export function doorBlocked(sc: Scene, d: Door): boolean {
   const cells = d.cells.map(xy);
-  return Object.values(sc.tokens).some(t => !t.loot && cells.some(([x, y]) => x >= Math.floor(t.x + 0.1) && x < Math.ceil(t.x + (t.size || 1) - 0.1) && y >= Math.floor(t.y + 0.1) && y < Math.ceil(t.y + (t.size || 1) - 0.1)));
+  return Object.values(sc.tokens).some(t => !t.loot && !t.prop && cells.some(([x, y]) => x >= Math.floor(t.x + 0.1) && x < Math.ceil(t.x + (t.size || 1) - 0.1) && y >= Math.floor(t.y + 0.1) && y < Math.ceil(t.y + (t.size || 1) - 0.1)));
 }
 
 /** What players may know of the doors: the lock only once they have tried it (Door.known). */

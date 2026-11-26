@@ -13,19 +13,63 @@ const EPS = 0.1;
 export const sqKey = (x: number, y: number) => `${x},${y}`;
 
 const NO_WALLS: string[] = [];
-const blockMemo = new WeakMap<object, { walls: unknown; out: string[] }>();
+const NO_DOORS: object = [];
+
+/** The squares map objects (Token.prop with a block) stand on: `full` ones block movement and sight (a well, a
+ *  stall), `low` ones block movement and give half cover but not sight (a crate, a bench). Recomputed per call (a
+ *  cheap pass over the tokens); `sig` names the set so the lists built from it can be cached. */
+export function objectCells(scene: Partial<Pick<Scene, 'tokens'>>): { full: string[]; low: string[]; sig: string } {
+  const full: string[] = [], low: string[] = [];
+  for (const t of Object.values(scene.tokens || {})) {
+    const b = t.prop?.block;
+    if (!b) continue;
+    const n = Math.max(1, Math.round(t.size || 1));
+    for (let dy = 0; dy < n; dy++) for (let dx = 0; dx < n; dx++) (b === 'full' ? full : low).push(sqKey(Math.round(t.x) + dx, Math.round(t.y) + dy));
+  }
+  full.sort();
+  low.sort();
+  return { full, low, sig: full.length || low.length ? full.join(';') + '|' + low.join(';') : '' };
+}
+
+/** A small cache keyed by two lists (replaced on change, never changed in place) and a string. */
+function memo2<T>() {
+  const m = new WeakMap<object, WeakMap<object, Map<string, T>>>();
+  return (a: object, b: object, sig: string, make: () => T): T => {
+    let inner = m.get(a);
+    if (!inner) m.set(a, (inner = new WeakMap()));
+    let bySig = inner.get(b);
+    if (!bySig) inner.set(b, (bySig = new Map()));
+    let v = bySig.get(sig);
+    if (v === undefined) {
+      if (bySig.size > 16) bySig.clear(); // objects move: old sets are not coming back soon
+      bySig.set(sig, (v = make()));
+    }
+    return v;
+  };
+}
+const blockMemo = memo2<string[]>();
 /** The cells that block right now: the walls, minus every door cell (a door overrides the wall under it),
- *  plus the cells of closed doors (Scene.doors). The same list while walls and doors stay the same (both are
- *  replaced on change, never changed in place), so the grids below cache on it. */
-export function blockingWalls(scene: Pick<Scene, 'walls' | 'doors'>): string[] {
-  const doors = scene.doors;
-  if (!doors?.length) return scene.walls || NO_WALLS;
-  const m = blockMemo.get(doors);
-  if (m && m.walls === scene.walls) return m.out;
-  const doorCells = new Set(doors.flatMap(d => d.cells));
-  const out = [...(scene.walls || NO_WALLS).filter(k => !doorCells.has(k)), ...doors.filter(d => !d.open).flatMap(d => d.cells)];
-  blockMemo.set(doors, { walls: scene.walls, out });
-  return out;
+ *  plus the cells of closed doors (Scene.doors), plus the squares of blocking map objects (objectCells). The same
+ *  list while walls, doors and objects stay the same, so the grids below cache on it. */
+export function blockingWalls(scene: Pick<Scene, 'walls' | 'doors'> & Partial<Pick<Scene, 'tokens'>>): string[] {
+  const doors = scene.doors, obj = objectCells(scene);
+  if (!doors?.length && !obj.sig) return scene.walls || NO_WALLS;
+  return blockMemo(scene.walls || NO_WALLS, doors || NO_DOORS, obj.sig, () => {
+    const doorCells = new Set((doors || []).flatMap(d => d.cells));
+    const base = [...(scene.walls || NO_WALLS).filter(k => !doorCells.has(k)), ...(doors || []).filter(d => !d.open).flatMap(d => d.cells)];
+    const have = new Set(base), extra: string[] = [];
+    for (const k of [...obj.full, ...obj.low]) if (!have.has(k)) (have.add(k), extra.push(k));
+    return [...base, ...extra];
+  });
+}
+
+const lowMemo = memo2<string[]>();
+/** The low cells (Scene.low: furniture painted into the map) and the squares of low map objects: they block
+ *  movement and give half cover, never sight. The same list while both stay the same. */
+export function lowCells(scene: Pick<Scene, 'low'> & Partial<Pick<Scene, 'tokens'>>): string[] {
+  const obj = objectCells(scene);
+  if (!obj.low.length) return scene.low || NO_WALLS;
+  return lowMemo(scene.low || NO_WALLS, NO_DOORS, obj.sig, () => [...new Set([...(scene.low || NO_WALLS), ...obj.low])]);
 }
 
 /** The walls as a cell grid with a summed-area table (a token's whole box is checked in O(1)). Cached per

@@ -144,7 +144,7 @@ export class TokenView {
     if (!down) this.downT0 = null;
     this.info = kit.info(c?.sheet.sprite);
     const hpPct = c && c.sheet.hp.max > 0 ? Math.round((100 * c.sheet.hp.cur) / c.sheet.hp.max) : -1;
-    const sig = [this.info?.id, c?.sheet.portrait, this.name, c?.side, down, t.hidden, d.selected, d.turn, this.size, g.size, d.showHp && hpPct, kit.byId.size, c?.conditions.join()].join('|');
+    const sig = [t.prop?.url, t.prop?.px, this.info?.id, c?.sheet.portrait, this.name, c?.side, down, t.hidden, d.selected, d.turn, this.size, g.size, d.showHp && hpPct, kit.byId.size, c?.conditions.join()].join('|');
     if (sig !== this.sig) {
       this.sig = sig;
       this.build(d, g, down, hpPct);
@@ -261,11 +261,33 @@ export class TokenView {
   bounce(now: number) { this.bounceT0 = now; }
   hasAnim(a: string) { return !!animOf(this.info?.anims, a, this.facing); }
 
+  /** A map object: only its picture, its bottom on the bottom edge of the token's square (and the DM's selection). */
+  private buildProp(d: TokenData, g: Grid) {
+    const u = this.size * g.size, prop = d.t.prop!;
+    for (const x of [this.ring, this.shadow, this.turnG, this.turnArrow, this.hp]) x.clear();
+    for (const ch of this.conds.removeChildren()) ch.destroy();
+    this.sel.clear();
+    if (d.selected) this.sel.rect(-u / 2, -u * 0.9, u, u).stroke({ width: Math.max(2, u * 0.04), color: 0xfde047 });
+    for (const ch of this.body.removeChildren()) ch.destroy();
+    this.spr = null;
+    const sig = this.sig;
+    Assets.load<Texture>(prop.url).then(tex => {
+      if (this.sig !== sig || this.root.destroyed) return;
+      tex.source.scaleMode = 'nearest';
+      const s = new Sprite(tex);
+      s.anchor.set(0.5, 1);
+      s.scale.set(unitPx(g) / prop.px);
+      s.position.set(0, u * 0.1); // the root sits at the feet, 0.9 down the square
+      this.body.addChild(s);
+    }, () => {});
+  }
+
   private build(d: TokenData, g: Grid, down: boolean, hpPct: number) {
     const { c, t } = d;
     const u = this.size * g.size;
     const side = c?.side || 'neutral';
     this.root.alpha = t.hidden ? 0.45 : 1;
+    if (t.prop) return this.buildProp(d, g);
     // ground ring in the side's colour (none while down) and the selection glow
     this.ring.clear();
     if (!down) this.ring.ellipse(0, -u * 0.02, u * 0.4, u * 0.15).fill({ color: SIDE_COLOR[side], alpha: 0.16 }).stroke({ width: Math.max(1.5, u * 0.035), color: SIDE_COLOR[side], alpha: 0.95 });
@@ -451,7 +473,7 @@ export class TokenView {
       this.turnArrow.position.set(0, -h - unitPx(g) * (this.conds.children.length ? 0.55 : 0.2) - Math.abs(Math.sin(now / 260)) * unitPx(g) * 0.12);
     }
     this.root.position.set(g.offsetX + (this.dx + this.size / 2) * g.size + ox, g.offsetY + (this.dy + this.size * 0.9) * g.size + oy);
-    this.root.zIndex = this.dy + this.size;
+    this.root.zIndex = this.dy + this.size - (this.data?.t.prop ? 0.002 : 0); // a creature in the same row stands in front
     if (this.conds.children.length) {
       const u = this.size * g.size, h = this.info && !this.down ? (kit.head(this.info) * u) / 40 : u * 0.85;
       this.conds.scale.set(icon);

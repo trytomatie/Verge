@@ -14,7 +14,9 @@ export function drawDoors(g: Graphics, sc: Scene, dm: boolean) {
   const unit = size * perSquare(sc.grid), p = Math.max(1, Math.round(unit / 16));
   const snap = (v: number) => Math.round(v / p) * p;
   const walls = keySet(sc.walls || []);
+  const propped = new Set(Object.values(sc.tokens).filter(t => t.prop?.door).map(t => `${t.x},${t.y}`));
   for (const d of sc.doors || []) {
+    if (d.cells.some(k => propped.has(k))) continue; // its door object shows it
     const b = doorBox(d);
     const X = ox + b.x * size, Y = oy + b.y * size, W = b.w * size, H = b.h * size;
     // a vertical door (its long axis runs down): taller than wide, or a square one in a wall running up and down
