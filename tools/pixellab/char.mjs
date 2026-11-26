@@ -61,7 +61,8 @@ const plan = spec => [
   ...['south', 'east', 'north'].map(d => ({ n: 'shoot', d, body: { action_description: (d === 'north' ? 'seen from behind: the back of the head and the back face the viewer in every frame, feet planted, the throw or shot goes straight away from the viewer (up the screen); never turns around or sideways, the face is never visible; ' : '') + (spec.actions?.shoot || DEFAULTS.shoot), frame_count: 8 } })),
   ...['cast', ...(spec.emotes === false ? [] : ['wave', 'laugh', 'angry', 'cheer'])].map(n => ({ n, d: 'south', body: { action_description: spec.actions?.[n] || DEFAULTS[n], frame_count: 8 } })),
   // extra animations beyond the standard set, e.g. { "n": "sit", "dirs": ["south", "east"], "action": "...", "frames": 4 }
-  ...(spec.extra || []).flatMap(x => x.dirs.map(d => ({ n: x.n, d, body: { action_description: x.action, frame_count: x.frames || 8 } }))),
+  // (x.actions: a description per facing, { "south": "...", "east": "..." }, wins over x.action)
+  ...(spec.extra || []).flatMap(x => x.dirs.map(d => ({ n: x.n, d, body: { action_description: x.actions?.[d] || x.action, frame_count: x.frames || 8 } }))),
 ];
 
 const chars = specFiles.map(f => {

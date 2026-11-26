@@ -37,6 +37,9 @@ each, about 1 generation per animation and facing (about 21 per character):
 
 Extra animations: a spec's `extra` list, e.g. `{ "n": "sit", "dirs": ["south", "east"], "action": "sits down on a
 low wooden bench behind them and stays seated, hands on the knees", "frames": 4 }` (about 1 generation per facing).
+A per-facing `actions` object beats one `action`; for sitting spell the pose out ("sits on a seat that is not drawn: hips at knee
+height, thighs level and pointing to the right, knees bent at a right angle, lower legs hanging straight down, back
+upright, hands on the knees"), or PixelLab draws a squat.
 `sit` is a still: pack.mjs keeps only the last frame (the settled pose); facing left mirrors right. Rerunning
 char.mjs on an existing character's work folder only makes what's missing.
 
