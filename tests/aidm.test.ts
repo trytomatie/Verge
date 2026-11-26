@@ -21,8 +21,6 @@ import { makeState } from './fixture.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verge-aidm-test-'));
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
-after(() => fs.rmSync(dir, { recursive: true, force: true }));
-
 /* ------------------------------------------------------------------ the scheduler */
 
 let rigN = 0;
@@ -421,6 +419,7 @@ before(async () => {
 after(async () => {
   ws?.close();
   await srv?.stop();
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); // after the server let go of its files
 });
 
 test('aidm e2e: /api/aidm is the DM\'s only', async () => {

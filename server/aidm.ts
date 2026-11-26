@@ -319,6 +319,8 @@ export function createAiDm(d: {
       record({ ...rd.usage(), at: t0, ms: now() - t0, cli, model: rd.usage().model || cfg.model, ok });
       if (reader === rd) reader = null;
       keepLog(logFile, prompt);
+      // the run's folder holds the MCP config with the token: gone after each run (a server killed mid-run leaves it)
+      fs.rm(d.logDir ? d.scratch : path.join(d.scratch, 'run'), { recursive: true, force: true }, () => {});
       if (running !== r) return void changed(); // stopped (switched off, server closing): its tokens still count
       running = null;
       last = { at: t0, ms: now() - t0, ok, why };
