@@ -12,12 +12,12 @@ export const UiIcon = ({ id, className }: { id: string; className?: string }) =>
 
 /** An on/off switch, drawn unlike a button: a recessed track with a sliding knob (gold when on) next to flat
  *  label text. A native button with role="switch", so Space/Enter toggle it. */
-export function Toggle({ on, onChange, label, icon, title, className }: { on: boolean; onChange: (on: boolean) => void; label: ReactNode; icon?: string; title?: string; className?: string }) {
+export function Toggle({ on, onChange, label, icon, title, className, ariaLabel }: { on: boolean; onChange: (on: boolean) => void; label: ReactNode; icon?: string; title?: string; className?: string; ariaLabel?: string }) {
   return (
-    <button type="button" role="switch" aria-checked={on} className={`tog ${on ? 'on' : ''} ${className || ''}`} title={title} onClick={() => onChange(!on)}>
+    <button type="button" role="switch" aria-checked={on} aria-label={ariaLabel} className={`tog ${on ? 'on' : ''} ${className || ''}`} title={title} onClick={() => onChange(!on)}>
       <i className="tog-track" aria-hidden><i className="tog-knob" /></i>
       {icon && <UiIcon id={icon} />}
-      <span className="tog-lbl">{label}</span>
+      {label !== '' && <span className="tog-lbl">{label}</span>}
     </button>
   );
 }

@@ -24,7 +24,7 @@ import { VoiceRow } from './audio/VoiceRow.tsx';
 import { MemorySection } from './dm/MemorySection.tsx';
 import { Bag } from './shop/Bag.tsx';
 import './sheet.css';
-import { UnitsPicker } from './units.tsx';
+import { keepUnitsOnLangSwitch, UnitsPicker } from './units.tsx';
 import { distNum, distText } from '../../shared/units.ts';
 
 /* ------------------------------------------------------------------ language */
@@ -47,6 +47,7 @@ export const useLang = () => useSyncExternalStore(onLang, getLang);
 export function LangPicker() {
   const lang = useLang();
   const pick = (l: Lang) => {
+    keepUnitsOnLangSwitch(); // feet stay feet when the DM switches to German (units.tsx)
     setLang(l);
     document.documentElement.lang = l;
     try {

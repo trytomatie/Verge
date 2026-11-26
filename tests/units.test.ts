@@ -1,7 +1,7 @@
 // Display units (shared/units.ts): feet or metres (5 ft = 1.5 m), display only.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { distNum, distText, fmtDist, getUnits, metres, setUnits } from '../shared/units.ts';
+import { distNum, distText, fmtDist, getUnits, keepUnits, metres, setUnits, unitsChosen } from '../shared/units.ts';
 import { english, msg, setLang, t, tm } from '../shared/i18n/index.ts';
 
 test('units: the German convention 5 ft = 1.5 m, rounded, decimal comma in German', () => {
@@ -48,6 +48,20 @@ test('units: t() and tm() show the chosen units, the default follows the languag
   assert.equal(t('map.ft', { ft: 5 }), '1,5 m');
   setUnits('ft');
   assert.equal(t('map.ft', { ft: 5 }), '5 ft');
+  setUnits(null);
+  setLang('en');
+});
+
+test('units: a language switch by hand keeps the units on screen (keepUnits); only the first default follows the language', () => {
+  setLang('en');
+  setUnits(null);
+  assert.equal(unitsChosen(), false);
+  assert.equal(keepUnits(), 'ft');
+  assert.equal(unitsChosen(), true);
+  setLang('de');
+  assert.equal(getUnits(), 'ft', 'feet stay feet after switching to German');
+  setUnits('m');
+  assert.equal(keepUnits(), 'm', 'a choice already made stays');
   setUnits(null);
   setLang('en');
 });
