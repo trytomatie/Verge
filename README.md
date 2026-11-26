@@ -647,7 +647,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   **Scale to Hard** (or your setting) adds creatures from the library, the same kind as those in the fight
   when there are some, next to them and out of the heroes' sight when it can; they roll initiative and join.
   One **Undo** takes it back. Creatures need a CR (creature editor) to count. The log also gets a line (only you
-  see it) with the rating and what to add. The AI DM aims for the same setting and scales fights itself.
+  see it) in plain words ("This fight looks deadly for the party (harder than your Normal setting)") and what to
+  add when it is too easy; hover it for the XP numbers. The AI DM aims for the same setting and scales fights itself.
 - **Tiled maps:** maps built from a PixelLab room's building kit (`docs/map-workflow.md`) come with an
   overlay: the rock tops and rims are drawn over the characters, so someone standing at the top edge of a rock is
   partly behind it. Their walls follow the rock in the picture on 1 ft cells. **Tile kits** (scenes tab) shows a

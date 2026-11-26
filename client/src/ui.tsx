@@ -72,6 +72,8 @@ export const condName = (x: string) => (hasKey(`cond.${x}`) ? t(`cond.${x}`) : x
 export const skillLabel = (k: string) => (hasKey(`skill.${k}`) ? t(`skill.${k}`) : skillName(k));
 export const abbr = (a: string) => (hasKey(`ab.${a}`) ? t(`ab.${a}`) : a.toUpperCase());
 export const logText = (e: LogEntry) => (e.key ? t(e.key, e.params) : e.text);
+/** A log line's details on hover: the "<key>.tip" text when there is one (the fight difficulty's XP numbers). */
+export const logTip = (e: LogEntry) => (e.key && hasKey(`${e.key}.tip`) ? t(`${e.key}.tip`, e.params) : undefined);
 
 /* ------------------------------------------------------------------ toasts + send */
 
@@ -210,7 +212,7 @@ export function LogList({ entries, onPick }: { entries: LogEntry[]; onPick?: (e:
     <div className="scroll grow" ref={setEl}>
       <div className="col" style={{ gap: 1 }}>
         {entries.map(e => (
-          <div key={e.n} className={`log-line ${e.ai ? 'ai' : ''}`} onClick={() => onPick?.(e)}>
+          <div key={e.n} className={`log-line ${e.ai ? 'ai' : ''}`} onClick={() => onPick?.(e)} title={logTip(e)}>
             {e.secret && <span className="ttl" style={{ fontSize: 9 }}>{t('ui.secret')} </span>}
             {e.who && <b>{e.who}{e.kind === 'say' ? ': ' : ' '}</b>}
             {e.kind === 'say' ? `"${e.text}"` : logText(e)}

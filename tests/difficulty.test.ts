@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createTable } from '../server/table.ts';
+import { tr } from '../shared/i18n/index.ts';
 import { isBlocked } from '../shared/collision.ts';
 import { assess } from '../shared/encounter.ts';
 import { DIFFICULTY_SETTINGS, difficultyOf, fightFoes, partyLevels, planScale, rateTable, suggestion, targetOf } from '../shared/difficulty.ts';
@@ -73,15 +74,18 @@ test('difficulty: starting a fight logs its rating against the target, secret, w
   assert.equal(fightFoes(st()).length, 3);
   const line = st().log.find(e => e.n > n && e.key === 'log.difficulty')!;
   assert.ok(line.secret, 'DM side only');
-  assert.match(line.text, /^Fight difficulty: Trivial \(113 adjusted XP; Normal wants 1650 to 3399\): below the target; add .*Kobold (guard|foreman).*, or scale the fight$/);
+  // plain words for the DM; the AI's English text keeps the numbers, which the DM sees on hover (".tip")
+  assert.match(line.text, /^This fight looks trivial for the party \(easier than your Normal setting; add .*Kobold (guard|foreman).*, or scale the fight\) \[113 adjusted XP; Normal wants 1650 to 3399\]$/);
   assert.doesNotMatch(line.text, /Wolf|Ogre/, 'same kind first');
+  assert.equal(tr('en', `${line.key}.tip`, line.params), '113 adjusted XP; Normal wants 1650 to 3399');
+  assert.match(tr('de', line.key!, line.params), /^Dieser Kampf wirkt trivial für die Gruppe \(leichter als deine Einstellung Normal; .*dazunehmen oder den Kampf anpassen\)$/);
 });
 
 test('difficulty: a fight on target or above says so; no line without enemies', () => {
   const { table, st } = setup(s => (s.settings.difficulty = 'story'));
   for (const [x, y] of [[16, 5], [16, 6], [17, 5], [17, 6]]) table.act(DM, { type: 'placeToken', libraryId: 'boss', x, y });
   table.act(DM, { type: 'startCombat' });
-  assert.match(st().log.find(e => e.key === 'log.difficulty')!.text, /Deadly .*above the target$/);
+  assert.match(st().log.find(e => e.key === 'log.difficulty')!.text, /^This fight looks deadly for the party \(harder than your Story setting\) \[/);
   const { table: t2, st: s2 } = setup();
   for (const t of npcs(s2())) t2.act(DM, { type: 'removeToken', token: t.id });
   t2.act(DM, { type: 'startCombat' });
