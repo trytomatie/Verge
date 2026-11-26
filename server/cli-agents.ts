@@ -35,6 +35,7 @@ export interface TurnCtx {
   keyEnv?: string; // the env variable the key travels in (default VERGE_SEAT_KEY)
   prompt: string;
   dir: string; // the agent's empty working folder in a private scratch area
+  json?: boolean; // claude and codex print JSON lines (token usage as it streams: server/usage.ts) instead of text
 }
 
 export const UNTESTED = new Set<CliName>(['gemini', 'qwen', 'copilot', 'cursor']);
@@ -69,6 +70,7 @@ export function buildTurn(agent: AgentConfig, ctx: TurnCtx): TurnRun {
           '-c', 'mcp_servers.verge.tool_timeout_sec=90', '-c', 'mcp_servers.verge.startup_timeout_sec=30',
           ...(agent.model ? ['-m', agent.model] : []),
           ...(agent.effort ? ['-c', `model_reasoning_effort="${agent.effort}"`] : []),
+          ...(ctx.json ? ['--json'] : []),
           ...extra, '-',
         ],
         env, stdin: ctx.prompt, cwd: ctx.dir,
@@ -81,7 +83,7 @@ export function buildTurn(agent: AgentConfig, ctx: TurnCtx): TurnRun {
         args: [
           '-p', '--model', agent.model || 'sonnet', '--tools', '', '--strict-mcp-config', '--mcp-config', cfg,
           '--allowedTools', 'mcp__verge__*', '--disallowedTools', CLAUDE_DENY.join(','), '--permission-mode', 'dontAsk',
-          '--no-session-persistence', '--disable-slash-commands', '--output-format', 'text',
+          '--no-session-persistence', '--disable-slash-commands', ...(ctx.json ? ['--output-format', 'stream-json', '--verbose'] : ['--output-format', 'text']),
           ...(agent.effort ? ['--effort', agent.effort] : []), ...extra,
         ],
         env: { ...env, MCP_TOOL_TIMEOUT: '90000' }, stdin: ctx.prompt, cwd: ctx.dir,
@@ -157,7 +159,7 @@ export function killTree(pid: number | undefined, kill: () => void) {
 
 /** Starts one CLI run; stopped after `timeoutS`. The log file (if given) gets the command line with `secrets`
  *  replaced, and everything the run printed. */
-export function runAgent(turn: TurnRun, opts: { timeoutS: number; logFile?: string; secrets?: string[] }): Running {
+export function runAgent(turn: TurnRun, opts: { timeoutS: number; logFile?: string; secrets?: string[]; onOut?: (chunk: string) => void }): Running {
   fs.mkdirSync(turn.cwd, { recursive: true, mode: 0o700 });
   const { cmd, args } = resolveCommand(turn.cmd, turn.args);
   // the packaged Windows app's own executable is Electron: run as plain node for a shim's script
@@ -189,7 +191,11 @@ export function runAgent(turn: TurnRun, opts: { timeoutS: number; logFile?: stri
       timedOut = true;
       stop();
     }, opts.timeoutS * 1000);
-    child.stdout!.on('data', d => (out += d));
+    child.stdout!.setEncoding('utf8'); // a character split across chunks stays whole
+    child.stdout!.on('data', d => {
+      out += d;
+      opts.onOut?.(String(d)); // live: the AI DM's token count (server/usage.ts)
+    });
     child.stderr!.on('data', d => (out += d));
     child.on('error', e => finish({ code: -1, out: out + `\n${e.message}`, timedOut }));
     child.on('close', code => finish({ code, out, timedOut }));

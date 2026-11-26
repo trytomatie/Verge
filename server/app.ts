@@ -715,6 +715,8 @@ export async function startServer(opts: ServerOptions = {}) {
     endTurn: () => void table.act({ role: 'ai' }, { type: 'nextTurn' }), // runs left the AI's turn open twice: the table goes on
     onChange: broadcastState, // the DM's status card, and the presence everyone sees
     noRealCli: process.env.VERGE_NO_AI_CLI === '1',
+    usageFile: () => path.join(savesDir, cfg.campaign, 'ai-dm-usage.json'), // tokens per run, kept with the campaign (DM only)
+    logDir: () => path.join(savesDir, cfg.campaign, 'ai-dm-logs'),
   });
   const unlistenAidm = hub.listen(() => aidm?.poke());
   const local = `http://localhost:${port}`;

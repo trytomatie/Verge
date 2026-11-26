@@ -266,6 +266,18 @@ export interface AiDmView {
   error?: string; // the last failure (cleared by a run that works)
   retryAt?: number;
   last?: { at: number; ms: number; ok: boolean; why: string };
+  usage?: { session: AiDmUsage; hour: AiDmUsage; live?: AiDmUsage; counts: boolean }; // counts: this CLI prints usage (claude, codex)
+}
+/** Token usage summed over app-run AI DM runs (server/usage.ts): `in` counts every input token, `cached` the
+ *  ones read from cache; cost = the CLI's estimate at API prices (only claude gives one), over `costRuns` runs. */
+export interface AiDmUsage {
+  runs: number;
+  in: number;
+  cached: number;
+  cacheWrite: number;
+  out: number;
+  cost: number;
+  costRuns: number;
 }
 
 /** A background job for the AI: a big piece of content (NPC, map, scene, shop, quest...) built while the live

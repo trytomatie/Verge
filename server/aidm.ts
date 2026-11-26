@@ -21,6 +21,7 @@ import type { AiDmView, GameState, LogEntry } from '../shared/types.ts';
 import { unanswered } from './chat.ts';
 import { buildTurn, checkCli, CLIS, runAgent, UNTESTED, type AgentConfig, type CliCheck, type Running, type TurnRun } from './cli-agents.ts';
 import { findTopic } from './dmtools.ts';
+import { createUsageReader, total, type Usage, type UsageReader } from './usage.ts';
 import type { HubEvent } from './events.ts';
 
 export interface AiDmConfig extends AgentConfig {
@@ -180,7 +181,9 @@ export function createAiDm(d: {
   endTurn: () => void; // ends an AI turn that runs left open
   onChange?: () => void; // the view changed (status, counts)
   now?: () => number;
-  start?: (turn: TurnRun, opts: { timeoutS: number; logFile?: string; secrets?: string[] }) => Running;
+  start?: (turn: TurnRun, opts: { timeoutS: number; logFile?: string; secrets?: string[]; onOut?: (chunk: string) => void }) => Running;
+  usageFile?: () => string; // the open campaign's token usage (<saves>/<campaign>/ai-dm-usage.json)
+  logDir?: () => string; // the runs' own logs (<saves>/<campaign>/ai-dm-logs)
   check?: (a: AgentConfig) => Promise<CliCheck>;
   noRealCli?: boolean;
 }) {
@@ -209,7 +212,7 @@ export function createAiDm(d: {
   const hourCount = () => (starts = starts.filter(t => now() - t < 3600_000)).length;
 
   function view(): AiDmView {
-    const v: AiDmView = { status: 'off', runs, hour: hourCount(), maxPerHour: opt().maxPerHour, error: error || undefined, last };
+    const v: AiDmView = { status: 'off', runs, hour: hourCount(), maxPerHour: opt().maxPerHour, error: error || undefined, last, usage: usageView() };
     if (!cfg.enabled) return v;
     if (running) return { ...v, status: 'thinking' };
     if (d.state().settings.aiRole === 'off') return { ...v, status: 'offline', why: 'roleOff' };
@@ -297,21 +300,27 @@ export function createAiDm(d: {
   }
 
   function launch(prompt: string, from: Cursor, why: string) {
-    const o = opt(), t0 = now(), token = d.token();
+    const o = opt(), t0 = now(), token = d.token(), cli = cfg.cli;
     let turn: TurnRun;
     try {
-      turn = buildTurn(agent(), { url: d.url(), key: token, keyEnv: 'VERGE_MCP_TOKEN', prompt, dir: path.join(d.scratch, 'run') });
+      turn = buildTurn(agent(), { url: d.url(), key: token, keyEnv: 'VERGE_MCP_TOKEN', prompt, dir: path.join(d.scratch, 'run'), json: true });
     } catch (e) {
       return fail(`could not start: ${(e as Error).message}`, from);
     }
     starts.push(t0);
     runs++;
-    const r = (running = start(turn, { timeoutS: o.timeoutS, logFile: path.join(d.scratch, 'last-run.log'), secrets: [token] }));
+    const rd = (reader = createUsageReader(cli));
+    const logFile = runLogFile(t0);
+    const r = (running = start(turn, { timeoutS: o.timeoutS, logFile, secrets: [token], onOut: c => (rd.feed(c), liveTick()) }));
     changed();
     void r.done.then(res => {
-      if (running !== r) return; // stopped
+      rd.end();
+      const ok = res.code === 0 && !res.timedOut && !rd.isError();
+      record({ ...rd.usage(), at: t0, ms: now() - t0, cli, model: rd.usage().model || cfg.model, ok });
+      if (reader === rd) reader = null;
+      keepLog(logFile, prompt);
+      if (running !== r) return void changed(); // stopped (switched off, server closing): its tokens still count
       running = null;
-      const ok = res.code === 0 && !res.timedOut;
       last = { at: t0, ms: now() - t0, ok, why };
       if (ok) {
         fails = 0;
@@ -320,9 +329,80 @@ export function createAiDm(d: {
         changed();
         return later(Math.min(300, opt().debounceMs)); // news from during the run, or the AI's turn still open
       }
-      const tail = res.out.split(d.token()).join('<key>').trim().split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 300);
+      const plain = res.out.split('\n').filter(l => l.trim() && !l.trim().startsWith('{')); // not the JSON lines
+      const tail = (plain.slice(-3).join(' ') || rd.text()).split(d.token()).join('<key>').trim().slice(0, 300);
       fail(res.timedOut ? `the run took longer than ${o.timeoutS} s and was stopped` : `exit ${res.code}: ${tail || '(no output)'}`, from);
     });
+  }
+
+  /* ---- token usage (server/usage.ts): per run, kept with the campaign; the running one counts live */
+  type RunRecord = Usage & { at: number; ms: number; cli: string; ok: boolean };
+  const session: RunRecord[] = []; // this server session (every campaign)
+  let stored: { file: string; runs: RunRecord[] } | undefined; // the open campaign's usage file
+  let reader: UsageReader | null = null;
+  let liveTimer: ReturnType<typeof setTimeout> | undefined;
+  const KEEP_RUNS = 1000, KEEP_LOGS = 30;
+  /** At most one view update a second while a run streams. */
+  function liveTick() {
+    if (liveTimer) return;
+    liveTimer = setTimeout(() => ((liveTimer = undefined), changed()), 1000);
+    liveTimer.unref?.();
+  }
+  function store() {
+    const file = d.usageFile?.();
+    if (!file) return undefined;
+    if (stored?.file !== file) {
+      let runs: RunRecord[] = [];
+      try {
+        const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (Array.isArray(j?.runs)) runs = j.runs.filter((x: any) => x && typeof x.at === 'number');
+      } catch {}
+      stored = { file, runs };
+    }
+    return stored;
+  }
+  function record(rec: RunRecord) {
+    session.push(rec);
+    const st = store();
+    if (!st) return;
+    st.runs = [...st.runs, rec].slice(-KEEP_RUNS);
+    try {
+      fs.mkdirSync(path.dirname(st.file), { recursive: true });
+      fs.writeFileSync(st.file, JSON.stringify({ runs: st.runs }) + '\n');
+    } catch (e) {
+      console.error('[aidm] could not save the token usage:', e);
+    }
+  }
+  /** The run's own log (command, output, then the prompt; the token hidden): the newest KEEP_LOGS kept. */
+  function runLogFile(t0: number) {
+    const dir = d.logDir?.();
+    if (!dir) return path.join(d.scratch, 'last-run.log');
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+    } catch {}
+    return path.join(dir, `run-${new Date(t0).toISOString().replace(/[:.]/g, '-')}.log`);
+  }
+  function keepLog(file: string, prompt: string) {
+    try {
+      fs.appendFileSync(file, `\n\n=== prompt ===\n${prompt.split(d.token()).join('<key>')}\n`);
+      const dir = d.logDir?.();
+      if (!dir) return;
+      const old = fs.readdirSync(dir).filter(f => /^run-.*\.log$/.test(f)).sort().slice(0, -KEEP_LOGS);
+      for (const f of old) fs.rmSync(path.join(dir, f), { force: true });
+    } catch {}
+  }
+  function usageView(): AiDmView['usage'] {
+    const live = reader ? { ...reader.usage(), at: now() } : undefined;
+    const hourAgo = now() - 3600_000;
+    const recent = (store()?.runs || session).filter(x => x.at >= hourAgo);
+    if (!session.length && !live && !recent.length) return undefined;
+    const withLive = (l: Usage[]) => (live ? [...l, live] : l);
+    return {
+      session: total(withLive(session)),
+      hour: total(withLive(recent)),
+      ...(live ? { live: total([live]) } : {}),
+      counts: cfg.cli === 'claude' || cfg.cli === 'codex',
+    };
   }
 
   function fail(why: string, from: Cursor) {
@@ -383,6 +463,7 @@ export function createAiDm(d: {
     reload();
   }
 
+  starts = (store()?.runs || []).map(r => r.at).filter(t => now() - t < 3600_000); // the hourly cap goes on over a restart
   if (cfg.enabled) {
     try {
       mtime = fs.statSync(d.file).mtimeMs;

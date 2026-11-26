@@ -27,12 +27,12 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 let rigN = 0;
 /** A scheduler with a fake feed (news = what `say` pushed), fake runs you end by hand, and a hand-moved clock. */
-function rig(file: object | null = {}, s: GameState = (() => { const x = makeState(); x.settings.aiRole = 'full'; return x; })()) {
-  const f = path.join(dir, `ai-dm-${++rigN}.json`);
+function rig(file: object | null = {}, s: GameState = (() => { const x = makeState(); x.settings.aiRole = 'full'; return x; })(), usageAs = '') {
+  const f = path.join(dir, `ai-dm-${++rigN}.json`), usageName = usageAs || String(rigN);
   if (file) fs.writeFileSync(f, JSON.stringify({ enabled: true, cli: 'custom', command: ['fake'], debounceMs: 30, ...file }));
   const hub: HubEvent[] = [];
   let clock = 1_000_000;
-  const runs: { prompt: string; end: (r?: Partial<RunResult>) => void; stopped: boolean }[] = [];
+  const runs: { prompt: string; args: string[]; end: (r?: Partial<RunResult>) => void; stopped: boolean; out: (chunk: string) => void }[] = [];
   const turns: number[] = [];
   const feed: DmFeed = {
     look: () => 'LOOK-AT-TABLE',
@@ -44,10 +44,11 @@ function rig(file: object | null = {}, s: GameState = (() => { const x = makeSta
     file: f, scratch: path.join(dir, `scratch-${rigN}`), url: () => 'http://127.0.0.1:1/mcp', token: () => 'TOKEN', state: () => s, feed,
     endTurn: () => (turns.push(clock), (s.combat = null)), now: () => clock, // the fake ends the fight
     check: async () => ({ ok: true, installed: true }),
-    start: (turn: TurnRun) => {
+    usageFile: () => path.join(dir, `usage-${usageName}.json`), logDir: () => path.join(dir, `logs-${usageName}`),
+    start: (turn: TurnRun, opts) => {
       let end!: (r?: Partial<RunResult>) => void;
       const done = new Promise<RunResult>(res => (end = r => res({ code: 0, out: 'ok', timedOut: false, ...r })));
-      const run = { prompt: turn.stdin, end, stopped: false };
+      const run = { prompt: turn.stdin, args: turn.args, end, stopped: false, out: (c: string) => opts.onOut?.(c) };
       runs.push(run);
       return { done, stop: () => ((run.stopped = true), end({ code: null })) };
     },
@@ -248,6 +249,74 @@ test('aidm: the AI role off means offline (no runs); a failed CLI check says why
   assert.deepEqual([test.view().status, test.view().why], ['offline', 'testMode'], 'the e2e server never starts a real CLI');
 });
 
+/* ---------------------------------------------------------------------- token usage */
+
+const line = (o: object) => JSON.stringify(o) + '\n';
+const msg = (id: string, input: number, out: number, read = 0) => line({ type: 'assistant', message: { id, model: 'claude-haiku-4-5', usage: { input_tokens: input, output_tokens: out, cache_read_input_tokens: read } } });
+
+test('aidm usage: claude streams JSON; the numbers grow during the run, then count for the session and the hour, saved with the campaign', async t => {
+  const { dm, say, runs } = rig({ cli: 'claude', model: 'haiku' }, undefined, 'claude');
+  t.after(() => dm.stop());
+  await sleep(50);
+  say('Wen', 'hi');
+  await sleep(100);
+  const a = runs[0].args;
+  assert.equal(a[a.indexOf('--output-format') + 1], 'stream-json');
+  assert.ok(a.includes('--verbose'));
+  runs[0].out(msg('m1', 10, 5, 1000).slice(0, 25)); // half a line: nothing yet
+  runs[0].out(msg('m1', 10, 5, 1000).slice(25));
+  await sleep(1100); // the live view updates at most once a second
+  assert.deepEqual([dm.view().usage?.live?.in, dm.view().usage?.live?.out, dm.view().usage?.session.in], [1010, 5, 1010], 'live, mid-run');
+  runs[0].out(msg('m2', 20, 15, 1000) + line({ type: 'result', is_error: false, result: 'Greeted Wen.', total_cost_usd: 0.004 }));
+  runs[0].end();
+  await sleep(50);
+  const u = dm.view().usage!;
+  assert.equal(u.live, undefined);
+  assert.deepEqual([u.session.runs, u.session.in, u.session.cached, u.session.out, u.session.cost, u.session.costRuns], [1, 2030, 2000, 20, 0.004, 1]);
+  assert.deepEqual(u.hour, u.session);
+  assert.equal(u.counts, true);
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, 'usage-claude.json'), 'utf8')).runs;
+  assert.equal(saved.length, 1);
+  assert.deepEqual([saved[0].cli, saved[0].model, saved[0].in, saved[0].out, saved[0].cost, saved[0].ok], ['claude', 'claude-haiku-4-5', 2030, 20, 0.004, true]);
+  const logs = fs.readdirSync(path.join(dir, 'logs-claude'));
+  assert.equal(logs.length, 1);
+  const log = fs.readFileSync(path.join(dir, 'logs-claude', logs[0]), 'utf8');
+  assert.match(log, /=== prompt ===/);
+  assert.doesNotMatch(log, /TOKEN/, 'the token is hidden in the run log');
+});
+
+test('aidm usage: a run stopped mid-stream still counts what streamed; a restart reads the hour (and the cap) back from the file', async t => {
+  const first = rig({ cli: 'claude', maxPerHour: 2 }, undefined, 'restart');
+  await sleep(50);
+  first.say('Wen', 'a');
+  await sleep(100);
+  first.runs[0].out(msg('m1', 500, 50));
+  await first.dm.api('POST', { op: 'set', patch: { enabled: false } }); // killed mid-run
+  await sleep(30);
+  assert.equal(first.runs[0].stopped, true);
+  assert.deepEqual([first.dm.view().usage?.session.in, first.dm.view().usage?.session.costRuns], [500, 0]);
+  first.dm.stop();
+  const again = rig(null, undefined, 'restart'); // a new server: the same usage file
+  t.after(() => again.dm.stop());
+  const u = again.dm.view().usage!;
+  assert.equal(u.session.runs, 0, 'nothing this session yet');
+  assert.deepEqual([u.hour.runs, u.hour.in], [1, 500], 'the last hour survives the restart');
+  assert.equal(again.dm.view().hour, 1, 'and counts toward the hourly cap');
+});
+
+test('aidm usage: tools without JSON output count runs and time only', async t => {
+  const { dm, say, runs } = rig();
+  t.after(() => dm.stop());
+  await sleep(50);
+  say('Wen', 'x');
+  await sleep(100);
+  runs[0].out(msg('m1', 999, 9)); // a custom tool printing look-alike lines: not read
+  runs[0].end();
+  await sleep(50);
+  const u = dm.view().usage!;
+  assert.deepEqual([u.session.runs, u.session.in, u.counts], [1, 0, false]);
+});
+
 /* ------------------------------------------------------------- prompt, wakes, settings */
 
 test('aidm prompt: rules, the briefing, the running notes, why, the news (newest 80 lines)', () => {
@@ -377,6 +446,23 @@ test('aidm e2e: a DM chat line starts one run that acts over /mcp; its own narra
   assert.equal(runs[0].hasRules, true);
   assert.equal(runs[0].tokenInArgs, false, 'the MCP token is not on the command line');
   assert.equal(state.aiDm?.last?.ok, true);
+});
+
+test('aidm e2e: players never get the app DM\'s status or token usage (the presence badge only)', async () => {
+  assert.ok(state.aiDm?.usage, 'the DM has the usage');
+  const login = await fetch(srv.url + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: srv.url }, body: JSON.stringify({ name: 'Pia', password: srv.cfg.password }) });
+  assert.equal(login.status, 200);
+  const pc = login.headers.get('set-cookie')!.split(';')[0];
+  const pws = new WebSocket(srv.url.replace('http', 'ws') + '/ws', { headers: { cookie: pc, origin: srv.url } });
+  const seen: string[] = [];
+  pws.on('message', raw => seen.push(String(raw)));
+  await new Promise(r => pws.once('open', r));
+  await until(() => seen.some(m => JSON.parse(m).t === 'state'), 3000, 'the player\'s state');
+  pws.close();
+  const ps = JSON.parse(seen.find(m => JSON.parse(m).t === 'state')!).s as GameState;
+  assert.equal(ps.aiDm, undefined);
+  assert.equal(ps.aiPresence, 'here');
+  assert.ok(!seen.join('').includes('"usage"') && !seen.join('').includes('costRuns'));
 });
 
 test('aidm e2e: a run that hangs is stopped with its process tree; a crash shows without the token', async () => {
