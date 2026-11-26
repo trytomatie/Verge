@@ -7,16 +7,21 @@
 //
 // --once: each seat plays at most one turn (waiting up to --wait seconds for one), then the runner exits.
 // Config: tools/ai-players/players.example.json (copy it to players.json, which git ignores: it holds keys).
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { buildTurn, resolveCommand, UNTESTED, type SeatConfig } from './adapters.ts';
+import { buildTurn, runAgent, UNTESTED, type AgentConfig } from '../../server/cli-agents.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+/** One seat of players.json: the adapter recipe (server/cli-agents.ts) plus the seat's name and key. */
+export interface SeatConfig extends AgentConfig {
+  name: string; // shown in the runner (the server knows the PC from the key)
+  key: string; // the seat key from the DM's AI players card
+}
 
 export interface RunnerConfig {
   server: string; // http://localhost:8090 (the Verge server; the runner adds /mcp/player)
@@ -47,31 +52,10 @@ const stamp = () => new Date().toTimeString().slice(0, 8);
 const short = (s: string, n = 160) => { const x = s.replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n - 3) + '...' : x; };
 
 /** Runs one CLI turn; resolves with its exit code and output (stopped after `timeoutS`). */
-function runCli(seat: SeatConfig, url: string, prompt: string, dir: string, timeoutS: number): Promise<{ code: number | null; out: string; timedOut: boolean }> {
+function runCli(seat: SeatConfig, url: string, prompt: string, dir: string, timeoutS: number) {
   fs.mkdirSync(dir, { recursive: true });
-  const turn = buildTurn(seat, { url, prompt, dir });
-  const { cmd, args } = resolveCommand(turn.cmd, turn.args);
-  return new Promise(res => {
-    let out = '', timedOut = false;
-    const child = spawn(cmd, args, { cwd: turn.cwd, env: { ...process.env, ...turn.env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
-    const timer = setTimeout(() => {
-      timedOut = true;
-      if (process.platform === 'win32' && child.pid) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true });
-      else child.kill('SIGKILL');
-    }, timeoutS * 1000);
-    child.stdout.on('data', d => (out += d));
-    child.stderr.on('data', d => (out += d));
-    child.on('error', e => {
-      clearTimeout(timer);
-      res({ code: -1, out: out + `\n${e.message}`, timedOut });
-    });
-    child.on('close', code => {
-      clearTimeout(timer);
-      fs.writeFileSync(path.join(dir, 'last-run.log'), `$ ${cmd} ${args.map(a => (a.includes(seat.key) ? '<key>' : a)).join(' ')}\n\n${out}`);
-      res({ code, out, timedOut });
-    });
-    child.stdin.end(turn.stdin);
-  });
+  const turn = buildTurn(seat, { url, key: seat.key, prompt, dir });
+  return runAgent(turn, { timeoutS, logFile: path.join(dir, 'last-run.log'), secrets: [seat.key] }).done;
 }
 
 /** One seat's loop. `once`: play at most one turn, waiting up to `waitS` for it. */
