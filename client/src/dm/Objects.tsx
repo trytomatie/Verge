@@ -55,9 +55,11 @@ export function ObjectsTab() {
               }}
               style={{ textAlign: 'left', gap: 8, alignItems: 'center', cursor: 'grab' }}
             >
-              <img src={`/assets/objects/${o.file}`} alt="" style={{ width: 32, height: 32, objectFit: 'contain', imageRendering: 'pixelated' }} />
-              <span className="grow">{o.name}</span>
-              <span className="dim" style={{ fontSize: '0.85em' }}>{rules(o)}</span>
+              <img src={`/assets/objects/${o.file}`} alt="" style={{ width: 32, height: 32, flex: 'none', objectFit: 'contain', imageRendering: 'pixelated' }} />
+              <span className="col grow" style={{ minWidth: 0 }}>
+                <span>{o.name}</span>
+                <span className="dim" style={{ fontSize: '0.85em' }}>{rules(o)}</span>
+              </span>
             </div>
           ))}
         </div>
