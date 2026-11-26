@@ -11,7 +11,7 @@ export const chatDe: Record<string, string> = {
   'chat.link.listening': 'KI hört zu',
   'chat.link.busy': 'KI arbeitet',
   'chat.link.none': 'Keine KI verbunden',
-  'chat.link.off': 'KI ausgeschaltet',
+  'chat.link.off': 'KI aus',
   'chat.question': 'Frage',
   'chat.answer': 'Deine Antwort',
   // Fragen der KI-SL an die SL (client/src/dm/AskDm.tsx)

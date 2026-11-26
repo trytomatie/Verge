@@ -75,6 +75,10 @@ const NO_UNDO = new Set(['move', 'say', 'ping', 'roll', 'undo', 'redo', 'sfx', '
   'streamLog', 'cheer',
   // moving the calendar clock widget (server/time.ts): layout, not a game step
   'placeClock']);
+// While the DM has the curtain down (settings.prep) players wait: nothing they do on the map goes through.
+// Their sheet, the shop, chat and the scene ready check still work.
+const CURTAIN_LOCKED = new Set(['move', 'use', 'creative', 'react', 'nextTurn', 'joinFight', 'rollInitiative', 'deathSave', 'door', 'ping', 'emote',
+  'talk', 'talkReply', 'lootPile', 'dropItem', 'draw', 'measure']);
 
 /* ------------------------------------------------------------ helpers (used by rules too) */
 
@@ -644,6 +648,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
     }
     const h = Object.hasOwn(handlers, action.type) ? handlers[action.type] : undefined;
     if (!h) return { ok: false, error: `Unknown action "${action.type}"` };
+    if (actor.role === 'player' && state.settings.prep && CURTAIN_LOCKED.has(action.type)) return { ok: false, error: english(msg('err.curtain')), errorKey: 'err.curtain' };
     if (!state.combat && openFight(state)) finishFight(state); // a recording left open (no fight any more)
     const hadFight = !!state.combat, logFrom = state.logN;
     const before = JSON.stringify(state);

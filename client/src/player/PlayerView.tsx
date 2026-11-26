@@ -4,14 +4,14 @@
 // sheet (C) and the inventory (I) are drawers; the options menu (Esc) sits top right.
 import { useEffect, useRef, useState } from 'react';
 import { ActionBar, uiHave, useAim } from './bar.tsx';
-import { heldBy, turnInfo } from '../../../shared/hotbar.ts';
+import { heldBy, holderOf, turnInfo } from '../../../shared/hotbar.ts';
 import { t } from '../../../shared/i18n/index.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
 import { FontPicker } from '../fonts.tsx';
 import { SoundPicker } from '../sfx.tsx';
 import { AudioSettings, EmoteWheel } from '../audio/ui.tsx';
 import { MapView } from '../map/MapView.tsx';
-import type { Me } from '../net.ts';
+import { onEvent, type Me } from '../net.ts';
 import { doorItems, doorTitle, playerTokenItems, TokenMenu, type DoorMenuAt, type MenuAt } from '../tokenmenu.tsx';
 import { PlayerJournal } from '../journal/Journal.tsx';
 import { DrawPalette } from '../draw/DrawPalette.tsx';
@@ -26,7 +26,7 @@ import { AiPresenceBadge } from '../aipresence.tsx';
 import { CreateWizard } from '../create/Create.tsx';
 import { LevelUp } from '../create/LevelUp.tsx';
 import { TradeLayer } from '../shop/Trade.tsx';
-import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, LangPicker, LogList, Portrait, send, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
+import { charOfToken, CharCard, condName, currentTokenId, HpBar, Inventory, LangPicker, LogList, Portrait, send, toast, Toasts, tokenOfChar, TurnStrip } from '../ui.tsx';
 import { AdvSwitch, DieButton, UiIcon } from '../toggle.tsx';
 import { TimeAnnounce, TimePlaque } from '../time.tsx';
 import { CalendarClock } from '../clock.tsx';
@@ -86,6 +86,13 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
   panelsRef.current = sheetOpen || invOpen || optsOpen;
   const myToken = mine && tokenOfChar(state, mine.id);
   const rp = useReplay(state, me); // watching a past fight: the map shows it instead of the table
+  // the DM ended my turn (Next turn on it): say so, it isn't silent
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  useEffect(() => onEvent(e => {
+    const c = e.type === 'turn' && e.ended ? charOfToken(stateRef.current, e.ended) : undefined;
+    if (c && holderOf(stateRef.current, c) === me.id) toast(t('pl.turnEndedByDm'));
+  }), [me.id]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -160,9 +167,9 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       <PlayerJournal state={state} me={me} />
       <button className="btn optbtn" onClick={() => setOptsOpen(o => !o)} title={t('pl.optionsTip')} aria-expanded={optsOpen}>{t('pl.menu')}</button>
       <button className="btn dicebtn" onClick={() => (setDiceOpen(o => !o), closeDraw())} title={t('pl.diceTip')} aria-expanded={diceOpen}><UiIcon id="icon_dice_cup" />{t('pl.dice')}</button>
-      <button className="btn drawbtn" onClick={() => (drawOpen ? closeDraw() : (setDrawOpen(true), setDiceOpen(false), ds.setTool(ds.tool || 'pen')))} title={t('draw.btnTip')} aria-expanded={drawOpen}>{t('draw.btn')}</button>
-      {drawOpen && <DrawPalette state={state} dm={false} ds={ds} onClose={closeDraw} />}
-      {myToken && <button className="btn emotebtn" onClick={() => setEmoteOpen(o => !o)} title={t('emote.btnTip')} aria-expanded={emoteOpen}>{t('emote.btn')}</button>}
+      <button className="btn drawbtn" disabled={!!state.settings.prep} onClick={() => (drawOpen ? closeDraw() : (setDrawOpen(true), setDiceOpen(false), ds.setTool(ds.tool || 'pen')))} title={t('draw.btnTip')} aria-expanded={drawOpen}>{t('draw.btn')}</button>
+      {drawOpen && !state.settings.prep && <DrawPalette state={state} dm={false} ds={ds} onClose={closeDraw} />}
+      {myToken && <button className="btn emotebtn" disabled={!!state.settings.prep} onClick={() => setEmoteOpen(o => !o)} title={t('emote.btnTip')} aria-expanded={emoteOpen}>{t('emote.btn')}</button>}
       {emoteOpen && myToken && <EmoteWheel onPick={e => send({ type: 'emote', token: myToken.id, emote: e })} onClose={() => setEmoteOpen(false)} />}
       {diceOpen && <DiceTray onClose={() => setDiceOpen(false)} />}
       {optsOpen && (

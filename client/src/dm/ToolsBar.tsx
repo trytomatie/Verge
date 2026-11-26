@@ -9,7 +9,7 @@ import type { Character, GameState, Id } from '../../../shared/types.ts';
 import { type Brush, NPC_DRAG } from '../map/api.ts';
 import { uiHave } from '../player/bar.tsx';
 import { addTool, clearTool, TOOL_GROUPS, loadToolPage, loadTools, saveToolPage, saveTools, setTool, isSoundPage, isMusicPage, TOOL_PAGES, type ToolPages } from '../player/barLayout.ts';
-import { Portrait, send } from '../ui.tsx';
+import { dmNextTurn, Portrait, send } from '../ui.tsx';
 import { toolIcon, type DrawState, type ToolId } from '../draw/tool.ts';
 import { MusicPanel, musicTool } from '../audio/ui.tsx';
 import { lightTool, usePreview } from '../map/vision.ts';
@@ -151,7 +151,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       case 'prep': return { icon: 'icon_dm_prepare', label: t('dm.prep'), tip: t('dm.prepTip'), on: !!state.settings.prep, toggle: true, run: () => send({ type: 'settings', patch: { prep: !state.settings.prep } }) };
       case 'hidden': return { icon: 'icon_dm_hidden', label: t('dm.tool.hidden'), tip: t('dm.tool.hiddenTip'), on: hidden, toggle: true, run: () => setHidden(!hidden) };
       case 'startFight': return { icon: 'icon_dm_start_fight', label: t('dm.startFight'), tip: t('dm.tool.startFightTip'), off: !!state.combat, run: () => send({ type: 'startCombat' }) };
-      case 'nextTurn': return { icon: 'icon_dm_next_turn', label: t('dm.nextTurn'), tip: t('dm.tool.nextTurnTip'), off: !state.combat, run: () => send({ type: 'nextTurn' }) };
+      case 'nextTurn': return { icon: 'icon_dm_next_turn', label: t('dm.nextTurn'), tip: t('dm.tool.nextTurnTip'), off: !state.combat, run: () => dmNextTurn(state) };
       case 'endFight': return { icon: 'icon_dm_end_fight', label: t('dm.endFight'), tip: t('dm.tool.endFightTip'), off: !state.combat, run: () => send({ type: 'endCombat' }) };
       case 'shortRest': return { icon: 'icon_dm_short_rest', label: t('dm.tool.shortRest'), tip: t('dm.tool.shortRestTip'), off: !!state.combat, run: () => send({ type: 'rest', kind: 'short' }) };
       case 'longRest': return { icon: 'icon_dm_long_rest', label: t('dm.tool.longRest'), tip: t('dm.tool.longRestTip'), off: !!state.combat, run: () => send({ type: 'rest', kind: 'long' }) };

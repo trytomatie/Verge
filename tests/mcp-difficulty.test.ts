@@ -67,7 +67,7 @@ test('look_at_table names the setting and its band; encounter says the target an
 
 test('start_combat rates the fight; scale_fight brings it on target; look_at_table rates the running fight', async () => {
   const start = await text('start_combat');
-  assert.match(start, /Fight difficulty: Trivial \(113 adjusted XP; Normal wants 1650 to 3399\): below the target; add \d+ Kobold foreman \(CR 2\).*\[secret\]/);
+  assert.match(start, /This fight looks trivial for the party \(easier than your Normal setting; add \d+ Kobold foreman \(CR 2\).*\) \[113 adjusted XP; Normal wants 1650 to 3399\].*\[secret\]/);
   assert.match(await text('look_at_table'), /Difficulty: TRIVIAL for this party of 7 .*below the target\. To fix: add .*Kobold foreman.* scale_fight adds fitting creatures/);
   const scaled = await text('scale_fight');
   assert.match(scaled, /Cellar scaled: .*Kobold foreman.* added \(113 to \d+ adjusted XP, now (Medium|Hard)\)/);
