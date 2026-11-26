@@ -108,3 +108,28 @@ test('curtain: while it is down players cannot act on the map (a clear refusal);
 });
 
 const rolls = (evs: GameEvent[]) => evs.filter((e): e is Extract<GameEvent, { type: 'roll' }> => e.type === 'roll');
+
+test('attack popup: the roll says hit and the damage, or miss, or crit; the player gets it too', () => {
+  const { table, q, sent, kob } = setup();
+  q.push(15, 10, 5); // initiative: Wen first
+  table.act(DM, { type: 'startCombat' });
+  q.push(10, 4); // 15 vs AC 12, 4+3 damage
+  assert.equal(table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [kob.token] }).ok, true);
+  const [atk, dmg] = rolls(sent).slice(-2);
+  assert.equal(atk.label, 'Shortsword -> Kobold');
+  assert.equal(atk.res, 'hit');
+  assert.equal(atk.dmg, 7);
+  assert.equal(dmg.res, undefined, 'the damage roll is no attack');
+  const again = (...dice: number[]) => {
+    table.act(DM, { type: 'restoreEconomy', char: 'wen', what: 'action' });
+    q.push(...dice);
+    const r = table.act(P1, { type: 'use', char: 'wen', action: 'w:0', targets: [kob.token] });
+    assert.equal(r.ok, true, r.error || '');
+  };
+  again(2); // 7: miss
+  const miss = rolls(sent).at(-1)!;
+  assert.deepEqual([miss.label, miss.res, miss.dmg], ['Shortsword -> Kobold', 'miss', undefined]);
+  again(20, 3, 5); // crit: 2d6+3
+  const crit = rolls(sent).at(-2)!;
+  assert.deepEqual([crit.res, crit.dmg], ['crit', 11]);
+});

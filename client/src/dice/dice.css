@@ -31,6 +31,9 @@
 .dice-result { padding: 4px 12px; font-size: 16px; color: var(--ink); white-space: nowrap; display: flex; gap: 8px; align-items: baseline; }
 .dice-nat { color: var(--gold); }
 .dice-big.nat1 .dice-nat { color: #ff6a5a; }
+.dice-res { color: var(--ok); }
+.dice-res.crit { color: var(--gold); }
+.dice-res.miss { color: #ff6a5a; }
 
 /* natural 20: square gold sparks fly out of the kept die, plus a glint */
 .dice-burst { position: absolute; width: 0; height: 0; }

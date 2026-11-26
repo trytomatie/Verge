@@ -125,9 +125,15 @@ export const stamp = (s: GameState) => turnInfo(s).stamp;
 export function rollEv(ctx: Ctx, who: string, label: string, expr: string, opts: { adv?: number; crit?: boolean; token?: Id; reroll?: number } = {}): RollResult {
   const r = roll(expr, ctx.rng, { ...opts, critMax: opts.crit && ctx.state.settings.critRule === 'max' });
   if (!r) throw new Error(`bad dice "${expr}"`);
-  ctx.emit({ type: 'roll', who, label, expr: r.expr, dice: r.dice, total: r.total, ...(opts.token ? { token: opts.token } : {}) });
+  const ev: RollEvent = { type: 'roll', who, label, expr: r.expr, dice: r.dice, total: r.total, ...(opts.token ? { token: opts.token } : {}) };
+  ctx.emit(ev);
+  rollEvents.set(r, ev);
   return r;
 }
+type RollEvent = Extract<GameEvent, { type: 'roll' }>;
+/** The roll event of a rollEv result: events go out only once the action went through, so an attack can still
+ *  add its outcome to its popup once the hit and the damage are known. */
+const rollEvents = new WeakMap<RollResult, RollEvent>();
 export const natOf = (r: RollResult) => r.kept ?? r.dice[0];
 export const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 /** The translation key of a skill or ability key ("stealth" -> "skill.stealth", "dex" -> "ab.dex"). */
@@ -413,6 +419,10 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
     _ac: tgt.kind === 'pc' ? 'frag.vsAc' : '', _res: crit ? 'frag.crit' : hit ? 'frag.hit' : 'frag.miss', _dmg: hit ? 'frag.for' : '',
     _extra: extras.length ? 'frag.extras' : '', _extras: extras.map(x => `extra.${x}`).join(','),
   }), { who: name(att) });
+  // the attack's dice popup says the outcome too (what the log line already tells everyone)
+  const ev = rollEvents.get(r);
+  // (not while the target may still answer with Shield: then nobody knows yet)
+  if (ev && !(react === 'ask' && tgt.ask)) Object.assign(ev, { total: r.total, res: crit ? 'crit' : hit ? 'hit' : 'miss' }, hit ? { dmg: total + parts.reduce((n, p) => n + p.damage, 0) } : {});
   const out: Hit = { char: tgt.id, damage: total, crit: crit || undefined, miss: !hit || undefined, type: outType || undefined, by: att.id, spell: a.spell || undefined };
   if (parts.length) out.parts = parts;
   if (rider) out.rider = { spell: rider, by: att.id, slot: att.effects?.find(e => e.spell === rider)?.slot ?? 1 };

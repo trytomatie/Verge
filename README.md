@@ -278,7 +278,11 @@ has reconnected by itself.
 - **Sheet:** click your portrait or press C. Hover anything for what it means (skills show the bonus
   maths); every number can be rolled with a click. **Inventory:** the button on the bar or I. **Menu**
   (top right, or Esc): language, font and switching characters. **Dice** (top right): roll any dice with a
-  modifier and the Dis | Normal | Adv switch. Every roll tumbles a 3D die. Spell slots: the gems next to your portrait.
+  modifier and the Dis | Normal | Adv switch. Every roll tumbles a 3D die; under an attack roll it says **Hit**,
+  **Critical hit** (with the damage) or **Miss**. Spell slots: the gems next to your portrait.
+- **Curtain:** while the DM has the curtain down you see a waiting screen; the action bar, Gambit, End turn,
+  Draw and Emote are locked ("Curtain down: wait for the DM") until it goes up.
+- **The DM ended your turn:** when the DM presses Next turn on your turn, you get a note and the log says so.
 - **Inventory** (I): your bag as item slots (gold and weight / carrying capacity on top; hover an item for
   damage, AC, weight and value). Click or right-click an item: drink, equip / take off, give to another PC,
   drop it (into a bag on the floor). Drag a potion onto the bar's Custom page for a quick slot (drinking is
