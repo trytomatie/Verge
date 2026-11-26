@@ -3,7 +3,7 @@
 // slots are numbered row by row, the first row is keys 1-9, 0.
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import { SFX } from '../../../shared/sfx.ts';
-import { AMBIENCES, MUSIC_MOODS } from '../../../shared/audio.ts';
+import { AMBIENCES, MUSIC_MOODS, TRACK_IDS } from '../../../shared/audio.ts';
 
 export const COLS = 10;
 export const ROWS = 3;
@@ -111,8 +111,9 @@ export const TOOL_PAGES = 5;
 const ROW1 = ['reveal', 'hide', 'size', 'revealAll', 'fogAll', 'wall', 'erase', 'prep', 'hidden', 'startFight', 'nextTurn', 'endFight'];
 const ROW2 = ['restore', 'shortRest', 'longRest', 'light', 'lightLevel', 'vision', 'low', 'fogAuto', 'door', 'wallLine', 'wallRect', 'kitTile'];
 const SOUNDS = SFX.map(s => `sfx:${s}`);
-/** The music page (client/src/audio/ui.tsx musicTool): moods, stop, ambience layers, stop, the mixer. */
-export const MUSIC = [...MUSIC_MOODS.map(m => `music:${m}`), 'music:stop', ...AMBIENCES.map(m => `amb:${m}`), 'amb:stop', 'music:mixer'];
+/** The music page (client/src/audio/ui.tsx musicTool): moods, stop, ambience layers, stop, the mixer; then
+ *  the built-in tracks on the second row. */
+export const MUSIC = [...MUSIC_MOODS.map(m => `music:${m}`), 'music:stop', ...AMBIENCES.map(m => `amb:${m}`), 'amb:stop', 'music:mixer', ...TRACK_IDS.map(m => `music:${m}`)];
 // map drawing (client/src/draw): the tools, then the layer switch (everyone / DM only); page 1, row 3
 const DRAW = ['draw_pen', 'draw_line', 'draw_rect', 'draw_circle', 'draw_text', 'draw_template', 'draw_measure', 'draw_erase', 'draw_layer'];
 // surfaces on the ground (optional rule): the brush and what it puts down; page 1, row 3 after the drawing tools

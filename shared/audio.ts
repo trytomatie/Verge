@@ -1,6 +1,6 @@
 // Table audio shared by the server and the clients: emotes, character voices (speech blips) and the
-// music / ambience the DM plays for everyone. The clients synthesize all of it (client/src/audio/);
-// uploaded tracks are the only files.
+// music / ambience the DM plays for everyone. The clients synthesize most of it (client/src/audio/);
+// the built-in tracks (assets/music) and uploaded tracks are files.
 import type { Character, GameState } from './types.ts';
 
 /** Emotes a token can do (action `emote`): a sprite animation where the sheet has one, else an icon. */
@@ -15,7 +15,22 @@ export const MUSIC_MOODS: Proc[] = ['tavern', 'dungeon', 'battle', 'forest'];
 export const AMBIENCES: Proc[] = ['rain', 'fire', 'night', 'forest', 'dungeon'];
 export const MAX_AMBIENCE = 4;
 
-/** One playing loop: `proc:<id>` or an uploaded file under /c/audio/. */
+/** Built-in music files (assets/music/<id>.ogg, rendered by tools/music, all loop seamlessly): `track:<id>`
+ *  as a src. `icon` is the proc whose tool icon it borrows; `use` tells the AI when to play it (English). */
+export const TRACKS = [
+  { id: 'village', icon: 'tavern', use: 'a calm town or village by day (flute, harp)' },
+  { id: 'battle-march', icon: 'battle', use: 'a regular fight (orchestra: horns, strings, timpani)' },
+  { id: 'violin-rush', icon: 'battle', use: 'a fast, heroic fight (violin over an electronic beat)' },
+  { id: 'skirmish', icon: 'battle', use: 'a quick, small fight (SNES-style rock)' },
+  { id: 'cathedral-boss', icon: 'battle', use: 'a boss fight or the big villain (organ, choir)' },
+  { id: 'battle-crazy', icon: 'battle', use: 'a silly or chaotic fight (bagpipes, shamisen, explosions)' },
+] as const satisfies readonly { id: string; icon: Proc; use: string }[];
+export type TrackId = (typeof TRACKS)[number]['id'];
+export const TRACK_IDS = TRACKS.map(x => x.id) as [TrackId, ...TrackId[]];
+/** The file a `track:<id>` src plays. */
+export const trackUrl = (src: string) => `/assets/music/${src.slice(6)}.ogg`;
+
+/** One playing loop: `proc:<id>`, `track:<id>` or an uploaded file under /c/audio/. */
 export interface Track {
   src: string;
   volume: number; // 0..1
@@ -26,10 +41,11 @@ export interface AudioState {
   ambience: Track[];
 }
 
-/** A src the clients can play: a known proc or an uploaded file's url; null otherwise. */
+/** A src the clients can play: a known proc or track, or an uploaded file's url; null otherwise. */
 export function normSrc(src: unknown): string | null {
   const s = String(src ?? '').trim();
   if (/^proc:/.test(s)) return (PROCS as readonly string[]).includes(s.slice(5)) ? s : null;
+  if (/^track:/.test(s)) return (TRACK_IDS as readonly string[]).includes(s.slice(6)) ? s : null;
   return /^\/c\/audio\/[a-z0-9-]{1,60}\.(mp3|ogg|wav)$/.test(s) ? s : null;
 }
 

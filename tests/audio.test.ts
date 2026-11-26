@@ -3,9 +3,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { defaultVoice, normSrc, normVoice, voiceOf } from '../shared/audio.ts';
+import { defaultVoice, normSrc, normVoice, trackUrl, TRACKS, voiceOf } from '../shared/audio.ts';
+import { de } from '../shared/i18n/de.ts';
+import { en } from '../shared/i18n/en.ts';
 import type { GameEvent } from '../shared/protocol.ts';
-import { audioType, listAudio, storeAudio } from '../server/audio.ts';
+import { audioType, listAudio, musicLine, storeAudio } from '../server/audio.ts';
 import { createTable } from '../server/table.ts';
 import { eventFor, viewFor } from '../server/view.ts';
 import { makeState } from './fixture.ts';
@@ -65,6 +67,24 @@ test('music and ambience: DM side only, valid sources, volumes, layers, stop', (
   assert.equal(table.act(DM, { type: 'ambience', stop: true }).ok, true);
   assert.equal(table.act(DM, { type: 'music', stop: true }).ok, true);
   assert.deepEqual(table.state.audio, { ambience: [] });
+});
+
+test('built-in tracks: track:<id> plays, unknown ids refused, every track has its file, name and the AI sees it', () => {
+  const { table } = setup();
+  assert.equal(table.act(AI, { type: 'music', src: 'track:violin-rush' }).ok, true);
+  assert.equal(table.state.audio?.music?.src, 'track:violin-rush');
+  assert.match(table.act(DM, { type: 'music', src: 'track:polka' }).error!, /track:<village\|/);
+  assert.equal(normSrc('track:../../verge.config'), null);
+  assert.equal(trackUrl('track:skirmish'), '/assets/music/skirmish.ogg');
+  for (const tr of TRACKS) {
+    assert.ok(fs.existsSync(path.join(import.meta.dirname, '..', 'assets', 'music', `${tr.id}.ogg`)), `assets/music/${tr.id}.ogg`);
+    assert.ok(en[`track.${tr.id}`] && de[`track.${tr.id}`], `track.${tr.id} translated`);
+  }
+  // look_at_table's line: what plays, and a nudge when a fight runs without battle music
+  assert.equal(musicLine({ audio: { music: { src: 'track:village', volume: 0.6, loop: true }, ambience: [] } }), 'Music: village');
+  assert.match(musicLine({ audio: { music: { src: 'track:village', volume: 0.6, loop: true }, ambience: [] }, combat: {} }), /play a battle track/);
+  assert.equal(musicLine({ audio: { music: { src: 'track:cathedral-boss', volume: 0.6, loop: true }, ambience: [{ src: 'proc:rain', volume: 0.5, loop: true }] }, combat: {} }), 'Music: cathedral-boss; ambience: rain');
+  assert.equal(musicLine({}), 'Music: none');
 });
 
 test('voices: defaults by name and size, validation, who may set them, players hear NPC voices', () => {

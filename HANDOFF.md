@@ -1022,14 +1022,26 @@ other PCs and runs the table).
   `ambience {src, on, volume | stop}` (max 4) -> `state.audio`, `setVoice {char, voice|null}` (DM any, player own
   PC) -> `Sheet.voice`; `voiceOf` = own voice or `defaultVoice(name, template size, type/race)`; players get NPC
   voices filled in by `viewFor`. src = `proc:<tavern|dungeon|forest|battle|rain|fire|night>` (synthesized loops,
-  `mixer.ts` GENS, scheduled ahead on the audio clock) or `/c/audio/<file>` (DM upload `POST /api/audio?name=`,
+  `mixer.ts` GENS, scheduled ahead on the audio clock), `track:<id>` (built-in songs, `TRACKS` with a `use` line
+  for the AI; `assets/music/<id>.ogg`, played like an upload) or `/c/audio/<file>` (DM upload `POST /api/audio?name=`,
   magic bytes, 20 MB, `saves/<campaign>/audio`; `GET /api/audio` lists; decoded whole in the client). Client:
   `mixer.ts` buses voices/music/ambience (localStorage `verge.vol.<ch>`), `syncAudio` crossfades on every
   state; `voice.ts` blips (effects.ts `say` `onLetter`, talk panel and narration via `blipText`, narrator toggle
   `verge.narratorVoice`); `emotes.ts` 12x12 pixel icons in code + jingles (stage.ts plays the sprite anim
   when `hasAnim`, else `Effects.emote`); `ui.tsx` useAudio (App), AudioSettings, EmoteWheel (E), token-menu
   items, ToolsBar music tools (`barLayout.ts MUSIC`, page 3 "Music") and the MusicPanel mixer; `VoiceRow.tsx`
-  in CharCard. MCP `music`, `ambience`, `emote`. Tests: `tests/audio.test.ts`.
+  in CharCard. MCP `music` (`track=`; the description lists each track's use), `ambience`, `emote`;
+  look_at_table's `musicLine` (what plays, nudges when a fight has no battle music); start_combat / end_combat
+  descriptions, appDmRules rule 5 and the dm skill say when to switch. Tests: `tests/audio.test.ts`.
+- **Music generator** (`tools/music`, dev only): `node tools/music/build.mjs [id]` renders `TRACKS` into
+  `assets/music/*.ogg` (ffmpeg). `engine.mjs` = a sampler over a SoundFont (`sf2.mjs` reads presets/zones/samples;
+  the GeneralUser GS bank, free for music, fetched into the git-ignored `tools/music/sf/`): each note a sample
+  pitch-shifted by playback speed, looped while held, dB envelope, filter, echo; `warp` pitches a sample past
+  its range (the demon choir). Rendered twice, the second pass kept, so tails cross the loop point; build.mjs
+  refuses a loop point that would click. A song = `songs/<id>.mjs` (instruments, sections, chords, melody
+  strings like `'A4:2 D5:2 r:4'`); a variant (battle-crazy = battle-march with odd instruments) is an extra
+  argument (`SONGS` in build.mjs). `STEMS=1 node songs/<x>.mjs` prints each instrument's level for balancing.
+  New track: song file + `TRACKS` entry + `track.<id>` in en/de + build.
 - **Game sounds** (client only; pure part `client/src/audio/cues.ts`, tests `tests/sfx-cues.test.ts`, e2e `sound.spec.ts`):
   named cues played by `bank.ts cue(name, {pan, gain, at, n})`: a recorded sample when `/assets/sfx/index.json` lists one
   (answered live from the folders by app.ts with `server/sfxbank.ts sfxManifest`; decoded on the first cue), else the

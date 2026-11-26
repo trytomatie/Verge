@@ -1,0 +1,145 @@
+// Sample-based song renderer: SoundFont samples, pitch-shifted by playback speed, looped
+// while held, then an echo. Songs give instruments + events; output is a seamless-loop WAV.
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { loadSf2 } from './sf2.mjs';
+
+const SR = 44100;
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+let sf = null;
+
+function lowpass(fc) {  // RBJ biquad, Q 0.707
+  const w = 2 * Math.PI * Math.min(fc, SR * 0.45) / SR, al = Math.sin(w) / (2 * 0.707), cw = Math.cos(w);
+  const a0 = 1 + al;
+  return { b0: (1 - cw) / 2 / a0, b1: (1 - cw) / a0, b2: (1 - cw) / 2 / a0, a1: -2 * cw / a0, a2: (1 - al) / a0 };
+}
+
+function play(L, R, inst, t0, dur, key, vel) {
+  const v127 = Math.max(1, Math.min(127, Math.round(vel * 127)));
+  for (const r of sf.regions(inst.bank ?? 0, inst.prog, inst.key ?? key, v127)) {
+    const e = r.env, d = r.data;
+    const susDb = 20 * Math.log10(Math.max(e.sustain, 1e-5));
+    const pan = Math.max(-1, Math.min(1, r.pan + (inst.pan ?? 0)));
+    const g = r.gain * (inst.gain ?? 1) * vel * vel;
+    const gl = Math.cos((pan + 1) * Math.PI / 4) * g, gr = Math.sin((pan + 1) * Math.PI / 4) * g;
+    const f = r.cutoff < 18000 ? lowpass(r.cutoff) : null;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    const release = inst.release ?? Math.min(e.release, 3);
+    const start = Math.floor(t0 * SR), off = Math.floor(dur * SR);
+    const maxLen = Math.floor((dur + release) * SR);
+    let pos = r.start, relDb = null;
+    const step0 = r.ratio / SR * 2 ** ((inst.warp ?? 0) / 12);  // warp: pitch the sample past its natural range
+    for (let i = 0; i < maxLen; i++) {
+      const t = i / SR;
+      // volume envelope in dB: delay, attack, hold, decay (96 dB per decay time) to sustain, release
+      let db;
+      const ta = t - e.delay;
+      if (ta < 0) db = -96;
+      else if (ta < e.attack) db = 20 * Math.log10(Math.max(ta / e.attack, 1e-5));
+      else if (ta < e.attack + e.hold) db = 0;
+      else db = Math.max(susDb, -96 * (ta - e.attack - e.hold) / e.decay);
+      if (i >= off) {
+        if (relDb === null) relDb = db;
+        db = Math.min(db, relDb - 96 * (i - off) / SR / release);
+      }
+      if (db <= -90 && i > off) break;
+      let step = step0;
+      if (inst.vib) {
+        const [rate, depth, delay] = inst.vib;
+        step *= 1 + (t < delay ? 0 : Math.min(1, (t - delay) / 0.3)) * depth * Math.sin(2 * Math.PI * rate * t);
+      }
+      if (r.loop) { while (pos >= r.loopEnd) pos -= r.loopEnd - r.loopStart; }
+      else if (pos >= r.end - 1) break;
+      const k = Math.floor(pos), fr = pos - k;
+      let s = (d[k] + (d[k + 1] - d[k]) * fr) / 32768;
+      if (f) { const y = f.b0 * s + f.b1 * x1 + f.b2 * x2 - f.a1 * y1 - f.a2 * y2; x2 = x1; x1 = s; y2 = y1; y1 = y; s = y; }
+      s *= 10 ** (db / 20);
+      const o = start + i;
+      if (o >= L.length) break;
+      L[o] += s * gl; R[o] += s * gr;
+      pos += step;
+    }
+  }
+}
+
+// ---------- score helpers ----------
+const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+export const midiOf = n => {
+  const m = n.match(/^([A-G])(#|b)?(\d)$/);
+  if (!m) throw new Error(`bad note ${n}`);
+  return PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12 * (+m[3] + 1);
+};
+// chord name -> root in octave 3 and its third/fifth intervals ("Bdim" -> minor third, flat fifth)
+export const chord = c => {
+  const m = c.match(/^([A-G])(#|b)?(m|dim)?$/);
+  if (!m) throw new Error(`bad chord ${c}`);
+  return { r: 48 + PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0), t: m[3] ? 3 : 4, f: m[3] === 'dim' ? 6 : 7 };
+};
+// "A4:2 D5:2 r:4" -> events starting at step `at`, `scale` steps per token unit
+export function melody(events, inst, at, line, vel, { scale = 1, gap = 0.1, shift = 0 } = {}) {
+  let e = at;
+  for (const tok of line.trim().split(/\s+/)) {
+    const [n, l] = tok.split(':'); const len = +l * scale;
+    if (n !== 'r') events.push({ inst, at: e, len: len - gap, midi: midiOf(n) + shift, vel });
+    e += len;
+  }
+  return e;
+}
+
+// level check: peak and RMS (dBFS, before normalizing) of each instrument alone
+function stems({ stepSec, steps, instruments, events }) {
+  const N = Math.ceil((steps * stepSec + 4) * SR);
+  for (const name of Object.keys(instruments)) {
+    const L = new Float32Array(N), R = new Float32Array(N);
+    for (const e of events) if (e.inst === name) play(L, R, instruments[name], e.at * stepSec, e.len * stepSec, e.midi, e.vel);
+    let peak = 0, sum = 0;
+    for (let i = 0; i < N; i++) { peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); sum += L[i] * L[i] + R[i] * R[i]; }
+    const db = x => (20 * Math.log10(x + 1e-9)).toFixed(1);
+    console.log(name.padEnd(10), 'peak', db(peak).padStart(6), 'rms', db(Math.sqrt(sum / (2 * N))).padStart(6));
+  }
+}
+
+// ---------- render ----------
+export function render({ out, stepSec, steps, instruments, events, echo = {}, soundfont }) {
+  sf ??= loadSf2(soundfont || path.join(HERE, 'sf', 'GeneralUser-GS.sf2'));
+  if (process.env.STEMS) return stems({ stepSec, steps, instruments, events });
+  const songSec = steps * stepSec;
+  const N = Math.ceil((songSec * 2 + 4) * SR);
+  const L = new Float32Array(N), R = new Float32Array(N);
+  // two passes, keep the second: the loop point then carries the tails of the previous pass
+  for (const pass of [0, 1])
+    for (const e of events) {
+      const inst = instruments[e.inst];
+      if (!inst) throw new Error(`no instrument ${e.inst}`);
+      play(L, R, inst, pass * songSec + e.at * stepSec, e.len * stepSec, e.midi, e.vel);
+    }
+
+  // echo: feedback delay with a low-pass in the loop, cross-fed left/right
+  const { delay = 0.3, feedback = 0.33, wet = 0.22 } = echo;
+  const dl = Math.floor(delay * SR);
+  const bufL = new Float32Array(dl), bufR = new Float32Array(dl);
+  let lpL = 0, lpR = 0;
+  for (let i = 0; i < N; i++) {
+    const j = i % dl;
+    lpL += 0.4 * (bufL[j] - lpL); lpR += 0.4 * (bufR[j] - lpR);
+    bufL[j] = L[i] + lpR * feedback; bufR[j] = R[i] + lpL * feedback;
+    L[i] += lpL * wet; R[i] += lpR * wet;
+  }
+
+  const a = Math.floor(songSec * SR), b = Math.floor(songSec * 2 * SR);
+  let peak = 0;
+  for (let i = a; i < b; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+  const g = 0.89 / peak, frames = b - a;
+  const buf = Buffer.alloc(44 + frames * 4);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + frames * 4, 4); buf.write('WAVE', 8);
+  buf.write('fmt ', 12); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22);
+  buf.writeUInt32LE(SR, 24); buf.writeUInt32LE(SR * 4, 28); buf.writeUInt16LE(4, 32); buf.writeUInt16LE(16, 34);
+  buf.write('data', 36); buf.writeUInt32LE(frames * 4, 40);
+  for (let i = 0; i < frames; i++) {
+    buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, L[a + i] * g)) * 32767), 44 + i * 4);
+    buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, R[a + i] * g)) * 32767), 46 + i * 4);
+  }
+  fs.writeFileSync(out, buf);
+  console.log(`${out}: ${songSec.toFixed(1)} s, ${events.length} notes`);
+}

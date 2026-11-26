@@ -19,7 +19,7 @@ import { isFine } from '../shared/grid.ts';
 import { SPELLS, acOf } from '../shared/spells.ts';
 import { entrySpell, holderOf, humanHolder } from '../shared/hotbar.ts';
 import { NOTE_ENTRIES, NOTE_MAX, noteAsk } from '../shared/spells/notes.ts';
-import { EMOTES, MAX_AMBIENCE, PROCS } from '../shared/audio.ts';
+import { EMOTES, MAX_AMBIENCE, PROCS, TRACK_IDS, TRACKS } from '../shared/audio.ts';
 import type { AiPresence, AiSession, Character, GameState, LogEntry, Token } from '../shared/types.ts';
 import { createPresence, isWatcher } from './presence.ts';
 import type { Hub, HubEvent } from './events.ts';
@@ -72,6 +72,7 @@ import { stuckPlayers } from '../shared/lobby.ts';
 import type { Stream } from './stream.ts';
 import { aiName, flat, said } from '../shared/safetext.ts';
 import { logText, sayLine } from './ailog.ts';
+import { musicLine } from './audio.ts';
 
 const AI = { role: 'ai' } as const;
 /** The app-run AI DM's session name (server/aidm.ts adds ?name=app-dm): its prompt carries the rules itself. */
@@ -462,6 +463,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       if (sc.notes) L.push(`Scene notes${sc.notes.length > 500 ? ' (newest part)' : ''}: ${tail(sc.notes, 500)}`);
     }
     L.push(timeLine(s.time)); // the time of day banner (server/time.ts)
+    L.push(musicLine(s)); // what plays (server/audio.ts)
     if (s.time?.cal) L.push(calendarLine(s.time)); // the campaign's calendar
     L.push(...combatLines(s));
     L.push(...partyLines(s));
@@ -972,9 +974,9 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'music',
-      description: `Background music on every client, looping, crossfaded. mood: one of ${PROCS.join(', ')} (synthesized; tavern = folk tune, dungeon = drone and drips, battle = drums and bass), or src: an uploaded track ("/c/audio/<file>", the DM uploads them). stop: true ends the music. volume 0-1 (default 0.6). Change it when the scene's mood changes (a fight starts: battle; it ends: back to the place's music).`,
-      shape: { mood: z.enum(PROCS).optional(), src: z.string().optional(), volume: z.number().min(0).max(1).optional(), stop: z.boolean().optional() },
-      fn: a => run('music', a.stop ? { stop: true } : { src: a.src || (a.mood ? `proc:${a.mood}` : ''), volume: a.volume }),
+      description: `Background music on every client, looping, crossfaded. Prefer track: real recorded-instrument songs: ${TRACKS.map(x => `${x.id} = ${x.use}`).join('; ')}. Or mood: one of ${PROCS.join(', ')} (simple synthesized loops; tavern = folk tune, dungeon = drone and drips, forest, battle = drums and bass), or src: an uploaded track ("/c/audio/<file>", the DM uploads them). stop: true ends the music. volume 0-1 (default 0.6). Change it when the scene's mood changes: a fight starts -> a battle track that fits it (vary them between fights; a boss gets cathedral-boss); it ends -> back to the place's music.`,
+      shape: { track: z.enum(TRACK_IDS).optional(), mood: z.enum(PROCS).optional(), src: z.string().optional(), volume: z.number().min(0).max(1).optional(), stop: z.boolean().optional() },
+      fn: a => run('music', a.stop ? { stop: true } : { src: a.src || (a.track ? `track:${a.track}` : a.mood ? `proc:${a.mood}` : ''), volume: a.volume }),
     },
     {
       name: 'ambience',
@@ -994,7 +996,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     // ---- combat (server/rules, see shared/rules-api.ts)
     {
       name: 'start_combat',
-      description: "Start a fight: the engine rolls initiative for the listed tokens (default: every visible one) and starts round 1. Then set_tactics once. Check the enemies with encounter before (the table's difficulty setting is the target); the result rates the fight, and when it says easier than the setting (below the target) call scale_fight (no arguments) right away, before the first enemy turn.",
+      description: "Start a fight: the engine rolls initiative for the listed tokens (default: every visible one) and starts round 1. Then set_tactics once. Check the enemies with encounter before (the table's difficulty setting is the target); the result rates the fight, and when it says easier than the setting (below the target) call scale_fight (no arguments) right away, before the first enemy turn. Also switch the music to a battle track (music track=...).",
       shape: { tokens: z.array(tokArg).optional() },
       fn: a => {
         const ids = tokenIds(a.tokens);
@@ -1002,7 +1004,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       },
     },
     { name: 'next_turn', description: 'End the current turn and move to the next combatant.', shape: {}, fn: () => run('nextTurn') },
-    { name: 'end_combat', description: 'End the fight (clears initiative and turns).', shape: {}, fn: () => run('endCombat') },
+    { name: 'end_combat', description: "End the fight (clears initiative and turns). Then put the place's music back (music).", shape: {}, fn: () => run('endCombat') },
     {
       name: 'hotbar',
       description: "A character's action bar: entries (id, cost, target, range, damage, why disabled), slots, economy. Use before use_action.",

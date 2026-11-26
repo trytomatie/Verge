@@ -22,3 +22,5 @@ tools/grimgar-*
 tools/grimgar-art/
 # AI player seats: the runner config holds seat keys (copy players.example.json)
 tools/ai-players/players.json
+# music generator soundfont (32 MB; tools/music/build.mjs fetches it)
+tools/music/sf/

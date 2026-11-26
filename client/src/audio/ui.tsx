@@ -1,7 +1,7 @@
 // Audio and emote UI: the hook that plays the table's music, voices and emote jingles; the volume rows for
 // the options menus; the emote wheel; the DM's music tools (ToolsBar slots) and mixer panel.
 import { useEffect, useRef, useState } from 'react';
-import { EMOTES, type Emote } from '../../../shared/audio.ts';
+import { EMOTES, TRACKS, type Emote } from '../../../shared/audio.ts';
 import { spokenText } from '../../../shared/speech.ts';
 import { t } from '../../../shared/i18n/index.ts';
 import type { ClientAction as Action } from '../../../shared/actions/index.ts';
@@ -156,17 +156,19 @@ export function musicTool(id: string, state: GameState, send: Send, openMixer: (
     const off = kind === 'music' ? !au?.music : !au?.ambience.length;
     return { icon: `icon_dm_${kind}_stop`, label: t(`dm.music.stop.${kind}`), short: t('dm.music.stopShort'), tip: t(`dm.music.stop.${kind}Tip`), off, run: () => send(kind === 'music' ? { type: 'music', stop: true } : { type: 'ambience', stop: true }) };
   }
-  const src = `proc:${m}`, name = t(`proc.${m}`);
+  const track = TRACKS.find(x => x.id === m);
+  const src = track ? `track:${m}` : `proc:${m}`, name = nameOf(src, []);
   if (kind === 'music') {
     const on = au?.music?.src === src;
-    return { icon: `icon_dm_music_${m}`, label: t('dm.music.play', { name }), short: name, tip: t('dm.music.playTip'), on, sound: true, run: () => send(on ? { type: 'music', stop: true } : { type: 'music', src }) };
+    return { icon: `icon_dm_music_${track ? track.icon : m}`, label: t('dm.music.play', { name }), short: name, tip: t('dm.music.playTip'), on, sound: true, run: () => send(on ? { type: 'music', stop: true } : { type: 'music', src }) };
   }
   const on = !!au?.ambience.some(x => x.src === src);
   return { icon: `icon_dm_music_${m}`, label: t('dm.music.amb', { name }), short: name, tip: t('dm.music.ambTip'), on, sound: true, run: () => send({ type: 'ambience', src, on: !on }) };
 }
 
 type Upload = { src: string; name: string };
-const nameOf = (src: string, files: Upload[]) => (src.startsWith('proc:') ? t(`proc.${src.slice(5)}`) : files.find(f => f.src === src)?.name || src.split('/').pop()!);
+const nameOf = (src: string, files: Upload[]) =>
+  src.startsWith('proc:') ? t(`proc.${src.slice(5)}`) : src.startsWith('track:') ? t(`track.${src.slice(6)}`) : files.find(f => f.src === src)?.name || src.split('/').pop()!;
 
 /** The DM's mixer: what plays (volumes, off), the uploaded tracks (play as music or ambience) and the upload. */
 export function MusicPanel({ state, send, onClose }: { state: GameState; send: Send; onClose: () => void }) {

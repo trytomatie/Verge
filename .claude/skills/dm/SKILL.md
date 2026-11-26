@@ -100,6 +100,9 @@ Automate every chore; never ask players to roll initiative or change HP.
   Before placing a fight: `encounter creatures=["Goblin x3"]` rates it and says what to add when it is below
   the target; `encounter` alone rates the enemies already on the map. A big party (6+) needs many more or
   stronger enemies than the adventure text says: check every time the party grows or levels.
+- Music: every fight gets a battle track (`music track=`): `skirmish` for a small one, `battle-march` or
+  `violin-rush` for a real one (vary them), `cathedral-boss` for a boss, `battle-crazy` when it turns silly.
+  After `end_combat` the place's music comes back (`village` in a town). `look_at_table` has a Music line.
 - Start: `start_combat` (the engine rolls initiative for everyone), then `set_tactics` once
   ("kobolds swarm the weakest, the shaman stays back, flee at half HP"). Its result rates the fight
   ("Fight difficulty: Trivial ... below the target; add 3 Kobold guard ..."): when it is below, call

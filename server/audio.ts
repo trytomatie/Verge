@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { EMOTES, MAX_AMBIENCE, normSrc, normVoice, type AudioState, type Emote, type Track } from '../shared/audio.ts';
+import { EMOTES, MAX_AMBIENCE, normSrc, normVoice, PROCS, TRACK_IDS, TRACKS, type AudioState, type Emote, type Track } from '../shared/audio.ts';
 import { controls, isDmSide, refuse, tokenOf, type Handler } from './table.ts';
 
 export const AUDIO_MAX_BYTES = 20 * 1024 * 1024;
@@ -45,7 +45,17 @@ export function listAudio(dir: string): { src: string; name: string }[] {
 
 const vol = (v: unknown, d: number) => (v === undefined || !Number.isFinite(Number(v)) ? d : Math.round(Math.min(1, Math.max(0, Number(v))) * 100) / 100);
 const audioOf = (s: { audio?: AudioState }) => (s.audio ??= { ambience: [] });
-const SRC_HELP = 'src is proc:<tavern|dungeon|forest|battle|rain|fire|night> or an uploaded /c/audio/<file>';
+const SRC_HELP = `src is proc:<${PROCS.join('|')}>, track:<${TRACK_IDS.join('|')}> or an uploaded /c/audio/<file>`;
+
+/** look_at_table's line: what plays, so the AI notices music that no longer fits the scene. */
+export function musicLine(s: { audio?: AudioState; combat?: unknown }): string {
+  const au = s.audio, name = (src: string) => src.replace(/^(proc|track):/, '');
+  const amb = au?.ambience.length ? `; ambience: ${au.ambience.map(x => name(x.src)).join(', ')}` : '';
+  const src = au?.music?.src || '';
+  const battleMusic = src === 'proc:battle' || TRACKS.some(x => x.icon === 'battle' && src === `track:${x.id}`);
+  const fight = s.combat && !battleMusic ? ' - a fight is on: play a battle track' : '';
+  return `Music: ${au?.music ? name(au.music.src) : 'none'}${amb}${fight}`;
+}
 
 export const audioHandlers: Record<string, Handler> = {
   /** A token emotes (wave, cheer, ...): players only their own; one per token every 1.5 s. */

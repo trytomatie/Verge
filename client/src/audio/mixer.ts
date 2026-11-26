@@ -1,8 +1,9 @@
 // The table's music and ambience on this client: state.audio (set by the DM / AI) played through three
 // buses (voices, music, ambience) whose volumes each viewer sets for themselves (localStorage). Loops are
-// either synthesized here (`proc:<id>`, layered generators, no files) or an uploaded track (/c/audio/...);
+// either synthesized here (`proc:<id>`, layered generators, no files), a built-in track (`track:<id>`,
+// assets/music) or an uploaded track (/c/audio/...);
 // changes crossfade.
-import type { AudioState, Proc, Track } from '../../../shared/audio.ts';
+import { trackUrl, type AudioState, type Proc, type Track } from '../../../shared/audio.ts';
 import { noiseHit, tone } from '../sfx.tsx';
 import { audio, duckNode, noise } from './ctx.ts';
 
@@ -235,7 +236,7 @@ function start(ch: Channel, tr: Track): Layer {
   g.gain.setTargetAtTime(tr.volume, a.currentTime, FADE / 4);
   g.connect(bus(ch));
   const proc = tr.src.startsWith('proc:') ? GENS[tr.src.slice(5) as Proc] : null;
-  const stopGen = proc ? proc(a, g) : playFile(a, g, tr.src, tr.loop);
+  const stopGen = proc ? proc(a, g) : playFile(a, g, tr.src.startsWith('track:') ? trackUrl(tr.src) : tr.src, tr.loop);
   return {
     src: tr.src, volume: tr.volume, gain: g,
     stop() {
