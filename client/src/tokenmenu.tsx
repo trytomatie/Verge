@@ -338,6 +338,21 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
   }
   const c = charOfToken(state, tk.id);
   const out: MenuItem[] = [];
+  // a map object: push or pull it (the server checks that you stand next to it and the squares are free)
+  if (tk.prop) {
+    if (!me) return out;
+    const ft = gapFt(state, me, tk);
+    if (tk.prop.movable) {
+      const near = ft <= 5 ? undefined : t('err.notNextTo'); // next to it = 5 ft (boxFeet)
+      const shove = (pull: boolean) => () => void send({ type: 'shove', token: me.id, object: tk.id, ...(pull ? { pull: true } : {}) });
+      out.push({ id: 'push', label: t('obj.push'), icon: uiIcon('icon_skill_athletics'), on: shove(false), disabled: near });
+      out.push({ id: 'pull', label: t('obj.pull'), icon: uiIcon('icon_skill_athletics'), on: shove(true), disabled: near });
+    }
+    // breakable: the weapon attacks (the server walks into reach like for a creature)
+    if (tk.prop.hp) hb.entries.filter(e => e.kind === 'weapon' && e.target === 'token').forEach((e, i) =>
+      out.push(item(e, { sep: i === 0, on: fire(e, [tk.id]), hint: `${tk.prop!.hp!.cur}/${tk.prop!.hp!.max} HP`, disabled: e.disabled ? tm(e.disabled) : undefined })));
+    return out;
+  }
   if (c) out.push({ id: 'look', label: t('pl.look'), icon: uiIcon('icon_skill_investigation'), on: h.look });
   if (!c || !me) return out;
   const talk = hb.entries.find(e => e.id === 'act:talk');

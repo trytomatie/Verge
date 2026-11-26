@@ -56,3 +56,52 @@ test('the DM places an object from the catalog with its rules, one square; bad p
   assert.equal(t.act(DM, { type: 'placeToken', x: 1, y: 1, prop: { url: 'https://example.com/x.png', px: 64 } }).ok, false);
   assert.equal(t.act(DM, { type: 'placeToken', charId: 'wen', x: 1, y: 1, prop: { url: '/assets/objects/crate.png', px: 64 } }).ok, false);
 });
+
+// players push, pull and break objects (server/table.ts shove, server/rules/combat.ts attackObject)
+const P1 = { role: 'player', id: 'p1' } as const;
+function play(objects: Token[], walls: string[] = [], rng: (sides: number) => number = n => Math.ceil(n / 2)) {
+  const s = makeState(), sc = s.scenes.s1;
+  s.characters.wen.player = 'p1';
+  s.players.p1.charId = 'wen';
+  sc.tokens = { tw: { ...sc.tokens.tw, x: 1, y: 1 } };
+  for (const o of objects) sc.tokens[o.id] = o;
+  sc.walls = walls;
+  return createTable(s, { rng });
+}
+const crate = (x: number, y: number, extra: Partial<NonNullable<Token['prop']>> = {}): Token => ({ id: 'cr', name: 'crate', x, y, size: 1, prop: { url: '/assets/objects/crate.png', px: 64, block: 'low', movable: true, ...extra } });
+const at = (t: ReturnType<typeof play>, id: string) => [t.state.scenes.s1.tokens[id]?.x, t.state.scenes.s1.tokens[id]?.y];
+
+test('a player pushes a movable object one square straight away, and pulls it by stepping back', () => {
+  const t = play([crate(2, 1)]);
+  assert.ok(t.act(P1, { type: 'shove', token: 'tw', object: 'cr' }).ok);
+  assert.deepEqual(at(t, 'cr'), [3, 1]);
+  assert.ok(t.act(P1, { type: 'move', token: 'tw', x: 2, y: 1 }).ok);
+  assert.ok(t.act(P1, { type: 'shove', token: 'tw', object: 'cr', pull: true }).ok);
+  assert.deepEqual([at(t, 'tw'), at(t, 'cr')], [[1, 1], [2, 1]]);
+});
+
+test('pushing needs the object next to you, movable, and a free square behind it', () => {
+  assert.equal(play([crate(3, 1)]).act(P1, { type: 'shove', token: 'tw', object: 'cr' }).ok, false, 'not next to it');
+  assert.equal(play([crate(2, 1, { movable: false })]).act(P1, { type: 'shove', token: 'tw', object: 'cr' }).ok, false, 'a well does not move');
+  assert.equal(play([crate(2, 1)], ['3,1']).act(P1, { type: 'shove', token: 'tw', object: 'cr' }).ok, false, 'a wall behind it');
+  assert.equal(play([crate(2, 1)], ['0,1']).act(P1, { type: 'shove', token: 'tw', object: 'cr', pull: true }).ok, false, 'no room to step back');
+});
+
+test('a weapon breaks an object: a hit takes HP off, at 0 it leaves the map', () => {
+  const t = play([crate(2, 1, { hp: { cur: 10, max: 10 }, ac: 15 })], [], n => n); // every die shows its highest face: a natural 20, then 6s
+  const r = t.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: ['cr'] });
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.equal(t.state.scenes.s1.tokens.cr, undefined, 'a crit of 2d6+3 = 15 breaks a 10 HP crate');
+  const miss = play([crate(2, 1, { hp: { cur: 10, max: 10 }, ac: 15 })], [], () => 1); // natural 1s
+  assert.ok(miss.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: ['cr'] }).ok);
+  assert.equal(miss.state.scenes.s1.tokens.cr.prop!.hp!.cur, 10);
+});
+
+test('a broken door stays open', () => {
+  const door: Token = { id: 'dr', name: 'door', x: 2, y: 1, size: 1, prop: { url: '/assets/objects/door-ew.png', px: 64, door: true, hp: { cur: 5, max: 5 }, ac: 15 } };
+  const t = play([door], ['2,0', '2,2'], n => n);
+  t.state.scenes.s1.doors = [{ id: 'd1', cells: ['2,1'] }];
+  assert.ok(t.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: ['dr'] }).ok);
+  assert.equal(t.state.scenes.s1.tokens.dr, undefined);
+  assert.equal(t.state.scenes.s1.doors![0].open, true);
+});

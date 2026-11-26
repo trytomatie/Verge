@@ -189,6 +189,39 @@ export function weaponAttack(ctx: Ctx, c: Character, me: Token, w0: Attack, t: T
   return { data: { target: name(tc), hit: !hit.miss, crit: !!hit.crit, damage: hit.damage + riders.reduce((n, r) => n + r.damage, 0) } };
 }
 
+/** A weapon attack at a breakable map object (Token.prop with hp): d20 + the weapon's bonus against the object's AC
+ *  (a natural 20 hits and doubles the dice), damage off its HP. At 0 HP it breaks: the token goes, a broken door
+ *  stays open. Objects have no reactions, conditions or saves.
+ *  shortcut: plain weapon attacks only (no spells, throws or riders at objects); widen when objects need it. */
+function attackObject(ctx: Ctx, c: Character, me: Token, w: Attack, t: Token): Result {
+  const p = t.prop!, hp = p.hp!;
+  const wi = weaponInfo(w), dist = gap(ctx.state, me, t), what = t.name || 'object';
+  if (dist > wi.reach && (!wi.range || dist > wi.range[1])) return refuse('err.outOfReach', { name: what, d: dist, what: w.name, reach: wi.reach });
+  const d20 = rollEv(ctx, name(c), `${w.name} -> ${what}`, `1d20${signed(w.bonus)}`, { token: me.id });
+  const nat = natOf(d20), ac = p.ac ?? 10;
+  const hit = nat === 20 || (nat !== 1 && d20.total >= ac);
+  if (!hit) {
+    ctx.log('act', msg('log.objMiss', { name: name(c), what: w.name, obj: what }));
+    return { data: { target: what, hit: false, crit: false, damage: 0 } };
+  }
+  const { expr } = splitDmg(w.damage);
+  const dmg = Math.max(0, rollEv(ctx, name(c), `${w.name} damage`, expr, { crit: nat === 20 }).total);
+  hp.cur = Math.max(0, hp.cur - dmg);
+  ctx.emit({ type: 'fx', fx: 'hit', from: me.id, to: t.id });
+  if (hp.cur > 0) {
+    ctx.log('act', msg('log.objHit', { name: name(c), what: w.name, obj: what, dmg, hp: hp.cur, max: hp.max }));
+    return { data: { target: what, hit: true, crit: nat === 20, damage: dmg } };
+  }
+  // broken: a door's doorway stays open for good; the object leaves the map
+  if (p.door) {
+    const sc = scene(ctx.state), key = `${t.x},${t.y}`;
+    if (sc.doors?.some(d => d.cells.includes(key))) sc.doors = sc.doors.map(d => (d.cells.includes(key) ? { ...d, open: true, locked: false } : d));
+  }
+  delete scene(ctx.state).tokens[t.id];
+  ctx.log('act', msg('log.objBroken', { name: name(c), what: w.name, obj: what, dmg }));
+  return { data: { target: what, hit: true, crit: nat === 20, damage: dmg, broken: true } };
+}
+
 /** Throw: a ranged attack with a thrown weapon, an inventory item (used up) or something nearby. */
 function throwIt(ctx: Ctx, c: Character, me: Token, o: Throwable, targets: Token[]): Result {
   const r = liveTarget(ctx, targets);
@@ -577,7 +610,8 @@ export const combatHandlers: Record<string, Handler> = {
     let r: Result;
     if (kind === 'w') {
       if (!tl[0]) return refuse('err.pickTarget');
-      r = weaponAttack(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]);
+      // a breakable map object (Token.prop.hp) takes the swing instead of a creature
+      r = tl[0].prop?.hp ? attackObject(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]) : weaponAttack(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]);
     } else if (kind === 'spell') r = castSpell(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, ritual: a.ritual, meta: a.meta, pick: a.item }); else if (thrown) r = throwIt(ctx, c, me, thrown, tl);
     else if (kind === 'act') r = common(ctx, c, me, id, tl, { at: a.at });
     else if (kind === 'item') r = useItem(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, item: a.item });

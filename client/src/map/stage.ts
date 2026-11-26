@@ -654,6 +654,16 @@ export class MapStage {
   }
   /** The token under a screen point (its square plus the sprite's head above it): a living one before a body lying
    *  there (an enemy standing on a corpse is the one you click), then the topmost. */
+  /** A map object (not a door) on the square under the pointer: one a player can push, pull or break. */
+  private objectAt(sx: number, sy: number): TokenView | null {
+    const [x, y] = this.sqAt(sx, sy);
+    for (const v of this.tokens.values()) {
+      const p = v.data?.t.prop;
+      if (p && !p.door && (p.movable || p.hp) && x >= v.x && x < v.x + v.size && y >= v.y && y < v.y + v.size) return v;
+    }
+    return null;
+  }
+
   private tokenAt(sx: number, sy: number): TokenView | null {
     const g = this.grid, w = this.toWorld(sx, sy);
     let best: TokenView | null = null;
@@ -1036,7 +1046,8 @@ export class MapStage {
     const aim = this.p.aim;
     if (!aim && this.wallT.cancel()) return this.drawPointer(); // right-click drops a wall line under way
     if (!aim) {
-      const v = this.tokenAt(sx, sy);
+      // players click through map objects, but a right-click on one opens its menu (push, pull, attack)
+      const v = this.tokenAt(sx, sy) || this.objectAt(sx, sy);
       const door = !v && this.p.onDoorMenu && !this.p.brush ? this.doorUnder(sx, sy) : undefined;
       if (v) this.p.onTokenMenu?.(v.id, e.clientX, e.clientY);
       else if (door) this.p.onDoorMenu!(door, e.clientX, e.clientY);

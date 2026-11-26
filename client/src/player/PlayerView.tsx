@@ -131,7 +131,7 @@ export function PlayerView({ state, me }: { state: GameState; me: Me }) {
       )}
       {doorMenu && <TokenMenu key={`${doorMenu.door}:${doorMenu.x}:${doorMenu.y}`} at={doorMenu} title={doorTitle(state, doorMenu.door)} onClose={() => setDoorMenu(null)} items={doorItems(state, doorMenu.door, false)} />}
       {menu && (
-        <TokenMenu key={`${menu.token}:${menu.x}:${menu.y}`} at={menu} title={charOfToken(state, menu.token)?.sheet.name || ''} onClose={() => setMenu(null)}
+        <TokenMenu key={`${menu.token}:${menu.x}:${menu.y}`} at={menu} title={charOfToken(state, menu.token)?.sheet.name || state.scenes[state.activeScene]?.tokens[menu.token]?.name || ''} onClose={() => setMenu(null)}
           items={playerTokenItems(state, menu.token, mine, { look: () => setSelected(menu.token), sheet: () => setSheetOpen(true), inventory: () => setInvOpen(true), after: afterUse })} />
       )}
 

@@ -97,7 +97,11 @@ Upload the map and the overlay (`/c/maps/...`), then:
 A map object is a marker token with `Token.prop` (picture, catalog id, rules), exactly one square. Full and low
 objects join the walls in `blockingWalls()` (movement, sight) and low ones `lowCells()` (half cover, no sight
 block) in `shared/collision.ts`, so moving or removing one changes collision at once. A door object shows only
-while its `Scene.doors` door is closed. The DM drags objects like tokens; players click through them.
+while its `Scene.doors` door is closed. The DM drags objects like tokens, or places them from the **Objects** tab
+(drag onto the map); the AI DM has `list_objects` and `place_object`. Players click through objects; a right-click
+on one opens its menu: **Push** / **Pull** for `movable` ones (the `shove` action: next to it, the squares free; in
+a fight 5 ft of movement) and the weapon attacks for ones with `hp` (d20 + the weapon's bonus against its AC; at 0
+HP it breaks and leaves the map, a broken door stays open).
 
-Not done yet: players pushing and pulling `movable` objects, attacking objects with `hp`, an Objects tab on the DM
-screen, an AI DM (MCP) tool to place catalog objects.
+shortcut: objects take plain weapon attacks only (no spells, throws or area damage yet); monsters don't push or
+break objects.

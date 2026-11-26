@@ -418,8 +418,11 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   It goes by itself once every step is done.
 - **Map objects:** doors, furniture and clutter (beds, crates, barrels, stalls, wells, carts, bushes...) are objects
   on the map, one square each, from Verge's object catalog. Big ones (a well, a stall) block movement and sight,
-  low ones (a crate, a bench) block movement and give half cover; drag them like tokens. A door object shows the
-  door while it's closed and the open doorway when it's open. How maps and objects are made: `docs/map-workflow.md`.
+  low ones (a crate, a bench) block movement and give half cover. The DM places them from the **Objects** tab
+  (drag one onto the map) and drags them like tokens. A door object shows the door while it's closed and the open
+  doorway when it's open. Players right-click an object: **Push** or **Pull** a movable one (stand next to it; in a
+  fight it costs 5 ft of movement), or attack a breakable one with a weapon until it breaks. How maps and objects
+  are made: `docs/map-workflow.md`.
 - **Quick bar** (the tool slots down the map's left edge): hover or Tab to a slot for its name and what it does.
 
 - **Characters:** Party tab: "New character" opens the character builder ("DM: skip the checks" makes anything);

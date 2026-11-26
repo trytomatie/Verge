@@ -31,7 +31,7 @@ import { stuckBy } from './rules/core.ts';
 import { sizeSquares } from '../shared/statblock.ts';
 import { cellFeet, cellsToSquares, perSquare, sizeCells } from '../shared/grid.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
-import { crowd, findPath, lineCrosses, moveFeet, segmentClear } from '../shared/collision.ts';
+import { blockingWalls, crowd, findPath, lineCrosses, moveFeet, segmentClear } from '../shared/collision.ts';
 import { arrivalSquares } from '../shared/scenes.ts';
 import { moveSpeed } from '../shared/spells.ts';
 import { cleanSpriteId } from '../shared/look.ts';
@@ -224,6 +224,51 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     const facing = Math.abs(x - lx) >= Math.abs(y - ly) ? (x > lx ? 'right' : 'left') : y > ly ? 'down' : 'up';
     ctx.emit({ type: 'walk', token: t.id, path, ...(a.run ? { run: true as const } : {}), ...(lift ? { lift: true as const } : {}) });
     Object.assign(t, { x, y, facing });
+  },
+
+  /** Push a movable map object (Token.prop.movable) one square straight away, or pull it: step one square back
+   *  and the object follows into the square you left. The creature must stand next to it; the squares it goes to
+   *  must be free (no wall, blocking object or creature). In a fight: on your turn, 5 ft of your movement. */
+  shove(ctx, a: { token: Id; object: Id; pull?: boolean }) {
+    const s = ctx.state, sc = scene(s), g = sc.grid;
+    const t = tokenOf(s, a.token), o = tokenOf(s, a.object);
+    if (!t || !o) return refuse('err.noToken');
+    const ch = t.charId ? s.characters[t.charId] : undefined;
+    if (!ch || !controls(ctx, t.charId)) return refuse('err.notYourToken');
+    if (!o.prop?.movable) return refuse('err.notMovable');
+    if (ch.conditions.includes('down') || ch.conditions.includes('dead')) return refuse('err.isDown', { name: ch.sheet.name });
+    const stuck = !isDmSide(ctx.actor) ? stuckBy(ch) : undefined;
+    if (stuck) return refuse('err.stuck', { name: ch.sheet.name, _cond: `cond.${stuck}` });
+    // next to it: the object's square touches the creature's box (corners count)
+    const n = perSquare(g), ts = t.size || 1;
+    const gapX = Math.max(o.x - (t.x + ts), t.x - (o.x + n), -1), gapY = Math.max(o.y - (t.y + ts), t.y - (o.y + n), -1);
+    if (gapX > 0 || gapY > 0 || (gapX < 0 && gapY < 0)) return refuse('err.notNextTo');
+    const sx = Math.sign(o.x - t.x) * n, sy = Math.sign(o.y - t.y) * n; // the way from the creature to the object
+    // a square is free: on the grid, no wall or other blocking object (this one is lifted), no creature on it
+    const rest = { ...sc, tokens: Object.fromEntries(Object.entries(sc.tokens).filter(([k]) => k !== o.id)) };
+    const walls = new Set(blockingWalls(rest));
+    const free = (x: number, y: number, size: number, skip: Id[]) => {
+      if (x < 0 || y < 0 || x + size > g.cols || y + size > g.rows) return false;
+      for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) if (walls.has(`${x + dx},${y + dy}`)) return false;
+      return !Object.values(sc.tokens).some(k => !skip.includes(k.id) && !k.loot && (k.charId || k.prop?.block) && x < k.x + (k.size || 1) && k.x < x + size && y < k.y + (k.size || 1) && k.y < y + size);
+    };
+    const to = a.pull ? { x: t.x, y: t.y } : { x: o.x + sx, y: o.y + sy };
+    const back = a.pull ? { x: t.x - sx, y: t.y - sy } : null;
+    if (back && !free(back.x, back.y, ts, [t.id, o.id])) return refuse('err.noRoomBehind');
+    if (!a.pull && !free(to.x, to.y, n, [o.id])) return refuse('err.blocked');
+    if (s.combat && ctx.actor.role === 'player') {
+      if (turnChar(s)?.id !== ch.id) return refuse('err.notYourTurn');
+      const eco = s.combat.economy[ch.id], cost = g.feet || 5;
+      if (eco && eco.moved + cost > moveSpeed(ch) + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, moveSpeed(ch) - eco.moved) });
+      if (eco) eco.moved += cost;
+    }
+    if (back) {
+      ctx.emit({ type: 'walk', token: t.id, path: [[t.x, t.y], [back.x, back.y]] });
+      Object.assign(t, back);
+    }
+    ctx.emit({ type: 'walk', token: o.id, path: [[o.x, o.y], [to.x, to.y]] });
+    Object.assign(o, to);
+    ctx.log('act', msg(a.pull ? 'log.pull' : 'log.push', { name: ch.sheet.name, obj: o.name || 'object' }));
   },
 
   say(ctx, a: { text: string; token?: Id; as?: string; to?: Id }) {

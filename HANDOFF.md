@@ -1188,8 +1188,12 @@ other PCs and runs the table).
   tokens with `Token.prop` (picture, catalog id, block full/low, movable, hp, ac, door), one square, from the shared
   catalog `assets/objects/catalog.json` (`tools/object-catalog.mjs`, sprites via `tools/sprite-sheet.mjs`). Full and
   low objects join `blockingWalls()`, low ones `lowCells()` (shared/collision.ts: movement, sight, half cover); a door
-  object hides while its door is open; players click through objects (`tests/objects.test.ts`). Next: push/pull
-  movable objects, attacking objects with hp, a DM Objects tab, an MCP tool.
+  object hides while its door is open; players click through objects (`tests/objects.test.ts`). The DM places them
+  from the Objects tab (`client/src/dm/Objects.tsx`, dragged as `obj:<id>` through the NPC drop), the AI with
+  `list_objects` / `place_object` (server/mcp.ts, catalog read in app.ts, `tests/objects-mcp.test.ts`). Players
+  right-click an object: Push / Pull (`shove` in server/table.ts) and weapon attacks at ones with hp
+  (`attackObject` in server/rules/combat.ts: breaks at 0, a broken door stays open). Open: spells and area damage
+  at objects, monsters using objects.
   Maps from PixelLab building kits (`docs/map-workflow-pixellab.md`, set aside, `tools/pixellab/map.mjs`): a room's kit (a cliff Wang
   set) + a text layout -> the map PNG, an overlay PNG (rock tops and rims, traced along the black outline) and a
   fine-scene grid with walls traced from the art (wall face + dark rock top block, the stone rim is walkable).
