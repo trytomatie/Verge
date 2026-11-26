@@ -338,7 +338,10 @@ test('death saves: down at 0 HP, success/failure, natural 1 and 20, once a turn,
   table.act(DM, { type: 'setHp', char: 'zib', hp: 0 });
   q.push(15);
   table.act(DM, { type: 'deathSave', char: 'zib' });
-  assert.equal(table.act(DM, { type: 'deathSave', char: 'zib' }).error, 'Already rolled this turn');
+  const turnOf = () => table.state.combat!.order[table.state.combat!.turn].tokenId;
+  const zibTok = Object.values(table.state.scenes.s1.tokens).find(t => t.charId === 'zib')!.id;
+  if (turnOf() === zibTok) assert.equal(table.act(DM, { type: 'deathSave', char: 'zib' }).error, 'Already rolled this turn'); // rolled off-turn by the DM: once a turn still holds
+  else assert.notEqual(turnOf(), zibTok);
   table.act(DM, { type: 'tactics', text: 'finish the downed' });
   if (table.state.combat!.order[table.state.combat!.turn].tokenId !== k.token) table.act(DM, { type: 'nextTurn' }); // the kobold's turn
   q.push(10, 10, 2, 2); // advantage (two d20s), 14 vs AC 13, crit 2d4+2
@@ -650,4 +653,22 @@ test('speed: 0 is a real speed (exhaustion 5), grappled and restrained stop a cr
     wen.conditions.push('free moving');
     assert.equal(speedOf(wen), 30, c);
   }
+});
+
+test('a death save on your turn ends it; a natural 20 gets up and keeps the turn', () => {
+  const { table, q, place, fight } = setup();
+  place('kob', 6, 1);
+  fight(15, 10, 5);
+  const turnChar = () => { const cb = table.state.combat!; return Object.values(table.state.scenes.s1.tokens).find(t => t.id === cb.order[cb.turn].tokenId)?.charId; };
+  for (let i = 0; i < 5 && turnChar() !== 'wen'; i++) table.act(DM, { type: 'nextTurn' });
+  assert.equal(turnChar(), 'wen');
+  table.act(DM, { type: 'setHp', char: 'wen', hp: 0 });
+  q.push(12);
+  const r = table.act(P1, { type: 'deathSave' });
+  assert.equal(r.error, undefined);
+  assert.notEqual(turnChar(), 'wen');
+  for (let i = 0; i < 5 && turnChar() !== 'wen'; i++) table.act(DM, { type: 'nextTurn' });
+  q.push(20);
+  table.act(P1, { type: 'deathSave' });
+  assert.equal(turnChar(), 'wen'); // back at 1 HP, still Wen's turn
 });

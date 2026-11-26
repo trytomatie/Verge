@@ -259,7 +259,7 @@ has reconnected by itself.
   Pattern) you can't move or act; at 0 HP, paralyzed, stunned, petrified or unconscious you fail STR and DEX saves.
 - **Prone:** **Stand up** (end of the Actions tab, while you lie prone) costs half your speed; it's refused when less movement is
   left, or while your speed is 0 (grappled, restrained). Monsters on Auto turn get up by themselves, and everyone stands up when the fight ends.
-- **End turn** (or **Space**) when you're done. At 0 HP the bar turns into death saves. Damage at 0 HP of at least
+- **End turn** (or **Space**) when you're done. At 0 HP the bar turns into death saves; rolling one ends your turn (a natural 20 gets you up at 1 HP and you keep the turn). Damage at 0 HP of at least
   your HP maximum kills outright (massive damage), as does dropping to 0 with that much damage left over (temporary
   HP soak the hit first; only what gets through counts).
 - **Help** (action, an ally next to an enemy near you): the ally has advantage on their next attack, until your next turn starts.

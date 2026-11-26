@@ -670,7 +670,9 @@ export const combatHandlers: Record<string, Handler> = {
       addCond(c, 'stable');
       ctx.log('act', msg('log.stable', { name: name(c) }));
     }
-    return { data: { roll: nat, ...ds, dead: has(c, 'dead'), stable: has(c, 'stable') } };
+    // a dying PC can do nothing else on its turn: the roll ends it (a 20 gets up and acts, above)
+    const next = s.combat && current(ctx).c?.id === c.id ? advance(ctx) : undefined;
+    return { data: { roll: nat, ...ds, dead: has(c, 'dead'), stable: has(c, 'stable'), ...(next ? { next } : {}) } };
   },
 
   rest(ctx, a: { kind: 'short' | 'long'; chars?: Id[] }) {
