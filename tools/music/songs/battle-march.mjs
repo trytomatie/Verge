@@ -1,5 +1,11 @@
-// Battle theme: E minor, 152 BPM, galloping strings, horn/trumpet melody, timpani, choir.
-import { render, chord, melody } from '../engine.mjs';
+// "Battle March": orchestral battle. E minor, 152 BPM, galloping strings, horn/trumpet melody, timpani, choir.
+// How it is built:
+// - A: a heroic motif (E G B E, up the chord) answered by falling steps; restated an octave up; the bass
+//   walks the chords, each half ends on B7 (sus4 first), which pulls back to E minor. Phrases end high.
+// - B: lyrical strings in the relative major G on the "royal road" (Cmaj7 D Bm7 Em), rising to the one
+//   highest note (bar 7, G) and turning back through B7sus4 - B7.
+// - Choir, horn pad and brass hits are voice-led (each chord moves to the nearest notes).
+import { render, chord, melody, voice } from '../engine.mjs';
 
 const BPM = 152;
 const STEP = 60 / BPM / 4;  // one step = a 16th note, 16 steps per bar
@@ -31,44 +37,52 @@ if (process.argv[3] === 'crazy') Object.assign(instruments, {
   crash:    { bank: 3, prog: 127, key: 60, gain: 0.7, pan: 0.0 },        // explosion
 });
 
-const A_CH = ['Em', 'C', 'D', 'B', 'Em', 'C', 'D', 'B'];
-const A_MEL = [
-  'E4:2 G4:1 B4:1 E5:4', 'D5:2 C5:1 B4:1 C5:2 G4:2', 'A4:2 B4:1 C5:1 D5:2 F#4:2', 'B4:4 D#5:2 B4:2',
-  'E5:2 D5:1 E5:1 G5:4', 'F#5:2 E5:1 D5:1 E5:2 C5:2', 'D5:2 C5:1 B4:1 A4:2 D5:2', 'B4:6 r:2',
-];
-const B_CH = ['Am', 'Em', 'C', 'D', 'Am', 'Em', 'C', 'B'];
-const B_MEL = [
-  'C5:3 B4:1 A4:2 E5:2', 'B4:3 A4:1 G4:2 B4:2', 'C5:2 D5:2 E5:2 G5:2', 'F#5:4 D5:4',
-  'A5:3 G5:1 E5:2 C5:2', 'B4:3 C5:1 B4:2 G4:2', 'E5:2 G5:2 C5:2 E5:2', 'D#5:4 F#5:4',
-];
+const A = { ch: ['Em', 'C', 'D', 'B7sus4|B7', 'Em', 'C', 'Am|D', 'B7'], mel: [
+  'E4:2 G4:1 B4:1 E5:4', 'E5:2 D5:1 C5:1 E5:2 G5:2', 'F#5:2 E5:1 D5:1 F#5:2 A5:2', 'E5:2 F#5:2 A5:2 B5:2',
+  'E5:2 G5:1 B5:1 E6:4', 'E6:2 D6:1 C6:1 E6:2 G5:2', 'A5:2 C6:2 D6:2 F#6:2', 'B5:2 D#6:2 F#6:4'] };
+const B = { ch: ['Cmaj7', 'D', 'Bm7', 'Em', 'Am7', 'D', 'G', 'B7sus4|B7'], mel: [
+  'G5:4 E5:2 B5:2', 'A5:4 F#5:2 D6:2', 'D6:3 A5:1 F#5:2 A5:2', 'G5:4 B5:4',
+  'C6:4 E6:4', 'D6:2 E6:2 F#6:4', 'G6:6 F#6:2', 'E6:4 D#6:4'] };
 
 const SECTIONS = [
   { ch: ['Em', 'Em'], intro: true, parts: ['ostinato', 'timp'] },
-  { ch: A_CH, mel: A_MEL, lead: 'horns', parts: ['ostinato', 'lowstr', 'timp', 'drums'] },
-  { ch: A_CH, mel: A_MEL, lead: 'trumpet', double: 'horns', parts: ['ostinato', 'lowstr', 'timp', 'drums', 'choir', 'brass'] },
-  { ch: B_CH, mel: B_MEL, lead: 'histr', parts: ['ostinato', 'lowstr', 'timp', 'drums', 'choir', 'hornpad'] },
-  { ch: A_CH, mel: A_MEL, lead: 'trumpet', double: 'horns', parts: ['ostinato', 'lowstr', 'timp', 'drums', 'brass'] },
+  { ...A, lead: 'horns', parts: ['ostinato', 'lowstr', 'timp', 'drums'] },
+  { ...A, lead: 'trumpet', double: 'horns', parts: ['ostinato', 'lowstr', 'timp', 'drums', 'choir', 'brass'] },
+  { ...B, lead: 'histr', parts: ['ostinato', 'lowstr', 'timp', 'drums', 'choir', 'hornpad'] },
+  { ...A, lead: 'trumpet', double: 'horns', parts: ['ostinato', 'lowstr', 'timp', 'drums', 'brass'] },
 ];
 
 const events = [];
 const ev = (inst, at, len, midi, vel) => events.push({ inst, at, len, midi, vel });
 const drum = n => 40 + ((n - 40) % 12 + 12) % 12;  // timpani pitch in E2..D#3
-let bar = 0;
+let bar = 0, cv = null, hv = null;
 for (const sec of SECTIONS) {
-  sec.ch.forEach((c, bi) => {
-    const b = (bar + bi) * 16, { r, t, f } = chord(c), has = p => sec.parts.includes(p);
-    const lastBar = bi === sec.ch.length - 1;
-    if (has('ostinato')) {
-      // gallop per beat (8th + two 16ths); beat 4 jumps to the octave
-      for (let beat = 0; beat < 4; beat++) {
-        const n = beat === 3 ? r + 12 : beat === 2 ? r + f : r;
-        [0, 2, 3].forEach((s, k) => ev('ostinato', b + beat * 4 + s, k === 0 ? 1.6 : 0.8, n, k === 0 ? 0.95 : 0.75));
+  sec.ch.forEach((names, bi) => {
+    const b = (bar + bi) * 16, has = p => sec.parts.includes(p);
+    const lastBar = bi === sec.ch.length - 1, halves = names.split('|'), span = 16 / halves.length;
+    halves.forEach((name, hi) => {
+      const h = b + hi * span, { r, f, tones, bass } = chord(name);
+      if (has('ostinato')) {
+        // gallop per beat (8th + two 16ths); beat 3 on the fifth, beat 4 jumps to the octave
+        for (let beat = 0; beat < span / 4; beat++) {
+          const k4 = hi * span / 4 + beat, n = k4 === 3 ? r + 12 : k4 === 2 ? r + f : r;
+          [0, 2, 3].forEach((s, k) => ev('ostinato', h + beat * 4 + s, k === 0 ? 1.6 : 0.8, n, k === 0 ? 0.95 : 0.75));
+        }
       }
-    }
-    if (has('lowstr')) { ev('lowstr', b, 6, r - 12, 0.9); ev('lowstr', b + 6, 2, r - 12, 0.7); ev('lowstr', b + 8, 7, r - 12 + f, 0.85); }
-    if (has('timp')) {
-      if (sec.intro && bi === 1) for (let s = 0; s < 16; s++) ev('timp', b + s, 1, 40, 0.4 + 0.5 * s / 16);  // roll, crescendo
-      else { ev('timp', b, 4, drum(r), 0.9); ev('timp', b + 8, 4, drum(r + f), 0.7); }
+      if (has('lowstr')) {
+        if (span === 16) { ev('lowstr', h, 6, bass, 0.9); ev('lowstr', h + 6, 2, bass, 0.7); ev('lowstr', h + 8, 7, bass + f, 0.85); }
+        else { ev('lowstr', h, 6, bass, 0.9); ev('lowstr', h + 6, 1.8, bass, 0.7); }
+      }
+      cv = voice(r, tones, cv, 60, 76);
+      if (has('choir')) cv.forEach(m => ev('choir', h, span - 0.5, m, 0.75));
+      hv = voice(r, tones, hv, 52, 67);
+      if (has('hornpad')) hv.forEach(m => ev('horns', h, span - 0.5, m, 0.6));
+      if (has('brass') && hi === 0) cv.slice(-3).forEach(m => ev('brass', h, 2, m, 1));
+      if (has('timp') && !sec.intro) { ev('timp', h, 4, drum(r), 0.9); if (span === 16) ev('timp', h + 8, 4, drum(r + f), 0.7); }
+    });
+    if (has('timp') && sec.intro) {
+      if (bi === 1) for (let s = 0; s < 16; s++) ev('timp', b + s, 1, 40, 0.4 + 0.5 * s / 16);  // roll, crescendo
+      else { ev('timp', b, 4, 40, 0.9); ev('timp', b + 8, 4, 47, 0.7); }
     }
     if (has('drums')) {
       [0, 6, 8].forEach(s => ev('bd', b + s, 1, 0, s === 6 ? 0.7 : 0.9));
@@ -76,9 +90,6 @@ for (const sec of SECTIONS) {
       else [4, 12].forEach(s => ev('sn', b + s, 1, 0, 0.85));
       if (bi === 0) ev('crash', b, 8, 0, 0.9);
     }
-    if (has('choir')) [12, 12 + t, 12 + f].forEach(iv => ev('choir', b, 15.5, r + iv, 0.75));
-    if (has('hornpad')) [t, f, 12].forEach(iv => ev('horns', b, 15.5, r + iv, 0.6));
-    if (has('brass')) { [12, 12 + t, 12 + f].forEach(iv => ev('brass', b, 2, r + iv, 1)); }
     if (sec.mel) {
       melody(events, sec.lead, b, sec.mel[bi], 0.95, { scale: 2, gap: 0.2 });
       if (sec.double) melody(events, sec.double, b, sec.mel[bi], 0.8, { scale: 2, gap: 0.2, shift: -12 });
