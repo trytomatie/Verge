@@ -27,11 +27,12 @@ import { askSceneChange, sceneReadyHandlers } from './sceneready.ts';
 import { timeHandlers } from './time.ts';
 import { provokingWalk } from './rules/opportunity.ts';
 import { advance } from './rules/combat.ts';
-import { spellHooks, stuckBy } from './rules/core.ts';
+import { moveHooks, spellHooks, stuckBy } from './rules/core.ts';
+import { battleAfter } from './rules/bactions.ts';
 import { sizeSquares } from '../shared/statblock.ts';
 import { cellFeet, cellsToSquares, perSquare, sizeCells } from '../shared/grid.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
-import { blockingWalls, crowd, findPath, lineCrosses, moveFeet, segmentClear } from '../shared/collision.ts';
+import { blockingWalls, crowd, findPath, lineCrosses, moveCost, moveFeet, segmentClear } from '../shared/collision.ts';
 import { arrivalSquares } from '../shared/scenes.ts';
 import { crawlCost, moveSpeed } from '../shared/spells.ts';
 import { cleanSpriteId } from '../shared/look.ts';
@@ -81,7 +82,7 @@ const NO_UNDO = new Set(['move', 'say', 'talkExpire', 'ping', 'roll', 'undo', 'r
   'placeClock']);
 // While the DM has the curtain down (settings.prep) players wait: nothing they do on the map goes through.
 // Their sheet, the shop, chat and the scene ready check still work.
-const CURTAIN_LOCKED = new Set(['move', 'use', 'creative', 'react', 'nextTurn', 'joinFight', 'rollInitiative', 'deathSave', 'door', 'ping', 'emote',
+const CURTAIN_LOCKED = new Set(['move', 'use', 'ready', 'creative', 'react', 'nextTurn', 'joinFight', 'rollInitiative', 'deathSave', 'door', 'ping', 'emote',
   'talk', 'talkReply', 'lootPile', 'dropItem', 'draw', 'measure']);
 
 /* ------------------------------------------------------------ helpers (used by rules too) */
@@ -226,7 +227,8 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
       if (s.combat.order[s.combat.turn]?.waiting) return refuse('err.rollInitFirst');
       const eco = s.combat.economy[ch.id];
       const speed = moveSpeed(ch);
-      const cost = dist * crawlCost(ch); // crawling while prone: double
+      // crawling while prone: one more foot per foot (difficult terrain on top: 3, not 4; shared/collision.ts moveCost)
+      const cost = a.free ? dist * crawlCost(ch) : moveCost(sc, path, t.size, crawlCost(ch) > 1);
       if (eco && eco.moved + cost > speed + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, (speed - eco.moved) / crawlCost(ch)) });
       if (eco) eco.moved += cost;
     }
@@ -237,6 +239,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     ctx.emit({ type: 'walk', token: t.id, path, ...(a.run ? { run: true as const } : {}), ...(lift ? { lift: true as const } : {}) });
     Object.assign(t, { x, y, facing });
     delete t.pose;
+    if (!lift) moveHooks.drag?.(ctx, t, path); // a grappler drags the creature it holds (server/rules/bactions.ts)
   },
 
   /** Sit on a seat object next to you (a bench): the creature moves onto its square, seated, facing the way the
@@ -584,13 +587,20 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
 
   /** Blocked squares of a scene (the active one by default): `set` replaces them, then `add`, then `remove`.
    *  `low`: the set/added squares are low furniture (block movement, not sight); otherwise they're full walls.
-   *  `doors`: the removed squares stop being doors too (the DM's erase brush and line: one undo step). */
-  walls(ctx, a: { scene?: Id; add?: string[]; remove?: string[]; set?: string[]; low?: boolean; doors?: boolean }) {
+   *  `doors`: the removed squares stop being doors too, and difficult terrain (the DM's erase brush and line: one undo step).
+   *  `rough`: set / add / remove work on the DM's difficult terrain (Scene.rough) instead of the walls. */
+  walls(ctx, a: { scene?: Id; add?: string[]; remove?: string[]; set?: string[]; low?: boolean; doors?: boolean; rough?: boolean }) {
     if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
     const sc = a.scene ? ctx.state.scenes[a.scene] : scene(ctx.state);
     if (!sc) return 'No such scene';
     const set = squares(sc, a.set), add = squares(sc, a.add), remove = squares(sc, a.remove);
     if (!set || !add || !remove) return `Squares are "x,y" inside the ${sc.grid.cols}x${sc.grid.rows} grid`;
+    const rough = new Set(a.rough && a.set !== undefined ? set : sc.rough || []);
+    if (a.rough) for (const k of add) rough.add(k);
+    if (a.rough || a.doors) for (const k of remove) rough.delete(k);
+    if (rough.size) sc.rough = [...rough];
+    else delete sc.rough;
+    if (a.rough) return { data: { rough: rough.size } };
     const walls = new Set(a.set !== undefined ? set : sc.walls || []);
     const low = new Set(a.set !== undefined ? [] : sc.low || []);
     for (const k of [...set, ...add]) a.low ? low.add(k) : low.delete(k);
@@ -789,6 +799,7 @@ export function createTable(initial: GameState, opts: TableOpts = {}) {
       if (typeof r !== 'string') fired = fireTriggers(makeCtx({ role: 'dm' }), snap);
       if (typeof r !== 'string') itemsAfter(makeCtx({ role: 'dm' })); // a Staff of the Python's dead snake takes the staff along (server/rules/items.ts)
       if (typeof r !== 'string') for (const c of Object.values(state.characters)) syncItems(c); // magic items' AC, scores, speed (shared/magic.ts)
+      if (typeof r !== 'string') battleAfter(makeCtx({ role: 'dm' })); // grapples that end, readied actions whose trigger came (server/rules/bactions.ts)
       if (typeof r !== 'string') syncZones(state); // spell areas on the scene: drawn, difficult terrain, darkness (server/rules/zones.ts)
       if (typeof r !== 'string') talkAfter(makeCtx({ role: 'dm' }), !hadFight && !!state.combat); // a talk that can't go on closes (server/rules/talk.ts)
     } catch (err) {

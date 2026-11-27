@@ -64,7 +64,7 @@ export const coreActions = [
   act('queueDone', { id: id() }),
   act('aiGrantDecide', { id: id(), ok: bool().optional() }), // server/aigrants.ts: the DM allows or turns down an AI grant
   act('notes', { scene: id().optional(), text: str(LONG) }),
-  act('walls', { scene: id().optional(), add: squares(), remove: squares(), set: squares(), low: bool().optional(), doors: bool().optional() }),
+  act('walls', { scene: id().optional(), add: squares(), remove: squares(), set: squares(), low: bool().optional(), doors: bool().optional(), rough: bool().optional() }),
   act('fog', { scene: id().optional(), all: str(NAME).optional(), reveal: squares(), hide: squares(), auto: bool().optional() }),
   act('sfx', { name: str(NAME) }),
 ] as const;

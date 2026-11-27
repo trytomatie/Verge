@@ -13,6 +13,8 @@ type Roll = { type: 'roll'; who: string; label: string; expr: string };
 const rolls = (events: { type: string }[], label: string) => (events.filter(e => e.type === 'roll') as Roll[]).filter(e => e.label.startsWith(label));
 const club = (s: GameState) => (s.characters.zib.sheet.attacks = [{ name: 'Club', bonus: 2, damage: '1d4 bludgeoning' }]);
 const noInit = (s: GameState) => (s.characters.hero.sheet.initBonus = 0);
+/** Dim light: Hide works without cover (PHB: not while a foe sees you clearly). */
+const dim = (s: GameState) => void (s.scenes.s1.light = 'dim');
 
 test('bard: class data (dice by level, uses, choices, spellcasting from the class tables)', () => {
   const def = CLASSES.bard;
@@ -63,7 +65,7 @@ test('bard: an inspired attack that misses gets the die when it can turn into a 
 });
 
 test('bard: inspiration goes onto the next check or save', () => {
-  const { use, events, ch, table } = fight('bard', 1);
+  const { use, events, ch, table } = fight('bard', 1, { mut: dim });
   use('feat:bardic-inspiration', ['tz']);
   table.act(DM, { type: 'use', char: 'zib', action: 'act:hide' });
   assert.match(rolls(events, 'Stealth').at(-1)!.expr, /1d6/);
@@ -73,12 +75,12 @@ test('bard: inspiration goes onto the next check or save', () => {
 test('bard: Jack of All Trades adds half proficiency to unproficient checks and initiative (level 2)', () => {
   const one = fight('bard', 1, { mut: noInit });
   assert.equal(rolls(one.events, 'Initiative')[0].expr, '1d20+0');
-  const { use, events } = fight('bard', 2, { mut: noInit });
+  const { use, events } = fight('bard', 2, { mut: s => (noInit(s), dim(s)) });
   assert.equal(rolls(events, 'Initiative')[0].expr, '1d20+0+1');
   use('act:hide');
   assert.equal(rolls(events, 'Stealth').at(-1)!.expr, '1d20+0+1');
   // a skill already on the sheet with proficiency gets nothing more; a total that already has JoAT neither
-  const p = fight('bard', 2, { mut: s => ((s.characters.hero.sheet.skills.stealth = 2), (s.characters.hero.sheet.initBonus = 1)) });
+  const p = fight('bard', 2, { mut: s => ((s.characters.hero.sheet.skills.stealth = 2), (s.characters.hero.sheet.initBonus = 1), dim(s)) });
   assert.equal(rolls(p.events, 'Initiative')[0].expr, '1d20+1');
   p.use('act:hide');
   assert.equal(rolls(p.events, 'Stealth').at(-1)!.expr, '1d20+2');
@@ -88,6 +90,7 @@ test('bard: Expertise doubles proficiency on the picked proficient skills (level
   const profs = (s: GameState) => {
     s.characters.hero.sheet.skills.stealth = 2;
     s.characters.hero.sheet.profs = { skills: ['stealth'], armor: [], weapons: [], tools: [] };
+    dim(s);
   };
   const { use, events } = fight('bard', 3, { subclass: 'valor', choices: { 'expertise-bard': ['stealth', 'perception'] }, mut: profs });
   use('act:hide');
@@ -99,7 +102,7 @@ test('bard: Expertise doubles proficiency on the picked proficient skills (level
 });
 
 test('bard: College of Lore Bonus Proficiencies count as proficient skills', () => {
-  const { use, events } = fight('bard', 3, { subclass: 'lore', choices: { 'lore-proficiencies': ['stealth', 'arcana', 'history'] } });
+  const { use, events } = fight('bard', 3, { subclass: 'lore', choices: { 'lore-proficiencies': ['stealth', 'arcana', 'history'] }, mut: dim });
   use('act:hide');
   assert.equal(rolls(events, 'Stealth').at(-1)!.expr, '1d20+0+2');
 });

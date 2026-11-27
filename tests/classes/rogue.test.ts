@@ -179,7 +179,7 @@ test('Sneak Attack: finesse or ranged only; dice ceil(level/2); doubled on a cri
 });
 
 test('Cunning Action: Dash, Disengage, Hide as bonus actions, the action stays', () => {
-  const { table, use, hero, q } = fight('rogue', 2);
+  const { table, use, hero, q } = fight('rogue', 2, { mut: s => void (s.scenes.s1.light = 'dim') }); // dim: Hide works without cover
   assert.ok(use('feat:cunning-dash').ok);
   assert.ok(hero().conditions.includes('dashing'));
   const eco = table.state.combat!.economy.hero;

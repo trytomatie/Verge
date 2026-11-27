@@ -964,7 +964,7 @@ test('Hex: its necrotic dice are not halved by the attack type\'s resistance', (
 });
 
 test('hex: disadvantage on checks of the picked ability; 8 hours from a 3rd-level slot, 24 from a 5th', () => {
-  const { place, cast, ch, use, rolls } = setup({ cls: 'Wizard 9', level: 9, spells: ['Hex'] });
+  const { place, cast, ch, use, rolls } = setup({ cls: 'Wizard 9', level: 9, spells: ['Hex'] }, s => void (s.scenes.s1.light = 'dim')); // dim: the kobold may Hide without cover
   const k = place(5, 1);
   cast('hex', { targets: [k.token], item: 'dex' });
   assert.equal(ch('zib').effects?.[0].left, 600);

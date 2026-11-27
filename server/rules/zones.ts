@@ -28,7 +28,7 @@ function zones(ctx: Ctx): Running[] {
   for (const x of Object.values(ctx.state.characters)) {
     for (const e of x.effects || []) {
       const sp = SPELLS[e.spell];
-      if (sp?.zone?.follow) e.zone ??= { at: [0, 0], from: { x: 0, y: 0, size: 1 } }; // older saves: an aura needs no place
+      if (sp?.zone?.follow && !e.held) e.zone ??= { at: [0, 0], from: { x: 0, y: 0, size: 1 } }; // older saves: an aura needs no place
       if (sp?.zone && e.zone) out.push({ x, e, sp, key: e.spell });
     }
   }
@@ -265,6 +265,7 @@ export function syncZones(s: GameState) {
     if (z.sp.obscure === 'fog') for (const k of cells) fog.add(k);
     if (z.sp.zone!.wind) winds.push({ cells, at: [z.e.zone!.from.x, z.e.zone!.from.y] });
   }
+  for (const k of sc.rough || []) hard.add(k); // difficult terrain the DM painted (the walls handler's `rough`)
   // surfaces (optional rule, server/rules/surfaces.ts): ice and grease are difficult terrain, steam blocks sight like fog
   if (surfacesOn(s)) for (const [k, sf] of Object.entries(sc.surfaces || {})) {
     if (SLOW_SURFACES.includes(sf.k)) hard.add(k);

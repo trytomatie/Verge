@@ -16,7 +16,7 @@ import type { HotbarEntry } from '../shared/rules-api.ts';
 import { actingChar, hotbarOf, turnInfo } from '../shared/hotbar.ts';
 import { findPath, footprint, moveFeet } from '../shared/collision.ts';
 import { cellFeet } from '../shared/grid.ts';
-import { speedOf } from '../shared/spells.ts';
+import { moveSpeed } from '../shared/spells.ts';
 import { NOTE_MAX } from '../shared/spells/notes.ts';
 import { memKey } from '../shared/memory.ts';
 import type { Hub } from './events.ts';
@@ -188,7 +188,7 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
       if (ti.charId !== c.id) return before === ti.stamp ? '' : 'Your turn is over.';
       const eco = s.combat.economy[c.id];
       if (!eco) return '';
-      const speed = speedOf(c) * (c.conditions.includes('dashing') ? 2 : 1); // as core move counts it
+      const speed = moveSpeed(c); // as core move counts it
       return `Still your turn: action ${eco.action ? 'ready' : 'used'}${eco.attacks ? ` (${eco.attacks} more attack${eco.attacks > 1 ? 's' : ''})` : ''}, bonus action ${eco.bonus ? 'ready' : 'used'}, ${Math.max(0, Math.floor(speed - eco.moved))} ft movement left. Call end_turn when done.`;
     };
     /** Runs one action as this player; returns what the player sees happen, or the engine's refusal. */
@@ -562,7 +562,7 @@ function walkToward(v: GameState, c: Character, me: Token, goal: Token): { x: nu
   if (!best) return 'Refused: no free way to get next to it';
   const eco = v.combat?.economy[c.id];
   if (!eco || turnInfo(v).charId !== c.id) return { x: best.at(-1)![0], y: best.at(-1)![1] };
-  const left = speedOf(c) * (c.conditions.includes('dashing') ? 2 : 1) - eco.moved;
+  const left = moveSpeed(c) - eco.moved;
   let end = 0;
   for (let i = 1; i < best.length; i++) {
     if (moveFeet(sc, best.slice(0, i + 1), feet, me.size) > left + 0.01) break;

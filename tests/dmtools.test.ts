@@ -200,6 +200,7 @@ test('player hints: talk, tone, NPCs and kinds of play are counted for players o
 
 test('player hints: fights and sneaking through the action bar', () => {
   const tb = createTable(makeState());
+  tb.state.scenes.s1.light = 'dim'; // Hide works without cover
   tb.act(P1, { type: 'claim', char: 'wen' });
   tb.act(DM, { type: 'placeToken', libraryId: 'kob', x: 2, y: 2 });
   const kob = Object.values(tb.state.scenes.s1.tokens).find(t => tb.state.characters[t.charId!]?.kind === 'npc')!;
