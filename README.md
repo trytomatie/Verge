@@ -517,7 +517,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   says so; the sprite pickers show each sprite's name. A creature card with no story yet shows **+ Add story
   details** instead of the Memory, feelings, romance, likes and boundaries fields.
 - **Right-click a token** on the map: open card, take control (its action bar), damage / heal by an amount,
-  conditions, hide / reveal, side (enemy / neutral / party; monsters only fight the other side, and a neutral creature the party attacks or puts a condition on, a fight
+  conditions, hide / reveal, side (enemy / neutral / party; monsters only fight the other side, and a neutral creature the party attacks or puts a condition on (with the other copies of that creature on the map), a fight
   against only neutral ones, or one joining a fight with no enemies left, turns hostile by itself), speak as it (fills the Say box), **Change
   look...** (its map sprite and portrait), roll an
   ability check or save for it, move to the front of the initiative or out of the fight (whoever already had

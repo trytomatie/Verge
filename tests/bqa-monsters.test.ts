@@ -95,7 +95,9 @@ test('pathing: a monster never walks through an enemy\'s square (5e: only throug
   t.turnOf(b.token);
   t.table.act(DM, { type: 'tactics', text: 'weakest first' });
   const from = t.events.length;
-  t.turn(b.token);
+  const r = t.turn(b.token);
+  // Zib can't be reached past Wen: rather than standing next to Wen doing nothing, it hits Wen
+  assert.equal(r.attack?.target, 'Wen', JSON.stringify(r));
   for (const w of t.walks(from).filter(w => w.token === b.token)) assert.ok(!cellsOn(w.path).includes('3,1'), `walked through Wen: ${JSON.stringify(w.path)}`);
   assert.ok(t.tok(b.token).x > 3, `stays on its side of Wen: ${t.tok(b.token).x}`);
 });
@@ -157,7 +159,7 @@ test('doors: a monster shut in a room heads for the door, opens it and comes out
 test('sides: a party-side NPC ally fights the enemies on its own turn', () => {
   const t = setup({ guard: tpl('Guard', {}, 'party'), kob: tpl('Bandit') });
   const g = t.place('guard', 5, 3);
-  const k = t.place('kob', 6, 3);
+  t.place('kob', 6, 3);
   t.fight();
   t.turnOf(g.token);
   const r = t.turn(g.token);
@@ -545,6 +547,36 @@ test('sides: a neutral attacked by a party-side ally NPC (not a PC) turns hostil
   const r = t.table.act(DM, { type: 'use', char: g.char, action: 'w:0', targets: [n.token] });
   assert.ok(r.ok, String(r.error));
   assert.equal(t.ch(n.char).side, 'enemy');
+});
+
+test('sides: a neutral left out of the fight (hand-picked start) joins the order when the party attacks it', () => {
+  const t = setup({ n: tpl('Thug', {}, 'neutral'), kob: tpl('Bandit') });
+  const n = t.place('n', 3, 1);
+  const k = t.place('kob', 9, 7);
+  assert.ok(t.table.act(DM, { type: 'startCombat', tokens: ['tw', 'tz', k.token] }).ok);
+  t.turnOf('tw');
+  assert.ok(t.table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [n.token] }).ok);
+  assert.equal(t.ch(n.char).side, 'enemy');
+  assert.ok(t.s.combat!.order.some(o => o.tokenId === n.token), 'it gets turns');
+});
+
+test('sides: attacking one of a group of neutral thugs turns the whole group, not the farmer watching', () => {
+  const t = setup({ n: tpl('Thug', {}, 'neutral'), f: tpl('Farmer', {}, 'neutral'), kob: tpl('Bandit') });
+  const a = t.place('n', 3, 1);
+  const b = t.place('n', 6, 5);
+  const f = t.place('f', 8, 1);
+  t.place('kob', 9, 7);
+  t.fight();
+  t.turnOf('tw');
+  const hit = t.table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [a.token] });
+  assert.ok(hit.ok, String(hit.error));
+  assert.equal(t.ch(a.char).side, 'enemy');
+  assert.equal(t.ch(b.char).side, 'enemy', 'its friend joins in (else it stands there watching)');
+  assert.equal(t.ch(f.char).side, 'neutral');
+  // and then the friend acts on its turn
+  t.turnOf(b.token);
+  const r = t.turn(b.token);
+  assert.ok(!r.waited, JSON.stringify(r));
 });
 
 test('summons: a summoned beast keeps fighting on its turn after its caster went down', () => {

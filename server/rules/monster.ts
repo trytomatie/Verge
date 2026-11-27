@@ -240,8 +240,9 @@ export const monsterHandlers: Record<string, Handler> = {
     const reachFt = reachOf(c), worth = new Map(foes.map(b => [b, foeScore(s, tok, b, budget * step, reachFt)]));
     // it goes for those it can see (shared/vision.ts); unseen ones only when it sees nobody (it heard them)
     const seen = foes.filter(b => sees(s, c, tok, b.t));
-    const target = (seen.length ? seen : foes).slice().sort((p, q) =>
-      (tac.casters ? Number(caster(q.c)) - Number(caster(p.c)) : 0) || (tac.weakest ? p.c.sheet.hp.cur - q.c.sheet.hp.cur : 0) || worth.get(p)! - worth.get(q)!)[0];
+    const ranked = (seen.length ? seen : foes).slice().sort((p, q) =>
+      (tac.casters ? Number(caster(q.c)) - Number(caster(p.c)) : 0) || (tac.weakest ? p.c.sheet.hp.cur - q.c.sheet.hp.cur : 0) || worth.get(p)! - worth.get(q)!);
+    let target = ranked[0];
     // a closed door in the way: opened when it stands next to it, else where it heads (doorWay)
     const door = budget > 0 ? doorWay(ctx, c, tok, target.t) : false;
     if (door === true) out.door = 'opened';
@@ -278,10 +279,13 @@ export const monsterHandlers: Record<string, Handler> = {
     };
     const canAct = !eco || eco.action;
     // every square it can walk to: what it could do there, and how good the square is
+    const spellAt = new Map<string, SpellPlan | undefined>();
     const rate = (p: Pos & { steps: number }) => {
       const atk = canAct ? attackPlan(p) : undefined;
       const wv = atk ? atk.value * HIT : 0;
-      const sp = canAct && casts ? pickSpell(ctx, c, { ...tok, x: p.x, y: p.y }, spellFoes, tac, eco, 'action') : undefined;
+      const key = `${p.x},${p.y}`; // the spell doesn't depend on the target: once per square
+      if (canAct && casts && !spellAt.has(key)) spellAt.set(key, pickSpell(ctx, c, { ...tok, x: p.x, y: p.y }, spellFoes, tac, eco, 'action'));
+      const sp = spellAt.get(key);
       const useSpell = !!sp && sp.value >= wv;
       const value = useSpell ? sp!.value : wv;
       const meleeAtk = !useSpell && !!atk?.melee;
@@ -292,7 +296,18 @@ export const monsterHandlers: Record<string, Handler> = {
         : (meleeAtk ? 1 : 0) - (gap(s, p, target.t) / step) * 0.2); // melee: closer to the target
       return { p, value, score, atk: useSpell ? undefined : atk, spell: useSpell ? sp : undefined };
     };
-    let pick = walkable(budget).map(rate).reduce((x, y) => (y.score > x.score ? y : x));
+    const around = walkable(budget);
+    const bestOf = () => around.map(rate).reduce((x, y) => (y.score > x.score ? y : x));
+    let pick = bestOf();
+    // nothing to do against the one it wanted (out of reach behind others, out of sight): the next foe it can hit
+    // this turn, rather than walking up to someone and doing nothing
+    if (!pick.value && canAct) for (const alt of ranked.slice(1).filter(b => !isOut(b.c))) {
+      const was = target;
+      target = alt;
+      const p = bestOf();
+      if (p.value) { pick = p; break; }
+      target = was;
+    }
 
     // nothing to do from any square: Dash (or just walk, the action spent) toward the target; ranged
     // creatures only until their longest spell or shot reaches, never into melee
