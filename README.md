@@ -707,7 +707,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
     (players).
   - **Music** (page 3): background music for everyone, synthesized in the browser (Tavern, Dungeon,
     Battle, Forest; click again to stop), the built-in songs on the second row (Main Theme, Distant Home, Village, Tavern Jig, Forest
-    Path, Dungeon Depths, Campfire, Shenanigans, Eve of Battle, Moonlit Waltz, Sweethearts, Battle March, Violin Rush, Skirmish, Rising Storm, Cathedral Boss, Final Boss, and silly versions: Bagpipe Brawl, Steel Drum
+    Path, Dungeon Depths, Campfire, Shenanigans, Eve of Battle, Moonlit Waltz, Sweethearts, Battle March, Violin Rush, Skirmish, Rising Storm, Last Laugh, Cathedral Boss, Final Boss, and silly versions: Bagpipe Brawl, Steel Drum
     Showdown, Circus Storm, Chiptune Village, Metal Tavern, Calypso Forest, Funhouse Dungeon, Sad Cowboy: real
     instruments, they loop seamlessly; a saved
     music page gets them from the drawer's Music group) and ambience layers under it (Rain, Fire, Night,
@@ -1217,7 +1217,8 @@ open questions. `wait: true` waits up to 60 s for the answer and returns it. At 
 secrets told, approval changes), so it survives a restart of the AI. MCP `remember {char, text?, about?,
 pin?, summary?}` adds a fact and/or sets the summary, `feel {char, toward, delta | score, label?}` changes
 how they feel about a PC (-100..100), `recall {char}` returns everything with fact ids, `forget {char,
-fact}` drops a fact. `char` is a character, its token or a library NPC; every copy of a library NPC shares
+fact}` drops a fact. `say` and `talk` also take `remember: "<fact>"`: the speaker remembers it, saved with
+the line in the same call (a talk fact is about the PC answering). `char` is a character, its token or a library NPC; every copy of a library NPC shares
 its memory. When a character with a memory speaks or is spoken to (a say, "Wen → Snikkle", a talk and its
 replies), `wait_for_events` and the `talk` result add a short "Memory of ..." block, once per conversation
 and again after a change. `look_at_table` lists who has a memory and shows the newest part of long DM and
@@ -1456,7 +1457,8 @@ asks the table whether the seat is needed), so hours of play cost only the turns
 turn in a fight, a reaction offer (Shield, an opportunity attack), a dialogue answer it must choose, someone
 speaking to it or naming its character, and the DM asking the table a question ("What do you do?"). Two AI
 players stop waking each other after four lines in a row of talking only to each other, until someone else
-speaks. Each run starts fresh, so the character keeps notes (`remember` / `recall`, the PC's own memory,
+speaks. Each run starts fresh, so the character keeps notes (`remember` / `recall`, or `remember: "<note>"` on
+`say`, `choose` and `end_turn` to save one in the same call; the PC's own memory,
 which the DM sees in the character's Memory section). The runner prints each seat's state (waiting,
 thinking, acted, error) and the model's last words; on a crash or a run that takes too long it waits and
 tries again (5 s, doubling up to 2 min). If a model leaves its fight turn open, the runner runs it once or
