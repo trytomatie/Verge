@@ -36,6 +36,8 @@ const settingsPatch = z.strictObject({
   readyCheck: bool(),
   difficulty: z.enum(['story', 'normal', 'hard', 'brutal']),
   setupHidden: bool(),
+  autoLoot: bool(),
+  lootCoins: bool(),
 }).partial();
 
 export const coreActions = [
@@ -60,7 +62,8 @@ export const coreActions = [
   act('scene', { id: id(), party: bool().optional(), now: bool().optional() }),
   act('setSheet', { char: id(), patch: jsonObj() }),
   act('setConditions', { char: id(), conditions: arr(str(NAME), 100) }),
-  act('setSide', { char: id(), side: str(NAME) }),
+  act('setSide', { char: id(), side: str(NAME), team: str(NAME).nullish() }),
+  act('setKnockOut', { char: id(), on: bool() }),
   act('settings', { patch: settingsPatch }),
   act('queueDone', { id: id() }),
   act('aiGrantDecide', { id: id(), ok: bool().optional() }), // server/aigrants.ts: the DM allows or turns down an AI grant

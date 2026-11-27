@@ -184,6 +184,7 @@ export function speedOf(c: Character) {
   // spells: Fly 60 ft, Gaseous Form 10 ft, Longstrider +10, Ray of Frost -10, Haste doubles, Slow and Spirit Guardians halve, Otto's dance stops it
   if (has('dancing') || has('levitating')) return 0; // Levitate: it floats and can only push itself along walls
   let v = has('flying') ? Math.max(60, ft ?? c.sheet.speed) : has('gaseous') ? 10 : (ft ?? c.sheet.speed);
+  if (!has('gaseous') && !has('prone')) v = Math.max(v, c.sheet.speeds?.fly || 0); // a stat block's fly speed when it is faster (knocked prone: on the ground)
   v += (has('longstrider') ? 10 : 0) - (has('chilled') ? 10 : 0);
   if (has('hasted') || has('speedy')) v *= 2; // speedy: Boots of Speed (doubling twice doesn't stack)
   if (has('slowed')) v /= 2;

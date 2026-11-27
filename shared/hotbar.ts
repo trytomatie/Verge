@@ -18,6 +18,7 @@ import { summonable } from './summons.ts';
 import { familiarSummon } from './classes/warlock.ts';
 import { armored } from './classes/monk.ts';
 import { boxFeet, nearFt } from './grid.ts';
+import { abilityEntries } from './monster-actions.ts';
 
 // Class features live in shared/classes (one file per class); names and texts are translated: the name key
 // is `hb.<id>`, the texts are keys in the class's dictionaries.
@@ -381,6 +382,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     if (unprepared && !e.disabled) Object.assign(e, block(msg('err.notPrepared')));
     out.push(e);
   }
+  out.push(...abilityEntries(c, s)); // a stat block's breath weapons, legendary and lair actions (shared/monster-actions.ts)
   for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : a.id === 'shove' ? 'bonus' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
   // knocked prone: Stand up costs half the speed (a free entry; server/rules/core.ts standUp checks the movement left)
   if (c.conditions.includes('prone')) out.push({ id: 'act:stand', name: 'Stand up', nameMsg: msg('hb.stand'), kind: 'action', cost: 'free', target: 'self', ...text(msg('hb.stand.text')) });

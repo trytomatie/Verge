@@ -182,6 +182,15 @@ function CreatureEditor({ state, mode, onClose }: { state: GameState; mode: NonN
             </span>
           </L>
         </div>
+        <div className="row wrap">
+          {/* fly, swim, climb, burrow (ft): flyers path over low obstacles and difficult terrain */}
+          <span className="dim">{t('ce.speeds')}</span>
+          {(['fly', 'swim', 'climb', 'burrow'] as const).map(k => (
+            <L key={k} k={`ce.${k}`}><input className="field ce-num" type="number" step={5} value={sh.speeds?.[k] || ''} onChange={e => setSh({ speeds: { ...sh.speeds, [k]: num(e.target.value, 0, 500) || undefined } })} /></L>
+          ))}
+          <label className="row"><input type="checkbox" checked={!!sh.speeds?.hover} disabled={!sh.speeds?.fly} onChange={e => setSh({ speeds: { ...sh.speeds, hover: e.target.checked || undefined } })} /> {t('ce.hover')}</label>
+        </div>
+        <label className="row" title={t('ce.knockOut.tip')}><input type="checkbox" checked={!!tpl.knockOut} onChange={e => set({ knockOut: e.target.checked || undefined })} /> {t('ce.knockOut')}</label>
       </Group>
 
       <Group title={t('ce.abilities')}>

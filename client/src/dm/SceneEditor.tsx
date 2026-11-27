@@ -267,6 +267,9 @@ function SceneEditor({ state, id, close }: { state: GameState; id: Id | 'new'; c
             <Segmented label={t('scn.sound')} title={t('scn.soundTip')} value={space} onChange={setSpace}
               options={[{ v: '', label: t('scn.soundAuto', { space: t(`scn.space.${spaceOf({ ...sc, name, space: undefined }, (state.audio?.ambience || []).map(x => x.src))}`) }) },
                 ...(['outdoor', 'indoor', 'cave'] as const).map(v => ({ v, label: t(`scn.space.${v}`) }))]} />
+            <label className="row" title={t('scn.lair.tip')}>
+              <input type="checkbox" checked={!!sc.lair} onChange={e => void send({ type: 'sceneUpdate', id: sc.id, lair: e.target.checked })} /> {t('scn.lair')}
+            </label>
           </>
         )}
 

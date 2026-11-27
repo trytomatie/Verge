@@ -1,0 +1,60 @@
+// Monsters using their whole stat block (server/rules/monster-actions.ts): breath weapons and other recharge
+// abilities, legendary and lair actions, Legendary Resistance, Search, knocked out at 0 HP, teams, loot.
+export const monstersEn: Record<string, string> = {
+  // action bar entries
+  'hb.monRecharge': '{name} (recharge {n}-6)',
+  'hb.monRest': '{name} (once per rest)',
+  'hb.monDay': '{name} ({n}/day)',
+  'hb.monLegendary': '{name} (legendary, {n})',
+  'hb.monLegendary.one': '{name} (legendary)',
+  'hb.monLair': '{name} (lair)',
+  // refusals
+  'err.recharging': '{name} has not recharged yet',
+  'err.restFirst': '{name} comes back after a rest',
+  'err.noLegendary': 'Not enough legendary actions left this round',
+  'err.notLair': 'Lair actions only work when the scene is marked as the lair',
+  'err.byHand': 'The engine can\'t run this one: describe it and apply it by hand',
+  'err.tooFarPoint': 'Too far: it reaches {ft} ft',
+  // log
+  'log.maUses': '{name} uses {what}',
+  'log.maLegendary': '{name} uses a legendary action: {what}',
+  'log.maLair': 'Lair action of {name}: {what}',
+  'log.maSave': '{what} -> {target}: {_ab} save {sv} vs DC {dc}, {_res}{_dmg}',
+  'log.maNobody': '{what} catches nobody',
+  'log.maRecharged': '{name}: {what} recharges (rolled {d})',
+  'log.maRecharging': '{name}: {what} is still recharging (rolled {d})',
+  'log.maRepeat': '{name} against {_cond}: {_ab} save {sv} vs DC {dc}, {_res}',
+  'log.maLairByHand': 'Lair action of {name} (initiative 20), the engine can\'t run these, pick one by hand: {list}',
+  'log.legResist': '{name} uses Legendary Resistance and succeeds instead ({left} left)',
+  'log.searchFound': 'Search: Perception {total}, finds {names}',
+  'log.searchNone': 'Search: Perception {total}, finds nobody',
+  'log.falls': '{name} falls out of the air',
+  'log.cornered': '{name} is cornered and fights back',
+  'log.knockedOut': '{name} is knocked out',
+  'log.koOn': '{name} will be knocked out at 0 HP instead of dying',
+  'log.koOff': '{name} will die at 0 HP',
+  // token menu
+  'tm.knockOut': 'Knock out at 0 HP',
+  'tm.knockOut.tip': 'On: falls unconscious at 0 HP instead of dying (more damage still kills)',
+  'tm.team': 'Faction',
+  'tm.teamNone': 'No faction (side decides)',
+  'tm.teamN': 'Faction {n}',
+  'tm.team.tip': 'Creatures that both have a faction fight each other when the factions differ, whatever their side',
+  // table rules
+  'rules.autoLoot': 'Loot from dead monsters',
+  'rules.autoLoot.tip': 'When a fight ends, each dead monster leaves a loot pile with the gear and gold on its sheet',
+  'rules.lootCoins': 'Coins when a monster lists no loot',
+  'rules.lootCoins.tip': 'A monster with no gear or gold on its sheet leaves a few coins by its challenge rating (beasts leave none)',
+  // scene editor
+  'scn.lair': 'The fight here is in a creature\'s lair',
+  'scn.lair.tip': 'Lair actions of a creature in the fight go off on initiative 20 (losing ties), once a round',
+  // creature editor
+  'ce.fly': 'Fly',
+  'ce.swim': 'Swim',
+  'ce.climb': 'Climb',
+  'ce.burrow': 'Burrow',
+  'ce.hover': 'Hover',
+  'ce.speeds': 'Other speeds (ft)',
+  'ce.knockOut': 'Knocked out at 0 HP, not killed',
+  'ce.knockOut.tip': 'For named NPCs: their copies fall unconscious at 0 HP instead of dying',
+};

@@ -816,6 +816,18 @@ other PCs and runs the table).
   `TACTICS`). Damage riders: `Attack.damage` keeps "... plus 1d6 necrotic" (`attackOf`, editor "plus" field),
   `ridersOf`/`avgHit` (shared/spells.ts); `weaponAttack` rolls each rider on a hit with its own type (crit doubles).
   Tests: `tests/creature-spells.test.ts`, `tests/monster-ai.test.ts`.
+  The rest of a stat block (`shared/monster-actions.ts` reads `Sheet.features` "Name (tag). text": recharge / rest /
+  x-day abilities with area + save, legendary options "(legendary actions)" with "(Costs N Actions)", lair actions
+  "(lair actions)" (the parser names lair bullets "Lair Action N" and keeps the "can take 3" count as a "Legendary
+  Actions. 3 per round." feature), Legendary Resistance; hotbar entries `mon:<id>`). `server/rules/monster-actions.ts`
+  resolves them (`useAbility`, through `use` too), `pickAbility` rates them (monsterTurn per square, legendary at
+  `afterTurn` from `advance`, lair at `lairTurn` when the turn passes initiative 20 on a `Scene.lair` scene); resources
+  `rch:/rst:/mday:<id>`, `leg`, `lres`, `lairLast`, `msave:<cond>:<ab>` (repeat saves), `stealth` (Hide roll for
+  Search). `core.monsterHooks` (Legendary Resistance in `saveRoll`, a prone flyer falls in `addCond`). Also: `Sheet.speeds`
+  (fly speed in `speedOf`, `core.moveScene`/`flyScene` for paths and move cost), Search when every foe hides,
+  cornered fleers fight, `Character.knockOut` / `NpcTemplate.knockOut` (`table.ts knocksOut`, `setKnockOut`),
+  `Character.team` (`core.hostile`, `setSide` team), loot piles at `endCombat` (`Settings.autoLoot`, `lootCoins`).
+  Tests: `tests/bmonsters.test.ts`.
   MCP `create_npc` (statblock and/or fields, request), `update_npc` (voice, description, secrets, tactics, side;
   a placed copy finds its template) and `ai_request_done`.
   NPC voices (`NpcTemplate.voice`, editor "How they talk"): `server/dmtools.ts` `talksLike(s, {charId | name})`
