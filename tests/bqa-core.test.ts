@@ -608,3 +608,131 @@ test('bqa end of fight: fight conditions and prone go, a downed PC stays down an
   assert.ok(t.atk('wen', 0, k.token, P1).ok, 'out of a fight: no turn needed');
   assert.ok(t.atk('wen', 0, k.token, P1).ok, 'and no economy');
 });
+
+/* ======================================================================= round 2: reactions, optional rules, edges */
+
+test('bqa opportunity: a petrified, paralyzed or downed foe takes no opportunity attack', () => {
+  for (const cond of ['petrified', 'paralyzed', 'stunned', 'asleep']) {
+    const t = setup();
+    const k = t.place('kob', 2, 1);
+    t.fight(20, 1, 1);
+    t.ch(k.char).conditions = [cond];
+    t.table.act(P1, { type: 'move', token: 'tw', x: 1, y: 5 });
+    assert.equal(t.cb().economy[k.char].reaction, true, cond);
+  }
+});
+
+test('bqa opportunity: a mover the foe can not see (invisible) draws no attack', () => {
+  const t = setup();
+  const k = t.place('kob', 2, 1);
+  t.fight(20, 1, 1);
+  t.ch('wen').conditions = ['invisible'];
+  t.table.act(P1, { type: 'move', token: 'tw', x: 1, y: 5 });
+  assert.equal(t.cb().economy[k.char].reaction, true);
+});
+
+test('bqa opportunity: an opportunity attack that drops the mover ends its walk where it left the reach', () => {
+  const t = setup();
+  const k = t.place('kob', 2, 1);
+  t.fight(20, 1, 1);
+  t.ch('wen').sheet.hp.cur = 3;
+  t.q.push(15, 4); // 4 + 2 = 6
+  t.table.act(P1, { type: 'move', token: 'tw', x: 1, y: 6 });
+  assert.equal(t.cb().economy[k.char].reaction, false);
+  assert.ok(t.ch('wen').conditions.includes('down'));
+  assert.ok(t.tok('tw').y <= 2, `stopped at y ${t.tok('tw').y}`);
+});
+
+test('bqa opportunity: a player told "Opportunity attack?" who is paralyzed before answering can not swing', () => {
+  const t = setup(s => {
+    s.players.p1.online = true;
+  });
+  const k = t.place('kob', 2, 1);
+  t.fight(1, 1, 20); // the kobold first
+  const hp = t.ch(k.char).sheet.hp.cur;
+  t.table.act(DM, { type: 'move', token: k.token, x: 6, y: 1 });
+  assert.equal(t.ch('wen').ask?.feature, 'opportunity');
+  t.ch('wen').conditions.push('paralyzed');
+  t.q.push(19, 8);
+  t.table.act(P1, { type: 'react', char: 'wen', use: true });
+  assert.equal(t.ch(k.char).sheet.hp.cur, hp);
+});
+
+test('bqa flanking (optional rule): an ally opposite gives melee advantage, unless that ally is incapacitated', () => {
+  const t = setup(s => {
+    s.settings.flanking = true;
+    Object.assign(s.scenes.s1.tokens.tz, { x: 3, y: 1 });
+  });
+  const k = t.place('kob', 2, 1); // between Wen (1,1) and Zib (3,1)
+  t.atk('wen', 0, k.token);
+  assert.equal(t.advOf(), 'adv');
+  assert.match(t.lastAttack(), /flanking/);
+  t.ch(k.char).sheet.hp.cur = 20;
+  t.ch('zib').conditions = ['paralyzed'];
+  t.atk('wen', 0, k.token);
+  assert.equal(t.advOf(), '');
+});
+
+test('bqa crits: the "max" crit rule takes the dice at their highest plus a roll', () => {
+  const t = setup(s => (s.settings.critRule = 'max'));
+  const k = t.place('kob', 2, 1);
+  t.q.push(20, 2); // 8 (max) + 2 + 3
+  assert.equal((t.atk('wen', 0, k.token).data as { damage: number }).damage, 13);
+});
+
+test('bqa throw: a dagger thrown past 20 ft has disadvantage, past 60 ft it is refused in a fight', () => {
+  const t = setup(s => (s.characters.wen.sheet.attacks.push({ name: 'Dagger', bonus: 5, damage: '1d4+3 piercing' })));
+  const k = t.place('kob', 6, 1); // 25 ft
+  t.fight(20, 1, 1);
+  const r = t.table.act(P1, { type: 'use', char: 'wen', action: 'act:throw', item: 'dagger', targets: [k.token] });
+  assert.ok(r.ok, r.error ?? '');
+  assert.equal(t.advOf(), 'dis');
+  assert.match(t.lastAttack(), /long range/);
+  t.table.act(DM, { type: 'nextTurn' });
+  t.turnTo('wen');
+  t.table.act(DM, { type: 'move', token: k.token, x: 15, y: 1 }); // 70 ft
+  t.cb().economy.wen.moved = 30; // no movement left to walk closer
+  assert.equal(t.table.act(P1, { type: 'use', char: 'wen', action: 'act:throw', item: 'dagger', targets: [k.token] }).errorKey, 'err.cantReach');
+  t.cb().economy.wen.moved = 20; // 10 ft left: walks to 60 ft and throws
+  assert.ok(t.table.act(P1, { type: 'use', char: 'wen', action: 'act:throw', item: 'dagger', targets: [k.token] }).ok);
+  assert.equal(gap(t.table.state, t.tok('tw'), t.tok(k.token)), 60);
+});
+
+test('bqa Sneak Attack: the ally next to the target must not be incapacitated', () => {
+  const t = setup(s => {
+    Object.assign(s.characters.wen.sheet, { cls: 'Rogue 1', attacks: [{ name: 'Shortsword', bonus: 5, damage: '1d6+3 piercing' }] });
+    Object.assign(s.scenes.s1.tokens.tz, { x: 3, y: 1 });
+  });
+  const k = t.place('kob', 2, 1);
+  t.ch('zib').conditions = ['stunned'];
+  t.atk('wen', 0, k.token);
+  assert.doesNotMatch(t.lastAttack(), /sneak/i);
+  t.ch(k.char).sheet.hp.cur = 20;
+  t.ch('zib').conditions = [];
+  t.atk('wen', 0, k.token);
+  assert.match(t.lastAttack(), /sneak/i);
+});
+
+test('bqa death saves: in a fight a player rolls only on their own turn; healed while down, the PC acts on its turn', () => {
+  const t = setup();
+  const k = t.place('kob', 2, 1);
+  t.fight(1, 20, 10); // Zib, kobold, Wen
+  t.table.act(DM, { type: 'setHp', char: 'wen', hp: 0 });
+  assert.equal(t.table.act(P1, { type: 'deathSave' }).errorKey, 'err.deathSaveTurn');
+  heal(t.ctx(), t.ch('wen'), 5, 'potion');
+  t.turnTo('wen');
+  assert.ok(t.atk('wen', 0, k.token, P1).ok);
+  assert.ok(t.table.act(P1, { type: 'move', token: 'tw', x: 1, y: 3 }).ok);
+});
+
+test('bqa down: a downed PC can not move or act; its turn is the death save', () => {
+  const t = setup();
+  t.place('kob', 8, 1);
+  t.fight(20, 1, 1);
+  t.table.act(DM, { type: 'setHp', char: 'wen', hp: 0 });
+  assert.equal(t.table.act(P1, { type: 'move', token: 'tw', x: 1, y: 3 }).errorKey, 'err.isDown');
+  assert.equal(t.table.act(P1, { type: 'use', char: 'wen', action: 'act:dodge' }).errorKey, 'err.downRollSave');
+  assert.equal(hotbarOf(t.table.state, 'wen').entries.length, 0);
+  t.table.act(P1, { type: 'deathSave' });
+  assert.notEqual(t.cur(), 'wen', 'rolling ended the turn');
+});

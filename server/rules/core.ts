@@ -359,7 +359,7 @@ export function flanked(s: GameState, att: Character, atok: Token, tgt: Characte
   const mid = (t: Token) => [t.x + t.size / 2, t.y + t.size / 2];
   const [tx, ty] = mid(ttok), [ax, ay] = mid(atok);
   return bodies(s).some(b => {
-    if (b.c.id === att.id || b.c.id === tgt.id || hostile(att, b.c) || !hostile(b.c, tgt) || isOut(b.c) || gap(s, b.t, ttok) > adjFt(s)) return false;
+    if (b.c.id === att.id || b.c.id === tgt.id || hostile(att, b.c) || !hostile(b.c, tgt) || isOut(b.c) || !!stuckBy(b.c) || gap(s, b.t, ttok) > adjFt(s)) return false;
     const [bx, by] = mid(b.t);
     return Math.sign(bx - tx) === -Math.sign(ax - tx) && Math.sign(by - ty) === -Math.sign(ay - ty);
   });
@@ -371,9 +371,9 @@ export function coverAc(s: GameState, att: Character, atok: Token, tgt: Characte
   return coverOf(scene(s), atok, ttok, others);
 }
 
-/** Is a creature hostile to `tgt` (other than the attacker) standing next to it? (Sneak Attack) */
+/** Is a creature hostile to `tgt` (other than the attacker, not incapacitated) standing next to it? (Sneak Attack) */
 export function allyNextTo(s: GameState, att: Character, tgt: Character, ttok: Token) {
-  return bodies(s).some(b => b.c.id !== att.id && b.c.id !== tgt.id && !hostile(att, b.c) && hostile(b.c, tgt) && !isOut(b.c) && gap(s, b.t, ttok) <= adjFt(s));
+  return bodies(s).some(b => b.c.id !== att.id && b.c.id !== tgt.id && !hostile(att, b.c) && hostile(b.c, tgt) && !isOut(b.c) && !stuckBy(b.c) && gap(s, b.t, ttok) <= adjFt(s));
 }
 
 /** Rolls an attack against AC and its damage (doubled dice on a crit). Class hooks (server/rules/classes.ts)
