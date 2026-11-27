@@ -8,8 +8,8 @@ const BPM = 64;
 const STEP = 60 / BPM / 4;  // one step = a 16th note, 16 per bar
 
 const instruments = {
-  piano:   { prog: 0, gain: 3.0, pan: 0.05 },            // melody
-  pianoL:  { prog: 0, gain: 1.0, pan: -0.15 },           // left-hand arpeggios
+  piano:   { prog: 0, gain: 3.6, pan: 0.05 },            // melody
+  pianoL:  { prog: 0, gain: 0.85, pan: -0.15 },           // left-hand arpeggios
   violins: { prog: 48, gain: 0.75, pan: 0.2, vib: [5.5, 0.004, 0.3] },
   strings: { prog: 49, gain: 0.3, pan: -0.1 },
   cello:   { prog: 42, gain: 0.25, pan: 0.15 },
@@ -21,19 +21,20 @@ const instruments = {
 };
 
 // "D/F#" = D chord over an F# bass
+// phrases end high (on a rising note), not dropping low
 const A = { ch: ['Em', 'C', 'G', 'D/F#', 'Em', 'Am', 'C', 'B'], mel: [
-  'B4:3 E5:1 F#5:2 G5:2', 'E5:6 D5:1 C5:1', 'D5:3 G4:1 B4:2 D5:2', 'A4:4 F#4:2 A4:2',
-  'B4:3 E5:1 G5:2 B5:2', 'A5:4 G5:2 E5:2', 'G5:3 F#5:1 E5:2 C5:2', 'D#5:6 r:2'] };
+  'B4:3 E5:1 F#5:2 G5:2', 'E5:3 D5:1 G5:4', 'D5:3 B4:1 D5:2 G5:2', 'F#5:2 E5:2 A5:4',
+  'B4:3 E5:1 G5:2 B5:2', 'A5:3 G5:1 E5:2 A5:2', 'G5:3 F#5:1 E5:2 G5:2', 'F#5:4 D#5:2 B5:2'] };
 const B = { ch: ['C', 'D', 'Bm', 'Em', 'Am', 'D', 'G', 'B'], mel: [
-  'G5:2 E5:2 C6:3 B5:1', 'A5:4 F#5:2 D5:2', 'F#5:2 B5:2 D6:3 C#6:1', 'B5:6 G5:1 A5:1',
-  'C6:3 B5:1 A5:2 E5:2', 'F#5:2 A5:2 D6:2 C6:2', 'B5:3 A5:1 G5:2 D5:2', 'D#5:4 F#5:2 B5:2'] };
+  'G5:2 E5:2 C6:3 B5:1', 'A5:4 F#5:2 A5:2', 'F#5:2 B5:2 D6:3 C#6:1', 'B5:6 G5:1 A5:1',
+  'C6:3 B5:1 A5:2 C6:2', 'F#5:2 A5:2 D6:2 C6:2', 'B5:3 A5:1 G5:2 B5:2', 'D#5:2 F#5:2 B5:4'] };
 const FLUTE_B = ['E6:8', 'F#6:8', 'D6:8', 'E6:4 G6:4', 'E6:8', 'F#6:4 A6:4', 'G6:4 D6:4', 'F#6:8'];
 
 const SECTIONS = [
   { ch: ['Em', 'C'], parts: [] },
   { ...A, lead: 'piano', parts: [] },
   { ...A, lead: 'piano', also: 'celesta', parts: ['strings', 'cello'] },
-  { ...B, lead: 'violins', also: 'celesta', parts: ['strings', 'cello', 'harp', 'flute', 'timp'] },
+  { ...B, lead: 'violins', parts: ['strings', 'cello', 'harp', 'flute', 'timp'] },
   { ...A, lead: 'piano', soft: true, parts: ['strings'] },
 ];
 
@@ -46,9 +47,9 @@ for (const sec of SECTIONS) {
     const [c, over] = name.split('/'), { r, t, f } = chord(c);
     const bass = over ? chord(over).r - 12 : r - 12;
     const arp = sec.soft ? 0.42 : 0.55;
-    // left hand: bass, fifth, octave, tenth, ... in 8ths, the bass held
+    // left hand: bass, then fifth up to two octaves and back to the tenth in 8ths, the bass held
     ev('pianoL', b, 15, bass, arp - 0.1);
-    [f, 12, 12 + t, 19, 12 + t, 12, f].forEach((iv, k) => ev('pianoL', b + 2 + k * 2, 4, r + iv, arp));
+    [f, 12, 12 + t, 19, 24, 19, 12 + t].forEach((iv, k) => ev('pianoL', b + 2 + k * 2, 4, r + iv, arp));
     if (has('strings')) [12, 12 + t, 12 + f].forEach(iv => ev('strings', b, 15.8, r + 12 + iv, 0.6));
     if (has('cello')) { ev('cello', b, 7.8, bass, 0.75); ev('cello', b + 8, 7.8, bass + (over ? 0 : f), 0.65); }
     if (has('harp')) [0, f, 12, 12 + t, 12 + f, 24].forEach((iv, k) => ev('harp', b + k, 6, r + 12 + iv, 0.6));
