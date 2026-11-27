@@ -30,6 +30,10 @@ samples (pitch-shifted), renders twice and keeps the second pass so the loop is 
   with its own name, never "crazy". No animal voices as instruments (meow, dog were rejected). An East Asian
   layer (koto, shakuhachi, erhu) on the main theme was rejected.
 - Main Theme is the leitmotif: Final Boss is built on its melody.
+- Theory is a tool, not a rule: remaking the battle songs (Battle March, Violin Rush, Skirmish, Cathedral Boss)
+  "by the book" made them worse and was reverted. Don't rework a song the user likes unless asked; when a
+  song sounds wrong, fix the specific spot (a clashing note, a part colliding with the melody) and keep the
+  rest. Main Theme and Distant Home were remade with theory and kept.
 
 ## Theory to compose with
 
