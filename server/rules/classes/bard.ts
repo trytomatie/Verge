@@ -10,18 +10,22 @@
 // by themselves when it can turn an enemy's hit on them or an ally into a miss.
 // Countercharm (6): condition 'countercharm' on the bard until the end of its next turn (resources._cc counts
 // the turn ends); friendly creatures within 30 ft get advantage on saves whose failure charms or frightens
-// (RollInfo.against). Valor Extra Attack (6): hooks.attacks. Magical Secrets: level-up picks only.
+// (RollInfo.against). Valor Extra Attack (6): hooks.attacks. Magical Secrets (10, 14, 18): level-up picks only.
+// Levels 13-20: Superior Inspiration (20: initiative with no inspiration left gives one back), Peerless Skill (Lore 14:
+// a free toggle, resources._peerless; the next ability check gets the die and spends a use), Battle Magic (Valor 14:
+// resources._battleMagicAt = turn stamp of a spell cast with the action; a bonus-action weapon attack then).
 import { COUNTERCHARM_FT, inspirationDie } from '../../../shared/classes/bard.ts';
 import { mod } from '../../../shared/classes/common.ts';
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import { msg, nest } from '../../../shared/i18n/index.ts';
-import { hasFeature, usesLeft, humanPlays, clsLevel } from '../../../shared/hotbar.ts';
-import { checkBonus, SKILLS, statsOf } from '../../../shared/spells.ts';
+import { hasFeature, usesLeft, humanPlays, clsLevel, used, weaponsOf } from '../../../shared/hotbar.ts';
+import type { HotbarEntry } from '../../../shared/rules-api.ts';
+import { checkBonus, SKILLS, SPELLS, statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Ability, Character, Token } from '../../../shared/types.ts';
 import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { spendUse, type HitInfo, type RolledInfo, type RollInfo } from '../classes.ts';
-import { isRefusal, target, tooFar } from '../combat.ts';
-import { addCond, bodies, dropConds, gap, has, hostile, isOut, name, rollEv } from '../core.ts';
+import { spendUse, type CastInfo, type HitInfo, type RolledInfo, type RollInfo } from '../classes.ts';
+import { isRefusal, liveTarget, target, tooFar, weaponAttack } from '../combat.ts';
+import { addCond, bodies, dropConds, gap, has, hostile, isOut, name, rollEv, stamp } from '../core.ts';
 
 const BI = () => FEATURES.find(f => f.id === 'bardic-inspiration')!;
 const STUCK = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious'];
@@ -84,6 +88,32 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       (c.resources ??= {})._cc = 1;
       ctx.log('act', msg('log.countercharm'), { who: name(c) });
       return { data: { countercharm: true, ft: COUNTERCHARM_FT } };
+    }
+    case 'peerless-skill': {
+      // a toggle: the die and the use go on the next ability check (roll)
+      const r = (c.resources ??= {});
+      if (r._peerless) {
+        delete r._peerless;
+        ctx.log('act', msg('log.peerlessOff'), { who: name(c) });
+        return { data: { ready: false } };
+      }
+      if (!usesLeft(c, BI())) return refuse('err.noInspiration');
+      r._peerless = 1;
+      ctx.log('act', msg('log.peerlessReady'), { who: name(c) });
+      return { data: { ready: true, die: `d${die}` } };
+    }
+    case 'battle-magic': {
+      const s = ctx.state;
+      if (c.resources?._battleMagicAt !== stamp(s)) return refuse('err.battleMagic');
+      const r = liveTarget(ctx, targets);
+      if (isRefusal(r)) return r;
+      // a weapon that reaches, else one with the range (a real weapon before the unarmed strike)
+      const d = gap(s, me, r.t), ws = [...weaponsOf(c)].sort((a, b) => Number(/unarmed/i.test(a.name)) - Number(/unarmed/i.test(b.name)));
+      const w = ws.find(w => weaponInfo(w).reach >= d) || ws.find(w => (weaponInfo(w).range?.[1] || 0) >= d) || ws[0];
+      if (!w) return refuse('err.noMeleeWeapon');
+      delete c.resources!._battleMagicAt;
+      ctx.log('act', msg('log.battleMagic'), { who: name(c) });
+      return weaponAttack(ctx, c, me, w, r.t);
     }
   }
   return refuse('err.featPassive', { name: f.name });
@@ -167,7 +197,17 @@ export function roll(x: RollInfo) {
     const n = bardCheckBonus(c, x.key, x.kind === 'init');
     if (n) x.bonus += `+${n}`;
   }
-  if (x.kind === 'init') return;
+  if (x.kind === 'init') return superiorInspiration(x.ctx, c);
+  // Peerless Skill: readied from the bar, onto the next ability check
+  if (x.kind === 'check' && c.resources?._peerless && hasFeature(c, 'peerless-skill')) {
+    delete c.resources._peerless;
+    if (usesLeft(c, BI())) {
+      const pd = inspirationDie(clsLevel(c, 'bard'));
+      x.bonus += `+1d${pd}`;
+      spendUse(c, BI());
+      x.ctx.log('act', msg('log.peerless', { die: pd }), { who: name(c) });
+    }
+  }
   if (x.kind === 'save' && x.against?.some(k => k === 'charmed' || k === 'frightened') && countercharmed(x.ctx, c)) x.adv(1, 'countercharm');
   const die = dieOf(c);
   if (die) {
@@ -181,6 +221,23 @@ export function roll(x: RollInfo) {
     delete c.resources!._cut;
     x.ctx.log('act', msg('log.cuttingWords', { target: name(c), n: `d${cut}` }));
   }
+}
+
+/** Superior Inspiration (20): rolling initiative with no Bardic Inspiration left gives one back. */
+function superiorInspiration(ctx: Ctx, c: Character) {
+  if (!hasFeature(c, 'superior-inspiration') || usesLeft(c, BI()) > 0 || !used(c, 'bardic-inspiration')) return;
+  c.resources!['bardic-inspiration'] = used(c, 'bardic-inspiration') - 1;
+  ctx.log('act', msg('log.superiorInspiration'), { who: name(c) });
+}
+
+/** Battle Magic: a spell cast with the action this turn opens the bonus-action weapon attack. */
+export function cast(x: CastInfo) {
+  if (SPELLS[x.key]?.time === 'action' && hasFeature(x.c, 'battle-magic')) (x.c.resources ??= {})._battleMagicAt = stamp(x.ctx.state);
+}
+
+/** Battle Magic reaches as far as the bard's longest weapon. */
+export function entry(_ctx: Ctx, c: Character, e: HotbarEntry) {
+  if (e.id === 'feat:battle-magic') e.rangeFt = Math.max(5, ...weaponsOf(c).map(w => Math.max(weaponInfo(w).reach, weaponInfo(w).range?.[1] || 0)));
 }
 
 /** Is a friendly Countercharm performance (its bard able to act) within 30 ft of c? */
@@ -210,7 +267,7 @@ export function attacks(c: Character) {
 /** Font of Inspiration (level 5): inspiration back on a short rest. Song of Rest goes with spent hit dice
  *  (server/rules/hitdice.ts). */
 export function rest(_ctx: Ctx, c: Character, kind: 'short' | 'long') {
-  if (c.resources) delete c.resources._cut;
+  if (c.resources) for (const k of ['_cut', '_peerless', '_battleMagicAt']) delete c.resources[k];
   endCountercharm(c);
   if (kind !== 'short') return;
   if (hasFeature(c, 'font-of-inspiration') && c.resources) delete c.resources['bardic-inspiration'];

@@ -1,26 +1,33 @@
 // Cleric behaviour (data: shared/classes/cleric.ts). Hooks: server/rules/classes.ts.
 // Channel Divinity is one pool (CHANNEL_IDS): every option spends it with spendChannel.
+// Levels 13-20: Divine Intervention always answered at 20; Supreme Healing (Life 17: healing dice at their maximum,
+// `casting`); Corona of Light (Light 17: condition 'corona', resources._corona counts the minute; foes within 60 ft
+// roll saves against fire / radiant spells with disadvantage, `roll`); Improved Duplicity (Trickery 17: four doubles);
+// Avatar of Battle (War 17: B/P/S resistance against damage that isn't from a spell, `damaged`).
 import { CHANNEL_IDS, STRIKES, destroyCr, strikeDice } from '../../../shared/classes/cleric.ts';
+import { CHANNEL as PALADIN_CHANNEL } from '../../../shared/classes/paladin.ts';
 import { FEATURES, alwaysPrepared, type Feature } from '../../../shared/classes/index.ts';
 import { preparedFull } from '../../../shared/classes/common.ts';
 import { pathFeet } from '../../../shared/collision.ts';
-import { hasFeature, turnInfo, used, usesLeft, weaponsOf, humanPlays, clsLevel } from '../../../shared/hotbar.ts';
+import { featuresOf, hasFeature, turnInfo, used, usesLeft, weaponsOf, humanPlays, clsLevel } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { SKILLS, SPELLS, checkBonus, classSpells, mod, speedOf, spellDice, statsOf, weaponInfo } from '../../../shared/spells.ts';
 import { crNum, resisted } from '../../../shared/statblock.ts';
 import type { Character, GameState, Id, Token } from '../../../shared/types.ts';
 import { charOfToken, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { offerReaction, spendUse, type AttackInfo, type AttackedInfo, type CastInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo, type RolledInfo, type UseOpts } from '../classes.ts';
+import { offerReaction, resist, spendUse, type AttackInfo, type AttackedInfo, type CastInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo, type RolledInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
 import { addCond, bodies, dropConds, freeAt, adjFt, ftPer, sizeSq, pointFt, gap, has, heal, hostile, isOut, name, rollEv, route, saveRoll, settle, stamp, walk, forced, type Hit } from '../core.ts';
 
 const ROUNDS = 10; // one minute
 const FEAT = new Map(FEATURES.filter(f => f.cls === 'cleric').map(f => [f.id, f]));
 
-/** Spends one Channel Divinity use: counted on every option, so each bar entry shows the shared pool. */
+/** Spends one Channel Divinity use: counted on every option, so each bar entry shows the shared pool. A cleric /
+ *  paladin has one pool (PHB p. 164: the uses of one class, every effect): the paladin's options count it too. */
 function spendChannel(c: Character) {
   const r = (c.resources ??= {});
   for (const id of CHANNEL_IDS) r[id] = (r[id] || 0) + 1;
+  for (const f of featuresOf(c)) if (f.id === PALADIN_CHANNEL || (f.cls === 'paladin' && f.sub && f.rest === 'short')) r[f.id] = (r[f.id] || 0) + 1;
 }
 
 const kindOf = (s: GameState, c: Character) => `${(c.libraryId && s.library[c.libraryId]?.type) || ''} ${c.sheet.race || ''} ${c.sheet.name}`.toLowerCase();
@@ -35,8 +42,12 @@ const canReact = (ctx: Ctx, c: Character) => !isOut(c) && !c.ask && ctx.state.co
 /** An online player is asked; NPCs and AI-played PCs decide in the hook. */
 const asks = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 const res = (ok: boolean) => (ok ? 'frag.cleric.saved' : 'frag.cleric.failed');
-const dupId = (c: Character) => `dup-${c.id}`;
-const dupOf = (s: GameState, c: Character) => scene(s)?.tokens[dupId(c)];
+const dupId = (c: Character, n = 1) => (n === 1 ? `dup-${c.id}` : `dup-${c.id}-${n}`);
+/** The cleric's illusory doubles on the map (one; up to four with Improved Duplicity). */
+const dupsOf = (s: GameState, c: Character): Token[] => {
+  const sc = scene(s);
+  return sc ? [1, 2, 3, 4].map(n => sc.tokens[dupId(c, n)]).filter((t): t is Token => !!t) : [];
+};
 const feetTo = (s: GameState, a: { x: number; y: number; size: number }, b: [number, number]) => pointFt(s, a, b);
 
 /** The highest a dice expression can roll ("2d8+3" -> 19). */
@@ -127,7 +138,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
     case 'divine-intervention': {
       // the roll is the engine's; what the god does is the DM's (shortcut: the 7 days after a success aren't tracked)
       const roll = rollEv(ctx, who, 'Divine Intervention', '1d100').total;
-      const ok = roll <= clsLevel(c, 'cleric');
+      const ok = roll <= clsLevel(c, 'cleric') || hasFeature(c, 'divine-intervention-20'); // level 20: always answered
       const ask = String(opts.item || '').trim().slice(0, 200);
       spendUse(c, f);
       ctx.emit({ type: 'anim', token: me.id, anim: 'cast' });
@@ -268,22 +279,49 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       const d = feetTo(s, me, at);
       if (d > 30) return refuse('err.cleric.tooFar', { d, ft: 30 });
       // shortcut: the double is a plain marker token; no concentration link and spells aren't cast from its square
-      sc.tokens[dupId(c)] = { id: dupId(c), name: `${who} (double)`, x: at[0], y: at[1], size: me.size };
+      for (const t of dupsOf(s, c)) delete sc.tokens[t.id];
+      const spots: [number, number][] = [at];
+      // Improved Duplicity: three more doubles on free squares around the first, each within 30 ft of the cleric
+      if (hasFeature(c, 'improved-duplicity')) {
+        for (let r = 1; r <= 3 && spots.length < 4; r++) {
+          for (let dy = -r; dy <= r && spots.length < 4; dy++) {
+            for (let dx = -r; dx <= r && spots.length < 4; dx++) {
+              const p: [number, number] = [at[0] + dx * me.size, at[1] + dy * me.size];
+              if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || spots.some(q => q[0] === p[0] && q[1] === p[1])) continue;
+              if (freeAt(s, p[0], p[1], me.size, me.id) && feetTo(s, me, p) <= 30) spots.push(p);
+            }
+          }
+        }
+      }
+      spots.forEach(([x, y], i) => (sc.tokens[dupId(c, i + 1)] = { id: dupId(c, i + 1), name: `${who} (double)`, x, y, size: me.size }));
       (c.resources ??= {})._dup = ROUNDS;
       spendChannel(c);
       ctx.emit({ type: 'anim', token: me.id, anim: 'cast' });
       ctx.log('act', msg('log.cleric.duplicity'), { who });
-      return { data: { at } };
+      return { data: { at, ...(spots.length > 1 ? { doubles: spots } : {}) } };
     }
     case 'duplicity-move': {
-      const t = dupOf(s, c);
+      const dups = dupsOf(s, c), t = dups[0];
       if (!t) return refuse('err.cleric.noDuplicate');
       if (!opts.at) return refuse('err.aim');
       const d = feetTo(s, t, opts.at);
       if (d > 30) return refuse('err.cleric.tooFar', { d, ft: 30 });
-      walk(ctx, t, opts.at[0], opts.at[1], false);
+      // every double moves the same way (the first one to the aimed square)
+      const dx = opts.at[0] - t.x, dy = opts.at[1] - t.y;
+      for (const x of dups) walk(ctx, x, x.x + dx, x.y + dy, false);
       ctx.log('act', msg('log.cleric.duplicityMoves'), { who });
       return { data: { at: opts.at } };
+    }
+    case 'corona-of-light': {
+      if (has(c, 'corona')) {
+        endCorona(ctx, c);
+        return { data: { corona: false } };
+      }
+      addCond(c, 'corona');
+      (c.resources ??= {})._corona = ROUNDS;
+      ctx.emit({ type: 'anim', token: me.id, anim: 'cast' });
+      ctx.log('act', msg('log.cleric.corona'), { who });
+      return { data: { corona: true, ft: 60 } };
     }
   }
   return refuse('err.featPassive', { name: f.name });
@@ -313,8 +351,7 @@ export function attack(x: AttackInfo) {
     dropConds(x.att, k => k === 'guided-strike');
   }
   if (!x.a.spell && hasFeature(x.att, 'war-priest') && turnInfo(s).charId === x.att.id) (x.att.resources ??= {})._attacked = stamp(s);
-  const dup = dupOf(s, x.att);
-  if (dup && x.dist <= adjFt(s) && gap(s, dup, x.ttok) <= adjFt(s)) x.adv(1, 'duplicity');
+  if (x.dist <= adjFt(s) && dupsOf(s, x.att).some(dup => gap(s, dup, x.ttok) <= adjFt(s))) x.adv(1, 'duplicity');
   if (x.att.resources?._shadowCloak) delete x.att.resources._shadowCloak; // attacking ends Cloak of Shadows (the engine drops 'invisible')
   // shortcut: Warding Flare goes off by itself (the roll can't wait for an answer); add an auto/ask setting per player when wanted
   const t = x.tgt, f = FEAT.get('warding-flare')!;
@@ -390,6 +427,7 @@ export function rolled(x: RolledInfo) {
 /** Blessings of Knowledge (expertise) and Acolyte of Nature (proficiency) top a check up to what the pick
  *  gives when the sheet's skill total doesn't include it yet. Blessing of the Trickster: Stealth advantage. */
 export function roll(x: RollInfo) {
+  if (x.kind === 'save' && corona(x)) x.adv(-1, 'corona');
   if (x.kind !== 'check') return;
   const c = x.c, ch = c.sheet.choices || {};
   if (x.key === 'stealth' && has(c, 'trickster')) x.adv(1, 'trickster');
@@ -401,9 +439,28 @@ export function roll(x: RollInfo) {
   if (diff > 0) x.bonus += `+${diff}`;
 }
 
-/** Turned and nature-charmed creatures snap out of it when hurt; Destructive Wrath maxes lightning and thunder. */
+/** Corona of Light: a save against a fire or radiant spell by a foe of a shining light cleric within 60 ft. */
+function corona(x: RollInfo) {
+  const sp = x.spell ? SPELLS[x.spell] : undefined;
+  if (!sp?.type || !/fire|radiant/.test(sp.type)) return false;
+  const s = x.ctx.state, me = tokenOfChar(s, x.c.id);
+  return !!me && bodies(s).some(b => has(b.c, 'corona') && b.c.resources?._corona && !isOut(b.c) && hostile(b.c, x.c) && gap(s, b.t, me) <= 60);
+}
+
+function endCorona(ctx: Ctx, c: Character) {
+  if (c.resources) delete c.resources._corona;
+  if (!has(c, 'corona')) return;
+  dropConds(c, k => k === 'corona');
+  ctx.log('act', msg('log.cleric.coronaEnds', { name: name(c) }));
+}
+
+const BPS = /^(bludgeoning|piercing|slashing)$/;
+
+/** Turned and nature-charmed creatures snap out of it when hurt; Destructive Wrath maxes lightning and thunder;
+ *  Avatar of Battle halves B/P/S damage that isn't from a spell (shortcut: magic weapons aren't told apart). */
 export function damaged(x: DamageInfo) {
   const c = x.c;
+  if (!x.spell && BPS.test(String(x.type || '').toLowerCase()) && hasFeature(c, 'avatar-of-battle')) x.amount = resist(x);
   let n = x.type && /lightning|thunder/.test(x.type) ? wrathMax(x.ctx, c, x.amount, x.type) : x.amount;
   if (n > 0) n = dampen(x.ctx, c, n, x.type);
   if (n > 0 && has(c, 'turned') && c.resources?._turned) endTurned(x.ctx, c);
@@ -482,6 +539,10 @@ export function casting(x: CastingInfo) {
   if (sp.lvl === 0 && sp.dmg && m > 0 && (hasFeature(c, 'potent-spellcasting') || hasFeature(c, 'potent-spellcasting-light')) && SPELLS[x.key]?.classes.includes('cleric')) {
     x.sp = { ...sp, dmg: `${sp.dmg}+${m}`, ...(sp.hurt ? { hurt: `${sp.hurt}+${m}` } : {}) };
   }
+  // Supreme Healing: the healing dice of the cleric's own spells (upcast dice too) count as their maximum
+  if (sp.kind === 'heal' && sp.dmg && /d/.test(sp.dmg) && !x.fromItem && hasFeature(c, 'supreme-healing')) {
+    x.sp = { ...x.sp, dmg: String(maxOf(sp.dmg)), ...(sp.up?.dmg ? { up: { ...sp.up, dmg: String(maxOf(sp.up.dmg)) } } : {}) };
+  }
   const healer = sp.kind === 'heal' && hasFeature(c, 'blessed-healer');
   const bolt = !!sp.type?.includes('lightning') && hasFeature(c, 'thunderbolt-strike') && !s.settings.dmCalcs;
   if (!healer && !bolt) return;
@@ -504,10 +565,10 @@ export function cast(x: CastInfo) {
 }
 
 function endDuplicity(ctx: Ctx, c: Character) {
-  const sc = scene(ctx.state);
+  const sc = scene(ctx.state), dups = dupsOf(ctx.state, c);
   if (c.resources) delete c.resources._dup;
-  if (!sc?.tokens[dupId(c)]) return;
-  delete sc.tokens[dupId(c)];
+  if (!sc || !dups.length) return;
+  for (const t of dups) delete sc.tokens[t.id];
   ctx.log('act', msg('log.cleric.duplicityEnds', { name: name(c) }));
 }
 
@@ -543,6 +604,7 @@ export function turnEnd(ctx: Ctx, c: Character) {
   if (r._dup && --r._dup <= 0) endDuplicity(ctx, c);
   if (r._thoughts && --r._thoughts <= 0) endRead(ctx, c);
   if (r._shadowCloak && --r._shadowCloak <= 0) endCloak(ctx, c);
+  if (r._corona && --r._corona <= 0) endCorona(ctx, c);
 }
 
 /** Rests end the minute-long effects (shortcut: a fight's end doesn't, the next rest does); a long rest ends the
@@ -552,6 +614,7 @@ export function rest(ctx: Ctx, c: Character, kind: 'short' | 'long') {
   if (has(c, 'turned') && c.resources?._turned) endTurned(ctx, c);
   if (has(c, 'charmed') && c.resources?._natureCharm) endCharm(ctx, c);
   endDuplicity(ctx, c);
+  if (has(c, 'corona')) endCorona(ctx, c);
   if (has(c, 'read-thoughts') && c.resources?._thoughts) endRead(ctx, c);
   if (c.resources?._shadowCloak || hasFeature(c, 'cloak-of-shadows-trickery')) endCloak(ctx, c); // a long rest has cleared the counter already
   if (kind === 'long' && has(c, 'charmed') && c.resources?._suggested) endSuggestion(ctx, c); // Suggestion: 8 hours

@@ -31,9 +31,9 @@ export const bard: ClassDef = {
     kind: 'full',
     list: 'bard',
     cantrips: at({ 1: 2, 4: 3, 10: 4 }),
-    // PHB table minus the 2 Magical Secrets of level 10: those are feature picks that come on top
-    // (shared/create.ts featureSpells). shortcut: Magical Secrets 14 / 18 are still in the table, take them out with those features
-    known: at({ 1: 4, 2: 5, 3: 6, 4: 7, 5: 8, 6: 9, 7: 10, 8: 11, 9: 12, 10: 12, 11: 13, 13: 14, 14: 16, 15: 17, 17: 18, 18: 20 }),
+    // PHB table minus the 2 Magical Secrets each of levels 10, 14 and 18: those are feature picks that come on top
+    // (shared/create.ts featureSpells)
+    known: at({ 1: 4, 2: 5, 3: 6, 4: 7, 5: 8, 6: 9, 7: 10, 8: 11, 9: 12, 10: 12, 11: 13, 13: 14, 15: 15, 17: 16 }),
     ritual: true,
   },
   subclassLevel: 3,
@@ -50,6 +50,11 @@ export const bard: ClassDef = {
     feat('countercharm', 'Countercharm', 6, { cost: 'action', target: 'self', text: () => msg('hb.countercharm.text') }),
     feat('expertise-bard-10', 'Expertise', 10, { choices: { count: 2, options: SKILL_KEYS, key: 'skill' }, text: () => msg('hb.expertise-bard-10.text') }),
     feat('magical-secrets', 'Magical Secrets', 10, { choices: { count: 2, options: secretsUpTo(5), key: 'sp' }, text: () => msg('hb.magical-secrets.text', { lvl: 5 }) }),
+    // 14 / 18: up to the highest slot level then (7th / 9th); spells picked through an earlier one aren't offered again
+    feat('magical-secrets-14', 'Magical Secrets', 14, { choices: { count: 2, options: secretsUpTo(7), key: 'sp' }, text: () => msg('hb.magical-secrets-14.text', { lvl: 7 }) }),
+    feat('magical-secrets-18', 'Magical Secrets', 18, { choices: { count: 2, options: secretsUpTo(9), key: 'sp' }, text: () => msg('hb.magical-secrets-18.text', { lvl: 9 }) }),
+    // rolling initiative with no Bardic Inspiration left gives one back (server/rules/classes/bard.ts roll)
+    feat('superior-inspiration', 'Superior Inspiration', 20, { text: () => msg('hb.superior-inspiration.text') }),
   ],
   subclasses: [
     {
@@ -61,6 +66,8 @@ export const bard: ClassDef = {
         feat('cutting-words', 'Cutting Words', 3, { cost: 'reaction', target: 'token', rangeFt: 60, text: L => msg('hb.cutting-words.text', { die: inspirationDie(L) }) }),
         // on top of the spells known (create.ts featureSpells), any class, up to 3rd level
         feat('additional-magical-secrets', 'Additional Magical Secrets', 6, { choices: { count: 2, options: secretsUpTo(3), key: 'sp' }, text: () => msg('hb.additional-magical-secrets.text', { lvl: 3 }) }),
+        // a free toggle: the next ability check gets a Bardic Inspiration die (one use spent then)
+        feat('peerless-skill', 'Peerless Skill', 14, { cost: 'free', target: 'self', text: L => msg('hb.peerless-skill.text', { die: inspirationDie(L) }) }),
       ],
     },
     {
@@ -71,6 +78,8 @@ export const bard: ClassDef = {
         feat('valor-proficiencies', 'Bonus Proficiencies', 3, { text: () => msg('hb.valor-proficiencies.text') }),
         feat('combat-inspiration', 'Combat Inspiration', 3, { text: () => msg('hb.combat-inspiration.text') }),
         feat('extra-attack-valor', 'Extra Attack', 6, { text: () => msg('hb.extra-attack-valor.text') }),
+        // after a spell cast with the action this turn: one weapon attack as a bonus action
+        feat('battle-magic', 'Battle Magic', 14, { cost: 'bonus', target: 'token', text: () => msg('hb.battle-magic.text') }),
       ],
     },
   ],
@@ -107,6 +116,22 @@ export const bard: ClassDef = {
     'hb.additional-magical-secrets.text': 'Two spells from any class, up to level {lvl}, on top of your spells known',
     'hb.extra-attack-valor': 'Extra Attack',
     'hb.extra-attack-valor.text': 'Attack twice when you take the Attack action',
+    'hb.magical-secrets-14': 'Magical Secrets',
+    'hb.magical-secrets-14.text': 'Two more spells (or cantrips) from any class, up to level {lvl}: bard spells for you',
+    'hb.magical-secrets-18': 'Magical Secrets',
+    'hb.magical-secrets-18.text': 'Two more spells (or cantrips) from any class, up to level {lvl}: bard spells for you',
+    'hb.superior-inspiration': 'Superior Inspiration',
+    'hb.superior-inspiration.text': 'When you roll initiative with no Bardic Inspiration left, you regain one',
+    'hb.peerless-skill': 'Peerless Skill',
+    'hb.peerless-skill.text': 'Get ready: your next ability check gets a d{die} (spends a Bardic Inspiration then). Use again to stand down',
+    'hb.battle-magic': 'Battle Magic',
+    'hb.battle-magic.text': 'After casting a spell with your action this turn: one weapon attack as a bonus action',
+    'log.superiorInspiration': 'regains a Bardic Inspiration (Superior Inspiration)',
+    'log.peerlessReady': 'gets ready to add Peerless Skill to the next ability check',
+    'log.peerlessOff': 'stops holding Peerless Skill ready',
+    'log.peerless': 'adds Peerless Skill: +d{die}',
+    'log.battleMagic': 'follows the spell with a weapon attack (Battle Magic)',
+    'err.battleMagic': 'Cast a spell with your action this turn first',
     'cond.countercharm': 'countercharm',
     'sh.cond.countercharm': 'Countercharm: allies within 30 ft have advantage on saves against charmed and frightened.',
     'log.countercharm': 'starts a Countercharm performance (allies within 30 ft)',
@@ -154,6 +179,22 @@ export const bard: ClassDef = {
     'hb.additional-magical-secrets.text': 'Zwei Zauber beliebiger Klassen bis Grad {lvl}, zusätzlich zu deinen bekannten Zaubern',
     'hb.extra-attack-valor': 'Zusätzlicher Angriff',
     'hb.extra-attack-valor.text': 'Zwei Angriffe, wenn du die Angriffsaktion nutzt',
+    'hb.magical-secrets-14': 'Magische Geheimnisse',
+    'hb.magical-secrets-14.text': 'Zwei weitere Zauber (oder Zaubertricks) beliebiger Klassen bis Grad {lvl}: für dich Bardenzauber',
+    'hb.magical-secrets-18': 'Magische Geheimnisse',
+    'hb.magical-secrets-18.text': 'Zwei weitere Zauber (oder Zaubertricks) beliebiger Klassen bis Grad {lvl}: für dich Bardenzauber',
+    'hb.superior-inspiration': 'Überlegene Inspiration',
+    'hb.superior-inspiration.text': 'Würfelst du Initiative und hast keine Bardische Inspiration mehr, erhältst du eine zurück',
+    'hb.peerless-skill': 'Unvergleichliches Können',
+    'hb.peerless-skill.text': 'Halte dich bereit: Dein nächster Attributswurf erhält einen W{die} (kostet dann eine Bardische Inspiration). Erneut nutzen, um es abzubrechen',
+    'hb.battle-magic': 'Kampfmagie',
+    'hb.battle-magic.text': 'Nachdem du in diesem Zug mit deiner Aktion einen Zauber gewirkt hast: ein Waffenangriff als Bonusaktion',
+    'log.superiorInspiration': 'erhält eine Bardische Inspiration zurück (Überlegene Inspiration)',
+    'log.peerlessReady': 'hält Unvergleichliches Können für den nächsten Attributswurf bereit',
+    'log.peerlessOff': 'hält Unvergleichliches Können nicht mehr bereit',
+    'log.peerless': 'nutzt Unvergleichliches Können: +W{die}',
+    'log.battleMagic': 'lässt dem Zauber einen Waffenangriff folgen (Kampfmagie)',
+    'err.battleMagic': 'Wirke zuerst in diesem Zug mit deiner Aktion einen Zauber',
     'cond.countercharm': 'Gegenbezauberung',
     'sh.cond.countercharm': 'Gegenbezauberung: Verbündete in 9 m haben Vorteil auf Rettungswürfe gegen bezaubert und verängstigt.',
     'log.countercharm': 'beginnt eine Gegenbezauberung (Verbündete in 9 m)',
