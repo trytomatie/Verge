@@ -216,8 +216,9 @@ has reconnected by itself.
   Madness and the like take over the start of the creature's turn (yours too). **Summons** (Conjure Animals,
   Find Familiar, Animate Dead...) and creatures you **Dominate** are real tokens on your side: they act right
   after you, and you play them from the PC row like your own PC. You have one familiar at a time: casting Find
-  Familiar again replaces it. A warlock's **Pact of the Chain** on the bar calls it as a ritual (out of a fight,
-  no slot) and may also be an imp, pseudodragon, quasit or sprite. Polymorph swaps in a beast's body, Banishment
+  Familiar again replaces it; it can take every PHB form (bat, cat, crab, frog, hawk, lizard, octopus, owl,
+  poisonous snake, quipper, rat, raven, sea horse, spider, weasel), each with its own sprite. A warlock's **Pact of the Chain** on the bar calls it as a ritual (out of a fight,
+  no slot) and may also be an imp, pseudodragon, quasit or sprite (drawn too). Polymorph swaps in a beast's body, Banishment
   takes the token off the map until it returns, Spiritual Weapon floats on the map and strikes from there,
   Enlarge/Reduce changes the token's size, Dimension Door can take a friend next to you along, Jump adds a
   **Jump** action (a leap over creatures), Goodberry puts ten berries in your pack. After a bonus-action spell you can only cast a cantrip with your action that turn (and after a
