@@ -40,6 +40,10 @@ samples (pitch-shifted), renders twice and keeps the second pass so the loop is 
 - Melodies simple and hummable: one short hook with a fixed rhythm, repeated and moved a step, mostly
   stepwise, long held notes in a chorus. Busy melodies (constant jumps, changing rhythms, arpeggio runs in
   every bar) sound like "trying too hard to be unique" (user, on Rising Storm's first melody).
+- **Phrase endings: predictable, never a surprise.** A phrase lands by step on a plain tone of a plain chord
+  (root, 3rd or 5th) and holds it. No pickup note after the long note that jumps to a tension tone (9th, 7th,
+  #11), no borrowed or out-of-key chord (D major in A minor) under a phrase end. The user: an unexpected last
+  note makes their brain go "THAT IS AI" (Radiant Edge, 2026-11-27). Colour belongs inside phrases, not at ends.
 - One steady rhythm, kept: Breakneck's tune is four even notes a bar with a long note every 4th bar, in verse and
   chorus alike. A short "da da daaa" pickup with a gap, or a rhythm that changes every bar (6-2-4-4, then 8-4-4),
   "sounds very AI like". Quick pickups at fast tempos read as triplets. The user wants more chorus than verse.
