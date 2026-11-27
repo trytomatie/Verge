@@ -472,6 +472,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     L.push(...partyLines(s));
     L.push(...pendingLines(s));
     L.push(...questLines(s));
+    if (s.handouts?.length) // prepared ones too, so the DM notes' "show handout h-x" works (handout id=...)
+      L.push('Handouts (handout id=<id> shows one): ' + s.handouts.map(h => `${h.id} "${h.title}" (${h.shown ? 'shown' : 'not shown yet'})`).join('; '));
     L.push(...(stream?.lookLines() || [])); // Twitch chat: hooks, the running vote, chaos, viewer suggestions, name pool (server/stream.ts)
     const pace = paceLine(s); // time since the last fight, NPC talk, discovery (server/dmtools.ts)
     if (pace) L.push(pace);

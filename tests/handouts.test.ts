@@ -89,3 +89,15 @@ test('handouts: create and show in one go (the AI tool)', () => {
   assert.equal(table.act(DM, { type: 'handoutCreate', text: 'x', show: true, to: ['zz'] }).ok, false);
   assert.equal(table.state.handouts!.length, 1); // refused = rolled back
 });
+
+test('MCP handout: id= shows a prepared handout (campaign DM notes say "show handout h-x")', () => {
+  const table = setup();
+  table.state.handouts = [{ id: 'h-story', title: 'The levy at night', text: 'Torches on the terraces.', t: 1 }];
+  const run = (type: string, args: Record<string, unknown> = {}) => (r => (r.ok ? 'ok' : `Refused: ${r.error}`))(table.act({ role: 'ai' }, { type, ...args }));
+  const [tool] = handoutTools({ run, st: () => table.state });
+  assert.deepEqual(ids(viewFor(table.state, P1)), []);
+  assert.equal(tool.fn({ id: 'h-story' }), 'ok');
+  assert.deepEqual(ids(viewFor(table.state, P1)), ['h-story']);
+  assert.equal(table.state.handouts.length, 1); // shown, not copied
+  assert.match(tool.fn({ id: 'h-nope' }), /No such handout/);
+});

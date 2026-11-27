@@ -616,7 +616,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
     **M** to measure, Shift on release shares it.
 - **Handouts** (the **Handouts** tab): a title, a text (letter, note, wanted poster) and/or an uploaded
   picture; **Keep for later** or **Show everyone**, or tick players and **Show to** them. Showing again pops
-  it up again; **Remove** takes it away. The AI uses `handout`.
+  it up again; **Remove** takes it away. The AI uses `handout` (`id=` shows a prepared one; `look_at_table` lists them all).
 - **Rewards** (the **Rewards** tab): prepare rewards in advance; players never see them until given.
   **New reward** opens the editor: title, flavour text, gold, levels, text lines; **Add item** / **Add spell**
   open the Give item / Grant spell pickers and put what you pick in the reward (click or right-click an icon

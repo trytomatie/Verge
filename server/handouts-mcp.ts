@@ -17,13 +17,14 @@ export function handoutTools({ run, st, storeMap }: { run: Run; st: () => GameSt
       description:
         'Show players a handout: it pops up on their screens (a picture fit to a window, a text on parchment) and stays in their Handouts list. ' +
         'Give text (a letter, note, wanted poster; up to 4000 characters) and/or image_path (a PNG/JPEG/WEBP file on this machine, up to 25 MB). ' +
-        'to: player or PC names (default everyone). show=false only stores it for the DM to show later. remove=<id> deletes one.',
+        'to: player or PC names (default everyone). show=false only stores it for the DM to show later. id=<id> shows a prepared or earlier handout (look_at_table lists them) instead of making one. remove=<id> deletes one.',
       shape: {
         title: z.string().optional(),
         text: z.string().optional(),
         image_path: z.string().optional(),
         to: z.array(z.string()).optional().describe('Player or PC names; default everyone'),
         show: z.boolean().optional(),
+        id: z.string().optional().describe('Show this existing handout (to: who) instead of making a new one'),
         remove: z.string().optional().describe('A handout id to delete instead'),
       },
       fn: a => {
@@ -38,6 +39,7 @@ export function handoutTools({ run, st, storeMap }: { run: Run; st: () => GameSt
             to.push(p.id);
           }
         }
+        if (a.id) return run('handoutShow', { id: a.id, to });
         let image: string | undefined;
         if (a.image_path) {
           if (!storeMap) return 'Refused: picture uploads are not set up on this server';
