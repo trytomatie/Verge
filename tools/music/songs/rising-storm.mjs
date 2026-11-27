@@ -22,12 +22,13 @@ const instruments = {
   tom:      { bank: 128, prog: 16, gain: 0.5, pan: -0.15 },
 };
 
+// a simple hook (long-short-short-long, mostly steps) repeated and moved a step; long held notes in the chorus
 const A = { ch: ['F#m', 'D', 'E', 'F#m', 'F#m', 'D', 'E', 'C#'], mel: [
-  'C#5:2 F#5:1 A5:1 C#6:2 B5:1 A5:1', 'A5:2 F#5:1 D5:1 F#5:2 A5:2', 'B5:2 G#5:1 E5:1 G#5:2 B5:2', 'A5:2 C#6:2 F#6:4',
-  'F#6:2 E6:1 C#6:1 A5:2 C#6:2', 'D6:2 C#6:1 A5:1 F#5:2 A5:2', 'E6:2 D6:1 B5:1 G#5:2 B5:2', 'C#6:2 E#6:2 G#6:4'] };
+  'C#6:3 B5:1 A5:2 C#6:2', 'D6:3 C#6:1 A5:4', 'B5:3 A5:1 G#5:2 B5:2', 'A5:2 B5:2 C#6:4',
+  'C#6:3 B5:1 A5:2 C#6:2', 'F#6:3 E6:1 D6:4', 'E6:3 D6:1 B5:2 E6:2', 'C#6:2 E#6:2 G#6:4'] };
 const B = { ch: ['D', 'E', 'C#m', 'F#m', 'D', 'E', 'C#', 'C#'], mel: [
-  'F#6:6 A6:2', 'G#6:4 E6:2 B5:2', 'C#6:4 E6:2 G#6:2', 'F#6:4 A6:4',
-  'D6:2 F#6:2 A6:4', 'B6:6 G#6:2', 'E#6:4 G#6:4', 'C#7:8'] };
+  'F#6:6 E6:2', 'G#6:6 F#6:2', 'E6:6 F#6:2', 'F#6:4 A6:4',
+  'A6:6 F#6:2', 'B6:6 G#6:2', 'G#6:4 E#6:4', 'G#6:8'] };
 
 const SECTIONS = [
   { ch: ['F#m', 'F#m', 'D', 'C#'], kind: 'intro' },
