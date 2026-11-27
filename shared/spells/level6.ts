@@ -21,7 +21,7 @@ export const LEVEL6: Record<string, SpellDef> = {
   'globe of invulnerability': S(6, 'area', 'abj', 'A', 'self', 'VSM', 'C1m', 'SW', { shape: 'circle', size: 10, origin: 'self', globe: true, zone: { on: [] } }),
   'guards and wards': S(6, 'util', 'abj', '10m', 'touch', 'VSM', '24h', 'BW'),
   'harm': S(6, 'save', 'nec', 'A', 60, 'VS', 'inst', 'C', { save: 'con', dmg: '14d6', type: 'necrotic', half: true, noKill: true, drainMax: true }),
-  'heal': S(6, 'heal', 'evo', 'A', 60, 'VS', 'inst', 'CD', { dmg: '70', noMod: true, cures: ['blinded', 'deafened'], up: { dmg: '10' } }),
+  'heal': S(6, 'heal', 'evo', 'A', 60, 'VS', 'inst', 'CD', { dmg: '70', noMod: true, living: true, cures: ['blinded', 'deafened'], up: { dmg: '10' } }),
   "heroes' feast": S(6, 'util', 'con', '10m', 30, 'VSM', 'inst', 'CD'),
   'magic jar': S(6, 'util', 'nec', '1m', 'self', 'VSM', 'special', 'W'),
   'mass suggestion': S(6, 'save', 'enc', 'A', 60, 'VM', '24h', 'BKSW', { save: 'wis', cond: 'charmed', count: 12 }),

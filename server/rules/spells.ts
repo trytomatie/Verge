@@ -129,6 +129,7 @@ export function spellTurnStart(ctx: Ctx, c: Character) {
   surfaceTurnStart(ctx, c, tokenOfChar(s, c.id)); // fire, acid, ice, grease under it (optional rule)
   smiteTurnStart(ctx, c);
   ridersTurnStart(ctx, c);
+  boltCheck(ctx);
   if (isOut(c)) return;
   controlTurnStart(ctx, c); // Command, Confusion, Crown of Madness, Eyebite's panic
   for (const x of Object.values(s.characters)) {
@@ -543,7 +544,8 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
   const pre: CastingInfo = { ctx, c, me, key, sp: SPELLS[key], targets, slot: a.slot, meta: a.meta };
   const no = classHooks.casting(pre);
   if (no) return no;
-  if (/V/.test(pre.sp.comp) && !a.prepaid && inSilence(ctx, c)) return refuse('err.silenced'); // inside Silence: no spoken spells
+  const subtle = Array.isArray(a.meta) && a.meta.includes('subtle'); // Subtle Spell: no words, no gestures to see
+  if (/V/.test(pre.sp.comp) && !a.prepaid && !subtle && inSilence(ctx, c)) return refuse('err.silenced'); // inside Silence: no spoken spells
   const base = a.fromItem?.noConc && pre.sp.conc ? { ...pre.sp, conc: false } : pre.sp; // Ring of Invisibility, potions: no concentration
   // no pick sent: the first option (Lesser Restoration: the first condition a target has)
   const fits = (k: string) => base.pickAs !== 'cures' || targets.some(x => { const tc = charOfToken(s, x.id); return !!tc && (has(tc, k) || tc.conditions.some(y => y.startsWith(`${k}:`))); });
@@ -579,7 +581,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
     }
   }
   // Counterspell: a foe within 60 ft that sees the caster may stop it (an AI or NPC at once, a player is asked)
-  if (sp.lvl && !a.prepaid && !again && !moveMark && sp.time !== 'reaction') {
+  if (sp.lvl && !a.prepaid && !again && !moveMark && sp.time !== 'reaction' && !subtle) {
     const cs = tryCounter(ctx, c, me, key, slot, sp.lvl, targets, a);
     if (cs === 'stopped') return { data: { countered: true } };
     if (cs === 'wait') return { data: { waiting: 'counterspell' } };
@@ -797,7 +799,9 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         return { data: { zone: at }, hold: { targets: [], at } };
       }
       const size = sp.size! + Math.max(0, slot - sp.lvl) * (sp.up?.size || 0); // Confusion: +5 ft a level
-      let inside = bodies(s).filter(b => !has(b.c, 'dead') && inArea(s, sp.shape!, size, sp.origin!, me, at, b.t, sp.width) && (!sp.foes || hostile(c, b.c)));
+      // walls stop the spell: only creatures with a clear line to its point of origin (the aimed square, or the caster)
+      const from = sp.origin === 'point' ? { x: at[0], y: at[1], size: 1 } : me;
+      let inside = bodies(s).filter(b => !has(b.c, 'dead') && inArea(s, sp.shape!, size, sp.origin!, me, at, b.t, sp.width) && (!sp.foes || hostile(c, b.c)) && boxesSee(scene(s), from, b.t));
       const off = inside.filter(b => unaffected(ctx, sp, b.c) || (sp.pool && sp.cond === 'asleep' && sleepless(ctx, b.c))); // Calm Emotions: humanoids; Sleep: not undead or the charm-immune
       if (off.length) {
         ctx.log('act', msg('log.unaffected', { _sp: spKey(key), names: off.map(b => name(b.c)).join(', ') }), { who });
@@ -993,6 +997,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const d = pointFt(s, me, at);
       if (d > (sp.range || 0)) return refuse('err.tooFarFor', { d, what: nm, ft: sp.range || 0 });
       if (!freeAt(s, at[0], at[1], me.size, me.id)) return refuse('err.squareTaken');
+      if (!sp.passenger && !boxesSee(scene(s), me, { x: at[0], y: at[1], size: me.size })) return refuse('err.noSightSquare'); // Misty Step: a space you can see (Dimension Door: one you describe)
       // Dimension Door: one willing creature within 5 ft comes along (the pick, or a target token)
       let rider: Token | undefined;
       if (sp.passenger) {
@@ -1191,7 +1196,21 @@ const movedHook = spellHooks.moved;
 spellHooks.moved = (ctx, t, path, willing) => {
   movedHook?.(ctx, t, path, willing);
   boomingMoved(ctx, t, path, willing);
+  boltCheck(ctx);
 };
+
+/** Witch Bolt ends once its target is out of range, behind total cover, down or gone (PHB). */
+function boltCheck(ctx: Ctx) {
+  const s = ctx.state;
+  for (const c of Object.values(s.characters)) {
+    for (const e of [...(c.effects || [])]) {
+      const sp = SPELLS[e.spell];
+      if (!sp?.repeatDmg) continue;
+      const me = tokenOfChar(s, c.id), t = e.on ? tokenOf(s, e.on) : undefined, tc = t && charOfToken(s, t.id);
+      if (!me || !t || !tc || isOut(tc) || gap(s, me, t) > (sp.range || 30) || !boxesSee(scene(s), me, t)) endEffect(ctx, c, e);
+    }
+  }
+}
 
 /** Invisibility ends when the creature attacks or casts a spell, and stays ended (Greater Invisibility doesn't). */
 export function reveal(ctx: Ctx, c: Character) {

@@ -32,7 +32,7 @@ export const LEVEL3: Record<string, SpellDef> = {
   'lightning bolt': S(3, 'area', 'evo', 'A', 'self', 'VSM', 'inst', 'SW', { shape: 'line', size: 100, origin: 'self', save: 'dex', dmg: '8d6', type: 'lightning', half: true, up: { dmg: '1d6' } }),
   'magic circle': S(3, 'util', 'abj', '1m', 10, 'VSM', '1h', 'CKPW', { up: {} }),
   'major image': S(3, 'util', 'ill', 'A', 120, 'VSM', 'C10m', 'BKSW', { up: {} }), // a 6th-level slot: it lasts until dispelled
-  'mass healing word': S(3, 'heal', 'evo', 'B', 60, 'V', 'inst', 'C', { dmg: '1d4', count: 6, up: { dmg: '1d4' } }),
+  'mass healing word': S(3, 'heal', 'evo', 'B', 60, 'V', 'inst', 'C', { dmg: '1d4', count: 6, living: true, up: { dmg: '1d4' } }),
   'meld into stone': S(3, 'util', 'tra', 'A+r', 'touch', 'VS', '8h', 'CD'),
   'nondetection': S(3, 'util', 'abj', 'A', 'touch', 'VSM', '8h', 'BRW'),
   'phantom steed': S(3, 'util', 'ill', '1m+r', 30, 'VS', '1h', 'W'),

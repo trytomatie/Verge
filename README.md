@@ -228,13 +228,14 @@ has reconnected by itself.
   or sound like?", "What do you say, and to whom?"): type a few words (up to 200 characters), Enter casts, Esc cancels
   without spending anything. Your words go into the log and to the DM, who decides what happens. A card above the bar
   says "sent to the DM" for a few seconds (click it to close it sooner); the DM's answer comes in the story or as a ruling. When a foe within 60 ft casts a spell and you
-  could **Counterspell**, a box asks you; the spell waits for your answer. A spell that does more with a higher slot
+  could **Counterspell**, a box asks you; the spell waits for your answer (a Subtle spell can't be countered). A spell that does more with a higher slot
   asks "Cast at which level?" first; ritual spells can be cast without a slot outside a fight. A sorcerer's
   cast menu also shows their Metamagic (sorcery point cost; greyed when it doesn't fit or points are short),
   cantrips included. Scorching
   Ray, Magic Missile and Eldritch Blast take one pick per ray/dart/beam (click a creature again to stack).
-  One concentration spell at a time (a new one ends the old one, damage asks for a CON save; **Stop concentrating**
-  on the hotbar ends it yourself, free and at any time). Spiritual
+  One concentration spell at a time (a new one ends the old one; damage asks for a CON save, one per hit even when
+  it has two damage types; 0 HP or being stunned, paralyzed or asleep ends it, also when the DM sets it; **Stop concentrating**
+  on the hotbar ends it yourself, free and at any time). Cure Wounds, Healing Word and the other PHB healing spells that say so don't heal undead or constructs. Spiritual
   Weapon, Flaming Sphere & co. attack again on later turns without a slot; Hex and Hunter's Mark move for
   free once their target drops. When you're hit (or Magic Missile is coming) and could cast **Shield** (or are hurt and could answer
   with **Hellish Rebuke**), a box asks you; unanswered by the end of the turn means no. The same box offers
@@ -262,7 +263,9 @@ has reconnected by itself.
   Actions tab or your token's right-click menu. It's a free action; in a fight only on your turn. A locked door
   doesn't open: the log says so, a padlock shows on it from then on, and the DM decides how you get through.
 - **Sight and darkness:** walls block sight: no attacking or casting at what you can't see, and creatures
-  behind cover (part of a wall, another creature) get +2 or +5 AC. In dim or dark scenes you see what your
+  behind cover (part of a wall, another creature) get +2 or +5 AC. Area spells stop at walls (a Fireball
+  doesn't reach round a corner), Misty Step only goes to a square you can see, and Witch Bolt ends once its
+  target is out of range or behind a wall. In dim or dark scenes you see what your
   torch or lantern (carried in the inventory) or the DM's lights light up; darkvision sees the dark in grey.
   Enemies outside your sight aren't shown, places you saw before stay dimmed. Attacking what you can't see
   is at disadvantage; attacking someone who can't see you is at advantage. A creature that attacks (or casts

@@ -93,6 +93,7 @@ export interface SpellDef {
   pickTemp?: Record<string, string>; // pick -> temporary HP dice (Enhance Ability, Bear's Endurance: con -> 2d6)
   minInt?: number; // creatures with a lower INT score are unaffected (Tasha's Hideous Laughter: 5)
   humanoid?: boolean; // only humanoids (Crown of Madness, Dominate Person): a known other type is unaffected
+  notUndead?: boolean; // undead are unaffected (Hold Monster)
   longer?: Record<number, number>; // slot level -> duration in rounds from that slot up (Hex 3: 8 hours, Dominate Beast 5: 10 minutes)
   later?: string; // more damage at the end of the target's next turn after a hit (Melf's Acid Arrow 2d4; upcast by up.dmg)
   missHalf?: boolean; // a missed attack still deals half the damage (Melf's Acid Arrow)

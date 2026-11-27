@@ -161,7 +161,13 @@ other PCs and runs the table).
   non-PHB spell, and each audit group checks its levels hold exactly the PHB spells plus that list. Engine:
   `server/rules/spells.ts` (`castSpell` from `use` with `slot`/`ritual`; `spellTurnStart/End`,
   `spellFightOver`, `spellRested` from combat.ts; `spellHooks` in core.ts for concentration saves,
-  incapacitation, marks/smites, Shield (`hit`) and Hellish Rebuke (`hurt`)). Lasting spells are
+  incapacitation, marks/smites, Shield (`hit`) and Hellish Rebuke (`hurt`); one concentration save per hit: `damage
+  {noConc}` and applyHit sums the typed parts; `markDown` (0 HP, also the DM's setHp) and `setConditions` end it too).
+  Areas only reach creatures with a clear line (`boxesSee`) to the point of origin. Battle QA scenarios against the
+  PHB: `tests/bqa-spells.test.ts`. Known gaps: "a creature you can see" spells (Hold Person, Magic Missile, Healing
+  Word...) only check walls, not darkness or invisibility; no cover bonus on DEX saves; cantrips can't be countered;
+  no material components or costs; familiars keep their attacks and can't be dismissed; Find Familiar offers only
+  the six beasts with sprites; Witch Bolt doesn't end when the caster acts otherwise. Lasting spells are
   `Character.effects` on the caster (rounds left, counted at the caster's turn start; conditions on the
   targets come off when it ends; end-of-turn saves; auras); fights end minute-long ones, rests the rest.
   **Cast notes**: `shared/spells/notes.ts` `NOTE_SPELLS` (spell key -> question kind, i18n `note.ask.<kind>`;

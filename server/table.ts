@@ -27,7 +27,7 @@ import { askSceneChange, sceneReadyHandlers } from './sceneready.ts';
 import { timeHandlers } from './time.ts';
 import { provokingWalk } from './rules/opportunity.ts';
 import { advance } from './rules/combat.ts';
-import { stuckBy } from './rules/core.ts';
+import { spellHooks, stuckBy } from './rules/core.ts';
 import { sizeSquares } from '../shared/statblock.ts';
 import { cellFeet, cellsToSquares, perSquare, sizeCells } from '../shared/grid.ts';
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
@@ -546,7 +546,9 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     if (!isDmSide(ctx.actor)) return 'Only the DM sets conditions';
     const c = ctx.state.characters[a.char];
     if (!c) return 'No such character';
+    const before = c.conditions;
     c.conditions = a.conditions.map(String);
+    for (const k of c.conditions) if (!before.includes(k)) spellHooks.cond?.(ctx, c, k); // stunned, asleep...: concentration ends
   },
 
   /** Which side a creature fights on (an enemy that surrenders turns neutral, a charmed one an ally). */
@@ -665,6 +667,7 @@ export function markDown(ctx: Ctx, c: Character, revive = false) {
   if (c.sheet.hp.cur <= 0) {
     c.conditions.push(c.kind === 'pc' ? 'down' : 'dead');
     if (!was) ctx.log('act', msg(c.kind === 'pc' ? 'log.goesDown' : 'log.dies', { name: c.sheet.name }));
+    if (!was) spellHooks.cond?.(ctx, c, 'down'); // 0 HP (also set by hand): concentration ends
   } else {
     c.conditions = c.conditions.filter(x => x !== 'stable');
     if (was) {

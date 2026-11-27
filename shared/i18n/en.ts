@@ -1393,6 +1393,7 @@ export const en: Record<string, string> = {
   'log.oaAttack': '{name} lashes out at {target} (opportunity attack)',
   'log.oaWait': "{target} leaves {name}'s reach: opportunity attack?",
   'err.noSight': "Can't see {name} from here: a wall is in the way",
+  'err.noSightSquare': "Can't see that square from here: a wall is in the way",
   'dm.tool.light': 'Lights',
   'dm.tool.lightTip': 'Brush: click a square to place a light (20 ft bright, 20 ft dim), again to remove it (Esc stops)',
   'dm.tool.lightLevel': 'Light: {level}',
