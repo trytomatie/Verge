@@ -16,16 +16,19 @@ export const templateOf = (s: GameState, charId?: Id): NpcTemplate | undefined =
 };
 
 /** How an NPC talks: from a character (a placed copy shares its template's line) or a speaker name (a
- *  character, then a library entry; "Kobold 2" finds "Kobold"). undefined when nothing is set. */
+ *  character, then a library entry; "Kobold 2" finds "Kobold"). Without a library voice, the character's own
+ *  sheet: a "Voice:" line in its notes, else its role (a companion made on the map has no library entry).
+ *  undefined when nothing is set. */
 export function talksLike(s: GameState, who: { charId?: Id; name?: string }): { name: string; voice: string } | undefined {
   let tpl = templateOf(s, who.charId);
-  if (!tpl && who.name) {
-    const n = low(who.name), bare = n.replace(/\s+\d+$/, '');
-    const c = Object.values(s.characters).find(x => x.kind === 'npc' && low(x.sheet.name) === n);
-    tpl = (c && templateOf(s, c.id)) || Object.values(s.library).find(t => low(t.sheet.name) === n || low(t.sheet.name) === bare);
-  }
+  const n = low(who.name || ''), bare = n.replace(/\s+\d+$/, '');
+  const c = (who.charId ? s.characters[who.charId] : undefined) || (n ? Object.values(s.characters).find(x => low(x.sheet.name) === n) : undefined);
+  if (!tpl && n) tpl = (c && templateOf(s, c.id)) || Object.values(s.library).find(t => low(t.sheet.name) === n || low(t.sheet.name) === bare);
   const voice = tpl?.voice?.trim();
-  return tpl && voice ? { name: tpl.sheet.name, voice } : undefined;
+  if (tpl && voice) return { name: tpl.sheet.name, voice };
+  if (!c) return undefined;
+  const own = c.sheet.notes?.match(/^\s*voice:\s*(.+)$/im)?.[1].trim() || c.sheet.role?.trim();
+  return own ? { name: c.sheet.name, voice: cut(own, 240) } : undefined;
 }
 
 /** "How Old Mags talks: ..." for a tool result, or ''. */

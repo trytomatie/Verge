@@ -103,7 +103,9 @@ export function seatLook(s: GameState, pid: Id, label: string): string {
   const L: string[] = [];
   const st = statsOf(me);
   const cls = me.sheet.cls || (me.sheet.classId ? `${me.sheet.classId} ${me.sheet.level}` : `level ${me.sheet.level}`);
-  L.push(`You are ${me.sheet.name}${me.sheet.race ? `, ${me.sheet.race}` : ''} ${cls}, played by ${label}.${me.sheet.role ? ` ${cut(me.sheet.role, 120)}` : ''}`);
+  L.push(`You are ${me.sheet.name}${me.sheet.race ? `, ${me.sheet.race}` : ''} ${cls}, played by ${label}.${me.sheet.role ? ` ${cut(me.sheet.role, 240)}` : ''}`);
+  // the sheet's notes: personality, backstory, how they play (the player's own sheet text, so nothing secret)
+  if (me.sheet.notes?.trim()) L.push(`Who you are (your sheet's notes): ${cut(me.sheet.notes.trim().replace(/\s*\n\s*/g, ' '), 900)}`);
   const hp = me.sheet.hp;
   const conds = me.conditions.filter(x => !x.startsWith('mark:'));
   const pool = hitDice(s, me);

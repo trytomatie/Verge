@@ -109,6 +109,12 @@ test('look: own sheet and what the PC sees; no hidden token, NPC stats, secrets 
   assert.match(t, /Kobold \(enemy\), at \(5,1\), 20 ft away, HP 100%/);
   assert.match(t, /Zib \(ally PC\), at \(2,1\), 5 ft away, next to you/);
   for (const leak of ['Lurker', 'fire-stone', 'DM SECRET', 'Dagger', '+4']) assert.ok(!t.includes(leak), leak);
+  assert.ok(!t.includes('Who you are'), 'no notes, no line');
+  // the sheet's notes (personality, backstory) reach the seat
+  const me = Object.values(table.state.characters).find(c => c.sheet.name === 'Wen')!;
+  table.act(DM, { type: 'setSheet', char: me.id, patch: { notes: 'Scolds people while bandaging them.\nWants Chris back in the family.' } });
+  assert.match(await call(wen, 'look'), /Who you are \(your sheet's notes\): Scolds people while bandaging them\. Wants Chris back/);
+  table.act(DM, { type: 'setSheet', char: me.id, patch: { notes: '' } });
   table.act(DM, { type: 'updateToken', token: 'tl', hidden: false });
   assert.match(await call(wen, 'look'), /Lurker/);
   table.act(DM, { type: 'updateToken', token: 'tl', hidden: true });

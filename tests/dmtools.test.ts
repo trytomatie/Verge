@@ -58,6 +58,14 @@ test('NPC voices: create_npc and update_npc set it; say, talk and look_at_table 
   assert.equal(talksLike(s, { charId: kob2.id })?.voice, 'hisses, calls everyone "softskin"');
   assert.equal(talksLike(s, { name: 'Kobold 7' })?.name, 'Kobold'); // a numbered copy's name finds the template
   assert.equal(talksLike(s, { name: 'Wen' }), undefined);
+  // no library entry (a companion made on the map): the sheet's "Voice:" line in its notes, else its role
+  const w = Object.values(s.characters).find(c => c.sheet.name === 'Wen')!;
+  const sheet0 = { ...w.sheet };
+  w.sheet.role = 'Cousin, healer.';
+  assert.equal(talksLike(s, { name: 'Wen' })?.voice, 'Cousin, healer.');
+  w.sheet.notes = 'Iron body.\nVoice: slow, few words. "Behind me."\nMore.';
+  assert.deepEqual(talksLike(s, { charId: w.id }), { name: 'Wen', voice: 'slow, few words. "Behind me."' });
+  w.sheet = sheet0;
   // a placed copy also works for update_npc
   assert.match(await call('update_npc', { npc: 'Kobold 2', voice: 'hisses' }), /Updated Kobold/);
 
