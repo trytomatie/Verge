@@ -28,6 +28,7 @@ import { romanceEn } from './romance.en.ts';
 import { restEn } from './rest.en.ts';
 import { flowEn } from './flow.en.ts';
 import { classUiEn } from './classui.en.ts';
+import { monstersEn } from './monsters.en.ts';
 
 export const en: Record<string, string> = {
   ...flowEn, // the DM's flow: new campaign, invite, saved, connection, desktop controls, DM link page
@@ -54,6 +55,7 @@ export const en: Record<string, string> = {
   ...romanceEn, // relationships: romance setting, likes, stages
   ...restEn, // hit dice, the short rest card
   ...classUiEn, // preparing spells, copying into a spellbook, swapping a known spell
+  ...monstersEn, // monsters using their whole stat block: breath weapons, legendary and lair actions, loot
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
   'app.connecting': 'Connecting...',

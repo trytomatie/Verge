@@ -157,6 +157,7 @@ export function cleanTemplate(x: unknown): NpcTemplate | string {
     abilities,
     ac: num(sh.ac, 1, 40, 10),
     speed: num(sh.speed, 0, 200, 30),
+    ...cleanSpeeds(sh.speeds),
     initBonus: num(sh.initBonus, -10, 30, mod(abilities.dex)),
     hp: { cur: hpMax, max: hpMax, temp: 0 },
     saves,
@@ -190,7 +191,20 @@ export function cleanTemplate(x: unknown): NpcTemplate | string {
   const ci = words(t.condImmune, CONDITIONS);
   if (ci.length) out.condImmune = ci;
   if (Object.keys(barks).length) out.barks = barks;
+  if (t.knockOut === true) out.knockOut = true;
   return out;
+}
+
+/** Other speeds (fly, swim, climb, burrow in ft, hover) from anything; none = no field. */
+function cleanSpeeds(x: unknown): { speeds?: NonNullable<Sheet['speeds']> } {
+  if (!x || typeof x !== 'object') return {};
+  const v = x as Record<string, unknown>, out: NonNullable<Sheet['speeds']> = {};
+  for (const k of ['fly', 'swim', 'climb', 'burrow'] as const) {
+    const n = num(v[k], 0, 500, 0);
+    if (n > 0) out[k] = n;
+  }
+  if (v.hover === true && out.fly) out.hover = true;
+  return Object.keys(out).length ? { speeds: out } : {};
 }
 
 /* ------------------------------------------------------------------------- import */
@@ -256,6 +270,15 @@ export function parseStatBlock(text: string): Record<string, any> {
   }
   const sp = field(/^Speed\s+(\d+)/i);
   if (sp) sheet.speed = +sp[1];
+  const spd = field(/^Speed\s+(.+)/i);
+  if (spd) {
+    const speeds: Record<string, number | boolean> = {};
+    for (const m of spd[1].matchAll(/\b(fly|swim|climb|burrow)\s+(\d+)/gi)) speeds[m[1].toLowerCase()] = +m[2];
+    if (/hover/i.test(spd[1])) speeds.hover = true;
+    if (Object.keys(speeds).length) sheet.speeds = speeds;
+  }
+  const gear = field(/^Gear\s+(.+)/i); // 2024: what it carries (its loot pile when it dies, server/rules/monster-actions.ts)
+  if (gear) sheet.inventory = gear[1].split(/,\s*/).map(x => x.trim()).filter(Boolean);
   const init = field(/^Initiative\s+([+-]\d+)/i);
   if (init) sheet.initBonus = +init[1];
 
@@ -306,14 +329,28 @@ export function parseStatBlock(text: string): Record<string, any> {
   let section = 'traits';
   const entries: { section: string; name: string; text: string }[] = [];
   let list = false; // the line before was a spell list ("1/day each: darkness"): it ends without a full stop
+  let lairN = 0;
   for (const l of lines.slice(bodyFrom)) {
     if (HEADINGS.test(l)) {
       section = l.toLowerCase();
       continue;
     }
+    // the legendary actions preamble says how many a round (2014 "can take 3", 2024 "Legendary Action Uses: 3")
+    const legN = section === 'legendary actions' && /(?:can take (\d+) legendary actions|legendary action uses:?\s*(\d+))/i.exec(l);
+    if (legN) {
+      entries.push({ section: 'traits', name: 'Legendary Actions', text: `${legN[1] || legN[2]} per round.` });
+      continue;
+    }
+    // lair actions are often a bullet list without names
+    if (section === 'lair actions' && /^[•*-]\s*/.test(l)) {
+      entries.push({ section, name: `Lair Action ${++lairN}`, text: l.replace(/^[•*-]\s*/, '') });
+      list = false;
+      continue;
+    }
     const m = /^([A-Z][^.:]{0,60})\.\s+(.+)$/.exec(l);
     const last = entries[entries.length - 1];
-    if (m && m[1].split(' ').length <= 7 && (!last || list || /[.!?)"]$/.test(last.text))) entries.push({ section, name: m[1].trim(), text: m[2] });
+    // words outside brackets: "Arc Lash (Recharge after a Short or Long Rest)" is a name
+    if (m && m[1].replace(/\([^)]*\)/g, '').trim().split(' ').length <= 7 && (!last || list || /[.!?)"]$/.test(last.text))) entries.push({ section, name: m[1].trim(), text: m[2] });
     else if (last && last.section === section) last.text += ' ' + l;
     // text before the first entry of a section (the legendary actions preamble) is skipped
     list = /^(cantrips|\d(?:st|nd|rd|th)[- ]level|at will|\d\s*\/\s*day)/i.test(l);

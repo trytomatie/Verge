@@ -151,10 +151,13 @@ export const sceneHandlers: Record<string, Handler> = {
   /** Rename a scene, change its grid or its entry ("x,y", '' or null clears it); squares that fall off a
    *  smaller grid lose their walls/fog/entry and tokens move back inside. `fine` (or a grid with feet 1 / 5+)
    *  switches between 5 ft squares and 1 ft cells: tokens, walls, fog and entry convert (shared/grid.ts). */
-  sceneUpdate(ctx, a: { id: string; name?: string; grid?: Partial<Grid>; entry?: string | null; fine?: boolean; space?: string | null; over?: string | null }) {
+  sceneUpdate(ctx, a: { id: string; name?: string; grid?: Partial<Grid>; entry?: string | null; fine?: boolean; space?: string | null; over?: string | null; lair?: boolean }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM edits scenes';
     const sc = ctx.state.scenes[a.id];
     if (!sc) return 'No such scene';
+    // the scene is a creature's lair: its lair actions go off on initiative 20 (rules/monster-actions.ts)
+    if (a.lair === true) sc.lair = true;
+    else if (a.lair === false) delete sc.lair;
     if (a.name !== undefined) {
       const name = cleanName(a.name);
       if (!name) return 'Give the scene a name';

@@ -27,6 +27,7 @@ import { romanceDe } from './romance.de.ts';
 import { restDe } from './rest.de.ts';
 import { flowDe } from './flow.de.ts';
 import { classUiDe } from './classui.de.ts';
+import { monstersDe } from './monsters.de.ts';
 
 export const de: Record<string, string> = {
   ...flowDe, // Ablauf für die SL: neue Kampagne, Einladen, Gespeichert, Verbindung, Desktop, DM-Link-Seite
@@ -53,6 +54,7 @@ export const de: Record<string, string> = {
   ...romanceDe, // Beziehungen: Romanze, Vorlieben, Stufen
   ...restDe, // Trefferwürfel, die Karte der kurzen Rast
   ...classUiDe, // Zauber vorbereiten, ins Zauberbuch schreiben, bekannte Zauber tauschen
+  ...monstersDe, // Monster nutzen ihren ganzen Werteblock
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
   'app.connecting': 'Verbinde...',

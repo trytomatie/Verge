@@ -21,6 +21,7 @@ import { recordStep } from '../replay.ts';
 import { addRuling, gambitRuling } from '../dmtools.ts';
 import { CONDITIONS } from '../../shared/statblock.ts';
 import { surfaceFightOver, surfaceRound, surfaceThrow } from './surfaces.ts';
+import { afterTurn, fightOver as abilitiesFightOver, lairTurn, turnStart as abilityTurnStart, useAbility } from './monster-actions.ts';
 import { backMsg, charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import { moveFeet, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
 import { boxesSee } from '../../shared/vision.ts';
@@ -53,6 +54,7 @@ function startTurn(ctx: Ctx, ended?: Id) {
     dropConds(c, x => x === 'dodging');
     hooks.turnStart(ctx, c);
     spellTurnStart(ctx, c); // durations count down, auras
+    abilityTurnStart(ctx, c); // legendary actions back, recharge rolls (rules/monster-actions.ts)
   }
   ctx.emit({ type: 'turn', token: tok.id, name: c ? name(c) : tok.name || '?', ...(ended ? { ended } : {}) });
   recordStep(s); // fight replay: the new turn is a step of its own (server/replay.ts)
@@ -85,6 +87,7 @@ export function advance(ctx: Ctx, skip?: (tokenId: Id) => boolean, ended?: Id) {
     dropConds(c, x => x === 'dashing' || x === 'disengaged');
     spellTurnEnd(ctx, c); // end-of-turn saves (Hold Person)
     hooks.turnEnd(ctx, c);
+    afterTurn(ctx, c); // repeat saves against monster abilities, other creatures' legendary actions
   }
   for (let i = 0; i < cb.order.length; i++) {
     cb.turn++;
@@ -101,6 +104,7 @@ export function advance(ctx: Ctx, skip?: (tokenId: Id) => boolean, ended?: Id) {
     }
     if (canAct(ctx, cb.order[cb.turn].tokenId, skip)) break;
   }
+  lairTurn(ctx); // initiative 20 passed: the lair acts (Scene.lair)
   startTurn(ctx, ended);
   const n = current(ctx);
   return { token: n.tok?.id, name: n.c ? name(n.c) : n.tok?.name, kind: n.c?.kind, player: holderOf(s, n.c), round: cb.round };
@@ -289,6 +293,7 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       const dc = Math.max(0, ...watchers.map(b => 10 + checkBonus(b.c.sheet, 'perception')));
       const ok = total >= dc;
       if (ok) addCond(c, 'hidden');
+      if (ok) (c.resources ??= {}).stealth = total; // what a Search must beat (rules/monster-actions.ts)
       if (ok) delete me.seenAt; // hidden again: players no longer know its square
       ctx.log('roll', msg(ok ? 'log.hideOk' : 'log.hideFail', { total }), { who });
       return { data: { stealth: total, hidden: ok } };
@@ -427,7 +432,8 @@ export const combatHandlers: Record<string, Handler> = {
     });
     if (!fighters.length) return 'Nobody to fight';
     // the party against nobody hostile: the neutral creatures in the fight are who it's against (else they all wait)
-    if (fighters.some(f => f.c.side === 'party') && !fighters.some(f => f.c.side === 'enemy'))
+    // (not when two teams already fight each other: Character.team)
+    if (fighters.some(f => f.c.side === 'party') && !fighters.some(f => f.c.side === 'enemy') && !fighters.some(x => fighters.some(y => hostile(x.c, y.c))))
       for (const f of fighters) if (f.c.kind === 'npc' && f.c.side === 'neutral') { f.c.side = 'enemy'; ctx.log('act', msg('log.turnsHostile', { name: name(f.c) })); }
     delete s.rest; // a fight ends the short rest's hit dice moment (server/rules/hitdice.ts)
     // table rule: PCs of online players wait at the end of the order until their player rolls (rollInitiative)
@@ -447,6 +453,7 @@ export const combatHandlers: Record<string, Handler> = {
     if (shown.length < rolled.length) ctx.log('sys', initLine(rolled), { secret: true });
     if (shown.length) ctx.log('sys', initLine(shown));
     logDifficulty(ctx); // the rating against the table's difficulty setting (secret)
+    lairTurn(ctx); // nobody at 20 or above: the lair acts first
     startTurn(ctx);
     return { data: { order: rolled.map(r => ({ token: r.tokenId, name: name(r.c), init: r.init })) } };
   },
@@ -477,7 +484,7 @@ export const combatHandlers: Record<string, Handler> = {
     if (cb.order.some(o => o.tokenId === t.id)) return 'Already in the fight';
     // as at the start: a neutral joining a fight of the party against nobody hostile (left) is who it's against
     const inFight = cb.order.map(o => charOfToken(s, o.tokenId)).filter((x): x is Character => !!x && !has(x, 'dead'));
-    if (c.kind === 'npc' && c.side === 'neutral' && inFight.some(x => x.side === 'party') && !inFight.some(x => x.side === 'enemy')) {
+    if (c.kind === 'npc' && c.side === 'neutral' && !c.team && inFight.some(x => x.side === 'party') && !inFight.some(x => x.side === 'enemy')) {
       c.side = 'enemy';
       ctx.log('act', msg('log.turnsHostile', { name: name(c) }));
     }
@@ -570,6 +577,7 @@ export const combatHandlers: Record<string, Handler> = {
     surfaceFightOver(ctx); // fire and steam are gone
     ctx.log('sys', msg('log.fightOver'));
     itemsFightOver(ctx); // Ring of Regeneration, Sword of Wounding (server/rules/items.ts)
+    abilitiesFightOver(ctx); // conditions from monster abilities end, dead monsters leave loot (rules/monster-actions.ts)
   },
 
   tactics(ctx, a: { text: string }) {
@@ -647,6 +655,7 @@ export const combatHandlers: Record<string, Handler> = {
       r = tl[0].prop?.hp ? attackObject(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]) : weaponAttack(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]);
     } else if (kind === 'spell') r = castSpell(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, ritual: a.ritual, meta: a.meta, pick: a.item }); else if (thrown) r = throwIt(ctx, c, me, thrown, tl);
     else if (kind === 'act') r = common(ctx, c, me, id, tl, { at: a.at });
+    else if (kind === 'mon') r = useAbility(ctx, c, me, id, tl, a.at); // a stat block ability (rules/monster-actions.ts)
     else if (kind === 'item') r = useItem(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, item: a.item });
     else r = feature(ctx, c, me, id, tl, { at: a.at, dir: a.dir, item: a.item });
     if (isRefusal(r)) return r;
@@ -727,6 +736,7 @@ export const combatHandlers: Record<string, Handler> = {
       } else {
         const res = c.resources || {};
         for (const f of FEATURES) if (f.rest === 'short') delete res[f.id];
+        for (const k of Object.keys(res)) if (k.startsWith('rst:')) delete res[k]; // monster abilities that recharge after a rest
       }
       hooks.rest(ctx, c, a.kind); // Pact Magic slots, Arcane Recovery...
     }

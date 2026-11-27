@@ -14,6 +14,7 @@ import { resisted } from '../../shared/statblock.ts';
 import { giveAway } from '../sight.ts';
 import { adeptIgnores } from './feats.ts';
 import { boxFeet, cellFeet, isFine, nearFt, sizeCells, cellsToSquares } from '../../shared/grid.ts';
+import { flies, flyScene } from '../../shared/monster-actions.ts';
 
 /** Events are held back until the handler succeeds: a refusal halfway through must not animate anything. table.ts act()
  *  does the same for every action; this one still matters when a handler calls another (placeToken -> joinFight)
@@ -70,7 +71,16 @@ export function pointFt(s: GameState, me: Pick<Token, 'x' | 'y' | 'size'>, at: r
   return isFine(scene(s)?.grid) ? boxFeet(me, { x: at[0], y: at[1], size: 1 }, f) : cellFeet(at[0] - me.x, at[1] - me.y, f);
 }
 
-export const hostile = (a: Character, b: Character) => a.side !== b.side && a.side !== 'neutral' && b.side !== 'neutral';
+/** Do they fight each other? Different sides (neutrals fight nobody), or, when both have a team (Character.team: a
+ *  third faction), different teams whatever their sides. */
+export const hostile = (a: Character, b: Character) =>
+  a.team && b.team ? a.team !== b.team : a.side !== b.side && a.side !== 'neutral' && b.side !== 'neutral';
+/** Where stat block rules plug in (set by server/rules/monster-actions.ts): Legendary Resistance on a failed save
+ *  (true = it succeeds instead), a flyer knocked prone falls. */
+export const monsterHooks: {
+  resist?: (ctx: Ctx, c: Character, ab: Ability, against?: string[], from?: SaveFrom) => boolean;
+  prone?: (ctx: Ctx, c: Character) => void;
+} = {};
 export const isOut = (c: Character) => c.conditions.includes('dead') || c.conditions.includes('down') || c.sheet.hp.cur <= 0;
 export const has = (c: Character, cond: string) => c.conditions.includes(cond);
 /** Puts a condition on `c` unless it is immune: its stat block's condition immunities or a class's `immune`
@@ -84,6 +94,7 @@ export function addCond(c: Character, cond: string, ctx?: Ctx): boolean {
     return false;
   }
   c.conditions.push(cond);
+  if (cond === 'prone' && ctx) monsterHooks.prone?.(ctx, c);
   return true;
 }
 export const dropConds = (c: Character, f: (x: string) => boolean) => void (c.conditions = c.conditions.filter(x => !f(x)));
@@ -206,6 +217,11 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   if (n > 0 && o.type && spellHooks.absorb) n = spellHooks.absorb(ctx, c, n, o.type, o.by); // Absorb Elements (server/rules/spells.ts)
   const type = o.type ? ` ${o.type}` : ''; // shortcut: damage types stay English in every language, translate when it bothers anyone
   if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: n, crit: o.crit || undefined, ...(o.type ? { kind: o.type } : {}) });
+  // an NPC knocked out at 0 HP (Character.knockOut): any more damage kills it
+  if (c.kind === 'npc' && hp.cur <= 0 && has(c, 'down')) {
+    if (n - Math.min(hp.temp, n) > 0) setDead(ctx, c);
+    return;
+  }
   if (c.kind === 'pc' && hp.cur <= 0) {
     // temp HP (given while down) take the hit first; only what gets through counts
     const soaked = Math.min(hp.temp, n);
@@ -529,7 +545,8 @@ export function saveRoll(ctx: Ctx, c: Character, ab: Ability, against?: string[]
   };
   const total = again();
   if (dc === undefined) return total;
-  const final = total < dc ? hooks.saved({ ctx, c, ab, total, dc, again, nat: () => nat, ...from }) : total;
+  let final = total < dc ? hooks.saved({ ctx, c, ab, total, dc, again, nat: () => nat, ...from }) : total;
+  if (final < dc && monsterHooks.resist?.(ctx, c, ab, against, from)) final = dc; // Legendary Resistance
   const tok = tokenOfChar(ctx.state, c.id);
   if (tok) ctx.emit({ type: 'save', token: tok.id, ok: final >= dc }); // the map's "Saved" / "Failed" tag
   return final;
@@ -593,6 +610,9 @@ export function route(s: GameState, t: Token, x: number, y: number): Sq[] | null
   return segmentClear(sc, t, { x, y }, t.size) ? [[t.x, t.y], [x, y]] : findPath(sc, t, { x, y }, t.size);
 }
 
+/** The scene as this creature moves over it: a flyer's skips low obstacles and difficult terrain (shared/monster-actions.ts flyScene). */
+export const moveScene = (s: GameState, c?: Character) => (c && flies(c) ? flyScene(scene(s)) : scene(s));
+
 /** Set while a push, pull or shove moves a creature (not of its own will: Booming Blade doesn't go off). */
 export const forcedWalk = { on: false };
 /** A walk that isn't the creature's own (pushed, pulled, shoved). */
@@ -617,7 +637,7 @@ export function walk(ctx: Ctx, t: Token, x: number, y: number, count = true, pat
   const s = ctx.state;
   const c = t.charId ? s.characters[t.charId] : undefined;
   const eco = c && s.combat?.economy[c.id];
-  if (eco && count) eco.moved += moveFeet(scene(s), path, undefined, t.size); // difficult terrain costs double
+  if (eco && count) eco.moved += moveFeet(moveScene(s, c), path, undefined, t.size); // difficult terrain costs double (not for flyers)
   ctx.emit({ type: 'walk', token: t.id, path, ...(run ? { run: true as const } : {}) });
   const [lx, ly] = path.at(-2)!;
   t.facing = Math.abs(x - lx) >= Math.abs(y - ly) ? (x > lx ? 'right' : 'left') : y > ly ? 'down' : 'up';
