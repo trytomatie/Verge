@@ -48,7 +48,7 @@ export const creatureDe: Record<string, string> = {
   'ce.addSkill': '+ Fertigkeit',
   'ce.remove': 'Entfernen',
   'ce.defenses': 'Abwehr und Sinne',
-  'ce.dmgHint': 'Schadensart anklicken: resistent, immun, anfällig, normal.',
+  'ce.dmgHint': 'Schadensart anklicken: resistent, immun, anfällig, normal. Wucht, Stich und Hieb gibt es auch „nur gegen nichtmagische Angriffe“.',
   'ce.dmg.resist': 'Resistent',
   'ce.dmg.immune': 'Immun',
   'ce.dmg.vulnerable': 'Anfällig',

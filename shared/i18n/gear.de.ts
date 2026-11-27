@@ -1,0 +1,21 @@
+// Ausrüstungsregeln (shared/gear.ts, server/rules/gear.ts): Munition, Laden, vielseitige und geworfene Waffen,
+// teure Zauberkomponenten, Tränke geben; in de.ts eingebunden.
+export const gearDe: Record<string, string> = {
+  'hb.meleeTwoHands': 'Nahkampf, Reichweite {reach} ft, beidhändig (vielseitig)',
+  'hb.feed': 'Trank geben',
+  'hb.feed.text': 'Gib einer Kreatur neben dir einen Trank (auch einer bewusstlosen); er wirkt bei ihr',
+  'err.noAmmo': 'Keine Munition für: {what} ({_ammo})',
+  'err.loading': '{what} muss nachgeladen werden: ein Schuss pro Aktion',
+  'err.noComponent': 'Dieser Zauber braucht {_item} im Gepäck',
+  'err.feedSelf': 'Trink ihn lieber selbst',
+  'err.noPotion': 'Kein Trank zum Geben',
+  'log.feed': '{name} gibt {target}: {_item}',
+  'log.ammoBack': '{name} findet {n} von {spent}x {item} wieder',
+  'log.thrownLands': '{name}: {item} landet auf dem Boden',
+  'log.thrownBack': '{name}: {item} fliegt in die Hand zurück',
+  'log.componentUsed': '{name} verbraucht {item} für {_sp}',
+  'ce.dmg.resistNm': 'Resistent gegen nichtmagische Angriffe (magische Waffen und Zauber wirken voll)',
+  'ce.dmg.immuneNm': 'Immun gegen nichtmagische Angriffe (magische Waffen und Zauber wirken voll)',
+  'ce.dmgTag.resistNm': 'res, nichtmagisch',
+  'ce.dmgTag.immuneNm': 'imm, nichtmagisch',
+};

@@ -200,7 +200,7 @@ export function asOneHit<T>(f: () => T): T {
 /** Damage after resistances and temp HP; at 0 HP a PC fails death saves instead (two on a crit). */
 /** Returns the damage that got through resistances (before temp HP), when the creature wasn't already down. `noConc`: the
  *  caller asks for the concentration save itself (one attack's damage of several types is one source, one save). */
-export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boolean; type?: string; by?: Id; spell?: boolean; noConc?: boolean } = {}): number | undefined {
+export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boolean; type?: string; by?: Id; spell?: boolean; magical?: boolean; noConc?: boolean } = {}): number | undefined {
   if (has(c, 'dead') || has(c, 'banished') || has(c, 'sphered')) return; // banished: off this plane; Otiluke's sphere: nothing gets in
   if (o.by) provoke(ctx, ctx.state.characters[o.by] ?? (t => t?.charId ? ctx.state.characters[t.charId] : undefined)(Object.values(scene(ctx.state)?.tokens || {}).find(t => t.id === o.by)), c);
   const hp = c.sheet.hp;
@@ -208,7 +208,7 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   let n = Math.max(0, Math.round(amount));
   n = Math.max(0, Math.round(hooks.damaged({ ctx, c, amount: n, type: o.type, crit: o.crit, spell: o.spell }))); // class resistances (Rage)
   const pre = n;
-  if (!adeptIgnores(o.by ? ctx.state.characters[o.by] : undefined, o.type)) n = resisted(c.sheet, n, o.type); // a stat block's immunities, resistances, vulnerabilities (Elemental Adept ignores its element's resistance)
+  if (!adeptIgnores(o.by ? ctx.state.characters[o.by] : undefined, o.type)) n = resisted(c.sheet, n, o.type, !!(o.spell || o.magical)); // "nonmagical bludgeoning" & co. only against nonmagical attacks; a stat block's immunities, resistances, vulnerabilities (Elemental Adept ignores its element's resistance)
   // Petrified: resistance to all damage (not on top of a resistance it already has; with a vulnerability they cancel)
   const stone = has(c, 'petrified') && n >= pre && !has(c, 'raging');
   if (stone) n = Math.floor(n / 2);
@@ -296,6 +296,7 @@ export interface Hit {
   cond?: string; // "a,b" for several
   held?: boolean; // waits for a reaction (Shield): not applied now
   by?: Id; // the attacker (for Hellish Rebuke)
+  magical?: boolean; // a magical weapon attack (shared/gear.ts magicalAttack): gets through "nonmagical" resistances
   spell?: boolean; // damage from a spell, also a lasting effect's tick or a hit held for a reaction (Aura of Warding)
   parts?: { damage: number; type?: string }[]; // more damage of its own type (Hex necrotic, a smite's radiant), resisted apart
   timed?: { end: 'start' | 'end'; of: Id }; // its condition ends at the start or end of that creature's next turn
@@ -357,6 +358,7 @@ export interface AttackSpec {
   longRange?: boolean;
   opportunity?: boolean; // an opportunity attack (rules/opportunity.ts); class hooks see it as x.opportunity
   noShot?: boolean; // a ranged attack that sends its own projectile (Throw): no arrow from here
+  magical?: boolean; // a magic weapon (shared/gear.ts magicalAttack): Hit.magical
   offHand?: boolean; // the off-hand attack of two-weapon fighting (Attack.hand: 'off'), told apart from a same-named main-hand weapon
 }
 
@@ -506,7 +508,7 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   const ev = rollEvents.get(r);
   // (not while the target may still answer with Shield: then nobody knows yet)
   if (ev && !(react === 'ask' && tgt.ask)) Object.assign(ev, { total: r.total, res: crit ? 'crit' : hit ? 'hit' : 'miss' }, hit ? { dmg: total + parts.reduce((n, p) => n + p.damage, 0) } : {});
-  const out: Hit = { char: tgt.id, damage: total, crit: crit || undefined, miss: !hit || undefined, type: outType || undefined, by: att.id, spell: a.spell || undefined };
+  const out: Hit = { char: tgt.id, damage: total, crit: crit || undefined, miss: !hit || undefined, type: outType || undefined, by: att.id, spell: a.spell || undefined, ...(a.magical ? { magical: true } : {}) };
   if (parts.length) out.parts = parts;
   if (rider) out.rider = { spell: rider, by: att.id, slot: att.effects?.find(e => e.spell === rider)?.slot ?? 1 };
   if (react === 'ask' && tgt.ask) {

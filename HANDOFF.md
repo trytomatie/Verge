@@ -45,8 +45,8 @@ other PCs and runs the table).
   (same id: its order entry and turn stay). `markDown` (table.ts): the dead stay dead on heals/damage; only the DM's `setHp` or Revivify revives. `shared/hotbar.ts` `hotbarOf()` builds the action
   bar on both sides; `shared/spells.ts` holds spell/weapon/class data. Melee weapons on the bar are melee
   only; `act:throw` carries `options` (`throwablesOf`: thrown weapons, inventory flasks/torch/rock, "nearby")
-  and `use` takes `item` (id or loose name; consumables are used up, thrown weapons aren't tracked); the
-  bar opens a "Throw what?" menu, `useAim` passes `item` through.
+  and `use` takes `item` (id or loose name; consumables are used up, thrown weapons land as a pile, see Equipment
+  rules); the bar opens a "Throw what?" menu, `useAim` passes `item` through.
 - **Classes** (guide and per-class checklist: `docs/classes.md`): the 12 PHB classes and the Artificer (TCE) as data in
   `shared/classes/<id>.ts` (`ClassDef`: hit die, saves, proficiencies, equipment, spellcasting tables,
   subclasses, features with uses/rest/choices, own en/de texts spread into the dictionaries) and behaviour
@@ -523,6 +523,26 @@ other PCs and runs the table).
   `client/src/shop/` (Bag = Inventory, Equipment paper doll, Trade = trade/loot windows + prompt, DmTrade
   tab). Shortcuts: piles are initials markers (no chest sprite), equipping costs no action, unskilled
   armor/heavy STR only warn (speed -10 applies), Unarmored Defense isn't recomputed when armor goes on.
+- **Equipment rules** (PHB 2014): helpers in `shared/gear.ts`, play in `server/rules/gear.ts`, texts
+  `shared/i18n/gear.*.ts`. They apply to PC sheets with `Sheet.gearRules` (set by character creation and once on load
+  in `store.migrate`, which also gives a PC with a bow and no arrows 20 via `ensureAmmo`; test fixtures without the
+  flag keep the old behaviour) and to NPCs. Ammunition: `ammoKind` (bow/crossbow/sling/blowgun) -> inventory lines
+  (`ammoLines`), `combat.ts weaponAttack` refuses `err.noAmmo`, spends one (`resources['ammo:<name>']`), the picked line
+  is `use.item` (bar `picks` when several kinds; magic ammo adds its +N); `endCombat` -> `recoverAmmo` gives half back.
+  NPCs without ammo in the bag shoot unlimited. Loading: `Economy.loaded` (costs a loading weapon fired with this
+  turn), refused `err.loading`, `hotbar.loadBlock`; Crossbow Expert skips crossbows. Versatile: `weaponsOf` maps
+  attacks through `versatile()` (bigger die with the other hand free, `Attack.oneHand` keeps the one-handed damage
+  for throws). Thrown: `landThrown` takes one from the bag (`dropMissing` unequips the last) onto a `loot.thrown`
+  pile on the target's square (beside it on a miss); `takeItem` from such a pile re-equips into a free main/ranged
+  slot; `returns()` (Dwarven Thrower, "of returning") keeps it. Components: `COMPONENTS` (spell -> item key, pricier
+  alternatives, consumed) with the items in `shared/items.ts` (`mc(...)`); slot casts by PCs only (`use`: not
+  innate/item/scroll), `err.noComponent`, `useComponent` after success. Nonmagical: resist/immune lists may hold
+  `nonmagical <bps>` (`statblock.listHas`, `NONMAGICAL`, parser keeps "from nonmagical attacks", Creature Editor
+  cycles it); `Hit.magical` from `magicalAttack` (magic item/+N, Magic Weapon, Shillelagh, monk 6, moon druid 6,
+  "Magic Weapons" trait); spells always count. Give potion: `act:feed` (target ally within 5 ft, `picks` = potion
+  keys) -> `items.ts feedPotion` -> `drink(..., to)`. Shortcuts: silvered/adamantine aren't tracked (counts as
+  nonmagical), "Diamond worth 300 gp" typed by hand reads as a plain gemstone (use the catalog item), opportunity
+  attacks with a loading weapon aren't counted.
 - **Magic items** (every DMG 2014 item + Xanathar's common ones, 382 with the healing potions):
   rows in `shared/magic/data.ts` (key, en/de name, rarity, DMG type, attunement `true | 'caster' | 'cls:a,b' |
   'align:good' | 'race:dwarf'`, options: `base` item copied (weapons, armor, staffs = quarterstaffs), `plus`,

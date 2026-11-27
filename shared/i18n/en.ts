@@ -26,6 +26,7 @@ import { kitEn } from './kit.en.ts';
 import { timeEn } from './time.en.ts';
 import { romanceEn } from './romance.en.ts';
 import { restEn } from './rest.en.ts';
+import { gearEn } from './gear.en.ts';
 import { flowEn } from './flow.en.ts';
 import { classUiEn } from './classui.en.ts';
 import { monstersEn } from './monsters.en.ts';
@@ -54,6 +55,7 @@ export const en: Record<string, string> = {
   ...timeEn, // the time of day banner
   ...romanceEn, // relationships: romance setting, likes, stages
   ...restEn, // hit dice, the short rest card
+  ...gearEn, // ammunition, loading, thrown weapons, spell components, giving potions
   ...classUiEn, // preparing spells, copying into a spellbook, swapping a known spell
   ...monstersEn, // monsters using their whole stat block: breath weapons, legendary and lair actions, loot
   /* ------------------------------------------------------------ app, login */

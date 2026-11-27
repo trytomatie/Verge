@@ -393,6 +393,14 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
       return;
     }
     const far = e.rangeFt !== undefined && ft > e.rangeFt;
+    if (e.picks?.length && !e.disabled) {
+      // a pick first (which potion to give, which arrows to shoot, a spell's damage type): a submenu
+      out.push(item(e, { sep: i === 0, sub: e.picks.map(o => ({
+        id: `pick:${o.id}`, label: o.nameMsg ? tm(o.nameMsg) : o.name, ...(o.hint ? { hint: tm(o.hint) } : {}),
+        on: () => void send({ type: 'use', char: mine.id, action: e.id, item: o.id, targets: [tk.id] }).then(res => h.after(e, res)),
+      })) }));
+      return;
+    }
     out.push(item(e, { sep: i === 0, on: fire(e, [tk.id]), hint: far ? t('tm.walk', { ft }) : undefined,
       disabled: e.disabled ? tm(e.disabled) : far && ft > e.rangeFt! + budget ? t('tm.tooFar', { ft }) : undefined }));
   });

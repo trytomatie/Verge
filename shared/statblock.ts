@@ -38,13 +38,21 @@ export const toHit = (t: NpcTemplate, ab: Ability) => mod(t.sheet.abilities[ab])
 export const avgHp = (expr: string) => Math.max(1, Math.floor(avgDice(expr)));
 export const DICE_RE = /^\s*\d*d\d+(\s*[+-]\s*\d+)?\s*$/i;
 
-/** Damage after a stat block's immunities, resistances and vulnerabilities to its type. */
-export function resisted(sh: Sheet, n: number, type?: string) {
+/** Bludgeoning, piercing and slashing "from nonmagical attacks" (2014 stat blocks) are listed as "nonmagical <type>". */
+export const BPS = ['bludgeoning', 'piercing', 'slashing'];
+export const NONMAGICAL = BPS.map(d => `nonmagical ${d}`);
+/** Does a damage list (resist / immune / vulnerable) hold this type? "nonmagical <type>" counts only against a
+ *  nonmagical attack (`magical`: a magic weapon, a spell). */
+export function listHas(list: string[] | undefined, type: string | undefined, magical = false) {
   const ty = String(type || '').toLowerCase().trim();
-  if (!ty) return n;
-  if (sh.immune?.includes(ty)) return 0;
-  if (sh.resist?.includes(ty)) return Math.floor(n / 2);
-  return sh.vulnerable?.includes(ty) ? n * 2 : n;
+  return !!ty && !!list?.some(x => x === ty || (!magical && x === `nonmagical ${ty}`));
+}
+
+/** Damage after a stat block's immunities, resistances and vulnerabilities to its type. */
+export function resisted(sh: Sheet, n: number, type?: string, magical = false) {
+  if (listHas(sh.immune, type, magical)) return 0;
+  if (listHas(sh.resist, type, magical)) return Math.floor(n / 2);
+  return listHas(sh.vulnerable, type, magical) ? n * 2 : n;
 }
 
 /** "Nimble Escape. The goblin can ..." -> { name, text }; a feature without a name keeps it all as text. */
@@ -171,7 +179,7 @@ export function cleanTemplate(x: unknown): NpcTemplate | string {
     ...(str(sh.notes, 5000) ? { notes: str(sh.notes, 5000) } : {}),
   };
   for (const k of ['resist', 'immune', 'vulnerable'] as const) {
-    const w = words(sh[k], DAMAGE_TYPES);
+    const w = words(sh[k], [...DAMAGE_TYPES, ...NONMAGICAL]);
     if (w.length) sheet[k] = w;
   }
   const slots = (Array.isArray(sh.slots) ? sh.slots : []).slice(0, 9).map((v: unknown) => num(v, 0, 9, 0));
@@ -303,18 +311,22 @@ export function parseStatBlock(text: string): Record<string, any> {
       const k = m[1].trim().toLowerCase().replace(/\s+/g, '_');
       if (SKILLS[k]) sheet.skills[k] = +m[2];
     }
-  const typesIn = (l: string) => DAMAGE_TYPES.filter(d => new RegExp(`\\b${d}\\b`, 'i').test(l));
+  // "cold; bludgeoning, piercing, and slashing from nonmagical attacks": the part that says nonmagical lists
+  // "nonmagical bludgeoning" & co., which magic weapons and spells get through (shortcut: "that aren't silvered /
+  // adamantine" counts as plain nonmagical; silvered weapons aren't tracked)
+  const typesIn = (l: string) => [...new Set(l.split(';').flatMap(part => DAMAGE_TYPES.filter(d => new RegExp(`\\b${d}\\b`, 'i').test(part))
+    .map(d => (/nonmagical/i.test(part) && BPS.includes(d) ? `nonmagical ${d}` : d))))];
   const condsIn = (l: string) => CONDITIONS.filter(d => new RegExp(`\\b${d}\\b`, 'i').test(l));
-  // shortcut: "from nonmagical attacks" qualifiers are dropped (the types count always), add them if a table cares
   const res = field(/^(?:Damage )?Resistances\s+(.+)/i);
   if (res) sheet.resist = typesIn(res[1]);
   const vul = field(/^(?:Damage )?Vulnerabilities\s+(.+)/i);
   if (vul) sheet.vulnerable = typesIn(vul[1]);
   const imm = field(/^(?:Damage )?Immunities\s+(.+)/i); // 2024: "Immunities Poison; Poisoned"
   if (imm) {
-    const [dmg, cond = ''] = imm[1].split(';');
+    const dmg2014 = /^Damage/i.test(imm[0]); // 2014 "Damage Immunities poison; bludgeoning ... nonmagical": all damage
+    const [dmg, cond = ''] = dmg2014 ? [imm[1], ''] : imm[1].split(';');
     sheet.immune = typesIn(dmg);
-    out.condImmune = condsIn(cond || (/^Damage/i.test(imm[0]) ? '' : dmg));
+    out.condImmune = condsIn(cond || (dmg2014 ? '' : dmg));
   }
   const ci = field(/^Condition Immunities\s+(.+)/i);
   if (ci) out.condImmune = [...new Set([...(out.condImmune || []), ...condsIn(ci[1])])];
