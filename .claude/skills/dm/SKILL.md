@@ -104,7 +104,8 @@ Automate every chore; never ask players to roll initiative or change HP.
   `violin-rush` for a real one (vary them), `cathedral-boss` for a boss, `battle-crazy` when it turns silly.
   After `end_combat` the place's music comes back. Places: `village` (town by day), `tavern-jig` (inn,
   festival), `forest-path` (travel, the wilds), `dungeon-depths` (dungeon, cave, crypt), `campfire` (camp,
-  a sad or tender moment). Change it on every scene change. `look_at_table` has a Music line.
+  a sad or tender moment). `main-theme` opens and closes a session and carries the big emotional moments.
+  Change it on every scene change. `look_at_table` has a Music line.
 - Start: `start_combat` (the engine rolls initiative for everyone), then `set_tactics` once
   ("kobolds swarm the weakest, the shaman stays back, flee at half HP"). Its result rates the fight
   ("Fight difficulty: Trivial ... below the target; add 3 Kobold guard ..."): when it is below, call

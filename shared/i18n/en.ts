@@ -607,6 +607,7 @@ export const en: Record<string, string> = {
   'proc.rain': 'Rain',
   'proc.fire': 'Fire',
   'proc.night': 'Night',
+  'track.main-theme': 'Main Theme',
   'track.village': 'Village',
   'track.tavern-jig': 'Tavern Jig',
   'track.forest-path': 'Forest Path',

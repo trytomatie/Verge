@@ -73,7 +73,7 @@ test('built-in tracks: track:<id> plays, unknown ids refused, every track has it
   const { table } = setup();
   assert.equal(table.act(AI, { type: 'music', src: 'track:violin-rush' }).ok, true);
   assert.equal(table.state.audio?.music?.src, 'track:violin-rush');
-  assert.match(table.act(DM, { type: 'music', src: 'track:polka' }).error!, /track:<village\|/);
+  assert.match(table.act(DM, { type: 'music', src: 'track:polka' }).error!, /track:<[^>]*\bvillage\b/);
   assert.equal(normSrc('track:../../verge.config'), null);
   assert.equal(trackUrl('track:skirmish'), '/assets/music/skirmish.ogg');
   for (const tr of TRACKS) {
