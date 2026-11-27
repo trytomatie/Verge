@@ -1056,7 +1056,7 @@ other PCs and runs the table).
   pitch-shifted by playback speed, looped while held, dB envelope, filter, echo; `warp` pitches a sample past
   its range (the demon choir). Rendered twice, the second pass kept, so tails cross the loop point; build.mjs
   refuses a loop point that would click. A song = `songs/<id>.mjs` (instruments, sections, chords, melody
-  strings like `'A4:2 D5:2 r:4'`); a variant (battle-crazy = battle-march with odd instruments) is an extra
+  strings like `'A4:2 D5:2 r:4'`); a variant (bagpipe-brawl = battle-march with odd instruments) is an extra
   argument (`SONGS` in build.mjs). `STEMS=1 node songs/<x>.mjs` prints each instrument's level for balancing.
   New track: song file + `TRACKS` entry + `track.<id>` in en/de + build.
 - **Game sounds** (client only; pure part `client/src/audio/cues.ts`, tests `tests/sfx-cues.test.ts`, e2e `sound.spec.ts`):

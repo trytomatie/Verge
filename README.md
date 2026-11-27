@@ -598,8 +598,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
     (players).
   - **Music** (page 3): background music for everyone, synthesized in the browser (Tavern, Dungeon,
     Battle, Forest; click again to stop), the built-in songs on the second row (Main Theme, Village, Tavern Jig, Forest
-    Path, Dungeon Depths, Campfire, Battle March, Violin Rush, Skirmish, Cathedral Boss, Final Boss, Crazy Battle, and crazy versions: Crazy Final
-    Boss, Crazy Village, Metal Tavern, Calypso Forest, Funhouse Dungeon, Sad Cowboy: real
+    Path, Dungeon Depths, Campfire, Battle March, Violin Rush, Skirmish, Cathedral Boss, Final Boss, and silly versions: Bagpipe Brawl, Steel Drum
+    Showdown, Chiptune Village, Metal Tavern, Calypso Forest, Funhouse Dungeon, Sad Cowboy: real
     instruments, they loop seamlessly; a saved
     music page gets them from the drawer's Music group) and ambience layers under it (Rain, Fire, Night,
     Forest, Dungeon; up to 4), crossfaded. The AI DM puts on a battle song when a fight starts and the

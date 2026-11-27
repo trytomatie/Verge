@@ -14,9 +14,9 @@ const SF = path.join(HERE, 'sf', 'GeneralUser-GS.sf2');
 const SF_URL = 'https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/main/GeneralUser-GS.sf2';
 // track id -> song file and variant (a song can render more than one track)
 const SONGS = {
-  'battle-crazy': ['battle-march', 'crazy'], 'final-boss-crazy': ['final-boss', 'crazy'],
-  'village-crazy': ['village', 'crazy'], 'tavern-crazy': ['tavern-jig', 'crazy'], 'forest-crazy': ['forest-path', 'crazy'],
-  'dungeon-crazy': ['dungeon-depths', 'crazy'], 'campfire-crazy': ['campfire', 'crazy'],
+  'bagpipe-brawl': ['battle-march', 'crazy'], 'steel-drum-showdown': ['final-boss', 'crazy'],
+  'chiptune-village': ['village', 'crazy'], 'metal-tavern': ['tavern-jig', 'crazy'], 'calypso-forest': ['forest-path', 'crazy'],
+  'funhouse-dungeon': ['dungeon-depths', 'crazy'], 'sad-cowboy': ['campfire', 'crazy'],
 };
 
 if (!fs.existsSync(SF)) {

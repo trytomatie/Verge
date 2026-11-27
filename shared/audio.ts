@@ -29,13 +29,13 @@ export const TRACKS = [
   { id: 'skirmish', icon: 'battle', use: 'a quick, small fight (SNES-style rock)' },
   { id: 'cathedral-boss', icon: 'battle', use: 'a boss fight or the big villain (organ, choir)' },
   { id: 'final-boss', icon: 'battle', use: 'the final boss, the last fight of the campaign (the main theme as a battle: brass, choir, violin, rock drums)' },
-  { id: 'battle-crazy', icon: 'battle', use: 'a silly or chaotic fight (bagpipes, shamisen, explosions)' },
-  { id: 'final-boss-crazy', icon: 'battle', use: 'a silly or absurd final boss (the final boss faster: steel drums, gunshots, a helicopter, screams, explosions)' },
-  { id: 'village-crazy', icon: 'tavern', use: 'a silly or comic town scene (8-bit lead, banjo, tuba, birds)' },
-  { id: 'tavern-crazy', icon: 'tavern', use: 'a rowdy, wild or drunken tavern, a brawl about to start (the tavern jig on metal guitars)' },
-  { id: 'forest-crazy', icon: 'forest', use: 'a goofy or carefree trip through the wilds, a beach (calypso: steel drums, ukulele)' },
-  { id: 'dungeon-crazy', icon: 'dungeon', use: 'a weird, goofy or funhouse dungeon, the lair of a madman (theremin, calliope, goblins)' },
-  { id: 'campfire-crazy', icon: 'night', use: 'a mock-sad or overdramatic moment, played for laughs (sad cowboy: harmonica, banjo, whistling)' },
+  { id: 'bagpipe-brawl', icon: 'battle', use: 'a silly or chaotic fight (bagpipes, shamisen, explosions)' },
+  { id: 'steel-drum-showdown', icon: 'battle', use: 'a silly or absurd final boss (the final boss faster: steel drums, gunshots, a helicopter, screams, explosions)' },
+  { id: 'chiptune-village', icon: 'tavern', use: 'a silly or comic town scene (8-bit lead, banjo, tuba, birds)' },
+  { id: 'metal-tavern', icon: 'tavern', use: 'a rowdy, wild or drunken tavern, a brawl about to start (the tavern jig on metal guitars)' },
+  { id: 'calypso-forest', icon: 'forest', use: 'a goofy or carefree trip through the wilds, a beach (calypso: steel drums, ukulele)' },
+  { id: 'funhouse-dungeon', icon: 'dungeon', use: 'a weird, goofy or funhouse dungeon, the lair of a madman (theremin, calliope, goblins)' },
+  { id: 'sad-cowboy', icon: 'night', use: 'a mock-sad or overdramatic moment, played for laughs (sad cowboy: harmonica, banjo, whistling)' },
 ] as const satisfies readonly { id: string; icon: Proc; use: string }[];
 export type TrackId = (typeof TRACKS)[number]['id'];
 export const TRACK_IDS = TRACKS.map(x => x.id) as [TrackId, ...TrackId[]];
