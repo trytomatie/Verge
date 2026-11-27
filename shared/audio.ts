@@ -30,7 +30,7 @@ export const TRACKS = [
   { id: 'cathedral-boss', icon: 'battle', use: 'a boss fight or the big villain (organ, choir)' },
   { id: 'final-boss', icon: 'battle', use: 'the final boss, the last fight of the campaign (the main theme as a battle: brass, choir, violin, rock drums)' },
   { id: 'battle-crazy', icon: 'battle', use: 'a silly or chaotic fight (bagpipes, shamisen, explosions)' },
-  { id: 'final-boss-crazy', icon: 'battle', use: 'a silly or absurd final boss (the final boss on steel drums, banjo, harmonica, explosions)' },
+  { id: 'final-boss-crazy', icon: 'battle', use: 'a silly or absurd final boss (the final boss faster: a barking dog, gunshots, a helicopter, screams, explosions)' },
   { id: 'village-crazy', icon: 'tavern', use: 'a silly or comic town scene (8-bit lead, banjo, tuba, birds)' },
   { id: 'tavern-crazy', icon: 'tavern', use: 'a rowdy, wild or drunken tavern, a brawl about to start (the tavern jig on metal guitars)' },
   { id: 'forest-crazy', icon: 'forest', use: 'a goofy or carefree trip through the wilds, a beach (calypso: steel drums, ukulele)' },

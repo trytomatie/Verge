@@ -2,10 +2,12 @@
 // notes over a demon choir, then brass state it broad over galloping strings, rock drums and distortion guitar;
 // a violin takes it high and fast, the full choir and brass shout it, and a bridge brings back the theme's
 // flowing piano before it all starts again. E minor, 150 BPM. Original (the theme is ours).
-// "crazy" version (node final-boss.mjs out.wav crazy): same notes, odd instruments.
+// "crazy" version (node final-boss.mjs out.wav crazy): faster, a dog barks the theme, gunshot snare, a helicopter,
+// birds, a telephone, screams and car crashes.
 import { render, chord, melody } from '../engine.mjs';
 
-const BPM = 150;
+const CRAZY = process.argv[3] === 'crazy';
+const BPM = CRAZY ? 172 : 150;  // the crazy one runs faster
 const STEP = 60 / BPM / 4;  // one step = a 16th note, 16 per bar
 
 const instruments = {
@@ -31,22 +33,30 @@ const instruments = {
   crash:    { bank: 128, prog: 16, key: 49, gain: 0.4, pan: 0.3 },
 };
 
-if (process.argv[3] === 'crazy') Object.assign(instruments, {
-  ostinato: { prog: 105, gain: 0.36, pan: -0.25, release: 0.06 },          // banjo
-  lowstr:   { prog: 58, gain: 0.45, pan: 0.1, release: 0.1 },             // tuba
-  horns:    { prog: 114, gain: 0.75, pan: 0.2 },                            // steel drums
-  trumpet:  { prog: 22, gain: 0.8, pan: -0.15 },                           // harmonica
-  bones:    { prog: 55, gain: 0.2, pan: 0.0 },                             // orchestra hit
-  violin:   { prog: 80, gain: 0.67, pan: 0.15 },                            // 8-bit square lead
-  violins:  { prog: 104, gain: 0.83, pan: 0.25 },                           // sitar
-  choir:    { bank: 1, prog: 52, gain: 0.55, warp: 12 },                   // chipmunk choir
-  demon:    { prog: 123, gain: 0.6, warp: -24 },                          // bird tweets two octaves down
-  organ:    { prog: 21, gain: 0.42, pan: -0.05 },                           // accordion
-  guitar:   { prog: 104, gain: 0.27, pan: -0.35, release: 0.05 },          // sitar chops
-  piano:    { prog: 3, gain: 0.9, pan: 0.1 },                              // honky-tonk piano
-  celesta:  { prog: 112, gain: 2.0, pan: 0.25 },                           // tinkle bell
-  timp:     { prog: 116, gain: 0.33, pan: -0.1 },                          // taiko
-  crash:    { bank: 3, prog: 127, key: 60, gain: 0.35 },                    // explosion
+if (CRAZY) Object.assign(instruments, {
+  ostinato: { prog: 105, gain: 0.36, pan: -0.25, release: 0.06 },     // banjo
+  lowstr:   { bank: 1, prog: 123, gain: 0.5, pan: 0.1 },              // a dog barks the bass line
+  horns:    { bank: 1, prog: 123, gain: 1.0, pan: 0.2 },              // ...and the theme
+  trumpet:  { prog: 22, gain: 0.8, pan: -0.15 },                      // harmonica
+  bones:    { prog: 55, gain: 0.2, pan: 0.0 },                        // orchestra hit
+  violin:   { prog: 80, gain: 0.95, pan: 0.15, warp: 12 },            // 8-bit square lead, squeaky high
+  violins:  { prog: 123, gain: 0.8, pan: 0.25 },                      // birds sing along
+  choir:    { bank: 1, prog: 52, gain: 0.55, warp: 19 },              // chipmunk choir
+  demon:    { prog: 125, gain: 0.95, warp: -12 },                      // helicopter
+  organ:    { prog: 21, gain: 0.42, pan: -0.05 },                     // accordion
+  guitar:   { prog: 104, gain: 0.27, pan: -0.35, release: 0.05 },     // sitar chops
+  piano:    { prog: 3, gain: 1.5, pan: 0.1, warp: 12 },               // honky-tonk piano, an octave up
+  celesta:  { prog: 124, gain: 2.0, pan: 0.25 },                      // a telephone rings the theme
+  timp:     { prog: 116, gain: 0.33, pan: -0.1 },                     // taiko
+  snare:    { prog: 127, key: 60, gain: 0.8, pan: 0.1 },             // gunshot backbeat
+  hat:      { bank: 8, prog: 115, key: 72, gain: 1.7, pan: 0.35 },    // castanets
+  tom:      { bank: 8, prog: 118, gain: 0.5, pan: -0.2 },             // 808 toms
+  crash:    { bank: 3, prog: 127, key: 60, gain: 0.35 },              // explosion
+  mgun:     { bank: 1, prog: 127, key: 60, gain: 0.75, pan: -0.2 },    // machine gun fills
+  scream:   { bank: 2, prog: 126, key: 60, gain: 0.6 },
+  laugh:    { bank: 1, prog: 126, key: 60, gain: 0.6, pan: 0.3 },
+  carcrash: { bank: 4, prog: 125, key: 60, gain: 0.4 },
+  laser:    { bank: 2, prog: 127, gain: 0.4, pan: 0.4 },
 });
 
 // the Main Theme's phrases (written as there, one unit = an 8th of a theme bar); phrases end high
@@ -98,6 +108,7 @@ for (const sec of SECTIONS) {
       ev('timp', b, 4, drum(r), 0.7);
       if (bi >= 2) [0, 4, 8, 12].forEach(s => ev('tom', b + s, 2, bi === 3 && s >= 8 ? 50 : 45, 0.7));
       if (last) [12, 13, 14, 15].forEach(s => ev('tom', b + s, 1, 47, 0.8));
+      if (CRAZY && last) ev('scream', b + 8, 8, 0, 0.9);
       return;
     }
 
@@ -119,7 +130,9 @@ for (const sec of SECTIONS) {
       for (const k of [4, 12]) ev('snare', b + k, 1, 0, 0.9);
       for (let k = 0; k < 16; k += 2) ev('hat', b + k, 1, 0, k % 4 ? 0.5 : 0.75);
       if (first) ev('crash', b, 8, 0, 0.9);
-      if (last) for (const k of [12, 13, 14, 15]) ev('snare', b + k, 1, 0, 0.6 + (k - 12) * 0.1);
+      if (CRAZY && first) ev(bar === 20 ? 'carcrash' : 'laugh', b, 16, 0, 0.9);
+      if (CRAZY && bi % 4 === 3) for (const k of [3, 7, 11]) ev('laser', b + k, 1, 84 - k * 2, 0.8);
+      if (last) for (const k of [12, 13, 14, 15]) ev(CRAZY ? 'mgun' : 'snare', b + k, 1, 0, 0.6 + (k - 12) * 0.1);
     }
     // the leitmotif: one theme bar every `span` boss bars
     if (sec.mel && bi % sec.span === 0) {
