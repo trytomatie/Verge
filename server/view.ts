@@ -198,7 +198,7 @@ export function viewFor(s: GameState, who: Who): GameState {
   const characters = Object.fromEntries(
     Object.values(s.characters)
       .filter(c => c.kind === 'pc' || visibleChars.has(c.id))
-      .map(c => [c.id, c.kind === 'pc' || (c.owner && holderOf(s, c) === who.id) ? (s.settings.deathSavesPublic === false && holderOf(s, c) !== who.id ? { ...c, deathSaves: undefined } : c) : publicNpc(s, c)]), // an NPC's spells (DCs, targets) stay secret; a summon or thrall the player commands shows in full
+      .map(c => [c.id, c.kind === 'pc' || (c.owner && holderOf(s, c) === who.id) ? otherPc(s, c, holderOf(s, c) === who.id) : publicNpc(s, c)]), // an NPC's spells (DCs, targets) stay secret; a summon or thrall the player commands shows in full
   );
   const order = s.combat ? s.combat.order.filter(c => tokens[c.tokenId]) : [];
   const seen = <T>(rec: Record<Id, T> | undefined) => rec && Object.fromEntries(Object.entries(rec).filter(([id]) => characters[id]));
@@ -241,6 +241,14 @@ export function viewFor(s: GameState, who: Who): GameState {
     rest: s.rest,
     logN: s.logN,
   };
+}
+
+/** A PC as a player sees it: their own in full; another's without its reaction prompt (the held hit and its damage
+ *  are for the one deciding) and, with the table rule, without its death saves. */
+function otherPc(s: GameState, c: Character, mine: boolean): Character {
+  if (mine) return c;
+  const { ask: _ask, ...rest } = c;
+  return s.settings.deathSavesPublic === false ? { ...rest, deathSaves: undefined } : rest;
 }
 
 /** A visible NPC as players see it: who it is, its side and conditions, the public sheet; no spells, resources or forms. */

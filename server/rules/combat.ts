@@ -417,7 +417,11 @@ export const combatHandlers: Record<string, Handler> = {
     rolled.sort((x, y) => Number(x.waiting) - Number(y.waiting) || y.init - x.init || y.dex - x.dex);
     reapply(ctx); // spells cast before the fight keep their conditions (a Web stays a web)
     s.combat = { round: 1, turn: 0, order: rolled.map(r => ({ tokenId: r.tokenId, init: r.init, ...(r.waiting ? { waiting: true } : {}) })), economy: Object.fromEntries(rolled.map(r => [r.c.id, freshEconomy(s)])) };
-    ctx.log('sys', msg('log.initiative', { order: rolled.map(r => `${name(r.c)} ${r.waiting ? '?' : r.init}`).join(', ') }));
+    const initLine = (list: typeof rolled) => msg('log.initiative', { order: list.map(r => `${name(r.c)} ${r.waiting ? '?' : r.init}`).join(', ') });
+    // a hidden fighter (an ambusher the DM put in the order) stays out of the players' line; the DM's line has everyone
+    const shown = rolled.filter(r => !tokenOf(s, r.tokenId)?.hidden);
+    if (shown.length < rolled.length) ctx.log('sys', initLine(rolled), { secret: true });
+    if (shown.length) ctx.log('sys', initLine(shown));
     logDifficulty(ctx); // the rating against the table's difficulty setting (secret)
     startTurn(ctx);
     return { data: { order: rolled.map(r => ({ token: r.tokenId, name: name(r.c), init: r.init })) } };
@@ -454,7 +458,7 @@ export const combatHandlers: Record<string, Handler> = {
     cb.order.splice(at, 0, { tokenId: t.id, init });
     cb.turn = Math.max(0, cb.order.findIndex(o => o.tokenId === cur));
     cb.economy[c.id] = freshEconomy(s);
-    ctx.log('sys', msg('log.joins', { name: name(c), init }));
+    ctx.log('sys', msg('log.joins', { name: name(c), init }), t.hidden ? { secret: true } : {}); // a hidden one joins unseen
     return { data: { init } };
   },
 

@@ -385,6 +385,49 @@ test('player view in a fight: no hidden creature in the order or economy, no NPC
   assert.ok(!t.table.state.log.filter(e => e.key === 'log.tactics').some(e => !e.secret));
 });
 
+test('player view: a hidden fighter is not named in the initiative line players get (the DM\'s line has it), nor when it joins', () => {
+  const t = setup();
+  const hid = t.table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 8, y: 6, hidden: true }).data as { token: string; char: string };
+  t.q.push(18, 12, 4, 10);
+  t.table.act(DM, { type: 'startCombat', tokens: ['tw', 'tz', t.kob.token, hid.token] });
+  const mine = viewFor(t.table.state, { role: 'player', id: 'p1' }).log.map(e => e.text).join('\n');
+  assert.match(mine, /Initiative: Wen 20, Zib 14, Kobold 6$/m);
+  assert.doesNotMatch(mine, /Kobold 2/);
+  assert.match(viewFor(t.table.state, DM).log.map(e => e.text).join('\n'), /Initiative: .*Kobold 2 12/);
+  // a hidden creature the DM adds to the running fight joins unseen
+  const late = t.table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 9, y: 7, hidden: true }).data as { token: string };
+  assert.ok(t.table.act(DM, { type: 'joinFight', token: late.token }).ok);
+  assert.doesNotMatch(viewFor(t.table.state, { role: 'player', id: 'p1' }).log.map(e => e.text).join('\n'), /Kobold 3/);
+});
+
+test('player view: another player\'s reaction prompt (the held hit) stays theirs; your own and your battle extra\'s show', () => {
+  const t = setup(s => {
+    s.characters.zib.player = 'p2';
+    s.players.p2.charId = 'zib';
+  });
+  t.fight();
+  t.ch('zib').ask = { spell: 'shield', text: 'Use Shield?' } as never;
+  assert.equal(viewFor(t.table.state, { role: 'player', id: 'p1' }).characters.zib.ask, undefined);
+  assert.ok(viewFor(t.table.state, { role: 'player', id: 'p2' }).characters.zib.ask);
+  t.ch('wen').ask = { spell: 'shield', text: 'Use Shield?' } as never;
+  assert.ok(viewFor(t.table.state, { role: 'player', id: 'p1' }).characters.wen.ask);
+});
+
+test('no new scene can be switched to mid-fight either (scene add with activate), and a scene change waiting from before stays waiting', () => {
+  const t = setup();
+  t.fight();
+  assert.equal(t.table.act(DM, { type: 'sceneAdd', name: 'Ambush', activate: true }).error, 'End the fight first');
+  assert.equal(t.table.state.activeScene, 's1');
+  t.table.act(DM, { type: 'endCombat' });
+  // asked before the fight: the players' Ready doesn't switch while a fight is on
+  t.table.state.players.p1.online = true;
+  assert.ok(t.table.act(DM, { type: 'scene', id: 's2' }).ok);
+  assert.ok(t.table.state.sceneChange);
+  t.fight();
+  assert.ok(t.table.act(P1, { type: 'sceneReady' }).ok);
+  assert.equal(t.table.state.activeScene, 's1');
+});
+
 /* ------------------------------------------------------------------- log keys */
 
 test('fight log keys built at run time exist in English and German', () => {
