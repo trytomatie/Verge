@@ -29,7 +29,7 @@ import { libraryTools } from './library-mcp.ts';
 import { shopTools } from './shop-mcp.ts';
 import { handoutTools } from './handouts-mcp.ts';
 import { rewardTools } from './reward-mcp.ts';
-import { journalTools, questLines } from './journal-mcp.ts';
+import { journalTools, openSteps, questLines } from './journal-mcp.ts';
 import { lobbyTools, type CampaignApi } from './lobby-mcp.ts';
 import { partyTools } from './party-mcp.ts';
 import { sightWarning } from './sight.ts';
@@ -102,7 +102,7 @@ const PLAY_CORE = [
   'start_combat', 'monster_turn', 'set_tactics', 'scale_fight', 'next_turn', 'end_combat',
 ];
 export const TOOL_PROFILES: Record<string, Set<string>> = {
-  fight: new Set([...PLAY_CORE, 'death_save', 'start_encounter']),
+  fight: new Set([...PLAY_CORE, 'death_save', 'start_encounter', 'complete_objective']), // a step finished in a fight is ticked on the spot
   play: new Set([
     ...PLAY_CORE, 'start_encounter', 'list_encounters', 'encounter', 'scene', 'list_scenes', 'list_npcs', 'rest', 'moment', 'stage_check', 'ambience',
     'give_item', 'give_gold', 'loot_pile', 'list_objects', 'place_object', 'reward', 'approve_player', 'deny_player', 'add_quest', 'update_quest', 'complete_objective', 'journal_entry',
@@ -529,6 +529,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     const cur = s.combat?.order[s.combat.turn]?.tokenId, tok = cur ? sc?.tokens[cur] : undefined;
     if (tok) L.push(`Acting now: ${tokenLine(s, tok).slice(2)}`, ...whereLines(s, tok.id));
     L.push(...partyLines(s), ...pendingLines(s));
+    L.push(...openSteps(s)); // the open quest steps, so a finished one gets ticked (look_at_table has them in questLines)
     const recent = s.log.slice(s.combat ? -10 : -6);
     if (recent.length) L.push('Recent log:', ...recent.map(e => '  ' + fmtLog(e, s)));
     L.push('(A short briefing: look_at_table gives the whole table: walls, doors, every creature\'s "Where" line, areas, prepared fights, quests, notes, pacing.)');

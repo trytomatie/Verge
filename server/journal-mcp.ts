@@ -23,6 +23,14 @@ export function questLines(s: GameState): string[] {
   return L;
 }
 
+/** The short briefing's quest line: each active quest's open steps only, numbered as complete_objective takes them. */
+export function openSteps(s: GameState): string[] {
+  const qs = (s.journal?.quests || []).filter(q => q.status === 'active' && q.objectives.some(o => o.state === 'open'));
+  if (!qs.length) return [];
+  const steps = (q: Quest) => q.objectives.map((o, i) => (o.state === 'open' ? `${i + 1}. ${o.text}` : '')).filter(Boolean).join('; ');
+  return ['Open quest steps (tick one with complete_objective the moment the party finishes it): ' + qs.map(q => `[${q.id}] ${q.title}${q.hidden ? ' HIDDEN' : ''}: ${steps(q)}`).join(' | ')];
+}
+
 export function journalTools({ run, st, pick }: { run: Run; st: () => GameState; pick: Pick }): Tool[] {
   const quest = (q: string) => pick<Quest>(st().journal?.quests || [], q, x => x.id, x => x.title, 'quest');
   return [

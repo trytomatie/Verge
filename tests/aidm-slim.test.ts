@@ -101,3 +101,17 @@ test('short briefing: roster with cells and HP, what changed since the snap, the
   assert.ok(table.state.talk, "the talk opened");
   assert.match(brief(snap()), /Talk: Kobold said "Mine!"/);
 });
+
+test('short briefing: the open quest steps, numbered as complete_objective takes them; the fight profile can tick them', () => {
+  const { brief, snap } = mcp.appDm;
+  assert.ok(TOOL_PROFILES.fight.has('complete_objective') && TOOL_PROFILES.play.has('complete_objective'));
+  table.act(DM, { type: 'questAdd', title: 'The ledger', objectives: ['Keep the satchel', 'Learn what the token means', 'Get it to the council'] });
+  const q = table.state.journal!.quests.find(x => x.title === 'The ledger')!;
+  table.act(DM, { type: 'questObjective', id: q.id, objective: 1 });
+  const b = brief(snap());
+  assert.ok(b.includes('Open quest steps (tick one with complete_objective'));
+  assert.ok(b.includes(`[${q.id}] The ledger: 2. Learn what the token means; 3. Get it to the council`), b);
+  assert.doesNotMatch(b, /Keep the satchel/, 'done steps are left out');
+  table.act(DM, { type: 'questUpdate', id: q.id, status: 'completed' });
+  assert.doesNotMatch(brief(snap()), /Open quest steps/, 'a finished quest is gone');
+});

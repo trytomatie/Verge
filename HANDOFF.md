@@ -383,7 +383,9 @@ other PCs and runs the table).
   `feed.brief(prevSnap)` (mcp.ts `brief`/`snap`: header, waiting scene change / rest, scene, a `Creatures:` roster
   with cells/HP/conditions, `Changed since your last run` from the token snap (moved, HP, conditions, hidden,
   appeared, gone), `combatLines`, `Acting now` = the current combatant's token line + `whereLines(s, id)`,
-  `partyLines`, `pendingLines` (queue + past rulings, jobs, DM requests, ask_dm, DM chat, heavy, talk), recent log
+  `partyLines`, `pendingLines` (queue + past rulings, jobs, DM requests, ask_dm, DM chat, heavy, talk), `openSteps`
+  (journal-mcp.ts: each active quest's open steps, numbered for complete_objective, which the fight profile has too;
+  rule 6 in connect.ts says to tick a step the moment it is done: the AI never ticked prepared quests), recent log
   6 / 10 in a fight, a pointer to look_at_table). look() is built from the same helpers. (3) Tool profiles:
   `toolProfile` (npcs role -> `npcs`; DM chat / answer / aiRequest / jobAdd / jobRetry / open requests / finished
   jobs / Wake / a retry -> all; else `fight` or `play`) goes into the MCP link (`&tools=`); mcp.ts `TOOL_PROFILES`
