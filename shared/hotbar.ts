@@ -372,7 +372,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     if (unprepared && !e.disabled) Object.assign(e, block(msg('err.notPrepared')));
     out.push(e);
   }
-  for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
+  for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : a.id === 'shove' ? 'bonus' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'help' || a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
   // knocked prone: Stand up costs half the speed (a free entry; server/rules/core.ts standUp checks the movement left)
   if (c.conditions.includes('prone')) out.push({ id: 'act:stand', name: 'Stand up', nameMsg: msg('hb.stand'), kind: 'action', cost: 'free', target: 'self', ...text(msg('hb.stand.text')) });
   // concentrating: drop it any time, for free (PHB: no action needed)

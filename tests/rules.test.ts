@@ -519,6 +519,19 @@ test('features and rests: Second Wind, Rage halves weapon damage, short and long
   assert.equal(table.act(P1, { type: 'rest', kind: 'long' }).error, 'Only the DM calls a rest');
 });
 
+test('shove is a bonus action (house rule, BG3 style): the action stays for an attack', () => {
+  const { table, place, fight } = setup();
+  const k = place('kob', 2, 2); // next to Wen
+  fight();
+  for (let i = 0; i < 5 && table.state.combat!.order[table.state.combat!.turn]?.tokenId !== 'tw'; i++) table.act(DM, { type: 'nextTurn' });
+  const eco = () => table.state.combat!.economy.wen;
+  assert.equal(hotbarOf(table.state, 'wen').entries.find(e => e.id === 'act:shove')?.cost, 'bonus');
+  const r = table.act(P1, { type: 'use', char: 'wen', action: 'act:shove', targets: [k.token] });
+  assert.equal(r.error, undefined);
+  assert.deepEqual([eco().action, eco().bonus], [true, false]);
+  assert.ok(table.act(P1, { type: 'use', char: 'wen', action: 'act:shove', targets: [k.token] }).error);
+});
+
 test('common actions: Help gives advantage, Dodge gives disadvantage, Shove pushes', () => {
   const { table, q, events, place, ch } = setup();
   const k = place('kob', 2, 2); // next to both

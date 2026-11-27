@@ -413,7 +413,7 @@ has reconnected by itself.
   to resize it (moving or resizing the open tab pins it too); double-click the header to put it back on the
   right edge at its first size. Pin, place and size are kept in this browser.
 - Click any token to look at it. **Right-click a token** for a menu: Look, Talk, and the bar's actions that
-  can target it (attacks, Help, Shove, spells; greyed out with the reason when you can't, "walks" when the
+  can target it (attacks, Help, Shove (a bonus action at this table), spells; greyed out with the reason when you can't, "walks" when the
   engine steps you into range first). On your own token: sheet, inventory, **Change look...** (pick another
   map sprite, ready-made or built from parts, and a portrait), Dash / Dodge / Disengage / Hide.
   Arrow keys, Enter and Esc work in the menu.
