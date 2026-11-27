@@ -20,6 +20,8 @@ const shopFields = {
 const SLOT = z.enum(['head', 'cloak', 'body', 'hands', 'feet', 'amulet', 'ring1', 'ring2', 'main', 'off', 'ranged']);
 /** One id or a list of them (memory facts' `about`). */
 const ids = () => z.union([id(), arr(id(), 50)]);
+/** Memory facts' tags (server/memory.ts cleanTags shortens and limits them): a list or "a, b". */
+const tags = () => z.union([str(NAME), arr(str(NAME), 20)]);
 
 export const toolsActions = [
   // shops and trade
@@ -49,13 +51,13 @@ export const toolsActions = [
   act('cheer', { char: id() }),
 
   // memory (handlers trim texts to their own limits)
-  act('memoryRemember', { char: id(), text: str().optional(), about: ids().nullish(), pin: bool().optional(), summary: str().optional() }),
+  act('memoryRemember', { char: id(), text: str().optional(), about: ids().nullish(), pin: bool().optional(), summary: str().optional(), tags: tags().optional() }),
   act('memoryFeel', { char: id(), toward: id(), delta: num().optional(), score: num().optional(), label: str(NAME).optional(), clear: bool().optional(), stage: str(ID).optional(), moment: str().optional() }),
   act('memoryMoment', { char: id(), toward: id(), text: str() }),
   act('memoryStageCheck', { char: id(), toward: id(), skill: str(ID).optional() }),
   act('memoryTraits', { char: id(), romance: str(ID).optional(), likes: str().optional(), dislikes: str().optional(), boundaries: str().optional() }),
   act('memoryForget', { char: id(), fact: str(ID) }),
-  act('memoryEdit', { char: id(), fact: str(ID), text: str().optional(), pin: bool().optional(), about: ids().nullish() }),
+  act('memoryEdit', { char: id(), fact: str(ID), text: str().optional(), pin: bool().optional(), about: ids().nullish(), tags: tags().optional() }),
   act('memorySummary', { char: id(), summary: str().optional(), earlier: str().optional() }),
 
   // the AI's topic notes and rulings

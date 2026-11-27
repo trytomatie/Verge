@@ -23,18 +23,69 @@ import { checkRoll, skillMsg } from './rules/core.ts';
 import { skillKey, skillLabel } from '../shared/spells.ts';
 
 export const MAX_FACTS = 40; // more and the oldest unpinned ones fold into `earlier`
-export const MAX_PINS = 20;
+export const MAX_PINS = 200; // pins are kept (tags sort them: tagList / recall tag=); this only stops a runaway
+export const TAG_MAX = 24; // characters per tag
+export const TAGS_PER_FACT = 5;
 export const FACT_MAX = 300; // characters per fact
 export const SUMMARY_MAX = 600;
 export const EARLIER_MAX = 800;
 export const LABEL_MAX = 40;
 
+/** Promise / debt / kept, read off a fact's words: tagged by themselves, and a promise or a debt still open pins
+ *  itself on the remember= fields (the AIs forgot to pin: Sherry's "first round's on me" went unpinned in the
+ *  2026-11-27 session 2). A kept promise isn't one ("keeping the promise about the square"), nor testimony
+ *  ("swore to her the wagon left ..."): session 3 pinned both. */
+const KEPT_RE = /\b(kept|keeping|keeps|paid|repaid|fulfil\w*|honou?red|delivered|made good)\b/i;
+const DEBT_RE = /\b(owes?|owed|owing|debts?|in (his|her|their) debt)\b/i;
+const VOW_RE = /\b(promis\w*|vow\w*|pledge\w*|swore|sworn|gave (his|her|their|my) word)\b/i;
+const TESTIMONY_RE = /\b([Ss]wore|[Ss]worn)( to (him|her|them|me|us|you|[A-Z]\w*))? (that|the|it|on)\b/g; // "swore to bring" stays a vow
+// "nobody can promise what's down there" is no promise (session 4's talk reminder fired on it)
+const NO_VOW_RE = /\b(can(no|')t|can not|could(n't| not)|won't|will not|nobody can|no one can|none can|never) (promise|swear|vow|pledge)\w*/gi;
+export function autoTags(text: string): string[] {
+  const t = text.replace(TESTIMONY_RE, ' ').replace(NO_VOW_RE, ' ');
+  if (KEPT_RE.test(t) && (VOW_RE.test(t) || DEBT_RE.test(t))) return ['kept'];
+  return [...(VOW_RE.test(t) ? ['promise'] : []), ...(DEBT_RE.test(t) ? ['debt'] : [])];
+}
+/** Should a remember= fact pin itself: an open promise or debt (while pins are left). */
+export const autoPin = (s: GameState, key: string | undefined, text: string): boolean => {
+  const tags = autoTags(text);
+  return (tags.includes('promise') || tags.includes('debt')) && (s.memory?.[key ?? '']?.facts.filter(f => f.pin).length ?? 0) < MAX_PINS;
+};
+/** Tags as given (a list or "a, b"): lower case, letters / digits / spaces / dashes, short, a few. */
+export function cleanTags(v: unknown): string[] {
+  const list = Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : [];
+  const out: string[] = [];
+  for (const x of list) {
+    const t = String(x ?? '').toLowerCase().replace(/[^\p{L}\p{N} -]/gu, '').replace(/\s+/g, ' ').trim().slice(0, TAG_MAX);
+    if (t && !out.includes(t) && out.length < TAGS_PER_FACT) out.push(t);
+  }
+  return out;
+}
+/** A fact's tags; one from before tags (older saves) gets promise / debt / kept from its words. */
+const tagsOf = (f: MemoryFact): string[] => (f.tags?.length ? f.tags : autoTags(f.text));
+/** The tags of these facts with counts, most used first ("promise 5, wagon 2, other 1"; other = no tag). */
+export function tagList(facts: MemoryFact[]): string {
+  const n = new Map<string, number>();
+  for (const f of facts) for (const t of tagsOf(f).length ? tagsOf(f) : ['other']) n.set(t, (n.get(t) || 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t, c]) => `${t} ${c}`).join(', ');
+}
+/** Does a fact match recall's tag=: one of its tags, or a character it is about (name or its start). */
+export function factHasTag(s: GameState, f: MemoryFact, tag: string): boolean {
+  const q = tag.trim().toLowerCase();
+  if (!q) return true;
+  return tagsOf(f).includes(q) || (q === 'other' && !tagsOf(f).length) || !!f.about?.some(id => id.toLowerCase() === q || (s.characters[id]?.sheet.name.toLowerCase() || '').startsWith(q));
+}
+/** Is this note the same as one kept, in other words too: most of the shorter one's words (3+ letters) are in the
+ *  other (Haruhiro noted "the reward is owed through Britney's book" twice, worded apart). */
+export function sameNote(a: string, b: string): boolean {
+  const words = (x: string) => new Set(x.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []);
+  const A = words(a), B = words(b), [small, big] = A.size <= B.size ? [A, B] : [B, A];
+  if (!small.size) return a.trim().toLowerCase() === b.trim().toLowerCase();
+  let hit = 0;
+  for (const w of small) if (big.has(w)) hit++;
+  return small.size >= 3 ? hit / small.size >= 0.8 : hit === small.size && big.size === small.size;
+}
 /** A cut text without half an emoji: drops a lone surrogate left at either end by slice(). */
-/** A promise or a debt: the remember= fields pin it by themselves (the AIs forgot to: Sherry's "first round's on
- *  me" went unpinned in the 2026-11-27 session), while pins are left. */
-export const PROMISE_RE = /\b(promis\w*|owes?|owed|owing|debts?|swore|sworn|vow\w*|pledge\w*)\b/i;
-export const autoPin = (s: GameState, key: string | undefined, text: string): boolean =>
-  PROMISE_RE.test(text) && (s.memory?.[key ?? '']?.facts.filter(f => f.pin).length ?? 0) < MAX_PINS;
 export const whole = (s: string) => s.replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, '');
 
 /** The newest part of a long text: '...' + its last n characters, starting at a line break when one is
@@ -117,7 +168,7 @@ const ownGate = (ctx: Ctx, char: unknown) => {
 
 export const memoryHandlers: Record<string, Handler> = {
   /** Adds a fact (and/or sets the summary). char = character id, library id or memory key. */
-  memoryRemember(ctx, a: { char: Id; text?: string; about?: Id[]; pin?: boolean; summary?: string }) {
+  memoryRemember(ctx, a: { char: Id; text?: string; about?: Id[]; pin?: boolean; summary?: string; tags?: string[] }) {
     const no = ownGate(ctx, a.char);
     if (no) return no;
     const s = ctx.state, tg = memTarget(s, a.char);
@@ -131,7 +182,8 @@ export const memoryHandlers: Record<string, Handler> = {
     let fact: MemoryFact | undefined;
     if (text) {
       if (a.pin && m.facts.filter(f => f.pin).length >= MAX_PINS) return `${tg.name} has ${MAX_PINS} pinned facts already; unpin one first`;
-      fact = { id: `f${++m.n}`, t: Date.now(), text, ...(about.length ? { about } : {}), ...(a.pin ? { pin: true } : {}), ...(ctx.actor.role === 'player' ? { by: 'player' as const } : {}) };
+      const tags = cleanTags([...cleanTags(a.tags), ...autoTags(text)]); // promise / debt / kept added by themselves
+      fact = { id: `f${++m.n}`, t: Date.now(), text, ...(about.length ? { about } : {}), ...(tags.length ? { tags } : {}), ...(a.pin ? { pin: true } : {}), ...(ctx.actor.role === 'player' ? { by: 'player' as const } : {}) };
       m.facts.push(fact);
       fold(m);
       tell(ctx, 'log.memory', { name: tg.name, text });
@@ -292,7 +344,7 @@ export const memoryHandlers: Record<string, Handler> = {
   },
 
   /** Edits a fact: text, pin, about. */
-  memoryEdit(ctx, a: { char: Id; fact: string; text?: string; pin?: boolean; about?: Id[] }) {
+  memoryEdit(ctx, a: { char: Id; fact: string; text?: string; pin?: boolean; about?: Id[]; tags?: string[] }) {
     const no = gate(ctx);
     if (no) return no;
     const s = ctx.state, tg = memTarget(s, a.char);
@@ -314,6 +366,11 @@ export const memoryHandlers: Record<string, Handler> = {
       if (typeof about === 'string') return about;
       if (about.length) f.about = about;
       else delete f.about;
+    }
+    if (a.tags !== undefined) { // replaces them; [] clears
+      const tags = cleanTags(a.tags);
+      if (tags.length) f.tags = tags;
+      else delete f.tags;
     }
     fold(m);
     m.changed++;
@@ -353,6 +410,10 @@ export const feelingsLine = (s: GameState, m: Memory) =>
 /** Is this memory an NPC's (a library NPC, or a character that isn't a PC)? */
 const isNpcKey = (s: GameState, key: string) => key.startsWith('lib:') || s.characters[key]?.kind === 'npc';
 
+const PIN_SHOW = 2; // pinned facts shown in a memory block; the rest by tag
+/** One fact for recall: id, pin, date, text, about, tags. */
+const factLine = (s: GameState, f: MemoryFact) =>
+  `  [${f.id}]${f.pin ? '*' : ''} ${day(f.t)} ${factText(f, 400)}${f.about?.length ? ` (about ${f.about.map(id => nameOfId(s, id)).join(', ')})` : ''}${f.tags?.length ? ` #${f.tags.join(' #')}` : ''}`;
 /** A compact block for the AI's context (wait_for_events, talk): summary, feelings, pinned and newest facts. */
 export function memoryBlock(s: GameState, key: string, facts = 4): string {
   const m = s.memory?.[key];
@@ -362,23 +423,30 @@ export function memoryBlock(s: GameState, key: string, facts = 4): string {
   const feel = feelingsLine(s, m);
   if (feel) parts.push(`feels: ${short(feel, 160)}`);
   const dm = m.facts.filter(f => f.by !== 'player'); // a seat's own notes stay out (recall shows them)
-  const pinned = dm.filter(f => f.pin).slice(-3);
+  // pins are never dropped, so there can be many: the newest PIN_SHOW, then the tags of all of them, to read by topic
+  const pins = dm.filter(f => f.pin), pinned = pins.slice(-PIN_SHOW);
   const recent = dm.filter(f => !f.pin).slice(-Math.max(0, facts - pinned.length));
   const list = [...pinned, ...recent].sort((a, b) => a.t - b.t || Number(a.id.slice(1)) - Number(b.id.slice(1)));
   if (list.length) parts.push(`remembers: ${list.map(f => `[${f.id}]${f.pin ? '*' : ''} ${factText(f, 90)}`).join('; ')}`);
-  if (m.facts.length > list.length) parts.push(`(${m.facts.length - list.length} more)`);
+  if (pins.length > pinned.length) parts.push(`(${pins.length} pinned; by tag: ${tagList(pins)}; recall tag=<tag or PC> reads them)`);
+  const more = dm.length - list.length - (pins.length - pinned.length); // unpinned ones not shown
+  if (more > 0) parts.push(`(${more} more)`);
   const traits = traitsLine(m.traits, isNpcKey(s, key));
   if (traits) parts.push(traits);
   if (!m.summary && !feel && !list.length && !traits) return ''; // only the player's own notes: nothing for the DM
   return parts.join(' ');
 }
 
-/** Everything a character remembers (MCP recall). */
-export function recallText(s: GameState, key: string): string {
+/** Everything a character remembers (MCP recall); tag = only the facts with that tag or about that PC. */
+export function recallText(s: GameState, key: string, tag?: string): string {
   const m: Memory | undefined = s.memory?.[key];
   const shared = key.startsWith('lib:') ? ` (library NPC: every copy shares it)` : '';
   const who = m?.name || s.library[key.slice(4)]?.sheet.name || s.characters[key]?.sheet.name || key;
   if (!hasMemory(m)) return `${who} remembers nothing yet${shared}.`;
+  if (tag?.trim()) {
+    const hits = m.facts.filter(f => factHasTag(s, f, tag));
+    return [`Memory of ${m.name}, tag "${tag.trim().toLowerCase()}" (${hits.length} of ${m.facts.length} facts; * = pinned):`, ...hits.map(f => factLine(s, f)), ...(hits.length ? [] : [`Tags: ${tagList(m.facts) || 'none'}`])].join('\n');
+  }
   const L = [`Memory of ${m.name}${shared}:`];
   if (m.summary) L.push(`Summary: ${said(m.summary, 2000)}`);
   const feel = feelingsLine(s, m);
@@ -390,8 +458,8 @@ export function recallText(s: GameState, key: string): string {
   const traits = traitsLine(m.traits, isNpcKey(s, key));
   if (traits) L.push(traits);
   if (m.earlier) L.push(`Earlier (folded): ${m.earlier}`);
-  L.push(m.facts.length ? `Facts (oldest first; * = pinned):` : 'Facts: none');
-  for (const f of m.facts) L.push(`  [${f.id}]${f.pin ? '*' : ''} ${day(f.t)} ${factText(f, 400)}${f.about?.length ? ` (about ${f.about.map(id => nameOfId(s, id)).join(', ')})` : ''}`);
+  L.push(m.facts.length ? `Facts (oldest first; * = pinned; tags: ${tagList(m.facts)}):` : 'Facts: none');
+  for (const f of m.facts) L.push(factLine(s, f));
   return L.join('\n');
 }
 

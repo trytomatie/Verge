@@ -43,7 +43,7 @@ import { sessionRules, splitRules, type AiRole, type HeavyRole } from '../shared
 import { createSessions, isHeavy, lockRefusal, roleRefusal, routes, sessionOf, waitingJobs, type SessionRole } from './heavy.ts';
 import { answerLine, askTools, openAskLine } from './ask-mcp.ts';
 import { MEMORY_TOOLS, memoryTools } from './memory-mcp.ts';
-import { autoPin, createMemoryContext, memoryListLine, memTarget, tail, talkersIn } from './memory.ts';
+import { autoPin, autoTags, createMemoryContext, memoryListLine, memTarget, tail, talkersIn } from './memory.ts';
 import { doorLines, mapTools, type MapFile, type ToolOut } from './map-mcp.ts';
 import { findTopic, hintLines, paceLine, rulingsLine, talksLike, templateOf, topicLines, voiceLine } from './dmtools.ts';
 import { dmTools } from './dmtools-mcp.ts';
@@ -296,6 +296,12 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
   };
   const err = (r: unknown): r is string => typeof r === 'string';
   /** The `remember` field on say / talk: a fact for the speaker's memory in the same call (no extra remember call). */
+  /** A talk line or option with promise words and no remember=: the AI DM left talk notes out (1 of 9 lines in
+   *  session 3), so the result reminds it once per line. */
+  const promiseHint = (a: { line?: string; options?: { text?: string }[]; remember?: string }) =>
+    !a.remember && [a.line, ...(a.options || []).map(o => o.text)].some(t => t && autoTags(String(t)).some(x => x !== 'kept'))
+      ? 'This line has a promise or a debt in it: when it is made, record it (talk or say remember=, pinned by itself).'
+      : '';
   /** A speaker named without a token (say as=): the one character, else library NPC, called that (id, name or a
    *  unique name prefix); none when it's no one or ambiguous. */
   const speakerByName = (name: string): string | undefined => {
@@ -308,7 +314,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     };
     return find(Object.values(s.characters)) ?? find(Object.values(s.library));
   };
-  const noteFor = (speaker: string | undefined, name: string | undefined, text: unknown, about?: string, aboutNames?: string[]): string => {
+  const noteFor = (speaker: string | undefined, name: string | undefined, text: unknown, about?: string, aboutNames?: string[], tags?: string[]): string => {
     const t = typeof text === 'string' ? text.trim().slice(0, 1000) : ''; // a fact keeps 300 chars anyway; a huge text would be refused
     if (!t) return '';
     // the speaker's token character, else the name: a character, then a library NPC. Strict on purpose (exact name
@@ -330,11 +336,11 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       }
     }
     const pin = autoPin(st(), memTarget(st(), charId)?.key, t);
-    const r = run('memoryRemember', { char: charId, text: t, about: ids, pin: pin || undefined });
+    const r = run('memoryRemember', { char: charId, text: t, about: ids, pin: pin || undefined, tags });
     if (r.startsWith('Refused')) return `Not remembered: ${r}`;
     const s = st(), tg = memTarget(s, charId), f = tg && s.memory?.[tg.key]?.facts.at(-1);
     if (tg) memCtx.seen(s, tg.key);
-    return tg && f ? `${tg.name} remembers [${f.id}]${f.pin ? ' (pinned)' : ''} ${f.text}` : '';
+    return tg && f ? `${tg.name} remembers [${f.id}]${f.pin ? ' (pinned)' : ''} ${f.text}${f.tags?.length ? ` #${f.tags.join(' #')}` : ''}` : '';
   };
   const SHOW = new Set(['walk', 'damage', 'turn']); // events worth listing in an action's result
 
@@ -673,6 +679,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
   const charArg = z.string().describe('Character id or name, or its token');
   const REMEMBER_ARG = z.string().optional().describe("One short fact the speaker will remember, saved like remember in the same call: only what changes how they treat the party (a promise, a debt, a gift, an insult, a secret told), not what was said. A promise or a debt (\"promised\", \"owes\") is pinned by itself. Leave it out when nothing changed or their memory already has it");
   const ABOUT_ARG = z.array(z.string()).optional().describe('Who the remembered fact is about (PC names), when not the one spoken to');
+  const TAGS_ARG = z.array(z.string()).optional().describe('Topic words for the remembered fact ("wagon", "mines"), to find it by later; promise / debt / kept are added by themselves');
   /** Resolves a list of token names/ids; the first unknown one is the error. */
   const tokenIds = (qs: string[] | undefined): string[] | string | undefined => {
     if (!qs?.length) return undefined;
@@ -720,7 +727,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     {
       name: 'say',
       description: 'Speech bubble: an NPC/monster (or a PC you play) talks. token = who speaks; as = a speaker name without a token. A hidden token that speaks is revealed on the map (players see who talks): keep a character hidden by not letting it speak yet, or narrate a voice from the dark instead. Keep it short (one or two sentences). An action goes between asterisks, a few words ("*nods* Fine."): shown apart from the speech.',
-      shape: { token: tokArg.optional(), as: z.string().optional(), text: z.string(), to: tokArg.optional().describe('Who it is said to (a PC\'s token or name): their player is woken to answer, and remember= is about them. Leave it out for the whole group'), remember: REMEMBER_ARG, about: ABOUT_ARG },
+      shape: { token: tokArg.optional(), as: z.string().optional(), text: z.string(), to: tokArg.optional().describe('Who it is said to (a PC\'s token or name): their player is woken to answer, and remember= is about them. Leave it out for the whole group'), remember: REMEMBER_ARG, about: ABOUT_ARG, tags: TAGS_ARG },
       fn: a => {
         let token: string | undefined, to: string | undefined;
         if (a.token) {
@@ -736,14 +743,18 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         const r = run('say', { token, as: a.as, text: a.text, to });
         if (r.startsWith('Refused')) return r;
         const s = st(), toks = s.scenes[s.activeScene]?.tokens || {};
-        const charId = (token && toks[token]?.charId) || (a.as ? speakerByName(a.as) : undefined);
+        // as= another name than the token's character (an orc speaking from Sherry's token): the voice and the note
+        // follow the name, never the token's character (session 3 put Sherry's voice on an orc)
+        const tokChar = token ? toks[token]?.charId : undefined;
+        const asOther = !!a.as && !!tokChar && s.characters[tokChar]?.sheet.name.toLowerCase() !== a.as.trim().toLowerCase();
+        const charId = asOther ? speakerByName(a.as!) : tokChar || (a.as ? speakerByName(a.as) : undefined);
         // the one spoken to: given, else the PC of the open conversation this speaker is having
         const toChar = (to && toks[to]?.charId) || (s.talk && !s.talk.end && charId && s.characters[charId]?.sheet.name.toLowerCase() === s.talk.npc.toLowerCase() ? s.talk.to : undefined);
         const voice = voiceLine(s, { charId, name: a.as }); // NPC voices (server/dmtools.ts)
         // what the speaker (and the one spoken to) remember, the first time they speak in a while, as talk shows it
         const keys = [charId, toChar].map(id => id && memTarget(s, id)?.key).filter((k): k is string => !!k);
         const mem = memCtx.lines(s, [...new Set(keys)]); // before the note marks the speaker's memory seen
-        return [r, voice, ...mem, noteFor(charId, a.as, a.remember, toChar, a.about)].filter(Boolean).join('\n');
+        return [r, voice, ...mem, noteFor(charId, a.as, a.remember, toChar, a.about, a.tags)].filter(Boolean).join('\n');
       },
     },
     {
@@ -1267,6 +1278,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         end: z.boolean().optional().describe('The last line: no options, the window closes by itself after it is read'),
         remember: REMEMBER_ARG,
         about: ABOUT_ARG,
+        tags: TAGS_ARG,
       },
       fn: a => {
         let token: string | undefined;
@@ -1287,7 +1299,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         const s = st(), npcId = (token && s.scenes[s.activeScene]?.tokens[token]?.charId) || Object.values(s.characters).find(c => c.sheet.name.toLowerCase() === String(a.npc).trim().toLowerCase())?.id;
         const keys = [npcId, s.talk?.to].map(id => id && memTarget(s, id)?.key).filter((k): k is string => !!k);
         const mem = memCtx.lines(s, [...new Set(keys)]); // before the note marks the speaker's memory seen
-        return [r, voiceLine(s, { charId: npcId, name: a.npc }), ...mem, noteFor(npcId, a.npc, a.remember, to || s.talk?.to, a.about)].filter(Boolean).join('\n');
+        return [r, voiceLine(s, { charId: npcId, name: a.npc }), ...mem, noteFor(npcId, a.npc, a.remember, to || s.talk?.to, a.about, a.tags), promiseHint(a)].filter(Boolean).join('\n');
       },
     },
     { name: 'talk_end', description: 'Close the conversation panel.', shape: {}, fn: () => run('talkEnd') },

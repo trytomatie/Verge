@@ -25,7 +25,7 @@ import { memKey } from '../shared/memory.ts';
 import type { Hub } from './events.ts';
 import type { Table } from './table.ts';
 import { pick, strictInput } from './mcp.ts';
-import { autoPin, recallText } from './memory.ts';
+import { autoPin, recallText, sameNote } from './memory.ts';
 import { prepText } from './rules/classui.ts';
 import { askLine, logLine, seatLook, seatView } from './seat-look.ts';
 import { seatJoin, seatLeave, type Seat, type SeatStatus, type SeatStore } from './seats.ts';
@@ -233,8 +233,7 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
       const out = act();
       const t = typeof text === 'string' ? text.trim().slice(0, 1000) : '', c = view().me; // a note keeps 300 chars anyway
       if (!t || !c || out.startsWith('Refused')) return out;
-      const norm = (x: string) => x.toLowerCase().replace(/\W+/g, ' ').trim();
-      if (st().memory?.[memKey(c)]?.facts.some(f => norm(f.text) === norm(t))) return `${out}\nAlready noted.`; // the same note twice
+      if (st().memory?.[memKey(c)]?.facts.some(f => sameNote(f.text, t))) return `${out}\nAlready noted.`; // the same note again, in other words too
       const m = run('memoryRemember', { char: c.id, text: t, pin: autoPin(st(), memKey(c), t) || undefined }); // its own output (the turn line again) is dropped; a promise or debt pins itself
       if (m.startsWith('Refused')) return `${out}\nNot noted: ${m}`;
       const f = st().memory?.[memKey(c)]?.facts.at(-1);
@@ -388,22 +387,22 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
       },
       {
         name: 'remember',
-        description: 'Write a short note your character keeps (each run you start fresh). Only what they would still care about tomorrow: a promise, a debt, a secret, what an NPC told you, who you trust. Never fight moves or a diary of what just happened. pin = important, always shown in look (a promise or a debt pins itself).',
-        shape: { text: z.string(), pin: z.boolean().optional() },
+        description: 'Write a short note your character keeps (each run you start fresh). Only what they would still care about tomorrow: a promise, a debt, a secret, what an NPC told you, who you trust. Never fight moves or a diary of what just happened. pin = important, kept for good (a promise or a debt pins itself); tags = a topic word or two to find it by (recall tag=).',
+        shape: { text: z.string(), pin: z.boolean().optional(), tags: z.array(z.string()).optional() },
         fn: a => {
           const c = view().me;
           if (!c) return 'You have no character at the table';
-          const r = run('memoryRemember', { char: c.id, text: a.text, pin: a.pin ?? (autoPin(st(), memKey(c), String(a.text ?? '')) || undefined) });
+          const r = run('memoryRemember', { char: c.id, text: a.text, tags: a.tags, pin: a.pin ?? (autoPin(st(), memKey(c), String(a.text ?? '')) || undefined) });
           return r.startsWith('Refused') ? r : `Noted: ${cut(String(a.text), 200)}`;
         },
       },
       {
         name: 'recall',
-        description: 'Read all the notes your character keeps.',
-        shape: {},
-        fn: () => {
+        description: 'Read the notes your character keeps: all, or tag = only those with that tag (look lists them: promise, debt...) or about that character (a name).',
+        shape: { tag: z.string().optional() },
+        fn: a => {
           const c = view().me;
-          return c ? recallText(st(), memKey(c)) : 'You have no character at the table';
+          return c ? recallText(st(), memKey(c), a.tag) : 'You have no character at the table';
         },
       },
       {

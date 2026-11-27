@@ -159,3 +159,49 @@ test('campaigns: built-in seeds and custom seeds (a second folder); a built-in i
   // without a custom folder only the built-in one is listed
   assert.deepEqual(campaignStore(fs.mkdtempSync(path.join(os.tmpdir(), 'verge-camps-'))).list().map(x => x.id), [SEED]);
 });
+
+test('save states: a copy keeps its first game as Start; save, load (the game it replaces kept), delete; a seed lists its Start', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verge-camps-'));
+  const c = campaignStore(dir);
+  const a = c.create('Alpha', SEED) as { id: string };
+  const states = () => c.states(a.id) as { id: string; name: string; auto?: boolean; start?: boolean }[];
+  assert.deepEqual(states().map(x => x.name), ['Start'], 'a template copy keeps its first game');
+  assert.ok(!states()[0].start, 'a file, not the seed');
+  assert.equal(c.list().find(x => x.id === a.id)?.states, 1);
+  // play on, save a state, play on more
+  const s = c.read(a.id);
+  s.log.push({ n: 1, t: 1, kind: 'say', text: 'Before the mines' } as never);
+  fs.writeFileSync(path.join(dir, a.id, 'state.json'), JSON.stringify(s));
+  const mines = c.saveState(a.id, 'Before the mines') as { id: string };
+  s.log.push({ n: 2, t: 2, kind: 'say', text: 'Deep in the mines' } as never);
+  fs.writeFileSync(path.join(dir, a.id, 'state.json'), JSON.stringify(s));
+  assert.equal(c.loadState(a.id, mines.id, a.id), 'The open campaign loads through the table (app.ts)');
+  assert.deepEqual(c.loadState(a.id, mines.id, SEED), { id: a.id });
+  assert.deepEqual(c.read(a.id).log.map(e => e.text), ['Before the mines']);
+  assert.equal(c.read(a.id).campaign.id, a.id);
+  const auto = states().find(x => x.auto)!;
+  assert.equal(auto.name, 'Before loading "Before the mines"', 'the game it replaced is kept');
+  c.loadState(a.id, auto.id, SEED);
+  assert.deepEqual(c.read(a.id).log.map(e => e.text), ['Before the mines', 'Deep in the mines'], 'and loads back');
+  // load Start: the first game again
+  c.loadState(a.id, states().find(x => x.name === 'Start')!.id, SEED);
+  assert.deepEqual(c.read(a.id).log, []);
+  // delete; rename keeps an automatic one for good
+  assert.deepEqual(c.deleteState(a.id, mines.id), { id: mines.id });
+  assert.ok(!states().some(x => x.id === mines.id));
+  assert.equal(c.deleteState(a.id, 'nope'), 'No such save state');
+  const a2 = states().find(x => x.auto)!;
+  c.renameState(a.id, a2.id, 'Keep this');
+  assert.equal(states().find(x => x.id === a2.id)?.auto, undefined);
+  // only the newest automatic ones are kept
+  for (let i = 0; i < 8; i++) c.loadState(a.id, states().find(x => x.name === 'Start')!.id, SEED);
+  assert.equal(states().filter(x => x.auto).length, 5);
+  // a seed campaign lists its Start (the seed, fresh); deleting a campaign drops its states
+  assert.deepEqual((c.states(SEED) as { id: string }[]).map(x => x.id), ['start']);
+  assert.equal(c.deleteState(SEED, 'start'), 'The Start of a campaign stays');
+  const g = c.stateGame(SEED, 'start');
+  assert.ok(typeof g !== 'string' && Object.keys(g.players).length === 0 && g.campaign.id === SEED);
+  assert.deepEqual(c.remove(a.id, SEED), { reset: false });
+  assert.ok(!fs.existsSync(path.join(dir, '.states', a.id)), 'its save states go with it');
+  assert.deepEqual(c.list().map(x => x.id), [SEED], 'the .states folder is no campaign');
+});

@@ -224,6 +224,13 @@ test('say remember=: the note is kept in the same call, as the seat\'s player', 
   assert.match(await call(wen, 'say', { text: 'Two\nlines.', remember: 'first\nsecond' }), /Noted: first second$/, 'echoes what was stored');
   assert.match(await call(wen, 'say', { text: 'Again.', remember: 'First, second!' }), /Already noted\.$/, 'the same note twice is kept once');
   assert.match(await call(wen, 'say', { text: 'Deal.', remember: 'I promised Zib a share' }), /Noted \(pinned\): I promised Zib a share$/, 'a promise pins itself');
+  assert.match(await call(wen, 'say', { text: 'Yes.', remember: 'Zib gets a share, I promised' }), /Already noted\.$/, 'the same note in other words');
+  for (const t of ['Owe the smith ten silver', 'Promised Yume a song', 'Swore to find the wagon'])
+    await call(wen, 'remember', { text: t, tags: t.includes('wagon') ? ['wagon'] : undefined });
+  assert.match(await call(wen, 'look'), /\(\d+ pinned notes; by tag: .*wagon 1.*; recall tag=<tag> reads them\)/);
+  const r = await call(wen, 'recall', { tag: 'wagon' });
+  assert.match(r, /Swore to find the wagon/);
+  assert.doesNotMatch(r, /smith/);
   const refused = await call(wen, 'say', { text: '  ', remember: 'Should not be kept' }); // nothing to say: refused
   assert.match(refused, /^Refused/);
   assert.doesNotMatch(refused, /Noted/);

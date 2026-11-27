@@ -1,14 +1,17 @@
 // The DM's Campaigns panel: list (Built-in, then Custom), switch, create (empty or from a template),
 // duplicate, export/import and delete (the first click says what is lost, the second does it; never the open
 // campaign; a custom campaign folder without a save is removed by hand). Reset (a campaign with a seed) keeps the
-// old save as a backup that Restore brings back. Talks to /api/campaigns (server/app.ts, server/campaigns.ts).
+// old save as a backup that Restore brings back. Save states: named copies of a campaign's game to load again
+// (a load keeps the game it replaces as an automatic state). Talks to /api/campaigns (server/app.ts,
+// server/campaigns.ts).
 import { useEffect, useRef, useState } from 'react';
 import { errorText, t } from '../../../shared/i18n/index.ts';
 import { toast } from '../ui.tsx';
 import './setup.css';
 
-type Info = { id: string; name: string; seed: boolean; builtIn: boolean; saved: boolean; backup?: number };
-type List = { active: string; list: Info[] };
+type Info = { id: string; name: string; seed: boolean; builtIn: boolean; saved: boolean; backup?: number; states?: number };
+type List = { active: string; list: Info[]; states?: SaveState[] };
+type SaveState = { id: string; name: string; t: number; auto?: boolean; start?: boolean };
 
 async function call(body?: object): Promise<List | null> {
   const r = await fetch('/api/campaigns', body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -20,6 +23,57 @@ async function call(body?: object): Promise<List | null> {
   return j;
 }
 
+/** A campaign's save states: save the game now under a name, load one (two clicks: the first says what
+ *  happens), delete one. A seed campaign lists its Start too. */
+function States({ id, active, onList }: { id: string; active: boolean; onList: (l: List) => void }) {
+  const [states, setStates] = useState<SaveState[] | null>(null);
+  const [name, setName] = useState('');
+  const [armed, setArmed] = useState(''); // the state whose Load was clicked once
+  const [busy, setBusy] = useState(false);
+  const run = async (body: object, done?: string) => {
+    setBusy(true);
+    const r = await call({ id, ...body });
+    setBusy(false);
+    setArmed('');
+    if (r) {
+      setStates(r.states || []);
+      onList(r);
+      if (done) toast(done);
+    }
+    return r;
+  };
+  useEffect(() => void run({ op: 'states' }), [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!states) return <span className="dim">{t('app.loading')}</span>;
+  return (
+    <div className="col camp-states" data-states={id}>
+      <form className="row camp-state" onSubmit={e => (e.preventDefault(), void run({ op: 'saveState', name }, t('setup.camp.stateSaved', { name: name.trim() || '…' })).then(r => r && setName('')))}>
+        <input className="field grow" value={name} onChange={e => setName(e.target.value)} placeholder={t('setup.camp.statePh')} maxLength={60} aria-label={t('setup.camp.stateName')} />
+        <button className="chip" disabled={busy}>{t('setup.camp.stateSave')}</button>
+      </form>
+      {!states.length && <span className="dim">{t('setup.camp.statesNone')}</span>}
+      {states.map(s => (
+        <div key={s.id} className="col">
+          <div className="row camp-state">
+            <span className="grow">{s.start ? t('setup.camp.stateStart') : s.name}</span>
+            {!s.start && <span className="dim">{new Date(s.t).toLocaleString()}{s.auto ? ` · ${t('setup.camp.stateAuto')}` : ''}</span>}
+            <button className={`chip ${armed === s.id ? 'on' : ''}`} disabled={busy} aria-expanded={armed === s.id} onClick={() => setArmed(armed === s.id ? '' : s.id)}>{t('setup.camp.stateLoad')}</button>
+            {!s.start && <button className="chip" disabled={busy} title={t('setup.camp.stateDeleteTip')} onClick={() => run({ op: 'deleteState', state: s.id }, t('setup.camp.stateDeleted'))}>{t('setup.camp.stateDelete')}</button>}
+          </div>
+          {armed === s.id && (
+            <div className="col camp-warn" role="alert">
+              <span>{t('setup.camp.stateLoadWarn', { name: s.start ? t('setup.camp.stateStart') : s.name })}{active ? ` ${t('setup.camp.stateLoadLive')}` : ''}</span>
+              <div className="row" style={{ gap: 6 }}>
+                <button className="btn red" disabled={busy} onClick={() => run({ op: 'loadState', state: s.id }, t('setup.camp.stateLoaded', { name: s.start ? t('setup.camp.stateStart') : s.name }))}>{t('setup.camp.stateLoadDo')}</button>
+                <button className="btn" onClick={() => setArmed('')}>{t('setup.camp.cancel')}</button>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** online: players at the table now (a new campaign opens at once and they move along). */
 export function Campaigns({ online = 0 }: { online?: number }) {
   const [data, setData] = useState<List | null>(null);
@@ -27,6 +81,7 @@ export function Campaigns({ online = 0 }: { online?: number }) {
   const [template, setTemplate] = useState('');
   const [armed, setArmed] = useState(''); // the campaign whose delete was clicked once
   const [busy, setBusy] = useState(false);
+  const [statesOf, setStatesOf] = useState(''); // the campaign whose save states are shown
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => void call().then(setData), []);
 
@@ -78,6 +133,10 @@ export function Campaigns({ online = 0 }: { online?: number }) {
               )}
               <button className="chip" disabled={busy} onClick={() => run({ op: 'duplicate', id: c.id }, t('camp.duplicated'))} title={t('camp.duplicateTip')}>{t('camp.duplicate')}</button>
               <a className="chip" href={`/api/campaigns/export?id=${encodeURIComponent(c.id)}`} download={`${c.id}.verge.json`}>{t('camp.export')}</a>
+              <button className={`chip ${statesOf === c.id ? 'on' : ''}`} aria-expanded={statesOf === c.id} title={t('setup.camp.statesTip')}
+                onClick={() => setStatesOf(statesOf === c.id ? '' : c.id)}>
+                {c.states ? t('setup.camp.statesN', { n: c.states }) : t('setup.camp.states')}
+              </button>
               {!active && c.saved && (
                 <button className={`chip ${armed === c.id ? 'on' : ''}`} disabled={busy} aria-expanded={armed === c.id}
                   onClick={() => setArmed(armed === c.id ? '' : c.id)} title={c.seed ? t('camp.resetTip') : t('camp.deleteTip')}>
@@ -97,6 +156,7 @@ export function Campaigns({ online = 0 }: { online?: number }) {
                 </div>
               </div>
             )}
+            {statesOf === c.id && <States id={c.id} active={active} onList={setData} />}
             {c.backup && (
               <div className="row camp-backup">
                 <span className="dim grow">{t('setup.camp.backup', { time: when })}</span>

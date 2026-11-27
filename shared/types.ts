@@ -750,6 +750,7 @@ export interface MemoryFact {
   text: string;
   about?: Id[]; // character ids it concerns
   pin?: boolean; // important: never folded into `earlier`
+  tags?: string[]; // topics, lower case ("promise", "wagon"): recall tag= reads only those (server/memory.ts autoTags adds promise / debt / kept)
   by?: 'player'; // written by the PC's own player (an AI seat's notes): the AI DM reads it as theirs, not as fact
 }
 

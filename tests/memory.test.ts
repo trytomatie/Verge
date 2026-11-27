@@ -16,7 +16,7 @@ import { createTable } from '../server/table.ts';
 import { viewFor } from '../server/view.ts';
 import { campaignStore } from '../server/campaigns.ts';
 import { load, makeSaver } from '../server/store.ts';
-import { createMemoryContext, fold, MAX_FACTS, memoryBlock, tail, talkersIn } from '../server/memory.ts';
+import { autoPin, autoTags, createMemoryContext, fold, MAX_FACTS, memoryBlock, recallText, sameNote, tail, talkersIn } from '../server/memory.ts';
 import type { GameState, Memory } from '../shared/types.ts';
 import { makeState } from './fixture.ts';
 
@@ -111,6 +111,16 @@ test('say / talk remember=: the speaker keeps the fact in the same call', async 
   assert.deepEqual(facts().at(-1)?.about, undefined, 'about= wins over to= (here: herself, which is no about)');
   assert.equal(facts().at(-1)?.pin, undefined, 'no promise, no pin');
   assert.match(await call('say', { token: 'tz', text: 'Hm.', remember: 'x', about: ['Nobody'] }), /Not remembered: about /);
+  // as= another name than the token's character: the note (and the voice) follow the name, not Zib
+  const n2 = facts().length;
+  assert.match(await call('say', { token: 'tz', as: 'Orc soldier', text: 'Grr.', remember: 'x' }), /Not remembered: no one character or library NPC is called "Orc soldier"/);
+  assert.equal(facts().length, n2);
+  // tags ride along; a talk line with a promise and no remember= gets a reminder
+  assert.match(await call('say', { token: 'tz', text: 'North.', remember: 'Saw the wagon go north', tags: ['wagon'] }), /Saw the wagon go north" ?#wagon|Saw the wagon go north #wagon/);
+  const hint = await call('talk', { npc: 'Zib', token: 'tz', line: 'I promise you a share.', to: 'Wen', options: [{ text: 'Deal' }] });
+  assert.match(hint, /This line has a promise or a debt in it/);
+  assert.doesNotMatch(await call('talk', { npc: 'Zib', token: 'tz', line: 'Deal, then.', to: 'Wen', options: [{ text: 'Ok' }], remember: 'Promised Wen a share' }), /This line has a promise/);
+  await call('talk_end');
   // say shows the speaker's memory block like talk, when it is news (here: changed outside the tools)
   table.act(DM, { type: 'memoryRemember', char: 'zib', text: 'Breakfast is on her tomorrow', pin: true });
   const sb = await call('say', { token: 'tz', text: 'Morning.' });
@@ -152,7 +162,7 @@ test('players never get memories; the DM does', () => {
   assert.ok(viewFor(table.state, { role: 'dm' }).memory?.zib);
 });
 
-test('edit, pin and summary handlers; pins are capped', () => {
+test('edit, pin and summary handlers; pins are kept (a runaway cap only)', () => {
   const t = createTable(makeState());
   t.act(DM, { type: 'memoryRemember', char: 'wen', text: 'Owes Zib a favour' });
   assert.equal(t.act(DM, { type: 'memoryEdit', char: 'wen', fact: 'f1', text: 'Owes Zib two favours', pin: true, about: ['zib'] }).ok, true);
@@ -169,8 +179,56 @@ test('edit, pin and summary handlers; pins are capped', () => {
   t.act(DM, { type: 'memoryFeel', char: 'wen', toward: 'zib', score: -30, label: 'rival' });
   t.act(DM, { type: 'memoryFeel', char: 'wen', toward: 'zib', clear: true });
   assert.deepEqual(t.state.memory!.wen.feelings, {});
-  for (let i = 0; i < 20; i++) t.act(DM, { type: 'memoryRemember', char: 'wen', text: `pin ${i}`, pin: true });
-  assert.match(t.act(DM, { type: 'memoryRemember', char: 'wen', text: 'one more', pin: true }).error!, /20 pinned/);
+  for (let i = 0; i < 200; i++) t.act(DM, { type: 'memoryRemember', char: 'wen', text: `pin ${i}`, pin: true });
+  assert.equal(t.state.memory!.wen.facts.filter(f => f.pin).length, 200, 'pins never fold away');
+  assert.match(t.act(DM, { type: 'memoryRemember', char: 'wen', text: 'one more', pin: true }).error!, /200 pinned/);
+});
+
+test('tags: given ones cleaned, promise / debt / kept added by themselves; auto-pin skips kept promises and testimony', () => {
+  const t = createTable(makeState());
+  t.act(DM, { type: 'memoryRemember', char: 'zib', text: 'Saw the wagon leave', tags: ['Wagon', ' North Gate!', 'wagon'] });
+  t.act(DM, { type: 'memoryRemember', char: 'zib', text: 'Promised Wen a free round' });
+  t.act(DM, { type: 'memoryRemember', char: 'zib', text: 'Wen owes her five silver' });
+  t.act(DM, { type: 'memoryRemember', char: 'zib', text: 'Poured the free round she promised, keeping her word' });
+  const f = t.state.memory!.zib.facts;
+  assert.deepEqual(f.map(x => x.tags), [['wagon', 'north gate'], ['promise'], ['debt'], ['kept']]);
+  assert.equal(t.act(DM, { type: 'memoryEdit', char: 'zib', fact: f[0].id, tags: [] }).ok, true);
+  assert.equal(t.state.memory!.zib.facts[0].tags, undefined, 'tags: [] clears');
+  assert.deepEqual(autoTags('Haruhiro swore to her the wagon left by the north gate'), [], 'testimony is no vow');
+  assert.deepEqual(autoTags('Haruhiro swore to bring the wagon back'), ['promise']);
+  assert.deepEqual(autoTags('Paid the party five silver each, keeping the promise'), ['kept']);
+  assert.equal(autoPin(t.state, 'zib', 'Paid the party five silver each, keeping the promise'), false);
+  assert.equal(autoPin(t.state, 'zib', 'She promised to look into it'), true);
+});
+
+test('many pins: the block shows the newest two and the tags; recall tag= reads only those', () => {
+  const t = createTable(makeState());
+  t.act(P1, { type: 'claim', char: 'wen' });
+  t.act(DM, { type: 'memoryRemember', char: 'zib', text: 'Promised Wen a free round', pin: true, about: ['wen'] });
+  t.act(DM, { type: 'memoryRemember', char: 'zib', text: 'Saw the wagon leave north', pin: true, tags: ['wagon'] });
+  t.act(DM, { type: 'memoryRemember', char: 'zib', text: 'The wagon had a hooded driver', pin: true, tags: ['wagon'] });
+  t.act(DM, { type: 'memoryRemember', char: 'zib', text: 'Hates rain' });
+  const b = memoryBlock(t.state, 'zib');
+  assert.doesNotMatch(b, /free round/, 'only the newest two pins');
+  assert.match(b, /\(3 pinned; by tag: wagon 2, promise 1; recall tag=<tag or PC> reads them\)/);
+  const r = recallText(t.state, 'zib', 'wagon');
+  assert.match(r, /tag "wagon" \(2 of 4 facts/);
+  assert.match(r, /hooded driver" #wagon/);
+  assert.doesNotMatch(r, /free round|Hates rain/);
+  assert.match(recallText(t.state, 'zib', 'Wen'), /free round" \(about Wen\) #promise/, 'a PC name finds what is about them');
+  assert.match(recallText(t.state, 'zib', 'nothing'), /\(0 of 4 facts.*\nTags: wagon 2, other 1, promise 1/);
+  assert.match(recallText(t.state, 'zib'), /tags: wagon 2, other 1, promise 1/);
+  // a fact from before tags: its words still give it promise / debt
+  delete t.state.memory!.zib.facts[0].tags;
+  assert.match(recallText(t.state, 'zib', 'promise'), /free round/);
+  assert.deepEqual(autoTags("Nobody can promise what's down there"), [], 'a promise nobody makes');
+  assert.deepEqual(autoTags("I can't promise, but I'll try"), []);
+});
+
+test('sameNote: the same note in other words', () => {
+  assert.equal(sameNote('The Alterna reward is owed through Britney\'s book', 'Reward owed through Britney\'s book for Alterna'), true);
+  assert.equal(sameNote('Promised Merry to turn back at the last lamp', 'Britney pays five silver each for the square'), false);
+  assert.equal(sameNote('Hi', 'hi'), true);
 });
 
 test('copies of a library NPC share the template\'s memory, even with no copy on the map', async () => {

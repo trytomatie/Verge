@@ -204,7 +204,12 @@ and the log keeps only the last 300 lines. So record as it happens, BG3-style, w
   big ones (never folded away). `summary="<who they are to the party now>"` when the relationship turns.
 - Shortcut: `say` / `talk` take `remember="<one short fact>"`, saved to the speaker's memory in the same
   call (about = the PC spoken to: `say to=` or the open talk's PC; `about=["Haruhiro"]` when the fact is
-  about someone else). A fact that says "promised" / "owes" (debt, swore, vow, pledge) is pinned by itself.
+  about someone else). A fact that says "promised" / "owes" (debt, swore, vow, pledge) is pinned by itself; a kept
+  one ("kept her word", "paid") is tagged `kept`, not pinned.
+- Tags: `tags=["wagon"]` on `remember` / `say` / `talk` (a topic word or two; `promise`, `debt`, `kept` come
+  by themselves). Pins are never dropped, so a memory block shows the newest two and then `(12 pinned; by
+  tag: promise 5, wagon 3, ...)`: read the ones that matter now with `recall char=<who> tag=wagon` (or
+  `tag=<PC>` for everything about that PC).
 - What to record: what changes how they treat the party (a promise, a debt, a gift, an insult, a
   secret told), not what was said. One fact per conversation is usually enough; never one their memory
   block already has. Promises and debts are pinned (by the field, else `remember pin=true`); keep them when the party comes back

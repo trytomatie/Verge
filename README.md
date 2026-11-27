@@ -963,8 +963,14 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   open one), **Reset** for a campaign with its own folder (built-in ones): it starts over as it first was; the
   warning names what is replaced, and the old save, with its history, is kept as a backup (the last three, in
   `saves/.backups/<id>/`): **Restore** next to "Backup from <time>" brings it back (the save it replaces becomes
-  the backup, so you can switch back; open another campaign first). The folder name (id) shows on hover over
-  the name. **New campaign** (empty or a copy of another; **Create** opens it right
+  the backup, so you can switch back; open another campaign first). **Save states** (every campaign): type a
+  name and **Save now** to keep the game as it is (for the open campaign, the game being played); **Load** (a
+  second click confirms) brings one back, also into the open campaign while everyone plays: the game it replaces
+  is kept as an automatic save state ("Before loading ..."; the newest five are kept), so a load can be undone.
+  A campaign from a folder lists **Start** (it as it first was); a copy, a campaign made from a template and an
+  imported one keep their first game as the **Start** save state. Up to 50 of your own per campaign; they hold
+  the game only (maps and pictures stay in the save) and go when the campaign is deleted. The folder name (id)
+  shows on hover over the name. **New campaign** (empty or a copy of another; **Create** opens it right
   away and players at the table move along, as on a switch; new PCs stand at the scene's party entry), **Import a campaign
   file**. The list has two groups: **Built-in** (ship with Verge, in `campaigns/`) and **Custom** (your own:
   made here, or a campaign folder you added, see below). The open campaign is remembered in
@@ -1220,13 +1226,17 @@ how they feel about a PC (-100..100), `recall {char}` returns everything with fa
 fact}` drops a fact. `char` is a character, its token or a library NPC; every copy of a library NPC shares
 its memory. `say` and `talk` take `remember: "<fact>"` too: saved to the speaker's memory in the same call
 (about the PC spoken to: `say to=` or the talk's PC, or `about: [names]`; a fact saying "promised" or "owes"
-is pinned by itself); the result says what was kept, or "Not remembered:
+is pinned by itself, a kept one ("kept her word", "paid") is tagged `kept` instead; `tags: [..]` adds topic
+words); the result says what was kept, or "Not remembered:
 ..." when the speaker has no character or library NPC (a name must match exactly or be the start of one
 name). `say to=<PC>` says it to that PC ("Britney → Haruhiro"), which wakes its AI player. When a character
 with a memory speaks or is spoken to (a say, "Wen → Snikkle", a talk and its replies), `wait_for_events`
 and the `say` / `talk` results add a short "Memory of ..." block, once per conversation (all lines of one
 NPC's talk count as one) and again after a change. An AI player's own notes on its PC don't bring that
-block back and stay out of it (`recall` shows them). `look_at_table` lists who has a memory and shows the newest part of long DM and
+block back and stay out of it (`recall` shows them). Pins are kept for good (up to 200 per character);
+every fact can carry tags (`remember tags=`, also on `say` / `talk`; `promise`, `debt` and `kept` are added
+from its words). With more than two pins the block shows the newest two and the rest by tag ("12 pinned;
+by tag: promise 5, wagon 3"), and `recall {char, tag}` returns only the facts with that tag or about that PC. `look_at_table` lists who has a memory and shows the newest part of long DM and
 scene notes.
 
 **Relationships:** `feel` is limited for the AI (+10 / -30 per change, +25 per day toward one character, per
@@ -1465,7 +1475,8 @@ do?" from the DM, an NPC or a companion the DM voices). Two AI
 players stop waking each other after four lines in a row of talking only to each other, until someone else
 speaks. Each run starts fresh, so the character keeps notes (`remember` / `recall`, the PC's own memory,
 which the DM sees in the character's Memory section; `say` and `choose` take `remember: "<note>"` to keep
-one in the same call; a promise or a debt pins itself, the same note twice is kept once). Seats are told to note only what lasts (promises, debts, secrets, what an NPC
+one in the same call; a promise or a debt pins itself, the same note twice, also in other words, is kept once; `remember tags=`
+and `recall tag=` work as for the DM, and `look` lists the rest of the pins by tag). Seats are told to note only what lasts (promises, debts, secrets, what an NPC
 told them), never fight moves; `look` shows pinned notes first, then the newest, 6 in all. Their notes
 don't wake the AI DM and stay out of its news. The runner prints each seat's state (waiting,
 thinking, acted, error) and the model's last words; on a crash or a run that takes too long it waits and

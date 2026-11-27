@@ -16,6 +16,16 @@ export interface CampaignInfo {
   builtIn: boolean; // its seed is a built-in one (else custom: a custom seed or only a save)
   saved: boolean; // has a save
   backup?: number; // when the newest backup of its save was made (ms): a Reset keeps the old save, Restore brings it back
+  states?: number; // how many save states it has (not counting a seed's Start)
+}
+/** A save state: a copy of a campaign's game (state.json) to load again later. `start` = a seed campaign's
+ *  beginning (not a file: the seed as a fresh game). `auto` = made by itself before a load (kept AUTO_KEEP). */
+export interface SaveState {
+  id: string;
+  name: string;
+  t: number; // ms, when it was saved (0 for start)
+  auto?: boolean;
+  start?: boolean;
 }
 /** Export format: the state and every file the campaign serves under /c/ (base64), in one JSON. */
 export interface CampaignExport {
@@ -28,6 +38,11 @@ export interface CampaignExport {
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
 /** Old saves a Reset keeps per campaign (saves/.backups/<id>/<ms>/, the whole save folder with its history). */
 export const BACKUPS_KEEP = 3;
+/** Save states per campaign (saves/.states/<id>/: <state id>.json + index.json): the DM's own, and the automatic
+ *  ones made before a load (only the newest AUTO_KEEP of those). */
+export const STATES_MAX = 50;
+export const AUTO_KEEP = 5;
+const STATE_ID = /^\d{1,16}$/;
 const SKIP = new Set(['campaign.json', 'state.json', 'state.json.tmp', 'history']);
 export const slug = (name: string) =>
   name.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'campaign';
@@ -62,8 +77,8 @@ function fresh(s: GameState) {
   s.narration = undefined;
   s.requests = undefined;
   s.chat = undefined;
-  s.asks = undefined;
   s.jobs = undefined;
+  s.asks = undefined;
   s.pace = undefined; // the pacing meter counts this game's log (server/dmtools.ts)
   s.hints = undefined; // player hints belong to the players, who are gone too
   s.settings.allowNames = undefined;
@@ -129,6 +144,68 @@ export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'camp
   }
 
   const cleanName = (n: unknown) => String(n ?? '').trim().slice(0, 60);
+  const nameOf = (id: string) => {
+    try {
+      return read(id).campaign.name || id;
+    } catch {
+      return id;
+    }
+  };
+
+  // save states: saves/.states/<id>/ (a dot folder: never listed as a campaign; only state.json is kept, the
+  // uploaded files stay in the save, so a state is small)
+  const statesDir = (id: string) => path.join(savesDir, '.states', id);
+  const stateIndex = (id: string): SaveState[] => {
+    try {
+      const raw = JSON.parse(fs.readFileSync(path.join(statesDir(id), 'index.json'), 'utf8'));
+      return (Array.isArray(raw) ? raw : []).filter(x => x && STATE_ID.test(String(x.id)) && fs.existsSync(path.join(statesDir(id), `${x.id}.json`)));
+    } catch {
+      return [];
+    }
+  };
+  const writeIndex = (id: string, list: SaveState[]) => {
+    fs.mkdirSync(statesDir(id), { recursive: true });
+    fs.writeFileSync(path.join(statesDir(id), 'index.json'), JSON.stringify(list, null, 1));
+  };
+  /** Keeps a copy of this game as a save state; auto ones beyond AUTO_KEEP go, the oldest first. */
+  function keepState(id: string, s: GameState, rawName: unknown, auto = false): SaveState | string {
+    const name = cleanName(rawName) || new Date().toLocaleString();
+    const list = stateIndex(id);
+    if (!auto && list.filter(x => !x.auto).length >= STATES_MAX) return `This campaign has ${STATES_MAX} save states already: delete one first`;
+    const last = Math.max(0, ...list.map(x => Number(x.id)));
+    const st: SaveState = { id: String(Math.max(Date.now(), last + 1)), name, t: Date.now(), ...(auto ? { auto: true } : {}) };
+    fs.mkdirSync(statesDir(id), { recursive: true });
+    fs.writeFileSync(path.join(statesDir(id), `${st.id}.json`), JSON.stringify(s));
+    list.push(st);
+    const autos = list.filter(x => x.auto);
+    for (const x of autos.slice(0, Math.max(0, autos.length - AUTO_KEEP))) {
+      fs.rmSync(path.join(statesDir(id), `${x.id}.json`), { force: true });
+      list.splice(list.indexOf(x), 1);
+    }
+    writeIndex(id, list);
+    return st;
+  }
+  const stateName = (id: string, sid: string) => (sid === 'start' ? 'Start' : stateIndex(id).find(x => x.id === sid)?.name || sid);
+  /** The game of a save state, ready to open: its campaign id and name the campaign's own. */
+  function stateGame(id: string, sid: string): GameState | string {
+    if (!exists(id)) return `No campaign "${id}"`;
+    let s: GameState;
+    if (sid === 'start') {
+      if (!hasSeed(id)) return 'This campaign has no Start of its own (a copy keeps its first game as the "Start" save state)';
+      s = migrate(JSON.parse(fs.readFileSync(path.join(seedOf(id), 'campaign.json'), 'utf8')));
+      fresh(s);
+    } else {
+      if (!stateIndex(id).some(x => x.id === sid)) return 'No such save state';
+      s = migrate(JSON.parse(fs.readFileSync(path.join(statesDir(id), `${sid}.json`), 'utf8')));
+    }
+    s.campaign = { id, name: nameOf(id) };
+    return s;
+  }
+  /** A campaign made as a save (a copy, from a template, imported): its first game kept as the "Start" state. */
+  function withStart(r: { id: string }): { id: string } {
+    keepState(r.id, read(r.id), 'Start');
+    return r;
+  }
 
   return {
     exists,
@@ -146,7 +223,8 @@ export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'camp
           name = read(id).campaign.name || id;
         } catch {}
         const last = backups(id).at(-1);
-        return { id, name, seed: hasSeed(id), builtIn, saved: hasSave(id), ...(last ? { backup: Number(last) } : {}) };
+        const n = stateIndex(id).length;
+        return { id, name, seed: hasSeed(id), builtIn, saved: hasSave(id), ...(last ? { backup: Number(last) } : {}), ...(n ? { states: n } : {}) };
       });
     },
 
@@ -158,7 +236,7 @@ export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'camp
       if (!exists(template)) return `No campaign "${template}"`;
       const s = read(template);
       fresh(s);
-      return write(freeId(name), name, s, [template]);
+      return withStart(write(freeId(name), name, s, [template]));
     },
 
     /** A full copy (players, log and all) under a new name. */
@@ -166,7 +244,7 @@ export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'camp
       if (!exists(src)) return `No campaign "${src}"`;
       const s = read(src);
       const name = cleanName(rawName) || `${s.campaign.name} (copy)`;
-      return write(freeId(name), name, s, [src]);
+      return withStart(write(freeId(name), name, s, [src]));
     },
 
     /** Deletes a save. Never the running campaign. A campaign with a seed is reset: it starts fresh next time and
@@ -180,6 +258,7 @@ export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'camp
         return { reset: true };
       }
       fs.rmSync(saveOf(id), { recursive: true, force: true });
+      fs.rmSync(statesDir(id), { recursive: true, force: true }); // its save states go with it
       return { reset: false };
     },
 
@@ -216,7 +295,54 @@ export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'camp
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, Buffer.from(String(b64), 'base64'));
       }
-      return write(id, name, migrate(s), []);
+      return withStart(write(id, name, migrate(s), []));
+    },
+
+    /** Its save states, newest first; a seed campaign's Start (the seed as a fresh game) last. */
+    states(id: string): SaveState[] | string {
+      if (!exists(id)) return `No campaign "${id}"`;
+      const list = stateIndex(id).sort((a, b) => b.t - a.t);
+      return hasSeed(id) ? [...list, { id: 'start', name: 'Start', t: 0, start: true }] : list;
+    },
+    /** Keeps this game (the open campaign's live game, from app.ts; else the campaign's save) as a save state. */
+    saveState(id: string, rawName: unknown, live?: GameState): SaveState | string {
+      if (!exists(id)) return `No campaign "${id}"`;
+      return keepState(id, live ?? read(id), rawName);
+    },
+    stateGame,
+    /** Loads a save state into a campaign that is not open: its current game becomes an automatic save state first. */
+    loadState(id: string, sid: string, active: string): { id: string } | string {
+      if (id === active) return 'The open campaign loads through the table (app.ts)';
+      const s = stateGame(id, sid);
+      if (typeof s === 'string') return s;
+      if (hasSave(id)) {
+        const kept = keepState(id, read(id), `Before loading "${stateName(id, sid)}"`, true);
+        if (typeof kept === 'string') return kept;
+      }
+      fs.mkdirSync(saveOf(id), { recursive: true });
+      fs.writeFileSync(path.join(saveOf(id), 'state.json'), JSON.stringify(s));
+      return { id };
+    },
+    /** Before the open campaign loads a state (app.ts): its game now, as an automatic save state. */
+    keepBeforeLoad(id: string, live: GameState, sid: string): SaveState | string {
+      return keepState(id, live, `Before loading "${stateName(id, sid)}"`, true);
+    },
+    renameState(id: string, sid: string, rawName: unknown): { id: string } | string {
+      const name = cleanName(rawName);
+      if (!name) return 'Give the save state a name';
+      const list = stateIndex(id), st = list.find(x => x.id === sid);
+      if (!st) return 'No such save state';
+      st.name = name;
+      delete st.auto; // named by the DM: kept like their own
+      writeIndex(id, list);
+      return { id: sid };
+    },
+    deleteState(id: string, sid: string): { id: string } | string {
+      const list = stateIndex(id), st = list.find(x => x.id === sid);
+      if (!st) return sid === 'start' ? 'The Start of a campaign stays' : 'No such save state';
+      fs.rmSync(path.join(statesDir(id), `${sid}.json`), { force: true });
+      writeIndex(id, list.filter(x => x !== st));
+      return { id: sid };
     },
   };
 }

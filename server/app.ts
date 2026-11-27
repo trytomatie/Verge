@@ -250,14 +250,18 @@ export async function startServer(opts: ServerOptions = {}) {
 
   /* ---------------------------------------------------------------------- campaigns */
 
-  /** Saves this campaign and opens another; connected players follow by name (the lobby is per campaign). */
-  function switchCampaign(id: string): { id: string } | string {
+  /** Saves this campaign and opens another; connected players follow by name (the lobby is per campaign).
+   *  loaded = a save state's game to open instead (the same campaign too: its game now was kept as a state first,
+   *  so it is not saved over the file). */
+  function switchCampaign(id: string, loaded?: GameState): { id: string } | string {
     if (!campaigns.exists(id)) return `No campaign "${id}"`;
-    if (id === cfg.campaign) return { id };
+    if (id === cfg.campaign && !loaded) return { id };
     for (const p of Object.values(table.state.players)) p.online = false;
-    saver.save(table.state);
-    saver.flush();
-    const s = load(id, savesDir, seeds);
+    if (!loaded) {
+      saver.save(table.state);
+      saver.flush();
+    }
+    const s = loaded ?? load(id, savesDir, seeds);
     if (cfg.tunnel || tunnel) s.settings.approval = true; // the internet link is open: new names wait in this campaign too
     for (const [ws, w] of clients) {
       if (w.role !== 'player') continue;
@@ -283,8 +287,8 @@ export async function startServer(opts: ServerOptions = {}) {
     table.replace(s); // saves and broadcasts
     stream.reload(); // its own chat hooks, leaderboard and channel
     autoConnect();
-    hub.push('action', { who: 'DM', role: 'dm', action: { type: 'switchCampaign', id } });
-    console.log(`Verge: switched to ${s.campaign.name}`);
+    hub.push('action', { who: 'DM', role: 'dm', action: loaded ? { type: 'loadState', id } : { type: 'switchCampaign', id } });
+    console.log(`Verge: ${loaded ? 'loaded a save state of' : 'switched to'} ${s.campaign.name}`);
     return { id };
   }
 
@@ -300,6 +304,26 @@ export async function startServer(opts: ServerOptions = {}) {
     if (b.op === 'delete') return b.confirm === true ? campaigns.remove(id, cfg.campaign) : 'Confirm the delete';
     if (b.op === 'restore') return campaigns.restore(id, cfg.campaign); // a reset campaign's old save back
     if (b.op === 'import') return campaigns.importFrom(b.data, b.name);
+    // save states (server/campaigns.ts): every answer carries the campaign's list
+    const withStates = (r: object | string) => {
+      if (typeof r === 'string') return r;
+      const states = campaigns.states(id);
+      return typeof states === 'string' ? states : { ...r, states };
+    };
+    if (b.op === 'states') return withStates({});
+    if (b.op === 'saveState') return withStates(campaigns.saveState(id, b.name, id === cfg.campaign ? table.state : undefined));
+    if (b.op === 'renameState') return withStates(campaigns.renameState(id, String(b.state || ''), b.name));
+    if (b.op === 'deleteState') return withStates(campaigns.deleteState(id, String(b.state || '')));
+    if (b.op === 'loadState') {
+      const sid = String(b.state || '');
+      if (id !== cfg.campaign) return withStates(campaigns.loadState(id, sid, cfg.campaign));
+      const s = campaigns.stateGame(id, sid);
+      if (typeof s === 'string') return s;
+      saver.flush();
+      const kept = campaigns.keepBeforeLoad(id, table.state, sid); // the game now: one click back
+      if (typeof kept === 'string') return kept;
+      return withStates(switchCampaign(id, s));
+    }
     return 'Unknown campaign operation';
   }
 

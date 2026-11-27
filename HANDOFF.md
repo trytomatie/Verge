@@ -456,8 +456,8 @@ other PCs and runs the table).
   running; `status` = the runner's word for the card). Online: any seat request sets `Player.online`, 120 s without
   one clears it. memory.ts `ownGate`: a player may `memoryRemember` / `memoryForget` its own PC's memory only.
   Seat `say` / `choose` take `remember` (`withNote`: the action first, the note only when it went
-  through, "Noted:" echoes the stored text, "Already noted." skips a note equal to one kept, ignoring case and
-  punctuation); the persona, the field's text and the runner's `turnPrompt` say
+  through, "Noted:" echoes the stored text, "Already noted." skips a note that `sameNote` (memory.ts: 80% of the
+  shorter one's 3+ letter words in the other) finds among the kept ones); the persona, the field's text and the runner's `turnPrompt` say
   lasting things only, never fight moves (Haiku seats wrote a combat diary on every call in the 2026-11-27
   session; `end_turn` lost the field for that). seat-look shows pinned notes first, then the newest, 6 in all.
   A seat's note (`by: 'player'`) doesn't bump `Memory.changed`, `memoryBlock` leaves those facts out, mcp.ts
@@ -994,7 +994,14 @@ other PCs and runs the table).
   talk: `about` = the answering PC; say: `to=` (a token: the say rule writes "A → B") or the open talk's PC when
   the speaker is its NPC; `about=[names]` (findChar, the speaker itself dropped) wins over both; `PROMISE_RE` /
   `autoPin` (memory.ts) pin a remember= fact (DM and seat, and the seat `remember` tool without pin) that says
-  promised / owes / debt / vow while pins are left (session 2: Sherry's promise went unpinned); `speakerByName` resolves `as`; say shows the speaker's / addressee's block like talk; marks the
+  promised / owes / debt / vow while pins are left (session 2: Sherry's promise went unpinned); `autoTags` tags
+  facts promise / debt / kept from their words (a kept promise and "swore to her the ..." testimony are no open
+  promise: session 3 pinned both); `MemoryFact.tags` (`cleanTags`: lower case, 24 chars, 5 per fact; action
+  schemas in shared/actions/tools.ts), `MAX_PINS` = 200 (a runaway cap only: pins are kept; untagged old facts get autoTags when listed, "other" = no tag; "nobody can promise" is no vow), `memoryBlock` shows the
+  newest `PIN_SHOW` = 2 pins and `tagList` of all; `recallText(s, key, tag)` / `factHasTag` (a tag or an about
+  PC's name); seat-look the newest 3 pins + tags, seat `recall tag=` / `remember tags=`; the talk tool adds a
+  `promiseHint` line when its line or an option has promise words and no remember=; say with an `as` other than
+  the token's character takes voice and note from `as` (session 3 gave an orc Sherry's voice); `speakerByName` resolves `as`; say shows the speaker's / addressee's block like talk; marks the
   memory seen; refused or no character = a "Not remembered" line, the speech stays). Context: `talkersIn` picks who speaks
   or is spoken to in wait_for_events' hub entries (say speaker token / name, the "A → B" target, the open
   talk's NPC on a talkReply, a DM-sent talk), `createMemoryContext` shows each `memoryBlock` once per
@@ -1259,7 +1266,16 @@ other PCs and runs the table).
 - **Campaigns** (`server/campaigns.ts`): list/create (empty or template, files copied into the save)/
   duplicate/remove (never the active one; a campaign with a seed is reset: its save folder with history moves to
   `saves/.backups/<id>/<ms>/`, `BACKUPS_KEEP` = 3, `CampaignInfo.backup` = the newest; op `restore` swaps the
-  newest back, the replaced save becoming a backup; never the active one)/export+import (one JSON, files base64). Seeds come from two folders:
+  newest back, the replaced save becoming a backup; never the active one)/export+import (one JSON, files base64).
+  Save states: `saves/.states/<id>/<ms>.json` + `index.json` (`SaveState {id, name, t, auto?, start?}`; state.json
+  only, uploads stay in the save); `withStart` keeps a "Start" state for every campaign made as a save (create from
+  a template, duplicate, import); a seed's Start is virtual (`stateGame(id, 'start')` = the seed, `fresh`). Ops
+  `states` / `saveState` / `loadState` / `renameState` (drops `auto`) / `deleteState`, each answering with
+  `states`; a load keeps the game it replaces as an `auto` state first (`AUTO_KEEP` = 5, `STATES_MAX` = 50 own);
+  the open campaign loads through app.ts `switchCampaign(id, loaded)` (flush, `keepBeforeLoad` from the live
+  state, players re-joined by name, no save over the file; hub action `loadState`); `remove` of a save-only
+  campaign drops its states. UI: Campaigns.tsx `States` (two-click Load like Delete). Tests: tests/campaigns.test.ts;
+  the live path was checked by hand on a throwaway server 2026-11-27. Seeds come from two folders:
   **built-in** `campaigns/<id>/` (in git; the installer ships only the ids in `desktop/check-package.ts`
   `SEEDS`) and **custom** (`campaigns-custom/`, gitignored; `--custom-campaigns <dir>`; the app's
   `<data>/campaigns`), same shape, resolved by `store.ts campaignDir(id, [builtIn, custom])`; a built-in id wins

@@ -57,12 +57,13 @@ export function memoryTools({ run, st, findChar, pick, seen }: { run: Run; st: (
     {
       name: 'remember',
       description:
-        'Record something a character will remember, as it happens (BG3-style): romance, promises, betrayals, gifts, secrets told, favours, insults, approval changes. One short dated fact ("Shared a kiss with Wen at the harvest fire"); about = the PCs it concerns; pin = important, never folded away. summary = who this character is to the party now (replaces the old one). DM-only; it comes back in wait_for_events and talk when they speak.',
+        'Record something a character will remember, as it happens (BG3-style): romance, promises, betrayals, gifts, secrets told, favours, insults, approval changes. One short dated fact ("Shared a kiss with Wen at the harvest fire"); about = the PCs it concerns; tags = a topic word or two ("wagon", "red moon") so it can be found again (promise / debt / kept are added by themselves); pin = important, never folded away (an open promise or debt pins itself on say / talk remember=; pins are kept, the memory block lists them by tag). summary = who this character is to the party now (replaces the old one). DM-only; it comes back in wait_for_events and talk when they speak.',
       shape: {
         char: z.string().describe(charDesc),
         text: z.string().optional().describe('The fact, one short sentence'),
         about: z.array(z.string()).optional().describe('Characters it concerns (names or ids)'),
         pin: z.boolean().optional(),
+        tags: z.array(z.string()).optional().describe('Topic words to find it by later ("wagon", "mines")'),
         summary: z.string().optional().describe('Who this character is to the party, in short ("" clears)'),
       },
       fn: a => {
@@ -70,12 +71,12 @@ export function memoryTools({ run, st, findChar, pick, seen }: { run: Run; st: (
         if (typeof tg === 'string') return tg;
         const about = charIds(a.about);
         if (typeof about === 'string') return about;
-        const r = run('memoryRemember', { char: tg.id, text: a.text, about: about.length ? about : undefined, pin: a.pin, summary: a.summary });
+        const r = run('memoryRemember', { char: tg.id, text: a.text, about: about.length ? about : undefined, pin: a.pin, summary: a.summary, tags: a.tags });
         if (r.startsWith('Refused')) return r;
         seen(tg.key);
         const m = st().memory?.[tg.key];
         const f = m?.facts.at(-1);
-        return [a.text && f ? `${tg.name} remembers [${f.id}]${f.pin ? '*' : ''} ${f.text}` : '', a.summary !== undefined ? `Summary of ${tg.name}: ${m?.summary || '(cleared)'}` : ''].filter(Boolean).join('\n');
+        return [a.text && f ? `${tg.name} remembers [${f.id}]${f.pin ? '*' : ''} ${f.text}${f.tags?.length ? ` #${f.tags.join(' #')}` : ''}` : '', a.summary !== undefined ? `Summary of ${tg.name}: ${m?.summary || '(cleared)'}` : ''].filter(Boolean).join('\n');
       },
     },
     {
@@ -157,13 +158,13 @@ export function memoryTools({ run, st, findChar, pick, seen }: { run: Run; st: (
     },
     {
       name: 'recall',
-      description: 'Everything a character remembers: summary, feelings, every fact with its id and date. Read it before a big conversation with a companion or a returning NPC.',
-      shape: { char: z.string().describe(charDesc) },
+      description: 'Everything a character remembers: summary, feelings, every fact with its id, date and tags. Read it before a big conversation with a companion or a returning NPC. tag = only the facts with that tag (the memory block lists them: promise, debt, wagon...) or about that PC (a name): use it when there are many pins.',
+      shape: { char: z.string().describe(charDesc), tag: z.string().optional().describe('A tag, or a PC name') },
       fn: a => {
         const tg = target(a.char);
         if (typeof tg === 'string') return tg;
         seen(tg.key);
-        return recallText(st(), tg.key);
+        return recallText(st(), tg.key, a.tag);
       },
     },
     {
