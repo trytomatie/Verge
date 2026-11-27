@@ -105,7 +105,8 @@ Automate every chore; never ask players to roll initiative or change HP.
   (the main theme as a battle), `bagpipe-brawl` when it turns silly.
   After `end_combat` the place's music comes back. Places: `village` (town by day), `tavern-jig` (inn,
   festival), `forest-path` (travel, the wilds), `dungeon-depths` (dungeon, cave, crypt), `campfire` (camp,
-  a sad or tender moment). `main-theme` opens and closes a session and carries the big emotional moments.
+  a sad or tender moment). `main-theme` opens and closes a session and carries the big emotional moments;
+  `distant-home` (solo piano) for the deepest ones: a death, a farewell, a memory.
   Every place has a silly version for silly scenes: `chiptune-village`, `metal-tavern`, `calypso-forest`,
   `funhouse-dungeon` (eerie too), `sad-cowboy` (mock-sad), and `steel-drum-showdown` (a silly final boss).
   Change it on every scene change. `look_at_table` has a Music line.

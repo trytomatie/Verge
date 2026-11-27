@@ -608,6 +608,7 @@ export const en: Record<string, string> = {
   'proc.fire': 'Fire',
   'proc.night': 'Night',
   'track.main-theme': 'Main Theme',
+  'track.distant-home': 'Distant Home',
   'track.village': 'Village',
   'track.tavern-jig': 'Tavern Jig',
   'track.forest-path': 'Forest Path',
