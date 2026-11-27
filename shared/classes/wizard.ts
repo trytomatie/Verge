@@ -126,8 +126,8 @@ export const wizard: ClassDef = {
     },
     {
       ...school('transmutation', 'Transmutation',
-        feat('minor-alchemy', 'Minor Alchemy', 2, { cost: 'action', text: d('minor-alchemy') }),
-        feat('transmuters-stone', "Transmuter's Stone", 6, { cost: 'action', target: 'token', ally: true, picks: menu(STONE, 'stone'), text: d('transmuters-stone') }),
+        feat('minor-alchemy', 'Minor Alchemy', 2, { peace: 'err.wiz.notInFight', cost: 'action', text: d('minor-alchemy') }),
+        feat('transmuters-stone', "Transmuter's Stone", 6, { peace: 'err.wiz.notInFight', cost: 'action', target: 'token', ally: true, picks: menu(STONE, 'stone'), text: d('transmuters-stone') }),
         feat('shapechanger', 'Shapechanger', 10, { cost: 'action', max: () => 1, rest: 'short', picks: shapePicks, text: d('shapechanger') }),
         feat('end-shapechange', 'End Shapechange', 10, { cost: 'free', when: c => !!c.form && !!c.resources?._shape, text: d('end-shapechange') })),
       spells: { 10: ['polymorph'] }, // Shapechanger: in the book for free (always prepared here, as above)

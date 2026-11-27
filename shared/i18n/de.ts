@@ -1140,6 +1140,10 @@ export const de: Record<string, string> = {
   'log.takesPc': '{name} erleidet {n}{type} Schaden ({cur}/{max} TP)',
   'log.takesBloodied': '{name} erleidet {n}{type} Schaden, angeschlagen',
   'log.massive': 'Massiver Schaden: {name} ist sofort tot',
+  // Volksmerkmale (server/rules/races.ts)
+  'log.raceLucky': '{name} hat eine 1 gewürfelt: Glückspilz, noch einmal würfeln',
+  'log.raceRelentless': '{name} weigert sich zu fallen (Unerbittliche Ausdauer): 1 TP übrig',
+  'extra.savage': 'wilde Angriffe',
   'log.heals': '{name} heilt {n} ({why})',
   'log.healsPc': '{name} heilt {n} ({why}): {cur}/{max} TP',
   'log.isCond': '{name} ist {_cond}',

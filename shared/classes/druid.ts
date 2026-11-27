@@ -149,7 +149,7 @@ export const druid: ClassDef = {
       },
       features: [
         feat('land-cantrip', 'Bonus Cantrip', 2, { text: () => msg('hb.land-cantrip.text'), choices: { count: 1, options: DRUID_CANTRIPS, key: 'sp' } }),
-        feat('natural-recovery', 'Natural Recovery', 2, { cost: 'free', target: 'self', max: () => 1, rest: 'long', picks: c => nonEmpty(recoveryPicks(c, naturalRecovery(c.sheet.level))), text: L => msg('hb.natural-recovery.text', { n: naturalRecovery(L) }) }),
+        feat('natural-recovery', 'Natural Recovery', 2, { peace: 'err.druid.inFight', cost: 'free', target: 'self', max: () => 1, rest: 'long', picks: c => nonEmpty(recoveryPicks(c, naturalRecovery(c.sheet.level))), text: L => msg('hb.natural-recovery.text', { n: naturalRecovery(L) }) }),
         feat('circle-spells', 'Circle Spells', 3, { text: () => msg('hb.circle-spells.text'), choices: { count: 1, options: TERRAINS, key: 'terrain' } }),
         // advantage against plant spells by itself; the bar entry tells the DM you walk through terrain unhindered
         feat('lands-stride-druid', "Land's Stride", 6, { cost: 'free', target: 'self', text: () => msg('hb.lands-stride-druid.text') }),

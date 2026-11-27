@@ -12,7 +12,7 @@ import { msg, nest } from '../../../shared/i18n/index.ts';
 import { statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Character, Token } from '../../../shared/types.ts';
 import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { spendUse, type AttackInfo, type DamageInfo, type HitInfo, type RollInfo } from '../classes.ts';
+import { resist, sheetCost, spendUse, type AttackInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
 import { addCond, bodies, dropConds, adjFt, ftPer, gap, has, hostile, isOut, name, rollEv, saveRoll, setDead, stamp } from '../core.ts';
 import type { AttackSpec } from '../core.ts';
@@ -45,7 +45,6 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       }
       calm(ctx, c);
       endConcentration(ctx, c, true); // no concentration while raging
-      // shortcut: casting spells while raging isn't blocked (barbarians have none); block it in castSpell when a race or feat gives one
       ctx.emit({ type: 'anim', token: me.id, anim: 'rage' });
       ctx.log('act', msg('log.rages', nest(f.text!(statsOf(c).level), '_text')), { who });
       return done(f);
@@ -128,6 +127,12 @@ function setExhaustion(ctx: Ctx, c: Character, n: number) {
   addCond(c, `exhaustion:${n}`);
   ctx.log('act', msg('log.exhaustion', { name: name(c), n }));
   if (n >= 6) setDead(ctx, c);
+}
+
+/** Rage: no casting spells (racial or feat spells); a magic item's spell (a potion, a wand) still works.
+ *  shortcut: spell scrolls count as items too (by the PHB they are cast). */
+export function casting(x: CastingInfo) {
+  if (has(x.c, 'raging') && !x.fromItem) return refuse('err.rageNoSpells');
 }
 
 /** Mindless Rage: a raging berserker can't be charmed or frightened (core addCond asks `immune`). */
@@ -217,20 +222,20 @@ export function damaged(x: DamageInfo) {
   }
   const bear = totemOf(c) === 'bear' && hasFeature(c, 'totem-spirit');
   const resists = bear ? !/psychic/.test(x.type || '') : !x.type || /bludg|pierc|slash/.test(x.type);
-  const n = resists ? Math.floor(x.amount / 2) : x.amount;
-  return relentless(x.ctx, c, n);
+  const n = resists ? resist(x) : x.amount;
+  return relentless({ ...x, amount: n });
 }
 
 /** Relentless Rage: a raging barbarian dropped to 0 HP (not killed outright) makes a CON save, DC 10 and 5 more
  *  for each try since the last rest, and stays at 1 HP on a success. Returns the damage to take. */
-function relentless(ctx: Ctx, c: Character, n: number) {
-  const hp = c.sheet.hp, left = n - hp.temp;
+function relentless(x: DamageInfo) {
+  const { ctx, c } = x, n = x.amount, hp = c.sheet.hp, cost = sheetCost(x), left = cost.taken(n) - hp.temp; // the sheet's resistances come later (core.ts)
   if (!hasFeature(c, 'relentless-rage') || hp.cur <= 0 || left < hp.cur || left - hp.cur >= hp.max) return n;
   const r = res(c), dc = 10 + 5 * (r._relentless || 0);
   r._relentless = (r._relentless || 0) + 1;
   const sv = saveRoll(ctx, c, 'con', undefined, dc);
   ctx.log('roll', msg(sv >= dc ? 'log.relentless' : 'log.relentlessFail', { sv, dc }), { who: name(c) });
-  return sv >= dc ? hp.temp + hp.cur - 1 : n;
+  return sv >= dc ? cost.leaving(hp.temp + hp.cur - 1) : n;
 }
 
 /** Rage: advantage on STR checks and saves. Danger Sense: advantage on DEX saves. Exhaustion. */

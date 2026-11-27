@@ -1141,6 +1141,10 @@ export const en: Record<string, string> = {
   'log.takesPc': '{name} takes {n}{type} damage ({cur}/{max} HP)',
   'log.takesBloodied': '{name} takes {n}{type} damage, bloodied',
   'log.massive': 'Massive damage: {name} is killed outright',
+  // racial traits (server/rules/races.ts)
+  'log.raceLucky': '{name} rolled a 1: Lucky, roll again',
+  'log.raceRelentless': '{name} refuses to fall (Relentless Endurance): 1 HP left',
+  'extra.savage': 'savage attacks',
   'log.heals': '{name} heals {n} ({why})',
   'log.healsPc': '{name} heals {n} ({why}): {cur}/{max} HP',
   'log.isCond': '{name} is {_cond}',

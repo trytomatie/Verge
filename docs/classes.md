@@ -32,6 +32,8 @@ tables (`common.slotsFor`), the spell engine spends them; Pact Magic slots come 
   spells by class level, always prepared) or `expanded` (patron spells added to the list).
 - `features`: `{ id, name, level, cost?, target?, ally?, max?, rest?, passive?, text?, choices? }`.
   - `cost` set = it gets a bar entry (`feat:<id>`); no `cost` = sheet only (Danger Sense, Expertise).
+  - `peace: '<refusal key>'`: only outside a fight (rituals, Infuse Item, Know Your Enemy); greyed on the bar during
+    one with that reason (the feature's `use` still refuses it). tests/classes/bqa-fuzz.test.ts uses every enabled entry once.
   - `max(level, c)` + `rest` (`short` / `long`): uses, counted in `Character.resources[id]`; a short
     rest clears every `rest: 'short'` feature, a long rest clears all resources.
   - `choices: { count, options, key }`: what the level-up screen offers; the pick is saved in
@@ -95,6 +97,7 @@ A class module exports any of these as `function` declarations (not `const`: imp
 | `cast(x)` | a spell was cast (`x.slot`, `x.killed`) | Arcane Ward, Grim Harvest |
 | `spare(x)` | saves against the caster's own spell | `x.spare(id, unharmed)`: Sculpt Spells |
 | `keepFocus(ctx, c, key)` | damage would ask for a concentration save on spell `key` | return true to keep concentrating without the save: Focused Conjuration |
+| (resistance) | inside `damaged` | halve with `resist(x)` (classes.ts), not `Math.floor(x.amount / 2)`: it skips damage another module already halved or the sheet resists (resistances don't stack) |
 | `immune(c, cond, ctx?)` | `addCond` is about to put a condition on a creature (core.ts) | return true and it doesn't land (logged when the caller passed a ctx): Mindless Rage, Nature's Ward, Purity of Body, Divine Health, Auras of Courage / Devotion (`ctx` to look at the scene; unset when the caller has none). Stat-block `condImmune` is checked there too |
 
 **Reactions** use the same mechanism as the spells (Shield, Hellish Rebuke): `Character.ask`, shown to
@@ -168,7 +171,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 - Totem Warrior: [tested] Spirit Seeker (ritual bar entries, out of combat, logged for the DM),
   [tested] Totem Spirit (pick: bear resists all but psychic / eagle bonus Dash (opportunity attacks: no
   engine OAs yet) / wolf advantage for allies' melee next to you)
-- Limits: casting spells while raging isn't blocked (spells file); exhaustion 4 (half max HP) not applied
+- [tested] no spells while raging (racial / feat spells refused in `casting`, greyed on the bar; a magic item's spell still works) - Limits: exhaustion 4 (half max HP) not applied
 - Levels 4-12 (`tests/classes/barbarian-12.test.ts`, incl. 1 -> 12 level-ups per path): [tested] Extra Attack (5,
   `attacks` hook) - [tested] Fast Movement (+10 ft in `speed`, not in heavy armor) - [tested] Feral Instinct
   (initiative advantage; raging ends `surprised`) - [tested] Brutal Critical (bar info; extra weapon dice rolled
@@ -268,7 +271,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 
 ### Monk
 - [tested] Unarmored Defense - [tested] Martial Arts (bonus unarmed strike after attacking, die, DEX for
-  monk weapons) - [tested] Ki (pool on the bar, short rest): Flurry of Blows, Patient Defense, Step of the
+  monk weapons; the bonus strike and the die need no armor or shield) - [tested] Ki (pool on the bar, short rest): Flurry of Blows, Patient Defense, Step of the
   Wind (Dash / Disengage) - [tested] Unarmored Movement - [tested] Deflect Missiles (taken by itself;
   catch at 0, throw back for 1 ki: the player is asked)
 - Open Hand: [tested] Open Hand Technique (Flurry: Topple / Push / Addle). Shadow: [tested] Shadow Arts

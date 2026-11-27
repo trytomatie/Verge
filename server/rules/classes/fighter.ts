@@ -321,11 +321,11 @@ export function hit(x: HitInfo) {
   if (w && a.melee && !/unarmed/i.test(w.name)) {
     // Great Weapon Fighting: two-handed (or versatile without a shield) melee weapons reroll 1s and 2s
     if (st('great-weapon') && (TWO_HANDED.test(w.name) || (VERSATILE.test(w.name) && !hasShield(att)))) x.reroll = Math.max(x.reroll, 2);
-    // Dueling: shortcut: no hand tracking, so any melee weapon that isn't two-handed or the off-hand one
-    if (st('dueling') && !TWO_HANDED.test(w.name) && w.hand !== 'off') x.extra('+2', 'dueling');
+    // Dueling: a melee weapon that isn't two-handed, with no weapon in the other hand
+    if (st('dueling') && !TWO_HANDED.test(w.name) && !att.sheet.attacks.some(o => o.hand === 'off')) x.extra('+2', 'dueling');
   }
   // Two-Weapon Fighting: the off-hand attack (equipment builds it without a positive modifier) gets it back
-  if (w && st('two-weapon') && w.hand === 'off') {
+  if (w && st('two-weapon') && a.offHand) {
     const ab = att.sheet.abilities;
     const m = a.finesse ? Math.max(mod(ab.str), mod(ab.dex)) : mod(weaponInfo(w).reach ? ab.str : ab.dex);
     if (m > 0) x.extra(`+${m}`, 'two-weapon');

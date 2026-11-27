@@ -292,7 +292,11 @@ has reconnected by itself.
   5 ft straight away from you, or knocks prone when there's no room. Not on a creature more than one size larger.
 - **Racial traits:** Gnome Cunning gives advantage on INT, WIS and CHA saves against spells and magic items (also
   Sanctuary's save and the repeat saves of Hideous Laughter, Otto's dance, Eyebite); Fey Ancestry (elves, half-elves)
-  against being charmed, and magic can't put them to sleep. The race text counts too ("Elven", "Eladrin",
+  against being charmed, and magic can't put them to sleep. Halflings: Brave (advantage against being frightened) and
+  Lucky (a natural 1 on an attack roll, or on a failed save, is rolled again). Dwarves and stout halflings: advantage on
+  saves against being poisoned. Half-orcs: Relentless Endurance (dropped to 0 HP but not killed outright: 1 HP instead,
+  once per long rest) and Savage Attacks (one more weapon die on a melee crit). The DM still rolls a dragonborn's breath
+  weapon. Resistances don't stack: a raging barbarian who already resists the type (a tiefling and fire) halves it once. The race text counts too ("Elven", "Eladrin",
   "Shadar-kai", "Svirfneblin", "Deep Gnome"); when it names another race than the one picked at creation, the text wins.
 - **Moving on:** when the DM wants to change the scene, a card at the top says "The DM wants to move to ...".
   Press **Ready** when you are (press again to take it back); it then shows who the table still waits for.

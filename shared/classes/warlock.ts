@@ -133,7 +133,7 @@ export const warlock: ClassDef = {
     slotInv('thief-of-five-fates', 'Thief of Five Fates', 'token', 30),
     inv('voice-of-the-chain-master', 'Voice of the Chain Master', { level: 3, when: c => hasInvocation(c, 'voice-of-the-chain-master') && pactOf(c) === 'chain', cost: 'action', target: 'self' }),
     feat('pact-boon', 'Pact Boon', 3, { choices: { count: 1, options: ['chain', 'blade', 'tome'], key: 'pact' }, text: txt('pact-boon') }),
-    pact('chain', 'Pact of the Chain', { cost: 'action', target: 'self', choices: { count: 1, options: FAMILIARS, key: 'familiar' } }),
+    pact('chain', 'Pact of the Chain', { cost: 'action', target: 'self', peace: 'err.wl.ritualFight', choices: { count: 1, options: FAMILIARS, key: 'familiar' } }),
     pact('blade', 'Pact of the Blade', { cost: 'action', target: 'self', choices: { count: 1, options: Object.keys(PACT_WEAPONS), key: 'pactweapon' } }),
     pact('tome', 'Pact of the Tome', { choices: { count: 3, options: ANY_CANTRIPS, key: 'sp' } }),
     // levels 4-12: more invocations, the ones with a level prerequisite, Mystic Arcanum
@@ -169,7 +169,7 @@ export const warlock: ClassDef = {
         feat('dark-ones-blessing', "Dark One's Blessing", 1, { text: txt('dark-ones-blessing') }),
         feat('dark-ones-own-luck', "Dark One's Own Luck", 6, { cost: 'free', target: 'self', max: () => 1, rest: 'short', text: txt('dark-ones-own-luck') }),
         feat('fiendish-resilience', 'Fiendish Resilience', 10, {
-          cost: 'free', target: 'self', text: txt('fiendish-resilience'),
+          cost: 'free', target: 'self', peace: 'err.wl.restFight', text: txt('fiendish-resilience'),
           picks: () => DAMAGE_TYPES.map(id => ({ id, name: id, nameMsg: msg(`dmg.${id}`) })),
         }),
       ],

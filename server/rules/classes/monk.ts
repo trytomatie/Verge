@@ -3,7 +3,7 @@
 // often the pool still pays for them. "Attacked this turn" (Martial Arts, Flurry of Blows) is a turn stamp
 // in resources._monkAtk, set by the attack hook.
 import type { Feature } from '../../../shared/classes/index.ts';
-import { kiCap, kiLeft } from '../../../shared/classes/monk.ts';
+import { armored, kiCap, kiLeft } from '../../../shared/classes/monk.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { hasFeature, turnInfo, weaponsOf, humanPlays } from '../../../shared/hotbar.ts';
 import { mod, statsOf, weaponInfo } from '../../../shared/spells.ts';
@@ -93,6 +93,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
   const who = name(c);
   switch (f.id) {
     case 'martial-arts': {
+      if (armored(c)) return refuse('err.monkArmored');
       if (!attackedThisTurn(ctx, c)) return refuse('err.monkAttackFirst');
       const r = liveTarget(ctx, targets);
       if (isRefusal(r)) return r;

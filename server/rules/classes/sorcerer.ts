@@ -12,7 +12,7 @@ import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import { SPELLS, mod, statsOf } from '../../../shared/spells.ts';
 import type { Character, Token } from '../../../shared/types.ts';
 import { charOfToken, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { spendUse, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type RolledInfo, type RollInfo, type SpareInfo, type UseOpts } from '../classes.ts';
+import { resist, spendUse, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type RolledInfo, type RollInfo, type SpareInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, target } from '../combat.ts';
 import { addCond, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, type Hit } from '../core.ts';
 
@@ -276,7 +276,7 @@ export function rolled(x: RolledInfo) {
  *  Elemental Affinity's resistance (not on top of another one). */
 export function damaged(x: DamageInfo) {
   let n = x.amount;
-  if (has(x.c, 'surge-resist') || (has(x.c, 'affinity-resist') && !!x.type && x.type.includes(ancestryType(x.c)))) n = Math.floor(n / 2);
+  if (has(x.c, 'surge-resist') || (has(x.c, 'affinity-resist') && !!x.type && x.type.includes(ancestryType(x.c)))) n = resist(x, n);
   if (has(x.c, 'potted-plant')) n *= 2;
   if (has(x.c, 'pierce-vulnerable') && /pierc/.test(x.type || '')) n *= 2;
   return n;

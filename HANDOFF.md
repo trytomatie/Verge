@@ -55,6 +55,11 @@ other PCs and runs the table).
   Shield); the engine knows no class. `statsOf` derives class, subclass,
   proficiency, casting and slots from it; `Sheet.classId/subclass/choices/profs/hitDiceUsed/prepared`;
   old sheets are migrated on load (`server/store.ts migrate`). Tests: `tests/classes/` with `helper.ts`.
+  Battle QA scenarios across classes and races: `tests/classes/bqa-classes.test.ts`; `bqa-fuzz.test.ts` uses every
+  enabled feature entry of every class / subclass at 1, 3, 5, 12. Class resistances halve through `resist(x)` (they
+  don't stack with each other or the sheet's); out-of-fight features carry `peace` (greyed on the bar in a fight).
+  Racial traits in `server/rules/races.ts`: Gnome Cunning, Fey Ancestry, Brave, Dwarven / Stout Resilience, Lucky,
+  Relentless Endurance, Savage Attacks (Breath Weapon has no bar entry yet).
   Rogue is done to level 12 (Uncanny Dodge, Evasion through hook `saveDamage`, Reliable Talent through
   `RollInfo.min`, Supreme Sneak, Magical Ambush); Infiltration Expertise is text + a DM log line.
   Monk is done to level 12 (Extra Attack, Stunning Strike as a free toggle, Evasion, Stillness of Mind, Purity of

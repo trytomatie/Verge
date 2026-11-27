@@ -16,6 +16,7 @@ import { SURFACE_SPELLS } from './surfaces.ts';
 import { BEASTS, crText } from './classes/druid.ts';
 import { summonable } from './summons.ts';
 import { familiarSummon } from './classes/warlock.ts';
+import { armored } from './classes/monk.ts';
 import { boxFeet, nearFt } from './grid.ts';
 
 // Class features live in shared/classes (one file per class); names and texts are translated: the name key
@@ -38,7 +39,7 @@ export function weaponsOf(c: Character): Attack[] {
   const list = c.sheet.attacks.filter(a => !SPELLS[spellKey(a.name)]);
   if (!list.some(a => /unarmed/i.test(a.name))) {
     const st = statsOf(c), s = c.sheet.abilities;
-    const die = (st.cls && CLASSES[st.cls].unarmedDie?.(st.level)) || ''; // Martial Arts
+    const die = (st.cls && !armored(c) && CLASSES[st.cls].unarmedDie?.(st.level)) || ''; // Martial Arts (no armor or shield)
     const monk = !!die;
     const m = mod(monk ? Math.max(s.str, s.dex) : s.str);
     list.push({ name: 'Unarmed strike', bonus: st.prof + m, damage: die ? `1${die}${m ? (m > 0 ? '+' : '') + m : ''} bludgeoning` : `${Math.max(1, 1 + m)} bludgeoning` });
@@ -409,6 +410,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
       if (!e.uses.left) Object.assign(e, block(msg('err.noneLeft')));
     }
     if (f.passive) Object.assign(e, block(msg('err.passive')));
+    if (f.peace && s?.combat && !e.disabled) Object.assign(e, block(msg(f.peace)));
     if (f.picks) e.picks = f.picks(c);
     out.push(e);
   }
@@ -530,7 +532,8 @@ export function hotbarOf(s: GameState, charId: Id): Hotbar {
   const entries = buildEntries(c, s).map(e => {
     if (e.id === 'act:drop-conc') return e; // free, any time, also on someone else's turn (rules/combat.ts use)
     const key = e.kind === 'spell' ? entrySpell(e.id) : '';
-    const why = turnBlock(s, c, e.cost, e.kind === 'weapon', e.kind === 'weapon' || ['act:dash', 'act:disengage', 'act:hide'].includes(e.id)) || (key ? spellBlock(s, c, key, e.cost) : undefined);
+    const rage = e.id.startsWith('spell:') && c.conditions.includes('raging') ? msg('err.rageNoSpells') : undefined; // no spells while raging (an item's spell still works)
+    const why = rage || turnBlock(s, c, e.cost, e.kind === 'weapon', e.kind === 'weapon' || ['act:dash', 'act:disengage', 'act:hide'].includes(e.id)) || (key ? spellBlock(s, c, key, e.cost) : undefined);
     return why && !e.disabled ? { ...e, ...block(why) } : e;
   });
   return { ...base, entries };
