@@ -27,16 +27,22 @@ async function clipboardPicture(): Promise<Blob | null> {
   return null;
 }
 
-export function PaintPacks({ sceneName, openScene }: { sceneName: (id: string) => string | undefined; openScene: (id: string) => void }) {
+/** The packs, polled while on is true (the Scenes tab is open: its Maps to paint sub-tab shows how many wait). */
+export function usePaintPacks(on: boolean) {
   const [packs, setPacks] = useState<Pack[]>([]);
-  const [note, setNote] = useState<Note | null>(null);
-  const [busy, setBusy] = useState('');
   const load = useCallback(() => void fetch('/api/mappacks').then(r => (r.ok ? r.json() : [])).then(setPacks).catch(() => {}), []);
   useEffect(() => {
+    if (!on) return;
     load();
     const h = setInterval(load, 4000); // the AI makes packs any time; a cheap list
     return () => clearInterval(h);
-  }, [load]);
+  }, [on, load]);
+  return { packs, load, waiting: packs.filter(p => p.status === 'paint').length };
+}
+
+export function PaintPacks({ packs, load, sceneName, openScene }: { packs: Pack[]; load: () => void; sceneName: (id: string) => string | undefined; openScene: (id: string) => void }) {
+  const [note, setNote] = useState<Note | null>(null);
+  const [busy, setBusy] = useState('');
 
   const say = (id: string, text: string, bad?: boolean) => setNote({ id, text, bad });
   const doCopy = (p: Pack, f: 'blockout.png' | 'style.png' | 'prompt.txt', done: string) =>
@@ -59,10 +65,9 @@ export function PaintPacks({ sceneName, openScene }: { sceneName: (id: string) =
   };
   const remove = (p: Pack) => void fetch(`/api/mappacks/delete?id=${encodeURIComponent(p.id)}`, { method: 'POST' }).then(load);
 
-  if (!packs.length) return null;
   return (
     <div className="col paint-packs">
-      <div className="dim" style={{ marginTop: 6 }}>{t('pack.title')}</div>
+      <div className="dim">{t(packs.length ? 'pack.title' : 'pack.none')}</div>
       {packs.map(p => (
         <div key={p.id} className="col chip" style={{ gap: 6, alignItems: 'stretch' }} data-pack={p.id}>
           <div className="row" style={{ gap: 8, alignItems: 'center' }}>

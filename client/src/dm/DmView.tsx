@@ -63,7 +63,7 @@ import { DM_TAB, GettingStarted, GettingStartedToggle } from './GettingStarted.t
 import { NotesBox } from './NotesBox.tsx';
 import { WALK_SPEEDS, walkSpeedOf, type WalkSpeed as WalkSpeedKey } from '../../../shared/setup.ts';
 import { loadObjectCatalog, OBJ_PREFIX, ObjectsTab } from './Objects.tsx';
-import { PaintPacks } from './PaintPacks.tsx';
+import { PaintPacks, usePaintPacks } from './PaintPacks.tsx';
 import { objectProp } from '../../../shared/objects.ts';
 import './dmscreen.css';
 
@@ -577,6 +577,8 @@ function placeNear(state: GameState, libraryId: Id) {
 
 function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: CardRef) => void; onMark: (name: string) => void; marking?: string }) {
   const [tab, setTab] = useState<BrowseTab>('npcs');
+  const [sceneSub, setSceneSub] = useState<'list' | 'paint'>('list');
+  const packs = usePaintPacks(tab === 'scenes');
   useEffect(() => {
     const go = (e: Event) => {
       const r = (e as CustomEvent<JobRef>).detail;
@@ -612,12 +614,24 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
       {tab === 'objects' && <ObjectsTab />}
       {tab === 'scenes' && (
         <div className="col">
-          <button className="btn" onClick={() => openSceneEditor('new')}>{t('scn.new')}</button>
-          <button className="btn" onClick={() => openKitEditor()}>{t('kit.open')}</button>
-          {Object.values(state.scenes).map(s => (
-            <button key={s.id} className={`row chip ${s.id === state.activeScene ? 'on' : ''}`} onClick={() => open({ kind: 'scene', id: s.id })}>{s.name}</button>
-          ))}
-          <PaintPacks sceneName={id => state.scenes[id]?.name} openScene={id => open({ kind: 'scene', id })} />
+          {/* sub-tabs: the scene list, and the maps the AI laid out waiting for their ChatGPT painting */}
+          <div className="row" role="tablist" style={{ gap: 6 }}>
+            <button role="tab" aria-selected={sceneSub === 'list'} className={`tab ttl ${sceneSub === 'list' ? 'on' : ''}`} style={{ padding: '0 4px' }} onClick={() => setSceneSub('list')}>{t('scn.listTab')}</button>
+            <button role="tab" aria-selected={sceneSub === 'paint'} className={`tab ttl ${sceneSub === 'paint' ? 'on' : ''}`} style={{ padding: '0 4px', whiteSpace: 'nowrap' }} onClick={() => setSceneSub('paint')}>
+              {t('pack.tab')}{packs.waiting > 0 && <span className="badge" style={{ marginLeft: 4, color: '#0c0b0f', background: 'var(--gold)', padding: '0 4px', fontSize: 12 }}>{packs.waiting}</span>}
+            </button>
+          </div>
+          {sceneSub === 'list' ? (
+            <>
+              <button className="btn" onClick={() => openSceneEditor('new')}>{t('scn.new')}</button>
+              <button className="btn" onClick={() => openKitEditor()}>{t('kit.open')}</button>
+              {Object.values(state.scenes).map(s => (
+                <button key={s.id} className={`row chip ${s.id === state.activeScene ? 'on' : ''}`} onClick={() => open({ kind: 'scene', id: s.id })}>{s.name}</button>
+              ))}
+            </>
+          ) : (
+            <PaintPacks packs={packs.packs} load={packs.load} sceneName={id => state.scenes[id]?.name} openScene={id => open({ kind: 'scene', id })} />
+          )}
         </div>
       )}
       {tab === 'party' && (

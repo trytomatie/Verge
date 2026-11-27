@@ -1286,7 +1286,7 @@ other PCs and runs the table).
   style.png, prompt.txt only), `/paint?id=` (raw picture: `buildPackScene` fits it to the frame, cuts the overlay with
   the mask, `storeMap` both, sceneAdd not activated, doors, `packObjects` = catalog pick per kind like
   object-catalog.mjs, placed with `placeToken {scene}`: map objects may go on a scene that isn't active), `/delete`.
-  The Scenes tab lists packs (polls every 4 s): Copy blockout / style / prompt (Clipboard API), Paste painting
+  The Scenes tab's Maps to paint sub-tab lists packs (`usePaintPacks` polls every 4 s while the Scenes tab is open; the sub-tab shows how many wait): Copy blockout / style / prompt (Clipboard API), Paste painting
   (clipboard read) or Pick file. Map jobs and DM scene requests point the AI at map_blockout. Tests:
   `tests/mappack.test.ts`, `tests/e2e/paintpack.spec.ts`. Open: object sprites for kinds the catalog lacks are still
   made by hand (sprite-sheet.mjs); the result lists them as missing.

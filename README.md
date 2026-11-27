@@ -791,7 +791,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   entry: one square = 5 x 5 cells, and back); the PCs brought to a fine scene get their 5 x 5 size.
   5 ft scenes play exactly as before.
 - **Maps to paint:** when the AI DM lays out a new map (a map job, a scene request, or you ask it in the AI DM
-  chat), it shows in the **scenes** tab under **Maps to paint**. Open a new ChatGPT chat and paste, one after the
+  chat), it shows in the **scenes** tab, sub-tab **Maps to paint** (with how many wait). Open a new ChatGPT chat and paste, one after the
   other, what **Copy blockout**, **Copy style sample** and **Copy prompt** put on the clipboard, then send. Copy the
   picture ChatGPT makes and press **Paste painting** (or save it and **Pick file**): Verge builds the scene with its
   walls, doors, the overlay that hides creatures behind walls, and the furniture as map objects. The new scene is
