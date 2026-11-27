@@ -1,10 +1,10 @@
 // "Sweethearts": gleeful, giddy romance: falling in love, a happy reunion, a wedding, a dance at the fair.
-// A skipping (dotted) tune on flute over a strummed ukulele, bouncing bass, piano offbeats, claps and
+// A skipping (dotted) tune on flute over a strummed ukulele, bouncing bass, piano offbeats and a soft
 // tambourine; the chorus bursts out on violin and flute together, strings and a crash; the second time a
-// glockenspiel sparkles on the tune and voices hum the chorus. A major, 144 BPM. Original melody.
+// glockenspiel sparkles on the tune and voices hum the chorus. A major, 126 BPM. Original melody.
 import { render, chord, melody, voice } from '../engine.mjs';
 
-const BPM = 144;
+const BPM = 126;
 const STEP = 60 / BPM / 4;  // one step = a 16th note, 16 per bar
 
 const instruments = {
@@ -16,9 +16,8 @@ const instruments = {
   piano:   { prog: 0, gain: 0.6, pan: -0.1, release: 0.08 },
   strings: { prog: 48, gain: 0.4, pan: 0.1 },
   hum:     { prog: 53, gain: 0.5 },
-  kick:    { bank: 128, prog: 0, key: 36, gain: 0.4 },
-  clap:    { bank: 128, prog: 0, key: 39, gain: 1.0, pan: 0.1 },
-  tamb:    { bank: 128, prog: 0, key: 54, gain: 4.0, pan: 0.35 },
+  kick:    { bank: 128, prog: 0, key: 36, gain: 0.3 },
+  tamb:    { bank: 128, prog: 0, key: 54, gain: 2.5, pan: 0.35 },
   crash:   { bank: 128, prog: 0, key: 49, gain: 0.35, pan: -0.3 },
 };
 
@@ -59,7 +58,6 @@ for (const sec of SECTIONS) {
     if (has('hum')) sv.slice(0, 3).forEach(m => ev('hum', b, 15.8, m - 12, 0.6));
     if (has('drums')) {
       [0, 8].forEach(s => ev('kick', b + s, 1, 0, 0.9));
-      [4, 12].forEach(s => ev('clap', b + s, 1, 0, 0.8));
     }
     if (has('drums') || has('tamb')) for (let s = 0; s < 16; s += 4) { ev('tamb', b + s, 1, 0, 0.7); ev('tamb', b + s + 3, 1, 0, 0.45); }
     if (sec.crash && bi === 0) ev('crash', b, 8, 0, 0.9);
