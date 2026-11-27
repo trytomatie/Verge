@@ -1,6 +1,7 @@
 // The table: applies actions to the game state and reports changes and events.
 // Every change goes through act(): clients, the DM and the AI (MCP) all use the same handlers.
 import type { Action, GameEvent } from '../shared/protocol.ts';
+import { hasRaceTrait } from '../shared/races.ts';
 import type { Actor, Character, GameState, Id, LogEntry, Scene, Token } from '../shared/types.ts';
 import { SFX, type SfxName } from '../shared/sfx.ts';
 import { cryptoRng, roll, type Rng } from './dice.ts';
@@ -208,7 +209,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
         const oc = o.id !== t.id && !o.hidden && o.charId ? s.characters[o.charId] : undefined;
         return oc && !oc.conditions.includes('dead') && !oc.conditions.includes('down') ? [{ x: o.x, y: o.y, size: o.size, side: oc.side }] : [];
       });
-      const near = crowd({ x: t.x, y: t.y, size: t.size, side: ch.side }, others, perSquare(g));
+      const near = crowd({ x: t.x, y: t.y, size: t.size, side: ch.side, nimble: hasRaceTrait(ch.sheet, 'halfling_nimbleness') }, others, perSquare(g));
       if (near.taken(x, y)) return refuse('err.occupied');
       occupied = near.occupied;
     }

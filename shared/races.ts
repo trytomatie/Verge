@@ -46,6 +46,20 @@ const SKILLS_ALL = ['acrobatics', 'animal_handling', 'arcana', 'athletics', 'dec
 /** Draconic ancestry: colour -> breath and resistance damage type. */
 export const DRAGON_TYPES: Record<string, string> = { black: 'acid', blue: 'lightning', brass: 'fire', bronze: 'lightning', copper: 'acid', gold: 'fire', green: 'poison', red: 'fire', silver: 'cold', white: 'cold' };
 
+/** Breath Weapon by ancestry (PHB p. 34): a 5 by 30 ft line (DEX save) or a 15 ft cone (DEX or CON save). */
+const LINE = { shape: 'line', size: 30, save: 'dex' } as const, CONE = { shape: 'cone', size: 15, save: 'dex' } as const, CCONE = { shape: 'cone', size: 15, save: 'con' } as const;
+export const BREATH: Record<string, { shape: 'line' | 'cone'; size: number; save: Ability }> = {
+  black: LINE, blue: LINE, brass: LINE, bronze: LINE, copper: LINE, gold: CONE, red: CONE, green: CCONE, silver: CCONE, white: CCONE,
+};
+/** Breath Weapon damage by character level: 2d6, 3d6 at 6, 4d6 at 11, 5d6 at 16. */
+export const breathDice = (level: number) => `${level >= 16 ? 5 : level >= 11 ? 4 : level >= 6 ? 3 : 2}d6`;
+/** A dragonborn's ancestry colour: from the sheet's "Draconic Ancestry: Red (fire)" line (character creation writes it),
+ *  else the first colour of its damage resistance. */
+export function ancestryOf(sh: { features: string[]; resist?: string[] }): string | undefined {
+  const line = sh.features.find(f => /^draconic ancestry/i.test(f))?.toLowerCase() || '';
+  return Object.keys(DRAGON_TYPES).find(k => new RegExp(`\\b${k}\\b`).test(line)) || Object.keys(DRAGON_TYPES).find(k => sh.resist?.includes(DRAGON_TYPES[k]));
+}
+
 export const RACES: RaceDef[] = [
   {
     id: 'dwarf', name: 'Dwarf', abilities: { con: 2 }, speed: 25, size: 'medium', darkvision: 60, resist: ['poison'],
@@ -181,7 +195,7 @@ const TRAITS_EN: Record<string, string> = {
   naturally_stealthy: 'You can try to hide behind a creature at least one size larger than you.',
   stout_resilience: 'Advantage on saves against poison, and resistance to poison damage.',
   draconic_ancestry: 'Your dragon colour decides your breath weapon and your resistance.',
-  breath_weapon: 'An action, once per rest: 2d6 of your ancestry\'s damage in an area; DEX or CON save (DC 8 + CON + proficiency) for half.',
+  breath_weapon: 'An action on the bar, once per short or long rest: 2d6 of your ancestry\'s damage in a line or cone (3d6 at level 6, 4d6 at 11, 5d6 at 16); DEX or CON save (DC 8 + CON + proficiency) for half.',
   damage_resistance: 'Resistance to the damage type of your ancestry.',
   gnome_cunning: 'Advantage on INT, WIS and CHA saves against magic.',
   natural_illusionist: 'You know the Minor Illusion cantrip (INT).',
@@ -220,7 +234,7 @@ const TRAITS_DE: Record<string, string> = {
   naturally_stealthy: 'Du kannst dich hinter einer mindestens eine Größe größeren Kreatur verstecken.',
   stout_resilience: 'Vorteil auf Rettungswürfe gegen Gift und Resistenz gegen Giftschaden.',
   draconic_ancestry: 'Deine Drachenfarbe bestimmt Odemwaffe und Resistenz.',
-  breath_weapon: 'Eine Aktion, einmal pro Rast: 2d6 Schaden deiner Abstammung in einem Bereich; GES- oder KON-Rettungswurf (SG 8 + KON + Übung) für die Hälfte.',
+  breath_weapon: 'Eine Aktion auf der Leiste, einmal pro kurzer oder langer Rast: 2d6 Schaden deiner Abstammung in einer Linie oder einem Kegel (3d6 ab Stufe 6, 4d6 ab 11, 5d6 ab 16); GES- oder KON-Rettungswurf (SG 8 + KON + Übung) für die Hälfte.',
   damage_resistance: 'Resistenz gegen die Schadensart deiner Abstammung.',
   gnome_cunning: 'Vorteil auf INT-, WEI- und CHA-Rettungswürfe gegen Magie.',
   natural_illusionist: 'Du kennst den Zaubertrick Kleine Illusion (INT).',

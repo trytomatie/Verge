@@ -11,6 +11,7 @@ import { activeItems, chargesLeft, scrollDc, scrollSpell } from './magic.ts';
 import { POWERS, armKey, perKey, type Power } from './magic/powers.ts';
 import type { ClassId, PickOption } from './classes/types.ts';
 import { featActionsOf } from './feats.ts';
+import { BREATH, DRAGON_TYPES, ancestryOf, breathDice, hasRaceTrait } from './races.ts';
 import { doorsNear } from './doors.ts';
 import { SURFACE_SPELLS } from './surfaces.ts';
 import { BEASTS, crText } from './classes/druid.ts';
@@ -428,7 +429,31 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     if (f.picks) e.picks = f.picks(c);
     out.push(e);
   }
+  const breath = breathEntry(c);
+  if (breath) out.push(breath);
   return out;
+}
+
+/** The dragonborn's Breath Weapon (`feat:race-breath`, server/rules/races.ts): its ancestry's area, damage type and
+ *  save (DC 8 + CON + proficiency), damage by character level, once per short or long rest. */
+export const BREATH_ID = 'race-breath';
+export function breathOf(c: Character) {
+  const color = hasRaceTrait(c.sheet, 'breath_weapon') ? ancestryOf(c.sheet) : undefined;
+  if (!color) return;
+  const st = statsOf(c), b = BREATH[color];
+  return { ...b, color, type: DRAGON_TYPES[color], dice: breathDice(st.level), dc: 8 + mod(c.sheet.abilities.con) + st.prof };
+}
+function breathEntry(c: Character): HotbarEntry | undefined {
+  const b = breathOf(c);
+  if (!b) return;
+  const left = used(c, BREATH_ID) ? 0 : 1;
+  const e: HotbarEntry = {
+    id: `feat:${BREATH_ID}`, name: 'Breath Weapon', nameMsg: msg('hb.race-breath'), kind: 'feature', cost: 'action', target: 'area', rangeFt: b.size,
+    area: { shape: b.shape, sizeFt: b.size }, save: { ability: b.save, dc: b.dc }, damage: `${b.dice} ${b.type}`, uses: { left, max: 1 },
+    ...text(msg('hb.race-breath.text', { dice: b.dice, _type: `dmg.${b.type}`, _shape: `breath.${b.shape}`, _ab: `ab.${b.save}`, dc: b.dc })),
+  };
+  if (!left) Object.assign(e, block(msg('err.noneLeft')));
+  return e;
 }
 
 /** Item entries (server/rules/items.ts resolves them): potions to drink (a bonus action with the BG3 house

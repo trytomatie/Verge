@@ -1142,6 +1142,12 @@ export const de: Record<string, string> = {
   'log.massive': 'Massiver Schaden: {name} ist sofort tot',
   // Volksmerkmale (server/rules/races.ts)
   'log.raceLucky': '{name} hat eine 1 gewürfelt: Glückspilz, noch einmal würfeln',
+  'hb.race-breath': 'Odemwaffe',
+  'hb.race-breath.text': '{_shape}: {dice} {_type}schaden, {_ab}-Rettungswurf SG {dc} für die Hälfte. Einmal pro kurzer oder langer Rast.',
+  'breath.line': 'Eine Linie, 1,5 mal 9 m',
+  'breath.cone': 'Ein 4,5-m-Kegel',
+  'log.raceBreath': '{name} speit {_type}: {n} Schaden (SG {dc})',
+  'log.raceLuckyCheck': '{name} hat bei einer Probe eine 1 gewürfelt: Glückspilz, noch einmal würfeln',
   'log.raceRelentless': '{name} weigert sich zu fallen (Unerbittliche Ausdauer): 1 TP übrig',
   'extra.savage': 'wilde Angriffe',
   'log.heals': '{name} heilt {n} ({why})',

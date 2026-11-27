@@ -1143,6 +1143,12 @@ export const en: Record<string, string> = {
   'log.massive': 'Massive damage: {name} is killed outright',
   // racial traits (server/rules/races.ts)
   'log.raceLucky': '{name} rolled a 1: Lucky, roll again',
+  'hb.race-breath': 'Breath Weapon',
+  'hb.race-breath.text': '{_shape}: {dice} {_type} damage, {_ab} save DC {dc} for half. Once per short or long rest.',
+  'breath.line': 'A 5 by 30 ft line',
+  'breath.cone': 'A 15 ft cone',
+  'log.raceBreath': '{name} breathes {_type}: {n} damage (DC {dc})',
+  'log.raceLuckyCheck': '{name} rolled a 1 on a check: Lucky, roll again',
   'log.raceRelentless': '{name} refuses to fall (Relentless Endurance): 1 HP left',
   'extra.savage': 'savage attacks',
   'log.heals': '{name} heals {n} ({why})',

@@ -363,6 +363,7 @@ function advantage(s: GameState, att: Character, atok: Token, tgt: Character, tt
       }
     },
     get n() { return netAdv(list.map(x => x.d)); },
+    get dis() { return list.some(x => x.d < 0) ? -1 : 0; }, // only the disadvantage (AttackInfo.noAdv: Elusive)
     get why() { return list.map(x => x.w); },
   };
   const add = r.add;
@@ -426,7 +427,7 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   const { helpless, dist } = base;
   const x: AttackInfo = { ctx, att, atok, tgt, ttok, a, dist, helpless, adv: (d, w) => base.add(d, w), cancel: (w, all) => base.cancel(w, all), bonus: '', critOn: 20, ...(a.opportunity ? { opportunity: true } : {}) };
   hooks.attack(x);
-  const adv = base.n, why = base.why;
+  const adv = x.noAdv ? base.dis : base.n, why = base.why;
   dropConds(att, x => x === 'helped' || x === 'hidden');
   if (spellHooks.reveal) spellHooks.reveal(ctx, att);
   else dropConds(att, x => x === 'invisible');
@@ -501,13 +502,21 @@ export function rollMods(ctx: Ctx, c: Character, kind: 'save' | 'check' | 'init'
   if (kind === 'save' && x.ability === 'dex' && has(c, 'restrained')) ds.push(-1);
   if (kind === 'save' && x.ability === 'dex' && dodges(c)) ds.push(1);
   hooks.roll(x);
-  return { bonus: x.bonus, adv: netAdv(ds), advs: ds, min: x.min };
+  return { bonus: x.bonus, adv: netAdv(ds), advs: ds, min: x.min, reroll1: x.reroll1 };
+}
+
+/** A check's d20 roll with the hooks' reroll of a natural 1 (Lucky): the new roll counts. */
+function d20Check(ctx: Ctx, c: Character, label: string, expr: string, m: ReturnType<typeof rollMods>, o: { token?: Id } = {}) {
+  const r = rollEv(ctx, name(c), label, expr, { ...o, adv: m.adv });
+  if (!m.reroll1 || natOf(r) !== 1) return r;
+  ctx.log('act', msg(m.reroll1, { name: name(c) }));
+  return rollEv(ctx, name(c), `${label} (Lucky)`, expr, { ...o, adv: m.adv });
 }
 
 /** Initiative everyone sees (over the token's head): a DEX check, class hooks get kind 'init' (Jack of All Trades). */
 export function initRoll(ctx: Ctx, c: Character, token: Id) {
   const m = rollMods(ctx, c, 'init', 'dex');
-  return rollEv(ctx, name(c), 'Initiative', `1d20${signed(c.sheet.initBonus)}${m.bonus}`, { token, adv: m.adv }).total;
+  return d20Check(ctx, c, 'Initiative', `1d20${signed(c.sheet.initBonus)}${m.bonus}`, m, { token }).total;
 }
 
 /** A saving throw everyone sees; Bless/Bane add or take a d4, class hooks may add more. `against`: the
@@ -538,7 +547,7 @@ export function saveRoll(ctx: Ctx, c: Character, ab: Ability, against?: string[]
 /** An ability check everyone sees (skill or ability key), with class hooks (Jack of All Trades, Rage). */
 export function checkRoll(ctx: Ctx, c: Character, key: string, label: string): RollResult {
   const m = rollMods(ctx, c, 'check', key);
-  const r = rollEv(ctx, name(c), label, `1d20${signed(checkBonus(c.sheet, key))}${m.bonus}`, { adv: m.adv });
+  const r = d20Check(ctx, c, label, `1d20${signed(checkBonus(c.sheet, key))}${m.bonus}`, m);
   const nat = natOf(r);
   return m.min && nat < m.min ? { ...r, total: r.total + m.min - nat } : r; // Reliable Talent
 }

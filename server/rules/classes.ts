@@ -57,6 +57,7 @@ export interface AttackInfo {
   bonus: string; // extra to-hit terms, e.g. '+1d4'
   critOn: number; // lowest natural d20 that crits (20; Improved Critical 19)
   critHit?: boolean; // every hit is a crit (Assassinate against a surprised creature)
+  noAdv?: boolean; // no reason for advantage counts, whoever adds it (Elusive); disadvantage still does
   opportunity?: boolean; // an opportunity attack (server/rules/opportunity.ts): Eagle totem, Sentinel...
 }
 
@@ -97,6 +98,7 @@ export interface RollInfo {
   bonus: string; // extra terms, e.g. '+1d4' or '+1'
   against?: string[]; // a save: the conditions a failure brings, when the caller knows them (spell saves: 'charmed', 'frightened')
   min?: number; // checks: a lower natural d20 counts as this (Reliable Talent: 10); core.ts checkRoll applies it
+  reroll1?: string; // checks and initiative: a natural 1 is rolled again, this log key says why (Lucky); core.ts checkRoll
   spell?: string; // a save against this spell (or 'item:<key>'), when the caller knows it
   by?: Id; // the creature behind the save, when the caller knows it
 }
