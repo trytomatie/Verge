@@ -255,6 +255,8 @@ export function applyHit(ctx: Ctx, h: Hit, override?: number) {
   if (!c) return;
   const tok = tokenOfChar(ctx.state, c.id);
   if (h.held) return;
+  // a missed attack or a condition from the party turns a neutral hostile too (damage does it in damage())
+  if (h.by && (h.miss || h.cond)) provoke(ctx, ctx.state.characters[h.by], c);
   if (h.miss) {
     if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: 0, miss: true });
     return;

@@ -447,6 +447,12 @@ export const combatHandlers: Record<string, Handler> = {
     const t = tokenOf(s, a.token), c = t && charOfToken(s, t.id);
     if (!t || !c) return 'No such token';
     if (cb.order.some(o => o.tokenId === t.id)) return 'Already in the fight';
+    // as at the start: a neutral joining a fight of the party against nobody hostile (left) is who it's against
+    const inFight = cb.order.map(o => charOfToken(s, o.tokenId)).filter((x): x is Character => !!x && !has(x, 'dead'));
+    if (c.kind === 'npc' && c.side === 'neutral' && inFight.some(x => x.side === 'party') && !inFight.some(x => x.side === 'enemy')) {
+      c.side = 'enemy';
+      ctx.log('act', msg('log.turnsHostile', { name: name(c) }));
+    }
     const init = initRoll(ctx, c, t.id);
     const cur = cb.order[cb.turn]?.tokenId;
     let at = cb.order.findIndex(o => o.init < init); // after everyone with the same or a higher roll
