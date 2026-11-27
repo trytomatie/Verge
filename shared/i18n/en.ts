@@ -628,6 +628,7 @@ export const en: Record<string, string> = {
   'track.sweethearts': 'Sweethearts',
   'track.lone-guardian': 'Lone Guardian',
   'track.breakneck': 'Breakneck',
+  'track.radiant-edge': 'Radiant Edge',
   'track.shenanigans': 'Shenanigans',
   'track.battle-march': 'Battle March',
   'track.violin-rush': 'Violin Rush',

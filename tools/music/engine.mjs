@@ -107,13 +107,39 @@ export function voice(r, tones, prev, lo, hi) {
   return best;
 }
 // "A4:2 D5:2 r:4" -> events starting at step `at`, `scale` steps per token unit
-export function melody(events, inst, at, line, vel, { scale = 1, gap = 0.1, shift = 0 } = {}) {
+// `expr: true` plays the line like a person instead of a grid: notes slur into each other (legato), the
+// loudness rises toward the phrase's longest note and eases off after it, a quiet grace note slides into each
+// long note from below, starts drift a hair (+-0.04 step) and velocities vary a little. Deterministic (seeded
+// from the line), so both render passes match and the loop stays seamless.
+export function melody(events, inst, at, line, vel, { scale = 1, gap = 0.1, shift = 0, expr = false } = {}) {
+  const notes = [];
   let e = at;
   for (const tok of line.trim().split(/\s+/)) {
     const [n, l] = tok.split(':'); const len = +l * scale;
-    if (n !== 'r') events.push({ inst, at: e, len: len - gap, midi: midiOf(n) + shift, vel });
+    notes.push({ n, at: e, len });
     e += len;
   }
+  if (!expr) {
+    for (const x of notes) if (x.n !== 'r') events.push({ inst, at: x.at, len: x.len - gap, midi: midiOf(x.n) + shift, vel });
+    return e;
+  }
+  let seed = [...line].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 2147483647, 7 + Math.round(at));
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+  const sounding = notes.filter(x => x.n !== 'r');
+  const peak = sounding.reduce((p, x) => (x.len > p.len ? x : p), sounding[0] || { at });
+  notes.forEach((x, i) => {
+    if (x.n === 'r') return;
+    const next = notes[i + 1], midi = midiOf(x.n) + shift;
+    const len = !next ? x.len + 0.05 : next.n !== 'r' ? x.len + 0.12 : x.len * 0.92;  // slur on, breathe before a rest
+    const toPeak = x.at <= peak.at ? 0.84 + 0.16 * (x.at - at) / Math.max(1, peak.at - at) : 0.9;  // swell to the long note
+    const v = Math.min(1, vel * (toPeak + (x === peak ? 0.06 : 0)) + rnd() * 0.06);
+    const start = x.at + (i ? rnd() * 0.08 : 0);
+    events.push({ inst, at: start, len, midi, vel: v });
+    const prev = sounding[sounding.indexOf(x) - 1];
+    const pm = prev ? midiOf(prev.n) + shift : null;
+    if (x.len >= 6 * scale && pm !== midi - 1 && pm !== midi)  // a grace note from below
+      events.push({ inst, at: start - 0.35, len: 0.4, midi: midi - (pm === null || pm < midi ? 2 : 1), vel: v * 0.45 });
+  });
   return e;
 }
 

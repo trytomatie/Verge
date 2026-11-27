@@ -41,7 +41,8 @@ samples (pitch-shifted), renders twice and keeps the second pass so the loop is 
   stepwise, long held notes in a chorus. Busy melodies (constant jumps, changing rhythms, arpeggio runs in
   every bar) sound like "trying too hard to be unique" (user, on Rising Storm's first melody).
 - **Phrase endings: predictable, never a surprise.** A phrase lands by step on a plain tone of a plain chord
-  (root, 3rd or 5th) and holds it. No pickup note after the long note that jumps to a tension tone (9th, 7th,
+  (root, 3rd or 5th) and holds it. NEVER an extra short note after a phrase's long note (user: "never do that extra short
+  note anymore"). No pickup note after the long note that jumps to a tension tone (9th, 7th,
   #11), no borrowed or out-of-key chord (D major in A minor) under a phrase end. The user: an unexpected last
   note makes their brain go "THAT IS AI" (Radiant Edge, 2026-11-27). Colour belongs inside phrases, not at ends.
 - One steady rhythm, kept: Breakneck's tune is four even notes a bar with a long note every 4th bar, in verse and
@@ -51,6 +52,10 @@ samples (pitch-shifted), renders twice and keeps the second pass so the loop is 
   "by the book" made them worse and was reverted. Don't rework a song the user likes unless asked; when a
   song sounds wrong, fix the specific spot (a clashing note, a part colliding with the melody) and keep the
   rest. Main Theme and Distant Home were remade with theory and kept.
+
+**Play it like a person.** Lead lines use `melody(..., { expr: true })`: legato, a swell to the long note, a
+grace note from below, slight timing and velocity drift (deterministic, loop-safe). Accompaniment gets
+humanized starts (+-0.04 step) and velocity contours; flat velocities on a grid sound robotic.
 
 ## Theory to compose with
 
