@@ -653,3 +653,233 @@ test('Find Familiar: a familiar appears on the caster\'s side; casting again rep
   cast('find familiar', { item: 'owl', ritual: true });
   assert.equal(fams().length, 1);
 });
+
+/* ------------------------------------------------------------- batch 3: damage math, control spells */
+
+test('a spell attack crit doubles the spell dice; Inflict Wounds next to a paralyzed target crits', () => {
+  const { place, cast, events, q } = setup({ cls: 'Cleric 3', level: 3, spells: ['Inflict Wounds', 'Hold Person'] });
+  const k = place(3, 1);
+  q.push(1);
+  cast('hold person', { targets: [k.token] });
+  q.push(10);
+  cast('inflict wounds', { targets: [k.token] });
+  const dmg = events.filter(e => e.type === 'roll' && /Inflict Wounds damage/.test(e.label)).at(-1) as Extract<GameEvent, { type: 'roll' }>;
+  assert.equal(dmg.dice.length, 6, JSON.stringify(dmg));
+  const w = setup({ spells: ['Fire Bolt'] });
+  const k2 = w.place(8, 1);
+  w.q.push(20);
+  w.cast('fire bolt', { targets: [k2.token] });
+  assert.equal(w.rolls(/Fire Bolt damage/)[0].dice.length, 4); // 2d10 at level 9, doubled
+});
+
+test('save for half, then resistance halves again (rounded down each time)', () => {
+  const { place, cast, hp, q } = setup({ spells: ['Fireball'] }, s => (s.library.kob.sheet.resist = ['fire']));
+  const k = place(10, 1);
+  q.push(...Array(8).fill(2), 20); // 16 fire; saves: 8; resisted: 4
+  cast('fireball', { at: [10, 1] });
+  assert.equal(hp(k.char), 26);
+});
+
+test('Flame Strike: the fire and the radiant parts are rolled and resisted apart', () => {
+  const { place, cast, hp, q } = setup({ cls: 'Cleric 9', spells: ['Flame Strike'] }, s => (s.library.kob.sheet.resist = ['fire']));
+  const k = place(10, 1);
+  q.push(...Array(4).fill(3), ...Array(4).fill(3), 1); // fire 12 (resisted 6), radiant 12, failed save
+  cast('flame strike', { at: [10, 1] });
+  assert.equal(hp(k.char), 30 - 6 - 12);
+});
+
+test('no slot of the spell\'s level left: the next free higher slot is spent and upcasts the spell', () => {
+  const { place, cast, ch, hp } = setup({ spells: ['Magic Missile'], slots: [0, 1] });
+  const k = place(6, 1);
+  cast('magic missile', { targets: [k.token] });
+  assert.equal(ch('zib').resources?.slot2, 1);
+  assert.equal(hp(k.char), 30 - 4 * 3); // four darts from the 2nd-level slot
+});
+
+test('Vampiric Touch heals half the damage; Melf\'s Acid Arrow does half on a miss', () => {
+  const { place, cast, hp, table, q } = setup({ spells: ['Vampiric Touch', "Melf's Acid Arrow"] });
+  const k = place(3, 1);
+  table.act(DM, { type: 'setHp', char: 'zib', hp: 10 });
+  q.push(15, 4, 4, 4); // 12 necrotic
+  cast('vampiric touch', { targets: [k.token] });
+  assert.deepEqual([hp(k.char), hp('zib')], [18, 16]);
+  q.push(1, 1, 3, 3, 3, 3); // a miss (disadvantage: a foe is next to Zib): 12 / 2 = 6
+  cast("melf's acid arrow", { targets: [k.token] });
+  assert.equal(hp(k.char), 12);
+});
+
+test('Hex adds 1d6 necrotic to each Eldritch Blast beam that hits', () => {
+  const { place, use, rolls, q } = setup({ cls: 'Warlock 5', level: 5, spells: ['Hex', 'Eldritch Blast'] }, s => delete s.characters.zib.sheet.slots);
+  const k = place(6, 1);
+  use('zib', 'spell:hex', { targets: [k.token] });
+  q.push(15, 5, 3, 15, 5, 3);
+  use('zib', 'spell:eldritch blast', { targets: [k.token] });
+  assert.equal(rolls(/Eldritch Blast necrotic/).length, 2);
+});
+
+test('Banishment: the target leaves the map and comes back when concentration ends', () => {
+  const { place, cast, table, ch, q } = setup({ spells: ['Banishment'] });
+  const k = place(6, 1);
+  q.push(1);
+  cast('banishment', { targets: [k.token] });
+  assert.ok(ch(k.char).conditions.includes('banished'));
+  assert.equal(table.state.scenes.s1.tokens[k.token], undefined);
+  table.act(DM, { type: 'use', char: 'zib', action: 'act:drop-conc' });
+  assert.ok(!ch(k.char).conditions.includes('banished'));
+  assert.ok(table.state.scenes.s1.tokens[k.token]);
+});
+
+test('Counterspell: a player beyond 60 ft is not asked; with the reaction spent neither', () => {
+  const { place, table, ch } = setup({ spells: ['Counterspell'] }, s => {
+    Object.assign(s.library.kob.sheet, { spells: ['Fireball'], slots: [0, 0, 2], spellcasting: { ability: 'int', dc: 13, atk: 5 } });
+    s.players.p1 = { id: 'p1', name: 'Chris', charId: 'zib', online: true };
+    s.characters.zib.player = 'p1';
+  });
+  const k = place(16, 1); // 70 ft
+  const r = table.act(DM, { type: 'use', char: k.char, action: 'spell:fireball', at: [16, 10] });
+  assert.equal((r.data as { waiting?: string }).waiting, undefined);
+  assert.equal(ch('zib').ask, undefined);
+  const k2 = place(8, 1);
+  table.act(DM, { type: 'startCombat', tokens: ['tz', k2.token] });
+  table.state.combat!.economy.zib.reaction = false;
+  const r2 = table.act(DM, { type: 'use', char: k2.char, action: 'spell:fireball', at: [10, 10] });
+  assert.equal((r2.data as { waiting?: string }).waiting, undefined);
+});
+
+test('Spiritual Weapon from a 4th-level slot: 2d8 + mod', () => {
+  const { place, cast, rolls } = setup({ cls: 'Cleric 9', spells: ['Spiritual Weapon'] });
+  const k = place(5, 1);
+  cast('spiritual weapon', { targets: [k.token], slot: 4 });
+  assert.equal(rolls(/Spiritual Weapon damage/)[0].expr, '2d8+3');
+});
+
+test('Dispel Magic ends Invisibility on an ally; a higher-level spell needs a check (DC 10 + its level)', () => {
+  const { cast, ch } = setup({ spells: ['Invisibility', 'Dispel Magic'] });
+  cast('invisibility', { targets: ['tw'] });
+  cast('dispel magic', { targets: ['tw'] });
+  assert.ok(!ch('wen').conditions.includes('invisible'));
+  const t = setup({ spells: ['Dispel Magic'] }, s => Object.assign(s.library.kob.sheet, { spells: ['Greater Invisibility'], slots: [0, 0, 0, 1], spellcasting: { ability: 'int', dc: 13, atk: 5 } }));
+  const k2 = t.place(6, 1);
+  t.use(k2.char, 'spell:greater invisibility');
+  assert.ok(t.ch(k2.char).conditions.includes('invisible'));
+  t.q.push(5); // 5+3 = 8 vs DC 14
+  t.cast('dispel magic', { targets: [k2.token] });
+  assert.ok(t.ch(k2.char).conditions.includes('invisible'));
+  assert.match(t.log(), /DC 14/);
+});
+
+test('Hypnotic Pattern: damage ends it for that creature only', () => {
+  const { place, cast, ch, q, table } = setup({ spells: ['Hypnotic Pattern'] });
+  const a = place(10, 1), b = place(11, 1);
+  q.push(1, 1);
+  cast('hypnotic pattern', { at: [10, 1] });
+  assert.ok(ch(a.char).conditions.includes('incapacitated') && ch(b.char).conditions.includes('incapacitated'));
+  table.state.scenes.s1.tokens.tw.x = 9;
+  q.push(15, 3);
+  table.act(DM, { type: 'use', char: 'wen', action: 'w:0', targets: [a.token] });
+  assert.ok(!ch(a.char).conditions.includes('incapacitated'));
+  assert.ok(ch(b.char).conditions.includes('incapacitated'));
+});
+
+test('War Caster: advantage on the concentration save', () => {
+  const { place, cast, use, rolls, q } = setup({ spells: ['Bless'], feats: [{ id: 'war-caster' }] } as Partial<Sheet>, s => (s.library.kob.sheet.attacks = [{ name: 'Club', bonus: 20, damage: '4 bludgeoning' }]));
+  const k = place(3, 1);
+  cast('bless', { targets: ['tw'] });
+  q.push(10, 2, 15);
+  use(k.char, 'w:0', { targets: ['tz'] });
+  const sv = rolls(/CON save/).at(-1)!;
+  assert.equal(sv.dice.length, 2, JSON.stringify(sv));
+});
+
+test('a stunned caster can\'t cast on its own turn (player)', () => {
+  const { place, table, turnTo } = setup({ spells: ['Fire Bolt'] }, s => {
+    s.characters.zib.player = 'p1';
+    s.players.p1.charId = 'zib';
+  });
+  const k = place(6, 1);
+  table.act(DM, { type: 'startCombat', tokens: ['tz', k.token] });
+  turnTo('tz');
+  table.state.characters.zib.conditions.push('stunned');
+  assert.equal(table.act(P1, { type: 'use', char: 'zib', action: 'spell:fire bolt', targets: [k.token] }).errorKey, 'err.stuck');
+});
+
+test('Fog Cloud: attacker and target inside both unseen: advantage and disadvantage cancel', () => {
+  const { place, cast, use, log } = setup({ spells: ['Fog Cloud'] });
+  const k = place(1, 2);
+  cast('fog cloud', { at: [1, 1] });
+  use('wen', 'w:0', { targets: [k.token] });
+  const line = log().split('\n').filter(l => /Shortsword ->/.test(l)).at(-1)!;
+  assert.doesNotMatch(line, /with (advantage|disadvantage)/);
+});
+
+/* ------------------------------------------------------------- batch 4: what ends with concentration */
+
+test('losing concentration clears everything the spell made: Web\'s zone and its restrained creatures', () => {
+  const { place, cast, ch, q, table } = setup({ spells: ['Web'] }, s => (s.library.kob.sheet.attacks = [{ name: 'Club', bonus: 20, damage: '8 bludgeoning' }]));
+  const a = place(10, 1), k = place(3, 1);
+  q.push(1);
+  cast('web', { at: [10, 1] });
+  assert.ok(ch(a.char).conditions.includes('restrained'));
+  assert.ok(table.state.scenes.s1.zones?.length);
+  q.push(10, 1); // hit for 8: CON save 1+1 vs DC 10 fails
+  table.act(DM, { type: 'use', char: k.char, action: 'w:0', targets: ['tz'] });
+  assert.ok(!ch(a.char).conditions.includes('restrained'));
+  assert.ok(!table.state.scenes.s1.zones?.length);
+  assert.ok(!table.state.scenes.s1.difficult?.length);
+});
+
+test('Sleep or Tasha\'s Hideous Laughter on a concentrating caster ends its spell', () => {
+  const { place, cast, ch, q, use, table } = setup({ spells: ['Bless'] }, s => {
+    Object.assign(s.library.kob.sheet, { spells: ['Sleep', "Tasha's Hideous Laughter"], slots: [3], spellcasting: { ability: 'int', dc: 15, atk: 7 } });
+  });
+  const k = place(8, 8);
+  cast('bless', { targets: ['tw'] });
+  table.act(DM, { type: 'setHp', char: 'zib', hp: 15 });
+  q.push(...Array(5).fill(3)); // 15 HP worth: Zib (15) sleeps first
+  use(k.char, 'spell:sleep', { at: [2, 1] });
+  assert.ok(ch('zib').conditions.includes('asleep'));
+  assert.ok(!ch('wen').conditions.includes('blessed'));
+  const t = setup({ spells: ['Bless'] }, s => Object.assign(s.library.kob.sheet, { spells: ["Tasha's Hideous Laughter"], slots: [3], spellcasting: { ability: 'int', dc: 15, atk: 7 } }));
+  const k2 = t.place(5, 1);
+  t.cast('bless', { targets: ['tw'] });
+  t.q.push(1);
+  t.use(k2.char, "spell:tasha's hideous laughter", { targets: ['tz'] });
+  assert.ok(t.ch('zib').conditions.includes('incapacitated'));
+  assert.ok(!t.ch('wen').conditions.includes('blessed'));
+});
+
+test('Greater Invisibility stays after an attack; Spirit Guardians\' zone goes when the caster drops', () => {
+  const { place, cast, ch, use, table } = setup({ cls: 'Cleric 9', spells: ['Greater Invisibility', 'Spirit Guardians'] });
+  const k = place(1, 2);
+  cast('greater invisibility', { targets: ['tw'] });
+  use('wen', 'w:0', { targets: [k.token] });
+  assert.ok(ch('wen').conditions.includes('invisible'));
+  cast('spirit guardians');
+  assert.ok(table.state.scenes.s1.zones?.some(z => z.spell === 'spirit guardians'));
+  table.act(DM, { type: 'setHp', char: 'zib', hp: 0 });
+  assert.ok(!table.state.scenes.s1.zones?.some(z => z.spell === 'spirit guardians'));
+});
+
+test('Hold Person on two: one breaks free on its turn, the other stays held and the spell goes on', () => {
+  const { place, cast, ch, q, table, turnTo } = setup({ spells: ['Hold Person'] });
+  const a = place(6, 1), b = place(6, 3);
+  table.act(DM, { type: 'startCombat', tokens: ['tz', a.token, b.token] });
+  turnTo('tz');
+  q.push(1, 1);
+  cast('hold person', { targets: [a.token, b.token], slot: 3 });
+  turnTo(a.token);
+  q.push(20);
+  table.act(DM, { type: 'nextTurn' }); // A saves at the end of its turn
+  assert.ok(!ch(a.char).conditions.includes('paralyzed'));
+  assert.ok(ch(b.char).conditions.includes('paralyzed'));
+  assert.ok(ch('zib').conditions.includes('concentrating'));
+});
+
+test('a long rest gives back every spell slot', () => {
+  const { place, cast, ch, table } = setup({ spells: ['Magic Missile', 'Fireball'] });
+  const k = place(10, 1);
+  cast('magic missile', { targets: [k.token] });
+  cast('fireball', { at: [10, 1] });
+  table.act(DM, { type: 'rest', kind: 'long' });
+  assert.deepEqual([ch('zib').resources?.slot1 || 0, ch('zib').resources?.slot3 || 0], [0, 0]);
+});
