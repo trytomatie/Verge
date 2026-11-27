@@ -3,7 +3,7 @@ import { msg } from '../i18n/msg.ts';
 // the spell data imports nothing back (no i18n, no classes), so this is no import cycle
 import { ALL_SPELLS, classSpells } from '../spells/index.ts';
 import type { Character, Sheet } from '../types.ts';
-import { at, feat, mod, nonEmpty, preparedFull, recoveryPicks, slotsFor, classLevel } from './common.ts';
+import { at, feat, isMulti, mod, nonEmpty, preparedFull, recoveryPicks, slotsFor, classLevel } from './common.ts';
 import { BEASTS, crText } from './druid.ts';
 import type { ClassDef, ClassFeature, PickOption, SubclassDef } from './types.ts';
 
@@ -25,7 +25,9 @@ const key = (name: string) => name.trim().toLowerCase();
 export function spellbookOf(sh: Sheet) {
   const L = classLevel(sh, 'wizard');
   const known = [...new Set(sh.spells.map(key))].filter(k => ALL_SPELLS[k]);
-  const book = known.filter(k => ALL_SPELLS[k].lvl > 0);
+  // multiclassed: only wizard spells (or ones already prepared from the book) are book spells, not a cleric's
+  const wiz = isMulti(sh) ? new Set([...classSpells('wizard'), ...(sh.prepared || []).map(key)]) : undefined;
+  const book = known.filter(k => ALL_SPELLS[k].lvl > 0 && (!wiz || wiz.has(k)));
   const prepared = sh.prepared ? sh.prepared.map(key).filter(k => book.includes(k)) : book;
   return {
     cantrips: known.filter(k => !ALL_SPELLS[k].lvl),
@@ -48,11 +50,26 @@ const bookPick = (L: number): ClassFeature =>
 
 // The eight schools: "<School> Savant" (copying that school's spells costs half), one more feature at level 2,
 // and the features of levels 6 and 10.
+// Signature Spells (20) are always prepared: every school brings the two picks like a domain's spells (alwaysPrepared).
 const school = (id: string, name: string, ...more: ClassFeature[]): SubclassDef => ({
   id,
   name: `School of ${name}`,
   features: [feat(`${id}-savant`, `${name} Savant`, 2, { text: d(`${id}-savant`) }), ...more],
+  pickSpells: sh => ({ 20: signatureOf(sh) }),
 });
+
+const listOf = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : typeof v === 'string' && v ? [v] : []);
+/** Spell Mastery (18): the 1st- and 2nd-level book spells picked (Sheet.choices['spell-mastery'], set from the bar). */
+export const masteryOf = (sh: Sheet) => listOf(sh.choices?.['spell-mastery']).filter(k => ALL_SPELLS[k] && ALL_SPELLS[k].lvl <= 2);
+/** Signature Spells (20): the two 3rd-level book spells picked (Sheet.choices['signature-spells']). */
+export const signatureOf = (sh: Sheet) => listOf(sh.choices?.['signature-spells']).filter(k => ALL_SPELLS[k]?.lvl === 3).slice(0, 2);
+/** Signature spells cast for free since the last rest (Sheet.choices['signature-spent']: they cost a slot until then). */
+export const signatureSpent = (sh: Sheet) => listOf(sh.choices?.['signature-spent']);
+/** The bar menu of Spell Mastery / Signature Spells: the book's spells of those levels; the hint says what is picked now. */
+const bookPicks = (levels: number[], now: (sh: Sheet) => string[]) => (c: Character): PickOption[] | undefined =>
+  nonEmpty(spellbookOf(c.sheet).book.filter(k => levels.includes(ALL_SPELLS[k].lvl)).map(k => ({ id: k, name: k, nameMsg: msg(`sp.${k}`), hint: msg(now(c.sheet).includes(k) ? 'wiz.picked' : 'wiz.level', { n: ALL_SPELLS[k].lvl }) })));
+/** Master Transmuter (Transmutation 14): what the stone's magic is spent on. */
+export const MASTER = ['major', 'panacea', 'life', 'youth'];
 
 /** The Third Eye (Divination 10): what the wizard can see until the next rest. */
 export const THIRD_EYE = ['darkvision', 'ethereal', 'comprehension', 'see-invisibility'];
@@ -82,10 +99,22 @@ export const wizard: ClassDef = {
     bookPick(1),
     feat('wizard-rituals', 'Ritual Casting', 1, { text: d('wizard-rituals') }),
     feat('arcane-recovery', 'Arcane Recovery', 1, { cost: 'free', max: () => 1, rest: 'long', picks: c => (c.resources?._arRest ? nonEmpty(recoveryPicks(c, recoveryBudget(classLevel(c.sheet, 'wizard')))) : undefined), text: L => msg('hb.arcane-recovery.text', { n: recoveryBudget(L) }) }),
-    // levels 4-12: two spells for the book every level (ASIs at 4/8/12 and cantrips at 4/10 come from the
-    // shared level-up; spell levels 3-6 open at 5/7/9/11 through the slot table)
-    ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(bookPick),
+    // levels 2-20: two spells for the book every level (ASIs and cantrips come from the shared level-up; spell levels
+    // 3-9 open at 5/7/9/11/13/15/17 through the slot table)
+    ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map(bookPick),
+    feat('spell-mastery', 'Spell Mastery', 18, { cost: 'free', peace: 'err.wiz.notInFight', picks: bookPicks([1, 2], masteryOf), text: d('spell-mastery') }),
+    feat('signature-spells', 'Signature Spells', 20, { cost: 'free', peace: 'err.wiz.notInFight', picks: bookPicks([3], signatureOf), text: d('signature-spells') }),
   ],
+  // Spell Mastery: at will at the spell's level; Signature Spells: once each per short rest until cast, then with a slot
+  // shortcut: an innate spell can't be upcast, so a mastered spell cast with a slot for more is not on the bar
+  innate: sh => {
+    const L = classLevel(sh, 'wizard'), out: { per: number; spells: string[] }[] = [];
+    const mastered = L >= 18 ? masteryOf(sh) : [];
+    const sig = L >= 20 ? signatureOf(sh).filter(k => !signatureSpent(sh).includes(k)) : [];
+    if (mastered.length) out.push({ per: 0, spells: mastered });
+    if (sig.length) out.push({ per: 1, spells: sig });
+    return out;
+  },
   subclasses: [
     school('abjuration', 'Abjuration',
       feat('arcane-ward', 'Arcane Ward', 2, {
@@ -93,35 +122,42 @@ export const wizard: ClassDef = {
         max: (L, c) => (c.resources?._arcaneWard ? wardMax(L, c) : 0), // uses = the ward's hit points, once it is up
       }),
       feat('projected-ward', 'Projected Ward', 6, { cost: 'reaction', passive: true, text: d('projected-ward') }),
-      feat('improved-abjuration', 'Improved Abjuration', 10, { text: d('improved-abjuration') })),
+      feat('improved-abjuration', 'Improved Abjuration', 10, { text: d('improved-abjuration') }),
+      feat('spell-resistance', 'Spell Resistance', 14, { text: d('spell-resistance') })),
     school('conjuration', 'Conjuration',
       feat('minor-conjuration', 'Minor Conjuration', 2, { cost: 'action', text: d('minor-conjuration') }),
       feat('benign-transposition', 'Benign Transposition', 6, { cost: 'action', target: 'area', max: () => 1, rest: 'long', text: d('benign-transposition') }),
-      feat('focused-conjuration', 'Focused Conjuration', 10, { text: d('focused-conjuration') })),
+      feat('focused-conjuration', 'Focused Conjuration', 10, { text: d('focused-conjuration') }),
+      feat('durable-summons', 'Durable Summons', 14, { text: d('durable-summons') })),
     school('divination', 'Divination',
       feat('portent', 'Portent', 2, {
         cost: 'free', target: 'token', rangeFt: 1000, rest: 'long', text: d('portent'),
         max: (_L, c) => portentDice(c).length + (c.resources?.portent || 0), // the dice rolled at the last long rest
       }),
       feat('expert-divination', 'Expert Divination', 6, { text: d('expert-divination') }),
-      feat('third-eye', 'The Third Eye', 10, { cost: 'action', max: () => 1, rest: 'short', picks: menu(THIRD_EYE, 'eye'), text: d('third-eye') })),
+      feat('third-eye', 'The Third Eye', 10, { cost: 'action', max: () => 1, rest: 'short', picks: menu(THIRD_EYE, 'eye'), text: d('third-eye') }),
+      feat('greater-portent', 'Greater Portent', 14, { text: d('greater-portent') })),
     school('enchantment', 'Enchantment',
       feat('hypnotic-gaze', 'Hypnotic Gaze', 2, { cost: 'action', target: 'token', text: d('hypnotic-gaze') }),
       feat('instinctive-charm', 'Instinctive Charm', 6, { cost: 'reaction', passive: true, text: d('instinctive-charm') }),
-      feat('split-enchantment', 'Split Enchantment', 10, { text: d('split-enchantment') })),
+      feat('split-enchantment', 'Split Enchantment', 10, { text: d('split-enchantment') }),
+      feat('alter-memories', 'Alter Memories', 14, { text: d('alter-memories') })),
     school('evocation', 'Evocation',
       feat('sculpt-spells', 'Sculpt Spells', 2, { text: d('sculpt-spells') }),
       feat('potent-cantrip', 'Potent Cantrip', 6, { text: d('potent-cantrip') }),
-      feat('empowered-evocation', 'Empowered Evocation', 10, { text: d('empowered-evocation') })),
+      feat('empowered-evocation', 'Empowered Evocation', 10, { text: d('empowered-evocation') }),
+      feat('overchannel', 'Overchannel', 14, { cost: 'free', text: d('overchannel') })),
     school('illusion', 'Illusion',
       feat('improved-minor-illusion', 'Improved Minor Illusion', 2, { cost: 'action', text: d('improved-minor-illusion') }),
       feat('malleable-illusions', 'Malleable Illusions', 6, { cost: 'action', text: d('malleable-illusions') }),
-      feat('illusory-self', 'Illusory Self', 10, { cost: 'reaction', passive: true, max: () => 1, rest: 'short', text: d('illusory-self') })),
+      feat('illusory-self', 'Illusory Self', 10, { cost: 'reaction', passive: true, max: () => 1, rest: 'short', text: d('illusory-self') }),
+      feat('illusory-reality', 'Illusory Reality', 14, { text: d('illusory-reality') })),
     {
       ...school('necromancy', 'Necromancy',
         feat('grim-harvest', 'Grim Harvest', 2, { text: d('grim-harvest') }),
         feat('undead-thralls', 'Undead Thralls', 6, { text: d('undead-thralls') }),
-        feat('inured-to-undeath', 'Inured to Undeath', 10, { text: d('inured-to-undeath') })),
+        feat('inured-to-undeath', 'Inured to Undeath', 10, { text: d('inured-to-undeath') }),
+        feat('command-undead', 'Command Undead', 14, { cost: 'action', target: 'token', rangeFt: 60, text: d('command-undead') })),
       spells: { 6: ['animate dead'] }, // Undead Thralls: in the book for free (always prepared here: shortcut, the PHB has it prepared like any other)
     },
     {
@@ -129,7 +165,8 @@ export const wizard: ClassDef = {
         feat('minor-alchemy', 'Minor Alchemy', 2, { peace: 'err.wiz.notInFight', cost: 'action', text: d('minor-alchemy') }),
         feat('transmuters-stone', "Transmuter's Stone", 6, { peace: 'err.wiz.notInFight', cost: 'action', target: 'token', ally: true, picks: menu(STONE, 'stone'), text: d('transmuters-stone') }),
         feat('shapechanger', 'Shapechanger', 10, { cost: 'action', max: () => 1, rest: 'short', picks: shapePicks, text: d('shapechanger') }),
-        feat('end-shapechange', 'End Shapechange', 10, { cost: 'free', when: c => !!c.form && !!c.resources?._shape, text: d('end-shapechange') })),
+        feat('end-shapechange', 'End Shapechange', 10, { cost: 'free', when: c => !!c.form && !!c.resources?._shape, text: d('end-shapechange') }),
+        feat('master-transmuter', 'Master Transmuter', 14, { cost: 'action', target: 'token', ally: true, picks: menu(MASTER, 'master'), text: d('master-transmuter') })),
       spells: { 10: ['polymorph'] }, // Shapechanger: in the book for free (always prepared here, as above)
     },
   ],
@@ -185,7 +222,7 @@ export const wizard: ClassDef = {
     'hb.transmutation-savant.text': 'Copying a transmutation spell into your book takes half the gold and time.',
     'hb.minor-alchemy': 'Minor Alchemy',
     'hb.minor-alchemy.text': 'Out of a fight: turn an object of wood, stone, iron, copper or silver into another of those materials (10 minutes per cubic foot). It turns back after an hour.',
-    ...Object.fromEntries([4, 5, 6, 7, 8, 9, 10, 11, 12].map(L => [`hb.spellbook-${L}`, 'Spellbook'])),
+    ...Object.fromEntries([4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map(L => [`hb.spellbook-${L}`, 'Spellbook'])),
     'hb.projected-ward': 'Projected Ward',
     'hb.projected-ward.text': 'When an ally within 30 ft takes damage, your reaction lets your Arcane Ward take it instead (as far as its hit points go). Used by itself, or you are asked when you play online.',
     'hb.improved-abjuration': 'Improved Abjuration',
@@ -245,6 +282,10 @@ export const wizard: ClassDef = {
     'wiz.stone.thunder': 'Thunder',
     'wiz.stone.thunder.hint': 'Resistance to thunder damage',
     'why.seesInvisible': 'sees the invisible',
+    'why.spell-resistance': 'spell resistance',
+    'why.command-undead': 'keen mind',
+    'cond.overchannel': 'overchannel',
+    'sh.cond.overchannel': 'The next wizard damage spell of 1st to 5th level deals its maximum damage (Overchannel)',
     'log.wiz.pward': 'projects the Arcane Ward onto {target}: it takes {n} damage ({cur}/{max} left)',
     'log.wiz.transpose': 'teleports with Benign Transposition.',
     'log.wiz.transposeSwap': 'swaps places with {target} (Benign Transposition).',
@@ -291,6 +332,50 @@ export const wizard: ClassDef = {
     'err.wiz.noPortent': 'No Portent die left (they are rolled after a long rest)',
     'err.wiz.gazeImmune': "{name} can't be gazed at again until your long rest",
     'err.wiz.notInFight': 'Not during a fight',
+    'hb.spell-mastery': 'Spell Mastery',
+    'hb.spell-mastery.text': 'Pick one 1st-level and one 2nd-level spell from your book (from the bar, outside a fight; a new pick replaces the one of its level): you cast them at their lowest level without a slot, at will.',
+    'hb.signature-spells': 'Signature Spells',
+    'hb.signature-spells.text': "Pick two 3rd-level spells from your book (from the bar, outside a fight). They are always prepared and don't count against your prepared spells; each can be cast once at 3rd level without a slot, again after a short or long rest.",
+    'hb.spell-resistance': 'Spell Resistance',
+    'hb.spell-resistance.text': 'You have advantage on saving throws against spells, and resistance to the damage of spells (by itself).',
+    'hb.durable-summons': 'Durable Summons',
+    'hb.durable-summons.text': 'Any creature you summon or create with a conjuration spell has 30 temporary hit points.',
+    'hb.greater-portent': 'Greater Portent',
+    'hb.greater-portent.text': 'You roll three d20s for Portent after a long rest, not two.',
+    'hb.alter-memories': 'Alter Memories',
+    'hb.alter-memories.text': 'When you charm one or more creatures with an enchantment spell, one of them can be left unaware it was charmed. Before the spell ends, your action makes it forget up to 1 + CHA modifier hours of its choice unless it passes an INT save against your spell DC. The DM rules on it.',
+    'hb.overchannel': 'Overchannel',
+    'hb.overchannel.text': 'Ready it before you cast a wizard spell of 1st to 5th level that deals damage: the spell deals its maximum damage. The first use after a long rest is free; each later use deals you 2d12 necrotic damage per spell level, 1d12 more per level each time (it ignores resistance and immunity).',
+    'hb.illusory-reality': 'Illusory Reality',
+    'hb.illusory-reality.text': "When you cast an illusion spell of 1st level or higher, a bonus action makes one inanimate, nonmagical object of the illusion real for a minute. It can't deal damage or harm anyone. The DM rules on it.",
+    'hb.command-undead': 'Command Undead',
+    'hb.command-undead.text': "An undead within 60 ft makes a CHA save (advantage with INT 8 or more): on a failure it becomes friendly to you and obeys you. One with INT 12 or more saves again every hour (the DM tracks it). One that saves can't be commanded again.",
+    'hb.master-transmuter': 'Master Transmuter',
+    'hb.master-transmuter.text': "Spend your Transmuter's Stone in one burst (it is gone until your long rest): a major transformation, Panacea (a creature you touch is healed in full and freed of poison, disease and curses), Restore Life (Raise Dead without a slot) or Restore Youth. Panacea is automatic; the DM rules on the rest.",
+    'wiz.picked': 'picked',
+    'wiz.level': 'level {n}',
+    'wiz.master.major': 'Major Transformation',
+    'wiz.master.major.hint': 'Change one nonmagical object up to 5 ft on a side into another of the same size and mass (the DM rules)',
+    'wiz.master.panacea': 'Panacea',
+    'wiz.master.panacea.hint': 'Heal a creature you touch in full; poison, disease and curses end',
+    'wiz.master.life': 'Restore Life',
+    'wiz.master.life.hint': 'Raise Dead on a creature you touch, no slot (the DM rules)',
+    'wiz.master.youth': 'Restore Youth',
+    'wiz.master.youth.hint': 'A willing creature you touch grows 3d10 years younger (the DM rules)',
+    'log.wiz.mastery': 'masters {_sp}: cast at will without a slot',
+    'log.wiz.signature': 'makes {_sp} a signature spell',
+    'log.wiz.overchannelReady': 'readies Overchannel for the next damaging spell',
+    'log.wiz.overchannel': 'Overchannel: {_sp} deals its maximum damage',
+    'log.wiz.overchannelHurt': 'Overchannel costs {name} {n} necrotic damage',
+    'log.wiz.command': 'Command Undead: {target} rolls {sv} against DC {dc}: {_res}',
+    'log.wiz.durable': 'Durable Summons: {names} gain 30 temporary hit points',
+    'log.wiz.master': "spends the Transmuter's Stone: {_pick}",
+    'log.wiz.panacea': 'Panacea: {target} is healed in full',
+    'err.wiz.pickBook': 'Pick a spell of the right level from your spellbook',
+    'err.wiz.notUndead': 'Command Undead works on undead only',
+    'err.wiz.commandAgain': "{name} resisted your command: it can't be commanded again",
+    'err.wiz.noStone': "You have no Transmuter's Stone to spend",
+    'err.wiz.stoneGone': 'Your stone was spent: you make a new one after a long rest',
   },
   de: {
     'cls.wizard': 'Magier',
@@ -344,7 +429,7 @@ export const wizard: ClassDef = {
     'hb.transmutation-savant.text': 'Einen Verwandlungszauber ins Buch zu übertragen kostet nur halb so viel Gold und Zeit.',
     'hb.minor-alchemy': 'Kleine Alchemie',
     'hb.minor-alchemy.text': 'Außerhalb eines Kampfes: verwandle einen Gegenstand aus Holz, Stein, Eisen, Kupfer oder Silber in eines der anderen Materialien (10 Minuten pro Kubikfuß). Nach einer Stunde wird er wieder, was er war.',
-    ...Object.fromEntries([4, 5, 6, 7, 8, 9, 10, 11, 12].map(L => [`hb.spellbook-${L}`, 'Zauberbuch'])),
+    ...Object.fromEntries([4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map(L => [`hb.spellbook-${L}`, 'Zauberbuch'])),
     'hb.projected-ward': 'Projizierte Abwehr',
     'hb.projected-ward.text': 'Nimmt ein Verbündeter im Umkreis von 9 m Schaden, lässt deine Reaktion deine Arkane Abwehr ihn stattdessen einstecken (so weit ihre Trefferpunkte reichen). Geht von selbst, online wirst du gefragt.',
     'hb.improved-abjuration': 'Verbesserte Bannmagie',
@@ -404,6 +489,10 @@ export const wizard: ClassDef = {
     'wiz.stone.thunder': 'Schall',
     'wiz.stone.thunder.hint': 'Resistenz gegen Schallschaden',
     'why.seesInvisible': 'sieht Unsichtbares',
+    'why.spell-resistance': 'Zauberresistenz',
+    'why.command-undead': 'wacher Verstand',
+    'cond.overchannel': 'überladen',
+    'sh.cond.overchannel': 'Der nächste Schadenszauber des Magiers vom 1. bis 5. Grad macht maximalen Schaden (Überladen)',
     'log.wiz.pward': 'lenkt die Arkane Abwehr auf {target}: sie nimmt {n} Schaden ({cur}/{max} übrig)',
     'log.wiz.transpose': 'teleportiert sich mit Gutartiger Versetzung.',
     'log.wiz.transposeSwap': 'tauscht mit {target} den Platz (Gutartige Versetzung).',
@@ -449,5 +538,49 @@ export const wizard: ClassDef = {
     'err.wiz.noPortent': 'Kein Vorzeichen-Würfel übrig (sie werden nach einer langen Rast gewürfelt)',
     'err.wiz.gazeImmune': '{name} kann erst nach deiner langen Rast wieder gebannt werden',
     'err.wiz.notInFight': 'Nicht während eines Kampfes',
+    'hb.spell-mastery': 'Zaubermeisterschaft',
+    'hb.spell-mastery.text': 'Wähle einen Zauber des 1. und einen des 2. Grades aus deinem Buch (über die Leiste, außerhalb eines Kampfes; eine neue Wahl ersetzt die ihres Grades): Du wirkst sie auf ihrem niedrigsten Grad ohne Zauberplatz, nach Belieben.',
+    'hb.signature-spells': 'Markenzeichen-Zauber',
+    'hb.signature-spells.text': 'Wähle zwei Zauber des 3. Grades aus deinem Buch (über die Leiste, außerhalb eines Kampfes). Sie sind immer vorbereitet und zählen nicht gegen deine vorbereiteten Zauber; jeden kannst du einmal auf Grad 3 ohne Zauberplatz wirken, wieder nach einer kurzen oder langen Rast.',
+    'hb.spell-resistance': 'Zauberresistenz',
+    'hb.spell-resistance.text': 'Du hast Vorteil auf Rettungswürfe gegen Zauber und Resistenz gegen Schaden von Zaubern (von selbst).',
+    'hb.durable-summons': 'Robuste Beschwörungen',
+    'hb.durable-summons.text': 'Jede Kreatur, die du mit einem Beschwörungszauber herbeirufst oder erschaffst, hat 30 temporäre Trefferpunkte.',
+    'hb.greater-portent': 'Größeres Vorzeichen',
+    'hb.greater-portent.text': 'Nach einer langen Rast würfelst du für Vorzeichen drei W20 statt zwei.',
+    'hb.alter-memories': 'Erinnerungen verändern',
+    'hb.alter-memories.text': 'Bezauberst du Kreaturen mit einem Verzauberungszauber, kann eine davon nicht merken, dass sie bezaubert wurde. Vor Ende des Zaubers lässt deine Aktion sie bis zu 1 + CHA-Modifikator Stunden deiner Wahl vergessen, außer sie besteht einen IN-Rettungswurf gegen deinen Zauber-SG. Die SL entscheidet darüber.',
+    'hb.overchannel': 'Überladen',
+    'hb.overchannel.text': 'Bereite es vor, bevor du einen Magierzauber des 1. bis 5. Grades mit Schaden wirkst: Der Zauber macht maximalen Schaden. Der erste Einsatz nach einer langen Rast ist frei; jeder weitere fügt dir 2W12 nekrotischen Schaden pro Zaubergrad zu, jedes Mal 1W12 mehr pro Grad (ignoriert Resistenz und Immunität).',
+    'hb.illusory-reality': 'Illusorische Wirklichkeit',
+    'hb.illusory-reality.text': 'Wirkst du einen Illusionszauber ab Grad 1, macht eine Bonusaktion einen unbelebten, nichtmagischen Gegenstand der Illusion für eine Minute echt. Er kann keinen Schaden machen und niemandem schaden. Die SL entscheidet darüber.',
+    'hb.command-undead': 'Untote befehligen',
+    'hb.command-undead.text': 'Ein Untoter im Umkreis von 18 m macht einen CH-Rettungswurf (Vorteil ab IN 8): Scheitert er, ist er dir freundlich gesinnt und gehorcht dir. Einer mit IN 12 oder mehr würfelt jede Stunde neu (die SL zählt mit). Wer besteht, kann nie wieder befehligt werden.',
+    'hb.master-transmuter': 'Meister der Verwandlung',
+    'hb.master-transmuter.text': 'Verbrauche deinen Stein des Verwandlers auf einen Schlag (er ist bis zu deiner langen Rast fort): eine große Verwandlung, Allheilmittel (eine berührte Kreatur wird ganz geheilt und von Gift, Krankheit und Flüchen befreit), Leben wiederherstellen (Tote erwecken ohne Zauberplatz) oder Jugend wiederherstellen. Allheilmittel geschieht von selbst, über den Rest entscheidet die SL.',
+    'wiz.picked': 'gewählt',
+    'wiz.level': 'Grad {n}',
+    'wiz.master.major': 'Große Verwandlung',
+    'wiz.master.major.hint': 'Verwandle einen nichtmagischen Gegenstand bis 1,5 m Kantenlänge in einen anderen gleicher Größe und Masse (die SL entscheidet)',
+    'wiz.master.panacea': 'Allheilmittel',
+    'wiz.master.panacea.hint': 'Heile eine berührte Kreatur ganz; Gift, Krankheit und Flüche enden',
+    'wiz.master.life': 'Leben wiederherstellen',
+    'wiz.master.life.hint': 'Tote erwecken bei einer berührten Kreatur, ohne Zauberplatz (die SL entscheidet)',
+    'wiz.master.youth': 'Jugend wiederherstellen',
+    'wiz.master.youth.hint': 'Eine berührte, willige Kreatur wird 3W10 Jahre jünger (die SL entscheidet)',
+    'log.wiz.mastery': 'meistert {_sp}: nach Belieben ohne Zauberplatz',
+    'log.wiz.signature': 'macht {_sp} zum Markenzeichen-Zauber',
+    'log.wiz.overchannelReady': 'bereitet Überladen für den nächsten Schadenszauber vor',
+    'log.wiz.overchannel': 'Überladen: {_sp} macht maximalen Schaden',
+    'log.wiz.overchannelHurt': 'Überladen kostet {name} {n} nekrotischen Schaden',
+    'log.wiz.command': 'Untote befehligen: {target} würfelt {sv} gegen SG {dc}: {_res}',
+    'log.wiz.durable': 'Robuste Beschwörungen: {names} erhalten 30 temporäre Trefferpunkte',
+    'log.wiz.master': 'verbraucht den Stein des Verwandlers: {_pick}',
+    'log.wiz.panacea': 'Allheilmittel: {target} ist ganz geheilt',
+    'err.wiz.pickBook': 'Wähle einen Zauber des passenden Grades aus deinem Zauberbuch',
+    'err.wiz.notUndead': 'Untote befehligen wirkt nur auf Untote',
+    'err.wiz.commandAgain': '{name} hat deinem Befehl widerstanden: Er kann nie wieder befehligt werden',
+    'err.wiz.noStone': 'Du hast keinen Stein des Verwandlers zum Verbrauchen',
+    'err.wiz.stoneGone': 'Dein Stein ist verbraucht: Einen neuen machst du nach einer langen Rast',
   },
 };

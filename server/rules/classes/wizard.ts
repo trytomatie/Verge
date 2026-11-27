@@ -4,19 +4,22 @@
 // vision on the map.
 // Reactions to a hit (Projected Ward, Illusory Self, Instinctive Charm) work like the fighter's Parry: NPCs and
 // AI-played wizards decide at once; an online player is asked after the hit landed, and a yes gives it back.
+// Levels 14-20: Spell Mastery / Signature Spells (bar picks; the class innate casts them), Spell Resistance, Durable Summons,
+// Overchannel (a dice wrapper like the sorcerer's), Command Undead (side change kept on an effect), Master Transmuter.
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
-import { SHAPES, STONE, THIRD_EYE, portentDice, recoveryBudget, wardMax } from '../../../shared/classes/wizard.ts';
+import { MASTER, SHAPES, STONE, THIRD_EYE, masteryOf, portentDice, recoveryBudget, signatureOf, signatureSpent, spellbookOf, wardMax } from '../../../shared/classes/wizard.ts';
 import { hasFeature, slotFor, used, usesLeft, humanPlays, clsLevel, levelOf } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
-import { SPELLS, spellCount, statsOf, type SpellDef } from '../../../shared/spells.ts';
+import { SPELLS, dayKey, spellCount, statsOf, type SpellDef } from '../../../shared/spells.ts';
 import type { Character, Id, Token } from '../../../shared/types.ts';
 import { darkvisionOf } from '../../../shared/vision.ts';
-import { charOfToken, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
+import { charOfToken, newId, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { perSquare } from '../../../shared/grid.ts';
 import { offerReaction, resist, spendUse, type AttackedInfo, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type RollInfo, type SpareInfo } from '../classes.ts';
 import { isRefusal, target } from '../combat.ts';
-import { addCond, attackRoll, bodies, dropConds, freeAt, adjFt, ftPer, sizeSq, pointFt, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, spellHooks, stamp, type AttackSpec, type Hit } from '../core.ts';
+import { addCond, attackRoll, bodies, damage, dropConds, freeAt, adjFt, sizeSq, pointFt, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, spellHooks, stamp, type AttackSpec, type Hit } from '../core.ts';
 import { castSpell } from '../spells.ts';
+import { typeOf } from '../spell-conds.ts';
 import { revert, shapeInto } from './druid.ts';
 
 const res = (c: Character) => (c.resources ??= {});
@@ -90,8 +93,44 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       ctx.log('act', msg('log.wiz.malleable', { item }), { who });
       return { data: { item } };
     }
+    case 'spell-mastery':
+    case 'signature-spells': {
+      if (s.combat) return refuse('err.wiz.notInFight');
+      const k = String(opts.item || '').trim().toLowerCase(), sp = SPELLS[k];
+      const mastery = f.id === 'spell-mastery';
+      if (!sp || !spellbookOf(c.sheet).book.includes(k) || (mastery ? sp.lvl > 2 : sp.lvl !== 3)) return refuse('err.wiz.pickBook');
+      // Spell Mastery: one per level (a new pick replaces it); Signature Spells: two, a third replaces the older one
+      const now = mastery ? masteryOf(c.sheet).filter(x => SPELLS[x].lvl !== sp.lvl) : signatureOf(c.sheet).filter(x => x !== k).slice(-1);
+      c.sheet.choices = { ...(c.sheet.choices || {}), [f.id]: [...now, k] };
+      ctx.log('act', msg(mastery ? 'log.wiz.mastery' : 'log.wiz.signature', { _sp: `sp.${k}` }), { who });
+      return { data: { [f.id]: [...now, k] } };
+    }
+    case 'overchannel':
+      addCond(c, 'overchannel');
+      ctx.log('act', msg('log.wiz.overchannelReady'), { who });
+      return { data: { ready: true } };
+    case 'command-undead':
+      return command(ctx, c, me, targets);
+    case 'master-transmuter': {
+      if (!c.conditions.some(x => x.startsWith('stone:'))) return refuse('err.wiz.noStone');
+      const opt = MASTER.includes(String(opts.item)) ? String(opts.item) : 'panacea';
+      const r = targets.length ? target(ctx, targets) : { t: me, c };
+      if (isRefusal(r)) return r;
+      if (opt === 'panacea' && r.c.id !== c.id && gap(s, me, r.t) > adjFt(s)) return refuse('err.pickTarget');
+      dropStone(ctx, c);
+      res(c)._stoneGone = 1; // a long rest clears it
+      ctx.log('act', msg('log.wiz.master', { _pick: `wiz.master.${opt}` }), { who });
+      if (opt === 'panacea') {
+        // shortcut: curses are the DM's (no curse condition); poison and disease end, HP to full
+        dropConds(r.c, x => x === 'poisoned' || x === 'diseased');
+        heal(ctx, r.c, r.c.sheet.hp.max - r.c.sheet.hp.cur, 'Panacea');
+        ctx.log('act', msg('log.wiz.panacea', { target: name(r.c) }), { who });
+      }
+      return { data: { spent: opt } };
+    }
     case 'transmuters-stone': {
       if (s.combat) return refuse('err.wiz.notInFight');
+      if (c.resources?._stoneGone) return refuse('err.wiz.stoneGone');
       const opt = opts.item || 'con';
       if (!STONE.includes(opt)) return refuse('err.wiz.badPick', { list: STONE.join(', ') });
       const r = targets.length ? target(ctx, targets) : { t: me, c };
@@ -235,6 +274,9 @@ export function attack(x: AttackInfo) {
 export function roll(x: RollInfo) {
   const { ctx, c } = x;
   portent(ctx, c);
+  if (x.kind === 'save' && commanding === c.id) x.adv(1, 'command-undead');
+  // Spell Resistance: advantage on saves against spells (not a magic item's)
+  if (x.kind === 'save' && x.spell && !x.spell.startsWith('item:') && hasFeature(c, 'spell-resistance')) x.adv(1, 'spell-resistance');
   if (x.kind === 'save' && x.ability === 'con' && !c.sheet.saveProf?.includes('con') && holdsStone(ctx, c, 'con')) x.bonus += `+${statsOf(c).prof}`;
   const now = CASTING.get(ctx);
   if (x.kind === 'check' && now?.id === c.id && SPELLS[now.key]?.school === 'abj' && hasFeature(c, 'improved-abjuration')) x.bonus += `+${statsOf(c).prof}`;
@@ -331,6 +373,36 @@ function divert(ctx: Ctx, w: Character, att: Character, a: AttackSpec | undefine
   return true;
 }
 
+let commanding: Id | undefined; // Command Undead: the undead whose CHA save gets advantage (INT 8 or more)
+
+/** Command Undead (Necromancy 14): an undead within 60 ft saves (CHA) or turns to the wizard's side and obeys it. One that
+ *  saves can't be commanded again (kept in resources: shortcut, a long rest forgets it). */
+function command(ctx: Ctx, c: Character, me: Token, targets: Token[]): Result {
+  const r = target(ctx, targets);
+  if (isRefusal(r)) return r;
+  if (!/undead/.test(typeOf(ctx.state, r.c)) && !SOULLESS_UNDEAD.test(`${r.c.sheet.race || ''} ${r.c.sheet.name}`)) return refuse('err.wiz.notUndead');
+  if (c.resources?.[`cmd:${r.c.id}`]) return refuse('err.wiz.commandAgain', { name: name(r.c) });
+  const d = gap(ctx.state, me, r.t);
+  if (d > 60) return refuse('err.tooFarFor', { d, what: 'Command Undead', ft: 60 });
+  const dc = statsOf(c).spellDc;
+  commanding = r.c.sheet.abilities.int >= 8 ? r.c.id : undefined;
+  const sv = saveRoll(ctx, r.c, 'cha', ['charmed'], dc);
+  commanding = undefined;
+  const ok = sv >= dc;
+  ctx.emit({ type: 'anim', token: me.id, anim: 'cast', target: r.t.id });
+  ctx.log('roll', msg('log.wiz.command', { target: name(r.c), sv, dc, _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
+  if (ok) {
+    res(c)[`cmd:${r.c.id}`] = 1;
+    return { data: { target: name(r.c), saved: true } };
+  }
+  // it fights for the wizard from now on (the effect keeps its old side, like Dominate)
+  // shortcut: the hourly save of an undead with INT 12+ is the DM's
+  (c.effects ??= []).push({ id: newId('e'), spell: 'command undead', slot: 0, left: 1e6, targets: [r.c.id], sides: { [r.c.id]: r.c.side } });
+  r.c.side = c.side;
+  return { data: { target: name(r.c), saved: false } };
+}
+const SOULLESS_UNDEAD = /zombie|skeleton|ghoul|ghast|ghost|wight|wraith|vampire|lich|mummy|spect|undead/i;
+
 /** Benign Transposition: teleport up to 30 ft, or swap with a willing Small or Medium ally on that square. */
 function transpose(ctx: Ctx, c: Character, me: Token, f: Feature, at?: [number, number]): Result {
   const s = ctx.state;
@@ -385,14 +457,27 @@ function unshape(ctx: Ctx, c: Character) {
 /** Spell slots spent so far (slot1..slot9), to tell a cast with a slot from a ritual. */
 const spent = (c: Character) => Array.from({ length: 9 }, (_, i) => used(c, `slot${i + 1}`));
 /** The cast running now (per action): who, which spell, the slots before it. */
-const CASTING = new WeakMap<Ctx, { id: Id; key: string; before: number[] }>();
+const CASTING = new WeakMap<Ctx, { id: Id; key: string; before: number[]; over?: () => void; chars?: Set<Id> }>();
+
+/** Overchannel: a readied evoker's wizard spell of 1st-5th level that deals damage rolls its damage dice at their maximum
+ *  (only the sizes of its damage dice: the attack's d20 stays). Returns the way back to the real dice. */
+function overchannel(ctx: Ctx, c: Character, sp: SpellDef) {
+  const faces = new Set([sp.dmg, sp.split?.dice, sp.up?.dmg, sp.hurt].flatMap(d => [...String(d || '').matchAll(/d(\d+)/g)].map(m => Number(m[1]))));
+  const base = ctx.rng, mine = (sides: number) => (faces.has(sides) ? sides : base(sides));
+  ctx.rng = mine;
+  return () => void (ctx.rng === mine && (ctx.rng = base));
+}
 
 /** Before a cast: Potent Cantrip (half on a save), Empowered Evocation (+INT to one damage roll), Split
  *  Enchantment (a second target); the slots are noted for Expert Divination. */
 export function casting(x: CastingInfo) {
   const { c, sp } = x;
-  CASTING.set(x.ctx, { id: c.id, key: x.key, before: spent(c) });
+  CASTING.set(x.ctx, { id: c.id, key: x.key, before: spent(c), chars: sp?.summon && hasFeature(c, 'durable-summons') ? new Set(Object.keys(x.ctx.state.characters)) : undefined });
   if (!sp || !levelOf(c, 'wizard')) return;
+  if (has(c, 'overchannel') && sp.dmg && sp.kind !== 'heal' && sp.lvl >= 1 && sp.lvl <= 5 && sp.classes.includes('wizard') && !x.fromItem && hasFeature(c, 'overchannel')) {
+    CASTING.get(x.ctx)!.over = overchannel(x.ctx, c, sp);
+    x.ctx.log('act', msg('log.wiz.overchannel', { _sp: `sp.${x.key}` }), { who: name(c) });
+  }
   const slot = x.slot ?? (sp.lvl ? slotFor(c, sp.lvl) || sp.lvl : 0), n = spellCount(sp, slot, statsOf(c).castLevel);
   let copy: SpellDef | undefined;
   const edit = () => (copy ??= { ...x.sp });
@@ -445,6 +530,7 @@ export function damaged(x: DamageInfo) {
   let n = x.amount;
   const type = (x.type || '').toLowerCase();
   if (n > 0 && type.includes('necrotic') && hasFeature(c, 'inured-to-undeath')) n = resist(x, n);
+  if (n > 0 && x.spell && hasFeature(c, 'spell-resistance')) n = resist(x, n);
   if (n > 0 && STONE.slice(3).some(t => type.includes(t) && holdsStone(ctx, c, t))) n = resist(x, n);
   if (n > 0) for (const w of Object.values(ctx.state.characters)) if (gazeOf(w) === c.id) endGaze(ctx, w, c.id);
   if (n > 0 && c.sheet.hp.cur > 0) n -= projectWard(ctx, c, n);
@@ -489,7 +575,32 @@ export function cast(x: CastInfo) {
   const sp = SPELLS[key], who = name(c);
   const was = CASTING.get(ctx);
   CASTING.delete(ctx);
+  if (was?.over && was.id === c.id) {
+    // Overchannel: the first use after a long rest is free, then 2d12 necrotic per spell level, +1d12 per level each time
+    // (no damage type: it ignores resistance and immunity)
+    was.over();
+    dropConds(c, y => y === 'overchannel');
+    const n = used(c, '_overchannel');
+    res(c)._overchannel = n + 1;
+    if (n && sp) {
+      const hurt = rollEv(ctx, name(c), 'Overchannel', `${(n + 1) * sp.lvl}d12`).total;
+      ctx.log('act', msg('log.wiz.overchannelHurt', { name: name(c), n: hurt }));
+      damage(ctx, c, hurt, {});
+    }
+  }
   if (!sp || slot < 1) return;
+  // Signature Spells: the free cast is used; until a rest the spell takes a slot (the class innate drops it)
+  if (signatureOf(c.sheet).includes(key) && used(c, dayKey(key)) && hasFeature(c, 'signature-spells')) {
+    delete res(c)[dayKey(key)];
+    c.sheet.choices = { ...(c.sheet.choices || {}), 'signature-spent': [...signatureSpent(c.sheet), key] };
+  }
+  // Durable Summons: what a conjuration spell brought has 30 temporary hit points
+  if (sp.school === 'con' && hasFeature(c, 'durable-summons')) {
+    // the creatures this cast brought (its effect is made after this hook): the ones that weren't there before it
+    const got = was?.chars ? Object.values(ctx.state.characters).filter(b => !was.chars!.has(b.id) && b.owner === c.id) : [];
+    for (const b of got) b.sheet.hp.temp = Math.max(b.sheet.hp.temp, 30);
+    if (got.length) ctx.log('act', msg('log.wiz.durable', { names: got.map(name).join(', ') }), { who });
+  }
   const bt = feature('benign-transposition');
   if (sp.school === 'con' && used(c, bt.id) && hasFeature(c, bt.id)) {
     res(c)[bt.id] = 0;
@@ -575,6 +686,8 @@ function vanish(ctx: Ctx, c: Character) {
 
 export function rest(ctx: Ctx, c: Character, kind: 'short' | 'long') {
   vanish(ctx, c);
+  dropConds(c, y => y === 'overchannel');
+  if (c.sheet.choices?.['signature-spent']) delete c.sheet.choices['signature-spent']; // the free casts come back
   closeEye(c);
   if (c.resources?._shape) unshape(ctx, c); // Polymorph lasts an hour at most (a long rest: the druid module reverts any form)
   const gazing = gazeOf(c);
