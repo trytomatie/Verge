@@ -18,6 +18,8 @@ import { summonable } from './summons.ts';
 import { familiarSummon } from './classes/warlock.ts';
 import { armored } from './classes/monk.ts';
 import { boxFeet, nearFt } from './grid.ts';
+import { abilityEntries } from './monster-actions.ts';
+import { ammoKind, ammoLines, componentFor, countsAmmo, loadingOf, versatile } from './gear.ts';
 
 // Class features live in shared/classes (one file per class); names and texts are translated: the name key
 // is `hb.<id>`, the texts are keys in the class's dictionaries.
@@ -45,7 +47,7 @@ export const readiable = (e: HotbarEntry) =>
 
 /** Weapons from the sheet (spells listed as attacks are left out), plus an unarmed strike. */
 export function weaponsOf(c: Character): Attack[] {
-  const list = c.sheet.attacks.filter(a => !SPELLS[spellKey(a.name)]);
+  const list = c.sheet.attacks.filter(a => !SPELLS[spellKey(a.name)]).map(a => versatile(c, a)); // a versatile weapon in both hands: its bigger die
   if (!list.some(a => /unarmed/i.test(a.name))) {
     const st = statsOf(c), s = c.sheet.abilities;
     const die = (st.cls && !armored(c) && CLASSES[st.cls].unarmedDie?.(st.level)) || ''; // Martial Arts (no armor or shield)
@@ -78,7 +80,7 @@ export function throwablesOf(c: Character): Throwable[] {
   const out: Throwable[] = [];
   weaponsOf(c).forEach((w, i) => {
     const wi = weaponInfo(w);
-    if (wi.thrown && wi.range && wi.reach) out.push({ id: `w:${i}`, name: w.name, rangeFt: wi.range[0], longFt: wi.range[1], hit: w.bonus, dmg: w.damage, fx: /spear|javelin|trident/i.test(w.name) ? 'spear' : 'dagger' });
+    if (wi.thrown && wi.range && wi.reach) out.push({ id: `w:${i}`, name: w.name, rangeFt: wi.range[0], longFt: wi.range[1], hit: w.bonus, dmg: w.oneHand ?? w.damage, fx: /spear|javelin|trident/i.test(w.name) ? 'spear' : 'dagger' });
   });
   const plus = dex ? signed(dex) : '';
   c.sheet.inventory.forEach((item, i) => {
@@ -171,7 +173,8 @@ export function idlePlayerTurn(s: GameState): Character | undefined {
 }
 
 /** The player the AI must not act for: a battle extra's player while online (offline, the extra falls back
- *  to the AI), else the PC's own player (online or not, as before). */
+ *  to the AI), else the PC's own player: in a fight only while online (an offline player's PC is run by the AI
+ *  so a fight never stalls), out of a fight online or not. */
 export function humanHolder(s: GameState, c: Character): Player | undefined {
   const x = s.combat?.extra?.[c.id];
   if (x) return s.players[x]?.online ? s.players[x] : undefined;
@@ -179,7 +182,8 @@ export function humanHolder(s: GameState, c: Character): Player | undefined {
     const p = holderOf(s, c); // a summon or dominated creature: its master's player while online, else the AI
     return p && s.players[p]?.online ? s.players[p] : undefined;
   }
-  return c.player ? s.players[c.player] : undefined;
+  const p = c.player ? s.players[c.player] : undefined;
+  return p && (p.online || !s.combat) ? p : undefined;
 }
 
 /** The characters a player plays: their own PC first, then their battle extras. */
@@ -350,12 +354,20 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     const wi = weaponInfo(w);
     const { expr, type } = splitDmg(w.damage);
     // a melee weapon stays melee (reach); throwing it is the Throw action
-    return {
+    const e: HotbarEntry = {
       id: `w:${i}`, name: w.name, ...(w.icon ? { icon: w.icon } : {}), kind: 'weapon', cost: w.hand === 'off' ? 'bonus' : 'action', target: 'token', hit: w.bonus, // off hand: two-weapon fighting
       rangeFt: wi.range && !wi.reach ? wi.range[1] : wi.reach,
       damage: [{ expr, type }, ...ridersOf(w.damage)].map(d => `${d.expr}${d.type ? ' ' + d.type : ''}`).join(' + '),
-      ...text(wi.range && !wi.reach ? msg('hb.ranged', { near: wi.range[0], far: wi.range[1] }) : msg('hb.melee', { reach: wi.reach })),
+      ...text(wi.range && !wi.reach ? msg('hb.ranged', { near: wi.range[0], far: wi.range[1] }) : msg(w.oneHand ? 'hb.meleeTwoHands' : 'hb.melee', { reach: wi.reach })),
     };
+    // ammunition (shared/gear.ts): the count on the slot, a pick when there are several kinds, blocked without any
+    if (countsAmmo(c, w)) {
+      const lines = ammoLines(c.sheet, w), n = lines.reduce((t, x) => t + x.n, 0);
+      e.uses = { left: n, max: n };
+      if (lines.length > 1) e.picks = lines.map(x => ({ id: x.name, name: x.name, hint: String(x.n) }));
+      if (!n) Object.assign(e, block(msg('err.noAmmo', { what: w.name, _ammo: `item.${ammoKind(w)}` })));
+    }
+    return e;
   }).filter((e, i, all) => all.findIndex(x => x.name === e.name && x.cost === e.cost && x.hit === e.hit && x.damage === e.damage && x.rangeFt === e.rangeFt) === i); // the same attack twice on a sheet (an item given twice): one button, ids stay w:<index>
   const spells = [...new Set([...c.sheet.spells, ...alwaysPrepared(c.sheet)].map(spellKey).concat(innateSpells(c.sheet)))].filter(k => SPELLS[k]).sort((a, b) => SPELLS[a].lvl - SPELLS[b].lvl || a.localeCompare(b));
   // prepared casters with a prepared list (Sheet.prepared): unprepared leveled spells stay off the bar, but a
@@ -386,8 +398,12 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     // no slot: blocked, unless it repeats for free, or it's a ritual out of a fight
     if (e.slot && !slotFor(c, sp.lvl) && !(sp.ritual && s && !s.combat)) Object.assign(e, block(msg('err.noSlot')));
     if (unprepared && !e.disabled) Object.assign(e, block(msg('err.notPrepared')));
+    // a costly material component (Revivify's diamond): a PC needs it in the bag (shared/gear.ts)
+    const comp = c.kind === 'pc' && !repeat ? componentFor(c.sheet, k) : undefined;
+    if (comp && comp.line < 0 && !e.disabled) Object.assign(e, block(msg('err.noComponent', { _item: `item.${comp.item.key}` })));
     out.push(e);
   }
+  out.push(...abilityEntries(c, s)); // a stat block's breath weapons, legendary and lair actions (shared/monster-actions.ts)
   for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : a.id === 'shove' ? 'bonus' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'shove' || a.id === 'grapple' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
   const sc0 = s?.scenes[s.activeScene], me0 = sc0 && Object.values(sc0.tokens).find(t => t.charId === c.id);
   // Help: with an attack against which foe within 5 ft (they're distracted), or with an ability check
@@ -408,6 +424,8 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
   // concentrating: drop it any time, for free (PHB: no action needed)
   const conc = c.effects?.find(e => e.conc);
   if (conc) out.push({ id: 'act:drop-conc', name: 'Stop concentrating', nameMsg: msg('hb.dropConc'), kind: 'action', cost: 'free', target: 'self', ...text(msg('hb.dropConc.text', { _sp: conc.spell.startsWith('item:') ? `item.${conc.spell.slice(5)}` : `sp.${conc.spell}` })) });
+  // a familiar (Find Familiar, Pact of the Chain): send it away any time, for free (as in BG3)
+  if (c.effects?.some(e => SPELLS[e.spell]?.summon?.from === 'familiar' && e.summoned?.length)) out.push({ id: 'act:dismiss-familiar', name: 'Dismiss familiar', nameMsg: msg('hb.dismissFamiliar'), kind: 'action', cost: 'free', target: 'self', ...text(msg('hb.dismissFamiliar.text')) });
   if (c.effects?.some(e => e.spell === 'expeditious retreat')) out.push({ id: 'act:dash-bonus', name: 'Dash', nameMsg: msg('hb.dashBonus'), kind: 'action', cost: 'bonus', target: 'self', ...text(msg('hb.dashBonus.text')) });
   // Jump: a long leap to a square (three times the Strength score in feet)
   if (c.conditions.includes('jumping')) out.push({ id: 'act:jump', name: 'Jump', nameMsg: msg('hb.jump'), kind: 'action', cost: 'free', target: 'area', rangeFt: c.sheet.abilities.str * 3, ...text(msg('hb.jump.text')) });
@@ -423,15 +441,22 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
   if (door) out.push({ id: 'act:door', name: door.open ? 'Close door' : 'Open door', nameMsg: msg(door.open ? 'hb.doorClose' : 'hb.doorOpen'), kind: 'action', cost: 'free', target: 'self', ...text(msg('hb.door.text')) });
   const throws = throwablesOf(c);
   out.push(...itemEntries(c, s));
+  // give a potion to a creature next to you (an unconscious ally too): an action (server/rules/items.ts feedPotion)
+  const potions = [...new Map(c.sheet.inventory.map(l => defOf(l)).filter((d): d is ItemDef => !!d && !!(d.heal || d.potion)).map(d => [d.key, d])).values()];
+  if (potions.length) out.push({ id: 'act:feed', name: 'Give potion', nameMsg: msg('hb.feed'), kind: 'action', cost: 'action', target: 'token', ally: true, rangeFt: 5, ...text(msg('hb.feed.text')),
+    ...(potions.length > 1 ? { picks: potions.map(d => ({ id: d.key, name: d.name, nameMsg: msg(`item.${d.key}`) })) } : {}) });
   out.push({ id: 'act:throw', name: 'Throw', nameMsg: msg('hb.throw'), kind: 'action', cost: 'action', target: 'token', rangeFt: Math.max(...throws.map(o => o.longFt)), options: throws, ...text(msg('hb.throw.text')) });
   for (const f of [...featuresOf(c), ...(featActionsOf(c) as unknown as Feature[])]) { // feats' entries too (shared/feats.ts FEAT_ACTIONS)
     if (!f.cost) continue; // sheet-only feature
     const e: HotbarEntry = { id: `feat:${f.id}`, name: f.name, nameMsg: msg(`hb.${f.id}`), kind: 'feature', cost: f.cost, target: f.target || 'self', ally: f.ally, ...(f.text ? text(f.text(st.level)) : {}) };
     if (f.target === 'token') e.rangeFt = f.rangeFt ?? 5;
     if (f.max) {
-      e.uses = { left: usesLeft(c, f), max: f.max(st.level, c) };
-      if (!e.uses.left) Object.assign(e, block(msg('err.noneLeft')));
+      const left = usesLeft(c, f);
+      e.uses = f.pool ? f.pool(st.level, c) : { left, max: f.max(st.level, c) }; // ki: the pool (3/5), not 0/0 when it's out
+      if (!left) Object.assign(e, block(msg('err.noneLeft')));
     }
+    const no = !e.disabled && f.blocked?.(c);
+    if (no) Object.assign(e, block(no));
     if (f.passive) Object.assign(e, block(msg('err.passive')));
     if (f.peace && s?.combat && !e.disabled) Object.assign(e, block(msg(f.peace)));
     if (f.picks) e.picks = f.picks(c);
@@ -542,6 +567,13 @@ function pickOf(d: ItemDef, p: Power, k: string): PickOption {
   return { id: k, name: english(nameMsg), nameMsg, ...(hint ? { hint } : {}) };
 }
 
+/** A loading weapon (crossbow) already fired with this entry's action, bonus action or reaction this turn. */
+export function loadBlock(c: Character, e: HotbarEntry, eco: Economy | undefined): string | undefined {
+  if (e.kind !== 'weapon' || !eco?.loaded?.includes(e.cost as 'action')) return;
+  const w = weaponsOf(c)[Number(e.id.slice(2))];
+  return w && loadingOf(c, w) ? msg('err.loading', { what: w.name }) : undefined;
+}
+
 export function hotbarOf(s: GameState, charId: Id): Hotbar {
   const c = s.characters[charId];
   if (!c) return { char: charId, entries: [], slots: [], myTurn: false };
@@ -553,12 +585,12 @@ export function hotbarOf(s: GameState, charId: Id): Hotbar {
   if (c.conditions.includes('dead')) return { ...base, entries: [] };
   if (c.conditions.includes('down')) return { ...base, entries: [], down: c.deathSaves || { ok: 0, fail: 0 } };
   const entries = buildEntries(c, s).map(e => {
-    if (e.id === 'act:drop-conc') return e; // free, any time, also on someone else's turn (rules/combat.ts use)
+    if (e.id === 'act:drop-conc' || e.id === 'act:dismiss-familiar') return e; // free, any time, also on someone else's turn (rules/combat.ts use)
     const key = e.kind === 'spell' ? entrySpell(e.id) : '';
     const rage = e.id.startsWith('spell:') && c.conditions.includes('raging') ? msg('err.rageNoSpells') : undefined; // no spells while raging (an item's spell still works)
     // Ready: only in a fight, one at a time (server/rules/bactions.ts)
     const ready = e.id === 'act:ready' ? (!s.combat ? msg('err.readyFight') : c.ready ? msg('err.readyAlready', { name: c.sheet.name }) : undefined) : undefined;
-    const why = rage || ready || turnBlock(s, c, e.cost, e.kind === 'weapon' || e.id === 'act:grapple', e.kind === 'weapon' || ['act:dash', 'act:disengage', 'act:hide'].includes(e.id)) || (key ? spellBlock(s, c, key, e.cost) : undefined);
+    const why = rage || ready || turnBlock(s, c, e.cost, e.kind === 'weapon' || e.id === 'act:grapple', e.kind === 'weapon' || ['act:dash', 'act:disengage', 'act:hide'].includes(e.id)) || (key ? spellBlock(s, c, key, e.cost) : undefined) || loadBlock(c, e, economy);
     return why && !e.disabled ? { ...e, ...block(why) } : e;
   });
   return { ...base, entries };

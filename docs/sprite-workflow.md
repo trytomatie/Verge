@@ -78,12 +78,14 @@ Familiars and other tiny beasts (the `fam-*` sprites) skip the full set: three s
    about 6 generations) with the front, right side and back view side by side; the archer's idle views (top 48 rows)
    are the style image. Look at `<work>/<id>/raw-s<seed>.png` enlarged; redo with another seed if a view is wrong or
    cut off. Pro Flash tends to fill the 48 px height; "Small: about 30 pixels tall, the upper third of each box stays
-   empty" helped for the raven, not for the hawk.
+   empty" helped for the raven, not for the hawk. Upright figures (quasit, sprite) cut their feet off at the
+   box bottom; "Small: about 36 pixels tall, whole body with both feet visible, empty space above the head and below
+   the feet" fixed both. Check the raw image's bottom row for opaque pixels.
 2. `node tools/pixellab/critter.mjs pack <work> <id> "<Name>" [raw.png]`: splits the views on the empty columns
    between them (a wing may reach past its third), trims each, makes idle = the still and walk = still + 1 px up (6 fps),
    and packs with `pack.mjs` (left = right mirrored), kind `npc`.
 3. `node tools/pixellab/install.mjs <work> <id>`, then give the creature its sprite (`Summonable.sprite` in
    shared/summons.ts for summons).
 
-A size 0.5 token draws a sprite px at half a humanoid's size, so the 22-46 px familiars stand a fifth to two
+A size 0.5 token draws a sprite px at half a humanoid's size, so the 20-48 px familiars stand a fifth to two
 fifths as tall as the ~53 px people.

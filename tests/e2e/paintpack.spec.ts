@@ -45,6 +45,11 @@ test('the AI lays out a map, the DM copies the pack and picks the painting: the 
 
   await page.goto(`/dm?key=${cfg.dmKey}`);
   await page.getByRole('button', { name: 'Scenes', exact: true }).click();
+  // a sub-tab of the Scenes tab, with how many maps wait
+  const paintTab = page.getByRole('tab', { name: /Maps to paint/ });
+  await expect(paintTab).toContainText('1', { timeout: 10_000 });
+  await paintTab.click();
+  await page.locator('.dm-browse').screenshot({ path: info.outputPath('paint-tab.png') });
   const card = page.locator('[data-pack^="pack-hall-"]');
   await expect(card).toBeVisible({ timeout: 10_000 });
   await expect(card).toContainText('8 x 6 squares, waiting for its painting');
@@ -71,7 +76,10 @@ test('the AI lays out a map, the DM copies the pack and picks the painting: the 
   expect(sc.walls?.includes('0,0')).toBe(true);
   expect(sc.doors?.length).toBe(1);
   expect(Object.values(sc.tokens).filter(t => t.prop).length).toBeGreaterThan(0);
+  await expect(paintTab).not.toContainText('1'); // nothing waits any more
+  await page.getByRole('tab', { name: 'Scenes' }).click();
   await expect(page.getByRole('button', { name: 'Pack Hall' })).toBeVisible();
+  await paintTab.click();
   await card.getByRole('button', { name: 'Delete' }).click();
   await expect(card).toHaveCount(0);
   await ai.close();

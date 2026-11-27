@@ -45,8 +45,8 @@ other PCs and runs the table).
   (same id: its order entry and turn stay). `markDown` (table.ts): the dead stay dead on heals/damage; only the DM's `setHp` or Revivify revives. `shared/hotbar.ts` `hotbarOf()` builds the action
   bar on both sides; `shared/spells.ts` holds spell/weapon/class data. Melee weapons on the bar are melee
   only; `act:throw` carries `options` (`throwablesOf`: thrown weapons, inventory flasks/torch/rock, "nearby")
-  and `use` takes `item` (id or loose name; consumables are used up, thrown weapons aren't tracked); the
-  bar opens a "Throw what?" menu, `useAim` passes `item` through.
+  and `use` takes `item` (id or loose name; consumables are used up, thrown weapons land as a pile, see Equipment
+  rules); the bar opens a "Throw what?" menu, `useAim` passes `item` through.
 - **Classes** (guide and per-class checklist: `docs/classes.md`): the 12 PHB classes and the Artificer (TCE) as data in
   `shared/classes/<id>.ts` (`ClassDef`: hit die, saves, proficiencies, equipment, spellcasting tables,
   subclasses, features with uses/rest/choices, own en/de texts spread into the dictionaries) and behaviour
@@ -171,8 +171,7 @@ other PCs and runs the table).
   Areas only reach creatures with a clear line (`boxesSee`) to the point of origin. Battle QA scenarios against the
   PHB: `tests/bqa-spells.test.ts`. Known gaps: "a creature you can see" spells (Hold Person, Magic Missile, Healing
   Word...) only check walls, not darkness or invisibility; no cover bonus on DEX saves; cantrips can't be countered;
-  no material components or costs; familiars keep their attacks and can't be dismissed; Find Familiar offers only
-  the six beasts with sprites; Witch Bolt doesn't end when the caster acts otherwise. Lasting spells are
+  no material components or costs; familiars keep their attacks and can't be dismissed; Witch Bolt doesn't end when the caster acts otherwise. Lasting spells are
   `Character.effects` on the caster (rounds left, counted at the caster's turn start; conditions on the
   targets come off when it ends; end-of-turn saves; auras); fights end minute-long ones, rests the rest.
   **Cast notes**: `shared/spells/notes.ts` `NOTE_SPELLS` (spell key -> question kind, i18n `note.ask.<kind>`;
@@ -229,8 +228,9 @@ other PCs and runs the table).
   name wins, else a `summon-<id>` entry is added), placed around `at`, inserted after the caster in the order, removed
   with the effect (`stay`: raised undead lose their owner and turn hostile; familiars and steeds last until dismissed).
   One familiar per caster (a new Find Familiar removes the old one); Pact of the Chain casts it as a ritual with the
-  'chain' group (imp, quasit, pseudodragon, sprite and the other forms; no sprites drawn for the new ones yet).
-  `switchScene` brings the PCs' owned creatures along with them. `Summonable.sprite` goes on the made entry's sheet (the six familiars: `fam-<id>`; a `summon-<id>` entry saved
+  'chain' group (imp, quasit, pseudodragon, sprite and every Find Familiar form). Find Familiar ('familiar' group plus
+  the frog and weasel kept in other groups) offers all 15 PHB forms, up to CR 1/8 for the poisonous snake.
+  `switchScene` brings the PCs' owned creatures along with them. `Summonable.sprite` goes on the made entry's sheet (every familiar and chain form: `fam-<id>`, `FAM_SPRITES`; a `summon-<id>` entry saved
   without one gets it on the next summon; the campaign's own entries keep theirs); other summons show initials.
   Riders: Melf's `later` / `missHalf`, Phantasmal Force `turnDmg`, Heat Metal `metal`, `willing`, `minInt`,
   `humanoid`, `longer` (Hex, Dominate by slot), `pickTemp` (Bear's Endurance), Levitate (speed 0, `reachBlock`),
@@ -523,6 +523,26 @@ other PCs and runs the table).
   `client/src/shop/` (Bag = Inventory, Equipment paper doll, Trade = trade/loot windows + prompt, DmTrade
   tab). Shortcuts: piles are initials markers (no chest sprite), equipping costs no action, unskilled
   armor/heavy STR only warn (speed -10 applies), Unarmored Defense isn't recomputed when armor goes on.
+- **Equipment rules** (PHB 2014): helpers in `shared/gear.ts`, play in `server/rules/gear.ts`, texts
+  `shared/i18n/gear.*.ts`. They apply to PC sheets with `Sheet.gearRules` (set by character creation and once on load
+  in `store.migrate`, which also gives a PC with a bow and no arrows 20 via `ensureAmmo`; test fixtures without the
+  flag keep the old behaviour) and to NPCs. Ammunition: `ammoKind` (bow/crossbow/sling/blowgun) -> inventory lines
+  (`ammoLines`), `combat.ts weaponAttack` refuses `err.noAmmo`, spends one (`resources['ammo:<name>']`), the picked line
+  is `use.item` (bar `picks` when several kinds; magic ammo adds its +N); `endCombat` -> `recoverAmmo` gives half back.
+  NPCs without ammo in the bag shoot unlimited. Loading: `Economy.loaded` (costs a loading weapon fired with this
+  turn), refused `err.loading`, `hotbar.loadBlock`; Crossbow Expert skips crossbows. Versatile: `weaponsOf` maps
+  attacks through `versatile()` (bigger die with the other hand free, `Attack.oneHand` keeps the one-handed damage
+  for throws). Thrown: `landThrown` takes one from the bag (`dropMissing` unequips the last) onto a `loot.thrown`
+  pile on the target's square (beside it on a miss); `takeItem` from such a pile re-equips into a free main/ranged
+  slot; `returns()` (Dwarven Thrower, "of returning") keeps it. Components: `COMPONENTS` (spell -> item key, pricier
+  alternatives, consumed) with the items in `shared/items.ts` (`mc(...)`); slot casts by PCs only (`use`: not
+  innate/item/scroll), `err.noComponent`, `useComponent` after success. Nonmagical: resist/immune lists may hold
+  `nonmagical <bps>` (`statblock.listHas`, `NONMAGICAL`, parser keeps "from nonmagical attacks", Creature Editor
+  cycles it); `Hit.magical` from `magicalAttack` (magic item/+N, Magic Weapon, Shillelagh, monk 6, moon druid 6,
+  "Magic Weapons" trait); spells always count. Give potion: `act:feed` (target ally within 5 ft, `picks` = potion
+  keys) -> `items.ts feedPotion` -> `drink(..., to)`. Shortcuts: silvered/adamantine aren't tracked (counts as
+  nonmagical), "Diamond worth 300 gp" typed by hand reads as a plain gemstone (use the catalog item), opportunity
+  attacks with a loading weapon aren't counted.
 - **Magic items** (every DMG 2014 item + Xanathar's common ones, 382 with the healing potions):
   rows in `shared/magic/data.ts` (key, en/de name, rarity, DMG type, attunement `true | 'caster' | 'cls:a,b' |
   'align:good' | 'race:dwarf'`, options: `base` item copied (weapons, armor, staffs = quarterstaffs), `plus`,
@@ -838,6 +858,18 @@ other PCs and runs the table).
   `TACTICS`). Damage riders: `Attack.damage` keeps "... plus 1d6 necrotic" (`attackOf`, editor "plus" field),
   `ridersOf`/`avgHit` (shared/spells.ts); `weaponAttack` rolls each rider on a hit with its own type (crit doubles).
   Tests: `tests/creature-spells.test.ts`, `tests/monster-ai.test.ts`.
+  The rest of a stat block (`shared/monster-actions.ts` reads `Sheet.features` "Name (tag). text": recharge / rest /
+  x-day abilities with area + save, legendary options "(legendary actions)" with "(Costs N Actions)", lair actions
+  "(lair actions)" (the parser names lair bullets "Lair Action N" and keeps the "can take 3" count as a "Legendary
+  Actions. 3 per round." feature), Legendary Resistance; hotbar entries `mon:<id>`). `server/rules/monster-actions.ts`
+  resolves them (`useAbility`, through `use` too), `pickAbility` rates them (monsterTurn per square, legendary at
+  `afterTurn` from `advance`, lair at `lairTurn` when the turn passes initiative 20 on a `Scene.lair` scene); resources
+  `rch:/rst:/mday:<id>`, `leg`, `lres`, `lairLast`, `msave:<cond>:<ab>` (repeat saves), `stealth` (Hide roll for
+  Search). `core.monsterHooks` (Legendary Resistance in `saveRoll`, a prone flyer falls in `addCond`). Also: `Sheet.speeds`
+  (fly speed in `speedOf`, `core.moveScene`/`flyScene` for paths and move cost), Search when every foe hides,
+  cornered fleers fight, `Character.knockOut` / `NpcTemplate.knockOut` (`table.ts knocksOut`, `setKnockOut`),
+  `Character.team` (`core.hostile`, `setSide` team), loot piles at `endCombat` (`Settings.autoLoot`, `lootCoins`).
+  Tests: `tests/bmonsters.test.ts`.
   MCP `create_npc` (statblock and/or fields, request), `update_npc` (voice, description, secrets, tactics, side;
   a placed copy finds its template) and `ai_request_done`.
   NPC voices (`NpcTemplate.voice`, editor "How they talk"): `server/dmtools.ts` `talksLike(s, {charId | name})`
@@ -1243,7 +1275,7 @@ other PCs and runs the table).
   Ranged weapon attacks emit `shoot` (core.ts `attackRoll`, `a.melee` false); `normAnim` keeps it, `TokenView.play`
   falls back to `atk` when the sheet has no `shoot_*`. The standard workflow for every character sprite is
   `docs/sprite-workflow.md` with `tools/pixellab/` (char.mjs runs base import -> animations -> pack, resumable).
-  Small creatures (the familiars `fam-bat/owl/rat/raven/hawk/spider`): `tools/pixellab/critter.mjs`, one Pro Flash
+  Small creatures (the 19 familiar sprites `fam-*`, `FAM_SPRITES` in shared/summons.ts): `tools/pixellab/critter.mjs`, one Pro Flash
   image of three views per creature, idle stills + a 2-frame 1 px bob as walk, no attack frames (the lunge plays).
   "Change look..." (token menu, DM on any token, a player on their own; `client/src/LookDialog.tsx`, the creature
   editor's `LookPicker`) sends `setSheet {sprite, portrait}`; players may set those two on their own sheet (sprite
@@ -1276,7 +1308,7 @@ other PCs and runs the table).
   style.png, prompt.txt only), `/paint?id=` (raw picture: `buildPackScene` fits it to the frame, cuts the overlay with
   the mask, `storeMap` both, sceneAdd not activated, doors, `packObjects` = catalog pick per kind like
   object-catalog.mjs, placed with `placeToken {scene}`: map objects may go on a scene that isn't active), `/delete`.
-  The Scenes tab lists packs (polls every 4 s): Copy blockout / style / prompt (Clipboard API), Paste painting
+  The Scenes tab's Maps to paint sub-tab lists packs (`usePaintPacks` polls every 4 s while the Scenes tab is open; the sub-tab shows how many wait): Copy blockout / style / prompt (Clipboard API), Paste painting
   (clipboard read) or Pick file. Map jobs and DM scene requests point the AI at map_blockout. Tests:
   `tests/mappack.test.ts`, `tests/e2e/paintpack.spec.ts`. Open: object sprites for kinds the catalog lacks are still
   made by hand (sprite-sheet.mjs); the result lists them as missing.

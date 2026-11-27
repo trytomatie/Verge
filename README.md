@@ -187,19 +187,49 @@ has reconnected by itself.
   small Gambit button stays next to the handle.
   Pick one, then click the target (the hit chance shows on hover) or place the area template; Esc or right
   click cancels. The gems on the tabs light up while action, bonus action and reaction are free. The engine
-  rolls and applies everything.
+  rolls and applies everything. A feature that can't help right now is greyed out with the reason (Second Wind at
+  full HP). Features paid from a pool show the pool on the icon: a monk's ki features show the ki left (0/2 when it's out).
 - **Talk** (free action): pick someone and say something to them; the AI DM answers in their voice.
 - **Throw** (action): opens a small menu of what you can throw: thrown weapons (spear, dagger, handaxe,
   javelin: on the bar they are melee only), throwable things in your inventory (flask of oil, alchemist's
   fire, acid, holy water, torch, bottle, rock) and "something nearby" (1d4). Pick one, then the target;
-  beyond normal range you roll with disadvantage. Flasks and other items are used up; a thrown weapon stays
-  on your sheet (no picking it up yet). Holy water only hurts fiends and undead.
+  beyond normal range you roll with disadvantage. Flasks and other items are used up. A thrown weapon leaves
+  your hand: it lands on the target's square (next to it on a miss) as a pile you can pick up from next to it;
+  several throws stack there (two daggers: one pile "Dagger (2)"). Picking it up puts it back in your hand if
+  that hand is free. A weapon "of returning" (and the Dwarven Thrower) flies back by itself. Holy water only
+  hurts fiends and undead.
+- **Weapon rules** (2014 PHB):
+  1. **Ammunition:** bows shoot arrows, crossbows bolts, slings bullets, blowguns needles, from your bag. The
+     bar shows how many are left on the weapon; with none left it's greyed out ("No ammunition"). With
+     several kinds (Arrow and Arrow +1) you pick which to shoot; magic ammunition adds its +1 to hit and damage.
+     When the fight ends you find half of what you shot (rounded down) and the log says how many. Characters
+     made before this rule got 20 arrows / bolts / bullets (10 needles) once if they had none. Monsters without
+     ammunition in their bag shoot without counting.
+  2. **Loading:** a crossbow or blowgun fires once per action (or bonus action / reaction), even with Extra
+     Attack; your other attacks can still use another weapon. The feat Crossbow Expert ignores this for crossbows.
+  3. **Versatile:** a longsword, battleaxe, warhammer, quarterstaff, spear or trident with the other hand free
+     (no shield, no off-hand weapon) deals its bigger die; the bar says "in both hands (versatile)". A throw
+     always uses one hand.
+  4. **Magic against resistance:** monsters that resist bludgeoning, piercing and slashing "from nonmagical
+     attacks" take half from ordinary weapons; magic weapons (+1 and up, magic items), Magic Weapon,
+     Shillelagh, a monk's unarmed strikes from level 6, a moon druid's beast attacks from level 6 and spells
+     get through.
+- **Costly spell components:** spells whose material component has a gold price need it in your bag
+  (Revivify: Diamond (300 gp), Raise Dead: Diamond (500 gp), Stoneskin and Greater Restoration: Diamond dust
+  (100 gp), Chromatic Orb: Diamond (50 gp), Identify: Pearl (100 gp), Find Familiar: Charcoal, incense and
+  herbs (10 gp), and the others from the PHB). Without it the spell is greyed out and says which item it needs.
+  Spells that use the component up remove it when cast (the log says so); the others keep it. Shops can sell
+  them (they are in the item list). Components without a price are covered by your pouch or focus and aren't
+  counted. Scrolls, magic items and innate spells need none.
+- **Give potion** (action, on the bar while you carry a potion): pick a creature next to you (an unconscious
+  ally too) and the potion works on them. With several kinds of potion you pick which one; right-clicking an
+  ally's token offers the same.
 - **Gambit** (gold button): anything not on the bar ("throw flour in the kobold's eyes"). The DM rules
   on it; you have 2 per fight (on your turn) unless the DM changes that. Out of a fight, or while your PC
   isn't in the running one, gambits are free and unlimited. While your turn waits for your initiative roll, roll first. A card above the bar (bottom left) shows
   "waiting for the DM" until the ruling comes, then the ruling: allowed (green) or refused (red), with
   the DM's words and the check; click it to close. A refused gambit gives the charge back. In a fight an allowed gambit also uses up your action, worked or not
-  (the DM can make it a bonus action, a reaction or free), and what the DM rules happens on the map: a tackle
+  (the DM can make it a bonus action, a reaction or free; ruled only after that turn is over, it costs nothing, not your new turn's action), and what the DM rules happens on the map: a tackle
   that works really knocks the enemy prone (the ruling can put conditions on the targets and on you). In a fight the
   button is greyed out while it isn't your turn or no gambits are left.
 - **Spells:** every PHB spell of levels 0-6 works or is narrated (only pure story spells like Divination or
@@ -218,8 +248,9 @@ has reconnected by itself.
   Madness and the like take over the start of the creature's turn (yours too). **Summons** (Conjure Animals,
   Find Familiar, Animate Dead...) and creatures you **Dominate** are real tokens on your side: they act right
   after you, and you play them from the PC row like your own PC. You have one familiar at a time: casting Find
-  Familiar again replaces it. A warlock's **Pact of the Chain** on the bar calls it as a ritual (out of a fight,
-  no slot) and may also be an imp, pseudodragon, quasit or sprite. Polymorph swaps in a beast's body, Banishment
+  Familiar again replaces it; it can take every PHB form (bat, cat, crab, frog, hawk, lizard, octopus, owl,
+  poisonous snake, quipper, rat, raven, sea horse, spider, weasel), each with its own sprite. **Dismiss familiar** on the bar (free, any time, also for the DM) sends it away. A warlock's **Pact of the Chain** on the bar calls it as a ritual (out of a fight,
+  no slot) and may also be an imp, pseudodragon, quasit or sprite (drawn too). Polymorph swaps in a beast's body, Banishment
   takes the token off the map until it returns, Spiritual Weapon floats on the map and strikes from there,
   Enlarge/Reduce changes the token's size, Dimension Door can take a friend next to you along, Jump adds a
   **Jump** action (a leap over creatures), Goodberry puts ten berries in your pack. After a bonus-action spell you can only cast a cantrip with your action that turn (and after a
@@ -237,11 +268,14 @@ has reconnected by itself.
   Ray, Magic Missile and Eldritch Blast take one pick per ray/dart/beam (click a creature again to stack).
   One concentration spell at a time (a new one ends the old one; damage asks for a CON save, one per hit even when
   it has two damage types; 0 HP or being stunned, paralyzed or asleep ends it, also when the DM sets it; **Stop concentrating**
-  on the hotbar ends it yourself, free and at any time, also on someone else's turn). Spells that take a minute or
+  on the hotbar ends it yourself, free and at any time, also on someone else's turn). Spells that say "a creature you can see" (Hold Person, Magic Missile, Healing Word, Charm Person, Command and the
+  rest) need you to see the target: not behind a wall, not in darkness you can't see in or in magical darkness or fog
+  you can't see through (darkvision, Devil's Sight, blindsight and truesight count), not an invisible creature
+  unless you see the invisible (See Invisibility, True Seeing); monsters keep to that too. Spells that take a minute or
   more to cast (Find Familiar, Augury, Mending) are greyed out during a fight. Cure Wounds, Healing Word and the other PHB healing spells that say so don't heal undead or constructs. Spiritual
   Weapon, Flaming Sphere & co. attack again on later turns without a slot; Hex and Hunter's Mark move for
   free once their target drops. When you're hit (or Magic Missile is coming) and could cast **Shield** (or are hurt and could answer
-  with **Hellish Rebuke**), a box asks you; unanswered by the end of the turn means no. The same box offers
+  with **Hellish Rebuke**), a box asks you; unanswered by the end of the turn (or of the fight) means no, and the hit lands. The same box offers
   an **opportunity attack** when an enemy walks out of your reach (it waits where it left your reach until
   you answer); walking out of an enemy's reach draws theirs, unless you Disengage first.
 - **Fire, water and ice on the ground** (only when the DM switches the table rule on): spells and thrown flasks
@@ -437,7 +471,7 @@ has reconnected by itself.
 - **Handouts:** a letter, a note or a picture the DM shows you pops up (pictures zoom with the wheel or
   +/-; Esc closes); **Menu > Handouts** opens them again.
 - **Rewards:** loot and quest rewards pop up in a reward window (items, spells, gold, XP, levels; hover an
-  icon for its tooltip); they are already in your bag / sheet. A choice reward ("Choose 1"): click the
+  icon for its tooltip); they are already in your bag / sheet. A reward for the party skips dead PCs. A choice reward ("Choose 1"): click the
   icons you want, then **Take**; **Later** keeps it waiting behind the **A reward awaits** button.
 - **Journal** (**J**, or the **Journal** button by the menu): tabs Quests (objectives, rewards, the quest's
   story), Notes (your own, **Private** or **Shared with the party**; the DM reads shared ones), People,
@@ -561,7 +595,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   details** instead of the Memory, feelings, romance, likes and boundaries fields.
 - **Right-click a token** on the map: open card, take control (its action bar), damage / heal by an amount,
   conditions (Surprised marks it for the next fight's start), exhaustion (levels 0-6), **Take readied action** (when it readied
-  one: it goes off now, at the creature you pick), hide / reveal, side (enemy / neutral / party; monsters only fight the other side, and a neutral creature the party attacks or puts a condition on (with the other copies of that creature on the map), a fight
+  one: it goes off now, at the creature you pick), hide / reveal (a hidden creature that attacks or casts at someone shows itself, with a log line), side (enemy / neutral / party; monsters only fight the other side, and a neutral creature the party attacks or puts a condition on (with the other copies of that creature on the map), a fight
   against only neutral ones, or one joining a fight with no enemies left, turns hostile by itself), speak as it (fills the Say box), **Change
   look...** (its map sprite and portrait), roll an
   ability check or save for it, move to the front of the initiative or out of the fight (whoever already had
@@ -647,7 +681,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
     (players).
   - **Music** (page 3): background music for everyone, synthesized in the browser (Tavern, Dungeon,
     Battle, Forest; click again to stop), the built-in songs on the second row (Main Theme, Distant Home, Village, Tavern Jig, Forest
-    Path, Dungeon Depths, Campfire, Shenanigans, Eve of Battle, Battle March, Violin Rush, Skirmish, Rising Storm, Cathedral Boss, Final Boss, and silly versions: Bagpipe Brawl, Steel Drum
+    Path, Dungeon Depths, Campfire, Shenanigans, Eve of Battle, Moonlit Waltz, Sweethearts, Battle March, Violin Rush, Skirmish, Rising Storm, Cathedral Boss, Final Boss, and silly versions: Bagpipe Brawl, Steel Drum
     Showdown, Circus Storm, Chiptune Village, Metal Tavern, Calypso Forest, Funhouse Dungeon, Sad Cowboy: real
     instruments, they loop seamlessly; a saved
     music page gets them from the drawer's Music group) and ambience layers under it (Rain, Fire, Night,
@@ -788,7 +822,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   entry: one square = 5 x 5 cells, and back); the PCs brought to a fine scene get their 5 x 5 size.
   5 ft scenes play exactly as before.
 - **Maps to paint:** when the AI DM lays out a new map (a map job, a scene request, or you ask it in the AI DM
-  chat), it shows in the **scenes** tab under **Maps to paint**. Open a new ChatGPT chat and paste, one after the
+  chat), it shows in the **scenes** tab, sub-tab **Maps to paint** (with how many wait). Open a new ChatGPT chat and paste, one after the
   other, what **Copy blockout**, **Copy style sample** and **Copy prompt** put on the clipboard, then send. Copy the
   picture ChatGPT makes and press **Paste painting** (or save it and **Pick file**): Verge builds the scene with its
   walls, doors, the overlay that hides creatures behind walls, and the furniture as map objects. The new scene is
@@ -808,7 +842,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   **Duplicate**. The editor shows the stat block live on the right while you fill in name, side, size
   (Large and up make bigger tokens), type, CR (sets the proficiency bonus), AC, HP (hit dice with **Roll**,
   rolled secretly, or **Average**), speed, the six abilities, saves and skills, damage resistances /
-  immunities / vulnerabilities (click a type to cycle; the engine applies them), condition immunities,
+  immunities / vulnerabilities (click a type to cycle; the engine applies them; bludgeoning, piercing and
+  slashing also cycle through "nonmagical": only ordinary weapons are resisted, magic weapons and spells get
+  through, and a pasted 2014 stat block's "from nonmagical attacks" comes in that way), condition immunities,
   senses, languages, attacks (to hit from an ability + proficiency, or your own number; damage dice and
   type, extra damage on a hit like "plus 1d6 necrotic" rolled with its own type; reach or range; the slot in
   front picks its bar icon from every pixel icon we have, searchable by name: sword, food, fire...), multiattack
@@ -832,6 +868,41 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   "Spellcasting." and "Innate Spellcasting." traits too (spells Verge doesn't have yet stay as a note). **Ask the AI:**
   describe the creature; the AI DM builds it (`create_npc`) and it opens in the editor for you to check.
   Saving, editing and deleting are undoable; placed copies keep their own stats.
+- **The whole stat block in a fight:** traits written as in the book work by themselves (an imported stat block
+  already has them):
+  1. **Recharge abilities** ("Fire Breath (Recharge 5-6). ... 30-foot cone ... DC 17 Dexterity saving throw ...
+     56 (16d6) fire damage ... half as much"), also "(Recharge after a Short or Long Rest)" and "(1/Day)": the
+     engine reads the area (cone, line, sphere around itself or at a point, cube), the save and DC, the damage
+     and type, half on a save and a condition ("or be knocked prone", "paralyzed": a repeat save at the end of
+     each of the target's turns). They sit on the creature's action bar ("Fire Breath (recharge 5-6)"); after a
+     use it rolls a d6 at the start of each of its turns until it comes back (you see the roll in the log, the
+     players don't). **Auto turn** uses one when it beats its attacks and keeps its allies out of the area.
+  2. **Legendary actions:** the options under "Legendary Actions" (an attack like "makes a tail attack", an
+     area like Wing Attack, "Costs 2 Actions", Detect = a search for hidden foes). A creature no player holds
+     takes one at the end of other creatures' turns, 3 a round (or the number its stat block says), back at the
+     start of its turn. They are also free entries on its action bar.
+  3. **Legendary Resistance (3/Day):** when it fails a save that would put a condition on it (Hold Monster,
+     Banishment, a paralyzing breath), it succeeds instead while uses are left. Not against damage only.
+  4. **Lair actions:** tick **The fight here is in a creature's lair** in the scene editor. Once a round, on
+     initiative 20 (after anyone who rolled 20), the creature in the fight with lair actions uses one, never
+     the same one two rounds running. Lair actions the engine can't run are listed in the log for you.
+  5. **Other speeds:** fly, swim, climb, burrow (and hover) in the editor and from "Speed 40 ft., fly 80 ft.
+     (hover)". A flyer moves at its fly speed when that is faster, flies over low obstacles (tables, crates)
+     and difficult terrain, and falls when knocked prone (1d6, no heights in Verge yet) unless it hovers. Swim,
+     climb and burrow are shown, not used for paths yet.
+  6. **Search:** a monster that can't see any foe because they all hide spends its action on a Search
+     (Perception against each hider's Stealth roll) and goes for those it finds.
+  7. **Cornered:** a monster told to flee that has no square farther from its foes fights on instead.
+  8. **Knocked out at 0 HP:** monsters die at 0 HP. Tick **Knocked out at 0 HP, not killed** in the editor for
+     a named NPC, or **Knock out at 0 HP** in a token's menu for one creature: it falls unconscious (stable);
+     more damage kills it, healing gets it up.
+  9. **Factions:** a token's menu has **Faction** (1, 2, 3). Creatures that both have a faction fight each
+     other when the factions differ, whatever their side, so two NPC groups can fight each other: give both
+     groups the side neutral to keep the party out of it, or enemy to have both attack the party too. No
+     faction = the side decides, as before.
+  10. **Loot:** when a fight ends, each dead monster (not the party's, not a summon) leaves a loot pile where it
+      fell with the gear and gold on its sheet (2024 stat blocks: the "Gear" line). One that lists nothing
+      leaves a few coins by its CR (beasts, oozes, plants and swarms carry none). Both are Table rules.
 - **Lobby** (settings): **Players need my approval to join**. A new name lands in the DM queue and a
   popup with **Let in / Always allow / Deny**; known players walk in from their own browser (a known name
   from another browser always asks: "<name> logs in from a new browser"; letting it in hands that browser the
@@ -858,7 +929,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   from the next round), DM rulings instead of the engine, enemy HP for players (percent / bar only / hidden), critical
   hits (double dice / max dice + a roll), feats (optional rule, on by default), prepared spells only after a
   long rest (off by default: players change them any time outside a fight; you always can), fire, water, ice, grease,
-  oil and acid on the ground (optional rule like BG3, off by default; see Players), gambits per fight.
+  oil and acid on the ground (optional rule like BG3, off by default; see Players), loot from dead monsters and
+  coins when a monster lists no loot (both on by default; see The whole stat block in a fight), gambits per fight.
   Defaults are the normal behaviour.
 - **Campaigns** tab: open (switch: saves this one, players at the table follow), **Copy**, **Export** (one
   JSON with the maps and pictures), **Delete** (the first click says what is lost, the second deletes; never the
@@ -1091,7 +1163,13 @@ With the AI switched off there is no badge. A watcher script marks its requests 
 
 PCs nobody has claimed are played by the AI. In a fight the DM or the AI can hand a PC to a player for that
 fight only (MCP `assign_battle {char, player}`, no `player` takes it back); `look_at_table` lists such a PC as
-"<player> (this fight)", and while that player is offline the AI plays it.
+"<player> (this fight)", and while that player is offline the AI plays it. The same goes for a player's own PC: when its
+player is offline on its turn in a fight, the AI plays that turn (so a fight never stalls); out of a fight it stays theirs.
+
+In a fight `move_token` moves a creature in the order like a player moves: only on its own turn and within its movement
+(speed, difficult ground costs double, Dash doubles it). When the story truly needs more (swept away, thrown), the AI
+adds `force: true` with a short reason, which the log shows to you only. Your own drags on the map stay free.
+`set_tactics` (and a prepared fight's tactics) drive the enemies only: allies on the party side ignore them.
 
 **Talk to the AI DM:** the **AI DM** tab next to the Log (bottom of the DM screen) is your private chat with
 it. Type what you want ("spawn three goblins by the door", "make this fight harder", "narrate the bridge

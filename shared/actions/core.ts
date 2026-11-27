@@ -36,12 +36,15 @@ const settingsPatch = z.strictObject({
   readyCheck: bool(),
   difficulty: z.enum(['story', 'normal', 'hard', 'brutal']),
   setupHidden: bool(),
+  autoLoot: bool(),
+  lootCoins: bool(),
 }).partial();
 
 export const coreActions = [
   act('undo', {}),
   act('redo', {}),
-  act('move', { token: id(), x: num(), y: num(), free: bool().optional(), run: bool().optional() }),
+  // force + reason: the AI DM moves a fighter past its movement (server/table.ts move)
+  act('move', { token: id(), x: num(), y: num(), free: bool().optional(), run: bool().optional(), force: bool().optional(), reason: str(TEXT).optional() }),
   act('say', { text: line(TEXT), token: id().optional(), as: str(NAME).optional(), to: id().optional() }),
   act('narrate', { text: str(LONG), banner: bool().optional() }),
   act('roll', { expr: str(NAME).optional(), label: str(NAME).optional(), secret: bool().optional(), adv: num().optional(), as: str(NAME).optional() }),
@@ -59,7 +62,8 @@ export const coreActions = [
   act('scene', { id: id(), party: bool().optional(), now: bool().optional() }),
   act('setSheet', { char: id(), patch: jsonObj() }),
   act('setConditions', { char: id(), conditions: arr(str(NAME), 100) }),
-  act('setSide', { char: id(), side: str(NAME) }),
+  act('setSide', { char: id(), side: str(NAME), team: str(NAME).nullish() }),
+  act('setKnockOut', { char: id(), on: bool() }),
   act('settings', { patch: settingsPatch }),
   act('queueDone', { id: id() }),
   act('aiGrantDecide', { id: id(), ok: bool().optional() }), // server/aigrants.ts: the DM allows or turns down an AI grant

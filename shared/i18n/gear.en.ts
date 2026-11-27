@@ -1,0 +1,21 @@
+// Equipment rules (shared/gear.ts, server/rules/gear.ts): ammunition, loading, versatile and thrown weapons,
+// costly spell components, giving potions; spread into en.ts.
+export const gearEn: Record<string, string> = {
+  'hb.meleeTwoHands': 'Melee, reach {reach} ft, in both hands (versatile)',
+  'hb.feed': 'Give potion',
+  'hb.feed.text': 'Give a potion to a creature next to you (also an unconscious one); it takes effect on them',
+  'err.noAmmo': 'No ammunition for the {what} ({_ammo})',
+  'err.loading': 'The {what} needs reloading: one shot per action',
+  'err.noComponent': 'This spell needs {_item} in your bag',
+  'err.feedSelf': 'Drink it yourself instead',
+  'err.noPotion': 'No potion to give',
+  'log.feed': '{name} gives {target} a {_item}',
+  'log.ammoBack': '{name} finds {n} of {spent} {item} again',
+  'log.thrownLands': "{name}'s {item} lands on the ground",
+  'log.thrownBack': "{name}'s {item} flies back to the hand",
+  'log.componentUsed': '{name} uses up {item} for {_sp}',
+  'ce.dmg.resistNm': 'Resistant to nonmagical attacks (magic weapons and spells get through)',
+  'ce.dmg.immuneNm': 'Immune to nonmagical attacks (magic weapons and spells get through)',
+  'ce.dmgTag.resistNm': 'res, nonmagical',
+  'ce.dmgTag.immuneNm': 'imm, nonmagical',
+};

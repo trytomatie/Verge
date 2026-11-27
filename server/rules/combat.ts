@@ -3,12 +3,15 @@
 import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Combatant, Id, Token } from '../../shared/types.ts';
 import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, playerTurn, pickThrowable, turnBlock, turnInfo, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
-import { SPELLS, checkBonus, crawlCost, moveSpeed, ridersOf, skillKey, skillLabel, splitDmg, statsOf, title, weaponInfo } from '../../shared/spells.ts';
+import { SPELLS, checkBonus, innateOf, crawlCost, moveSpeed, ridersOf, skillKey, skillLabel, splitDmg, statsOf, title, weaponInfo } from '../../shared/spells.ts';
 import { cleanNote, NOTE_ENTRIES, noteAsk } from '../../shared/spells/notes.ts';
-import { reachBlock, touchBlock } from './control.ts';
+import { dismissFamiliar, reachBlock, touchBlock } from './control.ts';
 import { shellBlocks } from './zones.ts';
-import { castSpell, concOf, endConcentration, escapeSpell, reapply, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
-import { itemsFightOver, useItem } from './items.ts';
+import { castSpell, concOf, declineAsks, endConcentration, escapeSpell, reapply, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
+import { feedPotion, itemsFightOver, useItem } from './items.ts';
+import { componentBlock, landThrown, recoverAmmo, spendAmmo, useComponent } from './gear.ts';
+import { ammoFor, ammoKind, countsAmmo, loadingOf, magicalAttack } from '../../shared/gear.ts';
+import { findItem } from '../../shared/items.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { MODULES, hooks, type UseOpts } from './classes.ts';
 import type { Feature } from '../../shared/classes/index.ts';
@@ -21,9 +24,10 @@ import { recordStep } from '../replay.ts';
 import { addRuling, gambitRuling } from '../dmtools.ts';
 import { CONDITIONS } from '../../shared/statblock.ts';
 import { surfaceFightOver, surfaceRound, surfaceThrow } from './surfaces.ts';
+import { afterTurn, fightOver as abilitiesFightOver, lairTurn, turnStart as abilityTurnStart, useAbility } from './monster-actions.ts';
 import { backMsg, charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import { moveCost, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
-import { boxesSee } from '../../shared/vision.ts';
+import { boxesSee, seesCreature } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 import { battleFightOver, escapeGrapple, grapple, release, seenClearlyBy, surprisedAt } from './bactions.ts';
 import {
@@ -54,6 +58,7 @@ function startTurn(ctx: Ctx, ended?: Id) {
     dropConds(c, x => x === 'dodging');
     hooks.turnStart(ctx, c);
     spellTurnStart(ctx, c); // durations count down, auras
+    abilityTurnStart(ctx, c); // legendary actions back, recharge rolls (rules/monster-actions.ts)
   }
   ctx.emit({ type: 'turn', token: tok.id, name: c ? name(c) : tok.name || '?', ...(ended ? { ended } : {}) });
   recordStep(s); // fight replay: the new turn is a step of its own (server/replay.ts)
@@ -86,6 +91,7 @@ export function advance(ctx: Ctx, skip?: (tokenId: Id) => boolean, ended?: Id) {
     dropConds(c, x => isDash(x) || x === 'disengaged');
     spellTurnEnd(ctx, c); // end-of-turn saves (Hold Person)
     hooks.turnEnd(ctx, c);
+    afterTurn(ctx, c); // repeat saves against monster abilities, other creatures' legendary actions
   }
   for (let i = 0; i < cb.order.length; i++) {
     cb.turn++;
@@ -102,6 +108,7 @@ export function advance(ctx: Ctx, skip?: (tokenId: Id) => boolean, ended?: Id) {
     }
     if (canAct(ctx, cb.order[cb.turn].tokenId, skip)) break;
   }
+  lairTurn(ctx); // initiative 20 passed: the lair acts (Scene.lair)
   startTurn(ctx, ended);
   const n = current(ctx);
   return { token: n.tok?.id, name: n.c ? name(n.c) : n.tok?.name, kind: n.c?.kind, player: holderOf(s, n.c), round: cb.round };
@@ -158,12 +165,17 @@ function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number, 
 }
 
 /** A weapon attack (players' bar and monsters alike): reach, range, long range, then the roll. */
-export function weaponAttack(ctx: Ctx, c: Character, me: Token, w0: Attack, t: Token, opportunity = false): Result {
+export function weaponAttack(ctx: Ctx, c: Character, me: Token, w0: Attack, t: Token, opportunity = false, ammoPick?: string): Result {
   let w = w0;
   const tc = charOfToken(ctx.state, t.id);
   if (!tc) return refuse('err.notCreature');
   if (t.id === me.id) return refuse('err.attackSelf');
   if (has(tc, 'dead')) return refuse('err.alreadyDead', { name: name(tc) });
+  // ammunition (shared/gear.ts): a bow shoots arrows from the bag, one per shot; magic ammunition adds its +N
+  const counted = countsAmmo(c, w), shot = counted ? ammoFor(c, w, ammoPick) : undefined;
+  if (counted && !shot) return refuse('err.noAmmo', { what: w.name, _ammo: `item.${ammoKind(w)}` });
+  const plus = shot ? findItem(shot.name)?.magic || 0 : 0;
+  if (plus) w = { ...w, bonus: w.bonus + plus, damage: w.damage.replace(/^(\S+)/, m => `${m}+${plus}`) };
   provoke(ctx, c, tc);
   const wi = weaponInfo(w);
   const dist = gap(ctx.state, me, t);
@@ -175,23 +187,31 @@ export function weaponAttack(ctx: Ctx, c: Character, me: Token, w0: Attack, t: T
     longRange = dist > wi.range[0];
   }
   if (!boxesSee(scene(ctx.state), me, t)) return refuse('err.noSight', { name: name(tc) });
+  const thrown = !melee && wi.thrown; // a dagger or javelin thrown from the attack: one hand, and it leaves it
+  if (thrown && w.oneHand) w = { ...w, damage: w.oneHand };
   if (has(c, 'shillelagh') && /club|quarterstaff/i.test(w.name)) {
     // Shillelagh: WIS for the attack and damage, a d8
     const m = Math.floor((c.sheet.abilities.wis - 10) / 2);
     w = { ...w, bonus: statsOf(c).prof + m, damage: `1d8${signed(m)} bludgeoning` };
   }
   const { expr, type } = splitDmg(w.damage);
-  const hit = attackRoll(ctx, c, me, tc, t, { name: w.name, bonus: w.bonus, dmg: expr, type, melee, finesse: wi.finesse, longRange, ...(opportunity ? { opportunity } : {}), ...(w.hand === 'off' ? { offHand: true } : {}) });
+  const magical = magicalAttack(c, w) || plus > 0; // gets through "nonmagical" resistances (shared/gear.ts)
+  const hit = attackRoll(ctx, c, me, tc, t, { name: w.name, bonus: w.bonus, dmg: expr, type, melee, finesse: wi.finesse, longRange, ...(magical ? { magical } : {}), ...(opportunity ? { opportunity } : {}), ...(w.hand === 'off' ? { offHand: true } : {}) });
+  if (shot) spendAmmo(c, shot);
   // stat block riders ("plus 1d6 necrotic"): their own roll and damage type on a hit, doubled dice on a crit
   const riders: Hit[] = hit.miss ? [] : ridersOf(w.damage).map(r => ({
     char: tc.id, damage: Math.max(0, rollEv(ctx, name(c), `${w.name} ${r.type || 'damage'}`, r.expr, { crit: !!hit.crit }).total),
-    type: r.type || undefined, crit: hit.crit, by: c.id,
+    type: r.type || undefined, crit: hit.crit, by: c.id, ...(magical ? { magical } : {}),
   }));
+  if (thrown) landThrown(ctx, c, w, t, !hit.miss);
   // shortcut: a hit held for a reaction (Shield) carries its riders as the main type, keep them apart if it matters
   if (hit.held && tc.ask?.hit) (tc.ask.hit as Hit).damage += riders.reduce((n, r) => n + r.damage, 0);
   settle(ctx, `${name(c)}: ${w.name} -> ${name(tc)}`, hit.held ? [hit] : [hit, ...riders]);
-  return { data: { target: name(tc), hit: !hit.miss, crit: !!hit.crit, damage: hit.damage + riders.reduce((n, r) => n + r.damage, 0) } };
+  return { data: { target: name(tc), hit: !hit.miss, crit: !!hit.crit, damage: hitTotal(hit) + riders.reduce((n, r) => n + hitTotal(r), 0) } };
 }
+
+/** A hit's whole damage: its own type plus the extra dice of other types (Hex necrotic, a smite's radiant). */
+const hitTotal = (h: Hit) => h.damage + (h.parts || []).reduce((n, p) => n + p.damage, 0);
 
 /** A weapon attack at a breakable map object (Token.prop with hp): an object doesn't dodge, so it always hits; the
  *  weapon's damage comes off its HP. At 0 HP it breaks: the token goes, a broken door stays open. Objects have no AC,
@@ -228,13 +248,14 @@ function throwIt(ctx: Ctx, c: Character, me: Token, o: Throwable, targets: Token
   if (dist > o.longFt) return refuse('err.outOfRange', { name: name(r.c), d: dist, what: o.name, near: o.rangeFt, far: o.longFt });
   const { expr, type } = splitDmg(o.dmg);
   const harmless = o.undeadOnly && !isUndead(r.c); // holy water only burns fiends and undead
-  const hit = attackRoll(ctx, c, me, r.c, r.t, { name: o.name, bonus: o.hit, dmg: harmless ? '0' : expr, type, melee: false, longRange: dist > o.rangeFt, noShot: true });
+  const weapon = o.id.startsWith('w:') ? weaponsOf(c)[Number(o.id.slice(2))] : undefined;
+  const hit = attackRoll(ctx, c, me, r.c, r.t, { name: o.name, bonus: o.hit, dmg: harmless ? '0' : expr, type, melee: false, longRange: dist > o.rangeFt, noShot: true, ...(weapon && magicalAttack(c, weapon) ? { magical: true } : {}) });
   ctx.emit({ type: 'fx', fx: o.fx, from: me.id, to: r.t.id });
   if (o.consumed) useUpItem(c.sheet.inventory, Number(o.id.slice(4)));
-  // shortcut: a thrown weapon stays in hand (no pick-up tracking), track it when inventory has quantities
+  if (weapon) landThrown(ctx, c, weapon, r.t, !hit.miss); // the weapon leaves the hand and lands as a pickup (server/rules/gear.ts)
   settle(ctx, `${name(c)}: ${o.name} -> ${name(r.c)}`, [hit]);
   if (o.consumed) surfaceThrow(ctx, c, o.name, r.t); // alchemist's fire burns, oil and acid spill (optional rule)
-  return { data: { target: name(r.c), item: o.name, hit: !hit.miss, crit: !!hit.crit, damage: hit.damage } };
+  return { data: { target: name(r.c), item: o.name, hit: !hit.miss, crit: !!hit.crit, damage: hitTotal(hit) } };
 }
 
 /* ------------------------------------------------- common actions, features */
@@ -264,6 +285,8 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
     }
     case 'door': // open or close the nearest door within 5 ft (server/rules/doors.ts)
       return useDoor(ctx, c, me);
+    case 'feed': // give a potion to a creature next to you (server/rules/items.ts)
+      return feedPotion(ctx, c, me, targets, o.item);
     case 'talk': {
       const t = targets[0];
       if (!t || t.id === me.id) return refuse('err.pickTarget');
@@ -303,6 +326,7 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       const dc = Math.max(0, ...watchers.map(b => 10 + checkBonus(b.c.sheet, 'perception')));
       const ok = total >= dc;
       if (ok) addCond(c, 'hidden');
+      if (ok) (c.resources ??= {}).stealth = total; // what a Search must beat (rules/monster-actions.ts)
       if (ok) delete me.seenAt; // hidden again: players no longer know its square
       ctx.log('roll', msg(ok ? 'log.hideOk' : 'log.hideFail', { total }), { who });
       return { data: { stealth: total, hidden: ok } };
@@ -449,7 +473,8 @@ export const combatHandlers: Record<string, Handler> = {
     });
     if (!fighters.length) return 'Nobody to fight';
     // the party against nobody hostile: the neutral creatures in the fight are who it's against (else they all wait)
-    if (fighters.some(f => f.c.side === 'party') && !fighters.some(f => f.c.side === 'enemy'))
+    // (not when two teams already fight each other: Character.team)
+    if (fighters.some(f => f.c.side === 'party') && !fighters.some(f => f.c.side === 'enemy') && !fighters.some(x => fighters.some(y => hostile(x.c, y.c))))
       for (const f of fighters) if (f.c.kind === 'npc' && f.c.side === 'neutral') { f.c.side = 'enemy'; ctx.log('act', msg('log.turnsHostile', { name: name(f.c) })); }
     delete s.rest; // a fight ends the short rest's hit dice moment (server/rules/hitdice.ts)
     if (a.surprised?.some(id => !tokenOf(s, id))) return 'No such token';
@@ -477,6 +502,7 @@ export const combatHandlers: Record<string, Handler> = {
     }
     if (surprised.length) ctx.log('act', msg('log.surprised', { names: surprised.map(f => name(f.c)).join(', ') }));
     logDifficulty(ctx); // the rating against the table's difficulty setting (secret)
+    lairTurn(ctx); // nobody at 20 or above: the lair acts first
     startTurn(ctx);
     return { data: { order: rolled.map(r => ({ token: r.tokenId, name: name(r.c), init: r.init })), ...(surprised.length ? { surprised: surprised.map(f => name(f.c)) } : {}) } };
   },
@@ -507,7 +533,7 @@ export const combatHandlers: Record<string, Handler> = {
     if (cb.order.some(o => o.tokenId === t.id)) return 'Already in the fight';
     // as at the start: a neutral joining a fight of the party against nobody hostile (left) is who it's against
     const inFight = cb.order.map(o => charOfToken(s, o.tokenId)).filter((x): x is Character => !!x && !has(x, 'dead'));
-    if (c.kind === 'npc' && c.side === 'neutral' && inFight.some(x => x.side === 'party') && !inFight.some(x => x.side === 'enemy')) {
+    if (c.kind === 'npc' && c.side === 'neutral' && !c.team && inFight.some(x => x.side === 'party') && !inFight.some(x => x.side === 'enemy')) {
       c.side = 'enemy';
       ctx.log('act', msg('log.turnsHostile', { name: name(c) }));
     }
@@ -593,6 +619,7 @@ export const combatHandlers: Record<string, Handler> = {
     if (!s.combat) return 'No fight';
     // battle extras go back to their own player or the AI DM; each player keeps their own PC
     for (const [id, pid] of Object.entries(s.combat.extra || {})) if (s.characters[id]) ctx.log('sys', backMsg(s, s.characters[id], pid));
+    declineAsks(ctx); // a hit waiting on a reaction answer (Shield) lands as if declined, it isn't dropped
     s.combat = null;
     for (const c of Object.values(s.characters)) dropConds(c, x => isFightCond(x) || x === 'prone'); // after the fight everyone gets up
     for (const t of Object.values(scene(s)?.tokens || {})) delete t.seenAt; // squares given away by attacking
@@ -601,6 +628,8 @@ export const combatHandlers: Record<string, Handler> = {
     surfaceFightOver(ctx); // fire and steam are gone
     ctx.log('sys', msg('log.fightOver'));
     itemsFightOver(ctx); // Ring of Regeneration, Sword of Wounding (server/rules/items.ts)
+    recoverAmmo(ctx); // half the arrows shot are found again (server/rules/gear.ts)
+    abilitiesFightOver(ctx); // conditions from monster abilities end, dead monsters leave loot (rules/monster-actions.ts)
   },
 
   tactics(ctx, a: { text: string }) {
@@ -627,6 +656,11 @@ export const combatHandlers: Record<string, Handler> = {
       if (e) ctx.log('act', msg('log.concDrop', { name: name(c), _sp: e.spell.startsWith('item:') ? `item.${e.spell.slice(5)}` : `sp.${e.spell}` }), { who: name(c) });
       endConcentration(ctx, c);
       return { data: { done: 'drop-conc' } };
+    }
+    if (a.action === 'act:dismiss-familiar') { // free, any time (BG3)
+      const gone = dismissFamiliar(ctx, c);
+      if (gone.length) ctx.log('act', msg('log.familiarDismissed', { name: name(c), names: gone.join(', ') }), { who: name(c) });
+      return { data: { done: 'dismiss-familiar', gone } };
     }
     hooks.entry(ctx, c, entry, a); // class hooks may change it for this use (Metamagic: Quickened cost, Distant range)
     const spellKey = entry.kind === 'spell' ? entrySpell(a.action) : '';
@@ -668,19 +702,36 @@ export const combatHandlers: Record<string, Handler> = {
     const aimed = kindOf(a.action) === 'w' || kindOf(a.action) === 'spell' || !!thrown || (kindOf(a.action) === 'item' && (a.action.includes('|') || entry.hit !== undefined || !!entry.save)); // item spells and powers too
     const unseen = aimed && entry.target === 'token' ? tl.find(x => x.id !== me.id && !boxesSee(scene(s), me, x)) : undefined;
     if (unseen) return refuse('err.noSight', { name: nameOfTok(ctx, unseen) });
+    // "a creature you can see" (Hold Person, Magic Missile, Healing Word...): not in darkness or magical darkness the
+    // caster can't see through, not invisible unless it sees the invisible (players and the AI; the human DM may overrule)
+    if (spellKey && SPELLS[spellKey]?.sight && (player || ctx.actor.role === 'ai')) {
+      const hid = tl.find(x => !seesCreature(s, c, me, x));
+      if (hid) return refuse('err.cantSeeTarget', { name: nameOfTok(ctx, hid), _sp: `sp.${spellKey}` });
+    }
     const [kind, id] = [a.action.slice(0, a.action.indexOf(':')), a.action.slice(a.action.indexOf(':') + 1)];
     let r: Result;
+    const eco0 = s.combat?.economy[c.id];
+    const wpn = kind === 'w' ? weaponsOf(c)[Number(id)] : undefined;
+    // Loading (crossbows): one shot per action, bonus action or reaction, whatever Extra Attack allows (shared/gear.ts)
+    const loads = !!wpn && !!eco0 && loadingOf(c, wpn);
+    if (loads && eco0!.loaded?.includes(entry.cost as 'action')) return refuse('err.loading', { what: wpn!.name });
+    // a costly material component (Revivify's diamond): a PC casting with a slot needs it (server/rules/gear.ts)
+    const comp = kind === 'spell' && innateOf(c.sheet, spellKey) === undefined ? componentBlock(c, spellKey) : undefined;
+    if (comp && !(c.effects?.some(e => e.spell === spellKey) && (SPELLS[spellKey].again || SPELLS[spellKey].kind === 'mark'))) return comp;
     if (kind === 'w') {
       if (!tl[0]) return refuse('err.pickTarget');
       // two-weapon fighting: the off-hand attack comes after a weapon attack this turn (feats.ts stamps it)
       // shortcut: any weapon attack counts, not only the Attack action with a light melee weapon
       // a breakable map object (Token.prop.hp) takes the swing instead of a creature
-      r = tl[0].prop?.hp ? attackObject(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]) : weaponAttack(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]);
+      r = tl[0].prop?.hp ? attackObject(ctx, c, me, wpn!, tl[0]) : weaponAttack(ctx, c, me, wpn!, tl[0], false, a.item);
+      if (loads && !isRefusal(r)) (eco0!.loaded ??= []).push(entry.cost as 'action');
     } else if (kind === 'spell') r = castSpell(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, ritual: a.ritual, meta: a.meta, pick: a.item }); else if (thrown) r = throwIt(ctx, c, me, thrown, tl);
     else if (kind === 'act') r = common(ctx, c, me, id, tl, { at: a.at, item: a.item });
+    else if (kind === 'mon') r = useAbility(ctx, c, me, id, tl, a.at); // a stat block ability (rules/monster-actions.ts)
     else if (kind === 'item') r = useItem(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, item: a.item });
     else r = feature(ctx, c, me, id, tl, { at: a.at, dir: a.dir, item: a.item });
     if (isRefusal(r)) return r;
+    if (kind === 'spell' && !comp && innateOf(c.sheet, spellKey) === undefined) useComponent(ctx, c, spellKey); // a consumed one is gone
     if (note && !(r && (r.data as { countered?: boolean } | undefined)?.countered)) castNote(ctx, c, noteKey, note);
     // Extra Attack: the Attack action's first weapon attack spends the action and leaves hooks.attacks - 1
     const eco = s.combat?.economy[c.id];
@@ -759,6 +810,7 @@ export const combatHandlers: Record<string, Handler> = {
       } else {
         const res = c.resources || {};
         for (const f of FEATURES) if (f.rest === 'short') delete res[f.id];
+        for (const k of Object.keys(res)) if (k.startsWith('rst:')) delete res[k]; // monster abilities that recharge after a rest
       }
       hooks.rest(ctx, c, a.kind); // Pact Magic slots, Arcane Recovery...
     }
@@ -787,7 +839,7 @@ export const combatHandlers: Record<string, Handler> = {
       if (eco) eco.creative--;
     }
     const id = newId('q');
-    s.queue.push({ id, kind: 'creative', text: `${name(c)}: ${text}`, from: ctx.actor.role === 'player' ? ctx.actor.id : undefined, data: { char: c.id, spent: !!eco } });
+    s.queue.push({ id, kind: 'creative', text: `${name(c)}: ${text}`, from: ctx.actor.role === 'player' ? ctx.actor.id : undefined, data: { char: c.id, spent: !!eco, ...(eco ? { at: stamp(s) } : {}) } }); // at: the turn it was tried in
     ctx.log('act', msg('log.tries', { text }), { who: name(c) });
     return { data: { queue: id, left: eco?.creative } };
   },
@@ -810,15 +862,16 @@ export const combatHandlers: Record<string, Handler> = {
       ctx.log('act', text || msg(a.allow ? 'log.rulingStands' : 'log.rulingNone', { text: q.text }));
       return { data: { applied: !!a.allow } };
     }
-    const d = q.data as { char: Id; spent: boolean };
+    const d = q.data as { char: Id; spent: boolean; at?: number };
     const c = s.characters[d.char];
     if (!c) return 'That character is gone';
     addRuling(s, gambitRuling(q.text, a), true); // kept so later gambits get ruled the same way (server/dmtools.ts)
     // every line of the ruling is marked, so the player's screen can show the verdict (client/src/player/gambit.tsx)
     const ruling = { queue: q.id, char: c.id, allowed: !!a.allow };
+    const sameTurn = !d.at || (!!s.combat && stamp(s) === d.at); // still the turn it was tried in
     if (!a.allow) {
       const eco = s.combat?.economy[c.id];
-      if (eco && d.spent) eco.creative++; // a refused idea costs nothing
+      if (eco && d.spent && sameTurn) eco.creative++; // a refused idea costs nothing (its turn's charge comes back)
       ctx.log('act', text || msg('log.ideaFails', { name: name(c) }), { ruling });
       return { data: { allowed: false } };
     }
@@ -826,8 +879,9 @@ export const combatHandlers: Record<string, Handler> = {
     if (bad) return `Unknown condition "${bad}" (one of: ${CONDITIONS.join(', ')})`;
     if (a.conds?.length && !a.targets?.length) return 'Give the targets (tokens) for the conditions';
     if (a.cost && !['action', 'bonus', 'reaction', 'free'].includes(a.cost)) return 'cost: action, bonus, reaction or free';
-    // the attempt itself uses the turn's action (or what the DM says), whether it works or not
-    const eco = q.kind === 'creative' && d.spent ? s.combat?.economy[c.id] : undefined;
+    // the attempt itself uses the turn's action (or what the DM says), whether it works or not: the action of the turn
+    // it was tried in; ruled after that turn is over, it costs nothing (not the new turn's action)
+    const eco = q.kind === 'creative' && d.spent && sameTurn ? s.combat?.economy[c.id] : undefined;
     const cost = a.cost || 'action';
     if (eco && cost !== 'free') eco[cost] = false;
     let success = true, total: number | undefined;

@@ -78,7 +78,7 @@ export const BEASTS: Beast[] = [
 
 /** Elemental Wild Shape (Circle of the Moon, level 10): two Wild Shape uses at once (SRD 5.1 stat blocks;
  *  "from nonmagical attacks" isn't told apart, like stat blocks: shared/statblock.ts). */
-const BPS = ['bludgeoning', 'piercing', 'slashing'];
+const BPS = ['nonmagical bludgeoning', 'nonmagical piercing', 'nonmagical slashing']; // MM: from nonmagical attacks
 export const ELEMENTALS: Beast[] = [
   { id: 'air-elemental', name: 'Air Elemental', cr: 5, size: 2, ac: 15, hp: 90, speed: 90, fly: true, str: 14, dex: 20, con: 14, attacks: [atk('Slam', 8, '2d8+5 bludgeoning'), atk('Slam', 8, '2d8+5 bludgeoning')], multi: true, elemental: true, resist: ['lightning', 'thunder', ...BPS], immune: ['poison'] },
   { id: 'earth-elemental', name: 'Earth Elemental', cr: 5, size: 2, ac: 17, hp: 126, speed: 30, str: 20, dex: 8, con: 20, attacks: [atk('Slam', 8, '2d8+5 bludgeoning'), atk('Slam', 8, '2d8+5 bludgeoning')], multi: true, elemental: true, resist: BPS, immune: ['poison'], vulnerable: ['thunder'] },
@@ -102,7 +102,7 @@ export const formPicks = (c: Character): PickOption[] => {
   return BEASTS.filter(b => !formRefusal(b, level, moon)).map(b => ({ id: b.id, name: b.name, nameMsg: msg(`beast.${b.id}`), hint: msg('hb.wild-shape.hint', { cr: crText(b.cr), ac: b.ac, hp: b.hp, speed: b.speed }) }));
 };
 
-export const crText = (cr: number) => (cr === 0.25 ? '1/4' : cr === 0.5 ? '1/2' : String(cr));
+export const crText = (cr: number) => (cr === 0.125 ? '1/8' : cr === 0.25 ? '1/4' : cr === 0.5 ? '1/2' : String(cr));
 
 /** Wild Shape uses left (Combat and Elemental Wild Shape spend the same pool, counted under 'wild-shape'). */
 const shapesLeft = (c: Character) => Math.max(0, 2 - (c.resources?.['wild-shape'] || 0));
@@ -204,7 +204,7 @@ export const druid: ClassDef = {
     'hb.natures-ward': "Nature's Ward",
     'hb.natures-ward.text': "Immune to poison and disease (poison damage, poisoned, diseased). Fey and elementals can't charm or frighten you: this button ends such a charm or fear (the DM checks who caused it)",
     'hb.primal-strike': 'Primal Strike',
-    'hb.primal-strike.text': "Your attacks in beast shape count as magical (the DM rules on this)",
+    'hb.primal-strike.text': "Your attacks in beast shape count as magical against resistance to nonmagical attacks",
     'hb.elemental-wild-shape': 'Elemental Wild Shape',
     'hb.elemental-wild-shape.text': 'Spend two Wild Shape uses at once to become an air, earth, fire or water elemental (CR 5, its resistances and immunities). Whirlwind, Earth Glide, Fire Form and Whelm are up to the DM',
     'beast.polar-bear': 'Polar Bear',
@@ -288,7 +288,7 @@ export const druid: ClassDef = {
     'hb.natures-ward': 'Schutz der Natur',
     'hb.natures-ward.text': 'Immun gegen Gift und Krankheit (Giftschaden, vergiftet, krank). Feenwesen und Elementare können dich nicht bezaubern oder verängstigen: dieser Knopf beendet so einen Zauber oder eine Angst (der SL prüft, wer sie verursacht hat)',
     'hb.primal-strike': 'Urtümlicher Schlag',
-    'hb.primal-strike.text': 'Deine Angriffe in Tiergestalt gelten als magisch (der SL entscheidet darüber)',
+    'hb.primal-strike.text': 'Deine Angriffe in Tiergestalt gelten als magisch gegen Resistenz gegen nichtmagische Angriffe',
     'hb.elemental-wild-shape': 'Elementare Tiergestalt',
     'hb.elemental-wild-shape.text': 'Verbrauche zwei Tiergestalt-Ladungen auf einmal und werde zu einem Luft-, Erd-, Feuer- oder Wasserelementar (HG 5, mit seinen Resistenzen und Immunitäten). Wirbelwind, Erdgleiten, Feuergestalt und Überfluten entscheidet der SL',
     'beast.polar-bear': 'Eisbär',

@@ -39,6 +39,7 @@ export const worldActions = [
     fine: bool().optional(),
     space: str(NAME).nullish(),
     over: str(URL).nullish(),
+    lair: bool().optional(),
   }),
   act('sceneRemove', { id: id() }),
 

@@ -15,6 +15,7 @@ import { resisted } from '../../shared/statblock.ts';
 import { giveAway } from '../sight.ts';
 import { adeptIgnores } from './feats.ts';
 import { boxFeet, cellFeet, isFine, nearFt, sizeCells, cellsToSquares } from '../../shared/grid.ts';
+import { flies, flyScene } from '../../shared/monster-actions.ts';
 
 /** Events are held back until the handler succeeds: a refusal halfway through must not animate anything. table.ts act()
  *  does the same for every action; this one still matters when a handler calls another (placeToken -> joinFight)
@@ -71,7 +72,16 @@ export function pointFt(s: GameState, me: Pick<Token, 'x' | 'y' | 'size'>, at: r
   return isFine(scene(s)?.grid) ? boxFeet(me, { x: at[0], y: at[1], size: 1 }, f) : cellFeet(at[0] - me.x, at[1] - me.y, f);
 }
 
-export const hostile = (a: Character, b: Character) => a.side !== b.side && a.side !== 'neutral' && b.side !== 'neutral';
+/** Do they fight each other? Different sides (neutrals fight nobody), or, when both have a team (Character.team: a
+ *  third faction), different teams whatever their sides. */
+export const hostile = (a: Character, b: Character) =>
+  a.team && b.team ? a.team !== b.team : a.side !== b.side && a.side !== 'neutral' && b.side !== 'neutral';
+/** Where stat block rules plug in (set by server/rules/monster-actions.ts): Legendary Resistance on a failed save
+ *  (true = it succeeds instead), a flyer knocked prone falls. */
+export const monsterHooks: {
+  resist?: (ctx: Ctx, c: Character, ab: Ability, against?: string[], from?: SaveFrom) => boolean;
+  prone?: (ctx: Ctx, c: Character) => void;
+} = {};
 export const isOut = (c: Character) => c.conditions.includes('dead') || c.conditions.includes('down') || c.sheet.hp.cur <= 0;
 export const has = (c: Character, cond: string) => c.conditions.includes(cond);
 /** Puts a condition on `c` unless it is immune: its stat block's condition immunities or a class's `immune`
@@ -85,6 +95,7 @@ export function addCond(c: Character, cond: string, ctx?: Ctx): boolean {
     return false;
   }
   c.conditions.push(cond);
+  if (cond === 'prone' && ctx) monsterHooks.prone?.(ctx, c);
   return true;
 }
 export const dropConds = (c: Character, f: (x: string) => boolean) => void (c.conditions = c.conditions.filter(x => !f(x)));
@@ -226,7 +237,7 @@ export function asOneHit<T>(f: () => T): T {
 /** Damage after resistances and temp HP; at 0 HP a PC fails death saves instead (two on a crit). */
 /** Returns the damage that got through resistances (before temp HP), when the creature wasn't already down. `noConc`: the
  *  caller asks for the concentration save itself (one attack's damage of several types is one source, one save). */
-export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boolean; type?: string; by?: Id; spell?: boolean; noConc?: boolean } = {}): number | undefined {
+export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boolean; type?: string; by?: Id; spell?: boolean; magical?: boolean; noConc?: boolean } = {}): number | undefined {
   if (has(c, 'dead') || has(c, 'banished') || has(c, 'sphered')) return; // banished: off this plane; Otiluke's sphere: nothing gets in
   if (o.by) provoke(ctx, ctx.state.characters[o.by] ?? (t => t?.charId ? ctx.state.characters[t.charId] : undefined)(Object.values(scene(ctx.state)?.tokens || {}).find(t => t.id === o.by)), c);
   const hp = c.sheet.hp;
@@ -234,7 +245,7 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   let n = Math.max(0, Math.round(amount));
   n = Math.max(0, Math.round(hooks.damaged({ ctx, c, amount: n, type: o.type, crit: o.crit, spell: o.spell }))); // class resistances (Rage)
   const pre = n;
-  if (!adeptIgnores(o.by ? ctx.state.characters[o.by] : undefined, o.type)) n = resisted(c.sheet, n, o.type); // a stat block's immunities, resistances, vulnerabilities (Elemental Adept ignores its element's resistance)
+  if (!adeptIgnores(o.by ? ctx.state.characters[o.by] : undefined, o.type)) n = resisted(c.sheet, n, o.type, !!(o.spell || o.magical)); // "nonmagical bludgeoning" & co. only against nonmagical attacks; a stat block's immunities, resistances, vulnerabilities (Elemental Adept ignores its element's resistance)
   // Petrified: resistance to all damage (not on top of a resistance it already has; with a vulnerability they cancel)
   const stone = has(c, 'petrified') && n >= pre && !has(c, 'raging');
   if (stone) n = Math.floor(n / 2);
@@ -243,6 +254,11 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   if (n > 0 && o.type && spellHooks.absorb) n = spellHooks.absorb(ctx, c, n, o.type, o.by); // Absorb Elements (server/rules/spells.ts)
   const type = o.type ? ` ${o.type}` : ''; // shortcut: damage types stay English in every language, translate when it bothers anyone
   if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: n, crit: o.crit || undefined, ...(o.type ? { kind: o.type } : {}) });
+  // an NPC knocked out at 0 HP (Character.knockOut): any more damage kills it
+  if (c.kind === 'npc' && hp.cur <= 0 && has(c, 'down')) {
+    if (n - Math.min(hp.temp, n) > 0) setDead(ctx, c);
+    return;
+  }
   if (c.kind === 'pc' && hp.cur <= 0) {
     // temp HP (given while down) take the hit first; only what gets through counts
     const soaked = Math.min(hp.temp, n);
@@ -317,6 +333,7 @@ export interface Hit {
   cond?: string; // "a,b" for several
   held?: boolean; // waits for a reaction (Shield): not applied now
   by?: Id; // the attacker (for Hellish Rebuke)
+  magical?: boolean; // a magical weapon attack (shared/gear.ts magicalAttack): gets through "nonmagical" resistances
   spell?: boolean; // damage from a spell, also a lasting effect's tick or a hit held for a reaction (Aura of Warding)
   parts?: { damage: number; type?: string }[]; // more damage of its own type (Hex necrotic, a smite's radiant), resisted apart
   timed?: { end: 'start' | 'end'; of: Id }; // its condition ends at the start or end of that creature's next turn
@@ -378,6 +395,7 @@ export interface AttackSpec {
   longRange?: boolean;
   opportunity?: boolean; // an opportunity attack (rules/opportunity.ts); class hooks see it as x.opportunity
   noShot?: boolean; // a ranged attack that sends its own projectile (Throw): no arrow from here
+  magical?: boolean; // a magic weapon (shared/gear.ts magicalAttack): Hit.magical
   offHand?: boolean; // the off-hand attack of two-weapon fighting (Attack.hand: 'off'), told apart from a same-named main-hand weapon
 }
 
@@ -468,6 +486,14 @@ export function allyNextTo(s: GameState, att: Character, tgt: Character, ttok: T
   return bodies(s).some(b => b.c.id !== att.id && b.c.id !== tgt.id && !hostile(att, b.c) && hostile(b.c, tgt) && !isOut(b.c) && !stuckBy(b.c) && gap(s, b.t, ttok) <= adjFt(s));
 }
 
+/** A token the DM hid (Token.hidden) that attacks or casts at someone is out in the open: the token shows for
+ *  everyone and the log says so, so its name in the attack lines gives nothing away. */
+export function unhide(ctx: Ctx, c: Character, t: Token) {
+  if (!t.hidden) return;
+  delete t.hidden;
+  ctx.log('act', msg('log.revealed', { name: name(c) }), { who: name(c) });
+}
+
 /** Rolls an attack against AC and its damage (doubled dice on a crit). Class hooks (server/rules/classes.ts)
  *  add advantage, to-hit, crit range and damage (Rage, Sneak Attack); spell marks add their dice. */
 export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character, ttok: Token, a: AttackSpec): Hit {
@@ -484,6 +510,7 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   else dropConds(att, x => x === 'invisible');
   dropConds(tgt, x => x === 'guided'); // Guiding Bolt: only the next attack
   const luck = (has(att, 'blessed') ? '+1d4' : '') + (has(att, 'baned') ? '-1d4' : '');
+  unhide(ctx, att, atok); // a token the DM kept hidden shows itself (its name is in the log now)
   giveAway(att, atok); // players learn where it is (and see the swing) even when it stands in the dark
   ctx.emit({ type: 'anim', token: atok.id, anim: a.spell ? 'cast' : a.melee ? 'attack' : 'shoot', target: ttok.id });
   // a ranged weapon attack: the projectile flies (the map picks arrow / bolt / javelin... from the weapon's name)
@@ -533,7 +560,7 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   const ev = rollEvents.get(r);
   // (not while the target may still answer with Shield: then nobody knows yet)
   if (ev && !(react === 'ask' && tgt.ask)) Object.assign(ev, { total: r.total, res: crit ? 'crit' : hit ? 'hit' : 'miss' }, hit ? { dmg: total + parts.reduce((n, p) => n + p.damage, 0) } : {});
-  const out: Hit = { char: tgt.id, damage: total, crit: crit || undefined, miss: !hit || undefined, type: outType || undefined, by: att.id, spell: a.spell || undefined };
+  const out: Hit = { char: tgt.id, damage: total, crit: crit || undefined, miss: !hit || undefined, type: outType || undefined, by: att.id, spell: a.spell || undefined, ...(a.magical ? { magical: true } : {}) };
   if (parts.length) out.parts = parts;
   if (rider) out.rider = { spell: rider, by: att.id, slot: att.effects?.find(e => e.spell === rider)?.slot ?? 1 };
   if (react === 'ask' && tgt.ask) {
@@ -584,7 +611,8 @@ export function saveRoll(ctx: Ctx, c: Character, ab: Ability, against?: string[]
   };
   const total = again();
   if (dc === undefined) return total;
-  const final = total < dc ? hooks.saved({ ctx, c, ab, total, dc, again, nat: () => nat, ...from }) : total;
+  let final = total < dc ? hooks.saved({ ctx, c, ab, total, dc, again, nat: () => nat, ...from }) : total;
+  if (final < dc && monsterHooks.resist?.(ctx, c, ab, against, from)) final = dc; // Legendary Resistance
   const tok = tokenOfChar(ctx.state, c.id);
   if (tok) ctx.emit({ type: 'save', token: tok.id, ok: final >= dc }); // the map's "Saved" / "Failed" tag
   return final;
@@ -648,6 +676,9 @@ export function route(s: GameState, t: Token, x: number, y: number): Sq[] | null
   return segmentClear(sc, t, { x, y }, t.size) ? [[t.x, t.y], [x, y]] : findPath(sc, t, { x, y }, t.size);
 }
 
+/** The scene as this creature moves over it: a flyer's skips low obstacles and difficult terrain (shared/monster-actions.ts flyScene). */
+export const moveScene = (s: GameState, c?: Character) => (c && flies(c) ? flyScene(scene(s)) : scene(s));
+
 /** Set while a push, pull or shove moves a creature (not of its own will: Booming Blade doesn't go off). */
 export const forcedWalk = { on: false };
 /** A walk that isn't the creature's own (pushed, pulled, shoved). */
@@ -672,7 +703,7 @@ export function walk(ctx: Ctx, t: Token, x: number, y: number, count = true, pat
   const s = ctx.state;
   const c = t.charId ? s.characters[t.charId] : undefined;
   const eco = c && s.combat?.economy[c.id];
-  if (eco && count) eco.moved += moveCost(scene(s), path, t.size, !!c && has(c, 'prone')); // difficult terrain costs double, crawling one more
+  if (eco && count) eco.moved += moveCost(moveScene(s, c), path, t.size, !!c && has(c, 'prone')); // difficult terrain costs double (not for flyers), crawling one more
   ctx.emit({ type: 'walk', token: t.id, path, ...(run ? { run: true as const } : {}) });
   const [lx, ly] = path.at(-2)!;
   t.facing = Math.abs(x - lx) >= Math.abs(y - ly) ? (x > lx ? 'right' : 'left') : y > ly ? 'down' : 'up';

@@ -23,6 +23,7 @@ export interface Attack {
   range?: string; // "80/320 ft" or "reach 10 ft"; empty = melee 5 ft
   hand?: 'off'; // the off-hand weapon (two-weapon fighting): a bonus action, no ability bonus to damage
   icon?: string; // a pixel icon id the DM chose (icon_lib_weapon_katana); none = picked by the name
+  oneHand?: string; // never stored: weaponsOf's versatile weapon in both hands keeps its one-handed damage here (a throw uses it)
 }
 
 /** Our own minimal 5e sheet, used for PCs and NPCs alike (NPCs simply leave most of it empty). */
@@ -49,6 +50,7 @@ export interface Sheet {
   abilities: Record<Ability, number>;
   ac: number;
   speed: number;
+  speeds?: { fly?: number; swim?: number; climb?: number; burrow?: number; hover?: boolean }; // other speeds in ft (stat blocks); flyers path over difficult terrain and low obstacles
   initBonus: number;
   hp: { cur: number; max: number; temp: number };
   saves: Partial<Record<Ability, number>>; // total bonus, only where it differs from the ability mod
@@ -71,6 +73,7 @@ export interface Sheet {
   feats?: SheetFeat[]; // feats taken instead of an Ability Score Improvement (shared/feats.ts)
   attuned?: string[]; // names of the magic items it is attuned to (at most 3; shared/magic.ts)
   itemFx?: Applied; // what magic items added to AC, speed, scores and max HP (shared/magic.ts syncItems)
+  gearRules?: boolean; // under the equipment rules (shared/gear.ts: ammunition, loading, versatile, thrown, spell components); set by creation, once on load with starting ammunition (server/store.ts)
 }
 
 /** A creature's own spellcasting (NPC stat blocks; PCs get theirs from the class). Spells cast with slots are
@@ -104,6 +107,8 @@ export interface Character {
   form?: TempForm; // a temporary body (Wild Shape, Polymorph)
   timed?: TimedCond[]; // conditions that end at the start or end of someone's next turn (server/rules/spells.ts)
   levelUps?: number; // levels the DM granted that the player hasn't taken yet (server/rules/create.ts)
+  team?: string; // a faction inside its side: two creatures that both have a team are hostile when the teams differ (core.ts hostile); unset = its side decides
+  knockOut?: boolean; // an NPC that falls unconscious at 0 HP instead of dying (unset: its library entry's knockOut, else it dies)
   owner?: Id; // the creature that commands it (a summon, a dominated creature): its player or the AI plays it (shared/hotbar.ts holderOf)
 }
 
@@ -245,6 +250,7 @@ export interface NpcTemplate {
   languages?: string;
   condImmune?: string[];
   tactics?: string; // monsterTurn keywords for this creature, added to the fight's tactics (server/rules/monster.ts)
+  knockOut?: boolean; // its copies fall unconscious at 0 HP instead of dying (named NPCs)
 }
 
 /** A request from the DM to the AI ("create a creature: ..."), answered by an MCP tool. DM-only. */
@@ -325,7 +331,7 @@ export interface Token {
   size: number; // cells per side (1 = medium on 5 ft squares, 5 on fine scenes: shared/grid.ts sizeCells)
   hidden?: boolean; // DM-only
   facing?: 'down' | 'up' | 'left' | 'right';
-  loot?: { items: string[]; gold: number }; // a loot pile (chest/bag marker): players next to it take from it
+  loot?: { items: string[]; gold: number; thrown?: boolean }; // a loot pile (chest/bag marker): players next to it take from it; thrown: a thrown weapon landed here (picking it up puts it back in hand)
   // a map object (bed, crate, door) on a marker token: its picture stands on the token's square and sorts with the
   // creatures by depth (client/src/map/tokens.ts). px: the picture's pixels per 5 ft square. door: shown only while
   // the door on its square is closed (an open door leaves the doorway painted in the map; Scene.doors blocks).
@@ -391,6 +397,7 @@ export interface Scene {
   packed?: { walls?: string; low?: string; fog?: string; vis?: string };
   drawings?: Drawing[]; // pen, shapes, spell templates, text labels (shared/drawings.ts); layer 'dm' is DM-only
   notes?: string; // DM-only
+  lair?: boolean; // the fight is in a creature's lair: its lair actions go off on initiative 20 (server/rules/monster-actions.ts)
   // Named areas ("the bar", "the ridge"): DM-only sets of cells the AI and the DM talk about (shared/areas.ts).
   areas?: Area[];
   // Prepared fights for this scene (server/encounters.ts): DM-only, started by hand or by a trigger.
@@ -550,6 +557,7 @@ export interface Economy {
   attacks?: number; // weapon attacks left from this turn's Attack action (Extra Attack; server/rules/classes.ts hooks.attacks)
   hasteAction?: boolean; // Haste: one more action this turn (one weapon attack, Dash, Disengage or Hide)
   spells?: ('A' | 'A0' | 'B')[]; // spells cast this turn: A = leveled with the action, A0 = action cantrip, B = bonus action (shared/hotbar.ts spellBlock)
+  loaded?: ('action' | 'bonus' | 'reaction')[]; // a loading weapon (crossbow) fired with these this turn: one shot each (shared/gear.ts loadingOf)
 }
 
 export interface Combat {
@@ -558,6 +566,7 @@ export interface Combat {
   order: Combatant[];
   economy: Record<Id, Economy>; // by character id
   tactics?: string; // AI-set monster tactics for this fight
+  lairRound?: number; // the round the lair action last went off (server/rules/monster-actions.ts)
   extra?: Record<Id, Id>; // battle extras: PC id -> the player who plays it for this fight (shared/hotbar.ts holderOf)
 }
 
@@ -677,6 +686,8 @@ export interface Settings {
   twitchChannel?: string; // the Twitch channel whose chat the stream hooks read (server/stream.ts); not secret, no token
   readyCheck?: boolean; // false: scene switches happen at once (default: online players confirm first, server/sceneready.ts)
   difficulty?: 'story' | 'normal' | 'hard' | 'brutal'; // the fights' target (shared/difficulty.ts; default 'normal' = medium to hard)
+  autoLoot?: boolean; // false: dead monsters leave no loot pile at the end of a fight (default on; server/rules/monster-actions.ts)
+  lootCoins?: boolean; // false: monsters whose stat block lists no gear or gold leave no coins (default: a small roll by CR)
   setupHidden?: boolean; // DM screen: the Getting started card was put away for this campaign (shared/setup.ts showSetup)
 }
 

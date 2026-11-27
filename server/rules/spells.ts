@@ -27,7 +27,7 @@ import { lineOf, parseLine } from '../../shared/items.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import {
   addCond, applyHit, attackRoll, bodies, checkRoll, dropConds, freeAt, ftPer, gap, pointFt, has, heal, hostile, inArea, isOut, name, rollEv,
-  rollMods, saveRoll, settle, setDead, signed, spellHooks, stamp, forced, damage, adjFt, acting, type Hit,
+  rollMods, saveRoll, settle, setDead, signed, spellHooks, stamp, forced, damage, adjFt, acting, unhide, type Hit,
 } from './core.ts';
 import { scene } from '../table.ts';
 
@@ -184,7 +184,17 @@ export function spellTurnEnd(ctx: Ctx, c: Character) {
     }
   }
   // a reaction nobody answered in time is declined
-  for (const x of Object.values(s.characters)) if (x.ask) answer(ctx, x, false, true);
+  declineAsks(ctx);
+}
+
+/** Every reaction offer still open is declined (the end of a turn, the end of the fight): a hit held for a Shield
+ *  answer lands, a spell held for a Counterspell answer goes off. A few passes: a declined one may ask again. */
+export function declineAsks(ctx: Ctx) {
+  for (let n = 0; n < 4; n++) {
+    const open = Object.values(ctx.state.characters).filter(x => x.ask);
+    if (!open.length) return;
+    for (const x of open) if (x.ask) answer(ctx, x, false, true);
+  }
 }
 
 /** A fight ended: spells of a minute or less are over, the longer ones keep their conditions. */
@@ -607,6 +617,8 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
       spendSlot(c, slot);
     }
   }
+  // casting at someone: a token the DM kept hidden shows itself first (its name is about to be in the log)
+  if (a.at || targets.some(t => t.id !== me.id)) unhide(ctx, c, me);
   // Counterspell: a foe within 60 ft that sees the caster may stop it (an AI or NPC at once, a player is asked)
   if (sp.lvl && !a.prepaid && !again && !moveMark && sp.time !== 'reaction' && !subtle) {
     const cs = tryCounter(ctx, c, me, key, slot, sp.lvl, targets, a);

@@ -103,7 +103,7 @@ export const fighter: ClassDef = {
   subclassLevel: 3,
   features: [
     feat('fighting-style', 'Fighting Style', 1, { choices: fightingStyle() }),
-    feat('second-wind', 'Second Wind', 1, { cost: 'bonus', target: 'self', max: () => 1, rest: 'short', text: L => msg('hb.second-wind.text', { lvl: L }) }),
+    feat('second-wind', 'Second Wind', 1, { cost: 'bonus', target: 'self', max: () => 1, rest: 'short', text: L => msg('hb.second-wind.text', { lvl: L }), blocked: c => (c.sheet.hp.cur >= c.sheet.hp.max ? msg('err.fullHp', { name: c.sheet.name }) : undefined) }),
     feat('action-surge', 'Action Surge', 2, { cost: 'free', target: 'self', max: L => (L < 17 ? 1 : 2), rest: 'short', text: () => msg('hb.action-surge.text') }),
     feat('extra-attack', 'Extra Attack', 5, { text: L => msg('hb.extra-attack.text', { n: fighterAttacks(L) }) }),
     feat('extra-attack-2', 'Extra Attack (2)', 11, { text: L => msg('hb.extra-attack.text', { n: fighterAttacks(L) }) }),

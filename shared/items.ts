@@ -209,6 +209,40 @@ g('amulet', 'Amulet', 'Amulett', 'wear', 5, 0, 'amulet', { wear: 'amulet', also:
 g('ring', 'Ring', 'Ring', 'wear', 5, 0, 'ring', { wear: 'ring1' });
 g('gem', 'Gemstone', 'Edelstein', 'gear', 50, 0, 'gem', { also: ['gem', 'ruby', 'emerald', 'sapphire', 'diamond'] });
 g('key', 'Key', 'Schlüssel', 'gear', 0, 0, 'key');
+// costly material components (shared/gear.ts COMPONENTS: which spell needs which, and which are used up)
+const mc = (key: string, name: string, de: string, cost: number, ico = 'gem') => g(key, name, de, 'gear', cost, 0, ico);
+mc('diamond-50', 'Diamond (50 gp)', 'Diamant (50 GM)', 50);
+mc('diamond-300', 'Diamond (300 gp)', 'Diamant (300 GM)', 300);
+mc('diamond-500', 'Diamond (500 gp)', 'Diamant (500 GM)', 500);
+mc('diamond-dust-25', 'Diamond dust (25 gp)', 'Diamantstaub (25 GM)', 25);
+mc('diamond-dust-100', 'Diamond dust (100 gp)', 'Diamantstaub (100 GM)', 100);
+mc('diamond-dust-200', 'Diamond dust and incense (200 gp)', 'Diamantstaub und Weihrauch (200 GM)', 200);
+mc('pearl-100', 'Pearl (100 gp)', 'Perle (100 GM)', 100);
+mc('black-pearl-500', 'Black pearl (500 gp)', 'Schwarze Perle (500 GM)', 500);
+mc('ruby-dust-50', 'Ruby dust (50 gp)', 'Rubinstaub (50 GM)', 50);
+mc('ruby-dust-1000', 'Ruby dust (1,000 gp)', 'Rubinstaub (1.000 GM)', 1000);
+mc('gold-dust-25', 'Gold dust (25 gp)', 'Goldstaub (25 GM)', 25);
+mc('jade-dust-10', 'Jade dust (10 gp)', 'Jadestaub (10 GM)', 10);
+mc('jade-dust-25', 'Jade dust (25 gp)', 'Jadestaub (25 GM)', 25);
+mc('agate-1000', 'Agate (1,000 gp)', 'Achat (1.000 GM)', 1000);
+mc('jewel-1000', 'Jewel (1,000 gp)', 'Juwel (1.000 GM)', 1000);
+mc('sapphire-1000', 'Sapphire (1,000 gp)', 'Saphir (1.000 GM)', 1000);
+mc('familiar-herbs', 'Charcoal, incense and herbs (10 gp)', 'Holzkohle, Weihrauch und Kräuter (10 GM)', 10, 'generic_item');
+mc('incense-25', 'Incense and offering (25 gp)', 'Weihrauch und Opfergabe (25 GM)', 25, 'generic_item');
+mc('incense-250', 'Incense (250 gp)', 'Weihrauch (250 GM)', 250, 'generic_item');
+mc('hallow-oils', 'Herbs, oils and incense (1,000 gp)', 'Kräuter, Öle und Weihrauch (1.000 GM)', 1000, 'oil_flask');
+mc('rare-unguents', 'Rare oils and unguents (1,000 gp)', 'Seltene Öle und Salben (1.000 GM)', 1000, 'oil_flask');
+mc('silver-iron-100', 'Powdered silver and iron (100 gp)', 'Silber- und Eisenpulver (100 GM)', 100, 'generic_item');
+mc('lead-ink', 'Lead-based ink (10 gp)', 'Bleitinte (10 GM)', 10, 'ink_quill');
+mc('rare-chalks', 'Rare chalks and inks (50 gp)', 'Seltene Kreiden und Tinten (50 GM)', 50, 'ink_quill');
+mc('augury-tokens', 'Marked sticks and bones (25 gp)', 'Markierte Stäbchen und Knochen (25 GM)', 25, 'generic_item');
+mc('platinum-rings', 'Platinum rings (pair, 100 gp)', 'Platinringe (Paar, 100 GM)', 100, 'ring');
+mc('scrying-focus', 'Scrying focus (1,000 gp)', 'Ausspähfokus (1.000 GM)', 1000, 'crystal_ball');
+mc('divining-tools', 'Divining tools (100 gp)', 'Wahrsagewerkzeug (100 GM)', 100, 'generic_item');
+mc('ivory-statuette', 'Ivory statuette (1,500 gp)', 'Elfenbeinstatuette (1.500 GM)', 1500, 'generic_item');
+mc('feast-bowl', 'Gem-encrusted bowl (1,000 gp)', 'Edelsteinbesetzte Schale (1.000 GM)', 1000, 'generic_item');
+mc('gem-vessel', 'Gem vessel (500 gp)', 'Edelsteingefäß (500 GM)', 500);
+mc('secret-chest', 'Exquisite chest and replica (5,050 gp)', 'Kostbare Truhe mit Nachbildung (5.050 GM)', 5050, 'backpack');
 
 /* -------------------------------------------------------------------- magic items */
 

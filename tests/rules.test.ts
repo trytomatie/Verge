@@ -381,6 +381,7 @@ test('monster turn: approaches the nearest enemy within speed and attacks; event
   assert.deepEqual(events.slice(-5).map(e => e.type), ['walk', 'anim', 'roll', 'roll', 'damage']);
   assert.equal(table.state.combat!.economy[k.char].moved, 25);
   assert.equal(table.act(P1, { type: 'monsterTurn' }).error, 'Only the DM runs monster turns');
+  table.state.players.p1.online = true; // an online player's PC (offline, the engine may play it)
   assert.equal(table.act(DM, { type: 'monsterTurn', token: 'tw' }).error, 'Wen is played by a player');
 });
 

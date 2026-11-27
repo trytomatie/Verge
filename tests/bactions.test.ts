@@ -10,6 +10,7 @@ import { damage } from '../server/rules/core.ts';
 import { buildEntries, hotbarOf } from '../shared/hotbar.ts';
 import { moveSpeed, speedOf } from '../shared/spells.ts';
 import { moveCost, reachable } from '../shared/collision.ts';
+import { flyScene } from '../shared/monster-actions.ts';
 import { makeState, sheet } from './fixture.ts';
 
 const DM = { role: 'dm' } as const;
@@ -451,6 +452,8 @@ test('difficult terrain: the DM paints it (walls rough), moves and previews cost
   assert.equal(reachable(sc, { x: 3, y: 1 }, 1, 15, undefined, true).find(p => p.x === 2 && p.y === 1)?.ft, 15);
   assert.ok(t.table.act(P1, { type: 'move', token: 'tw', x: 2, y: 1 }).ok);
   assert.equal(t.cb().economy.wen.moved, 15);
+  // flyers ignore rough ground like any difficult terrain (shared/monster-actions.ts flyScene)
+  assert.equal(moveCost(flyScene(sc), [[1, 1], [2, 1], [3, 1]]), 10);
   // the erase brush takes it away (walls remove + doors)
   t.table.act(DM, { type: 'walls', remove: ['2,1', '3,1'], doors: true });
   assert.equal(t.table.state.scenes.s1.rough, undefined);
