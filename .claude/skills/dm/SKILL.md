@@ -101,7 +101,7 @@ Automate every chore; never ask players to roll initiative or change HP.
   the target; `encounter` alone rates the enemies already on the map. A big party (6+) needs many more or
   stronger enemies than the adventure text says: check every time the party grows or levels.
 - Music: every fight gets a battle track (`music track=`): `skirmish` for a small one, `battle-march` or
-  `violin-rush` for a real one (vary them), `cathedral-boss` for a boss, `final-boss` for the campaign's last fight
+  `violin-rush` for a real one (vary them), `rising-storm` against a rival or elite foes, `cathedral-boss` for a boss, `final-boss` for the campaign's last fight
   (the main theme as a battle), `bagpipe-brawl` when it turns silly.
   After `end_combat` the place's music comes back. Places: `village` (town by day), `tavern-jig` (inn,
   festival), `forest-path` (travel, the wilds), `dungeon-depths` (dungeon, cave, crypt), `campfire` (camp,

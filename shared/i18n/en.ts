@@ -617,6 +617,7 @@ export const en: Record<string, string> = {
   'track.battle-march': 'Battle March',
   'track.violin-rush': 'Violin Rush',
   'track.skirmish': 'Skirmish',
+  'track.rising-storm': 'Rising Storm',
   'track.cathedral-boss': 'Cathedral Boss',
   'track.bagpipe-brawl': 'Bagpipe Brawl',
   'track.final-boss': 'Final Boss',

@@ -28,6 +28,7 @@ export const TRACKS = [
   { id: 'battle-march', icon: 'battle', use: 'a regular fight (orchestra: horns, strings, timpani)' },
   { id: 'violin-rush', icon: 'battle', use: 'a fast, heroic fight (violin over an electronic beat)' },
   { id: 'skirmish', icon: 'battle', use: 'a quick, small fight (SNES-style rock)' },
+  { id: 'rising-storm', icon: 'battle', use: 'a fast, tense fight against a rival or elite foes (electric guitar lead, galloping strings, choir)' },
   { id: 'cathedral-boss', icon: 'battle', use: 'a boss fight or the big villain (organ, choir)' },
   { id: 'final-boss', icon: 'battle', use: 'the final boss, the last fight of the campaign (the main theme as a battle: brass, choir, violin, rock drums)' },
   { id: 'bagpipe-brawl', icon: 'battle', use: 'a silly or chaotic fight (bagpipes, shamisen, explosions)' },
