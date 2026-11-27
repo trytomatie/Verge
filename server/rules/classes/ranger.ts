@@ -198,7 +198,7 @@ export function hit(x: HitInfo) {
   // Dueling: +2 damage with a one-handed melee weapon and no off-hand weapon
   if (style === 'dueling' && a.melee && w && !TWO_HANDED.test(w.name) && !att.sheet.attacks.some(offHand)) x.extra('+2', 'ranger dueling');
   // Two-Weapon Fighting: the ability modifier counts for the off-hand attack's damage
-  if (style === 'two-weapon' && offHand(w)) {
+  if (style === 'two-weapon' && a.offHand) {
     const s = att.sheet.abilities, m = mod(a.finesse ? Math.max(s.str, s.dex) : a.melee ? s.str : s.dex);
     if (m > 0) x.extra(`+${m}`, 'ranger two-weapon');
   }

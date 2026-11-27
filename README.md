@@ -314,7 +314,7 @@ has reconnected by itself.
   an action, or a bonus action if the DM turned that on). **Equipment** (left of the bag): drag items onto
   the slots around your portrait (head, cloak, armor, hands, feet, amulet, rings, main / off hand, ranged);
   fitting slots light up and your AC and attacks show before → after while you drag. A light weapon in the
-  off hand gives a bonus-action attack. Drag it back or right-click to take it off.
+  off hand gives a bonus-action attack after you attacked with your main weapon that turn. Drag it back or right-click to take it off.
 - **Magic items:** every magic item of the Dungeon Master's Guide and Xanathar's common ones. The tooltip
   shows the rarity in its colour, whether it needs attunement (and who may attune), its charges and what
   it does. Many items work only while worn or held and attuned: right-click it in the bag, **Attune**

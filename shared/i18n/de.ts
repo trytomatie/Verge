@@ -1259,6 +1259,7 @@ export const de: Record<string, string> = {
   'err.outOfReach': '{name} ist {d} ft entfernt ({what}: Reichweite {reach} ft)',
   'err.outOfRange': '{name} ist {d} ft entfernt ({what}: Reichweite {near}/{far} ft)',
   'err.noThrowable': 'Nichts zum Werfen namens „{item}“',
+  'err.offHandFirst': 'Greif in diesem Zug zuerst mit deiner Hauptwaffe an (Kampf mit zwei Waffen)',
   'err.pickLiving': 'Wähle lebende Kreaturen',
   'err.aim': 'Ziele mit dem Zauber (auf ein Feld)',
   'err.tooFarFor': 'Zu weit: {d} ft ({what}: {ft} ft)',

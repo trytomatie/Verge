@@ -178,7 +178,7 @@ export function weaponAttack(ctx: Ctx, c: Character, me: Token, w0: Attack, t: T
     w = { ...w, bonus: statsOf(c).prof + m, damage: `1d8${signed(m)} bludgeoning` };
   }
   const { expr, type } = splitDmg(w.damage);
-  const hit = attackRoll(ctx, c, me, tc, t, { name: w.name, bonus: w.bonus, dmg: expr, type, melee, finesse: wi.finesse, longRange, ...(opportunity ? { opportunity } : {}) });
+  const hit = attackRoll(ctx, c, me, tc, t, { name: w.name, bonus: w.bonus, dmg: expr, type, melee, finesse: wi.finesse, longRange, ...(opportunity ? { opportunity } : {}), ...(w.hand === 'off' ? { offHand: true } : {}) });
   // stat block riders ("plus 1d6 necrotic"): their own roll and damage type on a hit, doubled dice on a crit
   const riders: Hit[] = hit.miss ? [] : ridersOf(w.damage).map(r => ({
     char: tc.id, damage: Math.max(0, rollEv(ctx, name(c), `${w.name} ${r.type || 'damage'}`, r.expr, { crit: !!hit.crit }).total),
@@ -613,6 +613,9 @@ export const combatHandlers: Record<string, Handler> = {
     let r: Result;
     if (kind === 'w') {
       if (!tl[0]) return refuse('err.pickTarget');
+      // two-weapon fighting: the off-hand attack comes after a weapon attack this turn (feats.ts stamps it)
+      // shortcut: any weapon attack counts, not only the Attack action with a light melee weapon
+      if (player && s.combat && weaponsOf(c)[Number(id)]?.hand === 'off' && c.resources?._featAtk !== stamp(s)) return refuse('err.offHandFirst');
       // a breakable map object (Token.prop.hp) takes the swing instead of a creature
       r = tl[0].prop?.hp ? attackObject(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]) : weaponAttack(ctx, c, me, weaponsOf(c)[Number(id)], tl[0]);
     } else if (kind === 'spell') r = castSpell(ctx, c, me, id, tl, { at: a.at, dir: a.dir, slot: a.slot, ritual: a.ritual, meta: a.meta, pick: a.item }); else if (thrown) r = throwIt(ctx, c, me, thrown, tl);

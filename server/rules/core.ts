@@ -295,6 +295,7 @@ export interface AttackSpec {
   longRange?: boolean;
   opportunity?: boolean; // an opportunity attack (rules/opportunity.ts); class hooks see it as x.opportunity
   noShot?: boolean; // a ranged attack that sends its own projectile (Throw): no arrow from here
+  offHand?: boolean; // the off-hand attack of two-weapon fighting (Attack.hand: 'off'), told apart from a same-named main-hand weapon
 }
 
 const HELPLESS = ['down', 'asleep', 'paralyzed', 'unconscious'];

@@ -1260,6 +1260,7 @@ export const en: Record<string, string> = {
   'err.outOfReach': '{name} is {d} ft away ({what}: reach {reach} ft)',
   'err.outOfRange': '{name} is {d} ft away ({what}: range {near}/{far} ft)',
   'err.noThrowable': 'Nothing to throw called "{item}"',
+  'err.offHandFirst': 'Attack with your main weapon first this turn (two-weapon fighting)',
   'err.pickLiving': 'Pick living creatures',
   'err.aim': 'Aim the spell (at a square)',
   'err.tooFarFor': 'Too far: {d} ft ({what}: {ft} ft)',

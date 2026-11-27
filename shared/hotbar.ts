@@ -16,6 +16,7 @@ import { SURFACE_SPELLS } from './surfaces.ts';
 import { BEASTS, crText } from './classes/druid.ts';
 import { summonable } from './summons.ts';
 import { familiarSummon } from './classes/warlock.ts';
+import { armored } from './classes/monk.ts';
 import { boxFeet, nearFt } from './grid.ts';
 
 // Class features live in shared/classes (one file per class); names and texts are translated: the name key
@@ -38,7 +39,7 @@ export function weaponsOf(c: Character): Attack[] {
   const list = c.sheet.attacks.filter(a => !SPELLS[spellKey(a.name)]);
   if (!list.some(a => /unarmed/i.test(a.name))) {
     const st = statsOf(c), s = c.sheet.abilities;
-    const die = (st.cls && CLASSES[st.cls].unarmedDie?.(st.level)) || ''; // Martial Arts
+    const die = (st.cls && !armored(c) && CLASSES[st.cls].unarmedDie?.(st.level)) || ''; // Martial Arts (no armor or shield)
     const monk = !!die;
     const m = mod(monk ? Math.max(s.str, s.dex) : s.str);
     list.push({ name: 'Unarmed strike', bonus: st.prof + m, damage: die ? `1${die}${m ? (m > 0 ? '+' : '') + m : ''} bludgeoning` : `${Math.max(1, 1 + m)} bludgeoning` });

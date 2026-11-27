@@ -271,7 +271,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 
 ### Monk
 - [tested] Unarmored Defense - [tested] Martial Arts (bonus unarmed strike after attacking, die, DEX for
-  monk weapons) - [tested] Ki (pool on the bar, short rest): Flurry of Blows, Patient Defense, Step of the
+  monk weapons; the bonus strike and the die need no armor or shield) - [tested] Ki (pool on the bar, short rest): Flurry of Blows, Patient Defense, Step of the
   Wind (Dash / Disengage) - [tested] Unarmored Movement - [tested] Deflect Missiles (taken by itself;
   catch at 0, throw back for 1 ki: the player is asked)
 - Open Hand: [tested] Open Hand Technique (Flurry: Topple / Push / Addle). Shadow: [tested] Shadow Arts

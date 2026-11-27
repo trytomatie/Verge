@@ -460,3 +460,48 @@ test('eldritch knight: Action Surge allows a second leveled spell in the turn', 
   assert.equal(err(f.use('spell:magic missile', [f.foe.token])), '');
   assert.equal(f.hero().resources?.slot1, 2);
 });
+
+test('two-weapon fighting (regression): the off-hand attack only after a weapon attack this turn', () => {
+  const offHand = [{ name: 'Shortsword', bonus: 5, damage: '1d6+3 piercing' }, { name: 'Shortsword', bonus: 5, damage: '1d6 piercing', hand: 'off' as const }];
+  const f = fight('fighter', 1, { choices: { 'fighting-style': 'two-weapon' }, attacks: offHand, mut: big });
+  assert.equal(err(f.use('w:1', [f.foe.token])), 'err.offHandFirst');
+  assert.equal(f.table.state.combat!.economy.hero.bonus, true);
+  f.use('w:0', [f.foe.token]);
+  f.q.push(15);
+  assert.equal(err(f.use('w:1', [f.foe.token])), '');
+  assert.equal(lastDmg(f).expr, '1d6+3'); // the style adds the modifier
+  assert.equal(f.table.state.combat!.economy.hero.bonus, false);
+});
+
+test('monk (regression): Martial Arts\' bonus strike and die need no armor or shield', () => {
+  const at = (inv: string[]) => {
+    const f = fight('monk', 5, { mut: s => { big(s); s.characters.hero.sheet.inventory = inv; } });
+    const unarmed = hotbarOf(f.table.state, 'hero').entries.find(e => e.name === 'Unarmed strike')!;
+    f.use('w:0', [f.foe.token]);
+    return [err(f.use('feat:martial-arts', [f.foe.token])), unarmed.damage];
+  };
+  assert.deepEqual(at([]), ['', '1d6+3 bludgeoning']);
+  assert.deepEqual(at(['Shield']), ['err.monkArmored', '1 bludgeoning']);
+  assert.deepEqual(at(['Leather armor']), ['err.monkArmored', '1 bludgeoning']);
+});
+
+test('fighting styles (regression): two same-named weapons: the off-hand one gets Two-Weapon Fighting, Dueling only with a free hand', () => {
+  const pair = [{ name: 'Shortsword', bonus: 5, damage: '1d6+3 piercing' }, { name: 'Shortsword', bonus: 5, damage: '1d6 piercing', hand: 'off' as const }];
+  const two = fight('ranger', 2, { choices: { 'fighting-style-ranger': 'two-weapon' }, attacks: pair, mut: big });
+  two.q.push(15);
+  two.use('w:0', [two.foe.token]);
+  assert.equal(lastDmg(two).expr, '1d6+3'); // the main hand: no extra
+  two.q.push(15);
+  two.use('w:1', [two.foe.token]);
+  assert.equal(lastDmg(two).expr, '1d6+3'); // the off hand gets the modifier back
+  for (const [cls, key] of [['fighter', 'fighting-style'], ['paladin', 'fighting-style-paladin']] as const) {
+    const d = fight(cls, 2, { choices: { [key]: 'dueling' }, attacks: pair, mut: big });
+    d.q.push(15);
+    d.use('w:0', [d.foe.token]);
+    assert.equal(lastDmg(d).expr, '1d6+3', `${cls}: a second weapon in hand, no Dueling`);
+    const one = fight(cls, 2, { choices: { [key]: 'dueling' }, attacks: [pair[0]], mut: big });
+    one.q.push(15);
+    one.use('w:0', [one.foe.token]);
+    assert.equal(lastDmg(one).expr, '1d6+3+2', cls);
+  }
+});

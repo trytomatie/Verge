@@ -302,7 +302,7 @@ export function hit(x: HitInfo) {
   // shortcut: radiant in the weapon's damage type (one type per hit), like the smite
   if (hasFeature(att, 'improved-divine-smite')) x.extra('+1d8', 'improved-divine-smite');
   const style = paladinStyle(att);
-  if (style === 'dueling' && !twoHands(a)) x.extra('+2', 'paladin-dueling'); // shortcut: an off-hand weapon isn't tracked
+  if (style === 'dueling' && !twoHands(a) && !att.sheet.attacks.some(w => w.hand === 'off')) x.extra('+2', 'paladin-dueling'); // no weapon in the other hand
   if (style === 'great-weapon' && twoHands(a)) {
     // shortcut: the dice roller can't reroll, so the average gain of rerolling 1s and 2s is added; upgrade with a reroll option
     const m = /(\d*)d(\d+)/.exec(a.dmg);
