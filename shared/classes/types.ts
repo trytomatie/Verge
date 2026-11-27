@@ -57,6 +57,7 @@ export interface ClassFeature {
   picks?: (c: Character) => PickOption[] | undefined; // a "which one?" menu on the bar (Wild Shape forms); the pick is sent as `item`; undefined = no menu right now
   when?: (c: Character) => boolean; // only with this pick (an invocation, a pact boon); the feature exists only when true
   granted?: (c: Character) => boolean; // had whatever the class, level and subclass: a feat's pick (Martial Adept's maneuvers, Eldritch Adept's invocation)
+  gain?: (sh: Sheet) => void; // changes the sheet once, at the level-up that brings the feature, before saves / skills / attacks are derived (Primal Champion: +4 STR and CON; Diamond Soul: every save)
 }
 
 export interface Spellcasting {

@@ -38,12 +38,12 @@ test('warlock 4-12 data: slots, invocation picks, Mystic Arcanum, expanded spell
   assert.deepEqual([9, 10, 12].map(L => warlock.spellcasting!.cantrips(L)), [3, 4, 4]);
   const all = [...warlock.features, ...warlock.subclasses.flatMap(s => s.features)];
   const byId = Object.fromEntries(all.map(f => [f.id, f]));
-  // two picks at 2, then one at 5, 7, 9 and 12: six in all, each offering what its level allows
-  assert.deepEqual(INVOCATION_PICKS.map(id => [byId[id].level, byId[id].choices!.count]), [[2, 2], [5, 1], [7, 1], [9, 1], [12, 1]]);
+  // two picks at 2, then one at 5, 7, 9 and 12: six in all, each offering what its level allows (15 and 18: warlock-20.test.ts)
+  assert.deepEqual(INVOCATION_PICKS.map(id => [byId[id].level, byId[id].choices!.count]), [[2, 2], [5, 1], [7, 1], [9, 1], [12, 1], [15, 1], [18, 1]]);
   assert.deepEqual(byId['eldritch-invocations-9'].choices!.options, invocationsAt(9));
   assert.ok(!invocationsAt(7).includes('ascendant-step') && invocationsAt(9).includes('ascendant-step') && !invocationsAt(11).includes('lifedrinker'));
   for (const [i, L] of Object.entries(HIGH_INVOCATIONS)) assert.equal(byId[`inv-${i}`].level, L, i);
-  assert.equal(INVOCATIONS.length + Object.keys(HIGH_INVOCATIONS).length, 28);
+  assert.equal(INVOCATIONS.length + Object.keys(HIGH_INVOCATIONS).length, 33);
   for (const k of [...Object.values(SLOT_INVOCATIONS), ...Object.values(AT_WILL_INVOCATIONS)]) assert.ok(SPELLS[k], k);
   for (const i of Object.keys(SLOT_INVOCATIONS)) assert.deepEqual([byId[`inv-${i}`].cost, byId[`inv-${i}`].max!(5, {} as Character), byId[`inv-${i}`].rest], ['action', 1, 'long'], i);
   assert.ok(ARCANUM_6.every(k => SPELLS[k]?.lvl === 6 && SPELLS[k].classes.includes('warlock')), 'arcanum spells');
@@ -52,7 +52,7 @@ test('warlock 4-12 data: slots, invocation picks, Mystic Arcanum, expanded spell
     assert.equal(s.expanded!.length, 10, s.id);
     assert.ok(s.expanded!.every(k => SPELLS[k] && SPELLS[k].lvl <= 5), s.id);
   }
-  assert.deepEqual(warlock.subclasses.map(s => s.features.map(f => f.level)), [[1, 6, 10], [1, 6, 10], [1, 6, 10]]);
+  assert.deepEqual(warlock.subclasses.map(s => s.features.map(f => f.level)), [[1, 6, 10, 14], [1, 6, 10, 14], [1, 6, 10, 14]]);
   for (const id of ['misty-escape', 'dark-ones-own-luck', 'entropic-ward']) assert.equal(byId[id].rest, 'short', id);
 });
 
@@ -92,7 +92,7 @@ test('warlock 1 -> 12 through levelUp, for every patron: picks, slots, invocatio
     assert.equal(innateOf(sh, 'eyebite'), 1, 'once per long rest, no slot');
     assert.equal(innateOf(sh, 'levitate'), 0, 'Ascendant Step: at will');
     assert.ok(sh.features.includes('Mystic Arcanum (6th level): Eyebite'), sh.features.join(' | '));
-    for (const f of sub.features) assert.ok(sh.features.some(x => x.startsWith(f.name)), `${sub.id}: ${f.name}`);
+    for (const f of sub.features.filter(x => x.level <= 12)) assert.ok(sh.features.some(x => x.startsWith(f.name)), `${sub.id}: ${f.name}`);
     // 11 warlock spells known (and the tiefling's own), none above 5th level but the arcanum; 4 cantrips at least
     const lv = sh.spells.map(s => SPELLS[s.toLowerCase()]?.lvl ?? 0);
     assert.ok(lv.filter(l => l > 0 && l <= 5).length >= 11, sub.id);

@@ -50,13 +50,14 @@ test('reward: granted at once to every PC in `to` through the item, gold and lev
   const wen = t.state.characters.wen;
   assert.ok(inv(t, 'wen').includes('Potion of healing (2)'), inv(t, 'wen').join());
   assert.equal(wen.sheet.gold, 50);
-  assert.equal(wen.levelUps, 1);
+  assert.equal(wen.levelUps, 2); // the level line, and 300 XP crosses the level 2 threshold
+  assert.equal(wen.sheet.xp, 300);
   assert.equal(t.state.characters.zib.sheet.gold, 0);
   const rw = t.state.rewards![0];
   assert.deepEqual([rw.title, rw.text, rw.to, rw.party, rw.choose], ['Quest complete', 'The Elder bows.', ['wen'], undefined, undefined]);
   const texts = t.state.log.map(e => e.text);
   assert.ok(texts.includes('Reward for Wen: Quest complete'), texts.join(' | '));
-  assert.ok(texts.includes('Wen gains 300 XP'));
+  assert.ok(texts.includes('Wen gains 300 XP (300 in all)'));
   // the party: everyone, each gets the gold
   assert.ok(t.act(DM, { type: 'reward', title: 'Loot', lines: [{ kind: 'gold', n: 10 }] }).ok);
   assert.deepEqual([wen.sheet.gold, t.state.characters.zib.sheet.gold], [60, 10]);

@@ -2,7 +2,7 @@
 // and the DM's rulings. Automatic judging: the engine rolls, applies and logs at once (see core.settle).
 import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Combatant, Id, Token } from '../../shared/types.ts';
-import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, playerTurn, pickThrowable, turnBlock, turnInfo, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
+import { BREATH_ID, actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, playerTurn, pickThrowable, turnBlock, turnInfo, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
 import { SPELLS, checkBonus, innateOf, crawlCost, moveSpeed, ridersOf, skillKey, skillLabel, splitDmg, statsOf, title, weaponInfo } from '../../shared/spells.ts';
 import { cleanNote, NOTE_ENTRIES, noteAsk } from '../../shared/spells/notes.ts';
 import { dismissFamiliar, reachBlock, touchBlock } from './control.ts';
@@ -17,6 +17,7 @@ import { MODULES, hooks, type UseOpts } from './classes.ts';
 import type { Feature } from '../../shared/classes/index.ts';
 import { FEAT_ACTIONS } from '../../shared/feats.ts';
 import { use as featUse } from './feats.ts';
+import { breathe } from './races.ts';
 import { useDoor } from './doors.ts';
 import { restDice } from './hitdice.ts';
 import { logDifficulty } from './difficulty-log.ts';
@@ -379,6 +380,7 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
 
 /** A class feature from the bar: the class's module runs it (server/rules/classes/<class>.ts). */
 function feature(ctx: Ctx, c: Character, me: Token, id: string, targets: Token[], opts: UseOpts): Result {
+  if (id === BREATH_ID) return breathe(ctx, c, me, targets, opts.at); // the dragonborn's Breath Weapon (server/rules/races.ts)
   const f = FEATURES.find(x => x.id === id);
   const ft = !f ? FEAT_ACTIONS.find(x => x.id === id) : undefined; // a feat's entry (shared/feats.ts): server/rules/feats.ts
   if (ft) return featUse(ctx, c, me, ft as unknown as Feature, targets, opts);

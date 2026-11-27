@@ -63,7 +63,7 @@ test('cleric: levels 1 -> 12 through the normal level-up for every domain', () =
     assert.equal(sh.level, 12);
     assert.equal(sh.subclass, sub.id);
     for (const n of ['Destroy Undead', 'Divine Intervention']) assert.ok(sh.features.includes(n), `${sub.id}: ${n}`);
-    for (const f of sub.features.filter(f => f.level > 3)) assert.ok(sh.features.includes(f.name), `${sub.id}: ${f.name}`);
+    for (const f of sub.features.filter(f => f.level > 3 && f.level <= 12)) assert.ok(sh.features.includes(f.name), `${sub.id}: ${f.name}`);
     assert.deepEqual(statsOf(c()).slotsMax, [4, 3, 3, 3, 2, 1]);
     const bar = hotbarOf(table.state, id).entries.map(e => e.id);
     assert.ok(bar.includes('feat:divine-intervention') && bar.includes('feat:turn-undead'), sub.id);

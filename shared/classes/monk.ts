@@ -1,7 +1,7 @@
 // Monk (PHB p. 76). Behaviour: server/rules/classes/monk.ts. Checklist: docs/classes.md.
 import type { Character } from '../types.ts';
 import { msg } from '../i18n/msg.ts';
-import { at, feat, mod } from './common.ts';
+import { at, feat, mod, classLevel } from './common.ts';
 import type { ClassDef, ClassFeature, PickOption } from './types.ts';
 
 const txt = (id: string) => () => msg(`hb.${id}.text`);
@@ -31,11 +31,13 @@ const ki = (n: number) => {
 const kiPool = (L: number, c: Character) => ({ left: kiLeft(c, L), max: L });
 
 /** The Way of the Four Elements disciplines open at level 3 (besides Elemental Attunement, always known),
- *  and the ones that open at 6 and 11. A new one is picked at 3, 6 and 11 (the features below). */
+ *  and the ones that open at 6, 11 and 17. A new one is picked at 3, 6, 11 and 17 (the features below). */
 export const DISCIPLINES = ['fangs-of-the-fire-snake', 'fist-of-four-thunders', 'fist-of-unbroken-air', 'rush-of-the-gale-spirits', 'shape-the-flowing-river', 'sweeping-cinder-strike', 'water-whip'];
 export const DISCIPLINES_6 = ['clench-of-the-north-wind', 'gong-of-the-summit'];
 export const DISCIPLINES_11 = ['flames-of-the-phoenix', 'mist-stance', 'ride-the-wind'];
-const PICKED_AT = ['disciple-of-the-elements', 'elemental-discipline-6', 'elemental-discipline-11'];
+export const DISCIPLINES_17 = ['breath-of-winter', 'eternal-mountain-defense', 'river-of-hungry-flame', 'wave-of-rolling-earth'];
+const PICKED_AT = ['disciple-of-the-elements', 'elemental-discipline-6', 'elemental-discipline-11', 'elemental-discipline-17'];
+const ALL_SAVES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 export const disciplinesOf = (c: Character): string[] =>
   [...new Set(PICKED_AT.flatMap(id => {
     const p = c.sheet.choices?.[id];
@@ -48,7 +50,7 @@ export const kiCap = at({ 1: 2, 5: 3, 9: 4, 13: 5, 17: 6 });
 /** The ki menu of a discipline that grows with more ki (base cost `n`; `dice`: +1d10 per extra ki instead of a
  *  spell level): only when the level and the pool allow more than the base. */
 const kiPicks = (n: number, slot = 0) => (c: Character): PickOption[] | undefined => {
-  const L = c.sheet.level || 1, top = Math.min(kiCap(L), kiLeft(c, L));
+  const L = classLevel(c.sheet, 'monk'), top = Math.min(kiCap(L), kiLeft(c, L));
   if (top <= n) return;
   return Array.from({ length: top - n + 1 }, (_, i) => n + i).map(k => ({
     id: String(k), name: `${k} ki`, nameMsg: msg('pick.monkKi', { n: k }),
@@ -79,7 +81,7 @@ export const monk: ClassDef = {
   // Unarmored Defense: 10 + DEX + WIS without armor or a shield
   ac: (c, ac) => (armored(c) ? ac : Math.max(ac, 10 + mod(c.sheet.abilities.dex) + mod(c.sheet.abilities.wis))),
   // Unarmored Movement: +10 ft from level 2 (more later) without armor or a shield
-  speed: (c, ft) => (armored(c) ? ft : ft + unarmoredMove(c.sheet.level || 1)),
+  speed: (c, ft) => (armored(c) ? ft : ft + unarmoredMove(classLevel(c.sheet, 'monk'))),
   subclassLevel: 3,
   features: [
     feat('unarmored-defense-monk', 'Unarmored Defense', 1, { text: txt('unarmored-defense-monk') }),
@@ -99,6 +101,13 @@ export const monk: ClassDef = {
     feat('stillness-of-mind', 'Stillness of Mind', 7, { cost: 'action', target: 'self', text: txt('stillness-of-mind') }),
     feat('unarmored-movement-2', 'Unarmored Movement (walls and water)', 9, { text: txt('unarmored-movement-2') }),
     feat('purity-of-body', 'Purity of Body', 10, { text: txt('purity-of-body') }),
+    feat('tongue-of-the-sun-and-moon', 'Tongue of the Sun and Moon', 13, { text: txt('tongue-of-the-sun-and-moon') }),
+    // proficiency in every save comes onto the sheet at the level-up (`gain`); the bar entry switches the ki reroll off / on
+    feat('diamond-soul', 'Diamond Soul', 14, { cost: 'free', target: 'self', text: txt('diamond-soul'), gain: sh => void (sh.saveProf = [...ALL_SAVES]) }),
+    feat('timeless-body', 'Timeless Body', 15, { text: txt('timeless-body') }),
+    feat('empty-body', 'Empty Body', 18, { cost: 'action', target: 'self', max: ki(4), text: txt('empty-body') }),
+    feat('empty-body-astral', 'Empty Body: Astral Projection', 18, { peace: 'err.monkAstralPeace', cost: 'action', target: 'self', max: ki(8), text: txt('empty-body-astral') }),
+    feat('perfect-self', 'Perfect Self', 20, { text: txt('perfect-self') }),
   ],
   subclasses: [
     {
@@ -111,6 +120,8 @@ export const monk: ClassDef = {
         openHand('flurry-addle', 'Flurry: Addle'),
         feat('wholeness-of-body', 'Wholeness of Body', 6, { cost: 'action', target: 'self', max: () => 1, rest: 'long', text: lvlTxt('wholeness-of-body') }),
         feat('tranquility', 'Tranquility', 11, { text: txt('tranquility') }),
+        feat('quivering-palm', 'Quivering Palm', 17, { cost: 'free', target: 'self', max: ki(3), text: txt('quivering-palm') }),
+        feat('quivering-palm-end', 'Quivering Palm: End', 17, { cost: 'action', target: 'none', text: txt('quivering-palm-end') }),
       ],
     },
     {
@@ -125,6 +136,7 @@ export const monk: ClassDef = {
         feat('shadow-minor-illusion', 'Shadow Arts: Minor Illusion', 3, { cost: 'action', target: 'area', text: txt('shadow-minor-illusion') }),
         feat('shadow-step', 'Shadow Step', 6, { cost: 'bonus', target: 'area', rangeFt: 60, text: txt('shadow-step') }),
         feat('cloak-of-shadows', 'Cloak of Shadows', 11, { cost: 'action', target: 'self', text: txt('cloak-of-shadows') }),
+        feat('opportunist', 'Opportunist', 17, { cost: 'reaction', target: 'token', text: txt('opportunist') }),
       ],
     },
     {
@@ -147,6 +159,11 @@ export const monk: ClassDef = {
         discipline('flames-of-the-phoenix', 'Flames of the Phoenix', 4, { level: 11, picks: kiPicks(4, 3) }),
         discipline('mist-stance', 'Mist Stance', 4, { level: 11, target: 'self' }),
         discipline('ride-the-wind', 'Ride the Wind', 4, { level: 11, target: 'self' }),
+        disciplinePick(17, [...DISCIPLINES, ...DISCIPLINES_6, ...DISCIPLINES_11, ...DISCIPLINES_17]),
+        discipline('breath-of-winter', 'Breath of Winter', 6, { level: 17 }),
+        discipline('eternal-mountain-defense', 'Eternal Mountain Defense', 5, { level: 17, target: 'self' }),
+        discipline('river-of-hungry-flame', 'River of Hungry Flame', 5, { level: 17, picks: kiPicks(5, 4) }),
+        discipline('wave-of-rolling-earth', 'Wave of Rolling Earth', 6, { level: 17 }),
       ],
     },
   ],
@@ -314,6 +331,61 @@ export const monk: ClassDef = {
     'log.monkPulled': '{name} is pulled {ft} ft closer',
     'extra.martial-arts': 'Martial Arts (DEX)',
     'extra.fire-snake': 'Fangs of the Fire Snake',
+    // levels 13-20
+    'hb.tongue-of-the-sun-and-moon': 'Tongue of the Sun and Moon',
+    'hb.tongue-of-the-sun-and-moon.text': 'You understand every spoken language, and any creature that understands a language understands you.',
+    'hb.diamond-soul': 'Diamond Soul',
+    'hb.diamond-soul.text': 'You are proficient in all saving throws. When a save fails, you reroll it by itself for 1 ki (once per save). Switch the reroll off and on here.',
+    'hb.timeless-body': 'Timeless Body',
+    'hb.timeless-body.text': 'You age more slowly, magic can\'t age you, and you need no food or water (the DM rules on aging effects).',
+    'hb.empty-body': 'Empty Body',
+    'hb.empty-body.text': '4 ki, action: for 1 minute you are invisible and resist all damage except force.',
+    'hb.empty-body-astral': 'Empty Body: Astral Projection',
+    'hb.empty-body-astral.text': '8 ki, out of combat: cast astral projection without material components, on yourself only. The DM rules on the journey.',
+    'hb.perfect-self': 'Perfect Self',
+    'hb.perfect-self.text': 'When you roll initiative with no ki left, you regain 4 ki.',
+    'hb.quivering-palm': 'Quivering Palm',
+    'hb.quivering-palm.text': 'Free, toggled on: your next unarmed strike hit costs 3 ki and sets up vibrations in the target (one creature at a time). Use it again to switch it off.',
+    'hb.quivering-palm-end': 'Quivering Palm: End',
+    'hb.quivering-palm-end.text': 'Action: end the vibrations. The creature makes a CON save against your ki DC: on a failure it drops to 0 HP, on a success it takes 10d10 necrotic damage.',
+    'hb.opportunist': 'Opportunist',
+    'hb.opportunist.text': 'Reaction when a creature within 5 ft of you is hit by someone else\'s attack: make a melee attack against it.',
+    'hb.elemental-discipline-17': 'Elemental Discipline',
+    'hb.elemental-discipline-17.text': 'Learn one more elemental discipline. You may now spend up to 6 ki on one discipline.',
+    'hb.breath-of-winter': 'Breath of Winter',
+    'hb.breath-of-winter.text': '6 ki: cast cone of cold (60 ft cone, CON save, 8d8 cold)',
+    'hb.eternal-mountain-defense': 'Eternal Mountain Defense',
+    'hb.eternal-mountain-defense.text': '5 ki: cast stoneskin on yourself (resistance to nonmagical bludgeoning, piercing and slashing, concentration)',
+    'hb.river-of-hungry-flame': 'River of Hungry Flame',
+    'hb.river-of-hungry-flame.text': '5 ki: cast wall of fire (DEX save, 5d8 fire); 6 ki casts it as a 5th-level spell',
+    'hb.wave-of-rolling-earth': 'Wave of Rolling Earth',
+    'hb.wave-of-rolling-earth.text': '6 ki: cast wall of stone (concentration). The DM rules where the wall stands and whom it traps.',
+    'discipline.breath-of-winter': 'Breath of Winter',
+    'discipline.eternal-mountain-defense': 'Eternal Mountain Defense',
+    'discipline.river-of-hungry-flame': 'River of Hungry Flame',
+    'discipline.wave-of-rolling-earth': 'Wave of Rolling Earth',
+    'cond.empty body': 'empty body',
+    'sh.cond.empty body': 'Invisible and resists all damage except force (Empty Body, 1 minute).',
+    'cond.quivering': 'quivering',
+    'sh.cond.quivering': 'Vibrations from an Open Hand monk: the monk can end them with an action (CON save or 0 HP).',
+    'cond.quivering palm': 'quivering palm',
+    'sh.cond.quivering palm': 'The next unarmed strike hit costs 3 ki and sets up vibrations in the target.',
+    'log.monkDiamond': 'Diamond Soul: rerolls the {_ab} save (1 ki)',
+    'log.monkDiamondOff': 'Diamond Soul: ki reroll off',
+    'log.monkDiamondOn': 'Diamond Soul: ki reroll on',
+    'log.monkEmptyBody': 'turns the body empty: invisible, resistant ({ki} ki left)',
+    'log.monkEmptyEnds': "{name}'s empty body becomes solid again",
+    'log.monkAstral': 'casts astral projection (the DM narrates the journey)',
+    'log.monkPerfect': 'Perfect Self: regains 4 ki',
+    'log.monkQuiverOn': 'gathers ki for a quivering palm',
+    'log.monkQuiverOff': 'lets the quivering palm go',
+    'log.monkQuiverSet': '{name} trembles with deadly vibrations',
+    'log.monkQuiverFail': 'ends the vibrations: {name} collapses (CON {sv} vs DC {dc})',
+    'log.monkQuiverOk': 'ends the vibrations: {name} holds on (CON {sv} vs DC {dc}), {dmg} necrotic',
+    'log.monkOpportunist': 'takes the opening against {name}',
+    'err.monkNoQuiver': 'No creature is quivering from your palm right now',
+    'err.monkNoOpening': 'No opening to take right now',
+    'err.monkAstralPeace': 'Astral projection takes an hour: not in combat',
   },
   de: {
     'cls.monk': 'Mönch',
@@ -479,6 +551,61 @@ export const monk: ClassDef = {
     'log.monkPulled': '{name} wird {ft} ft herangezogen',
     'extra.martial-arts': 'Kampfkunst (GES)',
     'extra.fire-snake': 'Fänge der Feuerschlange',
+    // Stufen 13-20
+    'hb.tongue-of-the-sun-and-moon': 'Zunge von Sonne und Mond',
+    'hb.tongue-of-the-sun-and-moon.text': 'Du verstehst jede gesprochene Sprache, und jede Kreatur, die eine Sprache versteht, versteht dich.',
+    'hb.diamond-soul': 'Diamantseele',
+    'hb.diamond-soul.text': 'Du bist in allen Rettungswürfen geübt. Misslingt ein Rettungswurf, wiederholst du ihn von selbst für 1 Ki (einmal pro Wurf). Hier an- und ausschalten.',
+    'hb.timeless-body': 'Zeitloser Körper',
+    'hb.timeless-body.text': 'Du alterst langsamer, Magie kann dich nicht altern lassen, und du brauchst weder Essen noch Wasser (die SL entscheidet über Alterungseffekte).',
+    'hb.empty-body': 'Leerer Körper',
+    'hb.empty-body.text': '4 Ki, Aktion: 1 Minute lang bist du unsichtbar und hast Resistenz gegen jeden Schaden außer Energieschaden.',
+    'hb.empty-body-astral': 'Leerer Körper: Astrale Projektion',
+    'hb.empty-body-astral.text': '8 Ki, außerhalb des Kampfs: wirke Astrale Projektion ohne Materialkomponenten, nur für dich. Die SL entscheidet über die Reise.',
+    'hb.perfect-self': 'Vollkommenes Selbst',
+    'hb.perfect-self.text': 'Würfelst du Initiative und hast kein Ki mehr, erhältst du 4 Ki zurück.',
+    'hb.quivering-palm': 'Bebende Hand',
+    'hb.quivering-palm.text': 'Frei, eingeschaltet: dein nächster waffenloser Treffer kostet 3 Ki und versetzt das Ziel in Schwingung (nur eine Kreatur gleichzeitig). Erneut benutzen, um es auszuschalten.',
+    'hb.quivering-palm-end': 'Bebende Hand: Beenden',
+    'hb.quivering-palm-end.text': 'Aktion: beende die Schwingung. Die Kreatur legt einen KO-Rettungswurf gegen deinen Ki-SG ab: misslungen fällt sie auf 0 TP, geschafft nimmt sie 10d10 nekrotischen Schaden.',
+    'hb.opportunist': 'Gelegenheit nutzen',
+    'hb.opportunist.text': 'Reaktion, wenn eine Kreatur im Umkreis von 1,5 m (5 ft) von einem Angriff eines anderen getroffen wird: ein Nahkampfangriff gegen sie.',
+    'hb.elemental-discipline-17': 'Elementardisziplin',
+    'hb.elemental-discipline-17.text': 'Lerne eine weitere Elementardisziplin. Du darfst jetzt bis zu 6 Ki für eine Disziplin ausgeben.',
+    'hb.breath-of-winter': 'Atem des Winters',
+    'hb.breath-of-winter.text': '6 Ki: wirke Kältekegel (18 m Kegel, KO-Rettungswurf, 8W8 Kälte)',
+    'hb.eternal-mountain-defense': 'Verteidigung des ewigen Berges',
+    'hb.eternal-mountain-defense.text': '5 Ki: wirke Steinhaut auf dich (Resistenz gegen nichtmagischen Wucht-, Stich- und Hiebschaden, Konzentration)',
+    'hb.river-of-hungry-flame': 'Fluss der hungrigen Flamme',
+    'hb.river-of-hungry-flame.text': '5 Ki: wirke Feuerwand (GES-Rettungswurf, 5W8 Feuer); 6 Ki als Zauber des 5. Grades',
+    'hb.wave-of-rolling-earth': 'Welle der rollenden Erde',
+    'hb.wave-of-rolling-earth.text': '6 Ki: wirke Steinwand (Konzentration). Wo die Wand steht und wen sie einschließt, entscheidet die SL.',
+    'discipline.breath-of-winter': 'Atem des Winters',
+    'discipline.eternal-mountain-defense': 'Verteidigung des ewigen Berges',
+    'discipline.river-of-hungry-flame': 'Fluss der hungrigen Flamme',
+    'discipline.wave-of-rolling-earth': 'Welle der rollenden Erde',
+    'cond.empty body': 'leerer Körper',
+    'sh.cond.empty body': 'Unsichtbar und resistent gegen jeden Schaden außer Energieschaden (Leerer Körper, 1 Minute).',
+    'cond.quivering': 'bebend',
+    'sh.cond.quivering': 'Schwingungen eines Mönchs der offenen Hand: er kann sie mit einer Aktion beenden (KO-Rettungswurf oder 0 TP).',
+    'cond.quivering palm': 'bebende Hand',
+    'sh.cond.quivering palm': 'Der nächste waffenlose Treffer kostet 3 Ki und versetzt das Ziel in Schwingung.',
+    'log.monkDiamond': 'Diamantseele: wiederholt den {_ab}-Rettungswurf (1 Ki)',
+    'log.monkDiamondOff': 'Diamantseele: Neuwurf für Ki aus',
+    'log.monkDiamondOn': 'Diamantseele: Neuwurf für Ki an',
+    'log.monkEmptyBody': 'löst den Körper ins Leere auf: unsichtbar, resistent ({ki} Ki übrig)',
+    'log.monkEmptyEnds': 'Der leere Körper von {name} wird wieder fest',
+    'log.monkAstral': 'wirkt Astrale Projektion (die SL erzählt die Reise)',
+    'log.monkPerfect': 'Vollkommenes Selbst: erhält 4 Ki zurück',
+    'log.monkQuiverOn': 'sammelt Ki für die bebende Hand',
+    'log.monkQuiverOff': 'lässt die bebende Hand los',
+    'log.monkQuiverSet': '{name} bebt unter tödlichen Schwingungen',
+    'log.monkQuiverFail': 'beendet die Schwingungen: {name} bricht zusammen (KO {sv} gegen SG {dc})',
+    'log.monkQuiverOk': 'beendet die Schwingungen: {name} hält stand (KO {sv} gegen SG {dc}), {dmg} nekrotisch',
+    'log.monkOpportunist': 'nutzt die Lücke gegen {name}',
+    'err.monkNoQuiver': 'Keine Kreatur schwingt gerade unter deiner bebenden Hand',
+    'err.monkNoOpening': 'Gerade gibt es keine Lücke zu nutzen',
+    'err.monkAstralPeace': 'Astrale Projektion dauert eine Stunde: nicht im Kampf',
   },
 };
 for (const f of [...monk.features, ...monk.subclasses.flatMap(x => x.features)]) if (KI_COSTS.has(f.max)) f.pool = kiPool;

@@ -5,18 +5,21 @@
 // Levels 4-12: bigger forms (shared data), Elemental Wild Shape (Moon 10: two uses, the elemental's
 // resistances on the sheet), Land's Stride (Land 6: advantage on saves against plant spells), Nature's Ward
 // (Land 10: poison damage, poisoned and diseased; a fey's / elemental's charm or fear on the DM's word).
+// Levels 13-20: Nature's Sanctuary (Land 14, `rolled`), Thousand Forms (Moon 14: ClassDef.innate), Beast Spells (18:
+// spells kept in the form, no material components; `casting`), Archdruid (20: no Wild Shape uses spent, V/S dropped).
 import { BEASTS, ELEMENTALS, PLANT_SPELLS, beastOf, crText, formRefusal, naturalRecovery, wildShapeCr, type Beast } from '../../../shared/classes/druid.ts';
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import { SKILLS, mod } from '../../../shared/classes/common.ts';
 import type { Recovery } from '../../../shared/classes/types.ts';
-import { hasFeature, slotFor, used } from '../../../shared/hotbar.ts';
+import { hasFeature, slotFor, used, clsLevel } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { resisted } from '../../../shared/statblock.ts';
 import { statsOf } from '../../../shared/spells.ts';
 import type { Ability, Character, Sheet, Token } from '../../../shared/types.ts';
 import { refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { perSquare } from '../../../shared/grid.ts';
-import { spendUse, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo, type UseOpts } from '../classes.ts';
+import { spendUse, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type HitInfo, type RolledInfo, type RollInfo, type UseOpts } from '../classes.ts';
+import { isBeastOrPlant } from './cleric.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
 import { addCond, allyNextTo, dropConds, has, heal, name, rollEv, saveRoll } from '../core.ts';
 
@@ -28,7 +31,7 @@ const shapeUses = () => FEATURES.find(x => x.id === 'wild-shape')!;
 
 /** The beast `item` names (id or name, loosely), else the favourite pick, else the strongest allowed form. */
 function pickBeast(c: Character, item?: string): Beast | string {
-  const level = statsOf(c).level, moon = isMoon(c);
+  const level = clsLevel(c, 'druid'), moon = isMoon(c);
   if (item) {
     const said = String(item).toLowerCase().trim();
     const b = BEASTS.find(x => x.id === said.replace(/[\s_]+/g, '-') || x.name.toLowerCase() === said);
@@ -43,7 +46,7 @@ function pickBeast(c: Character, item?: string): Beast | string {
 }
 
 /** Puts the creature into a beast's body (Wild Shape). */
-export function shapeInto(c: Character, me: Token | undefined, b: Beast, perSq = 1, full = false) { // perSq: cells per 5 ft square (shared/grid.ts); full: Polymorph (every score, its traits)
+export function shapeInto(c: Character, me: Token | undefined, b: Beast, perSq = 1, full = false, keepSpells = false) { // perSq: cells per 5 ft square (shared/grid.ts); full: Polymorph (every score, its traits); keepSpells: Beast Spells (druid 18)
   const sh = c.sheet, old = sh.abilities;
   const saved: Partial<Sheet> = {
     abilities: { ...old }, ac: sh.ac, speed: sh.speed, initBonus: sh.initBonus, hp: { ...sh.hp },
@@ -79,7 +82,7 @@ export function shapeInto(c: Character, me: Token | undefined, b: Beast, perSq =
   }
   sh.skills = skills;
   sh.attacks = b.attacks.map(a => ({ ...a }));
-  sh.spells = []; // no spellcasting in beast shape (concentration goes on)
+  if (!keepSpells) sh.spells = []; // no spellcasting in beast shape (concentration goes on); Beast Spells keeps them
   if (b.sprite) sh.sprite = b.sprite;
   sh.hp = { cur: b.hp, max: b.hp, temp: sh.hp.temp };
   c.form = { id: b.id, name: b.name, saved, size: me?.size, ...(full ? { full: true } : {}) };
@@ -113,21 +116,22 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       if (c.form) return refuse('err.druid.already', { name: who });
       const b = pickBeast(c, opts.item);
       if (typeof b === 'string') return b;
-      shapeInto(c, me, b, perSquare(scene(ctx.state)?.grid));
-      spendUse(c, shapeUses()); // Combat Wild Shape spends the same uses
+      shapeInto(c, me, b, perSquare(scene(ctx.state)?.grid), false, hasFeature(c, 'beast-spells'));
+      if (!hasFeature(c, 'archdruid')) spendUse(c, shapeUses()); // Combat Wild Shape spends the same uses; Archdruid: unlimited
       ctx.log('act', msg('log.druid.shape', { _beast: `beast.${b.id}` }), { who });
       return { data: { form: b.id } };
     }
     case 'elemental-wild-shape': {
       if (c.form) return refuse('err.druid.already', { name: who });
       const ws = shapeUses();
-      if (ws.max!(statsOf(c).level, c) - used(c, ws.id) < 2) return refuse('err.druid.twoUses');
+      const arch = hasFeature(c, 'archdruid');
+      if (!arch && ws.max!(clsLevel(c, 'druid'), c) - used(c, ws.id) < 2) return refuse('err.druid.twoUses');
       const said = String(opts.item || '').toLowerCase().trim().replace(/[\s_]+/g, '-');
       // no pick: the earth elemental (the most HP)
       const b = said ? ELEMENTALS.find(x => x.id === said || x.id === `${said}-elemental`) : ELEMENTALS[1];
       if (!b) return refuse('err.druid.notElemental', { beast: String(opts.item) });
-      shapeInto(c, me, b, perSquare(scene(ctx.state)?.grid));
-      spendUse(c, ws, 2);
+      shapeInto(c, me, b, perSquare(scene(ctx.state)?.grid), false, hasFeature(c, 'beast-spells'));
+      if (!arch) spendUse(c, ws, 2);
       ctx.log('act', msg('log.druid.shape', { _beast: `beast.${b.id}` }), { who });
       return { data: { form: b.id } };
     }
@@ -175,7 +179,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
     }
     case 'natural-recovery': {
       if (ctx.state.combat) return refuse('err.druid.inFight');
-      let budget = naturalRecovery(statsOf(c).level);
+      let budget = naturalRecovery(clsLevel(c, 'druid'));
       const got: number[] = [];
       if (opts.item) {
         // the player's pick from the menu ("2,1"): spent slots of levels 1-5 within the budget
@@ -216,6 +220,21 @@ export function damaged(x: DamageInfo) {
   return over;
 }
 
+/** Nature's Sanctuary (Land 14): a beast or plant attacking the druid saves (WIS, the druid's spell DC) or misses;
+ *  a success makes it immune until the next long rest (24 hours). shortcut: a natural 20 still hits, and the
+ *  creature doesn't pick another target by itself (the DM may redo the attack). */
+export function rolled(x: RolledInfo) {
+  const { ctx, att, tgt } = x;
+  if (x.nat === 1 || x.nat >= x.critOn || x.total < x.ac || att.id === tgt.id || !hasFeature(tgt, 'natures-sanctuary')) return;
+  const key = `_sanctuary:${tgt.id}`;
+  if (att.resources?.[key] || !isBeastOrPlant(ctx.state, att)) return;
+  const dc = statsOf(tgt).spellDc;
+  const sv = saveRoll(ctx, att, 'wis', undefined, dc), ok = sv >= dc;
+  ctx.log('roll', msg('log.druid.sanctuary', { target: name(att), sv, dc, _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(tgt) });
+  if (ok) (att.resources ??= {})[key] = 1;
+  else x.total = Math.min(x.total, x.ac - 1);
+}
+
 /** Pack Tactics (wolf, dire wolf): advantage when an ally stands next to the target. */
 export function attack(x: AttackInfo) {
   if (x.att.form && beastOf(x.att.form.id)?.pack && allyNextTo(x.ctx.state, x.att, x.tgt, x.ttok)) x.adv(1, 'pack tactics');
@@ -250,6 +269,15 @@ export function immune(c: Character, cond: string) {
 // Land's Stride: the plant spell being cast in this action (its first saves), keyed by the action's ctx
 const plantCast = new WeakMap<Ctx, string>();
 export function casting(x: CastingInfo) {
+  const c = x.c;
+  // Wild Shape: no spells (innate ones such as Thousand Forms' Alter Self too); Beast Spells (18): no material
+  // components; Archdruid (20): V and S needn't be given (Silence), material components work in beast shape
+  // (shortcut: costly or used-up components aren't told apart)
+  if (c.form && !c.form.full && !x.fromItem && hasFeature(c, 'revert-form')) { // revert-form: a druid in a shape
+    if (!hasFeature(c, 'beast-spells')) return refuse('err.druid.beastCast');
+    if (/M/.test(x.sp.comp) && !hasFeature(c, 'archdruid')) return refuse('err.druid.beastMaterial');
+  }
+  if (hasFeature(c, 'archdruid') && /[VS]/.test(x.sp.comp)) x.sp = { ...x.sp, comp: x.sp.comp.split(',').filter(k => k !== 'V' && k !== 'S').join(',') };
   if (PLANT_SPELLS.includes(x.key)) plantCast.set(x.ctx, x.key);
 }
 export function cast(x: CastInfo) {

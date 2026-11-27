@@ -7,7 +7,7 @@
 // change the sheet's own numbers (AC, speed, ability scores and what follows from them, max HP) are put
 // on by syncItems(c), which the server runs after every action: it keeps what it applied in
 // Sheet.itemFx and moves the sheet by the difference, so DM edits and other bonuses stay (like equip.ts).
-import { mod } from './classes/common.ts';
+import { hasSubclass, levelIn, mod } from './classes/common.ts';
 import { equipOf, fits, rangedOnly } from './equip.ts';
 import { defOf, findItem, parseLine, SLOTS, type ItemDef } from './items.ts';
 import type { Fx } from './magic/data.ts';
@@ -18,7 +18,7 @@ import type { Ability, Character, Sheet } from './types.ts';
 
 export const ATTUNE_MAX = 3;
 /** Items a creature can be attuned to at once: 3, an artificer more (Magic Item Adept 10: 4; Savant 14: 5; Master 18: 6). */
-export const attuneMax = (sh: Sheet) => (sh.classId === 'artificer' ? ATTUNE_MAX + (sh.level >= 18 ? 3 : sh.level >= 14 ? 2 : sh.level >= 10 ? 1 : 0) : ATTUNE_MAX);
+export const attuneMax = (sh: Sheet) => { const L = levelIn(sh, 'artificer'); return ATTUNE_MAX + (L >= 18 ? 3 : L >= 14 ? 2 : L >= 10 ? 1 : 0); }; // the artificer level (multiclassing)
 const DAMAGE = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder'];
 const DRAGON: Record<string, string> = { black: 'acid', blue: 'lightning', brass: 'fire', bronze: 'lightning', copper: 'acid', gold: 'fire', green: 'poison', red: 'fire', silver: 'cold', white: 'cold' };
 
@@ -34,10 +34,14 @@ export function namedType(line: string): string | undefined {
 /** Does a spellcaster's sheet cast spells (class casting, slots or a stat block's spellcasting)? */
 const castsSpells = (sh: Sheet) => !!(sh.spellcasting || sh.slots?.some(n => n > 0) || sh.spells.length);
 
+/** Use Magic Device (Thief 13), Magic Item Savant (artificer 14): class, race and level requirements of magic items don't
+ *  apply (attunement, scrolls). */
+export const ignoresItemLimits = (sh: Sheet) => (hasSubclass(sh, 'thief') && levelIn(sh, 'rogue') >= 13) || levelIn(sh, 'artificer') >= 14;
+
 /** Why this creature can't attune to the item (a message key), or undefined when it can. */
 export function attuneBlock(sh: Sheet, d: ItemDef): string | undefined {
   if (!d.attune) return 'err.noAttune';
-  if (typeof d.attune !== 'string') return;
+  if (typeof d.attune !== 'string' || ignoresItemLimits(sh)) return;
   const [kind, list = ''] = d.attune.split(':');
   const who = list.split(',');
   if (kind === 'caster') return castsSpells(sh) ? undefined : 'err.attuneCaster';

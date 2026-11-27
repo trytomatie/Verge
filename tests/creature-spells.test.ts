@@ -144,7 +144,7 @@ Cantrips (at will): fire bolt, light, mage hand, prestidigitation
 3rd level (3 slots): counterspell, fireball, fly
 4th level (3 slots): greater invisibility, ice storm
 5th level (1 slot): cone of cold
-7th level (1 slot): finger of death, teleport
+7th level (1 slot): finger of death, crown of stars, power word pain
 Actions
 Dagger. Melee or Ranged Weapon Attack: +5 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 4 (1d4 + 2) piercing damage.`;
 
@@ -184,9 +184,9 @@ test('import: 2014 Spellcasting with slots; unknown spells stay as a note', () =
   const sh = t.sheet;
   assert.deepEqual(sh.spellcasting, { ability: 'int', dc: 14, atk: 6, level: 9 }); // CR 6: 8 + 3 + 3 = 14, follows the auto numbers
   assert.deepEqual(sh.slots, [4, 3, 3, 3, 1, 0, 1]);
-  for (const k of ['fire bolt', 'light', 'magic missile', 'shield', 'misty step', 'suggestion', 'counterspell', 'fireball', 'fly', 'greater invisibility', 'ice storm', 'cone of cold']) assert.ok(sh.spells.includes(k), k);
+  for (const k of ['fire bolt', 'light', 'magic missile', 'shield', 'misty step', 'suggestion', 'counterspell', 'fireball', 'fly', 'greater invisibility', 'ice storm', 'cone of cold', 'finger of death']) assert.ok(sh.spells.includes(k), k);
   const note = sh.features.find(f => f.startsWith('Spellcasting.'));
-  assert.match(note || '', /finger of death, teleport/);
+  assert.match(note || '', /crown of stars, power word pain/); // Xanathar's, not in the data
 });
 
 test('import: 2014 Innate Spellcasting into per-day groups; the DC follows the CR when it matches', () => {
@@ -223,5 +223,6 @@ test('import: spell names match loosely', () => {
   assert.equal(matchSpell('Detect Evil and Good'), 'detect evil and good');
   assert.equal(matchSpell('mage armor (self only)'), 'mage armor');
   assert.equal(matchSpell('Black Tentacles'), "evard's black tentacles");
-  assert.equal(matchSpell('finger of death'), undefined);
+  assert.equal(matchSpell('Finger of Death'), 'finger of death');
+  assert.equal(matchSpell('crown of stars'), undefined);
 });

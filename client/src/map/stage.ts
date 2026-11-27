@@ -1,6 +1,7 @@
 // The map renderer behind <MapView>: one Pixi application, a camera (pan/zoom), the map image and grid,
 // tokens (diffed by id), movement range, dragging and WASD, aiming, and animations from game events.
 import { Application, CanvasSource, Container, Graphics, ImageSource, Rectangle, Sprite, Text, Texture } from 'pixi.js';
+import { hasRaceTrait } from '../../../shared/races.ts';
 import { errorText, t } from '../../../shared/i18n/index.ts';
 import type { GameEvent } from '../../../shared/protocol.ts';
 import type { Character, GameState, Id, Scene, Token } from '../../../shared/types.ts';
@@ -583,7 +584,7 @@ export class MapStage {
     const g = sc.grid, size = t.size || 1;
     // where the token can end its move: around the walls and enemies (shared/collision.ts crowd, the server's rule), not on others
     const others = Object.values(sc.tokens).filter(o => o.id !== t.id && !o.loot && !o.prop && !isDown(this.charOf(o)));
-    const near = crowd({ x: t.x, y: t.y, size, side: c?.side }, others.map(o => ({ x: o.x, y: o.y, size: o.size || 1, side: this.charOf(o)?.side })), perSquare(sc.grid));
+    const near = crowd({ x: t.x, y: t.y, size, side: c?.side, nimble: !!c && hasRaceTrait(c.sheet, 'halfling_nimbleness') }, others.map(o => ({ x: o.x, y: o.y, size: o.size || 1, side: this.charOf(o)?.side })), perSquare(sc.grid));
     const overlaps = near.taken;
     const fine = isFine(g), gap = fine ? 0 : 1;
     const ends = new Set<string>();

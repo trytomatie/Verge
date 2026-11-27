@@ -31,11 +31,13 @@ export const canSpend = (s: GameState, c: Character) => !has(c, 'dead') && hurt(
 
 /** Rolls `n` dice (and the song die once, if given) and heals; returns what it spent and healed. No log line. */
 function roll(ctx: Ctx, c: Character, n: number, song: number): Spent & { song: number } {
-  const p = hitDice(ctx.state, c)!;
   const one = dieHeal(c);
   let gain = 0;
-  for (let i = 0; i < n; i++) gain += one(rollEv(ctx, name(c), 'Hit die', `1d${p.die}`).total);
-  c.sheet.hitDiceUsed = p.used + n;
+  for (let i = 0; i < n; i++) {
+    const p = hitDice(ctx.state, c)!; // multiclassed: the die size can change from one die to the next
+    gain += one(rollEv(ctx, name(c), 'Hit die', `1d${p.die}`).total);
+    c.sheet.hitDiceUsed = p.used + 1;
+  }
   const hp = heal(ctx, c, gain, 'hit dice', true);
   const sang = song ? heal(ctx, c, rollEv(ctx, name(c), 'Song of Rest', `1d${song}`).total, 'Song of Rest', true) : 0;
   return { dice: n, hp: hp + sang, song: sang };

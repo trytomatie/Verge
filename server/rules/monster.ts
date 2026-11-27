@@ -14,6 +14,7 @@
 // their longest spell or shot reaches it. It walks around walls and enemies (through allies), opens a closed door
 // that is its only way (doorWay), never targets its charmer and never walks closer to what frightens it.
 import type { Attack, Character, GameState, Id, Token } from '../../shared/types.ts';
+import { hasRaceTrait } from '../../shared/races.ts';
 import { perSquare } from '../../shared/grid.ts';
 import { HIT, pickSpell, type SpellPlan } from './monster-spells.ts';
 import { castSpell, escapeSpell } from './spells.ts';
@@ -111,7 +112,7 @@ function blockers(ctx: Ctx, t: Token) {
   const s = ctx.state, me = charOfToken(s, t.id);
   // hostile by teams too (core.ts hostile): its foes count as the other side
   const others = bodies(s).filter(b => b.t.id !== t.id && !b.t.hidden && !isOut(b.c)).map(b => ({ x: b.t.x, y: b.t.y, size: b.t.size, side: me && hostile(me, b.c) ? 'foe' : 'friend' }));
-  return crowd({ x: t.x, y: t.y, size: t.size, side: 'friend' }, others, perSquare(scene(s).grid)).occupied;
+  return crowd({ x: t.x, y: t.y, size: t.size, side: 'friend', nimble: !!me && hasRaceTrait(me.sheet, 'halfling_nimbleness') }, others, perSquare(scene(s).grid)).occupied;
 }
 
 /** The scene as this token moves over it (flyers over low obstacles and difficult terrain: core.ts moveScene). */

@@ -20,4 +20,6 @@ export const SIGHT_SPELLS = [
   'hold monster', 'dominate person', 'geas', 'modify memory', 'telekinesis',
   // 6th
   'disintegrate', 'harm', 'heal', 'eyebite', 'flesh to stone', 'mass suggestion', "otto's irresistible dance", 'chain lightning',
+  // 7th-9th
+  'finger of death', 'dominate monster', 'feeblemind', 'power word stun', 'power word kill', 'true polymorph',
 ];

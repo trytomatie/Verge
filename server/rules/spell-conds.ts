@@ -5,7 +5,7 @@
 // guidance and resistance, hasted / slowed, hopeful (Beacon of Hope), warding bond, enhanced (Enhance Ability),
 // gaseous, Raise Dead's -4, the resistances (Stoneskin, Protection from Poison / Energy, Fire Shield, Warding
 // Bond, Gaseous Form), damage back (Armor of Agathys, Fire Shield), Blink, immunities (Heroism, Freedom of
-// Movement, Calm Emotions) and the creature types some spells need.
+// Movement, Calm Emotions, Mind Blank), Holy Aura and Foresight, and the creature types some spells need.
 // shortcut: Protection from Evil and Good reads a creature's type from its library entry (no type = not one of
 // them); Bestow Curse's 'wasted turn' option and Enhance Ability's carrying are narrated.
 import type { Character, GameState, SpellEffect } from '../../shared/types.ts';
@@ -64,6 +64,9 @@ export function attack(x: AttackInfo) {
   const cursed = heldBy(s, att, 'bestow curse');
   if (cursed && cursed.e.pick === 'attacks' && cursed.x.id === tgt.id) x.adv(-1, 'cursed');
   if (has(tgt, 'protected') && PROTECTED_FROM.test(typeOf(s, att))) x.adv(-1, 'protected');
+  if (has(att, 'foresight')) x.adv(1, 'foresight');
+  if (has(tgt, 'foresight')) x.adv(-1, 'foresight');
+  else if (has(tgt, 'holy aura')) x.adv(-1, 'holy aura');
   if (!a.spell) {
     const plus = weaponPlus(s, att);
     if (plus) x.bonus += `+${plus}`;
@@ -132,6 +135,8 @@ export function roll(x: RollInfo) {
     if (h) h.e.targets = h.e.targets.filter(id => id !== c.id);
   };
   if (kind === 'check') once('guidance', 'guidance');
+  if (has(c, 'foresight')) x.adv(1, 'foresight'); // checks and saves (attacks: attack())
+  if (kind === 'save' && has(c, 'holy aura')) x.adv(1, 'holy aura');
   if (kind === 'check' && x.key === 'stealth' && has(c, 'traceless')) x.bonus += '+10'; // Pass without Trace
   if (kind === 'save' && has(c, 'aura of purity')) x.adv(1, 'aura of purity'); // shortcut: every save, not only against conditions
   else once('resistance', 'resistance');
@@ -172,6 +177,7 @@ export function damaged(x: DamageInfo): number {
   let { amount } = x;
   if (!amount) return amount;
   if (type === 'thunder' && inSilence(ctx, c)) return 0; // inside Silence: immune to thunder
+  if (type === 'psychic' && has(c, 'mind blank')) return 0; // Mind Blank: immune to psychic damage
   amount = baned(ctx, c, amount, type);
   const resist =
     (has(c, 'fortified') && type === 'psychic') || // Intellect Fortress
@@ -227,6 +233,7 @@ export function immune(c: Character, cond: string, ctx?: Ctx): boolean {
   if (cond === 'frightened' && has(c, 'heroic')) return true; // Heroism
   if ((cond === 'paralyzed' || cond === 'restrained') && has(c, 'free moving')) return true; // Freedom of Movement
   if ((cond === 'charmed' || cond === 'frightened') && has(c, 'calmed')) return true; // Calm Emotions suppresses them
+  if (cond === 'charmed' && has(c, 'mind blank')) return true; // Mind Blank
   return false;
 }
 

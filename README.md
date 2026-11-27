@@ -123,7 +123,20 @@ has reconnected by itself.
   roll the hit die or take the average, pick the subclass when it's due, the new features' picks, the
   Ability Score Improvement at 4, new spells and the prepared list; a summary, then Level up. Bards, rangers,
   sorcerers, warlocks, Eldritch Knights and Arcane Tricksters may also **replace a known spell**: pick the one
-  to forget, then the one to learn instead (any level you have slots for).
+  to forget, then the one to learn instead (any level you have slots for). Every class goes to level 20 with its
+  capstone; spells go up to 9th level (7th-9th level slots, a warlock's Mystic Arcanum at 11/13/15/17).
+- **Multiclassing:** the level-up screen starts with **Class**: your classes, and every other class you could take
+  the level in. A new class needs 13 in its main abilities and in those of your classes (PHB p. 163; a greyed
+  button says which score is missing). It comes in at level 1 with only its multiclass proficiencies (light armor
+  and a skill for a rogue, shields and weapons for a barbarian, no saving throws), the average of its own hit die.
+  Features, ASIs, subclass and spells follow the level in each class; proficiency and cantrips the total. Spell slots
+  use the multiclass table (full + half paladin/ranger + a third of Eldritch Knight/Arcane Trickster + half artificer
+  rounded up); a warlock's pact slots join at their level and come back on a short rest. Hit dice: one pool per die
+  size (the biggest spent first). Extra Attack and Unarmored Defense from two classes don't stack; a Fighting Style
+  picked in one class isn't offered again. The sheet shows "Fighter 5 / Wizard 3"; old saves with that text are read
+  on load.
+- **XP:** XP from rewards adds up on the sheet; when it reaches the PHB amount for a level above yours, the level is
+  granted (milestone tables keep giving Levels and are not affected).
 - **Prepare spells:** clerics, druids, paladins (from level 2), wizards and artificers have a **Prepare spells**
   button on their character sheet (C). The window shows the spells you can prepare by level (wizards: the
   spells in your spellbook; the others: your class list), hover one for what it does. Tick up to the number
@@ -131,7 +144,8 @@ has reconnected by itself.
   least 1); domain, oath and circle spells are ticked and locked and don't count. **Save**. You can change it any
   time outside a fight (the rules say after a long rest; the DM can switch on the table rule "Prepared spells
   only after a long rest": then once after each long rest). Unprepared spells leave your bar; a wizard keeps
-  the book's rituals there to cast as rituals.
+  the book's rituals there to cast as rituals. Two preparing classes (a cleric/wizard) get a tab per class, each
+  with its own count at its own level.
 - **Copy into spellbook (wizard):** the same window lists the spell scrolls in your bag with a wizard spell of a
   level you can cast that isn't in your book yet. **Copy** costs 50 gp and 2 hours per spell level (half for
   your school's Savant) and uses the scroll up; the spell goes into your book, not yet prepared.
@@ -145,7 +159,7 @@ has reconnected by itself.
   Subclasses at 3: Alchemist (an elixir after each long rest, more for a spell slot), Armorer (Arcane Armor with
   Thunder Gauntlets or a Lightning Launcher), Artillerist (an Eldritch Cannon on the map; your bonus action fires
   it: Flamethrower, Force Ballista or Protector), Battle Smith (a Steel Defender that acts right after you, INT
-  for magic weapons). Levels 1-12 are in.
+  for magic weapons). Levels 1-20 are in.
 - **Feats:** at an Ability Score Improvement level the switch "Ability scores | Feat" offers every official
   feat instead (the 42 of the Player's Handbook, Xanathar's racial feats, Tasha's). Hover a feat for its
   rule, its +1 (half-feats), its prerequisite (unmet ones are greyed out) and how much the engine does for
@@ -354,10 +368,12 @@ has reconnected by itself.
 - **Racial traits:** Gnome Cunning gives advantage on INT, WIS and CHA saves against spells and magic items (also
   Sanctuary's save and the repeat saves of Hideous Laughter, Otto's dance, Eyebite); Fey Ancestry (elves, half-elves)
   against being charmed, and magic can't put them to sleep. Halflings: Brave (advantage against being frightened) and
-  Lucky (a natural 1 on an attack roll, or on a failed save, is rolled again). Dwarves and stout halflings: advantage on
+  Lucky (a natural 1 on an attack roll, an ability check, initiative or a failed save is rolled again), Halfling
+  Nimbleness (you move through the space of any creature larger than you). Dwarves and stout halflings: advantage on
   saves against being poisoned. Half-orcs: Relentless Endurance (dropped to 0 HP but not killed outright: 1 HP instead,
-  once per long rest) and Savage Attacks (one more weapon die on a melee crit). The DM still rolls a dragonborn's breath
-  weapon. Resistances don't stack: a raging barbarian who already resists the type (a tiefling and fire) halves it once. The race text counts too ("Elven", "Eladrin",
+  once per long rest) and Savage Attacks (one more weapon die on a melee crit). Dragonborn: **Breath Weapon** on the
+  bar (aim the line or cone like a spell: your ancestry's damage, 2d6 up to 5d6 by level, DEX or CON save for half,
+  once per short rest). Resistances don't stack: a raging barbarian who already resists the type (a tiefling and fire) halves it once. The race text counts too ("Elven", "Eladrin",
   "Shadar-kai", "Svirfneblin", "Deep Gnome"); when it names another race than the one picked at creation, the text wins.
 - **Moving on:** when the DM wants to change the scene, a card at the top says "The DM wants to move to ...".
   Press **Ready** when you are (press again to take it back); it then shows who the table still waits for.
@@ -705,8 +721,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   (each PC picks n in the popup). **Save as draft** or **Give now**. Each prepared reward shows its contents
   as icons with **Give** (asks who it's for if you left that open), **Edit**, **Duplicate** and **Delete**;
   a given reward leaves the list. Giving grants it at once (each PC gets every line; choices on Take) and
-  pops it up for their players; the list of given rewards below shows who picked what. XP is shown and
-  logged only (Verge levels by milestone; give **Levels** to level up). The AI uses `reward` and
+  pops it up for their players; the list of given rewards below shows who picked what. XP adds up on the sheet
+  and grants the level at the PHB thresholds; **Levels** level up directly (milestones). The AI uses `reward` and
   `reward_draft`.
 - **Journal** (top bar): quests (new ones start hidden; **Reveal** shows them, objectives tick on click,
   "Add to the quest's story" appends an update, DM notes stay yours), the notes players shared, People and
@@ -1283,9 +1299,10 @@ back to waiting.
   `feat=` (id or name, e.g. "Great Weapon Master") takes a feat at the first ASI level on the way, with
   `feat_ability` (the half-feat's +1) and `feat_picks` (e.g. `{"element":["fire"]}`); `create_pc` takes the
   same with a `level` of 4 or more. Prerequisites are checked. `swap_from` / `swap_to` replace a known spell
-  (bards, rangers, sorcerers, warlocks, Eldritch Knights, Arcane Tricksters).
+  (bards, rangers, sorcerers, warlocks, Eldritch Knights, Arcane Tricksters). `cls=` multiclasses: the class that
+  gains the levels (prerequisites checked).
 - `prepare_spells char=<PC>` shows what a cleric, druid, paladin, wizard or artificer prepares and can prepare;
-  `spells=[...]` sets the whole new list (outside a fight). `copy_spell char=<wizard> spell=` copies a spell
+  `spells=[...]` sets the whole new list (outside a fight); `cls=` picks which class of a multiclassed PC. `copy_spell char=<wizard> spell=` copies a spell
   scroll it carries into its spellbook (50 gp and 2 hours a level); `free=true` for a found spellbook.
 - `grant_spell char=<PC> spell=` gives a PC any spell, from any class list. A cantrip or a spell it has
   slots for is learned for good (always prepared, cast with its slots, kept on level-ups); `per=` makes it
@@ -1454,7 +1471,8 @@ spell makes or does; `look` marks those spells "note:"), `use_action`, `use_item
 `end_turn`, `say` (to someone or the party), `choose` (a dialogue answer), `react`, `death_save`,
 `try_something` (a gambit), `remember`, `recall`, `prepare_spells` (without `spells`: what it prepares and can
 prepare; with `spells`: the whole new list; outside a fight), `copy_spell` (a wizard copies a scroll into its
-spellbook). The AI DM sees AI players in `look_at_table` and must not act
+spellbook), `level_up` (a level the DM granted: without `cls` the classes it could take it in, with `cls` it
+takes it with the class's suggested picks; multiclassing included). The AI DM sees AI players in `look_at_table` and must not act
 for them.
 
 ## For developers

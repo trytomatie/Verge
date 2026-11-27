@@ -2,15 +2,18 @@
 // average), the subclass when it is due, the new features with their picks (a pick may unlock more, e.g. a
 // pact boon), the Ability Score Improvement, new spells, the prepared list, then a summary and Confirm.
 // Everything offered comes from the class data via shared/create.ts levelOffer; the server checks it again.
+// Multiclassing: the first group picks the class that gains the level (levelClasses: own classes first, others greyed
+// when an ability is below 13); a new class brings its multiclass skill / tool picks.
 import { useState } from 'react';
-import { slotsFor } from '../../../shared/classes/common.ts';
-import { featureSpells, levelOffer, pickedBefore, schoolLimit, spellCounts, spellPickKind, swappable, validateLevel, type LevelInput, type Picks } from '../../../shared/create.ts';
+import { sheetSlots } from '../../../shared/classes/common.ts';
+import { TOOL_GROUPS } from '../../../shared/backgrounds.ts';
+import { featureSpells, levelClasses, levelOffer, pickedBefore, schoolLimit, spellCounts, spellPickKind, swappable, validateLevel, type LevelInput, type Picks } from '../../../shared/create.ts';
 import { hasKey, t, tm } from '../../../shared/i18n/index.ts';
 import { ABILITIES, type Ability, type Character } from '../../../shared/types.ts';
 import { abbr, send, sign, skillLabel, toast } from '../ui.tsx';
 import { CLASSES } from '../../../shared/classes/index.ts';
 import { usePixelTip } from '../pixeltip.tsx';
-import { asList, FeatureBox, Group, label, schoolProps, SpellGrid } from './parts.tsx';
+import { asList, Choose, FeatureBox, Group, label, schoolProps, SpellGrid } from './parts.tsx';
 import { AbilityTip, SubclassTip } from './tips.tsx';
 import { FeatPick, featSummary } from './FeatPick.tsx';
 import { featAbility } from '../../../shared/feat-rules.ts';
@@ -27,9 +30,11 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
   const set = (p: Partial<LevelInput>) => setInp(o => ({ ...o, ...p }));
   const picks: Picks = inp.choices || {};
   const featAb = featAbility(inp.feat);
-  const o = levelOffer(sh, inp.subclass, picks, withAsi(sh.abilities, inp.feat ? (featAb ? { [featAb]: 1 } : {}) : inp.asi));
+  const o = levelOffer(sh, inp.subclass, picks, withAsi(sh.abilities, inp.feat ? (featAb ? { [featAb]: 1 } : {}) : inp.asi), inp.cls);
   if (!o) return null;
-  const err = validateLevel(sh, inp);
+  const options = levelClasses(sh);
+  const pickClass = (cls: typeof inp.cls) => setInp({ hp: inp.hp, cls: cls === sh.classId ? undefined : cls });
+  const err = validateLevel(sh, inp, { noFeats: !featsOn });
   const have = new Set(sh.spells.map(s => s.trim().toLowerCase()));
   const known = new Set([...(sh.profs?.skills || []), ...(sh.profs?.tools || []).map(x => x.replace(/-/g, '_'))]);
   const plan = o.plan;
@@ -48,14 +53,17 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
   const book = plan?.book ? [...[...have].filter(k => plan.spellList.includes(k)), ...asList(inp.spells), ...spFeats.filter(f => spellPickKind(plan, f) === 'known').flatMap(f => asList(picks[f.id]))] : [];
   const prepPool = plan ? (plan.book ? book : plan.spellList).filter(k => !plan.always.includes(k)) : [];
   const prepNow = inp.prepared ?? (plan?.book ? (sh.prepared || []).map(s => s.toLowerCase()) : [...have].filter(k => prepPool.includes(k)));
-  const slots = plan ? slotsFor(plan.sc.kind, o.level) : [];
+  // slots after the level: the whole sheet's (the multiclass table when there are several classes)
+  const after = o.newClass ? [...(sh.classes || [{ id: sh.classId!, level: sh.level, subclass: sh.subclass }]), { id: o.def.id, level: 1 }] : (sh.classes || []).map(e => (e.id === o.def.id ? { ...e, level: o.level } : e));
+  const slots = plan || sh.classes ? sheetSlots({ ...sh, slots: undefined, level: o.total, classes: after.length > 1 ? after : undefined }) : [];
+  const classLine = `${t(`cls.${o.def.id}`)} ${o.level - 1 || ''}${o.level > 1 ? ' → ' : ''}${o.level}`;
   const swapFrom = swappable(sh, plan); // known casters may replace one known spell
 
   const confirm = async () => {
     setBusy(true);
     const r = await send({ type: 'levelUp', char: c.id, input: inp, override: dm && !!err });
     setBusy(false);
-    if (r.ok) (toast(t('lv.done', { name: sh.name, level: o.level })), onClose());
+    if (r.ok) (toast(t('lv.done', { name: sh.name, level: o.total })), onClose());
   };
 
   return (
@@ -63,13 +71,30 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
       <div className="win col cc cc-lv" role="dialog" aria-label={t('lv.title', { name: sh.name })} onKeyDown={e => e.stopPropagation()}>
         <div className="row cc-head">
           <span className="ttl cc-title">{t('lv.title', { name: sh.name })}</span>
-          <span className="cc-lvl">{t('lv.level', { from: sh.level, to: o.level })}</span>
+          <span className="cc-lvl">{t('lv.level', { from: sh.level, to: o.total })}</span>
           <span className="grow" />
           <button className="icon-btn" onClick={onClose} aria-label={t('ui.close')}>✕</button>
         </div>
         <div className="cc-lv-body">
           <div className="col scroll cc-main">
             {tip.node}
+            {options.length > 1 && (
+              <Group title={t('lv.class')}>
+                <span className="dim">{t('lv.classHint')}</span>
+                <div className="cc-chips">{options.map(x => (
+                  <button key={x.cls} className={`chip ${o.def.id === x.cls ? 'on' : ''}`} disabled={x.missing.length > 0}
+                    title={x.missing.length ? t('lv.classNeeds', { abs: x.missing.map(g => g.map(abbr).join('/')).join(', ') }) : undefined}
+                    onClick={() => pickClass(x.cls)}>{t(`cls.${x.cls}`)}{x.level ? ` ${x.level}` : ''}</button>
+                ))}</div>
+              </Group>
+            )}
+            {o.newClass && (o.multiSkills.count > 0 || o.multiTools.length > 0) && (
+              <Group title={t('lv.multiProfs')}>
+                {o.multiSkills.count > 0 && <Choose title={t('ccw.skills')} count={o.multiSkills.count} options={o.multiSkills.from} value={asList(inp.multiSkills)} labelOf={skillLabel} disabled={x => known.has(x)} onChange={v => set({ multiSkills: v })} />}
+                {o.multiTools.map((g, i) => <Choose key={g + i} title={label('prof', g)} count={1} options={TOOL_GROUPS[g]} value={asList(inp.multiTools?.[i])} labelOf={x => label('prof', x)}
+                  onChange={v => { const next = [...(inp.multiTools || [])]; next[i] = v[0]; set({ multiTools: next }); }} />)}
+              </Group>
+            )}
             <Group title={t('lv.hp')}>
               <div className="cc-chips">
                 <button className={`chip ${inp.hp === 'roll' ? 'on' : ''}`} onClick={() => set({ hp: 'roll' })}>{t('lv.roll', { n: o.hitDie, bonus: o.hpBonus ? sign(o.hpBonus) : '' })}</button>
@@ -78,7 +103,7 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
             </Group>
             {o.subclasses.length > 0 && (
               <Group title={t('cc.subclass')}>
-                <div className="cc-chips">{o.subclasses.map(s => <button key={s.id} className={`chip ${inp.subclass === s.id ? 'on' : ''}`} {...tip.on(() => sh.classId && <SubclassTip def={CLASSES[sh.classId]} sub={s} />)} onClick={() => set({ subclass: s.id, choices: {}, cantrips: [], spells: [] })}>{t(`sub.${s.id}`)}</button>)}</div>
+                <div className="cc-chips">{o.subclasses.map(s => <button key={s.id} className={`chip ${inp.subclass === s.id ? 'on' : ''}`} {...tip.on(() => <SubclassTip def={CLASSES[o.def.id]} sub={s} />)} onClick={() => set({ subclass: s.id, choices: {}, cantrips: [], spells: [] })}>{t(`sub.${s.id}`)}</button>)}</div>
               </Group>
             )}
             <Group title={t('lv.features')}>
@@ -134,7 +159,7 @@ export function LevelUp({ c, dm, onClose }: { c: Character; dm?: boolean; onClos
           </div>
           <aside className="col cc-side cc-summary">
             <span className="ttl">{t('lv.summary')}</span>
-            <span>{t('lv.level', { from: sh.level, to: o.level })}{o.sub ? ` · ${t(`sub.${o.sub.id}`)}` : ''}</span>
+            <span>{t('lv.level', { from: sh.level, to: o.total })} · {classLine}{o.sub ? ` · ${t(`sub.${o.sub.id}`)}` : ''}</span>
             <span>{t('lv.hp')}: {sh.hp.max} → {inp.hp === 'avg' ? sh.hp.max + o.avgHp : `${sh.hp.max} + d${o.hitDie}${o.hpBonus ? sign(o.hpBonus) : ''}`}</span>
             {o.profTo !== o.profFrom && <span className="cc-up">{t('lv.prof', { from: sign(o.profFrom), to: sign(o.profTo) })}</span>}
             {slots.length > 0 && <span>{t('lv.slots', { slots: slots.join(' / ') })}</span>}

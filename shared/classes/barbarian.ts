@@ -1,8 +1,8 @@
 // Barbarian (PHB p. 46). Behaviour: server/rules/classes/barbarian.ts. Checklist: docs/classes.md.
 import { msg } from '../i18n/msg.ts';
-import { at, feat, mod } from './common.ts';
+import { at, feat, mod, levelIn } from './common.ts';
 import type { ClassDef } from './types.ts';
-import type { Character } from '../types.ts';
+import type { Character, Sheet } from '../types.ts';
 
 /** Rage damage bonus by barbarian level. */
 export const rageBonus = at({ 1: 2, 9: 3, 16: 4 });
@@ -29,7 +29,19 @@ export const aspectOf = (c: Character) => c.sheet.choices?.['aspect-of-the-beast
 /** Brutal Critical: extra weapon damage dice on a melee critical hit. */
 export const brutalDice = at({ 9: 1, 13: 2, 17: 3 });
 /** Barbarian level of a creature (0 when it isn't one). */
-const barbLevel = (c: Character) => (c.sheet.classId === 'barbarian' ? c.sheet.level || 1 : 0);
+const barbLevel = (c: Character) => levelIn(c.sheet, 'barbarian');
+/** The animal picked for Totemic Attunement (level 14), if any. */
+export const attunementOf = (c: Character) => c.sheet.choices?.['totemic-attunement'] as string | undefined;
+
+/** Primal Champion (20th level): +4 STR and CON (at most 24), applied at the level-up; the higher CON raises max HP
+ *  for every level (PHB: a CON modifier change counts back to level 1). */
+function primalChampion(sh: Sheet) {
+  const was = mod(sh.abilities.con);
+  sh.abilities = { ...sh.abilities, str: Math.min(24, sh.abilities.str + 4), con: Math.min(24, sh.abilities.con + 4) };
+  const up = (mod(sh.abilities.con) - was) * Math.max(1, sh.level);
+  sh.hp.max += up;
+  sh.hp.cur += up;
+}
 
 const d = (id: string) => () => msg(`hb.${id}.text`);
 
@@ -46,7 +58,7 @@ export const barbarian: ClassDef = {
   equipment: [['Greataxe', 'A martial melee weapon'], ['Two handaxes', 'A simple weapon'], ["Explorer's pack, 4 javelins"]],
   // Unarmored Defense: 10 + DEX + CON (+ a shield) without armor, if that beats the sheet's AC
   ac: (c, ac) => {
-    if (c.sheet.classId !== 'barbarian' || wearsArmor(c)) return ac;
+    if (!levelIn(c.sheet, 'barbarian') || wearsArmor(c)) return ac;
     const a = c.sheet.abilities, shield = c.sheet.inventory.some(i => /\bshield\b/i.test(i)) ? 2 : 0;
     return Math.max(ac, 10 + mod(a.dex) + mod(a.con) + shield);
   },
@@ -63,6 +75,9 @@ export const barbarian: ClassDef = {
     feat('feral-instinct', 'Feral Instinct', 7, { text: d('feral-instinct') }),
     feat('brutal-critical', 'Brutal Critical', 9, { cost: 'free', target: 'none', passive: true, text: L => msg('hb.brutal-critical.text', { n: brutalDice(L) }) }),
     feat('relentless-rage', 'Relentless Rage', 11, { cost: 'free', target: 'none', passive: true, text: d('relentless-rage') }),
+    feat('persistent-rage', 'Persistent Rage', 15, { text: d('persistent-rage') }),
+    feat('indomitable-might', 'Indomitable Might', 18, { text: d('indomitable-might') }),
+    feat('primal-champion', 'Primal Champion', 20, { text: d('primal-champion'), gain: primalChampion }),
   ],
   subclasses: [
     {
@@ -73,6 +88,7 @@ export const barbarian: ClassDef = {
         feat('frenzy-attack', 'Frenzied Strike', 3, { cost: 'bonus', target: 'token', text: d('frenzy-attack') }),
         feat('mindless-rage', 'Mindless Rage', 6, { text: d('mindless-rage') }),
         feat('intimidating-presence', 'Intimidating Presence', 10, { cost: 'action', target: 'token', rangeFt: 30, text: d('intimidating-presence') }),
+        feat('retaliation', 'Retaliation', 14, { cost: 'reaction', target: 'token', text: d('retaliation') }),
       ],
     },
     {
@@ -87,6 +103,8 @@ export const barbarian: ClassDef = {
         feat('aspect-of-the-beast', 'Aspect of the Beast', 6, { text: d('aspect-of-the-beast'), choices: { count: 1, options: ['bear', 'eagle', 'wolf'], key: 'aspect' } }),
         feat('spirit-walker', 'Spirit Walker', 10, { text: d('spirit-walker') }),
         feat('ritual-commune-nature', 'Commune with Nature (ritual)', 10, { peace: 'err.ritualFight', cost: 'action', target: 'self', text: d('ritual-commune-nature') }),
+        feat('totemic-attunement', 'Totemic Attunement', 14, { text: d('totemic-attunement'), choices: { count: 1, options: ['bear', 'eagle', 'wolf'], key: 'attunement' } }),
+        feat('wolf-knockdown', 'Wolf Knockdown', 14, { cost: 'bonus', target: 'token', text: d('wolf-knockdown'), when: c => attunementOf(c) === 'wolf' }),
       ],
     },
   ],
@@ -186,6 +204,31 @@ export const barbarian: ClassDef = {
     'why.wolf totem': 'wolf totem',
     'why.exhausted': 'exhausted',
     'extra.rage': 'rage',
+    // levels 13-20
+    'hb.persistent-rage': 'Persistent Rage',
+    'hb.persistent-rage.text': 'Your rage no longer fades when a turn passes without attacking or taking damage. It ends early only when you are knocked out or you end it.',
+    'hb.indomitable-might': 'Indomitable Might',
+    'hb.indomitable-might.text': 'If the total of a STR check (Athletics too) is lower than your STR score, you use the score instead.',
+    'hb.primal-champion': 'Primal Champion',
+    'hb.primal-champion.text': 'Your STR and CON go up by 4 (at most 24), and your maximum HP rises with the CON. Your rages are unlimited.',
+    'hb.retaliation': 'Retaliation',
+    'hb.retaliation.text': 'Reaction when a creature within 5 ft damages you with an attack: make one melee weapon attack against it.',
+    'hb.totemic-attunement': 'Totemic Attunement',
+    'hb.totemic-attunement.text': 'Pick a totem animal again for a gift while raging. Bear: foes next to you have disadvantage on attacks against anyone but you. Eagle: you can fly at your walking speed, but fall if you end your turn in the air (the DM rules on it). Wolf: after a melee weapon hit, knock that creature prone as a bonus action (Large or smaller).',
+    'hb.wolf-knockdown': 'Wolf Knockdown',
+    'hb.wolf-knockdown.text': 'While raging, after you hit a creature with a melee weapon attack this turn: bonus action, it is knocked prone if it is Large or smaller.',
+    'attunement.bear': 'Bear',
+    'attunement.eagle': 'Eagle',
+    'attunement.wolf': 'Wolf',
+    'attunement.bear.text': 'Bear: while you rage, hostile creatures next to you have disadvantage on attacks against anyone but you (or another bear-attuned barbarian). Not creatures that can\'t be frightened.',
+    'attunement.eagle.text': 'Eagle: while you rage, you can fly at your walking speed; you fall if you end your turn in the air (the DM rules on it).',
+    'attunement.wolf.text': 'Wolf: while you rage, after a melee weapon hit you can knock the creature prone as a bonus action (Large or smaller).',
+    'why.bear attunement': 'bear totem',
+    'log.retaliation': 'strikes back at {name}',
+    'log.wolfKnockdown': 'knocks {name} prone',
+    'err.noRetaliation': 'Nothing to strike back at right now',
+    'err.wolfNoHit': 'Hit that creature with a melee weapon this turn first',
+    'err.wolfTooBig': '{name} is too big to knock down',
   },
   de: {
     'cls.barbarian': 'Barbar',
@@ -283,5 +326,30 @@ export const barbarian: ClassDef = {
     'why.wolf totem': 'Wolfstotem',
     'why.exhausted': 'erschöpft',
     'extra.rage': 'Kampfrausch',
+    // Stufen 13-20
+    'hb.persistent-rage': 'Anhaltender Kampfrausch',
+    'hb.persistent-rage.text': 'Dein Kampfrausch verfliegt nicht mehr, wenn ein Zug ohne Angriff und ohne erlittenen Schaden vergeht. Er endet vorzeitig nur, wenn du bewusstlos wirst oder ihn beendest.',
+    'hb.indomitable-might': 'Unbezwingbare Kraft',
+    'hb.indomitable-might.text': 'Ist das Ergebnis einer ST-Probe (auch Athletik) niedriger als dein ST-Wert, zählt stattdessen der Wert.',
+    'hb.primal-champion': 'Urzeitlicher Champion',
+    'hb.primal-champion.text': 'Deine ST und KO steigen um 4 (höchstens 24), deine maximalen TP steigen mit der KO. Deine Kampfräusche sind unbegrenzt.',
+    'hb.retaliation': 'Vergeltung',
+    'hb.retaliation.text': 'Reaktion, wenn dir eine Kreatur im Umkreis von 1,5 m (5 ft) mit einem Angriff Schaden zufügt: ein Nahkampfwaffenangriff gegen sie.',
+    'hb.totemic-attunement': 'Totemeinstimmung',
+    'hb.totemic-attunement.text': 'Wähle erneut ein Totemtier für eine Gabe im Kampfrausch. Bär: Feinde neben dir haben Nachteil auf Angriffe gegen alle außer dir. Adler: du fliegst mit deiner Bewegungsrate, fällst aber, wenn du deinen Zug in der Luft beendest (die SL entscheidet). Wolf: nach einem Nahkampfwaffentreffer wirfst du die Kreatur als Bonusaktion zu Boden (höchstens groß).',
+    'hb.wolf-knockdown': 'Wolfsangriff',
+    'hb.wolf-knockdown.text': 'Im Kampfrausch, nachdem du eine Kreatur in diesem Zug mit einem Nahkampfwaffenangriff getroffen hast: Bonusaktion, sie wird umgeworfen, wenn sie höchstens groß ist.',
+    'attunement.bear': 'Bär',
+    'attunement.eagle': 'Adler',
+    'attunement.wolf': 'Wolfsgeist',
+    'attunement.bear.text': 'Bär: im Kampfrausch haben feindliche Kreaturen neben dir Nachteil auf Angriffe gegen alle außer dir (oder einem anderen Bären-Barbaren). Nicht Kreaturen, die nicht verängstigt werden können.',
+    'attunement.eagle.text': 'Adler: im Kampfrausch fliegst du mit deiner Bewegungsrate; du fällst, wenn du deinen Zug in der Luft beendest (die SL entscheidet).',
+    'attunement.wolf.text': 'Wolf: im Kampfrausch kannst du eine Kreatur nach einem Nahkampfwaffentreffer als Bonusaktion umwerfen (höchstens groß).',
+    'why.bear attunement': 'Bärentotem',
+    'log.retaliation': 'schlägt zurück gegen {name}',
+    'log.wolfKnockdown': 'wirft {name} zu Boden',
+    'err.noRetaliation': 'Gerade gibt es nichts, wogegen du zurückschlagen kannst',
+    'err.wolfNoHit': 'Triff diese Kreatur zuerst in diesem Zug mit einer Nahkampfwaffe',
+    'err.wolfTooBig': '{name} ist zu groß, um sie umzuwerfen',
   },
 };

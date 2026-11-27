@@ -37,8 +37,12 @@ export interface Sheet {
   // class data (shared/classes); PCs have it, NPCs usually not (their rules come from the cls text and features)
   classId?: ClassId;
   subclass?: string; // subclass id ('life', 'champion')
+  // multiclassing (shared/classes/common.ts classLevels): every class with its level and subclass, the first is
+  // classId / subclass above and `level` is the total. Unset = a single class (classId at `level`).
+  classes?: { id: ClassId; level: number; subclass?: string }[];
   choices?: Record<string, string | string[]>; // feature id -> pick(s): 'fighting-style': 'defense', 'expertise': ['stealth', ...]
   profs?: { skills: string[]; expertise?: string[]; armor: string[]; weapons: string[]; tools: string[] }; // proficiencies (skills/saves totals stay in skills/saves)
+  xp?: number; // experience points from XP rewards (server/rewards.ts); a PHB threshold crossed grants the level
   hitDiceUsed?: number; // spent hit dice (there are `level` of them, size from the class)
   prepared?: string[]; // prepared spells of prepared casters; unset = every spell in `spells` counts as prepared
   background?: string;

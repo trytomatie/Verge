@@ -144,7 +144,7 @@ export const createHandlers: Record<string, Handler> = {
     if (!dm && !c.levelUps) return refuse('err.cc.noLevel');
     const sh = c.sheet;
     const inp = a.input;
-    const o = sh.classId ? levelOffer(sh, inp?.subclass) : null;
+    const o = sh.classId ? levelOffer(sh, inp?.subclass, undefined, sh.abilities, inp?.cls) : null;
     if (!o) return refuse(sh.classId ? 'err.cc.maxLevel' : 'err.cc.noClass');
     if (!(dm && a.override)) {
       const err = validateLevel(sh, inp, { noFeats: ctx.state.settings.feats === false });

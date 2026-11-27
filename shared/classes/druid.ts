@@ -1,7 +1,7 @@
 // Druid (PHB p. 64). Behaviour: server/rules/classes/druid.ts. Checklist: docs/classes.md.
 import { msg } from '../i18n/msg.ts';
 import type { Attack, Character } from '../types.ts';
-import { TERRAINS, at, feat, nonEmpty, preparedFull, recoveryPicks } from './common.ts';
+import { TERRAINS, at, feat, nonEmpty, preparedFull, recoveryPicks, classLevel, hasSubclass, levelIn } from './common.ts';
 import type { ClassDef, PickOption } from './types.ts';
 
 /** Circle of the Land: circle spells by the chosen terrain (Sheet.choices['circle-spells']) and druid level. */
@@ -98,7 +98,7 @@ export const naturalRecovery = (level: number) => Math.ceil(level / 2);
 
 /** The bar's form menu: the beasts allowed now (name, CR / AC / HP / speed as the hint). */
 export const formPicks = (c: Character): PickOption[] => {
-  const level = c.sheet.level || 1, moon = c.sheet.subclass === 'moon';
+  const level = classLevel(c.sheet, 'druid'), moon = hasSubclass(c.sheet, 'moon');
   return BEASTS.filter(b => !formRefusal(b, level, moon)).map(b => ({ id: b.id, name: b.name, nameMsg: msg(`beast.${b.id}`), hint: msg('hb.wild-shape.hint', { cr: crText(b.cr), ac: b.ac, hp: b.hp, speed: b.speed }) }));
 };
 
@@ -136,7 +136,14 @@ export const druid: ClassDef = {
     // the Wild Shape table steps (PHB p. 66): sheet and level-up screen; the limits are in wildShapeCr / formRefusal
     feat('wild-shape-4', 'Wild Shape Improvement', 4, { text: () => msg('hb.wild-shape-4.text') }),
     feat('wild-shape-8', 'Wild Shape Improvement', 8, { text: () => msg('hb.wild-shape-8.text') }),
+    feat('timeless-body-druid', 'Timeless Body', 18, { text: () => msg('hb.timeless-body-druid.text') }),
+    // the druid's spells stay on the bar in Wild Shape; spells with material components are refused (server casting)
+    feat('beast-spells', 'Beast Spells', 18, { text: () => msg('hb.beast-spells.text') }),
+    // Wild Shape spends no uses; spells lose their V and S components (Silence), material ones work in beast shape
+    feat('archdruid', 'Archdruid', 20, { text: () => msg('hb.archdruid.text') }),
   ],
+  // Thousand Forms (Moon 14): Alter Self at will
+  innate: sh => (hasSubclass(sh, 'moon') && levelIn(sh, 'druid') >= 14 ? [{ per: 0, spells: ['alter self'] }] : []),
   subclasses: [
     {
       id: 'land', name: 'Circle of the Land',
@@ -149,12 +156,14 @@ export const druid: ClassDef = {
       },
       features: [
         feat('land-cantrip', 'Bonus Cantrip', 2, { text: () => msg('hb.land-cantrip.text'), choices: { count: 1, options: DRUID_CANTRIPS, key: 'sp' } }),
-        feat('natural-recovery', 'Natural Recovery', 2, { peace: 'err.druid.inFight', cost: 'free', target: 'self', max: () => 1, rest: 'long', picks: c => nonEmpty(recoveryPicks(c, naturalRecovery(c.sheet.level))), text: L => msg('hb.natural-recovery.text', { n: naturalRecovery(L) }) }),
+        feat('natural-recovery', 'Natural Recovery', 2, { peace: 'err.druid.inFight', cost: 'free', target: 'self', max: () => 1, rest: 'long', picks: c => nonEmpty(recoveryPicks(c, naturalRecovery(classLevel(c.sheet, 'druid')))), text: L => msg('hb.natural-recovery.text', { n: naturalRecovery(L) }) }),
         feat('circle-spells', 'Circle Spells', 3, { text: () => msg('hb.circle-spells.text'), choices: { count: 1, options: TERRAINS, key: 'terrain' } }),
         // advantage against plant spells by itself; the bar entry tells the DM you walk through terrain unhindered
         feat('lands-stride-druid', "Land's Stride", 6, { cost: 'free', target: 'self', text: () => msg('hb.lands-stride-druid.text') }),
         // poison damage, poisoned and diseased by itself; the bar entry shakes off a fey's or elemental's charm / fear (DM checks the source)
         feat('natures-ward', "Nature's Ward", 10, { cost: 'free', target: 'self', text: () => msg('hb.natures-ward.text') }),
+        // a beast or plant attacking the druid makes a WIS save first (server/rules/classes/druid.ts rolled)
+        feat('natures-sanctuary', "Nature's Sanctuary", 14, { text: () => msg('hb.natures-sanctuary.text') }),
       ],
     },
     {
@@ -167,6 +176,8 @@ export const druid: ClassDef = {
         feat('primal-strike', 'Primal Strike', 6, { text: () => msg('hb.primal-strike.text') }),
         // two Wild Shape uses at once (a bonus action through Combat Wild Shape); counts as 1 while both are free
         feat('elemental-wild-shape', 'Elemental Wild Shape', 10, { cost: 'bonus', target: 'self', when: c => !c.form, picks: elementalPicks, max: (_L, c) => Math.floor(shapesLeft(c) / 2), text: () => msg('hb.elemental-wild-shape.text') }),
+        // Alter Self at will (the class's innate spells above)
+        feat('thousand-forms', 'Thousand Forms', 14, { text: () => msg('hb.thousand-forms.text') }),
       ],
     },
   ],
@@ -207,6 +218,19 @@ export const druid: ClassDef = {
     'hb.primal-strike.text': "Your attacks in beast shape count as magical against resistance to nonmagical attacks",
     'hb.elemental-wild-shape': 'Elemental Wild Shape',
     'hb.elemental-wild-shape.text': 'Spend two Wild Shape uses at once to become an air, earth, fire or water elemental (CR 5, its resistances and immunities). Whirlwind, Earth Glide, Fire Form and Whelm are up to the DM',
+    'hb.timeless-body-druid': 'Timeless Body',
+    'hb.timeless-body-druid.text': 'You age only 1 year for every 10 that pass, and magic cannot age you',
+    'hb.beast-spells': 'Beast Spells',
+    'hb.beast-spells.text': "You can cast your spells in Wild Shape, except those with material components",
+    'hb.archdruid': 'Archdruid',
+    'hb.archdruid.text': 'Wild Shape as often as you like. Your spells need no verbal or somatic components, nor material ones without a cost (in beast shape too)',
+    'hb.natures-sanctuary': "Nature's Sanctuary",
+    'hb.natures-sanctuary.text': 'A beast or plant that attacks you makes a WIS save against your spell DC: on a failure the attack misses (it may pick another target), on a success it is immune for 24 hours',
+    'hb.thousand-forms': 'Thousand Forms',
+    'hb.thousand-forms.text': 'You can cast Alter Self at will',
+    'log.druid.sanctuary': "Nature's Sanctuary: {target} rolls WIS {sv} vs DC {dc}, {_res}",
+    'err.druid.beastCast': "You can't cast spells in beast shape",
+    'err.druid.beastMaterial': "In beast shape you can't provide material components",
     'beast.polar-bear': 'Polar Bear',
     'beast.saber-toothed-tiger': 'Saber-Toothed Tiger',
     'beast.rhinoceros': 'Rhinoceros',
@@ -291,6 +315,19 @@ export const druid: ClassDef = {
     'hb.primal-strike.text': 'Deine Angriffe in Tiergestalt gelten als magisch gegen Resistenz gegen nichtmagische Angriffe',
     'hb.elemental-wild-shape': 'Elementare Tiergestalt',
     'hb.elemental-wild-shape.text': 'Verbrauche zwei Tiergestalt-Ladungen auf einmal und werde zu einem Luft-, Erd-, Feuer- oder Wasserelementar (HG 5, mit seinen Resistenzen und Immunitäten). Wirbelwind, Erdgleiten, Feuergestalt und Überfluten entscheidet der SL',
+    'hb.timeless-body-druid': 'Zeitloser Körper',
+    'hb.timeless-body-druid.text': 'Du alterst nur 1 Jahr für alle 10 Jahre, und Magie kann dich nicht altern lassen',
+    'hb.beast-spells': 'Tierzauber',
+    'hb.beast-spells.text': 'Du kannst deine Zauber in Tiergestalt wirken, außer solche mit Materialkomponenten',
+    'hb.archdruid': 'Erzdruide',
+    'hb.archdruid.text': 'Tiergestalt so oft du willst. Deine Zauber brauchen keine verbalen oder Gestenkomponenten und keine Materialkomponenten ohne Kosten (auch in Tiergestalt)',
+    'hb.natures-sanctuary': 'Zuflucht der Natur',
+    'hb.natures-sanctuary.text': 'Ein Tier oder eine Pflanze, die dich angreift, macht einen WE-Rettungswurf gegen deinen Zauber-SG: misslingt er, verfehlt der Angriff (es kann ein anderes Ziel wählen); gelingt er, ist es 24 Stunden lang immun',
+    'hb.thousand-forms': 'Tausend Gestalten',
+    'hb.thousand-forms.text': 'Du kannst Selbstveränderung beliebig oft wirken',
+    'log.druid.sanctuary': 'Zuflucht der Natur: {target} würfelt WE {sv} gegen SG {dc}, {_res}',
+    'err.druid.beastCast': 'In Tiergestalt kannst du keine Zauber wirken',
+    'err.druid.beastMaterial': 'In Tiergestalt kannst du keine Materialkomponenten bereitstellen',
     'beast.polar-bear': 'Eisbär',
     'beast.saber-toothed-tiger': 'Säbelzahntiger',
     'beast.rhinoceros': 'Nashorn',

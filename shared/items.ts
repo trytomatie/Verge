@@ -243,6 +243,17 @@ mc('ivory-statuette', 'Ivory statuette (1,500 gp)', 'Elfenbeinstatuette (1.500 G
 mc('feast-bowl', 'Gem-encrusted bowl (1,000 gp)', 'Edelsteinbesetzte Schale (1.000 GM)', 1000, 'generic_item');
 mc('gem-vessel', 'Gem vessel (500 gp)', 'Edelsteingefäß (500 GM)', 500);
 mc('secret-chest', 'Exquisite chest and replica (5,050 gp)', 'Kostbare Truhe mit Nachbildung (5.050 GM)', 5050, 'backpack');
+// 7th-9th level spells
+mc('diamond-1000', 'Diamond (1,000 gp)', 'Diamant (1.000 GM)', 1000);
+mc('diamond-5000', 'Diamond (5,000 gp)', 'Diamant (5.000 GM)', 5000);
+mc('diamonds-25000', 'Diamonds (25,000 gp)', 'Diamanten (25.000 GM)', 25000);
+mc('ruby-dust-1500', 'Ruby dust (1,500 gp)', 'Rubinstaub (1.500 GM)', 1500);
+mc('gem-dust-5000', 'Gem dust (5,000 gp)', 'Edelsteinstaub (5.000 GM)', 5000);
+mc('opal-dust-1000', 'Diamond and opal dust (1,000 gp)', 'Diamant- und Opalstaub (1.000 GM)', 1000);
+mc('jacinth-1000', 'Jacinth (1,000 gp)', 'Hyazinth (1.000 GM)', 1000);
+mc('forked-rod', 'Forked metal rod (250 gp)', 'Gegabelter Metallstab (250 GM)', 250, 'generic_item');
+mc('reliquary-1000', 'Tiny reliquary (1,000 gp)', 'Winziges Reliquiar (1.000 GM)', 1000, 'amulet');
+mc('jade-circlet', 'Jade circlet (1,500 gp)', 'Jadereif (1.500 GM)', 1500, 'ring');
 
 /* -------------------------------------------------------------------- magic items */
 

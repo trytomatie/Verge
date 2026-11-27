@@ -68,7 +68,7 @@ test('wizard: levels 1 -> 12 through the levelUp action, for every school', () =
     assert.ok(sb.book.some(k => SPELLS[k].lvl === 6), `${s.id}: a 6th-level spell`);
     assert.equal(sb.maxLevel, 6);
     const feats = featuresOf(c()).map(f => f.id);
-    for (const f of s.features.filter(f => !f.when)) assert.ok(feats.includes(f.id), `${s.id}: ${f.id}`);
+    for (const f of s.features.filter(f => !f.when && f.level <= 12)) assert.ok(feats.includes(f.id), `${s.id}: ${f.id}`);
     assert.ok(hotbarOf(table.state, id).entries.length > 0);
   }
 });

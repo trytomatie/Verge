@@ -925,15 +925,16 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         const far = inRange([t]);
         if (far) return far;
         if (!has(tc, 'dead')) return refuse('err.notDead', { name: name(tc) });
-        if (tc.resources?.dust) return refuse('err.dust', { name: name(tc) }); // disintegrated
+        if (tc.resources?.dust && key !== 'true resurrection') return refuse('err.dust', { name: name(tc) }); // disintegrated
         const late = !!tc.resources?.staleDead || (!!s.combat && s.combat.round - (tc.resources?.deadAt ?? s.combat.round) > 10);
         if (key === 'revivify' && late) return refuse('err.tooLongDead', { name: name(tc) }); // Revivify: within a minute
         cast(t);
-        if (key === 'raise dead') {
+        if (key === 'raise dead' || key === 'resurrection') {
           (tc.resources ??= {}).raised = 4; // -4 to attacks, saves and checks, one less each long rest
           addCond(tc, 'raised');
         }
-        tc.sheet.hp.cur = 1;
+        if (tc.resources?.dust) delete tc.resources.dust; // True Resurrection: a new body
+        tc.sheet.hp.cur = /resurrection/.test(key) ? tc.sheet.hp.max : 1; // Resurrection, True Resurrection: all its hit points
         tc.deathSaves = undefined;
         dropConds(tc, x => x === 'dead' || x === 'down' || x === 'stable');
         ctx.log('act', msg('log.revive', { name: name(tc) }), { who });
@@ -950,9 +951,11 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
       const amount = Math.max(1, rollEv(ctx, who, `${nm} -> ${chars.map(x => name(x!)).join(', ')}`, `${dmg}${bonus ? signed(bonus) : ''}`).total);
       const most = (chars as Character[]).some(x => has(x, 'hopeful')) ? Math.max(1, rollEv(ctx, who, `${nm} (Beacon of Hope)`, `${maxDice(dmg)}${bonus ? signed(bonus) : ''}`).total) : amount;
       list.forEach(t => cast(t));
+      let pool = amount; // Mass Heal: one amount shared out in the order picked
       for (const x of chars as Character[]) {
         if (sp.living && (/undead|construct/.test(typeOf(s, x)))) continue; // Prayer of Healing, Mass Heal: not undead or constructs
-        heal(ctx, x, has(x, 'hopeful') ? most : amount, nm); // Beacon of Hope: the most the dice can give
+        if (sp.pool) pool -= pool > 0 ? heal(ctx, x, pool, nm) : 0;
+        else heal(ctx, x, has(x, 'hopeful') ? most : amount, nm); // Beacon of Hope: the most the dice can give
         for (const cond of sp.cures || []) {
           if (!has(x, cond)) continue;
           dropConds(x, y => y === cond);
@@ -1128,7 +1131,7 @@ export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: 
     }
     if (!sp.save || (sp.willing && !hostile(c, x))) {
       // no save on the cast (Otto's Irresistible Dance), or a willing creature (Levitate on an ally): it simply happens
-      hits.push({ char: x.id, damage: rolled, type: sp.type, cond: sp.cond, by: c.id });
+      hits.push({ char: x.id, damage: sp.slay ? x.sheet.hp.cur + x.sheet.hp.temp : rolled, type: sp.type, cond: sp.cond, by: c.id }); // Power Word Kill: all of it
       out[name(x)] = 'failed';
       failedAll.push(x.id);
       if (sp.cond) failed.push(x.id);
@@ -1159,9 +1162,9 @@ export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: 
   settle(ctx, `${name(c)}: ${title(key)}`, hits);
   for (const x of chars) {
     const lost = (before.get(x.id) || 0) - x.sheet.hp.cur;
-    if (sp.dust && x.sheet.hp.cur <= 0 && !has(x, 'dead') && lost > 0) {
-      setDead(ctx, x); // Disintegrate: dust, a PC too
-      (x.resources ??= {}).dust = 1;
+    if ((sp.dust || sp.slay) && x.sheet.hp.cur <= 0 && !has(x, 'dead') && lost > 0) {
+      setDead(ctx, x); // Disintegrate: dust, a PC too; Power Word Kill: dead
+      if (sp.dust) (x.resources ??= {}).dust = 1;
     }
     if (sp.drainMax && lost > 0) {
       x.sheet.hp.max = Math.max(1, x.sheet.hp.max - lost); // Harm: the maximum drops too, for an hour

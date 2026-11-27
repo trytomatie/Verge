@@ -164,6 +164,19 @@ export const COMPONENTS: Record<string, { item: string; or?: string[]; consumed?
   "heroes' feast": { item: 'feast-bowl', consumed: true },
   'magic jar': { item: 'gem-vessel' },
   'programmed illusion': { item: 'jade-dust-25', consumed: true },
+  // 7th-9th level (shortcut: Imprisonment's 500 gp per Hit Die and Clone's 2,000 gp vessel are the DM's)
+  'forcecage': { item: 'ruby-dust-1500', consumed: true },
+  'plane shift': { item: 'forked-rod' },
+  'resurrection': { item: 'diamond-1000', consumed: true },
+  'sequester': { item: 'gem-dust-5000', consumed: true },
+  'simulacrum': { item: 'ruby-dust-1500', consumed: true },
+  'symbol': { item: 'opal-dust-1000', consumed: true },
+  'clone': { item: 'diamond-1000', consumed: true },
+  'holy aura': { item: 'reliquary-1000' },
+  'astral projection': { item: 'jacinth-1000', consumed: true },
+  'gate': { item: 'diamond-5000' },
+  'shapechange': { item: 'jade-circlet' },
+  'true resurrection': { item: 'diamonds-25000', consumed: true },
 };
 
 /** A spell's costly component: undefined when it has none; else the item and the bag line holding it (-1 when

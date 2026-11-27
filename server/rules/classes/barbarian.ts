@@ -4,17 +4,19 @@
 // _relentless (Relentless Rage tries since the last rest), `_ipx:<char id>` (that creature saved against Intimidating
 // Presence: immune until a long rest). On the frightened creature: `_ipBy:<barbarian id>` (the round it was last
 // frightened or kept frightened; on the target so a long rest of the barbarian doesn't lose it).
-import { aspectOf, brutalDice, exhaustionOf, rageBonus, totemOf, wearsHeavy } from '../../../shared/classes/barbarian.ts';
+// Levels 13-20: _retaliate (turn stamp: a creature next to you just damaged you, Retaliation may answer), `_wolf:<char id>`
+// (turn stamp of a raging melee weapon hit on that creature: Wolf Knockdown).
+import { aspectOf, attunementOf, brutalDice, exhaustionOf, rageBonus, totemOf, wearsHeavy } from '../../../shared/classes/barbarian.ts';
 import { mod } from '../../../shared/classes/common.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
-import { hasFeature, turnInfo, weaponsOf } from '../../../shared/hotbar.ts';
+import { hasFeature, turnInfo, weaponsOf, clsLevel, humanPlays } from '../../../shared/hotbar.ts';
 import { msg, nest } from '../../../shared/i18n/index.ts';
-import { statsOf, weaponInfo } from '../../../shared/spells.ts';
+import { checkBonus, statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Character, Token } from '../../../shared/types.ts';
-import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { resist, sheetCost, spendUse, type AttackInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo } from '../classes.ts';
+import { charOfToken, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
+import { hooks as classHooks, offerReaction, resist, sheetCost, spendUse, type AttackInfo, type AttackedInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
-import { addCond, addDash, bodies, dropConds, adjFt, gap, has, hostile, isOut, name, rollEv, saveRoll, setExhaustion, stamp } from '../core.ts';
+import { addCond, bodies, dropConds, adjFt, gap, has, hostile, isOut, name, rollEv, saveRoll, setDead, sizeSq, stamp, addDash, setExhaustion } from '../core.ts';
 import type { AttackSpec } from '../core.ts';
 import { endConcentration } from '../spells.ts';
 
@@ -24,6 +26,13 @@ const done = (f: Feature): Result => ({ data: { done: f.id } });
 // Rage and Reckless Attack only work with Strength: a finesse weapon counts when STR is the better score
 const strMelee = (c: Character, a: AttackSpec) => a.melee && !a.spell && (!a.finesse || c.sheet.abilities.str >= c.sheet.abilities.dex);
 const NO_SENSE = ['blinded', 'deafened', 'incapacitated', 'asleep', 'paralyzed', 'stunned', 'unconscious', 'down'];
+const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'petrified'];
+const canReact = (ctx: Ctx, c: Character) => !isOut(c) && !INCAP.some(x => has(c, x)) && !c.ask && ctx.state.combat?.economy[c.id]?.reaction !== false;
+/** A melee weapon reaching `ft` (a real one before the unarmed strike). */
+const meleeWeapon = (c: Character, ft = 0) => {
+  const ws = weaponsOf(c).filter(w => weaponInfo(w).reach > 0 && weaponInfo(w).reach >= ft);
+  return ws.find(w => !/unarmed/i.test(w.name)) || ws[0];
+};
 
 export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[]): Result {
   const who = name(c), s = ctx.state, r = res(c);
@@ -46,7 +55,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       calm(ctx, c);
       endConcentration(ctx, c, true); // no concentration while raging
       ctx.emit({ type: 'anim', token: me.id, anim: 'rage' });
-      ctx.log('act', msg('log.rages', nest(f.text!(statsOf(c).level), '_text')), { who });
+      ctx.log('act', msg('log.rages', nest(f.text!(clsLevel(c, 'barbarian')), '_text')), { who });
       return done(f);
     case 'reckless-attack':
       if (s.combat && r._atk === stamp(s)) return refuse('err.recklessLate');
@@ -102,6 +111,26 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       addDash(c);
       ctx.log('act', msg('log.eagleDash'), { who });
       return done(f);
+    case 'retaliation': {
+      const t = targets[0], tc = t && charOfToken(s, t.id);
+      if (!t || !tc || r._retaliate !== stamp(s)) return refuse('err.noRetaliation');
+      const w = meleeWeapon(c, gap(s, me, t));
+      if (!w) return refuse('err.noMeleeWeapon');
+      delete r._retaliate;
+      ctx.log('act', msg('log.retaliation', { name: name(tc) }), { who });
+      return weaponAttack(ctx, c, me, w, t);
+    }
+    case 'wolf-knockdown': {
+      if (!has(c, 'raging')) return refuse('err.notRaging');
+      const t = liveTarget(ctx, targets);
+      if (isRefusal(t)) return t;
+      if (r[`_wolf:${t.c.id}`] !== stamp(s)) return refuse('err.wolfNoHit');
+      if (sizeSq(s, t.t) > 2) return refuse('err.wolfTooBig', { name: name(t.c) });
+      delete r[`_wolf:${t.c.id}`];
+      const down = addCond(t.c, 'prone', ctx);
+      if (down) ctx.log('act', msg('log.wolfKnockdown', { name: name(t.c) }), { who });
+      return { data: { done: f.id, prone: down } };
+    }
   }
   return refuse('err.featPassive', { name: f.name });
 }
@@ -186,18 +215,46 @@ export function attack(x: AttackInfo) {
     const wolf = bodies(s).find(b => b.c.id !== att.id && b.c.side === att.side && has(b.c, 'raging') && totemOf(b.c) === 'wolf' && hasFeature(b.c, 'totem-spirit') && hostile(b.c, tgt) && gap(s, b.t, x.ttok) <= adjFt(s));
     if (wolf) x.adv(1, 'wolf totem');
   }
+  // Totemic Attunement (bear): a raging bear-attuned barbarian next to the attacker draws its attacks; attacks on anyone
+  // else (but another bear-attuned barbarian) have disadvantage. Creatures that can't be frightened ignore it.
+  // shortcut: "can see or hear you" isn't checked
+  const bear = (b: Character) => has(b, 'raging') && attunementOf(b) === 'bear' && hasFeature(b, 'totemic-attunement');
+  if (!bear(tgt) && !(att.libraryId && s.library[att.libraryId]?.condImmune?.includes('frightened'))) {
+    const near = bodies(s).find(b => b.c.id !== att.id && bear(b.c) && hostile(b.c, att) && !isOut(b.c) && gap(s, b.t, x.atok) <= adjFt(s));
+    if (near && !classHooks.immune(att, 'frightened')) x.adv(-1, 'bear attunement');
+  }
 }
 
 /** Rage: extra damage on Strength melee weapon hits. Brutal Critical: extra weapon dice on a melee crit, rolled
  *  apart and added as a number (the crit would double them otherwise). */
 export function hit(x: HitInfo) {
-  if (has(x.att, 'raging') && strMelee(x.att, x.a)) x.extra(`+${rageBonus(statsOf(x.att).level)}`, 'rage');
+  if (has(x.att, 'raging') && strMelee(x.att, x.a)) x.extra(`+${rageBonus(clsLevel(x.att, 'barbarian'))}`, 'rage');
   const die = /d(\d+)/.exec(x.a.dmg)?.[1];
   if (x.crit && x.a.melee && !x.a.spell && die && hasFeature(x.att, 'brutal-critical')) {
-    const n = brutalDice(statsOf(x.att).level);
+    const n = brutalDice(clsLevel(x.att, 'barbarian'));
     const r = rollEv(x.ctx, name(x.att), 'Brutal Critical', `${n}d${die}`);
     x.extra(`+${r.total}`, 'brutal');
   }
+}
+
+/** Wolf attunement: a raging melee weapon hit opens Wolf Knockdown on that creature this turn. Retaliation: a creature
+ *  within 5 ft damaged the berserker with an attack (a player is asked; NPCs and AI-played berserkers strike at once,
+ *  unless the hit drops them). */
+export function attacked(x: AttackedInfo) {
+  const { ctx, att, tgt, a, out } = x, s = ctx.state;
+  if (x.hit && a.melee && !a.spell && has(att, 'raging') && attunementOf(att) === 'wolf' && hasFeature(att, 'totemic-attunement')) res(att)[`_wolf:${tgt.id}`] = stamp(s);
+  if (!x.hit || out.held || out.damage <= 0 || att.id === tgt.id || !hostile(tgt, att) || !hasFeature(tgt, 'retaliation') || !canReact(ctx, tgt)) return;
+  if (gap(s, x.ttok, x.atok) > adjFt(s) || isOut(att)) return;
+  const w = meleeWeapon(tgt, gap(s, x.ttok, x.atok));
+  if (!w) return;
+  res(tgt)._retaliate = stamp(s);
+  if (humanPlays(s, tgt)) return void offerReaction(ctx, tgt, 'retaliation', att);
+  if (out.damage >= tgt.sheet.hp.cur + tgt.sheet.hp.temp && !has(tgt, 'raging')) return; // falls before it can strike back
+  delete res(tgt)._retaliate;
+  const eco = s.combat?.economy[tgt.id];
+  if (eco) eco.reaction = false;
+  ctx.log('act', msg('log.retaliation', { name: name(att) }), { who: name(tgt) });
+  weaponAttack(ctx, tgt, x.ttok, w, x.atok);
 }
 
 /** Rage: resistance to bludgeoning, piercing and slashing (Bear totem: everything but psychic). */
@@ -236,6 +293,11 @@ export function roll(x: RollInfo) {
   // Aspect of the Bear: plain STR checks (push, pull, lift, break), not Athletics
   if (x.kind === 'check' && x.key === 'str' && aspectOf(c) === 'bear' && hasFeature(c, 'aspect-of-the-beast')) x.adv(1, 'bear aspect');
   if (x.kind === 'save' && x.ability === 'dex' && hasFeature(c, 'danger-sense') && !NO_SENSE.some(k => has(c, k))) x.adv(1, 'danger sense');
+  // Indomitable Might: a STR check totals at least the STR score (as the lowest natural die that gets there)
+  if (x.kind === 'check' && x.ability === 'str' && hasFeature(c, 'indomitable-might')) {
+    const need = c.sheet.abilities.str - checkBonus(c.sheet, x.key);
+    if (need > 1) x.min = Math.max(x.min || 0, need);
+  }
 }
 
 /** Reckless Attack ends; a rage counts down its minute and ends when you are knocked out. */
@@ -251,9 +313,10 @@ export function turnStart(ctx: Ctx, c: Character) {
 /** A rage fades when your turn ends without an attack on a foe or damage taken since your last turn. */
 export function turnEnd(ctx: Ctx, c: Character) {
   fears(ctx, c);
+  for (const k of Object.keys(c.resources || {})) if (k.startsWith('_wolf:')) delete c.resources![k];
   if (!hasFeature(c, 'rage')) return;
   const r = res(c);
-  if (has(c, 'raging') && !r._fed) endRage(ctx, c, true);
+  if (has(c, 'raging') && !r._fed && !hasFeature(c, 'persistent-rage')) endRage(ctx, c, true); // Persistent Rage: no fading
   delete r._fed;
 }
 
@@ -262,6 +325,7 @@ export function turnEnd(ctx: Ctx, c: Character) {
 export function rest(ctx: Ctx, c: Character) {
   settleFrenzy(ctx, c);
   delete res(c)._relentless;
+  delete res(c)._retaliate;
   for (const o of Object.values(ctx.state.characters)) if (o.resources && `_ipBy:${c.id}` in o.resources) endFright(ctx, o, c.id);
   for (const k of Object.keys(c.resources || {}).filter(x => x.startsWith('_ipBy:'))) endFright(ctx, c, k.slice(6));
 }

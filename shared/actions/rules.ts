@@ -37,7 +37,7 @@ export const rulesActions = [
   act('levelUp', { char: id(), input: input().optional(), override: bool().optional() }),
 
   // server/rules/classui.ts
-  act('prepareSpells', { char: id(), spells: arr(str(NAME), 200) }),
+  act('prepareSpells', { char: id(), spells: arr(str(NAME), 200), cls: str(NAME).optional() }),
   act('copySpell', { char: id(), spell: str(NAME), free: bool().optional() }),
 
   // server/rules/doors.ts

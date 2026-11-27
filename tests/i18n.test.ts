@@ -47,7 +47,7 @@ const SAME_IN_GERMAN = new Set([
   'beast.panther', 'companion.panther', 'pactweapon.rapier', 'item.rapier', 'item.pike', 'item.hammer', 'item.sack', 'ce.side.neutral', 'side.neutral',
   'ce.tac.boss', 'ce.sc.ab.cha', 'pick.cha', 'skill.religion', 'pick.religion', 'pick.halt', 'replay.pause', 'desk.launch.port', 'spage.link',
   'invite.link', 'seat.run.error', 'dice.normal', 'sh.math', 'sh.init.t', 'dm.initiative', 'dm.drawer.left', 'log.initiative', 'scn.soundAuto',
-  'draw.tool.text', 'ho.text', 'jr.f.status', 'shop.preset.alchemist',
+  'draw.tool.text', 'ho.text', 'jr.f.status', 'shop.preset.alchemist', 'sp.symbol',
   // short tags and the creature editor's examples in the English stat block format its import reads
   'ce.dmgTag.resist', 'ce.dmgTag.immune', 'ce.rangePh', 'ce.plusPh', 'ce.importPh',
 ]);

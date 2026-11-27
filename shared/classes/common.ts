@@ -2,7 +2,7 @@
 // fighting styles, proficiency labels. No imports from the rest of shared/ (see types.ts).
 import type { Ability, Character, Sheet } from '../types.ts';
 import { msg } from '../i18n/msg.ts';
-import type { Choice, ClassFeature, PickOption } from './types.ts';
+import type { Choice, ClassFeature, ClassId, PickOption } from './types.ts';
 
 /** A feature in one line: feat('danger-sense', 'Danger Sense', 2, { passive: true }). */
 export const feat = (id: string, name: string, level: number, o: Partial<ClassFeature> = {}): ClassFeature => ({ id, name, level, ...o });
@@ -20,6 +20,90 @@ export const SKILLS: Record<string, Ability> = {
 export const SKILL_KEYS = Object.keys(SKILLS);
 // Natural Explorer (ranger) and Circle of the Land (druid); label key `terrain.<x>`
 export const TERRAINS = ['arctic', 'coast', 'desert', 'forest', 'grassland', 'mountain', 'swamp', 'underdark'];
+
+/* ------------------------------------------------------------------ multiclassing */
+
+/** One class of a character: its level in that class and its subclass. */
+export interface ClassLevel {
+  id: ClassId;
+  level: number;
+  subclass?: string;
+}
+type ClassSheet = Pick<Sheet, 'classes' | 'classId' | 'level' | 'subclass'>;
+
+/** Every class of a sheet with its level (Sheet.classes when multiclassed, else the one class at the sheet's level).
+ *  Empty for sheets without a class id (NPCs: statsOf reads their cls text). */
+export function classLevels(sh: ClassSheet): ClassLevel[] {
+  if (sh.classes && sh.classes.length > 1) return sh.classes;
+  return sh.classId ? [{ id: sh.classId, level: Math.max(1, Math.min(20, sh.level || 1)), subclass: sh.subclass }] : [];
+}
+/** The sheet's level in one class; 0 when it doesn't have that class. */
+export const levelIn = (sh: ClassSheet, cls: ClassId) => classLevels(sh).find(e => e.id === cls)?.level || 0;
+/** The level a class's feature works at: the level in that class, else (a feature named on an NPC sheet or brought
+ *  by a feat) the character level. The same as sh.level for single-class sheets. */
+export const classLevel = (sh: ClassSheet, cls: ClassId) => levelIn(sh, cls) || Math.max(1, sh.level || 1);
+/** Has this subclass (in any of its classes). */
+export const hasSubclass = (sh: ClassSheet, sub: string) => sh.subclass === sub || classLevels(sh).some(e => e.subclass === sub);
+/** A multiclassed sheet (two or more classes). */
+export const isMulti = (sh: ClassSheet) => classLevels(sh).length > 1;
+
+type CasterKind = 'full' | 'half' | 'third' | 'pact' | 'artificer';
+/** Spell slots of a multiclassed spellcaster (PHB p. 164): full caster levels + half of paladin / ranger levels
+ *  (rounded down) + a third of Eldritch Knight / Arcane Trickster levels (down) + half of artificer levels (up), on the
+ *  full caster table. One spellcasting class alone uses its own table. Pact Magic slots are added at their own level. */
+export function multiSlots(parts: { kind?: CasterKind; level: number }[]): number[] {
+  const casters = parts.filter(p => p.kind && p.kind !== 'pact');
+  let out: number[] = [];
+  if (casters.length === 1) out = slotsFor(casters[0].kind!, casters[0].level);
+  else if (casters.length > 1) {
+    const cl = casters.reduce((n, p) => n + (p.kind === 'full' ? p.level : p.kind === 'half' ? Math.floor(p.level / 2) : p.kind === 'third' ? Math.floor(p.level / 3) : Math.ceil(p.level / 2)), 0);
+    out = cl ? slotsFor('full', cl) : [];
+  }
+  const pact = parts.find(p => p.kind === 'pact');
+  if (pact) {
+    // shortcut: Pact Magic slots join the pool at their level (both kinds cast any of the character's spells, PHB); a short
+    // rest gives back up to that many slots of that level (warlock rest), whichever pool they were spent from
+    const ps = slotsFor('pact', pact.level), lvl = ps.length;
+    out = Array.from({ length: Math.max(out.length, lvl) }, (_, i) => (out[i] || 0) + (i === lvl - 1 ? ps[i] : 0));
+  }
+  return out;
+}
+
+/** Multiclassing prerequisites (PHB p. 163; artificer: TCE): each group needs 13 in one of its abilities (fighter: STR
+ *  or DEX; monk: DEX and WIS). A character needs them for its current classes and the new one. */
+export const MULTI_REQ: Record<ClassId, Ability[][]> = {
+  barbarian: [['str']], bard: [['cha']], cleric: [['wis']], druid: [['wis']], fighter: [['str', 'dex']], monk: [['dex'], ['wis']],
+  paladin: [['str'], ['cha']], ranger: [['dex'], ['wis']], rogue: [['dex']], sorcerer: [['cha']], warlock: [['cha']], wizard: [['int']], artificer: [['int']],
+};
+/** The abilities a class still needs for multiclassing (empty = it may). */
+export const multiMissing = (ab: Record<Ability, number>, cls: ClassId): Ability[][] => MULTI_REQ[cls].filter(g => !g.some(a => (ab[a] || 0) >= 13));
+/** Proficiencies a class gives when a character multiclasses into it (PHB p. 164; TCE): far fewer than at level 1, no
+ *  saving throws. `skills`: that many skill picks (from `from`, else any skill). */
+export const MULTI_PROFS: Record<ClassId, { armor?: string[]; weapons?: string[]; tools?: string[]; skills?: number; from?: string[] }> = {
+  barbarian: { armor: ['shields'], weapons: ['simple', 'martial'] },
+  bard: { armor: ['light'], skills: 1, tools: ['instrument'] },
+  cleric: { armor: ['light', 'medium', 'shields'] },
+  druid: { armor: ['light', 'medium', 'shields'] },
+  fighter: { armor: ['light', 'medium', 'shields'], weapons: ['simple', 'martial'] },
+  monk: { weapons: ['simple', 'shortsword'] },
+  paladin: { armor: ['light', 'medium', 'shields'], weapons: ['simple', 'martial'] },
+  ranger: { armor: ['light', 'medium', 'shields'], weapons: ['simple', 'martial'], skills: 1, from: ['animal_handling', 'athletics', 'insight', 'investigation', 'nature', 'perception', 'stealth', 'survival'] },
+  rogue: { armor: ['light'], skills: 1, tools: ['thieves-tools'], from: ['acrobatics', 'athletics', 'deception', 'insight', 'intimidation', 'investigation', 'perception', 'performance', 'persuasion', 'sleight_of_hand', 'stealth'] },
+  sorcerer: {},
+  warlock: { armor: ['light'], weapons: ['simple'] },
+  wizard: {},
+  artificer: { armor: ['light', 'medium', 'shields'], tools: ['thieves-tools', 'tinkers-tools'] },
+};
+
+/** Each class's caster kind (the class data's spellcasting.kind; here too because common.ts can't read the registry),
+ *  and the subclasses that bring spellcasting (Eldritch Knight, Arcane Trickster). tests/classes/multiclass.test.ts checks. */
+export const CASTER_KIND: Partial<Record<ClassId, CasterKind>> = { bard: 'full', cleric: 'full', druid: 'full', sorcerer: 'full', wizard: 'full', paladin: 'half', ranger: 'half', warlock: 'pact', artificer: 'artificer' };
+export const THIRD_CASTERS = ['eldritch-knight', 'arcane-trickster'];
+/** Max spell slots of a sheet: Sheet.slots (creatures), else the class tables (multiSlots for several classes). */
+export function sheetSlots(sh: Pick<Sheet, 'classes' | 'classId' | 'level' | 'subclass' | 'slots'>): number[] {
+  if (sh.slots) return sh.slots;
+  return multiSlots(classLevels(sh).map(e => ({ kind: CASTER_KIND[e.id] || (THIRD_CASTERS.includes(e.subclass || '') ? 'third' : undefined), level: e.level })));
+}
 
 export const mod = (score: number) => Math.floor(((Number.isFinite(score) ? score : 10) - 10) / 2);
 export const profBonus = (level: number) => 2 + Math.floor((Math.max(1, level) - 1) / 4);

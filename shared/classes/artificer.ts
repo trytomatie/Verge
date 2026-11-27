@@ -13,7 +13,7 @@ import { ARTISAN } from '../backgrounds.ts';
 import { findItem, ITEMS, parseLine } from '../items.ts';
 import { ALL_SPELLS, classSpells } from '../spells/index.ts';
 import type { Character, Sheet } from '../types.ts';
-import { at, feat, mod, preparedHalf, profBonus } from './common.ts';
+import { at, feat, mod, preparedHalf, profBonus, classLevel, hasSubclass } from './common.ts';
 import type { ClassDef, PickOption } from './types.ts';
 
 const d = (id: string) => () => msg(`hb.${id}.text`);
@@ -34,13 +34,15 @@ export interface Infusion {
 
 const INF = (id: string, name: string, level: number, kind: InfusionKind, o: Partial<Infusion> = {}): Infusion => ({ id, name, level, kind, ...o });
 
-// Replicate Magic Item: the items of TCE's table up to level 10 that the catalog has (shared/magic/data.ts)
+// Replicate Magic Item: the items of TCE's table up to level 14 that the catalog has (shared/magic/data.ts)
 const REPLICATE: [number, string][] = [
   ...['alchemy-jug', 'bag-of-holding', 'cap-of-water-breathing', 'goggles-of-night', 'rope-of-climbing', 'sending-stones', 'wand-of-magic-detection', 'wand-of-secrets'].map(k => [2, k] as [number, string]),
   ...['boots-of-elvenkind', 'cloak-of-elvenkind', 'cloak-of-the-manta-ray', 'eyes-of-charming', 'gloves-of-thievery', 'lantern-of-revealing', 'pipes-of-haunting', 'ring-of-water-walking'].map(k => [6, k] as [number, string]),
   ...['boots-of-striding-and-springing', 'boots-of-the-winterlands', 'bracers-of-archery', 'brooch-of-shielding', 'cloak-protection', 'eyes-of-the-eagle', 'gauntlets-of-ogre-power', 'gloves-of-missile-snaring',
     'gloves-of-swimming-and-climbing', 'hat-of-disguise', 'headband-of-intellect', 'helm-of-telepathy', 'medallion-of-thoughts', 'necklace-of-adaptation', 'periapt-of-wound-closure', 'pipes-of-the-sewers',
     'ring-of-jumping', 'ring-of-mind-shielding', 'slippers-of-spider-climbing', 'winged-boots'].map(k => [10, k] as [number, string]),
+  ...['amulet-of-health', 'arcane-propulsion-arm', 'belt-of-hill-giant-strength', 'boots-of-levitation', 'boots-of-speed', 'bracers-of-defense', 'cloak-of-the-bat', 'dimensional-shackles', 'gem-of-seeing',
+    'horn-of-blasting', 'ring-of-free-action', 'ring-of-protection', 'ring-of-the-ram'].map(k => [14, k] as [number, string]),
 ];
 
 export const INFUSIONS: Infusion[] = [
@@ -67,9 +69,9 @@ export const RESIST_TYPES = ['acid', 'cold', 'fire', 'force', 'lightning', 'necr
 /** Infusions known (TCE table) and items infused at once (+2 for an Armorer from level 9: Armor Modifications). */
 export const infusionsKnown = at({ 2: 4, 6: 6, 10: 8, 14: 10, 18: 12 });
 export const infusedMaxAt = at({ 2: 2, 6: 3, 10: 4, 14: 5, 18: 6 });
-export const infusedMax = (c: Character) => infusedMaxAt(c.sheet.level || 1) + (c.sheet.subclass === 'armorer' && (c.sheet.level || 1) >= 9 ? 2 : 0);
+export const infusedMax = (c: Character) => infusedMaxAt(classLevel(c.sheet, 'artificer')) + (hasSubclass(c.sheet, 'armorer') && classLevel(c.sheet, 'artificer') >= 9 ? 2 : 0);
 /** The infusions this artificer knows (its picks). */
-export const knownInfusions = (sh: Sheet) => ['infusions', 'infusions-6', 'infusions-10'].flatMap(k => asList(sh.choices?.[k]));
+export const knownInfusions = (sh: Sheet) => ['infusions', 'infusions-6', 'infusions-10', 'infusions-14', 'infusions-18'].flatMap(k => asList(sh.choices?.[k]));
 /** What it has infused now, oldest first. */
 export const infusedOf = (sh: Sheet) => asList(sh.choices?.infused).map(x => ({ inf: x.slice(0, x.indexOf('|')), line: x.slice(x.indexOf('|') + 1) }));
 
@@ -107,7 +109,7 @@ export function fitsInfusion(inf: Infusion, line: string): boolean {
 
 /** The "Infuse Item" menu: each known infusion of the artificer's level, on each item it fits. */
 function infusePicks(c: Character): PickOption[] | undefined {
-  const L = c.sheet.level || 1, out: PickOption[] = [];
+  const L = classLevel(c.sheet, 'artificer'), out: PickOption[] = [];
   const lines = [...new Set(c.sheet.inventory.map(l => parseLine(l).name))];
   for (const id of knownInfusions(c.sheet)) {
     const inf = INFUSION[id];
@@ -133,7 +135,7 @@ export const elixirsAt = at({ 3: 1, 6: 2, 15: 3 });
 export const MODELS = ['guardian', 'infiltrator'];
 export const modelOf = (c: Character) => String(c.sheet.choices?.['armor-model'] || 'guardian');
 /** Is the Armorer's Arcane Armor on (set by the bar action, kept in Sheet.choices: it outlasts rests)? */
-export const arcaneOn = (c: Character) => c.sheet.subclass === 'armorer' && (c.sheet.level || 1) >= 3 && c.sheet.choices?.['arcane-armor'] === 'on';
+export const arcaneOn = (c: Character) => hasSubclass(c.sheet, 'armorer') && classLevel(c.sheet, 'artificer') >= 3 && c.sheet.choices?.['arcane-armor'] === 'on';
 /** Eldritch Cannon (Artillerist): the three kinds; the one on the map is `resources._cannonKind` (index + 1). */
 export const CANNONS = ['flamethrower', 'force-ballista', 'protector'];
 export const cannonOf = (c: Character) => CANNONS[(c.resources?._cannonKind || 0) - 1];
@@ -161,11 +163,11 @@ const menu = (ids: string[], key: string) => (): PickOption[] => ids.map(id => (
 
 /** A Steel Defender (Battle Smith), stat block from TCE: HP 2 + INT + 5 x level, the artificer's spell attack. */
 export function defenderSheet(c: Character, spellAtk: number): Sheet {
-  const L = c.sheet.level || 1, p = profBonus(L), hp = Math.max(1, 2 + intMod(c) + 5 * L);
+  const L = classLevel(c.sheet, 'artificer'), p = profBonus(c.sheet.level || 1), hp = Math.max(1, 2 + intMod(c) + 5 * L);
   return {
     name: 'Steel Defender', race: 'Construct', level: L,
     abilities: { str: 14, dex: 12, con: 14, int: 4, wis: 10, cha: 6 },
-    ac: 15, speed: 40, initBonus: 1, hp: { cur: hp, max: hp, temp: 0 },
+    ac: 15 + (L >= 15 && hasSubclass(c.sheet, 'battle-smith') ? 2 : 0), speed: 40, initBonus: 1, hp: { cur: hp, max: hp, temp: 0 }, // Improved Defender: +2
     saves: { dex: 1 + p, con: 2 + p }, saveProf: ['dex', 'con'], skills: { athletics: 2 + p, perception: 2 * p },
     attacks: [{ name: 'Force-Empowered Rend', bonus: spellAtk, damage: `1d8+${p} force` }],
     spells: [], features: ['Repair', 'Deflect Attack', 'Vigilant'], inventory: [], gold: 0, immune: ['poison'],
@@ -174,7 +176,7 @@ export function defenderSheet(c: Character, spellAtk: number): Sheet {
 }
 /** A Homunculus Servant (infusion), TCE: HP 1 + INT + level, Force Strike with the artificer's spell attack. */
 export function homunculusSheet(c: Character, spellAtk: number): Sheet {
-  const L = c.sheet.level || 1, p = profBonus(L), hp = Math.max(1, 1 + intMod(c) + L);
+  const L = classLevel(c.sheet, 'artificer'), p = profBonus(c.sheet.level || 1), hp = Math.max(1, 1 + intMod(c) + L);
   return {
     name: 'Homunculus Servant', race: 'Construct', level: L,
     abilities: { str: 4, dex: 15, con: 12, int: 10, wis: 10, cha: 7 },
@@ -187,7 +189,7 @@ export function homunculusSheet(c: Character, spellAtk: number): Sheet {
 }
 /** An Eldritch Cannon (Artillerist): AC 18, HP 5 x level; it acts only through the artificer's bonus action. */
 export function cannonSheet(c: Character, kind: string): Sheet {
-  const L = c.sheet.level || 1, hp = 5 * L;
+  const L = classLevel(c.sheet, 'artificer'), hp = 5 * L;
   return {
     name: 'Eldritch Cannon', race: 'Object', level: L,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
@@ -220,11 +222,13 @@ export const artificer: ClassDef = {
   },
   // spells without a slot: the Spell-Storing Item's spell (when it isn't prepared too) and Restorative Reagents' Lesser Restoration
   innate: sh => {
-    const L = sh.level || 1, n = Math.max(1, mod(sh.abilities.int)), have = new Set(sh.spells.map(s => s.trim().toLowerCase()));
+    const L = classLevel(sh, 'artificer'), n = Math.max(1, mod(sh.abilities.int)), have = new Set(sh.spells.map(s => s.trim().toLowerCase()));
     const out: { per: number; spells: string[] }[] = [];
     const stored = storedSpell(sh);
     if (L >= 11 && stored && ALL_SPELLS[stored] && !have.has(stored)) out.push({ per: n, spells: [stored] });
-    if (L >= 9 && sh.subclass === 'alchemist' && !have.has('lesser restoration')) out.push({ per: n, spells: ['lesser restoration'] });
+    if (L >= 9 && hasSubclass(sh, 'alchemist') && !have.has('lesser restoration')) out.push({ per: n, spells: ['lesser restoration'] });
+    // Chemical Mastery (15): Greater Restoration and Heal once each per long rest, no slot
+    if (L >= 15 && hasSubclass(sh, 'alchemist')) out.push({ per: 1, spells: ['greater restoration', 'heal'].filter(k => ALL_SPELLS[k]) });
     return out;
   },
   subclassLevel: 3,
@@ -239,6 +243,11 @@ export const artificer: ClassDef = {
     feat('infusions-10', 'Infusions', 10, { text: d('infusions-10'), choices: { count: 2, options: upTo(10), key: 'infusion' } }),
     feat('magic-item-adept', 'Magic Item Adept', 10, { text: d('magic-item-adept') }),
     feat('spell-storing-item', 'Spell-Storing Item', 11, { peace: 'err.art.fight', cost: 'action', picks: storePicks, text: d('spell-storing-item') }),
+    feat('infusions-14', 'Infusions', 14, { text: d('infusions-14'), choices: { count: 2, options: upTo(14), key: 'infusion' } }),
+    feat('magic-item-savant', 'Magic Item Savant', 14, { text: d('magic-item-savant') }),
+    feat('infusions-18', 'Infusions', 18, { text: d('infusions-18'), choices: { count: 2, options: upTo(18), key: 'infusion' } }),
+    feat('magic-item-master', 'Magic Item Master', 18, { text: d('magic-item-master') }),
+    feat('soul-of-artifice', 'Soul of Artifice', 20, { cost: 'reaction', passive: true, text: d('soul-of-artifice') }),
   ],
   subclasses: [
     {
@@ -248,6 +257,7 @@ export const artificer: ClassDef = {
         feat('experimental-elixir', 'Experimental Elixir', 3, { cost: 'action', picks: menu(ELIXIRS, 'elixir'), text: L => msg('hb.experimental-elixir.text', { n: elixirsAt(L) }) }),
         feat('alchemical-savant', 'Alchemical Savant', 5, { text: d('alchemical-savant') }),
         feat('restorative-reagents', 'Restorative Reagents', 9, { text: d('restorative-reagents') }),
+        feat('chemical-mastery', 'Chemical Mastery', 15, { text: d('chemical-mastery') }),
       ],
     },
     {
@@ -263,6 +273,8 @@ export const artificer: ClassDef = {
         feat('dampening-field', 'Dampening Field', 3, { when: c => modelOf(c) === 'infiltrator', text: d('dampening-field') }),
         feat('extra-attack-armorer', 'Extra Attack', 5, { cost: 'free', target: 'none', passive: true, text: d('extra-attack-armorer') }),
         feat('armor-modifications', 'Armor Modifications', 9, { text: d('armor-modifications') }),
+        feat('perfected-armor-guardian', 'Perfected Armor', 15, { cost: 'reaction', passive: true, target: 'token', rangeFt: 30, when: c => modelOf(c) === 'guardian', max: (_L, c) => profBonus(c.sheet.level || 1), rest: 'long', text: d('perfected-armor-guardian') }),
+        feat('perfected-armor-infiltrator', 'Perfected Armor', 15, { when: c => modelOf(c) === 'infiltrator', text: d('perfected-armor-infiltrator') }),
       ],
     },
     {
@@ -276,6 +288,7 @@ export const artificer: ClassDef = {
         feat('arcane-firearm', 'Arcane Firearm', 5, { text: d('arcane-firearm') }),
         feat('explosive-cannon', 'Explosive Cannon', 9, { text: d('explosive-cannon') }),
         feat('cannon-detonate', 'Cannon: Detonate', 9, { cost: 'action', when: c => !!cannonOf(c), text: d('cannon-detonate') }),
+        feat('fortified-position', 'Fortified Position', 15, { text: d('fortified-position') }),
       ],
     },
     {
@@ -289,6 +302,7 @@ export const artificer: ClassDef = {
         feat('defender-deflect', 'Deflect Attack', 3, { when: () => false, text: d('defender-deflect') }),
         feat('extra-attack-battle-smith', 'Extra Attack', 5, { cost: 'free', target: 'none', passive: true, text: d('extra-attack-battle-smith') }),
         feat('arcane-jolt', 'Arcane Jolt', 9, { cost: 'free', max: (_L, c) => Math.max(1, intMod(c)), rest: 'long', text: d('arcane-jolt') }),
+        feat('improved-defender', 'Improved Defender', 15, { text: d('improved-defender') }),
       ],
     },
   ],
@@ -471,6 +485,33 @@ export const artificer: ClassDef = {
     'err.art.noRoom': 'No free square next to you',
     'err.art.notConstruct': '{name} is no construct or object',
     'err.art.noSlotFor': 'No spell slot left for that',
+    'hb.infusions-14': 'More Infusions',
+    'hb.infusions-14.text': 'Two more infusions known (10 in all); five items infused at once',
+    'hb.infusions-18': 'More Infusions',
+    'hb.infusions-18.text': 'Two more infusions known (12 in all); six items infused at once',
+    'hb.magic-item-savant': 'Magic Item Savant',
+    'hb.magic-item-savant.text': 'You can attune to up to five magic items at once, and you ignore all class, race, spell and level requirements on attuning to or using a magic item',
+    'hb.magic-item-master': 'Magic Item Master',
+    'hb.magic-item-master.text': 'You can attune to up to six magic items at once',
+    'hb.soul-of-artifice': 'Soul of Artifice',
+    'hb.soul-of-artifice.text': '+1 to all your saving throws for each magic item you are attuned to. When you drop to 0 hit points and don\'t die outright, your reaction ends one of your infusions and you drop to 1 hit point instead (used by itself)',
+    'hb.chemical-mastery': 'Chemical Mastery',
+    'hb.chemical-mastery.text': 'You resist acid and poison damage and can\'t be poisoned. You cast Greater Restoration and Heal once each per long rest without a slot',
+    'hb.perfected-armor-guardian': 'Perfected Armor (Guardian)',
+    'hb.perfected-armor-guardian.text': 'Reaction when a Huge or smaller creature ends its turn within 30 ft of you: it makes a STR save or you pull it up to 25 ft toward you; if it ends next to you, you strike it with your Thunder Gauntlets. Proficiency bonus times per long rest (an online player is asked)',
+    'hb.perfected-armor-infiltrator': 'Perfected Armor (Infiltrator)',
+    'hb.perfected-armor-infiltrator.text': 'A creature your Lightning Launcher hits glows until the start of your next turn: attacks against it have advantage, and the next attack that hits it deals an extra 1d6 lightning damage',
+    'hb.fortified-position': 'Fortified Position',
+    'hb.fortified-position.text': 'Eldritch Cannon makes two cannons with one action (one slot); one bonus action fires both. You and your allies within 10 ft of a cannon have half cover: +2 AC and DEX saves',
+    'hb.improved-defender': 'Improved Defender',
+    'hb.improved-defender.text': 'Arcane Jolt deals or heals 4d6; your steel defender gains +2 AC, and its Deflect Attack deals 1d4 + your INT modifier force damage to the attacker',
+    'log.art.soul': '{name} ends an infusion ({item}) and stays up at 1 HP (Soul of Artifice)',
+    'log.art.pull': 'Perfected Armor: {name} pulls {target} {ft} ft closer',
+    'log.art.pullSave': 'Perfected Armor: {target} rolls {sv} against DC {dc}: {_res}',
+    'log.art.deflectHurt': 'Deflect Attack: {target} takes {n} force damage',
+    'err.art.noTrigger': 'That reacts to a creature ending its turn near you',
+    'why.glowing': 'glowing',
+    'extra.glowing': 'glowing',
   },
   de: {
     'cls.artificer': 'Magieschmied',
@@ -651,6 +692,33 @@ export const artificer: ClassDef = {
     'err.art.noRoom': 'Kein freies Feld neben dir',
     'err.art.notConstruct': '{name} ist weder Konstrukt noch Objekt',
     'err.art.noSlotFor': 'Dafür ist kein Zauberplatz mehr übrig',
+    'hb.infusions-14': 'Weitere Infusionen',
+    'hb.infusions-14.text': 'Zwei weitere bekannte Infusionen (insgesamt 10); fünf Gegenstände gleichzeitig infundiert',
+    'hb.infusions-18': 'Weitere Infusionen',
+    'hb.infusions-18.text': 'Zwei weitere bekannte Infusionen (insgesamt 12); sechs Gegenstände gleichzeitig infundiert',
+    'hb.magic-item-savant': 'Gelehrter magischer Gegenstände',
+    'hb.magic-item-savant.text': 'Du kannst dich auf bis zu fünf magische Gegenstände gleichzeitig einstimmen und ignorierst alle Klassen-, Volks-, Zauber- und Stufenanforderungen beim Einstimmen auf und Benutzen von magischen Gegenständen',
+    'hb.magic-item-master': 'Großmeister magischer Gegenstände',
+    'hb.magic-item-master.text': 'Du kannst dich auf bis zu sechs magische Gegenstände gleichzeitig einstimmen',
+    'hb.soul-of-artifice': 'Seele der Kunstfertigkeit',
+    'hb.soul-of-artifice.text': '+1 auf alle deine Rettungswürfe für jeden magischen Gegenstand, auf den du eingestimmt bist. Fällst du auf 0 Trefferpunkte, ohne sofort zu sterben, beendet deine Reaktion eine deiner Infusionen und du fällst stattdessen auf 1 Trefferpunkt (von selbst)',
+    'hb.chemical-mastery': 'Chemische Meisterschaft',
+    'hb.chemical-mastery.text': 'Du bist resistent gegen Säure- und Giftschaden und kannst nicht vergiftet werden. Du wirkst Vollständige Genesung und Heilung je einmal pro langer Rast ohne Zauberplatz',
+    'hb.perfected-armor-guardian': 'Vollendete Rüstung (Wächter)',
+    'hb.perfected-armor-guardian.text': 'Reaktion, wenn eine höchstens riesige Kreatur ihren Zug im Umkreis von 9 m beendet: Sie macht einen ST-Rettungswurf, oder du ziehst sie bis zu 7,5 m zu dir heran; endet sie neben dir, triffst du sie mit deinen Donnerhandschuhen. Übungsbonus-mal pro langer Rast (Spieler am Tisch werden gefragt)',
+    'hb.perfected-armor-infiltrator': 'Vollendete Rüstung (Infiltrator)',
+    'hb.perfected-armor-infiltrator.text': 'Eine von deinem Blitzwerfer getroffene Kreatur leuchtet bis zum Beginn deines nächsten Zuges: Angriffe gegen sie haben Vorteil, und der nächste Angriff, der sie trifft, macht zusätzlich 1W6 Blitzschaden',
+    'hb.fortified-position': 'Befestigte Stellung',
+    'hb.fortified-position.text': 'Unheimliche Kanone erschafft mit einer Aktion (einem Platz) zwei Kanonen; eine Bonusaktion feuert beide. Du und deine Verbündeten im Umkreis von 3 m einer Kanone habt halbe Deckung: +2 RK und GE-Rettungswürfe',
+    'hb.improved-defender': 'Verbesserter Verteidiger',
+    'hb.improved-defender.text': 'Arkaner Schlag macht oder heilt 4W6; dein Stahlverteidiger erhält +2 RK, und sein Angriff ablenken fügt dem Angreifer 1W4 + deinen IN-Modifikator Energieschaden zu',
+    'log.art.soul': '{name} beendet eine Infusion ({item}) und bleibt mit 1 TP stehen (Seele der Kunstfertigkeit)',
+    'log.art.pull': 'Vollendete Rüstung: {name} zieht {target} {ft} ft heran',
+    'log.art.pullSave': 'Vollendete Rüstung: {target} würfelt {sv} gegen SG {dc}: {_res}',
+    'log.art.deflectHurt': 'Angriff ablenken: {target} erleidet {n} Energieschaden',
+    'err.art.noTrigger': 'Das reagiert auf eine Kreatur, die ihren Zug in deiner Nähe beendet',
+    'why.glowing': 'leuchtend',
+    'extra.glowing': 'leuchtend',
   },
 };
 

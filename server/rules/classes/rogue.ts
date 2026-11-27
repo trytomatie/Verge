@@ -2,14 +2,14 @@
 import type { Feature } from '../../../shared/classes/index.ts';
 import { sneakDice } from '../../../shared/classes/rogue.ts';
 import { msg } from '../../../shared/i18n/index.ts';
-import { hasFeature, humanPlays } from '../../../shared/hotbar.ts';
+import { hasFeature, humanPlays, clsLevel, levelOf, used } from '../../../shared/hotbar.ts';
 import { SKILLS, mod, speedOf, spellKey, statsOf } from '../../../shared/spells.ts';
 import type { Character, GameState, Id, Token } from '../../../shared/types.ts';
 import { sees } from '../../../shared/vision.ts';
-import { refuse, type Ctx, type Result } from '../../table.ts';
-import { offerReaction, type AttackInfo, type AttackedInfo, type CastingInfo, type HitInfo, type RollInfo, type SaveDamageInfo, type UseOpts } from '../classes.ts';
-import { common } from '../combat.ts';
-import { allyNextTo, checkRoll, dropConds, has, heal, isOut, name, natOf, rollEv, signed, stamp } from '../core.ts';
+import { charOfToken, refuse, type Ctx, type Result } from '../../table.ts';
+import { offerReaction, type AttackInfo, type AttackedInfo, type CastingInfo, type HitInfo, type RolledInfo, type RollInfo, type SaveDamageInfo, type UseOpts } from '../classes.ts';
+import { common, isRefusal, target, tooFar } from '../combat.ts';
+import { addCond, allyNextTo, checkRoll, dropConds, has, heal, isOut, name, natOf, rollEv, saveRoll, signed, stamp } from '../core.ts';
 
 const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious'];
 /** A player at the table answers their own reactions; everyone else (AI, NPCs) decides at once. */
@@ -47,22 +47,49 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       ctx.log('roll', msg('log.rogue.hand', { total }), { who });
       return { data: { sleightOfHand: total } };
     }
-    case 'uncanny-dodge': {
-      // the player was asked after the hit landed (attacked below): the dodged half comes back
-      const n = c.resources?._dodge || 0;
-      if (!n || c.resources?._dodgeAt !== stamp(ctx.state)) return refuse('err.rogue.noDodge');
-      delete c.resources!._dodge;
-      delete c.resources!._dodgeAt;
-      const back = Math.ceil(n / 2);
-      heal(ctx, c, back, 'Uncanny Dodge');
-      ctx.log('act', msg('log.rogue.dodge', { n: back }), { who });
-      return { data: { dodged: back } };
-    }
+    case 'uncanny-dodge':
+      return dodgeBack(ctx, c);
     case 'infiltration-expertise':
       ctx.log('act', msg('log.rogue.infiltration'), { who });
       return { data: { infiltration: true } };
+    case 'stroke-of-luck': {
+      if (has(c, 'luck-ready')) {
+        dropConds(c, x => x === 'luck-ready');
+        ctx.log('act', msg('log.rogue.luckOff'), { who });
+        return { data: { ready: false } };
+      }
+      addCond(c, 'luck-ready');
+      ctx.log('act', msg('log.rogue.luckOn'), { who });
+      return { data: { ready: true } };
+    }
+    case 'versatile-trickster': {
+      if (!c.sheet.spells.some(x => spellKey(x) === 'mage hand')) return refuse('err.rogue.noMageHand');
+      const r = target(ctx, targets);
+      if (isRefusal(r)) return r;
+      if (r.c.id === c.id) return refuse('err.attackSelf');
+      const far = tooFar(ctx, me, r.t, 30, f.name);
+      if (far) return far;
+      dropConds(c, x => x.startsWith('mark:versatile-trickster:'));
+      c.conditions.push(`mark:versatile-trickster:${r.t.id}`);
+      (c.resources ??= {})._trickAt = stamp(ctx.state);
+      ctx.log('act', msg('log.rogue.trickster', { target: name(r.c) }), { who });
+      return { data: { target: name(r.c) } };
+    }
   }
   return refuse('err.featPassive', { name: f.name });
+}
+
+/** Uncanny Dodge answered "yes" (the rogue's, or the Hunter's Superior Hunter's Defense pick): the player was asked
+ *  after the hit landed (attacked below), the dodged half comes back. */
+export function dodgeBack(ctx: Ctx, c: Character): Result {
+  const n = c.resources?._dodge || 0;
+  if (!n || c.resources?._dodgeAt !== stamp(ctx.state)) return refuse('err.rogue.noDodge');
+  delete c.resources!._dodge;
+  delete c.resources!._dodgeAt;
+  const back = Math.ceil(n / 2);
+  heal(ctx, c, back, 'Uncanny Dodge');
+  ctx.log('act', msg('log.rogue.dodge', { n: back }), { who: name(c) });
+  return { data: { dodged: back } };
 }
 
 /** Proficient in this check's skill (or thieves' tools)? From Sheet.profs, else guessed from the sheet's totals. */
@@ -87,11 +114,14 @@ export function attacked(x: AttackedInfo) {
   const { att, tgt, ctx, out } = x;
   const unseen = unseenAttacker;
   unseenAttacker = false;
-  if (out.miss || out.held || !(out.damage > 0) || att.id === tgt.id || !hasFeature(tgt, 'uncanny-dodge') || !canReact(ctx, tgt)) return;
+  deathStrike(x);
+  // the Hunter's Superior Hunter's Defense pick works the same (shared/classes/ranger.ts)
+  const dodge = hasFeature(tgt, 'uncanny-dodge') ? 'uncanny-dodge' : hasFeature(tgt, 'superior-uncanny-dodge') ? 'superior-uncanny-dodge' : '';
+  if (out.miss || out.held || !(out.damage > 0) || att.id === tgt.id || !dodge || !canReact(ctx, tgt)) return;
   if (unseen || !sees(ctx.state, tgt, x.ttok, x.atok)) return;
   if (asks(ctx, tgt)) {
     Object.assign((tgt.resources ??= {}), { _dodge: out.damage, _dodgeAt: stamp(ctx.state) });
-    offerReaction(ctx, tgt, 'uncanny-dodge', att);
+    offerReaction(ctx, tgt, dodge, att);
     return;
   }
   const n = Math.ceil(out.damage / 2);
@@ -101,9 +131,38 @@ export function attacked(x: AttackedInfo) {
   ctx.log('act', msg('log.rogue.dodge', { n }), { who: name(tgt) });
 }
 
+/** Death Strike (Assassin 17): a hit on a surprised creature, CON save DC 8 + DEX + proficiency or double damage.
+ *  shortcut: a hit held for a reaction (Shield) is left as it is. */
+function deathStrike(x: AttackedInfo) {
+  const { att, tgt, ctx, out } = x;
+  if (!x.hit || out.miss || out.held || !has(tgt, 'surprised') || !hasFeature(att, 'death-strike')) return;
+  const dc = 8 + mod(att.sheet.abilities.dex) + statsOf(att).prof;
+  if (saveRoll(ctx, tgt, 'con', undefined, dc, 0, { by: att.id }) >= dc) return void ctx.log('act', msg('log.rogue.deathStrikeSaved', { target: name(tgt) }), { who: name(att) });
+  out.damage *= 2;
+  for (const p of out.parts || []) p.damage *= 2;
+  ctx.log('act', msg('log.rogue.deathStrike', { target: name(tgt), n: out.damage + (out.parts || []).reduce((n, p) => n + p.damage, 0) }), { who: name(att) });
+}
+
+/** Stroke of Luck (20): a missed attack becomes a hit (not a natural 1: it always misses here). Readied from the bar
+ *  by a player; the AI and NPCs use it by themselves on a miss. One use per short rest. */
+export function rolled(x: RolledInfo) {
+  const { att, ctx } = x;
+  if (x.total >= x.ac || x.nat === 1 || !hasFeature(att, 'stroke-of-luck') || used(att, 'stroke-of-luck') >= 1) return;
+  if (!has(att, 'luck-ready') && asks(ctx, att)) return;
+  x.total = x.ac;
+  spendLuck(att);
+  ctx.log('act', msg('log.rogue.luckHit'), { who: name(att) });
+}
+function spendLuck(c: Character) {
+  (c.resources ??= {})['stroke-of-luck'] = used(c, 'stroke-of-luck') + 1;
+  dropConds(c, x => x === 'luck-ready');
+}
+
 /** Evasion: a DEX save for half damage takes none on a success and half on a failure. */
 export function saveDamage(x: SaveDamageInfo) {
-  if (x.ab !== 'dex' || !x.half || !hasFeature(x.c, 'evasion')) return x.amount;
+  // the Hunter's Superior Hunter's Defense can pick Evasion (shared/classes/ranger.ts)
+  const hunter = hasFeature(x.c, 'superior-hunters-defense') && x.c.sheet.choices?.['superior-hunters-defense'] === 'evasion';
+  if (x.ab !== 'dex' || !x.half || !(hasFeature(x.c, 'evasion') || hunter)) return x.amount;
   const dmg = Math.min(x.amount, x.saved ? 0 : Math.floor(x.rolled / 2));
   if (dmg < x.amount) x.ctx.log('act', msg('log.rogue.evasion', { target: name(x.c), dmg, was: x.amount }), { who: name(x.c) });
   return dmg;
@@ -130,6 +189,14 @@ export function roll(x: RollInfo) {
     if (moved <= speedOf(c) / 2) x.adv(1, 'supreme-sneak');
   }
   if (x.kind === 'save' && ambush && ambush.by !== c.id && ambush.at === stamp(ctx.state)) x.adv(-1, 'magical-ambush');
+  // Slippery Mind: proficiency in WIS saves (added here, so it also counts for multiclassed and hand-made sheets)
+  if (x.kind === 'save' && x.ability === 'wis' && hasFeature(c, 'slippery-mind') && !c.sheet.saveProf.includes('wis') && c.sheet.saves.wis === undefined) x.bonus += `+${statsOf(c).prof}`;
+  // Stroke of Luck, readied: the next ability check counts as a 20 (the DC isn't known here, so it isn't saved for a failure)
+  if (x.kind === 'check' && has(c, 'luck-ready') && used(c, 'stroke-of-luck') < 1) {
+    x.min = 20;
+    spendLuck(c);
+    ctx.log('act', msg('log.rogue.luckCheck'), { who: name(c) });
+  }
 }
 
 /** Thieves' tools: the sheet's total if it has one, else DEX + proficiency (rogues have it), twice with Expertise. */
@@ -137,7 +204,7 @@ export function toolsBonus(c: Character) {
   const sh = c.sheet;
   if (sh.skills.thieves_tools !== undefined) return sh.skills.thieves_tools;
   const st = statsOf(c);
-  const prof = st.cls === 'rogue' || !!sh.profs?.tools.includes('thieves-tools');
+  const prof = levelOf(c, 'rogue') > 0 || !!sh.profs?.tools.includes('thieves-tools');
   const expert = [sh.choices?.expertise, sh.choices?.['expertise-rogue'], sh.profs?.expertise].flat().includes('thieves_tools');
   return mod(sh.abilities.dex) + (prof ? st.prof * (expert ? 2 : 1) : 0);
 }
@@ -156,6 +223,10 @@ function notActedYet(s: GameState, t: Token) {
 export function attack(x: AttackInfo) {
   // Uncanny Dodge needs to see the attacker: hidden and invisible ones show themselves by attacking (core.ts)
   unseenAttacker = has(x.att, 'invisible') || has(x.att, 'hidden');
+  // Elusive: no attack roll has advantage against the rogue while it isn't incapacitated (core.ts nets only disadvantage)
+  if (hasFeature(x.tgt, 'elusive') && !isOut(x.tgt) && !INCAP.some(k => has(x.tgt, k)) && !has(x.tgt, 'petrified')) x.noAdv = true;
+  // Versatile Trickster: the mage hand next to the creature, this turn
+  if (x.att.conditions.includes(`mark:versatile-trickster:${x.ttok.id}`) && x.att.resources?._trickAt === stamp(x.ctx.state)) x.adv(1, 'versatile-trickster');
   if (!hasFeature(x.att, 'assassinate')) return;
   if (notActedYet(x.ctx.state, x.ttok)) x.adv(1, 'assassinate');
   if (has(x.tgt, 'surprised')) x.critHit = true;
@@ -170,7 +241,7 @@ export function hit(x: HitInfo) {
   if (!hasFeature(att, 'sneak-attack') || a.spell || !(a.finesse || !a.melee) || x.advantage < 0) return;
   if (x.advantage === 0 && !allyNextTo(s, att, x.tgt, x.ttok)) return;
   if (s.combat && att.resources?._sneak) return;
-  x.extra(`+${sneakDice(statsOf(att).level)}d6`, 'Sneak Attack');
+  x.extra(`+${sneakDice(clsLevel(att, 'rogue'))}d6`, 'Sneak Attack');
   if (s.combat) (att.resources ??= {})._sneak = 1;
 }
 
@@ -178,6 +249,39 @@ export function hit(x: HitInfo) {
 export function turnStart(ctx: Ctx) {
   ambush = undefined;
   for (const c of Object.values(ctx.state.characters)) if (c.resources?._sneak) delete c.resources._sneak;
+  reflexes(ctx);
+}
+
+/** Thief's Reflexes (17): a second turn in the first round at initiative - 10 (not when surprised or still waiting to
+ *  roll). Put in the order when the fight's first turn starts, taken out again once round 2 has begun.
+ *  shortcut: the second turn is a second order entry of the same token; a thief joining a running fight gets none. */
+function reflexes(ctx: Ctx) {
+  const cb = ctx.state.combat;
+  if (!cb) return;
+  if (cb.round === 1 && cb.turn === 0) {
+    for (const o of [...cb.order]) {
+      const c = charOfToken(ctx.state, o.tokenId);
+      if (!c || o.waiting || has(c, 'surprised') || !hasFeature(c, 'thiefs-reflexes') || cb.order.filter(x => x.tokenId === o.tokenId).length > 1) continue;
+      const init = o.init - 10;
+      let at = cb.order.findIndex((x, j) => j > cb.turn && (x.waiting || x.init < init));
+      if (at < 0) at = cb.order.length;
+      cb.order.splice(at, 0, { tokenId: o.tokenId, init });
+      ctx.log('sys', msg('log.rogue.reflexes', { name: name(c), init }));
+    }
+  } else if (cb.round > 1) {
+    const cur = cb.order[cb.turn];
+    const seen = new Set<string>();
+    const keep = cb.order.filter(o => (seen.has(o.tokenId) ? false : (seen.add(o.tokenId), true)));
+    if (keep.length === cb.order.length) return;
+    cb.order = keep;
+    const i = keep.indexOf(cur);
+    cb.turn = i >= 0 ? i : Math.max(0, keep.findIndex(o => o.tokenId === cur?.tokenId));
+  }
+}
+
+/** Versatile Trickster lasts the turn. */
+export function turnEnd(_ctx: Ctx, c: Character) {
+  dropConds(c, x => x.startsWith('mark:versatile-trickster:'));
 }
 
 export function rest(_ctx: Ctx, c: Character) {

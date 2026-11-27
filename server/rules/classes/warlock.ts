@@ -2,20 +2,29 @@
 // shortcut: the familiar's Pact of the Chain extras (forgoing an attack to let it attack) are the DM's; the narrated invocations (Beast Speech,
 // Eldritch Sight, Mask of Many Faces, Misty Visions, Gaze of Two Minds, Voice of the Chain Master, Devil's Sight,
 // Eyes of the Rune Keeper) are logged for the DM; give them mechanics when the table has vision, illusions and summons.
+// Levels 13-20: Mystic Arcanum 7th-9th and the at-will invocations are class innate spells (data); Chains of Carceri casts
+// Hold Monster prepaid; Eldritch Master, Dark Delirium (an effect ended by damage), Hurl Through Hell (readied, the hit
+// creature is banished at the next turn end and comes back at the end of the warlock's next turn), Create Thrall.
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import type { Recovery } from '../../../shared/classes/types.ts';
+import { isMulti, slotsFor } from '../../../shared/classes/common.ts';
 import { DAMAGE_TYPES, FAMILIARS, PACT_WEAPONS, SLOT_INVOCATIONS, familiarSummon, picks } from '../../../shared/classes/warlock.ts';
-import { hasFeature, turnInfo, usesLeft, humanPlays } from '../../../shared/hotbar.ts';
+import { hasFeature, turnInfo, usesLeft, humanPlays, clsLevel, levelOf } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { SPELLS, acOf, mod, statsOf, title } from '../../../shared/spells.ts';
-import type { Character, Token } from '../../../shared/types.ts';
+import type { Character, SpellEffect, Token } from '../../../shared/types.ts';
 import { charOfToken, newId, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { offerReaction, spendUse, type AttackInfo, type AttackedInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo, type SpareInfo } from '../classes.ts';
 import { addCond, bodies, damage, dropConds, freeAt, ftPer, sizeSq, pointFt, has, hostile, inArea, isOut, name, rollEv, saveRoll, signed, stamp, walk } from '../core.ts';
 import { activeOf, aimPoint, castSpell, endEffect } from '../spells.ts';
+import { banishToken, humanoidOk } from '../control.ts';
+import { typeOf } from '../spell-conds.ts';
 
 const isRefusal = (x: unknown): x is string => typeof x === 'string';
 const FEY = 'fey presence'; // the SpellEffect that holds Fey Presence's condition on the failed creatures
+const DELIRIUM = 'dark delirium'; // the SpellEffect that holds Dark Delirium's condition
+const HURL = 'hurl through hell'; // the SpellEffect that holds the hurled creature off the map (its `set`: the turn it went)
+const STUCK = ['incapacitated', 'paralyzed', 'stunned', 'unconscious', 'asleep', 'petrified'];
 const BEGUILED = 'beguiling defenses'; // the SpellEffect that holds the charm Beguiling Defenses turned back
 const FINESSE = ['rapier', 'scimitar', 'shortsword', 'dagger'];
 const FEAT = new Map(FEATURES.filter(f => f.cls === 'warlock').map(f => [f.id, f]));
@@ -170,6 +179,68 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       ctx.log('act', msg('log.wl.shadows'), { who });
       return { data: { invisible: true } };
     }
+    case 'inv-chains-of-carceri': {
+      // Hold Monster without a slot (at its own level) on a celestial, fiend or elemental; once per creature per long rest
+      const tc = targets[0] && charOfToken(s, targets[0].id);
+      if (!tc || tc.id === c.id) return refuse('err.pickTarget');
+      if (!/celestial|fiend|elemental|devil|demon/.test(typeOf(s, tc))) return refuse('err.wl.carceriType');
+      if (c.resources?.[`carceri:${tc.id}`]) return refuse('err.wl.carceriAgain', { name: name(tc) });
+      const r = castSpell(ctx, c, me, 'hold monster', targets.slice(0, 1), { ...opts, prepaid: 5 });
+      if (isRefusal(r)) return r;
+      res(c)[`carceri:${tc.id}`] = 1; // a long rest clears it
+      ctx.log('act', msg('log.wl.carceri', { target: name(tc) }), { who });
+      return r;
+    }
+    case 'eldritch-master': {
+      if (s.combat) return refuse('err.wl.minuteFight');
+      const wl = levelOf(c, 'warlock') || clsLevel(c, 'warlock'), ps = slotsFor('pact', wl), k = `slot${ps.length}`;
+      if (!isMulti(c.sheet)) {
+        const spent = Object.keys(c.resources || {}).filter(x => /^slot\d$/.test(x) && c.resources![x] > 0);
+        if (!spent.length) return refuse('err.wl.slotsFull');
+        for (const x of spent) delete c.resources![x];
+      } else {
+        // multiclassed: as many slots of the pact level as Pact Magic has come back (they share the pool)
+        if (!c.resources?.[k]) return refuse('err.wl.slotsFull');
+        const left = c.resources[k] - ps[ps.length - 1];
+        if (left > 0) c.resources[k] = left;
+        else delete c.resources[k];
+      }
+      spendUse(c, f);
+      ctx.log('act', msg('log.wl.eldritchMaster'), { who });
+      return { data: { slots: true } };
+    }
+    case 'dark-delirium': {
+      const tc = targets[0] && charOfToken(s, targets[0].id);
+      if (!tc || tc.id === c.id || isOut(tc)) return refuse('err.pickTarget');
+      const cond = String(opts.item) === 'charmed' ? 'charmed' : 'frightened';
+      spendUse(c, f);
+      ctx.emit({ type: 'anim', token: me.id, anim: 'cast', target: targets[0].id });
+      const sv = saveRoll(ctx, tc, 'wis', [cond], st.spellDc), ok = sv >= st.spellDc;
+      ctx.log('roll', msg('log.wl.delirium', { target: name(tc), sv, dc: st.spellDc, _res: ok ? 'frag.saved' : 'frag.failed' }), { who });
+      if (ok || !addCond(tc, cond, ctx)) return { data: { target: name(tc), saved: ok } };
+      const old = activeOf(c, DELIRIUM);
+      if (old) endEffect(ctx, c, old, true);
+      // shortcut: the illusory realm is narrated; the creature stays on its square (incapacitated is not added)
+      (c.effects ??= []).push({ id: newId('e'), spell: DELIRIUM, slot: 0, left: 10, targets: [tc.id], conds: [cond] });
+      return { data: { target: name(tc), saved: false, condition: cond } };
+    }
+    case 'hurl-through-hell': {
+      if (!s.combat) return refuse('err.wl.hurlFight');
+      res(c)._hurl = 1; // the next hit (attacked)
+      ctx.log('act', msg('log.wl.hurlReady'), { who });
+      return { data: { ready: true } };
+    }
+    case 'create-thrall': {
+      const t = targets[0], tc = t && charOfToken(s, t.id);
+      if (!t || !tc || tc.id === c.id || has(tc, 'dead') || !humanoidOk(ctx, tc) || !STUCK.some(x => has(tc, x)) || pointFt(s, me, [t.x, t.y]) > 5 + ftPer(s) * (t.size - 1)) return refuse('err.wl.thrall');
+      const old = c.sheet.choices?.['create-thrall'];
+      const was = typeof old === 'string' ? s.characters[old] : undefined;
+      if (was && was.id !== tc.id) dropConds(was, x => x === 'charmed');
+      if (!addCond(tc, 'charmed', ctx)) return { data: { target: name(tc), immune: true } };
+      c.sheet.choices = { ...(c.sheet.choices || {}), 'create-thrall': tc.id }; // kept until Remove Curse (the DM) or a new thrall
+      ctx.log('act', msg('log.wl.thrall', { target: name(tc) }), { who });
+      return { data: { thrall: name(tc) } };
+    }
     case 'inv-beast-speech':
     case 'inv-eldritch-sight':
     case 'inv-mask-of-many-faces':
@@ -232,6 +303,14 @@ export function attack(x: AttackInfo) {
 /** Entropic Ward: a warded attack that missed gives the warlock advantage on its next attack against the
  *  attacker, until the end of the warlock's next turn (turnEnd). */
 export function attacked(x: AttackedInfo) {
+  // Hurl Through Hell: a readied warlock's hit; the creature goes once the hit is done (any turn end, turnEnd)
+  const att = x.att, hurl = FEAT.get('hurl-through-hell')!;
+  if (x.hit && !x.out.held && att.resources?._hurl && x.tgt.id !== att.id && hasFeature(att, hurl.id) && usesLeft(att, hurl)) {
+    delete att.resources._hurl;
+    spendUse(att, hurl);
+    res(att)._hurlOn = 1;
+    att.conditions.push(`mark:hurl:${x.tgt.id}`);
+  }
   const t = x.tgt;
   if (!t.resources?._ward) return;
   delete t.resources._ward;
@@ -292,6 +371,13 @@ export function damaged(x: DamageInfo) {
   const ctx = x.ctx, s = ctx.state, c = x.c, hp = c.sheet.hp;
   let n = x.amount;
   const resists = (type: string) => x.type === type && !c.sheet.resist?.includes(type) && !c.sheet.immune?.includes(type);
+  // Dark Delirium ends when its creature takes damage
+  if (n > 0) for (const w of Object.values(s.characters)) {
+    const e = activeOf(w, DELIRIUM);
+    if (!e?.targets.includes(c.id)) continue;
+    endEffect(ctx, w, e, true);
+    ctx.log('act', msg('log.wl.deliriumEnds', { target: name(c) }), { who: name(w) });
+  }
   const pick = c.sheet.choices?.['fiendish-resilience'];
   if (n > 0 && typeof pick === 'string' && resists(pick) && hasFeature(c, 'fiendish-resilience')) n = Math.floor(n / 2);
   const w = turnChar(ctx);
@@ -315,7 +401,7 @@ export function damaged(x: DamageInfo) {
   }
   if (w && w.id !== c.id && hp.cur > 0 && n >= hp.cur + hp.temp && hostile(w, c) && hasFeature(w, 'dark-ones-blessing')) {
     const st = statsOf(w);
-    const t = Math.max(1, st.castMod + st.level);
+    const t = Math.max(1, st.castMod + clsLevel(w, 'warlock'));
     w.sheet.hp.temp = Math.max(w.sheet.hp.temp, t);
     ctx.log('act', msg('log.wl.blessing', { name: name(w), n: t }), { who: name(w) });
   }
@@ -355,9 +441,43 @@ export function turnStart(_ctx: Ctx, c: Character) {
   if (!c.resources['one-with-shadows-at']) dropConds(c, x => x === 'invisible');
 }
 
+/** Hurl Through Hell: the hurled creature comes back at the end of the warlock's next turn and takes 10d10 psychic
+ *  unless it is a fiend. */
+function hurlBack(ctx: Ctx, w: Character, e: SpellEffect) {
+  endEffect(ctx, w, e, true); // the token comes back (effectGone), 'banished' comes off
+  for (const id of e.targets) {
+    const t = ctx.state.characters[id];
+    if (!t) continue;
+    ctx.log('act', msg('log.wl.hurlBack', { target: name(t) }), { who: name(w) });
+    if (/fiend|devil|demon/.test(typeOf(ctx.state, t))) continue;
+    damage(ctx, t, rollEv(ctx, name(w), 'Hurl Through Hell', '10d10').total, { type: 'psychic', by: w.id });
+  }
+}
+
+/** Any turn ends: a warlock's hurled creature returns at the end of its next turn; a hit that readied a hurl takes the
+ *  creature off the map now (after the hit's damage). */
+function hurlTurn(ctx: Ctx, c: Character) {
+  const s = ctx.state, now = stamp(s);
+  const back = activeOf(c, HURL);
+  if (back && back.set !== now) hurlBack(ctx, c, back);
+  for (const w of Object.values(s.characters)) {
+    if (!w.resources?._hurlOn) continue;
+    delete w.resources._hurlOn;
+    const id = w.conditions.find(x => x.startsWith('mark:hurl:'))?.slice(10);
+    dropConds(w, x => x.startsWith('mark:hurl:'));
+    const t = id ? s.characters[id] : undefined;
+    if (!t || has(t, 'dead') || !tokenOfChar(s, t.id) || !addCond(t, 'banished', ctx)) continue;
+    const e: SpellEffect = { id: newId('e'), spell: HURL, slot: 0, left: 99, targets: [t.id], conds: ['banished'], set: now };
+    (w.effects ??= []).push(e);
+    banishToken(ctx, e, t.id);
+    ctx.log('act', msg('log.wl.hurled', { target: name(t) }), { who: name(w) });
+  }
+}
+
 /** Fey Presence lasts until the end of the warlock's next turn, Entropic Ward's advantage too; One with
  *  Shadows ends once the warlock moved or acted on a later turn (or an attack already ended it). */
 export function turnEnd(ctx: Ctx, c: Character) {
+  hurlTurn(ctx, c);
   const now = stamp(ctx.state);
   const e = activeOf(c, FEY);
   if (e && c.resources?.['fey-presence-at'] !== now) endEffect(ctx, c, e, true);
@@ -370,8 +490,21 @@ export function turnEnd(ctx: Ctx, c: Character) {
 }
 
 /** Pact Magic: the slots come back on a short rest too. One with Shadows / Misty Escape don't outlast a rest. */
-export function rest(_ctx: Ctx, c: Character, kind: Recovery) {
+export function rest(ctx: Ctx, c: Character, kind: Recovery) {
   unveil(c);
-  if (kind !== 'short' || statsOf(c).cls !== 'warlock' || !c.resources) return;
-  for (const k of Object.keys(c.resources)) if (k.startsWith('slot')) delete c.resources[k];
+  // a creature still in the lower planes comes back (shortcut: a fight that ended without the warlock's next turn)
+  const hurled = activeOf(c, HURL);
+  if (hurled) hurlBack(ctx, c, hurled);
+  const delirium = activeOf(c, DELIRIUM); // a minute
+  if (delirium) endEffect(ctx, c, delirium, true);
+  const wl = levelOf(c, 'warlock');
+  if (kind !== 'short' || !wl || !c.resources) return;
+  if (!isMulti(c.sheet)) {
+    for (const k of Object.keys(c.resources)) if (k.startsWith('slot')) delete c.resources[k];
+    return;
+  }
+  // multiclassed: only the Pact Magic slots come back (common.ts multiSlots: they share the pool at their level)
+  const ps = slotsFor('pact', wl), k = `slot${ps.length}`, left = (c.resources[k] || 0) - ps[ps.length - 1];
+  if (left > 0) c.resources[k] = left;
+  else delete c.resources[k];
 }

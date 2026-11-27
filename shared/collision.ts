@@ -322,7 +322,7 @@ export function reachable(scene: Scene, from: Pt, size = 1, maxFeet?: number, oc
 
 /* ------------------------------------------------------------- other creatures */
 
-type Body = Pt & { size: number; side?: string };
+type Body = Pt & { size: number; side?: string; nimble?: boolean }; // nimble: Halfling Nimbleness (a Small walker)
 /** 5e size steps from a token's 5 ft squares: Tiny 0, Medium 2, Large 3, Huge 4, Gargantuan 5.
  *  shortcut: one square counts as Medium (Small is one square too), read the creature's size when it matters. */
 export const sizeRank = (squares: number) => (squares < 1 ? 0 : squares < 2 ? 2 : Math.min(5, Math.floor(squares) + 1));
@@ -332,11 +332,13 @@ export const sidesHostile = (a?: string, b?: string) => !!a && !!b && a !== b &&
 /** The creatures around a walker (5e): it moves through an ally's space, through a hostile creature's only when
  *  one of them is at least two sizes bigger, and never ends its move in another creature's space.
  *  `occupied` is for findPath / reachable (top-left positions it can't pass), `taken` where it can't stop.
- *  `perSquare`: cells per 5 ft square (5 on fine scenes). */
+ *  `perSquare`: cells per 5 ft square (5 on fine scenes). Halfling Nimbleness (`walker.nimble`): a Small walker moves
+ *  through the space of any creature larger than it. */
 export function crowd(walker: Body, others: Body[], perSquare = 1) {
   const over = (o: Body, x: number, y: number) => x < o.x + o.size && o.x < x + walker.size && y < o.y + o.size && o.y < y + walker.size;
   const rank = (cells: number) => sizeRank(cells / perSquare);
-  const walls = others.filter(o => sidesHostile(walker.side, o.side) && Math.abs(rank(o.size) - rank(walker.size)) < 2);
+  const mine = walker.nimble && walker.size <= perSquare ? 1 : rank(walker.size); // a one-square halfling is Small
+  const walls = others.filter(o => sidesHostile(walker.side, o.side) && (walker.nimble ? rank(o.size) <= mine : Math.abs(rank(o.size) - mine) < 2));
   return {
     occupied: walls.length ? (x: number, y: number) => walls.some(o => over(o, x, y)) : undefined,
     taken: (x: number, y: number) => others.some(o => over(o, x, y)),

@@ -5,8 +5,8 @@
 //
 // Validation returns a message (msg key + params, refusal keys `err.cc.*`) or null when all is well.
 import { BACKGROUNDS, backgroundOf, TOOL_GROUPS } from './backgrounds.ts';
-import { SKILL_KEYS, SKILLS, mod, profBonus, slotsFor } from './classes/common.ts';
-import { alwaysPrepared, CLASSES } from './classes/index.ts';
+import { MULTI_PROFS, SKILL_KEYS, SKILLS, classLevels, mod, multiMissing, profBonus, sheetSlots, slotsFor } from './classes/common.ts';
+import { alwaysPrepared, CLASSES, setClasses } from './classes/index.ts';
 import type { ClassDef, ClassFeature, ClassId, Spellcasting, SubclassDef } from './classes/types.ts';
 import { CLASS_IDS } from './classes/types.ts';
 import { applyFeat, featAbility, featHp, validateFeat } from './feat-rules.ts';
@@ -528,7 +528,15 @@ export function buildSheet(inp: CreateInput, gold = 0): Sheet {
 
 /* ------------------------------------------------------------------ level-up */
 
+/** XP needed for each character level 1-20 (PHB p. 15). */
+export const XP_LEVELS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
+/** The character level an XP total reaches. */
+export const levelForXp = (xp: number) => XP_LEVELS.filter(n => (xp || 0) >= n).length || 1;
+
 export interface LevelInput {
+  cls?: ClassId; // the class that gains the level (multiclassing); unset = the sheet's first class
+  multiSkills?: string[]; // multiclassing into a class that brings skill picks (bard, ranger, rogue)
+  multiTools?: string[]; // ... or tool picks (the bard's instrument), one per pick, in order
   subclass?: string;
   choices?: Picks; // feature id -> pick(s) for the features gained now
   asi?: Partial<Scores>; // +2 to one or +1 to two
@@ -545,9 +553,9 @@ export interface LevelInput {
  *  (Pact of the Tome, Mystic Arcanum), a DM grant or a racial spell. Empty for prepared casters and spellbooks. */
 export function swappable(sh: Sheet, plan: SpellPlan | null | undefined): string[] {
   if (!plan?.known || plan.book || !sh.classId) return [];
-  const def = CLASSES[sh.classId], sub = subOf(def, sh.subclass);
+  const owned = classLevels(sh).flatMap(e => [...CLASSES[e.id].features, ...(subOf(CLASSES[e.id], e.subclass)?.features || [])]); // multiclassed: every class's picks
   const race = raceOf(sh.raceId), rsub = subraceOf(race, sh.subrace);
-  const fixed = new Set([...featureSpells([...def.features, ...(sub?.features || [])], sh.choices || {}), ...(sh.granted || []).map(g => g.key), ...innate(race, rsub, 1, 20)]);
+  const fixed = new Set([...featureSpells(owned, sh.choices || {}), ...(sh.granted || []).map(g => g.key), ...innate(race, rsub, 1, 20)]);
   return [...new Set(keysOf(sh))].filter(k => ALL_SPELLS[k]?.lvl > 0 && plan.spellList.includes(k) && !fixed.has(k));
 }
 
@@ -559,14 +567,19 @@ function checkSwap(sh: Sheet, inp: LevelInput, plan: SpellPlan | null): string |
   if (!sw) return null;
   if (!plan?.known || plan.book) return msg('err.cc.swapNone');
   const { from, to } = sw;
-  const taken = new Set([...keysOf(sh), ...asList(inp.spells), ...featureSpells(levelOffer(sh, inp.subclass, inp.choices)?.features || [], inp.choices || {})]);
+  const taken = new Set([...keysOf(sh), ...asList(inp.spells), ...featureSpells(levelOffer(sh, inp.subclass, inp.choices, sh.abilities, inp.cls)?.features || [], inp.choices || {})]);
   if (!swappable(sh, plan).includes(from) || !plan.spellList.includes(to) || taken.has(to)) return msg('err.cc.swap');
   return null;
 }
 
 export interface LevelOffer {
-  def: ClassDef;
-  level: number; // the new level
+  def: ClassDef; // the class that gains the level (multiclassing: LevelInput.cls)
+  level: number; // the new level in that class
+  total: number; // the new character level
+  newClass: boolean; // multiclassing into a class the character didn't have
+  missing: Ability[][]; // newClass: ability groups below 13 (the class's or a current class's prerequisites); empty = allowed
+  multiSkills: { count: number; from: string[] }; // newClass: skill picks the class brings (bard, ranger, rogue)
+  multiTools: string[]; // newClass: tool picks the class brings ('instrument' for the bard)
   subclasses: SubclassDef[]; // to pick from now (empty = none to pick)
   sub?: SubclassDef; // the subclass after this level (the pick, when given)
   features: ClassFeature[]; // gained now (with the picks given: a pick may unlock more)
@@ -583,30 +596,52 @@ export interface LevelOffer {
 /** Extra HP per level from the race (Dwarven Toughness). */
 const raceHp = (sh: Sheet) => subraceOf(raceOf(sh.raceId), sh.subrace)?.hpPerLevel || raceOf(sh.raceId)?.hpPerLevel || 0;
 
-/** What the next level brings for this sheet; `subPick` and `picks` are what the screen has chosen so far. */
-export function levelOffer(sh: Sheet, subPick?: string, picks?: Picks, abilities = sh.abilities): LevelOffer | null {
-  const def = sh.classId ? CLASSES[sh.classId] : undefined;
-  if (!def || sh.level >= 20) return null;
-  const level = sh.level + 1;
-  const had = subOf(def, sh.subclass);
+/** The classes a sheet could take its next level in: its own, then the others with the multiclass prerequisites they
+ *  miss (13 in the new class's abilities and every current class's, PHB p. 163; empty = allowed). */
+export function levelClasses(sh: Sheet): { cls: ClassId; level: number; missing: Ability[][] }[] {
+  const have = classLevels(sh);
+  if (!have.length || sh.level >= 20) return [];
+  const blocked = have.flatMap(e => multiMissing(sh.abilities, e.id));
+  return [
+    ...have.map(e => ({ cls: e.id, level: e.level, missing: [] as Ability[][] })),
+    ...CLASS_IDS.filter(id => !have.some(e => e.id === id)).map(id => ({ cls: id, level: 0, missing: [...multiMissing(sh.abilities, id), ...blocked] })),
+  ];
+}
+
+/** What the next level brings for this sheet; `subPick` and `picks` are what the screen has chosen so far. `cls`: the
+ *  class that gains the level (multiclassing; default the sheet's first class). Features, ASI, subclass and spells
+ *  follow the level in that class; proficiency the character level. */
+export function levelOffer(sh: Sheet, subPick?: string, picks?: Picks, abilities = sh.abilities, cls?: ClassId): LevelOffer | null {
+  const id = cls || sh.classId;
+  const def = id ? CLASSES[id] : undefined;
+  if (!def || !sh.classId || sh.level >= 20) return null;
+  const entry = classLevels(sh).find(e => e.id === def.id);
+  const from = entry?.level || 0, level = from + 1, newClass = !entry;
+  const had = subOf(def, entry?.subclass);
   const pickNow = !had && level >= def.subclassLevel;
   const sub = had || (pickNow ? subOf(def, subPick) : undefined);
   const choices = { ...(sh.choices || {}), ...(picks || {}) };
-  const features = gainedFeatures(def, sh, { ...sh, level, subclass: sub?.id, choices });
+  const have = classLevels(sh);
+  const after = [...have.filter(e => e.id !== def.id), { id: def.id, level, subclass: sub?.id }]; // class levels after it (`when` checks read them)
+  const features = gainedFeatures(def, { ...sh, level: from, subclass: had?.id }, { ...sh, level, subclass: sub?.id, choices, classes: after.length > 1 ? after : undefined });
   const conMod = mod(abilities.con);
   // a subclass picked late (a sheet that skipped it) brings its HP for the earlier levels too
   const extra = raceHp(sh) + featHp(sh) + (sub?.hpPerLevel || 0) * (had ? 1 : level);
+  const mp = MULTI_PROFS[def.id];
+  const missing = newClass ? [...multiMissing(sh.abilities, def.id), ...classLevels(sh).flatMap(e => multiMissing(sh.abilities, e.id))] : [];
   return {
-    def, level, sub, features,
+    def, level, sub, features, total: sh.level + 1, newClass, missing,
+    multiSkills: newClass && mp.skills ? { count: mp.skills, from: mp.from || SKILL_KEYS } : { count: 0, from: [] },
+    multiTools: newClass ? toolPicks(mp.tools || []) : [],
     subclasses: pickNow ? def.subclasses : [],
     asi: isAsiLevel(def, level),
     plan: spellPlan(def, sub, level, abilities, choices),
-    before: spellPlan(def, had, sh.level, sh.abilities, sh.choices),
+    before: newClass ? null : spellPlan(def, had, from, sh.abilities, sh.choices),
     hitDie: def.hitDie,
     avgHp: Math.max(1, def.hitDie / 2 + 1 + conMod) + extra,
     hpBonus: conMod + extra,
     profFrom: profBonus(sh.level),
-    profTo: profBonus(level),
+    profTo: profBonus(sh.level + 1),
   };
 }
 
@@ -616,27 +651,37 @@ const keysOf = (sh: Sheet) => sh.spells.map(s => s.trim().toLowerCase());
  *  invocations, maneuvers at 3 / 7 / 10, a second Fighting Style): on the sheet, or in `picks` (this level-up's
  *  other features). Never offered again, and validateLevel refuses them. Spells and skills have their own checks. */
 export function pickedBefore(sh: Sheet, f: ClassFeature, picks?: Picks): Set<string> {
-  const def = sh.classId ? CLASSES[sh.classId] : undefined, key = f.choices?.key;
-  if (!def || !key || key === 'sp' || key === 'skill') return new Set();
-  const all = [...def.features, ...def.subclasses.flatMap(s => s.features)];
+  const key = f.choices?.key;
+  if (!sh.classId || !key || key === 'sp' || key === 'skill') return new Set();
+  // every class's features: a Fighting Style picked as a fighter is not picked again as a paladin (multiclassing)
+  const all = Object.values(CLASSES).flatMap(def => [...def.features, ...def.subclasses.flatMap(s => s.features)]);
   return new Set(all.filter(o => o.id !== f.id && o.choices?.key === key).flatMap(o => [...asList(sh.choices?.[o.id]), ...asList(picks?.[o.id])]));
 }
 
 /** Checks a level-up against the data. `noFeats`: the table switched the feat rule off. */
 export function validateLevel(sh: Sheet, inp: LevelInput, opts: { noFeats?: boolean } = {}): string | null {
   if (!inp || typeof inp !== 'object') return msg('err.cc.bad');
-  let o = levelOffer(sh, inp.subclass, inp.choices);
+  if (inp.cls !== undefined && !CLASSES[inp.cls]) return msg('err.cc.cls');
+  let o = levelOffer(sh, inp.subclass, inp.choices, sh.abilities, inp.cls);
   if (!o) return msg('err.cc.maxLevel');
+  if (o.missing.length) return msg('err.cc.multiReq', { _cls: `cls.${o.def.id}`, abs: o.missing.map(g => g.map(a => a.toUpperCase()).join('/')).join(', ') });
   if (o.subclasses.length && !o.sub) return msg('err.cc.subclass');
-  if (!o.subclasses.length && inp.subclass && inp.subclass !== sh.subclass) return msg('err.cc.subclass');
+  if (!o.subclasses.length && inp.subclass && inp.subclass !== o.sub?.id) return msg('err.cc.subclass');
   if (inp.hp !== 'roll' && inp.hp !== 'avg') return msg('err.cc.hp');
+  // multiclassing into a class that brings a skill or tool pick
+  if (o.newClass) {
+    const e0 = checkPicks(inp.multiSkills || [], o.multiSkills.count, o.multiSkills.from.filter(k => !sh.profs?.skills.includes(k)), 'ccw.skills');
+    if (e0) return e0;
+    const mt = asList(inp.multiTools);
+    if (mt.length !== o.multiTools.length || o.multiTools.some((g, i) => !TOOL_GROUPS[g].includes(mt[i]))) return msg('err.cc.tools');
+  } else if (asList(inp.multiSkills).length || asList(inp.multiTools).length) return msg('err.cc.bad');
   for (const f of o.features) {
     if (!f.choices) continue;
     const have = f.choices.key === 'sp' ? keysOf(sh) : [...pickedBefore(sh, f, inp.choices)];
     const e = checkPicks(inp.choices?.[f.id], f.choices.count, f.choices.options.filter(x => !have.includes(x)), `hb.${f.id}`);
     if (e) return e;
   }
-  const e1 = applyGrants(o.features, inp.choices || {}, new Set(sh.profs?.skills || []), new Set(sh.profs?.expertise || []), new Set(sh.profs?.tools || []));
+  const e1 = applyGrants(o.features, inp.choices || {}, new Set([...(sh.profs?.skills || []), ...(o.newClass ? asList(inp.multiSkills) : [])]), new Set(sh.profs?.expertise || []), new Set(sh.profs?.tools || []));
   if (e1) return e1;
   if (inp.feat) {
     if (!o.asi) return msg('err.cc.featNoAsi');
@@ -649,7 +694,7 @@ export function validateLevel(sh: Sheet, inp: LevelInput, opts: { noFeats?: bool
     if (ups.some(([a, n]) => !ABILITIES.includes(a as Ability) || (n !== 1 && n !== 2) || sh.abilities[a as Ability] + (n as number) > 20)) return msg('err.cc.asi');
     if (ups.reduce((t, [, n]) => t + (n as number), 0) !== 2) return msg('err.cc.asi');
   } else if (inp.asi && Object.values(inp.asi).some(Boolean)) return msg('err.cc.asi');
-  o = levelOffer(sh, inp.subclass, inp.choices, withAsi(sh.abilities, o.asi ? (inp.feat ? featAsi(inp.feat) : inp.asi) : undefined))!;
+  o = levelOffer(sh, inp.subclass, inp.choices, withAsi(sh.abilities, o.asi ? (inp.feat ? featAsi(inp.feat) : inp.asi) : undefined), inp.cls)!;
   const e2 = checkSwap(sh, inp, o.plan);
   if (e2) return e2;
   const sw = swapKeys(inp);
@@ -668,14 +713,15 @@ const withAsi = (ab: Scores, asi?: Partial<Scores>) => {
 
 /** Applies a (valid) level-up to the sheet. `hpGain`: the rolled or average hit points. */
 export function applyLevel(sh: Sheet, inp: LevelInput, hpGain: number) {
-  const o = levelOffer(sh, inp.subclass, inp.choices, withAsi(sh.abilities, undefined))!;
+  const o = levelOffer(sh, inp.subclass, inp.choices, withAsi(sh.abilities, undefined), inp.cls)!;
   const feat = isAsiLevel(o.def, o.level) ? inp.feat : undefined;
   const asi = isAsiLevel(o.def, o.level) && !feat ? inp.asi : undefined;
   const oldProf = profBonus(sh.level);
   const oldKeys = keysOf(sh);
-  const hadSub = !!sh.subclass;
-  sh.level = o.level;
-  if (o.sub) sh.subclass = o.sub.id;
+  const before = classLevels(sh);
+  const hadSub = !!before.find(e => e.id === o.def.id)?.subclass;
+  // the class's new level (a new class goes last); Sheet.classes, classId / subclass, level and the cls text follow
+  setClasses(sh, o.newClass ? [...before, { id: o.def.id, level: 1, subclass: o.sub?.id }] : before.map(e => (e.id === o.def.id ? { ...e, level: o.level, subclass: o.sub?.id || e.subclass } : e)));
   sh.abilities = withAsi(sh.abilities, asi);
   sh.hp.max += hpGain;
   sh.hp.cur += hpGain;
@@ -683,8 +729,16 @@ export function applyLevel(sh: Sheet, inp: LevelInput, hpGain: number) {
   for (const f of o.features) if (f.choices && inp.choices?.[f.id] !== undefined) picks[f.id] = f.choices.count === 1 ? asList(inp.choices[f.id])[0] : asList(inp.choices[f.id]);
   if (Object.keys(picks).length) sh.choices = picks;
   sh.profs ??= { skills: [], expertise: [], armor: [...o.def.armor], weapons: [...o.def.weapons], tools: [...o.def.tools] };
-  const skills = new Set(sh.profs.skills), expertise = new Set(sh.profs.expertise || []), tools = new Set(sh.profs.tools);
+  const skills = new Set([...sh.profs.skills, ...(o.newClass ? asList(inp.multiSkills) : [])]), expertise = new Set(sh.profs.expertise || []), tools = new Set(sh.profs.tools);
   applyGrants(o.features, picks, skills, expertise, tools);
+  if (o.newClass) {
+    // multiclassing: the class's multiclass proficiencies (PHB p. 164), no saving throws
+    const mp = MULTI_PROFS[o.def.id];
+    sh.profs.armor = [...new Set([...sh.profs.armor, ...(mp.armor || [])])];
+    sh.profs.weapons = [...new Set([...sh.profs.weapons, ...(mp.weapons || [])])];
+    for (const t of [...fixedTools(mp.tools || []), ...asList(inp.multiTools)]) tools.add(t);
+    for (const k of asList(inp.multiSkills)) skills.add(k);
+  }
   if (o.sub && !hadSub) {
     // the subclass's bonus proficiencies (War Domain: heavy armor, martial weapons)
     sh.profs.armor = [...new Set([...sh.profs.armor, ...(o.sub.profs?.armor || [])])];
@@ -696,24 +750,26 @@ export function applyLevel(sh: Sheet, inp: LevelInput, hpGain: number) {
     const line = featLine(f, picks);
     if (!sh.features.includes(line)) sh.features.push(line);
   }
-  if (feat) applyFeat(sh, feat, o.level); // ability, saves, proficiencies, speed, Tough's HP; its spells come from featSpells
+  for (const f of o.features) f.gain?.(sh); // sheet changes a feature brings (Primal Champion, Diamond Soul)
+  if (feat) applyFeat(sh, feat, o.total); // ability, saves, proficiencies, speed, Tough's HP; its spells come from featSpells
   if (asi) sh.features.push(`Ability Score Improvement: ${ABILITIES.filter(a => asi[a]).map(a => `${a.toUpperCase()} +${asi[a]}`).join(', ')}`);
 
   // spells: new cantrips and known ones, picked spells (Pact of the Tome), the prepared list, racial spells
   const race = raceOf(sh.raceId), rsub = subraceOf(race, sh.subrace);
   const plan = spellPlan(o.def, o.sub, o.level, sh.abilities, picks);
-  let keys = [...oldKeys, ...asList(inp.cantrips), ...asList(inp.spells), ...featureSpells(o.features, picks), ...innate(race, rsub, o.level, o.level)];
+  let keys = [...oldKeys, ...asList(inp.cantrips), ...asList(inp.spells), ...featureSpells(o.features, picks), ...innate(race, rsub, o.total, o.total)];
   if (plan && !o.before) keys.push(...plan.fixedCantrips); // spellcasting new at this level (Eldritch Knight, Arcane Trickster)
   const sw = swapKeys(inp);
   if (sw) keys = [...keys.filter(k => k !== sw.from), sw.to];
   if (plan?.prepared && !plan.book && inp.prepared) {
-    const keep = new Set([...innate(race, rsub, 1, o.level), ...featureSpells([...o.def.features, ...(o.sub?.features || [])], picks), ...(sh.granted || []).map(g => g.key)]);
-    keys = [...keys.filter(k => ALL_SPELLS[k]?.lvl === 0 || keep.has(k) || !ALL_SPELLS[k]), ...asList(inp.prepared)];
+    // the class's prepared list replaces its leveled class spells; other classes' spells stay (multiclassing)
+    const owned = classLevels(sh).flatMap(e => [...CLASSES[e.id].features, ...(subOf(CLASSES[e.id], e.subclass)?.features || [])]);
+    const keep = new Set([...innate(race, rsub, 1, o.total), ...featureSpells(owned, picks), ...(sh.granted || []).map(g => g.key)]);
+    keys = [...keys.filter(k => ALL_SPELLS[k]?.lvl === 0 || keep.has(k) || !ALL_SPELLS[k] || !plan.spellList.includes(k)), ...asList(inp.prepared)];
   }
   if (plan?.book && inp.prepared) sh.prepared = asList(inp.prepared).map(spellName);
   const names = new Map(sh.spells.map(s => [s.trim().toLowerCase(), s]));
   sh.spells = [...new Set(keys)].map(k => names.get(k) || spellName(k));
-  if (plan && sh.slots) sh.slots = slotsFor(plan.sc.kind, o.level);
-  sh.cls = clsText(o.def, o.level, o.sub);
-  derive(sh, profBonus(o.level) - oldProf);
+  if (plan && sh.slots) sh.slots = sheetSlots({ ...sh, slots: undefined });
+  derive(sh, profBonus(sh.level) - oldProf);
 }

@@ -186,7 +186,7 @@ export const TongueTip = ({ k }: { k: string }) => (
 
 /* ------------------------------------------------------------------ spells */
 
-const TIME: Record<string, string> = { action: 'cct.time.action', bonus: 'cct.time.bonus', reaction: 'cct.time.reaction', '1m': 'cct.time.1m', '10m': 'cct.time.10m', '1h': 'cct.time.1h', '8h': 'cct.time.8h', '24h': 'cct.time.24h' };
+const TIME: Record<string, string> = { action: 'cct.time.action', bonus: 'cct.time.bonus', reaction: 'cct.time.reaction', '1m': 'cct.time.1m', '10m': 'cct.time.10m', '1h': 'cct.time.1h', '8h': 'cct.time.8h', '12h': 'cct.time.12h', '24h': 'cct.time.24h' };
 
 export function SpellTip({ k }: { k: string }) {
   const d = ALL_SPELLS[k];
@@ -201,7 +201,7 @@ export function SpellTip({ k }: { k: string }) {
     <TipBox title={spellLabel(k)} src={ic.src} big={ic.big} cat={`${d.lvl ? t('tip.cat.spell', { level: d.lvl }) : t('tip.cat.cantrip')} · ${t(`cct.school.${d.school}`)}`}>
       {range && <span className="tip-big">{t(heal ? 'tip.healRange' : d.pool ? 'tip.poolRange' : 'tip.dmgRange', range)}</span>}
       {dice && (
-        <span className="row tip-row"><Sym id="icon_stat_dice" />{d.count && d.count > 1 ? `${d.count} x ` : ''}{d.dice && !d.dmg ? '+' : ''}{dice}{d.mod ? ` + ${t('cct.mod')}` : ''}{d.type && !heal && !d.pool && <><Sym id={`icon_dmg_${d.type}`} />{typeName}</>}</span>
+        <span className="row tip-row"><Sym id="icon_stat_dice" />{d.count && d.count > 1 && !d.pool ? `${d.count} x ` : ''}{d.dice && !d.dmg ? '+' : ''}{dice}{d.mod ? ` + ${t('cct.mod')}` : ''}{d.type && !heal && !d.pool && <><Sym id={`icon_dmg_${d.type}`} />{typeName}</>}</span>
       )}
       {hasKey(`sp.${k}.text`) && <span>{t(`sp.${k}.text`)}</span>}
       <span className="row wrap tip-row">
