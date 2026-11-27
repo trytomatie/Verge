@@ -428,8 +428,11 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     ctx.log('sys', msg('log.extraGiven', { player: p.name, name: c.sheet.name }));
   },
 
-  placeToken(ctx, a: { charId?: Id; libraryId?: Id; name?: string; x: number; y: number; hidden?: boolean; size?: number; prop?: Token['prop']; facing?: Token['facing'] }) {
+  placeToken(ctx, a: { charId?: Id; libraryId?: Id; name?: string; x: number; y: number; hidden?: boolean; size?: number; prop?: Token['prop']; facing?: Token['facing']; scene?: Id }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM places tokens';
+    // a map object may go on a scene that isn't active (a paint pack builds its scene while play goes on)
+    if (a.scene && !a.prop) return 'Only map objects go on another scene';
+    if (a.scene && !ctx.state.scenes[a.scene]) return 'No such scene';
     // a map object: a marker token with a picture (from the object catalog, /assets/objects/..., or an uploaded map
     // picture, /c/maps/...) and its rules (block, movable, hp), one square
     let prop: Token['prop'];
@@ -456,8 +459,9 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     // place in the initiative order (and its turn, when it is its turn)
     const old = charId ? tokenOfChar(s, charId) : undefined;
     const id = old?.id || newId('t');
-    const size = old && !a.size ? old.size : sizeCells(a.size || sizeSquares(a.libraryId && s.library[a.libraryId]?.size), scene(s).grid);
-    scene(s).tokens[id] = { ...old, id, charId, name: a.name ?? old?.name, x: Math.round(a.x), y: Math.round(a.y), size, hidden: a.hidden, seenAt: undefined, ...(prop ? { prop, size: sizeCells(1, scene(s).grid), ...(prop.container ? { loot: { items: [], gold: 0 } } : {}) } : {}), ...(a.facing ? { facing: a.facing } : {}) };
+    const sc = a.scene ? s.scenes[a.scene] : scene(s);
+    const size = old && !a.size ? old.size : sizeCells(a.size || sizeSquares(a.libraryId && s.library[a.libraryId]?.size), sc.grid);
+    sc.tokens[id] = { ...old, id, charId, name: a.name ?? old?.name, x: Math.round(a.x), y: Math.round(a.y), size, hidden: a.hidden, seenAt: undefined, ...(prop ? { prop, size: sizeCells(1, sc.grid), ...(prop.container ? { loot: { items: [], gold: 0 } } : {}) } : {}), ...(a.facing ? { facing: a.facing } : {}) };
     // placed during a fight (and visible): rolls initiative and joins it
     if (s.combat && !a.hidden && charId && !s.combat.order.some(o => o.tokenId === id)) rulesHandlers.joinFight(ctx, { token: id });
     return { data: { token: id, char: charId } };

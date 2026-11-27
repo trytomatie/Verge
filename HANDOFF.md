@@ -1235,6 +1235,18 @@ other PCs and runs the table).
   seat below). Sit poses: char.mjs spec `extra` (sit south + east, 4 frames, ~2 generations per character) and
   pack.mjs keeps only the last frame of `sit` (a still). Yume has them. Open: spells and area damage at objects,
   monsters using objects, sit poses for the other sprites.
+  **Paint packs** (the same workflow from inside Verge, `server/mappack.ts`, `client/src/dm/PaintPacks.tsx`): the blockout
+  drawing lives in `server/blockout.ts` (tools/blockout.mjs is a wrapper; output byte-identical). MCP `map_blockout`
+  (name, layout rows, look, outside, style_scene, sets) writes saves/<campaign>/mappacks/<id>/ (blockout.png empty,
+  mask.png, blockout.json, layout.txt, a 512 px centre crop style.png of the style scene's map, prompt.txt = `packPrompt`:
+  one paragraph, a legend of only the colours used). DM-only `/api/mappacks` (list), `/file?id=&f=` (blockout.png,
+  style.png, prompt.txt only), `/paint?id=` (raw picture: `buildPackScene` fits it to the frame, cuts the overlay with
+  the mask, `storeMap` both, sceneAdd not activated, doors, `packObjects` = catalog pick per kind like
+  object-catalog.mjs, placed with `placeToken {scene}`: map objects may go on a scene that isn't active), `/delete`.
+  The Scenes tab lists packs (polls every 4 s): Copy blockout / style / prompt (Clipboard API), Paste painting
+  (clipboard read) or Pick file. Map jobs and DM scene requests point the AI at map_blockout. Tests:
+  `tests/mappack.test.ts`, `tests/e2e/paintpack.spec.ts`. Open: object sprites for kinds the catalog lacks are still
+  made by hand (sprite-sheet.mjs); the result lists them as missing.
   Maps from PixelLab building kits (`docs/map-workflow-pixellab.md`, set aside, `tools/pixellab/map.mjs`): a room's kit (a cliff Wang
   set) + a text layout -> the map PNG, an overlay PNG (rock tops and rims, traced along the black outline) and a
   fine-scene grid with walls traced from the art (wall face + dark rock top block, the stone rim is walkable).

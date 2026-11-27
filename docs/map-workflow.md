@@ -7,6 +7,14 @@ get an exact **overlay** (a creature behind a wall is hidden by it) and exact **
 
 The old PixelLab tile-kit route is in `map-workflow-pixellab.md` (set aside).
 
+**From inside Verge (paint packs):** the AI DM does steps 1, 2 and 6 itself. It writes the layout and calls
+`map_blockout`; the server draws the empty blockout and keeps it with a style sample (a 512 px crop of a scene's
+map) and the step 3 prompt (`server/mappack.ts`). The DM's **Scenes** tab lists it under **Maps to paint**: copy
+the blockout, the style sample and the prompt into a fresh ChatGPT chat, then paste or pick the painting. Verge
+fits it to the blockout's frame, cuts the overlay (step 4) and builds the scene: walls, doors and every object from
+the catalog (step 5 only when a kind is missing: the result names it). The command line steps below stay for
+campaign seeds and new catalog objects.
+
 ## 1. Layout
 
 A text file, one character per 5 ft square (24 x 16 at 64 px per square = 1536 x 1024, ChatGPT's landscape size,

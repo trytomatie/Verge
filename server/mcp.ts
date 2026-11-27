@@ -8,6 +8,7 @@
 import { objectLine, objectProp, type CatalogObject } from '../shared/objects.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
+import path from 'node:path';
 import type http from 'node:http';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -30,6 +31,8 @@ import { shopTools } from './shop-mcp.ts';
 import { handoutTools } from './handouts-mcp.ts';
 import { rewardTools } from './reward-mcp.ts';
 import { journalTools, openSteps, questLines } from './journal-mcp.ts';
+import { LAYOUT_HELP, makePack } from './mappack.ts';
+import type { BlockoutData } from './blockout.ts';
 import { lobbyTools, type CampaignApi } from './lobby-mcp.ts';
 import { partyTools } from './party-mcp.ts';
 import { sightWarning } from './sight.ts';
@@ -253,7 +256,7 @@ function compact(s: GameState, evs: HubEvent[]): string[] {
 /* ------------------------------------------------------------------------ the tools */
 
 type StoreMap = (bytes: Buffer, name: string) => { url: string; w: number; h: number } | string;
-export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLink, onPresence, stream, objectCatalog = () => [] }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; mapFile?: MapFile; campaigns?: CampaignApi; onLink?: (l: AiSession[]) => void; onPresence?: (p: AiPresence) => void; stream?: Stream; objectCatalog?: () => CatalogObject[] }) {
+export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLink, onPresence, stream, objectCatalog = () => [], packDir }: { table: Table; hub: Hub; auth: Auth; storeMap?: StoreMap; mapFile?: MapFile; packDir?: () => string; campaigns?: CampaignApi; onLink?: (l: AiSession[]) => void; onPresence?: (p: AiPresence) => void; stream?: Stream; objectCatalog?: () => CatalogObject[] }) {
   // Which AI sessions are connected (role, name), listening (a wait_for_events open), busy or gone, and what
   // each does (server/heavy.ts). Told to onLink when it changes.
   const sessions = createSessions({ onChange: onLink, state: () => table.state });
@@ -422,7 +425,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     const jobs = openJobs(s).filter(j => !s.requests?.some(r => r.job === j.id && r.status === 'open')); // DM requests list theirs below
     if (jobs.length) L.push(`Open jobs (job_list, job_take):`, ...jobs.map(j => '  ' + jobLine(s, j)));
     const asks = (s.requests || []).filter(r => r.status === 'open');
-    if (asks.length) L.push('DM requests (make each, then answer): ' + asks.map(r => `[${r.id}] make a ${r.kind}: ${cut(r.text, 300)} -> ${r.kind === 'creature' ? `create_npc request=${r.id}` : r.kind === 'scene' ? `create_scene request=${r.id} (make the map picture yourself; then suggest_walls, view_map, set_walls / set_doors, view_map)` : r.kind === 'recap' ? `read_log, then journal_entry kind=recap request=${r.id}` : `ai_request_done request=${r.id}`}`).join(' | '));
+    if (asks.length) L.push('DM requests (make each, then answer): ' + asks.map(r => `[${r.id}] make a ${r.kind}: ${cut(r.text, 300)} -> ${r.kind === 'creature' ? `create_npc request=${r.id}` : r.kind === 'scene' ? `map_blockout (the DM paints it in ChatGPT), then ai_request_done request=${r.id}; or, with a finished picture, create_scene request=${r.id} (then suggest_walls, view_map, set_walls / set_doors, view_map)` : r.kind === 'recap' ? `read_log, then journal_entry kind=recap request=${r.id}` : `ai_request_done request=${r.id}`}`).join(' | '));
     const asked = openAskLine(s); // ask_dm
     if (asked) L.push(asked);
     const told = deskIsMine() ? unanswered(s) : []; // heavy mode: the dispatcher answers the DM chat
@@ -931,6 +934,32 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         const out = run('surface', { kind: a.kind, element: a.element, cells: cells.length ? [...new Set(cells)] : undefined, rounds: a.rounds, dc: a.dc, remove: remove.length ? remove : undefined, clear: a.clear });
         if (out.startsWith('Refused')) return out;
         return `${out}\n${surfaceLine(st()) || 'Surfaces: none'}`;
+      },
+    },
+    {
+      name: 'map_blockout',
+      description:
+        'Prepare a new battle map for the human DM to paint in ChatGPT (docs/map-workflow.md). Write the layout as text, one character per 5 ft square, 24 columns x 16 rows (ChatGPT\'s 1536x1024 picture): ' + LAYOUT_HELP + '. ' +
+        'The picture is painted EMPTY (walls, houses, floor, ground); every object character becomes a catalog map object placed on it afterwards (one square each, with collision). Keep objects out of the square right north of a house: its roof hides it. ' +
+        'The server draws the blockout and keeps it with a style sample (a crop of style_scene\'s map, default the active scene) and the ChatGPT prompt as a paint pack. The DM copies them into ChatGPT from Scenes > Paint packs and pastes the painting back; then the scene is built by itself (walls, doors, wall overlay, objects), not activated. ' +
+        'look = one sentence on what the place looks like (materials, mood, era) for the prompt; outside = what lies past the edge (x for interiors and caves, default grass); sets = catalog looks for the objects, first wins (list_objects shows them). Then tell the DM with reply_dm.',
+      shape: {
+        name: z.string(),
+        layout: z.union([z.string(), z.array(z.string())]).describe('Rows top to bottom (a string with line breaks, or one string per row)'),
+        look: z.string().optional(),
+        outside: z.string().optional(),
+        style_scene: z.string().optional().describe('Scene id or name whose map gives the style sample'),
+        sets: z.array(z.string()).optional(),
+      },
+      fn: async a => {
+        if (!packDir) return 'Refused: paint packs are not set up on this server';
+        const s = st(), q = a.style_scene ? pick(Object.values(s.scenes), a.style_scene, x => x.id, x => x.name, 'scene') : s.scenes[s.activeScene];
+        if (typeof q === 'string') return q;
+        const file = q?.map?.url && mapFile?.(q.map.url);
+        const meta = await makePack(packDir(), { name: a.name, layout: Array.isArray(a.layout) ? a.layout.join('\n') : a.layout, look: a.look, outside: a.outside, sets: a.sets, style: file ? fs.readFileSync(file) : undefined });
+        if (typeof meta === 'string') return `Refused: ${meta}`;
+        const objects = (JSON.parse(fs.readFileSync(path.join(packDir(), meta.id, 'blockout.json'), 'utf8')) as BlockoutData).objects.length;
+        return `Paint pack ${meta.id} ready: ${meta.cols}x${meta.rows} squares, ${objects} objects, ${meta.style ? `style from ${q?.name}` : 'no style sample (no map picture to crop)'}. The DM paints it from Scenes > Paint packs; the scene builds itself when the painting comes back. Tell the DM with reply_dm.`;
       },
     },
     {

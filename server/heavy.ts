@@ -53,7 +53,7 @@ export const ROLE_TOOLS: Record<HeavyRole, Set<string>> = {
   worker: new Set([
     ...COMMON, 'job_take', 'job_done', 'job_fail', 'job_list',
     // creation: creatures, scenes and maps, shops, quests, handouts, items
-    'create_npc', 'update_npc', 'ai_request_done', 'list_npcs', 'create_pc', 'create_scene', 'set_walls', 'set_doors', 'suggest_walls', 'view_map', 'set_entry', 'list_scenes',
+    'create_npc', 'update_npc', 'ai_request_done', 'list_npcs', 'create_pc', 'map_blockout', 'create_scene', 'set_walls', 'set_doors', 'suggest_walls', 'view_map', 'set_entry', 'list_scenes',
     'shop', 'list_shops', 'list_items', 'reward_draft', 'handout', 'add_quest', 'update_quest', 'complete_objective',
     'journal_entry', 'read_log', 'note', 'read_topic', 'encounter', 'set_calendar',
     'set_area', 'remove_area', 'prepare_encounter', 'edit_encounter', 'list_encounters', 'remove_encounter', 'scale_fight', // a scene's areas and prepared fights

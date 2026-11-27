@@ -36,6 +36,7 @@ import { sfxManifest } from './sfxbank.ts';
 import { reviewRoute } from './review.ts';
 import { cleaned } from './validate.ts';
 import type { CatalogObject } from '../shared/objects.ts';
+import { buildPackScene, listPacks, packFile, removePack } from './mappack.ts';
 
 export interface ServerOptions {
   root?: string; // the folder the defaults below are in (the repo)
@@ -428,7 +429,7 @@ export async function startServer(opts: ServerOptions = {}) {
     }
     return objCache.list;
   };
-  const mcp = createMcp({ table, hub, auth, mapFile, stream, objectCatalog, campaigns:{ list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name), onLink: l => ((aiLink = l), broadcastState()), onPresence: p => ((aiPresence = p), broadcastState()) });
+  const mcp = createMcp({ table, hub, auth, mapFile, stream, objectCatalog, packDir: () => path.join(savesDir, cfg.campaign, 'mappacks'), campaigns:{ list: () => campaigns.list(), active: () => cfg.campaign, create: (n, t) => campaigns.create(n, t), switchTo: switchCampaign }, storeMap: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name), onLink: l => ((aiLink = l), broadcastState()), onPresence: p => ((aiPresence = p), broadcastState()) });
   // AI player seats (server/seats.ts, server/seat-mcp.ts): keys in a file next to the saves, never in the state
   const seatMcp = createSeatMcp({ table, hub, seats: createSeatStore(path.join(savesDir, 'ai-seats.json')), campaign: () => cfg.campaign, touched: () => (saver.save(table.state), broadcastState()) });
   // Heavy AI mode: a job whose worker disconnected or went quiet goes back to waiting (server/heavy.ts).
@@ -542,6 +543,28 @@ export async function startServer(opts: ServerOptions = {}) {
         if (who?.role !== 'dm' || !originOk(req)) return json(res, 403, { error: 'DM only' });
         const r = storeMap(path.join(savesDir, cfg.campaign, 'maps'), await rawBody(req, MAP_MAX_BYTES), url.searchParams.get('name') || 'map');
         return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, r);
+      }
+      // map paint packs (server/mappack.ts, DM only): list, a pack's files, the painting back (builds the scene), delete
+      if (p.startsWith('/api/mappacks')) {
+        if (who?.role !== 'dm' || !originOk(req)) return json(res, 403, { error: 'DM only' });
+        const dir = path.join(savesDir, cfg.campaign, 'mappacks'), id = url.searchParams.get('id') || '';
+        if (p === '/api/mappacks') return json(res, 200, listPacks(dir));
+        if (p === '/api/mappacks/file') {
+          const f = packFile(dir, id, url.searchParams.get('f') || '');
+          return f && serveFile(res, path.dirname(f), path.basename(f)) ? undefined : json(res, 404, { error: 'No such file' });
+        }
+        if (req.method !== 'POST') return json(res, 405, { error: 'POST only' });
+        if (p === '/api/mappacks/delete') return removePack(dir, id) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'No such paint pack' });
+        if (p === '/api/mappacks/paint') {
+          const r = await buildPackScene(dir, id, await rawBody(req, MAP_MAX_BYTES), {
+            store: (bytes, name) => storeMap(path.join(savesDir, cfg.campaign, 'maps'), bytes, name),
+            act: a => table.act({ role: 'dm' }, a as Parameters<typeof table.act>[1]),
+            catalog: objectCatalog(),
+            activate: url.searchParams.get('activate') === '1',
+          });
+          return typeof r === 'string' ? json(res, 400, { error: r }) : json(res, 200, r);
+        }
+        return json(res, 404, { error: 'Not found' });
       }
       // tile kits (DM only, server/kits.ts): list, and save an edited mask (raw PNG body, ?id=&layer=collision|over)
       if (p === '/api/kits' || p === '/api/kits/mask') {

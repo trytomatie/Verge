@@ -12,7 +12,7 @@ type Tool = { name: string; description: string; shape: z.ZodRawShape; fn: (a: a
 /** What to build a job of each kind with, and which ref to hand back. */
 export const JOB_HOW: Record<Job['kind'], string> = {
   npc: 'create_npc (a stat block or fields; a portrait/sprite if you can), then job_done with refs [{type:"library", id}]',
-  map: 'make the map picture, create_scene (image_path, grid, entry), then the collision: suggest_walls, view_map, fix with set_walls and set_doors, view_map to verify; then job_done with refs [{type:"scene", id}]',
+  map: 'map_blockout (write the layout; the DM paints it in ChatGPT and the scene builds itself when the painting comes back), then job_done with the pack id in the text; only with a finished picture of your own: create_scene (image_path, grid, entry), then the collision: suggest_walls, view_map, fix with set_walls and set_doors, view_map to verify; then job_done with refs [{type:"scene", id}]',
   scene: 'set up the scene (create_scene or scene; walls and doors: suggest_walls, view_map, set_walls, set_doors; place_token with hidden:true, set_light, notes), then job_done with refs [{type:"scene", id}]',
   shop: 'shop (keeper, stock, prices; closed until the DM opens it), then job_done with refs [{type:"shop", id}]',
   quest: 'add_quest (objectives, hidden until revealed), plus any NPCs it needs, then job_done with refs [{type:"quest", id}]',

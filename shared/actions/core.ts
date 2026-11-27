@@ -51,7 +51,7 @@ export const coreActions = [
   act('release', {}),
   act('assign', { player: id(), char: id().optional() }),
   act('assignBattle', { char: id(), player: id().optional() }),
-  act('placeToken', { charId: id().optional(), libraryId: id().optional(), name: str(NAME).optional(), x: num(), y: num(), hidden: bool().optional(), size: num().optional(), prop: z.object({ url: str(NAME), px: num(), door: bool().optional(), obj: id().optional(), block: z.enum(['full', 'low']).optional(), movable: bool().optional(), hp: z.object({ cur: num().optional(), max: num() }).optional(), side: str(NAME).optional(), container: bool().optional(), use: str(NAME).optional(), seat: bool().optional() }).optional(), facing: z.enum(['down', 'up', 'left', 'right']).optional() }),
+  act('placeToken', { charId: id().optional(), libraryId: id().optional(), name: str(NAME).optional(), x: num(), y: num(), hidden: bool().optional(), size: num().optional(), prop: z.object({ url: str(NAME), px: num(), door: bool().optional(), obj: id().optional(), block: z.enum(['full', 'low']).optional(), movable: bool().optional(), hp: z.object({ cur: num().optional(), max: num() }).optional(), side: str(NAME).optional(), container: bool().optional(), use: str(NAME).optional(), seat: bool().optional() }).optional(), facing: z.enum(['down', 'up', 'left', 'right']).optional(), scene: id().optional() }),
   act('removeToken', { token: id() }),
   act('shove', { token: id(), object: id(), pull: bool().optional() }),
   act('sit', { token: id(), object: id() }),

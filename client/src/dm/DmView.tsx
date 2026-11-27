@@ -63,6 +63,7 @@ import { DM_TAB, GettingStarted, GettingStartedToggle } from './GettingStarted.t
 import { NotesBox } from './NotesBox.tsx';
 import { WALK_SPEEDS, walkSpeedOf, type WalkSpeed as WalkSpeedKey } from '../../../shared/setup.ts';
 import { loadObjectCatalog, OBJ_PREFIX, ObjectsTab } from './Objects.tsx';
+import { PaintPacks } from './PaintPacks.tsx';
 import { objectProp } from '../../../shared/objects.ts';
 import './dmscreen.css';
 
@@ -616,6 +617,7 @@ function Browse({ state, open, onMark, marking }: { state: GameState; open: (c: 
           {Object.values(state.scenes).map(s => (
             <button key={s.id} className={`row chip ${s.id === state.activeScene ? 'on' : ''}`} onClick={() => open({ kind: 'scene', id: s.id })}>{s.name}</button>
           ))}
+          <PaintPacks sceneName={id => state.scenes[id]?.name} openScene={id => open({ kind: 'scene', id })} />
         </div>
       )}
       {tab === 'party' && (
