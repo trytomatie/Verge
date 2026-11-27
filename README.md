@@ -406,7 +406,8 @@ has reconnected by itself.
   long enough to read, with a **Close** button), when you pick a farewell answer (shown dimmer, e.g.
   "Goodbye"), or when a fight starts, the scene changes, the NPC leaves or your character goes down.
   Actions written between asterisks ("\*nods\* Fine.") show in grey italics, apart from the spoken words,
-  here, in the log and in the speech bubbles on the map (their own small rows there).
+  here, in the log and in the speech bubbles on the map (their own small rows there). When several
+  characters speak at once, their bubbles take turns: each one types in after the one before it.
 - **Log** (the tab on the right edge): opens while the mouse is on it (or with Enter, for the Say box). The
   **Pin** switch in its header keeps it open. Drag the header to move it, the dotted bottom right corner
   to resize it (moving or resizing the open tab pins it too); double-click the header to put it back on the
