@@ -31,6 +31,9 @@ samples (pitch-shifted), renders twice and keeps the second pass so the loop is 
   layer (koto, shakuhachi, erhu) on the main theme was rejected.
 - Happy songs relaxed rather than hyper: Sweethearts went from 144 to 108 BPM, without claps or glockenspiel
   (user: "more chill", "keine Glocken").
+- "Inspired by X" works when X is a genre or a sound (FFX ballad, To Zanarkand). A song known for one riff
+  (Megalovania) doesn't: style-only sounded "nothing like it", closer sounded like "a budget copy"; it was dropped.
+  Say so up front and offer a song with the same job (a smug trickster boss) in its own style instead.
 - Main Theme is the leitmotif: Final Boss is built on its melody.
 - Melodies simple and hummable: one short hook with a fixed rhythm, repeated and moved a step, mostly
   stepwise, long held notes in a chorus. Busy melodies (constant jumps, changing rhythms, arpeggio runs in
