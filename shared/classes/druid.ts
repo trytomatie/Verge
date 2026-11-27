@@ -1,7 +1,7 @@
 // Druid (PHB p. 64). Behaviour: server/rules/classes/druid.ts. Checklist: docs/classes.md.
 import { msg } from '../i18n/msg.ts';
 import type { Attack, Character } from '../types.ts';
-import { TERRAINS, at, feat, nonEmpty, preparedFull, recoveryPicks } from './common.ts';
+import { TERRAINS, at, feat, nonEmpty, preparedFull, recoveryPicks, classLevel, hasSubclass } from './common.ts';
 import type { ClassDef, PickOption } from './types.ts';
 
 /** Circle of the Land: circle spells by the chosen terrain (Sheet.choices['circle-spells']) and druid level. */
@@ -98,7 +98,7 @@ export const naturalRecovery = (level: number) => Math.ceil(level / 2);
 
 /** The bar's form menu: the beasts allowed now (name, CR / AC / HP / speed as the hint). */
 export const formPicks = (c: Character): PickOption[] => {
-  const level = c.sheet.level || 1, moon = c.sheet.subclass === 'moon';
+  const level = classLevel(c.sheet, 'druid'), moon = hasSubclass(c.sheet, 'moon');
   return BEASTS.filter(b => !formRefusal(b, level, moon)).map(b => ({ id: b.id, name: b.name, nameMsg: msg(`beast.${b.id}`), hint: msg('hb.wild-shape.hint', { cr: crText(b.cr), ac: b.ac, hp: b.hp, speed: b.speed }) }));
 };
 
@@ -149,7 +149,7 @@ export const druid: ClassDef = {
       },
       features: [
         feat('land-cantrip', 'Bonus Cantrip', 2, { text: () => msg('hb.land-cantrip.text'), choices: { count: 1, options: DRUID_CANTRIPS, key: 'sp' } }),
-        feat('natural-recovery', 'Natural Recovery', 2, { peace: 'err.druid.inFight', cost: 'free', target: 'self', max: () => 1, rest: 'long', picks: c => nonEmpty(recoveryPicks(c, naturalRecovery(c.sheet.level))), text: L => msg('hb.natural-recovery.text', { n: naturalRecovery(L) }) }),
+        feat('natural-recovery', 'Natural Recovery', 2, { peace: 'err.druid.inFight', cost: 'free', target: 'self', max: () => 1, rest: 'long', picks: c => nonEmpty(recoveryPicks(c, naturalRecovery(classLevel(c.sheet, 'druid')))), text: L => msg('hb.natural-recovery.text', { n: naturalRecovery(L) }) }),
         feat('circle-spells', 'Circle Spells', 3, { text: () => msg('hb.circle-spells.text'), choices: { count: 1, options: TERRAINS, key: 'terrain' } }),
         // advantage against plant spells by itself; the bar entry tells the DM you walk through terrain unhindered
         feat('lands-stride-druid', "Land's Stride", 6, { cost: 'free', target: 'self', text: () => msg('hb.lands-stride-druid.text') }),

@@ -134,8 +134,9 @@ function powerFromItem(ctx: Ctx, c: Character, me: Token, d: ItemDef, p: Power, 
  *  DC 10 + level or the spell is lost. The scroll's own DC and attack bonus (by level). It crumbles either way. */
 function readScroll(ctx: Ctx, c: Character, me: Token, d: ItemDef, line: string, i: number, spell: string, targets: Token[], a: { at?: [number, number]; dir?: string }): Result {
   const sp = SPELLS[spell], st = statsOf(c);
+  const lists = st.classes.map(e => e.id).filter(x => CASTERS.includes(x as CasterClass)) as CasterClass[]; // multiclassed: any of its classes' lists
   const list = CASTERS.includes(st.cls as CasterClass) ? (st.cls as CasterClass) : st.castAb ? 'wizard' : undefined; // Eldritch Knight, Arcane Trickster: the wizard list
-  if (!list || !classSpells(list).includes(spell)) return refuse('err.scrollNotYours', { _sp: `sp.${spell}` });
+  if (!list || ![list, ...lists].some(l => classSpells(l).includes(spell))) return refuse('err.scrollNotYours', { _sp: `sp.${spell}` });
   if (d.scroll !== undefined && d.scroll !== sp.lvl) return refuse('err.cantUse', { item: parseLine(line).name });
   const top = st.slotsMax.reduce((m, n, j) => (n > 0 ? j + 1 : m), 0);
   if (sp.lvl > top) {

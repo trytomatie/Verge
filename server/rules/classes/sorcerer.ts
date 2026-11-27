@@ -7,7 +7,7 @@
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import { METAMAGIC, SLOT_COST, ancestryType, metaCost, metaFits, metaKnown, pointsLeft } from '../../../shared/classes/sorcerer.ts';
 import { msg } from '../../../shared/i18n/index.ts';
-import { hasFeature, slotFor, used, humanPlays } from '../../../shared/hotbar.ts';
+import { hasFeature, slotFor, used, humanPlays, clsLevel } from '../../../shared/hotbar.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import { SPELLS, mod, statsOf } from '../../../shared/spells.ts';
 import type { Character, Token } from '../../../shared/types.ts';
@@ -133,7 +133,7 @@ export function casting(x: CastingInfo): string | void {
     if (bad) return refuse('err.metaUnknown', { id: bad });
     if (meta.length > 2 || (meta.length === 2 && !meta.includes('empowered'))) return refuse('err.metaOne');
     const slot = x.slot ?? (slotFor(c, sp.lvl) || sp.lvl);
-    const unfit = meta.find(m => !metaFits(m, sp, slot, statsOf(c).level));
+    const unfit = meta.find(m => !metaFits(m, sp, slot, clsLevel(c, 'sorcerer')));
     if (unfit) return refuse('err.metaFit', { _meta: `meta.${unfit}` });
     const n = meta.reduce((t, m) => t + metaCost(m, sp.lvl), 0), left = pointsLeft(c);
     const names = meta.map(m => `meta.${m}`).join(',');

@@ -1,7 +1,7 @@
 // Monk (PHB p. 76). Behaviour: server/rules/classes/monk.ts. Checklist: docs/classes.md.
 import type { Character } from '../types.ts';
 import { msg } from '../i18n/msg.ts';
-import { at, feat, mod } from './common.ts';
+import { at, feat, mod, classLevel } from './common.ts';
 import type { ClassDef, ClassFeature, PickOption } from './types.ts';
 
 const txt = (id: string) => () => msg(`hb.${id}.text`);
@@ -41,7 +41,7 @@ export const kiCap = at({ 1: 2, 5: 3, 9: 4, 13: 5, 17: 6 });
 /** The ki menu of a discipline that grows with more ki (base cost `n`; `dice`: +1d10 per extra ki instead of a
  *  spell level): only when the level and the pool allow more than the base. */
 const kiPicks = (n: number, slot = 0) => (c: Character): PickOption[] | undefined => {
-  const L = c.sheet.level || 1, top = Math.min(kiCap(L), kiLeft(c, L));
+  const L = classLevel(c.sheet, 'monk'), top = Math.min(kiCap(L), kiLeft(c, L));
   if (top <= n) return;
   return Array.from({ length: top - n + 1 }, (_, i) => n + i).map(k => ({
     id: String(k), name: `${k} ki`, nameMsg: msg('pick.monkKi', { n: k }),
@@ -72,7 +72,7 @@ export const monk: ClassDef = {
   // Unarmored Defense: 10 + DEX + WIS without armor or a shield
   ac: (c, ac) => (armored(c) ? ac : Math.max(ac, 10 + mod(c.sheet.abilities.dex) + mod(c.sheet.abilities.wis))),
   // Unarmored Movement: +10 ft from level 2 (more later) without armor or a shield
-  speed: (c, ft) => (armored(c) ? ft : ft + unarmoredMove(c.sheet.level || 1)),
+  speed: (c, ft) => (armored(c) ? ft : ft + unarmoredMove(classLevel(c.sheet, 'monk'))),
   subclassLevel: 3,
   features: [
     feat('unarmored-defense-monk', 'Unarmored Defense', 1, { text: txt('unarmored-defense-monk') }),

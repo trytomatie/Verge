@@ -1,7 +1,7 @@
 // Ranger (PHB p. 89). Behaviour: server/rules/classes/ranger.ts. Checklist: docs/classes.md.
 import { msg } from '../i18n/msg.ts';
 import type { Attack, Character, Sheet } from '../types.ts';
-import { TERRAINS, at, feat, fightingStyle, mod, profBonus } from './common.ts';
+import { TERRAINS, at, feat, fightingStyle, mod, profBonus, levelIn } from './common.ts';
 import type { ClassDef } from './types.ts';
 
 const ENEMIES = ['aberrations', 'beasts', 'celestials', 'constructs', 'dragons', 'elementals', 'fey', 'fiends', 'giants', 'monstrosities', 'oozes', 'plants', 'undead', 'humanoids'];
@@ -84,7 +84,7 @@ export const ranger: ClassDef = {
   equipment: [['Scale mail', 'Leather armor'], ['Two shortswords', 'Two simple melee weapons'], ["Dungeoneer's pack", "Explorer's pack"], ['Longbow, quiver of 20 arrows']],
   spellcasting: { ability: 'wis', kind: 'half', list: 'ranger', cantrips: () => 0, known: at({ 2: 2, 3: 3, 5: 4, 7: 5, 9: 6, 11: 7, 13: 8, 15: 9, 17: 10, 19: 11 }) },
   // Fighting Style: Defense, +1 AC while wearing armor
-  ac: (c, ac) => (c.sheet.classId === 'ranger' && (c.sheet.level || 1) >= 2 && pick(c, 'fighting-style-ranger') === 'defense' && armored(c) ? ac + 1 : ac),
+  ac: (c, ac) => (levelIn(c.sheet, 'ranger') >= 2 && pick(c, 'fighting-style-ranger') === 'defense' && armored(c) ? ac + 1 : ac),
   subclassLevel: 3,
   features: [
     feat('favored-enemy', 'Favored Enemy', 1, { text: d('favored-enemy'), choices: { count: 1, options: ENEMIES, key: 'enemy' } }),

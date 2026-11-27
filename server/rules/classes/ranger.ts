@@ -9,7 +9,7 @@ import { PLANT_SPELLS } from '../../../shared/classes/druid.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { pathFeet, reachable } from '../../../shared/collision.ts';
-import { hasFeature, slotFor, used, weaponsOf, humanPlays } from '../../../shared/hotbar.ts';
+import { hasFeature, slotFor, used, weaponsOf, humanPlays, clsLevel } from '../../../shared/hotbar.ts';
 import { avgDice, mod, speedOf, splitDmg, statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Attack, Character, GameState, Token } from '../../../shared/types.ts';
 import { charOfToken, newId, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
@@ -292,7 +292,7 @@ function callCompanion(ctx: Ctx, c: Character, me: Token): Result {
   const s = ctx.state, who = name(c);
   if (s.combat) return refuse('err.ranger.companionFight');
   const kind = pick(c, 'rangers-companion') || COMPANIONS[0].id;
-  const level = statsOf(c).level, id = companionId(c);
+  const level = clsLevel(c, 'ranger'), id = companionId(c);
   const fresh = companionSheet(kind, level);
   const old = s.characters[id];
   const keep = !!old && !has(old, 'dead') && old.sheet.name === fresh.name;

@@ -6,7 +6,7 @@
 // AI-played wizards decide at once; an online player is asked after the hit landed, and a yes gives it back.
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import { SHAPES, STONE, THIRD_EYE, portentDice, recoveryBudget, wardMax } from '../../../shared/classes/wizard.ts';
-import { hasFeature, slotFor, used, usesLeft, humanPlays } from '../../../shared/hotbar.ts';
+import { hasFeature, slotFor, used, usesLeft, humanPlays, clsLevel, levelOf } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { SPELLS, spellCount, statsOf, type SpellDef } from '../../../shared/spells.ts';
 import type { Character, Id, Token } from '../../../shared/types.ts';
@@ -172,7 +172,7 @@ const spentSlots = (c: Character) => statsOf(c).slotsMax.slice(0, 5).map((_m, i)
 /** The best recovery: the highest spent slots first, within the budget. */
 function autoPicks(c: Character) {
   const spent = spentSlots(c), out: number[] = [];
-  let left = recoveryBudget(statsOf(c).level);
+  let left = recoveryBudget(clsLevel(c, 'wizard'));
   for (let l = spent.length; l >= 1; l--) {
     while (spent[l - 1] > 0 && l <= left) {
       out.push(l);
@@ -185,7 +185,7 @@ function autoPicks(c: Character) {
 
 function checkPicks(c: Character, picks: number[]) {
   if (!picks.length) return refuse('err.wiz.nothingSpent');
-  const spent = spentSlots(c), budget = recoveryBudget(statsOf(c).level);
+  const spent = spentSlots(c), budget = recoveryBudget(clsLevel(c, 'wizard'));
   for (const l of picks) if (!(l >= 1 && l <= 5) || !(spent[l - 1]-- > 0)) return refuse('err.wiz.badSlots', { n: budget });
   if (picks.reduce((a, b) => a + b, 0) > budget) return refuse('err.wiz.badSlots', { n: budget });
 }
@@ -294,7 +294,7 @@ function soak(ctx: Ctx, w: Character, tc: Character, n: number) {
   const f = feature('arcane-ward'), left = usesLeft(w, f), took = Math.min(left, n);
   if (took <= 0) return 0;
   spendUse(w, f, took);
-  ctx.log('act', msg('log.wiz.pward', { target: name(tc), n: took, cur: left - took, max: wardMax(statsOf(w).level, w) }), { who: name(w) });
+  ctx.log('act', msg('log.wiz.pward', { target: name(tc), n: took, cur: left - took, max: wardMax(clsLevel(w, 'wizard'), w) }), { who: name(w) });
   return took;
 }
 
@@ -392,7 +392,7 @@ const CASTING = new WeakMap<Ctx, { id: Id; key: string; before: number[] }>();
 export function casting(x: CastingInfo) {
   const { c, sp } = x;
   CASTING.set(x.ctx, { id: c.id, key: x.key, before: spent(c) });
-  if (!sp || statsOf(c).cls !== 'wizard') return;
+  if (!sp || !levelOf(c, 'wizard')) return;
   const slot = x.slot ?? (sp.lvl ? slotFor(c, sp.lvl) || sp.lvl : 0), n = spellCount(sp, slot, statsOf(c).castLevel);
   let copy: SpellDef | undefined;
   const edit = () => (copy ??= { ...x.sp });
@@ -449,7 +449,7 @@ export function damaged(x: DamageInfo) {
   if (n > 0) for (const w of Object.values(ctx.state.characters)) if (gazeOf(w) === c.id) endGaze(ctx, w, c.id);
   if (n > 0 && c.sheet.hp.cur > 0) n -= projectWard(ctx, c, n);
   if (n > 0 && c.resources?._arcaneWard && hasFeature(c, 'arcane-ward')) {
-    const f = feature('arcane-ward'), max = wardMax(statsOf(c).level, c), left = usesLeft(c, f);
+    const f = feature('arcane-ward'), max = wardMax(clsLevel(c, 'wizard'), c), left = usesLeft(c, f);
     const took = Math.min(left, n);
     if (took > 0) {
       spendUse(c, f, took);
@@ -504,9 +504,9 @@ export function cast(x: CastInfo) {
       break;
     }
   }
-  if (key === 'animate dead' && hasFeature(c, 'undead-thralls')) ctx.log('act', msg('log.wiz.thralls', { hp: statsOf(c).level, prof: statsOf(c).prof }), { who });
+  if (key === 'animate dead' && hasFeature(c, 'undead-thralls')) ctx.log('act', msg('log.wiz.thralls', { hp: clsLevel(c, 'wizard'), prof: statsOf(c).prof }), { who });
   if (sp.school === 'abj' && hasFeature(c, 'arcane-ward')) {
-    const f = feature('arcane-ward'), L = statsOf(c).level;
+    const f = feature('arcane-ward'), L = clsLevel(c, 'wizard');
     if (!c.resources?._arcaneWard) {
       res(c)._arcaneWard = 1;
       res(c)[f.id] = 0;
@@ -582,7 +582,7 @@ export function rest(ctx: Ctx, c: Character, kind: 'short' | 'long') {
   if (kind === 'long') {
     dropConds(c, x => x.startsWith('portent:'));
     if (hasFeature(c, 'portent')) {
-      const dice = Array.from({ length: statsOf(c).level >= 14 ? 3 : 2 }, (_, i) => {
+      const dice = Array.from({ length: clsLevel(c, 'wizard') >= 14 ? 3 : 2 }, (_, i) => {
         const n = rollEv(ctx, name(c), 'Portent', '1d20').total;
         res(c)[`portent.${i}`] = n;
         return n;

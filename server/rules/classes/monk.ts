@@ -5,7 +5,7 @@
 import type { Feature } from '../../../shared/classes/index.ts';
 import { armored, kiCap, kiLeft } from '../../../shared/classes/monk.ts';
 import { msg } from '../../../shared/i18n/index.ts';
-import { hasFeature, turnInfo, weaponsOf, humanPlays } from '../../../shared/hotbar.ts';
+import { hasFeature, turnInfo, weaponsOf, humanPlays, clsLevel, levelOf } from '../../../shared/hotbar.ts';
 import { mod, statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Attack, Character, GameState, Token } from '../../../shared/types.ts';
 import { lightLevels } from '../../../shared/vision.ts';
@@ -21,7 +21,7 @@ const UNARMED = /unarmed/i;
 const TYPES = ['piercing', 'bludgeoning', 'slashing', 'fire', 'cold', 'acid', 'lightning', 'thunder', 'poison', 'force', 'necrotic', 'radiant', 'psychic'];
 const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'down', 'dead'];
 
-const lvl = (c: Character) => statsOf(c).level;
+const lvl = (c: Character) => clsLevel(c, 'monk');
 const kiOf = (c: Character) => kiLeft(c, lvl(c));
 const done = (id: string, extra: Record<string, unknown> = {}) => ({ data: { done: id, ...extra } });
 
@@ -44,7 +44,7 @@ function unarmed(c: Character): Attack {
 /** Martial Arts: a monk PC may use DEX for monk weapons. Sheet numbers of weapons that aren't finesse are
  *  taken as STR-based. shortcut: assumes the sheet used STR there, read the ability once attacks store it. */
 function dexEdge(att: Character, a: { name: string; spell?: boolean }) {
-  if (a.spell || att.kind !== 'pc' || statsOf(att).cls !== 'monk' || UNARMED.test(a.name) || !MONK_WEAPON.test(a.name)) return 0;
+  if (a.spell || att.kind !== 'pc' || !levelOf(att, 'monk') || UNARMED.test(a.name) || !MONK_WEAPON.test(a.name)) return 0;
   if (weaponInfo({ name: a.name, bonus: 0, damage: '' }).finesse) return 0;
   return Math.max(0, mod(att.sheet.abilities.dex) - mod(att.sheet.abilities.str));
 }

@@ -7,7 +7,7 @@
 // maneuver again puts it away. Lunging is its own attack, Feinting / Rally / Commander's Strike are bonus
 // actions, Evasive Footwork is free, Parry / Riposte are reactions (asked like Shield).
 import { msg } from '../i18n/msg.ts';
-import { at, feat, featPicks, fightingStyle, thirdKnown } from './common.ts';
+import { at, feat, featPicks, fightingStyle, thirdKnown, hasSubclass, levelIn } from './common.ts';
 import type { ClassDef, ClassFeature, Cost, Target } from './types.ts';
 import type { Character } from '../types.ts';
 
@@ -62,8 +62,8 @@ export const fighterAttacks = (level: number) => (level < 5 ? 1 : level < 11 ? 2
 export const KNOW = ['str', 'dex', 'con', 'ac', 'hp', 'levels', 'fighter'];
 /** The bar menu of Know Your Enemy: every pair of two, sent as `item` 'str+ac'. */
 export const KNOW_PAIRS = KNOW.flatMap((a, i) => KNOW.slice(i + 1).map(b => `${a}+${b}`));
-const isBm = (c: Character) => c.sheet.subclass === 'battle-master' || /battle ?master/i.test(c.sheet.cls || '');
-const lvl = (c: Character) => Math.max(1, c.sheet.level || Number(/\d+/.exec(c.sheet.cls || '')?.[0]) || 1);
+const isBm = (c: Character) => hasSubclass(c.sheet, 'battle-master') || /battle ?master/i.test(c.sheet.cls || '');
+const lvl = (c: Character) => levelIn(c.sheet, 'fighter') || Math.max(1, c.sheet.level || Number(/\d+/.exec(c.sheet.cls || '')?.[0]) || 1);
 /** Superiority dice left (uses of 'combat-superiority'): a Battle Master's, plus one from Martial Adept. */
 export const supLeft = (c: Character) => Math.max(0, (isBm(c) ? supDice(lvl(c)) : 0) + (adeptManeuvers(c).length ? 1 : 0) - (c.resources?.['combat-superiority'] || 0));
 /** The superiority die: a Battle Master's by level; Martial Adept alone gives a d6. */

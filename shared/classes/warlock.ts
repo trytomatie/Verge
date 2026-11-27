@@ -2,7 +2,7 @@
 import { msg } from '../i18n/msg.ts';
 import type { Character, Sheet } from '../types.ts';
 import type { Summon } from '../spells/def.ts';
-import { at, feat, featPicks } from './common.ts';
+import { at, feat, featPicks, classLevel } from './common.ts';
 import type { ClassDef, ClassFeature } from './types.ts';
 
 /** The picks of a feature on a sheet, always as a list. */
@@ -81,7 +81,7 @@ const slotInv = (id: string, name: string, target: ClassFeature['target'], range
   inv(id, name, { cost: 'action', target, ...(rangeFt ? { rangeFt } : {}), max: () => 1, rest: 'long', ...o });
 const morePicks = (level: number): ClassFeature =>
   feat(`eldritch-invocations-${level}`, `Eldritch Invocations (level ${level})`, level, { choices: { count: 1, options: invocationsAt(level), key: 'inv' }, text: txt(`eldritch-invocations-${level}`) });
-const sheetLevel = (sh: Sheet) => sh.level || 1;
+const sheetLevel = (sh: Sheet) => classLevel(sh, 'warlock');
 const pact = (id: string, name: string, o: Partial<ClassFeature> = {}): ClassFeature => feat(`pact-${id}`, name, 3, { when: c => pactOf(c) === id, text: txt(`pact-${id}`), ...o });
 
 export const warlock: ClassDef = {

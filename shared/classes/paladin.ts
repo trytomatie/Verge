@@ -1,11 +1,11 @@
 // Paladin (PHB p. 82). Behaviour: server/rules/classes/paladin.ts. Checklist: docs/classes.md.
 import { msg } from '../i18n/msg.ts';
 import type { Character } from '../types.ts';
-import { feat, fightingStyle, mod, preparedHalf } from './common.ts';
+import { feat, fightingStyle, mod, preparedHalf, levelIn } from './common.ts';
 import type { ClassDef, ClassFeature } from './types.ts';
 
 /** The paladin's Fighting Style pick ('' before level 2 or when none is picked). */
-export const paladinStyle = (c: Character) => ((c.sheet.level || 1) >= 2 && c.sheet.classId === 'paladin' ? String(c.sheet.choices?.['fighting-style-paladin'] || '') : '');
+export const paladinStyle = (c: Character) => (levelIn(c.sheet, 'paladin') >= 2 ? String(c.sheet.choices?.['fighting-style-paladin'] || '') : '');
 
 // Channel Divinity: one use per short rest, shared by the oath's two options. Each option shows the same
 // count on the bar: spending one marks the pool and every option as used (server: spendChannel).

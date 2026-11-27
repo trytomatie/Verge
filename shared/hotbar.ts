@@ -3,13 +3,13 @@
 import { english, msg } from './i18n/index.ts';
 import type { Hotbar, HotbarEntry, Throwable } from './rules-api.ts';
 import type { Attack, Character, Economy, GameState, Id, Player } from './types.ts';
-import { SPELLS, dayKey, innateOf, innateSpells, mod, rangeOf, ridersOf, spellCount, spellDice, spellKey, splitDmg, statsOf, title, upcasts, weaponInfo, type SpellDef } from './spells.ts';
+import { SPELLS, castsAs, dayKey, innateOf, innateSpells, mod, rangeOf, ridersOf, spellCount, spellDice, spellKey, splitDmg, statsOf, title, upcasts, weaponInfo, type SpellDef } from './spells.ts';
 
 import { CLASSES, FEATURES, alwaysPrepared, type Feature } from './classes/index.ts';
 import { ITEMS, defOf, parseLine, type ItemDef } from './items.ts';
 import { activeItems, chargesLeft, scrollDc, scrollSpell } from './magic.ts';
 import { POWERS, armKey, perKey, type Power } from './magic/powers.ts';
-import type { PickOption } from './classes/types.ts';
+import type { ClassId, PickOption } from './classes/types.ts';
 import { featActionsOf } from './feats.ts';
 import { doorsNear } from './doors.ts';
 import { SURFACE_SPELLS } from './surfaces.ts';
@@ -39,7 +39,7 @@ export function weaponsOf(c: Character): Attack[] {
   const list = c.sheet.attacks.filter(a => !SPELLS[spellKey(a.name)]);
   if (!list.some(a => /unarmed/i.test(a.name))) {
     const st = statsOf(c), s = c.sheet.abilities;
-    const die = (st.cls && !armored(c) && CLASSES[st.cls].unarmedDie?.(st.level)) || ''; // Martial Arts (no armor or shield)
+    const die = (!armored(c) && st.classes.map(e => CLASSES[e.id].unarmedDie?.(e.level)).find(Boolean)) || ''; // Martial Arts (no armor or shield), at the monk level
     const monk = !!die;
     const m = mod(monk ? Math.max(s.str, s.dex) : s.str);
     list.push({ name: 'Unarmed strike', bonus: st.prof + m, damage: die ? `1${die}${m ? (m > 0 ? '+' : '') + m : ''} bludgeoning` : `${Math.max(1, 1 + m)} bludgeoning` });
@@ -110,14 +110,25 @@ export const featuresOf = (c: Character): Feature[] => {
   const named = c.sheet.features.map(f => f.toLowerCase());
   const byName = new Set(BY_NAME.filter(x => named.some(n => x.re.test(n))).map(x => x.f));
   const feats = !!c.sheet.feats?.length;
-  return FEATURES.filter(f => (st.cls === f.cls && st.level >= f.level && (!f.sub || f.sub === st.sub) && (!f.when || f.when(c))) || byName.has(f) || (feats && !!f.granted?.(c)));
+  const own = (f: Feature) => st.classes.some(e => e.id === f.cls && e.level >= f.level && (!f.sub || f.sub === e.subclass)); // each class at its own level (multiclassing)
+  return FEATURES.filter(f => (own(f) && (!f.when || f.when(c))) || byName.has(f) || (feats && !!f.granted?.(c)));
 };
 
 /** Does the creature have this feature (class, level, subclass or named on the sheet)? */
 export const hasFeature = (c: Character, id: string) => featuresOf(c).some(f => f.id === id);
 
+/** The level a class's features work at for this creature: its level in that class (multiclassing), else its level
+ *  (a feature named on an NPC sheet or brought by a feat). The class modules read their level with this. */
+export const clsLevel = (c: Character, cls: ClassId) => {
+  const st = statsOf(c);
+  return st.classes.find(e => e.id === cls)?.level || st.level;
+};
+
+/** The creature's level in a class, 0 when it doesn't have it (NPCs: read from the cls text). */
+export const levelOf = (c: Character, cls: ClassId) => statsOf(c).classes.find(e => e.id === cls)?.level || 0;
+
 export const used = (c: Character, key: string) => c.resources?.[key] || 0;
-export const usesLeft = (c: Character, f: Feature) => (f.max ? Math.max(0, f.max(statsOf(c).level, c) - used(c, f.id)) : Infinity);
+export const usesLeft = (c: Character, f: Feature) => (f.max ? Math.max(0, f.max(clsLevel(c, f.cls), c) - used(c, f.id)) : Infinity);
 
 /** The lowest slot level >= lvl that still has a slot, 0 when none (cantrips: 0 too). */
 export function slotFor(c: Character, lvl: number) {
@@ -351,12 +362,15 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
   const spells = [...new Set([...c.sheet.spells, ...alwaysPrepared(c.sheet)].map(spellKey).concat(innateSpells(c.sheet)))].filter(k => SPELLS[k]).sort((a, b) => SPELLS[a].lvl - SPELLS[b].lvl || a.localeCompare(b));
   // prepared casters with a prepared list (Sheet.prepared): unprepared leveled spells stay off the bar, but a
   // spellbook caster (known + prepared: the wizard) keeps its book's rituals, to cast as rituals only
-  const cs = st.cls ? CLASSES[st.cls].spellcasting : undefined;
+  // multiclassed: Sheet.prepared is the spellbook class's (the wizard's); spells another class casts need no book
+  const multi = st.classes.length > 1;
+  const cs = multi ? st.classes.map(e => CLASSES[e.id].spellcasting).find(x => x?.known && x.prepared) : st.cls ? CLASSES[st.cls].spellcasting : undefined;
   const prepared = cs?.prepared ? c.sheet.prepared?.map(spellKey) : undefined;
   const always = alwaysPrepared(c.sheet).map(spellKey);
+  const others = multi ? st.classes.filter(e => CLASSES[e.id].spellcasting !== cs) : [];
   for (const k of spells) {
     const sp = SPELLS[k];
-    const unprepared = !!prepared && sp.lvl > 0 && !prepared.includes(k) && !always.includes(k) && innateOf(c.sheet, k) === undefined; // feat spells need no preparing
+    const unprepared = !!prepared && sp.lvl > 0 && !prepared.includes(k) && !always.includes(k) && innateOf(c.sheet, k) === undefined && !others.some(e => castsAs(e, k)); // feat spells need no preparing
     if (unprepared && !(sp.ritual && cs?.known && cs.ritual)) continue;
     const e = spellEntry(c, k, sp, s);
     // a spell that takes a minute or more (Augury, Find Familiar, Mending) can't be cast in a fight (rules/spells.ts castSpell);
@@ -403,10 +417,10 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
   out.push({ id: 'act:throw', name: 'Throw', nameMsg: msg('hb.throw'), kind: 'action', cost: 'action', target: 'token', rangeFt: Math.max(...throws.map(o => o.longFt)), options: throws, ...text(msg('hb.throw.text')) });
   for (const f of [...featuresOf(c), ...(featActionsOf(c) as unknown as Feature[])]) { // feats' entries too (shared/feats.ts FEAT_ACTIONS)
     if (!f.cost) continue; // sheet-only feature
-    const e: HotbarEntry = { id: `feat:${f.id}`, name: f.name, nameMsg: msg(`hb.${f.id}`), kind: 'feature', cost: f.cost, target: f.target || 'self', ally: f.ally, ...(f.text ? text(f.text(st.level)) : {}) };
+    const e: HotbarEntry = { id: `feat:${f.id}`, name: f.name, nameMsg: msg(`hb.${f.id}`), kind: 'feature', cost: f.cost, target: f.target || 'self', ally: f.ally, ...(f.text ? text(f.text(clsLevel(c, f.cls))) : {}) };
     if (f.target === 'token') e.rangeFt = f.rangeFt ?? 5;
     if (f.max) {
-      e.uses = { left: usesLeft(c, f), max: f.max(st.level, c) };
+      e.uses = { left: usesLeft(c, f), max: f.max(clsLevel(c, f.cls), c) };
       if (!e.uses.left) Object.assign(e, block(msg('err.noneLeft')));
     }
     if (f.passive) Object.assign(e, block(msg('err.passive')));

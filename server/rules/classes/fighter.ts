@@ -7,7 +7,7 @@
 import { ARMED, KNOW, hasShield, indomitableUses, supDieOf, supLeft } from '../../../shared/classes/fighter.ts';
 import { featPicks } from '../../../shared/classes/common.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
-import { hasFeature, used, weaponsOf, humanPlays } from '../../../shared/hotbar.ts';
+import { hasFeature, used, weaponsOf, humanPlays, clsLevel, levelOf } from '../../../shared/hotbar.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { SKILLS, SPELLS, acOf, checkBonus, mod, speedOf, statsOf, weaponInfo } from '../../../shared/spells.ts';
@@ -30,7 +30,7 @@ const styled = (c: Character, st: string) =>
   (hasFeature(c, 'fighting-style') && c.sheet.choices?.['fighting-style'] === st) || (hasFeature(c, 'additional-fighting-style') && c.sheet.choices?.['additional-fighting-style'] === st) ||
   featPicks(c.sheet, 'fighting-initiate', 'style').includes(st);
 const weaponOf = (c: Character, attackName: string) => weaponsOf(c).find(w => w.name === attackName);
-const level = (c: Character) => statsOf(c).level;
+const level = (c: Character) => clsLevel(c, 'fighter');
 const die = (c: Character) => `1${supDieOf(c)}`;
 /** Maneuver save DC: 8 + proficiency + STR or DEX. */
 const dcOf = (c: Character) => 8 + statsOf(c).prof + Math.max(mod(c.sheet.abilities.str), mod(c.sheet.abilities.dex));
@@ -138,7 +138,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       const [a, b, more] = String(opts.item || '').split(/[+,]/).map(k => k.trim());
       if (!KNOW.includes(a) || !KNOW.includes(b) || a === b || more !== undefined) return refuse('err.knowPick');
       const val = (x: Character, k: string) =>
-        k === 'ac' ? acOf(x) : k === 'hp' ? x.sheet.hp.cur : k === 'levels' ? (x.sheet.classId ? statsOf(x).level : 0) : k === 'fighter' ? (x.sheet.classId === 'fighter' ? statsOf(x).level : 0) : x.sheet.abilities[k as Ability];
+        k === 'ac' ? acOf(x) : k === 'hp' ? x.sheet.hp.cur : k === 'levels' ? (x.sheet.classId ? statsOf(x).level : 0) : k === 'fighter' ? levelOf(x, 'fighter') : x.sheet.abilities[k as Ability];
       const cmp = (k: string) => (val(r.c, k) === val(c, k) ? 'equal' : val(r.c, k) > val(c, k) ? 'superior' : 'inferior');
       // the DM's answer, as the narrator: only the comparison, never the creature's numbers
       ctx.log('narr', msg('log.knowEnemy', { who, name: name(r.c), _a: `know.${a}`, _ra: `know.${cmp(a)}`, _b: `know.${b}`, _rb: `know.${cmp(b)}` }));

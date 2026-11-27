@@ -14,7 +14,7 @@ import { ARTISAN } from '../../../shared/backgrounds.ts';
 import { alwaysPrepared, FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import { equipItem, equipOf, dropMissing, rangedOnly } from '../../../shared/equip.ts';
 import { msg, tr } from '../../../shared/i18n/index.ts';
-import { hasFeature, slotFor, used, usesLeft } from '../../../shared/hotbar.ts';
+import { hasFeature, slotFor, used, usesLeft, clsLevel, levelOf } from '../../../shared/hotbar.ts';
 import { addItem, findItem, ITEMS, parseLine, SLOTS, takeItem, type ItemDef } from '../../../shared/items.ts';
 import { addDice, classSpells, mod, statsOf } from '../../../shared/spells.ts';
 import type { Character, Id, Sheet, Token } from '../../../shared/types.ts';
@@ -104,7 +104,7 @@ function cannon(ctx: Ctx, c: Character, me: Token): { b: Character; t: Token } |
   if (d > 60) return refuse('err.art.cannonFar', { d });
   return { b, t };
 }
-const cannonDice = (c: Character, n = 2) => `${n + (statsOf(c).level >= 9 ? 1 : 0)}d8`;
+const cannonDice = (c: Character, n = 2) => `${n + (clsLevel(c, 'artificer') >= 9 ? 1 : 0)}d8`;
 
 /** A DEX save for half against `dice` of `type` for each creature (Flamethrower, Detonate). */
 function blast(ctx: Ctx, c: Character, label: string, dice: string, type: string, hit: Character[]) {
@@ -154,7 +154,7 @@ function infuse(ctx: Ctx, c: Character, me: Token, opts: UseOpts): Result {
   if (!inf) return refuse('err.art.pickInfusion');
   if (!knownInfusions(c.sheet).includes(id)) return refuse('err.art.unknownInfusion');
   const st = statsOf(c), who = name(c);
-  if (inf.level > st.level) return refuse('err.art.infusionLevel', { n: inf.level });
+  if (inf.level > clsLevel(c, 'artificer')) return refuse('err.art.infusionLevel', { n: inf.level });
   let made: string;
   if (inf.item) {
     made = ITEMS[inf.item].name;
@@ -174,7 +174,7 @@ function infuse(ctx: Ctx, c: Character, me: Token, opts: UseOpts): Result {
     if (!c.sheet.inventory.some(l => parseLine(l).name === line)) return refuse('err.noItem', { item: line });
     if (!fitsInfusion(inf, line)) return refuse('err.art.noItemFor', { item: line });
     if (id === 'resistant-armor' && !RESIST_TYPES.includes(type)) return refuse('err.art.pickInfusion');
-    made = infusedName(inf, line, st.level, id === 'resistant-armor' ? type : undefined);
+    made = infusedName(inf, line, clsLevel(c, 'artificer'), id === 'resistant-armor' ? type : undefined);
     rename(c, line, made);
     ctx.log('act', msg('log.art.infused', { name: who, item: line, _inf: `infusion.${id}` }), { who });
   }
@@ -258,7 +258,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       return { data: { model } };
     }
     case 'defensive-field': {
-      const n = st.level;
+      const n = clsLevel(c, 'artificer');
       c.sheet.hp.temp = Math.max(c.sheet.hp.temp, n);
       spendUse(c, f);
       ctx.log('act', msg('log.art.field', { name: who, n }), { who });
@@ -504,7 +504,7 @@ export function casting(x: CastingInfo) {
   savant = undefined;
   firearmFor = undefined;
   const { c, key, ctx } = x, sp = x.sp;
-  if (statsOf(c).cls !== 'artificer' || !artSpell(c, key)) return;
+  if (!levelOf(c, 'artificer') || !artSpell(c, key)) return;
   if (hasFeature(c, 'alchemical-savant')) {
     if (sp.kind === 'heal') savant = { c: c.id, target: (x.targets[0] && charOfToken(ctx.state, x.targets[0].id)?.id) || c.id };
     else if (sp.dmg && ['acid', 'fire', 'necrotic', 'poison'].includes(sp.type || '') && !sp.mod) x.sp = { ...x.sp, mod: true };
@@ -530,7 +530,7 @@ export function cast(x: CastInfo) {
 /** The cannon has no turn of its own; Thunder Gauntlets' marks and a readied jolt end at the artificer's next turn. */
 export function turnStart(ctx: Ctx, c: Character) {
   const s = ctx.state, cb = s.combat, me = tokenOfChar(s, c.id);
-  if (!cb || statsOf(c).cls !== 'artificer') return;
+  if (!cb || !levelOf(c, 'artificer')) return;
   const ct = tokenOfChar(s, cannonId(c));
   if (ct && cb.order.some(o => o.tokenId === ct.id)) {
     const cur = cb.order[cb.turn]?.tokenId;
@@ -544,7 +544,7 @@ export function turnStart(ctx: Ctx, c: Character) {
 /** A long rest: the cannon is gone, the defender and the homunculus heal, an Alchemist brews its free elixirs
  *  (the old ones lose their magic). */
 export function rest(ctx: Ctx, c: Character, kind: 'short' | 'long') {
-  if (kind !== 'long' || statsOf(c).cls !== 'artificer') return;
+  if (kind !== 'long' || !levelOf(c, 'artificer')) return;
   const s = ctx.state;
   if (s.characters[cannonId(c)]) removeChar(ctx, cannonId(c));
   for (const id of [defenderId(c), homunculusId(c)]) {
@@ -557,7 +557,7 @@ export function rest(ctx: Ctx, c: Character, kind: 'short' | 'long') {
   const inv = c.sheet.inventory, before = inv.length;
   c.sheet.inventory = inv.filter(l => !/^experimental elixir/i.test(parseLine(l).name));
   if (c.sheet.inventory.length < before) ctx.log('act', msg('log.art.elixirsFade', { name: name(c) }));
-  const n = statsOf(c).level >= 15 ? 3 : statsOf(c).level >= 6 ? 2 : 1;
+  const n = clsLevel(c, 'artificer') >= 15 ? 3 : clsLevel(c, 'artificer') >= 6 ? 2 : 1;
   for (let i = 0; i < n; i++) {
     const e = ELIXIRS[ctx.rng(6) - 1] || ELIXIRS[0];
     addItem(c.sheet.inventory, ITEMS[`experimental-elixir-${e}`].name);

@@ -4,8 +4,9 @@
 // Eyes of the Rune Keeper) are logged for the DM; give them mechanics when the table has vision, illusions and summons.
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import type { Recovery } from '../../../shared/classes/types.ts';
+import { isMulti, levelIn, slotsFor } from '../../../shared/classes/common.ts';
 import { DAMAGE_TYPES, FAMILIARS, PACT_WEAPONS, SLOT_INVOCATIONS, familiarSummon, picks } from '../../../shared/classes/warlock.ts';
-import { hasFeature, turnInfo, usesLeft, humanPlays } from '../../../shared/hotbar.ts';
+import { hasFeature, turnInfo, usesLeft, humanPlays, clsLevel, levelOf } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { SPELLS, acOf, mod, statsOf, title } from '../../../shared/spells.ts';
 import type { Character, Token } from '../../../shared/types.ts';
@@ -315,7 +316,7 @@ export function damaged(x: DamageInfo) {
   }
   if (w && w.id !== c.id && hp.cur > 0 && n >= hp.cur + hp.temp && hostile(w, c) && hasFeature(w, 'dark-ones-blessing')) {
     const st = statsOf(w);
-    const t = Math.max(1, st.castMod + st.level);
+    const t = Math.max(1, st.castMod + clsLevel(w, 'warlock'));
     w.sheet.hp.temp = Math.max(w.sheet.hp.temp, t);
     ctx.log('act', msg('log.wl.blessing', { name: name(w), n: t }), { who: name(w) });
   }
@@ -372,6 +373,14 @@ export function turnEnd(ctx: Ctx, c: Character) {
 /** Pact Magic: the slots come back on a short rest too. One with Shadows / Misty Escape don't outlast a rest. */
 export function rest(_ctx: Ctx, c: Character, kind: Recovery) {
   unveil(c);
-  if (kind !== 'short' || statsOf(c).cls !== 'warlock' || !c.resources) return;
-  for (const k of Object.keys(c.resources)) if (k.startsWith('slot')) delete c.resources[k];
+  const wl = levelOf(c, 'warlock');
+  if (kind !== 'short' || !wl || !c.resources) return;
+  if (!isMulti(c.sheet)) {
+    for (const k of Object.keys(c.resources)) if (k.startsWith('slot')) delete c.resources[k];
+    return;
+  }
+  // multiclassed: only the Pact Magic slots come back (common.ts multiSlots: they share the pool at their level)
+  const ps = slotsFor('pact', wl), k = `slot${ps.length}`, left = (c.resources[k] || 0) - ps[ps.length - 1];
+  if (left > 0) c.resources[k] = left;
+  else delete c.resources[k];
 }

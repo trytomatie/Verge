@@ -4,7 +4,7 @@ import { CHANNEL_IDS, STRIKES, destroyCr, strikeDice } from '../../../shared/cla
 import { FEATURES, alwaysPrepared, type Feature } from '../../../shared/classes/index.ts';
 import { preparedFull } from '../../../shared/classes/common.ts';
 import { pathFeet } from '../../../shared/collision.ts';
-import { hasFeature, turnInfo, used, usesLeft, weaponsOf, humanPlays } from '../../../shared/hotbar.ts';
+import { hasFeature, turnInfo, used, usesLeft, weaponsOf, humanPlays, clsLevel } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { SKILLS, SPELLS, checkBonus, classSpells, mod, speedOf, spellDice, statsOf, weaponInfo } from '../../../shared/spells.ts';
 import { crNum, resisted } from '../../../shared/statblock.ts';
@@ -65,7 +65,7 @@ const crOf = (s: GameState, c: Character) => {
 
 /** Destroy Undead: turned undead of a low enough CR are destroyed instead (no CR known: only turned). */
 function destroyUndead(ctx: Ctx, c: Character, turned: Character[]) {
-  const max = destroyCr(statsOf(c).level), s = ctx.state;
+  const max = destroyCr(clsLevel(c, 'cleric')), s = ctx.state;
   const list = max ? turned.filter(x => (crOf(s, x) ?? Infinity) <= max) : [];
   for (const x of list) {
     dropConds(x, k => k === 'turned');
@@ -127,11 +127,11 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
     case 'divine-intervention': {
       // the roll is the engine's; what the god does is the DM's (shortcut: the 7 days after a success aren't tracked)
       const roll = rollEv(ctx, who, 'Divine Intervention', '1d100').total;
-      const ok = roll <= st.level;
+      const ok = roll <= clsLevel(c, 'cleric');
       const ask = String(opts.item || '').trim().slice(0, 200);
       spendUse(c, f);
       ctx.emit({ type: 'anim', token: me.id, anim: 'cast' });
-      const p = { roll, L: st.level, _res: ok ? 'frag.cleric.answered' : 'frag.cleric.unanswered' };
+      const p = { roll, L: clsLevel(c, 'cleric'), _res: ok ? 'frag.cleric.answered' : 'frag.cleric.unanswered' };
       ctx.log('act', ask ? msg('log.cleric.interveneAsk', { ...p, ask }) : msg('log.cleric.intervene', p), { who });
       return { data: { roll, success: ok, ...(ask ? { ask } : {}) } };
     }
@@ -182,7 +182,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
         .sort((a, b) => a.c.sheet.hp.cur / a.c.sheet.hp.max - b.c.sheet.hp.cur / b.c.sheet.hp.max);
       if (!list.length) return refuse('err.cleric.noneWounded');
       const give = new Map(list.map(b => [b.c.id, 0]));
-      let pool = 5 * st.level;
+      let pool = 5 * clsLevel(c, 'cleric');
       // one point at a time, round robin: an even split, the most wounded first
       while (pool > 0 && list.some(b => give.get(b.c.id)! < cap(b.c))) {
         for (const b of list) if (pool > 0 && give.get(b.c.id)! < cap(b.c)) give.set(b.c.id, give.get(b.c.id)! + 1), pool--;
@@ -202,7 +202,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
         ctx.log('act', msg('log.cleric.radianceNone'), { who });
         return { data: { targets: [] } };
       }
-      const rolled = rollEv(ctx, who, 'Radiance of the Dawn', `2d10+${st.level}`).total;
+      const rolled = rollEv(ctx, who, 'Radiance of the Dawn', `2d10+${clsLevel(c, 'cleric')}`).total;
       const hits: Hit[] = list.map(b => {
         const sv = saveRoll(ctx, b.c, 'con', undefined, dc);
         const ok = sv >= dc;
@@ -350,7 +350,7 @@ function divineStrike(x: HitInfo) {
   strikeDue = undefined;
   if (!id || (s.combat && (turnInfo(s).charId !== att.id || att.resources?._strike === stamp(s)))) return;
   if (s.combat) (att.resources ??= {})._strike = stamp(s);
-  const n = strikeDice(statsOf(att).level);
+  const n = strikeDice(clsLevel(att, 'cleric'));
   const kind = STRIKES[id];
   if (kind === 'weapon') return void x.extra(`+${n}d8`, 'divine strike');
   // Nature: cold, fire or lightning, whichever hurts the target most
@@ -564,5 +564,5 @@ export function preparation(c: Character) {
   const st = statsOf(c);
   const always = alwaysPrepared(c.sheet);
   const options = classSpells('cleric', st.slotsMax.length).filter(k => SPELLS[k].lvl > 0 && !always.includes(k));
-  return { count: preparedFull(st.level, st.castMod), always, options, prepared: (c.sheet.prepared || []).filter(k => options.includes(k)) };
+  return { count: preparedFull(clsLevel(c, 'cleric'), st.castMod), always, options, prepared: (c.sheet.prepared || []).filter(k => options.includes(k)) };
 }

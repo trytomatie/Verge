@@ -11,7 +11,7 @@
 import { CHANNEL, paladinStyle } from '../../../shared/classes/paladin.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
 import { msg } from '../../../shared/i18n/index.ts';
-import { featuresOf, hasFeature, slotFor, used, usesLeft } from '../../../shared/hotbar.ts';
+import { featuresOf, hasFeature, slotFor, used, usesLeft, levelOf } from '../../../shared/hotbar.ts';
 import { mod, saveBonus, speedOf, statsOf } from '../../../shared/spells.ts';
 import type { Ability, Character, GameState, Token } from '../../../shared/types.ts';
 import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
@@ -287,7 +287,7 @@ export function attack(x: AttackInfo) {
 /** Divine Smite (when readied), Improved Divine Smite, Dueling, Great Weapon Fighting. */
 export function hit(x: HitInfo) {
   const { att, a, ctx } = x;
-  if (!weaponHit(a) || statsOf(att).cls !== 'paladin') return;
+  if (!weaponHit(a) || !levelOf(att, 'paladin')) return;
   if (has(att, 'smiting')) {
     const slot = slotFor(att, res(att)._smite || 1);
     if (slot) {

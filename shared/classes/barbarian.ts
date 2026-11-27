@@ -1,6 +1,6 @@
 // Barbarian (PHB p. 46). Behaviour: server/rules/classes/barbarian.ts. Checklist: docs/classes.md.
 import { msg } from '../i18n/msg.ts';
-import { at, feat, mod } from './common.ts';
+import { at, feat, mod, levelIn } from './common.ts';
 import type { ClassDef } from './types.ts';
 import type { Character } from '../types.ts';
 
@@ -29,7 +29,7 @@ export const aspectOf = (c: Character) => c.sheet.choices?.['aspect-of-the-beast
 /** Brutal Critical: extra weapon damage dice on a melee critical hit. */
 export const brutalDice = at({ 9: 1, 13: 2, 17: 3 });
 /** Barbarian level of a creature (0 when it isn't one). */
-const barbLevel = (c: Character) => (c.sheet.classId === 'barbarian' ? c.sheet.level || 1 : 0);
+const barbLevel = (c: Character) => levelIn(c.sheet, 'barbarian');
 
 const d = (id: string) => () => msg(`hb.${id}.text`);
 
@@ -46,7 +46,7 @@ export const barbarian: ClassDef = {
   equipment: [['Greataxe', 'A martial melee weapon'], ['Two handaxes', 'A simple weapon'], ["Explorer's pack, 4 javelins"]],
   // Unarmored Defense: 10 + DEX + CON (+ a shield) without armor, if that beats the sheet's AC
   ac: (c, ac) => {
-    if (c.sheet.classId !== 'barbarian' || wearsArmor(c)) return ac;
+    if (!levelIn(c.sheet, 'barbarian') || wearsArmor(c)) return ac;
     const a = c.sheet.abilities, shield = c.sheet.inventory.some(i => /\bshield\b/i.test(i)) ? 2 : 0;
     return Math.max(ac, 10 + mod(a.dex) + mod(a.con) + shield);
   },

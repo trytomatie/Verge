@@ -7,7 +7,7 @@
 import { aspectOf, brutalDice, exhaustionOf, rageBonus, totemOf, wearsHeavy } from '../../../shared/classes/barbarian.ts';
 import { mod } from '../../../shared/classes/common.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
-import { hasFeature, turnInfo, weaponsOf } from '../../../shared/hotbar.ts';
+import { hasFeature, turnInfo, weaponsOf, clsLevel } from '../../../shared/hotbar.ts';
 import { msg, nest } from '../../../shared/i18n/index.ts';
 import { statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Character, Token } from '../../../shared/types.ts';
@@ -46,7 +46,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       calm(ctx, c);
       endConcentration(ctx, c, true); // no concentration while raging
       ctx.emit({ type: 'anim', token: me.id, anim: 'rage' });
-      ctx.log('act', msg('log.rages', nest(f.text!(statsOf(c).level), '_text')), { who });
+      ctx.log('act', msg('log.rages', nest(f.text!(clsLevel(c, 'barbarian')), '_text')), { who });
       return done(f);
     case 'reckless-attack':
       if (s.combat && r._atk === stamp(s)) return refuse('err.recklessLate');

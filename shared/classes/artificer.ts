@@ -13,7 +13,7 @@ import { ARTISAN } from '../backgrounds.ts';
 import { findItem, ITEMS, parseLine } from '../items.ts';
 import { ALL_SPELLS, classSpells } from '../spells/index.ts';
 import type { Character, Sheet } from '../types.ts';
-import { at, feat, mod, preparedHalf, profBonus } from './common.ts';
+import { at, feat, mod, preparedHalf, profBonus, classLevel, hasSubclass } from './common.ts';
 import type { ClassDef, PickOption } from './types.ts';
 
 const d = (id: string) => () => msg(`hb.${id}.text`);
@@ -67,7 +67,7 @@ export const RESIST_TYPES = ['acid', 'cold', 'fire', 'force', 'lightning', 'necr
 /** Infusions known (TCE table) and items infused at once (+2 for an Armorer from level 9: Armor Modifications). */
 export const infusionsKnown = at({ 2: 4, 6: 6, 10: 8, 14: 10, 18: 12 });
 export const infusedMaxAt = at({ 2: 2, 6: 3, 10: 4, 14: 5, 18: 6 });
-export const infusedMax = (c: Character) => infusedMaxAt(c.sheet.level || 1) + (c.sheet.subclass === 'armorer' && (c.sheet.level || 1) >= 9 ? 2 : 0);
+export const infusedMax = (c: Character) => infusedMaxAt(classLevel(c.sheet, 'artificer')) + (hasSubclass(c.sheet, 'armorer') && classLevel(c.sheet, 'artificer') >= 9 ? 2 : 0);
 /** The infusions this artificer knows (its picks). */
 export const knownInfusions = (sh: Sheet) => ['infusions', 'infusions-6', 'infusions-10'].flatMap(k => asList(sh.choices?.[k]));
 /** What it has infused now, oldest first. */
@@ -107,7 +107,7 @@ export function fitsInfusion(inf: Infusion, line: string): boolean {
 
 /** The "Infuse Item" menu: each known infusion of the artificer's level, on each item it fits. */
 function infusePicks(c: Character): PickOption[] | undefined {
-  const L = c.sheet.level || 1, out: PickOption[] = [];
+  const L = classLevel(c.sheet, 'artificer'), out: PickOption[] = [];
   const lines = [...new Set(c.sheet.inventory.map(l => parseLine(l).name))];
   for (const id of knownInfusions(c.sheet)) {
     const inf = INFUSION[id];
@@ -133,7 +133,7 @@ export const elixirsAt = at({ 3: 1, 6: 2, 15: 3 });
 export const MODELS = ['guardian', 'infiltrator'];
 export const modelOf = (c: Character) => String(c.sheet.choices?.['armor-model'] || 'guardian');
 /** Is the Armorer's Arcane Armor on (set by the bar action, kept in Sheet.choices: it outlasts rests)? */
-export const arcaneOn = (c: Character) => c.sheet.subclass === 'armorer' && (c.sheet.level || 1) >= 3 && c.sheet.choices?.['arcane-armor'] === 'on';
+export const arcaneOn = (c: Character) => hasSubclass(c.sheet, 'armorer') && classLevel(c.sheet, 'artificer') >= 3 && c.sheet.choices?.['arcane-armor'] === 'on';
 /** Eldritch Cannon (Artillerist): the three kinds; the one on the map is `resources._cannonKind` (index + 1). */
 export const CANNONS = ['flamethrower', 'force-ballista', 'protector'];
 export const cannonOf = (c: Character) => CANNONS[(c.resources?._cannonKind || 0) - 1];
@@ -161,7 +161,7 @@ const menu = (ids: string[], key: string) => (): PickOption[] => ids.map(id => (
 
 /** A Steel Defender (Battle Smith), stat block from TCE: HP 2 + INT + 5 x level, the artificer's spell attack. */
 export function defenderSheet(c: Character, spellAtk: number): Sheet {
-  const L = c.sheet.level || 1, p = profBonus(L), hp = Math.max(1, 2 + intMod(c) + 5 * L);
+  const L = classLevel(c.sheet, 'artificer'), p = profBonus(c.sheet.level || 1), hp = Math.max(1, 2 + intMod(c) + 5 * L);
   return {
     name: 'Steel Defender', race: 'Construct', level: L,
     abilities: { str: 14, dex: 12, con: 14, int: 4, wis: 10, cha: 6 },
@@ -174,7 +174,7 @@ export function defenderSheet(c: Character, spellAtk: number): Sheet {
 }
 /** A Homunculus Servant (infusion), TCE: HP 1 + INT + level, Force Strike with the artificer's spell attack. */
 export function homunculusSheet(c: Character, spellAtk: number): Sheet {
-  const L = c.sheet.level || 1, p = profBonus(L), hp = Math.max(1, 1 + intMod(c) + L);
+  const L = classLevel(c.sheet, 'artificer'), p = profBonus(c.sheet.level || 1), hp = Math.max(1, 1 + intMod(c) + L);
   return {
     name: 'Homunculus Servant', race: 'Construct', level: L,
     abilities: { str: 4, dex: 15, con: 12, int: 10, wis: 10, cha: 7 },
@@ -187,7 +187,7 @@ export function homunculusSheet(c: Character, spellAtk: number): Sheet {
 }
 /** An Eldritch Cannon (Artillerist): AC 18, HP 5 x level; it acts only through the artificer's bonus action. */
 export function cannonSheet(c: Character, kind: string): Sheet {
-  const L = c.sheet.level || 1, hp = 5 * L;
+  const L = classLevel(c.sheet, 'artificer'), hp = 5 * L;
   return {
     name: 'Eldritch Cannon', race: 'Object', level: L,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
@@ -220,11 +220,11 @@ export const artificer: ClassDef = {
   },
   // spells without a slot: the Spell-Storing Item's spell (when it isn't prepared too) and Restorative Reagents' Lesser Restoration
   innate: sh => {
-    const L = sh.level || 1, n = Math.max(1, mod(sh.abilities.int)), have = new Set(sh.spells.map(s => s.trim().toLowerCase()));
+    const L = classLevel(sh, 'artificer'), n = Math.max(1, mod(sh.abilities.int)), have = new Set(sh.spells.map(s => s.trim().toLowerCase()));
     const out: { per: number; spells: string[] }[] = [];
     const stored = storedSpell(sh);
     if (L >= 11 && stored && ALL_SPELLS[stored] && !have.has(stored)) out.push({ per: n, spells: [stored] });
-    if (L >= 9 && sh.subclass === 'alchemist' && !have.has('lesser restoration')) out.push({ per: n, spells: ['lesser restoration'] });
+    if (L >= 9 && hasSubclass(sh, 'alchemist') && !have.has('lesser restoration')) out.push({ per: n, spells: ['lesser restoration'] });
     return out;
   },
   subclassLevel: 3,

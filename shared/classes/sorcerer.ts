@@ -4,7 +4,7 @@
 import type { SpellDef } from '../spells/def.ts';
 import type { Character } from '../types.ts';
 import { msg } from '../i18n/msg.ts';
-import { at, feat, featPicks, mod, slotsFor } from './common.ts';
+import { at, feat, featPicks, mod, slotsFor, classLevel, hasSubclass, levelIn, sheetSlots } from './common.ts';
 import type { ClassDef, PickOption } from './types.ts';
 
 const DRAGONS = ['black', 'blue', 'brass', 'bronze', 'copper', 'gold', 'green', 'red', 'silver', 'white'];
@@ -18,8 +18,8 @@ export const ancestryType = (c: Character) => DRAGON_TYPE[String([c.sheet.choice
 /** The Metamagic options a character knows: a sorcerer's two at 3 and a third at 10 (feature metamagic-10),
  *  plus the feat Metamagic Adept's two (any class), no repeats. */
 export function metaKnown(c: Character): string[] {
-  const ch = c.sheet.choices || {}, sorc = c.sheet.classId === 'sorcerer' && c.sheet.level >= 3;
-  const own = sorc ? [ch.metamagic, c.sheet.level >= 10 ? ch['metamagic-10'] : undefined].flat() : [];
+  const ch = c.sheet.choices || {}, sorc = levelIn(c.sheet, 'sorcerer') >= 3;
+  const own = sorc ? [ch.metamagic, levelIn(c.sheet, 'sorcerer') >= 10 ? ch['metamagic-10'] : undefined].flat() : [];
   return [...new Set([...own, ...featPicks(c.sheet, 'metamagic-adept', 'metamagic')].filter((x): x is string => !!x))];
 }
 /** Metamagic Adept's 2 sorcery points (on top of a sorcerer's own). shortcut: one shared pool, so a sorcerer
@@ -62,7 +62,7 @@ export function metaFits(id: string, sp: SpellDef, slot = sp.lvl, level = 1): bo
 }
 
 /** The most sorcery points: a sorcerer's level from 2, plus Metamagic Adept's 2. */
-export const pointsMax = (c: Character) => (c.sheet.classId === 'sorcerer' && c.sheet.level >= 2 ? c.sheet.level : 0) + adeptPoints(c);
+export const pointsMax = (c: Character) => (levelIn(c.sheet, 'sorcerer') >= 2 ? levelIn(c.sheet, 'sorcerer') : 0) + adeptPoints(c);
 /** Sorcery points left (Font of Magic uses). */
 export const pointsLeft = (c: Character) => pointsMax(c) - (c.resources?.['font-of-magic'] || 0);
 
@@ -73,10 +73,10 @@ export function metaOptions(c: Character, sp: SpellDef, slot = sp.lvl): { id: st
   const known = metaKnown(c);
   if (!known.length) return [];
   const left = pointsLeft(c);
-  return METAMAGIC.filter(id => known.includes(id) && metaFits(id, sp, slot, sh.level)).map(id => ({ id, cost: metaCost(id, sp.lvl), ok: metaCost(id, sp.lvl) <= left }));
+  return METAMAGIC.filter(id => known.includes(id) && metaFits(id, sp, slot, classLevel(sh, 'sorcerer'))).map(id => ({ id, cost: metaCost(id, sp.lvl), ok: metaCost(id, sp.lvl) <= left }));
 }
 
-const slotsOf = (c: Character) => (c.sheet.slots || slotsFor('full', c.sheet.level)).map((max, i) => ({ lvl: i + 1, max, used: c.resources?.[`slot${i + 1}`] || 0 }));
+const slotsOf = (c: Character) => sheetSlots(c.sheet).map((max, i) => ({ lvl: i + 1, max, used: c.resources?.[`slot${i + 1}`] || 0 }));
 
 /** Font of Magic's menu (feature `picks`, sent as `item`): the slot levels it can make, cost as the hint. */
 export const slotPicks = (c: Character): PickOption[] =>
@@ -109,7 +109,7 @@ export const sorcerer: ClassDef = {
   },
   ac: (c, ac) => {
     let v = ac;
-    if (c.sheet.subclass === 'draconic' && !ARMOR.test(c.sheet.inventory.join('\n'))) v = Math.max(v, 13 + mod(c.sheet.abilities.dex));
+    if (hasSubclass(c.sheet, 'draconic') && !ARMOR.test(c.sheet.inventory.join('\n'))) v = Math.max(v, 13 + mod(c.sheet.abilities.dex));
     return v + (c.conditions.includes('spectral-shield') ? 2 : 0); // Wild Magic Surge 51-52
   },
   // Distant Spell: the server sets 'distant' on the caster for the length of the cast

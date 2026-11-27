@@ -2,7 +2,7 @@
 import type { Feature } from '../../../shared/classes/index.ts';
 import { sneakDice } from '../../../shared/classes/rogue.ts';
 import { msg } from '../../../shared/i18n/index.ts';
-import { hasFeature, humanPlays } from '../../../shared/hotbar.ts';
+import { hasFeature, humanPlays, clsLevel, levelOf } from '../../../shared/hotbar.ts';
 import { SKILLS, mod, speedOf, spellKey, statsOf } from '../../../shared/spells.ts';
 import type { Character, GameState, Id, Token } from '../../../shared/types.ts';
 import { sees } from '../../../shared/vision.ts';
@@ -137,7 +137,7 @@ export function toolsBonus(c: Character) {
   const sh = c.sheet;
   if (sh.skills.thieves_tools !== undefined) return sh.skills.thieves_tools;
   const st = statsOf(c);
-  const prof = st.cls === 'rogue' || !!sh.profs?.tools.includes('thieves-tools');
+  const prof = levelOf(c, 'rogue') > 0 || !!sh.profs?.tools.includes('thieves-tools');
   const expert = [sh.choices?.expertise, sh.choices?.['expertise-rogue'], sh.profs?.expertise].flat().includes('thieves_tools');
   return mod(sh.abilities.dex) + (prof ? st.prof * (expert ? 2 : 1) : 0);
 }
@@ -170,7 +170,7 @@ export function hit(x: HitInfo) {
   if (!hasFeature(att, 'sneak-attack') || a.spell || !(a.finesse || !a.melee) || x.advantage < 0) return;
   if (x.advantage === 0 && !allyNextTo(s, att, x.tgt, x.ttok)) return;
   if (s.combat && att.resources?._sneak) return;
-  x.extra(`+${sneakDice(statsOf(att).level)}d6`, 'Sneak Attack');
+  x.extra(`+${sneakDice(clsLevel(att, 'rogue'))}d6`, 'Sneak Attack');
   if (s.combat) (att.resources ??= {})._sneak = 1;
 }
 

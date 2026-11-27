@@ -15,7 +15,7 @@ import { COUNTERCHARM_FT, inspirationDie } from '../../../shared/classes/bard.ts
 import { mod } from '../../../shared/classes/common.ts';
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import { msg, nest } from '../../../shared/i18n/index.ts';
-import { hasFeature, usesLeft, humanPlays } from '../../../shared/hotbar.ts';
+import { hasFeature, usesLeft, humanPlays, clsLevel } from '../../../shared/hotbar.ts';
 import { checkBonus, SKILLS, statsOf } from '../../../shared/spells.ts';
 import type { Ability, Character, Token } from '../../../shared/types.ts';
 import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
@@ -49,7 +49,7 @@ function spendInspiration(c: Character) {
 }
 
 export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[]): Result {
-  const level = statsOf(c).level, die = inspirationDie(level);
+  const level = clsLevel(c, 'bard'), die = inspirationDie(level);
   switch (f.id) {
     case 'bardic-inspiration': {
       const r = target(ctx, targets, 'an ally');
@@ -115,7 +115,7 @@ export function rolled(x: RolledInfo) {
     const bard = b.c;
     if (!hasFeature(bard, 'cutting-words') || atTable(ctx, bard) || !canAct(bard) || !hasReaction(ctx, bard)) continue;
     if (!hostile(bard, att) || hostile(bard, tgt) || !usesLeft(bard, BI()) || gap(ctx.state, b.t, x.atok) > 60) continue;
-    const die = inspirationDie(statsOf(bard).level);
+    const die = inspirationDie(clsLevel(bard, 'bard'));
     if (x.total - die >= x.ac) continue;
     const n = rollEv(ctx, name(bard), 'Cutting Words', `1d${die}`).total;
     x.total -= n;

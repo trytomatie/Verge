@@ -9,7 +9,7 @@ import { BEASTS, ELEMENTALS, PLANT_SPELLS, beastOf, crText, formRefusal, natural
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import { SKILLS, mod } from '../../../shared/classes/common.ts';
 import type { Recovery } from '../../../shared/classes/types.ts';
-import { hasFeature, slotFor, used } from '../../../shared/hotbar.ts';
+import { hasFeature, slotFor, used, clsLevel } from '../../../shared/hotbar.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { resisted } from '../../../shared/statblock.ts';
 import { statsOf } from '../../../shared/spells.ts';
@@ -28,7 +28,7 @@ const shapeUses = () => FEATURES.find(x => x.id === 'wild-shape')!;
 
 /** The beast `item` names (id or name, loosely), else the favourite pick, else the strongest allowed form. */
 function pickBeast(c: Character, item?: string): Beast | string {
-  const level = statsOf(c).level, moon = isMoon(c);
+  const level = clsLevel(c, 'druid'), moon = isMoon(c);
   if (item) {
     const said = String(item).toLowerCase().trim();
     const b = BEASTS.find(x => x.id === said.replace(/[\s_]+/g, '-') || x.name.toLowerCase() === said);
@@ -121,7 +121,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
     case 'elemental-wild-shape': {
       if (c.form) return refuse('err.druid.already', { name: who });
       const ws = shapeUses();
-      if (ws.max!(statsOf(c).level, c) - used(c, ws.id) < 2) return refuse('err.druid.twoUses');
+      if (ws.max!(clsLevel(c, 'druid'), c) - used(c, ws.id) < 2) return refuse('err.druid.twoUses');
       const said = String(opts.item || '').toLowerCase().trim().replace(/[\s_]+/g, '-');
       // no pick: the earth elemental (the most HP)
       const b = said ? ELEMENTALS.find(x => x.id === said || x.id === `${said}-elemental`) : ELEMENTALS[1];
@@ -175,7 +175,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
     }
     case 'natural-recovery': {
       if (ctx.state.combat) return refuse('err.druid.inFight');
-      let budget = naturalRecovery(statsOf(c).level);
+      let budget = naturalRecovery(clsLevel(c, 'druid'));
       const got: number[] = [];
       if (opts.item) {
         // the player's pick from the menu ("2,1"): spent slots of levels 1-5 within the budget
