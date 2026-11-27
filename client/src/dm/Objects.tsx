@@ -2,7 +2,7 @@
 // the map to place it there (one square; Alt/Shift = hidden), the same way as an NPC from the library.
 import { useEffect, useState } from 'react';
 import type { CatalogObject } from '../../../shared/objects.ts';
-import { t } from '../../../shared/i18n/index.ts';
+import { hasKey, t } from '../../../shared/i18n/index.ts';
 import { NPC_DRAG } from '../map/api.ts';
 
 /** Dragged objects travel as NPC drops with this prefix (DmView's onDropNpc places them from the catalog). */
@@ -33,16 +33,21 @@ function rules(o: CatalogObject) {
   return r.filter(Boolean).join(' · ');
 }
 
+/** A set's or an object's name in the DM's language (the marker sets and markers have texts; others show as named). */
+const setName = (set: string) => (hasKey(`objset.${set}`) ? t(`objset.${set}`) : set);
+const objName = (o: CatalogObject) => (hasKey(`objname.${o.id}`) ? t(`objname.${o.id}`) : o.name);
+
 export function ObjectsTab() {
   const list = useObjectCatalog();
-  const sets = [...new Set(list.map(o => o.set || ''))];
+  // the map furniture sets first, the markers (loot, weapons, hazards...) after them
+  const sets = [...new Set(list.map(o => o.set || ''))].sort((a, b) => Number(a.startsWith('marker-')) - Number(b.startsWith('marker-')));
   if (!list.length) return <div className="dim">{t('obj.none')}</div>;
   return (
     <div className="col dm-library">
       <div className="dim">{t('obj.hint')}</div>
       {sets.map(set => (
         <div key={set} className="col">
-          {set && <div className="dim" style={{ marginTop: 6 }}>{t('obj.set', { set })}</div>}
+          {set && <div className="dim" style={{ marginTop: 6 }}>{t('obj.set', { set: setName(set) })}</div>}
           {list.filter(o => (o.set || '') === set).map(o => (
             <div
               key={o.id}
@@ -57,7 +62,7 @@ export function ObjectsTab() {
             >
               <img src={`/assets/objects/${o.file}`} alt="" style={{ width: 32, height: 32, flex: 'none', objectFit: 'contain', imageRendering: 'pixelated' }} />
               <span className="col grow" style={{ minWidth: 0 }}>
-                <span>{o.name}</span>
+                <span>{objName(o)}</span>
                 <span className="dim" style={{ fontSize: '0.85em' }}>{rules(o)}</span>
               </span>
             </div>

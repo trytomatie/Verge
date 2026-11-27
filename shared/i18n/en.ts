@@ -31,6 +31,7 @@ import { flowEn } from './flow.en.ts';
 import { classUiEn } from './classui.en.ts';
 import { bactionsEn } from './bactions.en.ts';
 import { monstersEn } from './monsters.en.ts';
+import { markersEn } from './markers.en.ts';
 
 export const en: Record<string, string> = {
   ...flowEn, // the DM's flow: new campaign, invite, saved, connection, desktop controls, DM link page
@@ -59,6 +60,7 @@ export const en: Record<string, string> = {
   ...gearEn, // ammunition, loading, thrown weapons, spell components, giving potions
   ...classUiEn, // preparing spells, copying into a spellbook, swapping a known spell
   ...bactionsEn, // Grapple, Ready, surprise, exhaustion, difficult terrain (server/rules/bactions.ts)
+  ...markersEn, // map markers in the Objects tab: marker sets and names
   ...monstersEn, // monsters using their whole stat block: breath weapons, legendary and lair actions, loot
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',

@@ -30,6 +30,7 @@ import { flowDe } from './flow.de.ts';
 import { classUiDe } from './classui.de.ts';
 import { bactionsDe } from './bactions.de.ts';
 import { monstersDe } from './monsters.de.ts';
+import { markersDe } from './markers.de.ts';
 
 export const de: Record<string, string> = {
   ...flowDe, // Ablauf für die SL: neue Kampagne, Einladen, Gespeichert, Verbindung, Desktop, DM-Link-Seite
@@ -58,6 +59,7 @@ export const de: Record<string, string> = {
   ...gearDe, // ammunition, loading, thrown weapons, spell components, giving potions
   ...classUiDe, // Zauber vorbereiten, ins Zauberbuch schreiben, bekannte Zauber tauschen
   ...bactionsDe, // Packen, Bereithalten, Überraschung, Erschöpfung, schwieriges Gelände
+  ...markersDe, // Kartenmarker im Objekte-Tab
   ...monstersDe, // Monster nutzen ihren ganzen Werteblock
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
