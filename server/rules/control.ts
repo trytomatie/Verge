@@ -436,6 +436,22 @@ function removeCreature(ctx: Ctx, id: Id) {
   delete s.characters[id];
 }
 
+/** Sends the caster's familiar (Find Familiar, Pact of the Chain) away: off the map and out of the fight.
+ *  Returns the names that went. */
+export function dismissFamiliar(ctx: Ctx, c: Character): string[] {
+  const names: string[] = [];
+  for (const e of [...(c.effects || [])]) {
+    if (SPELLS[e.spell]?.summon?.from !== 'familiar' || !e.summoned?.length) continue;
+    for (const id of e.summoned) {
+      const x = ctx.state.characters[id];
+      if (x) names.push(name(x));
+      removeCreature(ctx, id);
+    }
+    c.effects = c.effects!.filter(y => y !== e);
+  }
+  return names;
+}
+
 /** The highest CR and the count multiplier a summon spell gets from this slot. */
 export function summonLimits(sp: SpellDef, slot: number) {
   const sm = sp.summon!;
@@ -462,13 +478,7 @@ export function summon(ctx: Ctx, c: Character, me: Token, key: string, sp: Spell
     if (d > (sp.range || 30)) return refuse('err.tooFarFor', { d, what: title(key), ft: sp.range || 30 });
   }
   // one familiar at a time: casting Find Familiar again sends the old one away (the new one takes its place)
-  if (sm.from === 'familiar' || sm.from === 'chain') {
-    for (const e of [...(c.effects || [])]) {
-      if (SPELLS[e.spell]?.summon?.from !== 'familiar' || !e.summoned?.length) continue;
-      for (const id of e.summoned) removeCreature(ctx, id);
-      c.effects = c.effects!.filter(y => y !== e);
-    }
-  }
+  if (sm.from === 'familiar' || sm.from === 'chain') dismissFamiliar(ctx, c);
   // Summon Construct: the spirit's numbers come from the slot and the caster's spell attack, made fresh each cast
   const tpl = lib || (sm.spirit ? (s.library[`summon-${x!.id}`] = spiritTemplate(x!, slot, statsOf(c).spellAtk, c.side)) : (s.library[`summon-${x!.id}`] ??= summonTemplate(x!, c.side)));
   // a summon-<id> entry made before its creature had a sprite gets it now (the campaign's own entries keep theirs)

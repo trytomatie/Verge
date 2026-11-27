@@ -60,20 +60,21 @@ test('no Free tab: free entries close the Actions page; Cantrips lists slot-less
   assert.deepEqual(page(list, 'cantrip').slice(0, 3), ['fb', 'sh', null]);
 });
 
-test('DM tools: page 1 holds the table tools, page 2 the sounds (labelled Sounds), page 3 the music (labelled Music), the rest empty; all full-size', () => {
+test('DM tools: page 1 holds the table tools, page 2 the sounds (labelled Sounds), pages 3-4 the music (labelled Music), the rest empty; all full-size', () => {
   const p = toolPages(undefined);
   assert.equal(p.length, TOOL_PAGES);
-  assert.deepEqual([...p[0], ...p[1], ...p[2]].filter(Boolean).sort(), [...DM_TOOLS].sort()); // every tool once
+  assert.deepEqual([...p[0], ...p[1], ...p[2], ...p[3]].filter(Boolean).sort(), [...DM_TOOLS].sort()); // every tool once
   assert.equal(p[0][0], 'reveal');
   assert.ok(p[1].filter(Boolean).every(x => x!.startsWith('sfx:')));
   assert.ok(p.every(l => l.length === TOOL_SLOTS));
-  assert.ok(p.slice(3).every(l => l.every(x => x === null)));
+  assert.ok(p.slice(4).every(l => l.every(x => x === null)));
   assert.equal(isMusicPage(p[2]), true);
   assert.equal(isMusicPage(p[1]), false);
   assert.equal(isSoundPage(p[1]), true);
   assert.equal(isSoundPage(p[0]), false);
-  assert.equal(isSoundPage(p[3]), false); // empty
-  assert.equal(isMusicPage(p[3]), false);
+  assert.equal(isMusicPage(p[3]), true); // the tracks that don't fit page 3
+  assert.equal(isSoundPage(p[4]), false); // empty
+  assert.equal(isMusicPage(p[4]), false);
 });
 
 test('DM tools: a saved layout is fitted (unknown ids and junk dropped, short pages padded)', () => {

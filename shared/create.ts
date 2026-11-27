@@ -14,6 +14,7 @@ import type { SheetFeat } from './feats.ts';
 import { msg, tr } from './i18n/index.ts';
 import { DRAGON_TYPES, LANGUAGES, RACES, TRAIT_NAMES, raceOf, subraceOf, type RaceBase, type RaceChoice } from './races.ts';
 import { ALL_SPELLS, classSpells } from './spells/index.ts';
+import { ensureAmmo } from './gear.ts';
 import type { CasterClass } from './spells/def.ts';
 import { ABILITIES, type Ability, type Attack, type Character, type Sheet } from './types.ts';
 
@@ -187,7 +188,16 @@ export const fixedTools = (tools: string[]) => tools.filter(x => !TOOL_GROUPS[x]
 /** Splits an equipment option into inventory lines: "Leather armor, longbow, 20 arrows" -> 3 lines. */
 export const itemsOf = (option: string) =>
   option.split(/,\s*|\s+and\s+/).map(s => s.trim().replace(/^(an?|and)\s+/i, '')).filter(Boolean).map(s => s[0].toUpperCase() + s.slice(1))
-    .flatMap(s => GENERIC_WEAPONS[s] || [s]);
+    .flatMap(s => GENERIC_WEAPONS[s] || [counted(s)]);
+
+/** "Two daggers" -> "Dagger (2)" (a stack the thrown ones come off), "Quiver of 20 arrows" -> "20 arrows" (counted ammunition). */
+const WORD_N: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, ten: 10 };
+function counted(s: string) {
+  const q = /^quiver of (.+)$/i.exec(s);
+  if (q) return q[1];
+  const m = /^(two|three|four|five|ten)\s+(.+)$/i.exec(s), w = m && weaponIn(m[2]);
+  return m && w ? `${w[0].toUpperCase()}${w.slice(1)} (${WORD_N[m[1].toLowerCase()]})` : s;
+}
 
 /** "A martial weapon" & co. become a real weapon, so the new PC has an attack on the bar.
  *  shortcut: fixed picks, a weapon picker in the builder when players want to choose. */
@@ -511,6 +521,8 @@ export function buildSheet(inp: CreateInput, gold = 0): Sheet {
     if (w && !seen.has(w)) (seen.add(w), sh.attacks.push(attackFor(sh, w)));
   }
   derive(sh);
+  ensureAmmo(sh); // starting gold bought no arrows yet: a bow still comes with some (shared/gear.ts)
+  sh.gearRules = true;
   return sh;
 }
 

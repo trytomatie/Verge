@@ -26,8 +26,10 @@ import { kitEn } from './kit.en.ts';
 import { timeEn } from './time.en.ts';
 import { romanceEn } from './romance.en.ts';
 import { restEn } from './rest.en.ts';
+import { gearEn } from './gear.en.ts';
 import { flowEn } from './flow.en.ts';
 import { classUiEn } from './classui.en.ts';
+import { monstersEn } from './monsters.en.ts';
 
 export const en: Record<string, string> = {
   ...flowEn, // the DM's flow: new campaign, invite, saved, connection, desktop controls, DM link page
@@ -53,7 +55,9 @@ export const en: Record<string, string> = {
   ...timeEn, // the time of day banner
   ...romanceEn, // relationships: romance setting, likes, stages
   ...restEn, // hit dice, the short rest card
+  ...gearEn, // ammunition, loading, thrown weapons, spell components, giving potions
   ...classUiEn, // preparing spells, copying into a spellbook, swapping a known spell
+  ...monstersEn, // monsters using their whole stat block: breath weapons, legendary and lair actions, loot
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
   'app.connecting': 'Connecting...',
@@ -616,6 +620,8 @@ export const en: Record<string, string> = {
   'track.dungeon-depths': 'Dungeon Depths',
   'track.campfire': 'Campfire',
   'track.eve-of-battle': 'Eve of Battle',
+  'track.moonlit-waltz': 'Moonlit Waltz',
+  'track.sweethearts': 'Sweethearts',
   'track.shenanigans': 'Shenanigans',
   'track.battle-march': 'Battle March',
   'track.violin-rush': 'Violin Rush',
@@ -749,7 +755,10 @@ export const en: Record<string, string> = {
   'scn.askFailed': 'The AI could not make it: {reason}',
   'tab.npcs': 'NPCs',
   'tab.objects': 'Objects',
-  'pack.title': 'Maps to paint (laid out by the AI)',
+  'scn.listTab': 'Scenes',
+  'pack.tab': 'Maps to paint',
+  'pack.title': 'Maps the AI DM laid out. Paint each one in ChatGPT.',
+  'pack.none': 'No maps to paint. Ask the AI DM for a new map; it shows up here.',
   'pack.size': '{cols} x {rows} squares, waiting for its painting',
   'pack.done': 'Built: {scene}',
   'pack.how': 'In a new ChatGPT chat paste, one after the other: 1. the blockout, 2. the style sample, 3. the prompt; then send. 4. Copy the picture ChatGPT makes and press Paste painting (or save it and pick the file).',
@@ -1207,6 +1216,7 @@ export const en: Record<string, string> = {
   'log.initiative': 'Initiative: {order}',
   'log.fightOver': 'The fight is over',
   'log.tactics': 'Tactics: {text}',
+  'log.revealed': '{name} comes out of hiding',
   'log.ds20': 'Death save: natural 20, back up with 1 HP!',
   'log.ds1': 'Death save: natural 1, two failures ({ok} ok, {fail} failed)',
   'log.dsOk': 'Death save: success ({ok} ok, {fail} failed)',
@@ -1237,6 +1247,10 @@ export const en: Record<string, string> = {
   'err.isDown': '{name} is down',
   'err.notYourTurn': 'Not your turn',
   'err.tooFarLeft': 'Too far: {ft} ft left',
+  'err.aiTooFar': 'Too far: {name} has {ft} ft of movement left, that move is {d} ft (force: true with a reason moves further)',
+  'err.moveNotTurn': 'It is not {name}\'s turn (force: true with a reason moves it anyway)',
+  'err.forceReason': 'Give a short reason for moving past the movement limit',
+  'log.forceMove': 'AI DM moves {name} past the movement limit: {why}',
   'err.nothingToSay': 'Nothing to say',
   'err.cantRoll': 'Can\'t roll "{expr}"',
   'err.onlyPlayersClaim': 'Only players claim characters',
@@ -1406,6 +1420,7 @@ export const en: Record<string, string> = {
   'log.oaAttack': '{name} lashes out at {target} (opportunity attack)',
   'log.oaWait': "{target} leaves {name}'s reach: opportunity attack?",
   'err.noSight': "Can't see {name} from here: a wall is in the way",
+  'err.cantSeeTarget': "{_sp} needs a creature you can see: you can't see {name} (darkness, fog or invisible)",
   'err.noSightSquare': "Can't see that square from here: a wall is in the way",
   'dm.tool.light': 'Lights',
   'dm.tool.lightTip': 'Brush: click a square to place a light (20 ft bright, 20 ft dim), again to remove it (Esc stops)',

@@ -14,11 +14,13 @@ import { LEVEL7 } from './level7.ts';
 import { LEVEL8 } from './level8.ts';
 import { LEVEL9 } from './level9.ts';
 import { XGE_TCE } from './xge-tce.ts';
+import { SIGHT_SPELLS } from './sight.ts';
 
 export type { CasterClass, CastTime, School, Shape, SpellDef, SpellKind, Zone, ZoneHit } from './def.ts';
 
 /** Spell key (lower-case English name) -> definition. */
 export const ALL_SPELLS: Record<string, SpellDef> = { ...LEVEL0, ...LEVEL1, ...LEVEL2, ...LEVEL3, ...LEVEL4, ...LEVEL5, ...LEVEL6, ...LEVEL7, ...LEVEL8, ...LEVEL9, ...XGE_TCE };
+for (const k of SIGHT_SPELLS) if (ALL_SPELLS[k]) ALL_SPELLS[k] = { ...ALL_SPELLS[k], sight: true }; // "a creature you can see"
 
 const byLevel = (a: string, b: string) => ALL_SPELLS[a].lvl - ALL_SPELLS[b].lvl || a.localeCompare(b);
 

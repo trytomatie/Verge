@@ -23,7 +23,7 @@ import type { Ability, Character, Id, SpellEffect, Token } from '../../shared/ty
 import { newId, refuse, tokenOfChar, type Ctx, type Result } from '../table.ts';
 import { isRefusal } from './combat.ts';
 import type { AttackedInfo, AttackInfo, DamageInfo, HitInfo, RolledInfo, RollInfo, SavedInfo } from './classes.ts';
-import { addCond, checkRoll, damage, dropConds, has, heal, name, natOf, rollEv, saveRoll, settle, stamp } from './core.ts';
+import { addCond, adjFt, checkRoll, damage, dropConds, gap, has, heal, name, natOf, rollEv, saveRoll, settle, stamp } from './core.ts';
 import { castSpell, endEffect } from './spells.ts';
 import { pythonBack, usePower } from './item-powers.ts';
 import type { Recovery } from '../../shared/classes/types.ts';
@@ -157,11 +157,12 @@ function readScroll(ctx: Ctx, c: Character, me: Token, d: ItemDef, line: string,
 }
 
 /** Drinks a potion (or uses dust / perfume / ointment): healing, temporary HP, a lasting effect, cures, poison. */
-function drink(ctx: Ctx, c: Character, me: Token, d: ItemDef, line: string, i: number): Result {
+function drink(ctx: Ctx, giver: Character, me: Token, d: ItemDef, line: string, i: number, to?: Character): Result {
   const p = d.potion || {};
   const out: Record<string, unknown> = {};
-  useUp(c, i);
-  ctx.log('act', msg('log.drink', { name: name(c), _item: `item.${d.key}` }));
+  const c = to || giver; // who drinks it: the user, or the creature it is given to (feedPotion)
+  useUp(giver, i);
+  ctx.log('act', to ? msg('log.feed', { name: name(giver), target: name(to), _item: `item.${d.key}` }) : msg('log.drink', { name: name(c), _item: `item.${d.key}` }));
   const h = d.heal || p.heal;
   if (h) {
     const r = rollEv(ctx, name(c), d.name, h, { token: me.id });
@@ -185,6 +186,25 @@ function drink(ctx: Ctx, c: Character, me: Token, d: ItemDef, line: string, i: n
     out.conds = landed;
   }
   return { data: out };
+}
+
+/** Gives a potion (or a goodberry) from the bag to a creature within 5 ft, an unconscious one too: an action, the
+ *  potion works on them. `item`: its key or name (default the first one in the bag). */
+export function feedPotion(ctx: Ctx, c: Character, me: Token, targets: Token[], item?: string): Result {
+  const t = targets[0];
+  const tc = t?.charId ? ctx.state.characters[t.charId] : undefined;
+  if (!t || !tc) return refuse('err.pickAlly');
+  if (tc.id === c.id) return refuse('err.feedSelf');
+  if (has(tc, 'dead')) return refuse('err.alreadyDead', { name: name(tc) });
+  if (gap(ctx.state, me, t) > adjFt(ctx.state)) return refuse('err.tooFarTo', { name: name(tc), d: gap(ctx.state, me, t), what: 'potion', ft: adjFt(ctx.state) });
+  const q = String(item ?? '').trim().toLowerCase();
+  const i = c.sheet.inventory.findIndex(l => {
+    const d = defOf(l);
+    return !!d && !!(d.heal || d.potion) && (!q || d.key === q || parseLine(l).name.toLowerCase() === q);
+  });
+  if (i < 0) return refuse('err.noPotion');
+  const d = defOf(c.sheet.inventory[i])!;
+  return drink(ctx, c, me, d, c.sheet.inventory[i], i, tc);
 }
 
 /** An item's own action: regain a spell slot (once a day), or read a manual / tome. */

@@ -13,11 +13,12 @@ import { weaponsOf, humanPlays } from '../../shared/hotbar.ts';
 import { avgDice, splitDmg, weaponInfo } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { sees } from '../../shared/vision.ts';
-import { charOfToken, newId, scene, tokenOf, tokenOfChar, type Ctx, type Result } from '../table.ts';
-import { bodies, ftPer, gap, has, hostile, isOut, name, spellHooks, walk } from './core.ts';
+import { charOfToken, newId, tokenOf, tokenOfChar, type Ctx, type Result } from '../table.ts';
+import { bodies, gap, has, hostile, isOut, moveScene, name, spellHooks, walk } from './core.ts';
 import { isRefusal, weaponAttack } from './combat.ts';
 import { rulesHandlers } from './index.ts';
 import { mobileSafe, polearmReach, sentinelIgnoresDisengage } from './feats.ts';
+import { tacticsOf } from './tactic-hint.ts';
 
 const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'petrified']; // core.ts STUCK
 /** Can't keep walking after the attack (or at all). */
@@ -41,7 +42,7 @@ const asksPlayer = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 /** Tactics may tell monsters to let people go ("no opportunity attacks"). */
 function holdsBack(ctx: Ctx, c: Character) {
   if (c.kind === 'pc') return false;
-  const tac = [ctx.state.combat?.tactics, c.libraryId && ctx.state.library[c.libraryId]?.tactics].filter(Boolean).join(' ');
+  const tac = tacticsOf(ctx.state, c); // the fight's tactics are the enemies'
   return /\b(no|never|without|ignore)\s+opportunity/i.test(tac);
 }
 
@@ -84,7 +85,7 @@ export function provokingWalk(ctx: Ctx, t: Token, path: Sq[], o: WalkOpts = {}):
   const s = ctx.state, c = charOfToken(s, t.id);
   const eco = c && s.combat?.economy[c.id];
   if (spellHooks.fence) path = spellHooks.fence(ctx, t, path); // Antilife Shell: it stops at the barrier
-  if (o.count && eco) eco.moved += moveFeet(scene(s), path, undefined, t.size); // difficult terrain costs double
+  if (o.count && eco) eco.moved += moveFeet(moveScene(s, c), path, undefined, t.size); // difficult terrain costs double (not for flyers)
   const end = path[path.length - 1];
   const plain = () => void walk(ctx, t, end[0], end[1], false, path, o.run);
   if (!s.combat || !c || path.length < 2) return plain();

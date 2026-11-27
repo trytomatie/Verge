@@ -106,7 +106,7 @@ export const saveTab =(charId: string, tab: Tab) => save(`verge.bartab.${charId}
 
 /* The DM tools hotbar: TOOL_PAGES pages of 12 x 3 small slots, each slot a tool id or
    `npc:<libraryId>` (a quick-spawn slot). Page 1 starts with the table tools (map row, then fight and
-   rest row), page 2 with the sounds; the rest start empty. */
+   rest row), page 2 with the sounds, page 3 with the music (what doesn't fit goes on page 4); the rest start empty. */
 export const TOOL_COLS = 12;
 export const TOOL_SLOTS = TOOL_COLS * 3;
 export const TOOL_PAGES = 5;
@@ -154,7 +154,7 @@ const fit = (l: unknown): Layout => empty(TOOL_SLOTS).map((_, i) => (Array.isArr
 
 /** Saved pages, fitted to the current size (unknown ids dropped); nothing saved = the default pages. */
 export function toolPages(saved?: unknown): ToolPages {
-  if (!Array.isArray(saved)) return [fit([...ROW1, ...ROW2, ...empty(TOOL_COLS - ROW2.length), ...DRAW, ...SURFACE, ...COLLISION]),fit(SOUNDS), fit(MUSIC), ...Array.from({ length: TOOL_PAGES - 3 }, () => empty(TOOL_SLOTS))];
+  if (!Array.isArray(saved)) return [fit([...ROW1, ...ROW2, ...empty(TOOL_COLS - ROW2.length), ...DRAW, ...SURFACE, ...COLLISION]),fit(SOUNDS), fit(MUSIC), fit(MUSIC.slice(TOOL_SLOTS)), ...Array.from({ length: TOOL_PAGES - 4 }, () => empty(TOOL_SLOTS))];
   return Array.from({ length: TOOL_PAGES }, (_, p) => fit(saved[p]));
 }
 

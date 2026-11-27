@@ -13,7 +13,7 @@ import type { Ability } from '../../shared/types.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { tokenOfChar, type Ctx } from '../table.ts';
 import { inSilence } from './zones.ts';
-import type { AttackedInfo, AttackInfo, DamageInfo, HitInfo, RollInfo } from './classes.ts';
+import { resist as halve, type AttackedInfo, type AttackInfo, type DamageInfo, type HitInfo, type RollInfo } from './classes.ts';
 import { acting, damage, dropConds, gap, has, heal, hostile, isOut, name, rollEv, stamp } from './core.ts';
 import { statsOf } from '../../shared/spells.ts';
 
@@ -170,7 +170,8 @@ export function roll(x: RollInfo) {
 }
 
 const PHYSICAL = /bludg|pierc|slash/;
-/** Spell resistances (once, and not on top of Rage's or Blade Ward's halving of the same blow). */
+/** Spell resistances (once, and not on top of Rage's or Blade Ward's halving of the same blow, nor of the sheet's
+ *  own resistance to that type). */
 export function damaged(x: DamageInfo): number {
   const { ctx, c, type = '' } = x, s = ctx.state;
   let { amount } = x;
@@ -189,7 +190,8 @@ export function damaged(x: DamageInfo): number {
     (has(c, 'gaseous') && !x.spell) ||
     (has(c, 'aura of life') && type === 'necrotic') ||
     (has(c, 'aura of purity') && type === 'poison');
-  return resist && !(has(c, 'raging') && PHYSICAL.test(type)) ? Math.floor(amount / 2) : amount;
+  // halve (classes.ts resist): not again on the sheet's own resistance or immunity, nor after another module's halving
+  return resist && !(has(c, 'raging') && PHYSICAL.test(type)) ? halve(x, amount) : amount;
 }
 
 /** Elemental Bane: the first damage of the picked type each turn brings 2d6 more, and the target's resistance to it

@@ -13,6 +13,12 @@ const caster = (c: Character) => c.sheet.spells.length > 0 || !!statsOf(c).castA
 const ranged = (c: Character) => { const w = weaponsOf(c)[0]; return w ? weaponInfo(w).reach === 0 : caster(c); };
 const hpFrac =(c: Character) => (c.sheet.hp.max ? Math.max(0, c.sheet.hp.cur) / c.sheet.hp.max : 1);
 
+/** The tactics a creature plays by: the fight's (set_tactics: meant for the enemies, so never for the party's
+ *  side: allied guards don't flee or hold back) plus its own library entry's. */
+export function tacticsOf(s: GameState, c: Character): string {
+  return [c.side !== 'party' && s.combat?.tactics, c.libraryId && s.library[c.libraryId]?.tactics].filter(Boolean).join('; ');
+}
+
 /** The farthest a creature hits from: its longest attack, at least 60 ft for a spellcaster. */
 export function reachOf(c: Character): number {
   const ws = weaponsOf(c).map(w => { const wi = weaponInfo(w); return Math.max(wi.reach, wi.range?.[1] || 0); });

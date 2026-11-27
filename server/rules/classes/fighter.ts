@@ -148,6 +148,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       return { data: { [a]: cmp(a), [b]: cmp(b) } };
     }
     case 'second-wind': {
+      if (c.sheet.hp.cur >= c.sheet.hp.max) return refuse('err.fullHp', { name: name(c) }); // nothing to heal: keep the use
       const r = rollEv(ctx, who, 'Second Wind', `1d10+${level(c)}`);
       heal(ctx, c, r.total, 'Second Wind');
       spendUse(c, f);

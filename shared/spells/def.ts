@@ -76,6 +76,7 @@ export interface SpellDef {
   repeatDmg?: string; // `again` deals this automatically, no attack roll (Witch Bolt: 1d12)
   onHit?: OnHit; // a mark's rider when its weapon hit lands (smites)
   unseen?: boolean; // the repeat save only comes out of the caster's sight (Fear)
+  sight?: boolean; // "a creature you can see": every target must be seen by the caster (shared/spells/sight.ts)
   tally?: string; // repeat saves are counted: three successes end it, three failures bring this condition (Flesh to Stone)
   beasts?: true | 'dull'; // only beasts are affected ('dull': with INT 3 or less, Animal Friendship)
   living?: boolean; // heals neither undead nor constructs (Prayer of Healing)

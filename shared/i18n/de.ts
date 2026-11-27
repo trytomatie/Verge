@@ -25,8 +25,10 @@ import { kitDe } from './kit.de.ts';
 import { timeDe } from './time.de.ts';
 import { romanceDe } from './romance.de.ts';
 import { restDe } from './rest.de.ts';
+import { gearDe } from './gear.de.ts';
 import { flowDe } from './flow.de.ts';
 import { classUiDe } from './classui.de.ts';
+import { monstersDe } from './monsters.de.ts';
 
 export const de: Record<string, string> = {
   ...flowDe, // Ablauf für die SL: neue Kampagne, Einladen, Gespeichert, Verbindung, Desktop, DM-Link-Seite
@@ -52,7 +54,9 @@ export const de: Record<string, string> = {
   ...timeDe, // die Tageszeit
   ...romanceDe, // Beziehungen: Romanze, Vorlieben, Stufen
   ...restDe, // Trefferwürfel, die Karte der kurzen Rast
+  ...gearDe, // ammunition, loading, thrown weapons, spell components, giving potions
   ...classUiDe, // Zauber vorbereiten, ins Zauberbuch schreiben, bekannte Zauber tauschen
+  ...monstersDe, // Monster nutzen ihren ganzen Werteblock
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
   'app.connecting': 'Verbinde...',
@@ -615,6 +619,8 @@ export const de: Record<string, string> = {
   'track.dungeon-depths': 'Verliestiefen',
   'track.campfire': 'Lagerfeuer',
   'track.eve-of-battle': 'Vor der Schlacht',
+  'track.moonlit-waltz': 'Mondscheinwalzer',
+  'track.sweethearts': 'Liebesglück',
   'track.shenanigans': 'Unfug',
   'track.battle-march': 'Schlachtmarsch',
   'track.violin-rush': 'Geigensturm',
@@ -748,7 +754,10 @@ export const de: Record<string, string> = {
   'scn.askFailed': 'Die KI konnte sie nicht machen: {reason}',
   'tab.npcs': 'NSC',
   'tab.objects': 'Objekte',
-  'pack.title': 'Karten zum Malen (von der KI angelegt)',
+  'scn.listTab': 'Szenen',
+  'pack.tab': 'Karten malen',
+  'pack.title': 'Karten, die die KI angelegt hat. Jede in ChatGPT malen lassen.',
+  'pack.none': 'Keine Karten zum Malen. Bitte die KI um eine neue Karte; sie erscheint hier.',
   'pack.size': '{cols} x {rows} Felder, wartet auf das Bild',
   'pack.done': 'Gebaut: {scene}',
   'pack.how': 'In einem neuen ChatGPT-Chat nacheinander einfügen: 1. die Skizze, 2. die Stilprobe, 3. den Prompt; dann senden. 4. Das Bild von ChatGPT kopieren und Bild einfügen drücken (oder speichern und die Datei wählen).',
@@ -1206,6 +1215,7 @@ export const de: Record<string, string> = {
   'log.initiative': 'Initiative: {order}',
   'log.fightOver': 'Der Kampf ist vorbei',
   'log.tactics': 'Taktik: {text}',
+  'log.revealed': '{name} kommt aus dem Versteck',
   'log.ds20': 'Todesrettungswurf: natürliche 20, mit 1 TP wieder auf den Beinen!',
   'log.ds1': 'Todesrettungswurf: natürliche 1, zwei Fehlschläge ({ok} Erfolge, {fail} Fehlschläge)',
   'log.dsOk': 'Todesrettungswurf: Erfolg ({ok} Erfolge, {fail} Fehlschläge)',
@@ -1236,6 +1246,10 @@ export const de: Record<string, string> = {
   'err.isDown': '{name} ist am Boden',
   'err.notYourTurn': 'Nicht dein Zug',
   'err.tooFarLeft': 'Zu weit: noch {ft} ft',
+  'err.aiTooFar': 'Zu weit: {name} hat noch {ft} ft Bewegung, der Zug wäre {d} ft (force: true mit Grund geht weiter)',
+  'err.moveNotTurn': '{name} ist nicht am Zug (force: true mit Grund bewegt trotzdem)',
+  'err.forceReason': 'Nenne einen kurzen Grund, um über die Bewegung hinaus zu ziehen',
+  'log.forceMove': 'KI-SL bewegt {name} über die Bewegung hinaus: {why}',
   'err.nothingToSay': 'Nichts zu sagen',
   'err.cantRoll': '„{expr}“ kann nicht gewürfelt werden',
   'err.onlyPlayersClaim': 'Nur Spieler wählen Charaktere',
@@ -1405,6 +1419,7 @@ export const de: Record<string, string> = {
   'log.oaAttack': '{name} schlägt nach {target} (Gelegenheitsangriff)',
   'log.oaWait': '{target} verlässt die Reichweite von {name}: Gelegenheitsangriff?',
   'err.noSight': '{name} ist von hier nicht zu sehen: eine Wand ist im Weg',
+  'err.cantSeeTarget': '{_sp} braucht eine Kreatur, die du siehst: du siehst {name} nicht (Dunkelheit, Nebel oder unsichtbar)',
   'err.noSightSquare': 'Dieses Feld ist von hier nicht zu sehen: eine Wand ist im Weg',
   'dm.tool.light': 'Lichter',
   'dm.tool.lightTip': 'Pinsel: Feld anklicken setzt ein Licht (6 m hell, 6 m dämmrig), nochmal entfernt es (Esc beendet)',

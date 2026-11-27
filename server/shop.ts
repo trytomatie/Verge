@@ -6,7 +6,7 @@ import { msg } from '../shared/i18n/index.ts';
 import { addItem, cp, coinText, defOf, findItem, findLine, ITEM_LIST, ITEMS, matchItem, parseLine, takeItem, valueOf, SLOTS, type Rarity, type Slot } from '../shared/items.ts';
 import { chargesLeft } from '../shared/magic.ts';
 import { attune } from './rules/items.ts';
-import { dropMissing, equipItem } from '../shared/equip.ts';
+import { dropMissing, equipItem, equipOf, slotFor } from '../shared/equip.ts';
 import type { Character, GameState, Id, Shop, Token } from '../shared/types.ts';
 import { controls, isDmSide, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler } from './table.ts';
 import { adjFt, gap } from './rules/core.ts';
@@ -143,7 +143,7 @@ function moveGold(from: Holder | undefined, to: Holder | undefined, amount: unkn
 }
 
 /** The first free square next to a token (no wall, no other token), else its own square. */
-function besides(s: GameState, t: Token): [number, number] {
+export function besides(s: GameState, t: Token): [number, number] {
   const sc = scene(s), walls = new Set(blockingWalls(sc)); // walls and closed doors
   if (isFine(sc.grid)) {
     const p = freeSpot(sc, t.x + t.size, t.y, sizeCells(1, sc.grid), 0, t.id);
@@ -157,7 +157,7 @@ function besides(s: GameState, t: Token): [number, number] {
   return [Math.round(t.x), Math.round(t.y)];
 }
 
-function newPile(s: GameState, x: number, y: number, name: string, hidden?: boolean): Token {
+export function newPile(s: GameState, x: number, y: number, name: string, hidden?: boolean): Token {
   const id = newId('t');
   const t: Token = { id, name, x, y, size: sizeCells(1, scene(s).grid), loot: { items: [], gold: 0 }, ...(hidden ? { hidden: true } : {}) };
   scene(s).tokens[id] = t;
@@ -311,6 +311,10 @@ export const shopHandlers: Record<string, Handler> = {
     const r = move(from, to, a.item, n);
     if (typeof r === 'string') return r;
     ctx.log('act', msg('log.loot', { name: to.name, n, item: r.item, pile: from.name }));
+    // a thrown weapon picked up goes back in hand when that hand is free (shared/gear.ts)
+    const d = from.pile?.loot?.thrown ? defOf(r.item) : undefined;
+    const slot = d?.type === 'weapon' ? slotFor(equipOf(to.char.sheet), d) : undefined;
+    if (slot && slot !== 'off' && !equipOf(to.char.sheet)[slot] && !equipItem(to.char, slot, r.item)) ctx.log('act', msg('log.equip', { name: to.name, item: r.item }));
     clearIfEmpty(s, from);
   },
 
@@ -360,7 +364,7 @@ export const shopHandlers: Record<string, Handler> = {
   splitGold(ctx, a: { amount?: number; from?: Id; chars?: Id[] }) {
     if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
     const s = ctx.state;
-    const pcs = a.chars?.length ? a.chars.map(id => s.characters[id]) : Object.values(s.characters).filter(c => c.kind === 'pc' && c.side === 'party');
+    const pcs = a.chars?.length ? a.chars.map(id => s.characters[id]) : Object.values(s.characters).filter(c => c.kind === 'pc' && c.side === 'party' && !c.conditions.includes('dead')); // the dead get no share
     if (!pcs.length || pcs.some(c => !c)) return 'No party to split between';
     const from = a.from === undefined ? undefined : holderOf(s, a.from);
     if (a.from !== undefined && !from) return 'No such pile or character';

@@ -27,10 +27,12 @@ import { doorsNear } from '../../shared/doors.ts';
 import { charOfToken, isDmSide, scene, tokenOf, tokenOfChar, type Ctx, type Handler } from '../table.ts';
 import { advance, combatHandlers, weaponAttack } from './combat.ts';
 import { hooks } from './classes.ts';
-import { bark, bodies, freeAt, adjFt, ftPer, gap, has, hostile, isOut, name, route, standUp, stuckBy } from './core.ts';
+import { bark, bodies, freeAt, adjFt, ftPer, gap, has, hostile, isOut, moveScene, name, standUp, stuckBy } from './core.ts';
+import { pickAbility, search, useAbility, type AbilityPlan } from './monster-actions.ts';
+import { abilityBlock, actionsOf } from '../../shared/monster-actions.ts';
 import { boxesSee, sees } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
-import { foeScore, reachOf } from './tactic-hint.ts';
+import { foeScore, reachOf, tacticsOf } from './tactic-hint.ts';
 
 type Pos = { x: number; y: number; size: number };
 
@@ -105,9 +107,13 @@ function bestAttack(ctx: Ctx, attacks: Attack[], from: Pos, foe: Token, foes: To
  *  unless one is two sizes bigger. Allies, neutrals and the fallen don't block. */
 function blockers(ctx: Ctx, t: Token) {
   const s = ctx.state, me = charOfToken(s, t.id);
-  const others = bodies(s).filter(b => b.t.id !== t.id && !b.t.hidden && !isOut(b.c)).map(b => ({ x: b.t.x, y: b.t.y, size: b.t.size, side: b.c.side }));
-  return crowd({ x: t.x, y: t.y, size: t.size, side: me?.side, nimble: !!me && hasRaceTrait(me.sheet, 'halfling_nimbleness') }, others, perSquare(scene(s).grid)).occupied;
+  // hostile by teams too (core.ts hostile): its foes count as the other side
+  const others = bodies(s).filter(b => b.t.id !== t.id && !b.t.hidden && !isOut(b.c)).map(b => ({ x: b.t.x, y: b.t.y, size: b.t.size, side: me && hostile(me, b.c) ? 'foe' : 'friend' }));
+  return crowd({ x: t.x, y: t.y, size: t.size, side: 'friend', nimble: !!me && hasRaceTrait(me.sheet, 'halfling_nimbleness') }, others, perSquare(scene(s).grid)).occupied;
 }
+
+/** The scene as this token moves over it (flyers over low obstacles and difficult terrain: core.ts moveScene). */
+const pathScene = (ctx: Ctx, t: Token) => moveScene(ctx.state, charOfToken(ctx.state, t.id));
 
 /** Squares the token can walk to (around walls and enemies) with `budget` squares of movement and stand on. */
 function squares(ctx: Ctx, t: Token, budget: number): (Pos & { steps: number })[] {
@@ -115,17 +121,16 @@ function squares(ctx: Ctx, t: Token, budget: number): (Pos & { steps: number })[
   // fine scenes (1 ft cells): every 5th cell each way is plenty and keeps the turn fast (a 30 ft move has
   // ~2800 cells); the 5 ft lattice always lands in a 5 ft reach band around a target
   const k = perSquare(scene(s).grid);
-  return [{ x: t.x, y: t.y, size: t.size, steps: 0 }, ...reachable(scene(s), t, t.size, budget * ftPer(s), blockers(ctx, t))
+  return [{ x: t.x, y: t.y, size: t.size, steps: 0 }, ...reachable(pathScene(ctx, t), t, t.size, budget * ftPer(s), blockers(ctx, t))
     .filter(p => (p.x !== t.x || p.y !== t.y) && (k === 1 || ((p.x - t.x) % k === 0 && (p.y - t.y) % k === 0)) && freeAt(s, p.x, p.y, t.size, t.id))
     .map(p => ({ x: p.x, y: p.y, size: t.size, steps: p.steps }))];
 }
 
 /** The way there: the straight line when no wall or enemy is in the way, else around them. */
 function wayTo(ctx: Ctx, t: Token, p: Pos): Sq[] {
-  const occ = blockers(ctx, t);
-  if (!occ) return route(ctx.state, t, p.x, p.y) ?? [[t.x, t.y], [p.x, p.y]];
-  if (segmentClear(scene(ctx.state), t, p, t.size) && !lineCrosses(t, p, occ)) return [[t.x, t.y], [p.x, p.y]];
-  return findPath(scene(ctx.state), t, p, t.size, undefined, occ) ?? [[t.x, t.y], [p.x, p.y]];
+  const occ = blockers(ctx, t), sc = pathScene(ctx, t);
+  if (segmentClear(sc, t, p, t.size) && (!occ || !lineCrosses(t, p, occ))) return [[t.x, t.y], [p.x, p.y]];
+  return findPath(sc, t, p, t.size, undefined, occ) ?? [[t.x, t.y], [p.x, p.y]];
 }
 
 /** Walks there on the straight line, or around walls and enemies when one is in the way; leaving a reach on the
@@ -162,7 +167,7 @@ const condFrom = (s: GameState, c: Character, cond: string) =>
 const deathSaveTurn = (ctx: Ctx, c: Character) => combatHandlers.deathSave(ctx, { char: c.id });
 
 export const monsterHandlers: Record<string, Handler> = {
-  monsterTurn(ctx, a: { token?: Id; next?: boolean }) {
+  monsterTurn(ctx, a: { token?: Id; next?: boolean; searched?: boolean }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM runs monster turns';
     const s = ctx.state, cb = s.combat;
     const tokId = a.token || cb?.order[cb.turn]?.tokenId;
@@ -180,7 +185,7 @@ export const monsterHandlers: Record<string, Handler> = {
       return { data: { name: name(c), down: true, next: advance(ctx) } };
     }
     const eco = cb?.economy[c.id];
-    const tac = parseTactics([cb?.tactics, c.libraryId && s.library[c.libraryId]?.tactics].filter(Boolean).join('; ')); // the fight's + its own
+    const tac = parseTactics(tacticsOf(s, c)); // the fight's (enemies only) + its own
     const out: Record<string, unknown> = { name: name(c) };
     // a player still deciding on a reaction (Shield) keeps the turn open: ending it now would decline for them
     const finish = (r: Record<string, unknown>) =>
@@ -207,6 +212,16 @@ export const monsterHandlers: Record<string, Handler> = {
     const foes = bodies(s).filter(b => hostile(c, b.c) && !charmers.includes(b.c.id) && !has(b.c, 'dead') && !has(b.c, 'sphered') && !has(b.c, 'banished') && (tac.finish || !isOut(b.c)) && (!has(b.c, 'hidden') || gap(s, tok, b.t) <= adjFt(s)));
     const foeToks = foes.filter(b => !isOut(b.c)).map(b => b.t);
     if (!foes.length) {
+      // foes hiding somewhere: it spends its action on a Search (Perception against their Stealth), then goes for
+      // those it found with the movement it has left
+      const hiding = bodies(s).some(b => hostile(c, b.c) && has(b.c, 'hidden') && !isOut(b.c) && !charmers.includes(b.c.id));
+      if (hiding && (!eco || eco.action) && !a.searched) {
+        const found = search(ctx, c, tok);
+        if (eco) eco.action = false;
+        if (!found.length) return finish({ ...out, searched: [] });
+        const r = monsterHandlers.monsterTurn(ctx, { ...a, searched: true });
+        return r && typeof r === 'object' ? { data: { ...out, searched: found, ...(r.data as object) } } : r;
+      }
       ctx.log('act', msg('log.waits', { name: name(c) }));
       // nobody in the fight is hostile to anyone any more: tell the DM side the fight is over (end_combat)
       const left = cb ? cb.order.map(o => charOfToken(s, o.tokenId)).filter((x): x is Character => !!x && !isOut(x)) : [];
@@ -219,11 +234,16 @@ export const monsterHandlers: Record<string, Handler> = {
     const walkable = (n: number) => squares(ctx, tok, n).filter(p => fears.every(f => gap(s, p, f) >= gap(s, tok, f)));
     const budget = tac.hold ? 0 : Math.max(0, Math.floor((moveSpeed(c) - (eco?.moved || 0)) / step));
 
-    // flee: as far from every enemy as a Dash gets it
+    // flee: as far from every enemy as a Dash gets it; cornered (no square farther away), it fights on
     const hp = c.sheet.hp;
-    if (tac.flee && (tac.flee.pct !== undefined ? hp.cur <= (hp.max * tac.flee.pct) / 100 : hp.cur <= tac.flee.hp!)) {
-      const far = (p: Pos) => Math.min(...foeToks.map(f => gap(s, p, f)));
-      const to = walkable(budget * 2).sort((p, q) => far(q) - far(p))[0];
+    const far = (p: Pos) => Math.min(...foeToks.map(f => gap(s, p, f)));
+    const fleeTo = tac.flee && (tac.flee.pct !== undefined ? hp.cur <= (hp.max * tac.flee.pct) / 100 : hp.cur <= tac.flee.hp!)
+      ? walkable(budget * 2).sort((p, q) => far(q) - far(p))[0] : undefined;
+    if (fleeTo && !(far(fleeTo) > far(tok))) {
+      ctx.log('act', msg('log.cornered', { name: name(c) }));
+      out.cornered = true;
+    } else if (fleeTo) {
+      const to = fleeTo;
       const w = cut(walkTo(ctx, tok, to, again));
       if (w) return w;
       if (eco) eco.action = false;
@@ -281,21 +301,27 @@ export const monsterHandlers: Record<string, Handler> = {
     const canAct = !eco || eco.action;
     // every square it can walk to: what it could do there, and how good the square is
     const spellAt = new Map<string, SpellPlan | undefined>();
+    // its stat block abilities (a breath weapon that is charged): rated like an area spell, allies kept out
+    const abilities = canAct && actionsOf(c).some(x => !x.legendary && !x.lair && !abilityBlock(s, c, x));
+    const abilityAt = new Map<string, AbilityPlan | undefined>();
     const rate = (p: Pos & { steps: number }) => {
       const atk = canAct ? attackPlan(p) : undefined;
       const wv = atk ? atk.value * HIT : 0;
       const key = `${p.x},${p.y}`; // the spell doesn't depend on the target: once per square
       if (canAct && casts && !spellAt.has(key)) spellAt.set(key, pickSpell(ctx, c, { ...tok, x: p.x, y: p.y }, spellFoes, tac, eco, 'action'));
-      const sp = spellAt.get(key);
+      if (abilities && !abilityAt.has(key)) abilityAt.set(key, pickAbility(ctx, c, { ...tok, x: p.x, y: p.y }, spellFoes, 'action'));
+      const sp0 = spellAt.get(key), ab = abilityAt.get(key);
+      const useAb = !!ab && ab.value >= wv && ab.value >= (sp0?.value ?? 0);
+      const sp = useAb ? undefined : sp0;
       const useSpell = !!sp && sp.value >= wv;
-      const value = useSpell ? sp!.value : wv;
-      const meleeAtk = !useSpell && !!atk?.melee;
+      const value = useAb ? ab!.value : useSpell ? sp!.value : wv;
+      const meleeAtk = !useSpell && !useAb && !!atk?.melee;
       const adjacent = foeToks.some(f => gap(s, p, f) <= step);
       const travel = p.steps + Math.hypot(p.x - tok.x, p.y - tok.y) / 1000; // a straight line wins ties
       const score = value - travel * 0.01 + (ranged
         ? -(adjacent ? 4 : 0) - (meleeAtk ? 2 : 0) // ranged: away from enemies, shoot or cast
         : (meleeAtk ? 1 : 0) - (gap(s, p, target.t) / step) * 0.2); // melee: closer to the target
-      return { p, value, score, atk: useSpell ? undefined : atk, spell: useSpell ? sp : undefined };
+      return { p, value, score, atk: useSpell || useAb ? undefined : atk, spell: useSpell ? sp : undefined, ability: useAb ? ab : undefined };
     };
     const around = walkable(budget);
     const bestOf = () => around.map(rate).reduce((x, y) => (y.score > x.score ? y : x));
@@ -322,7 +348,7 @@ export const monsterHandlers: Record<string, Handler> = {
         + (ranged && foeToks.some(f => gap(s, p, f) <= step) ? 20 : 0) + p.steps * 0.01;
       const to = walkable(dashed ? budget * 2 : budget).reduce((x, y) => (away(y) < away(x) ? y : x));
       dashed &&= to.x !== tok.x || to.y !== tok.y;
-      pick = { p: to, value: 0, score: 0, atk: undefined, spell: undefined };
+      pick = { p: to, value: 0, score: 0, atk: undefined, spell: undefined, ability: undefined };
     }
 
     if (pick.p.x !== tok.x || pick.p.y !== tok.y) out.at = [pick.p.x, pick.p.y];
@@ -332,6 +358,15 @@ export const monsterHandlers: Record<string, Handler> = {
       if (eco) eco.action = false;
       ctx.log('act', msg('log.dashesTo', { name: name(c), target: name(target.c) }));
       return finish({ ...out, dashed: true, at: [tok.x, tok.y] });
+    }
+    if (pick.ability) {
+      if (cb?.round === 1) bark(ctx, c, 'taunt');
+      const ab = pick.ability, r = useAbility(ctx, c, tok, ab.id, ab.target ? [ab.target] : [], ab.at);
+      if (typeof r !== 'string') {
+        if (eco) eco.action = false;
+        return finish({ ...out, ability: (r as { data?: unknown } | undefined)?.data });
+      }
+      pick.atk = attackPlan(tok); // it couldn't: the attack from where it now stands
     }
     if (pick.spell) {
       if (cb?.round === 1) bark(ctx, c, 'taunt');

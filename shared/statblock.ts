@@ -38,13 +38,21 @@ export const toHit = (t: NpcTemplate, ab: Ability) => mod(t.sheet.abilities[ab])
 export const avgHp = (expr: string) => Math.max(1, Math.floor(avgDice(expr)));
 export const DICE_RE = /^\s*\d*d\d+(\s*[+-]\s*\d+)?\s*$/i;
 
-/** Damage after a stat block's immunities, resistances and vulnerabilities to its type. */
-export function resisted(sh: Sheet, n: number, type?: string) {
+/** Bludgeoning, piercing and slashing "from nonmagical attacks" (2014 stat blocks) are listed as "nonmagical <type>". */
+export const BPS = ['bludgeoning', 'piercing', 'slashing'];
+export const NONMAGICAL = BPS.map(d => `nonmagical ${d}`);
+/** Does a damage list (resist / immune / vulnerable) hold this type? "nonmagical <type>" counts only against a
+ *  nonmagical attack (`magical`: a magic weapon, a spell). */
+export function listHas(list: string[] | undefined, type: string | undefined, magical = false) {
   const ty = String(type || '').toLowerCase().trim();
-  if (!ty) return n;
-  if (sh.immune?.includes(ty)) return 0;
-  if (sh.resist?.includes(ty)) return Math.floor(n / 2);
-  return sh.vulnerable?.includes(ty) ? n * 2 : n;
+  return !!ty && !!list?.some(x => x === ty || (!magical && x === `nonmagical ${ty}`));
+}
+
+/** Damage after a stat block's immunities, resistances and vulnerabilities to its type. */
+export function resisted(sh: Sheet, n: number, type?: string, magical = false) {
+  if (listHas(sh.immune, type, magical)) return 0;
+  if (listHas(sh.resist, type, magical)) return Math.floor(n / 2);
+  return listHas(sh.vulnerable, type, magical) ? n * 2 : n;
 }
 
 /** "Nimble Escape. The goblin can ..." -> { name, text }; a feature without a name keeps it all as text. */
@@ -157,6 +165,7 @@ export function cleanTemplate(x: unknown): NpcTemplate | string {
     abilities,
     ac: num(sh.ac, 1, 40, 10),
     speed: num(sh.speed, 0, 200, 30),
+    ...cleanSpeeds(sh.speeds),
     initBonus: num(sh.initBonus, -10, 30, mod(abilities.dex)),
     hp: { cur: hpMax, max: hpMax, temp: 0 },
     saves,
@@ -170,7 +179,7 @@ export function cleanTemplate(x: unknown): NpcTemplate | string {
     ...(str(sh.notes, 5000) ? { notes: str(sh.notes, 5000) } : {}),
   };
   for (const k of ['resist', 'immune', 'vulnerable'] as const) {
-    const w = words(sh[k], DAMAGE_TYPES);
+    const w = words(sh[k], [...DAMAGE_TYPES, ...NONMAGICAL]);
     if (w.length) sheet[k] = w;
   }
   const slots = (Array.isArray(sh.slots) ? sh.slots : []).slice(0, 9).map((v: unknown) => num(v, 0, 9, 0));
@@ -190,7 +199,20 @@ export function cleanTemplate(x: unknown): NpcTemplate | string {
   const ci = words(t.condImmune, CONDITIONS);
   if (ci.length) out.condImmune = ci;
   if (Object.keys(barks).length) out.barks = barks;
+  if (t.knockOut === true) out.knockOut = true;
   return out;
+}
+
+/** Other speeds (fly, swim, climb, burrow in ft, hover) from anything; none = no field. */
+function cleanSpeeds(x: unknown): { speeds?: NonNullable<Sheet['speeds']> } {
+  if (!x || typeof x !== 'object') return {};
+  const v = x as Record<string, unknown>, out: NonNullable<Sheet['speeds']> = {};
+  for (const k of ['fly', 'swim', 'climb', 'burrow'] as const) {
+    const n = num(v[k], 0, 500, 0);
+    if (n > 0) out[k] = n;
+  }
+  if (v.hover === true && out.fly) out.hover = true;
+  return Object.keys(out).length ? { speeds: out } : {};
 }
 
 /* ------------------------------------------------------------------------- import */
@@ -256,6 +278,15 @@ export function parseStatBlock(text: string): Record<string, any> {
   }
   const sp = field(/^Speed\s+(\d+)/i);
   if (sp) sheet.speed = +sp[1];
+  const spd = field(/^Speed\s+(.+)/i);
+  if (spd) {
+    const speeds: Record<string, number | boolean> = {};
+    for (const m of spd[1].matchAll(/\b(fly|swim|climb|burrow)\s+(\d+)/gi)) speeds[m[1].toLowerCase()] = +m[2];
+    if (/hover/i.test(spd[1])) speeds.hover = true;
+    if (Object.keys(speeds).length) sheet.speeds = speeds;
+  }
+  const gear = field(/^Gear\s+(.+)/i); // 2024: what it carries (its loot pile when it dies, server/rules/monster-actions.ts)
+  if (gear) sheet.inventory = gear[1].split(/,\s*/).map(x => x.trim()).filter(Boolean);
   const init = field(/^Initiative\s+([+-]\d+)/i);
   if (init) sheet.initBonus = +init[1];
 
@@ -280,18 +311,22 @@ export function parseStatBlock(text: string): Record<string, any> {
       const k = m[1].trim().toLowerCase().replace(/\s+/g, '_');
       if (SKILLS[k]) sheet.skills[k] = +m[2];
     }
-  const typesIn = (l: string) => DAMAGE_TYPES.filter(d => new RegExp(`\\b${d}\\b`, 'i').test(l));
+  // "cold; bludgeoning, piercing, and slashing from nonmagical attacks": the part that says nonmagical lists
+  // "nonmagical bludgeoning" & co., which magic weapons and spells get through (shortcut: "that aren't silvered /
+  // adamantine" counts as plain nonmagical; silvered weapons aren't tracked)
+  const typesIn = (l: string) => [...new Set(l.split(';').flatMap(part => DAMAGE_TYPES.filter(d => new RegExp(`\\b${d}\\b`, 'i').test(part))
+    .map(d => (/nonmagical/i.test(part) && BPS.includes(d) ? `nonmagical ${d}` : d))))];
   const condsIn = (l: string) => CONDITIONS.filter(d => new RegExp(`\\b${d}\\b`, 'i').test(l));
-  // shortcut: "from nonmagical attacks" qualifiers are dropped (the types count always), add them if a table cares
   const res = field(/^(?:Damage )?Resistances\s+(.+)/i);
   if (res) sheet.resist = typesIn(res[1]);
   const vul = field(/^(?:Damage )?Vulnerabilities\s+(.+)/i);
   if (vul) sheet.vulnerable = typesIn(vul[1]);
   const imm = field(/^(?:Damage )?Immunities\s+(.+)/i); // 2024: "Immunities Poison; Poisoned"
   if (imm) {
-    const [dmg, cond = ''] = imm[1].split(';');
+    const dmg2014 = /^Damage/i.test(imm[0]); // 2014 "Damage Immunities poison; bludgeoning ... nonmagical": all damage
+    const [dmg, cond = ''] = dmg2014 ? [imm[1], ''] : imm[1].split(';');
     sheet.immune = typesIn(dmg);
-    out.condImmune = condsIn(cond || (/^Damage/i.test(imm[0]) ? '' : dmg));
+    out.condImmune = condsIn(cond || (dmg2014 ? '' : dmg));
   }
   const ci = field(/^Condition Immunities\s+(.+)/i);
   if (ci) out.condImmune = [...new Set([...(out.condImmune || []), ...condsIn(ci[1])])];
@@ -306,14 +341,28 @@ export function parseStatBlock(text: string): Record<string, any> {
   let section = 'traits';
   const entries: { section: string; name: string; text: string }[] = [];
   let list = false; // the line before was a spell list ("1/day each: darkness"): it ends without a full stop
+  let lairN = 0;
   for (const l of lines.slice(bodyFrom)) {
     if (HEADINGS.test(l)) {
       section = l.toLowerCase();
       continue;
     }
+    // the legendary actions preamble says how many a round (2014 "can take 3", 2024 "Legendary Action Uses: 3")
+    const legN = section === 'legendary actions' && /(?:can take (\d+) legendary actions|legendary action uses:?\s*(\d+))/i.exec(l);
+    if (legN) {
+      entries.push({ section: 'traits', name: 'Legendary Actions', text: `${legN[1] || legN[2]} per round.` });
+      continue;
+    }
+    // lair actions are often a bullet list without names
+    if (section === 'lair actions' && /^[•*-]\s*/.test(l)) {
+      entries.push({ section, name: `Lair Action ${++lairN}`, text: l.replace(/^[•*-]\s*/, '') });
+      list = false;
+      continue;
+    }
     const m = /^([A-Z][^.:]{0,60})\.\s+(.+)$/.exec(l);
     const last = entries[entries.length - 1];
-    if (m && m[1].split(' ').length <= 7 && (!last || list || /[.!?)"]$/.test(last.text))) entries.push({ section, name: m[1].trim(), text: m[2] });
+    // words outside brackets: "Arc Lash (Recharge after a Short or Long Rest)" is a name
+    if (m && m[1].replace(/\([^)]*\)/g, '').trim().split(' ').length <= 7 && (!last || list || /[.!?)"]$/.test(last.text))) entries.push({ section, name: m[1].trim(), text: m[2] });
     else if (last && last.section === section) last.text += ' ' + l;
     // text before the first entry of a section (the legendary actions preamble) is skipped
     list = /^(cantrips|\d(?:st|nd|rd|th)[- ]level|at will|\d\s*\/\s*day)/i.test(l);

@@ -403,7 +403,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
               const h = holderOf(s, c), p = h ? s.players[h] : undefined;
               // a battle extra (this fight only): while its player is offline, it falls back to you
               const pn = p ? `player ${aiName(p.name, 40)}` : ''; // players are always labelled as players (shared/safetext.ts)
-              const who = !p ? 'unclaimed -> you play it' : s.combat?.extra?.[c.id] ? `${pn} (this fight${p.online ? '' : ', offline -> you play it'})` : `${pn}${p.seat ? ' (an AI player: it plays its own turns and answers your talk; never act for it)' : ''}${p.online ? '' : ' (offline)'}`;
+              const who = !p ? 'unclaimed -> you play it' : s.combat?.extra?.[c.id] ? `${pn} (this fight${p.online ? '' : ', offline -> you play it'})` : `${pn}${p.seat ? ' (an AI player: it plays its own turns and answers your talk; never act for it)' : ''}${p.online ? '' : s.combat ? ' (offline -> you play its turns in this fight)' : ' (offline)'}`;
               return `${aiName(c.sheet.name, 100)} (${c.id}, ${aiName(c.sheet.cls || 'lvl ' + c.sheet.level)}) - ${who}`;
             })
             .join('; '),
@@ -730,13 +730,14 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'move_token',
-      description: 'Move a token to x,y (its top-left square; on a fine-grid scene the 1 ft cell, a medium token covers 5x5) (players see it walk), or into a named area (area="the bar": a free spot in it, nearest its middle). NPCs, monsters and PCs you play; human PCs only when the story forces it.',
-      shape: { token: tokArg, x: z.number().int().optional(), y: z.number().int().optional(), area: z.string().optional() },
+      description: 'Move a token to x,y (its top-left square; on a fine-grid scene the 1 ft cell, a medium token covers 5x5) (players see it walk), or into a named area (area="the bar": a free spot in it, nearest its middle). NPCs, monsters and PCs you play; human PCs only when the story forces it. In a fight a creature in the order moves like a player: only on its own turn and within its movement left (speed, difficult ground costs double, Dash doubles it); only when the story truly needs more (a creature thrown, swept away, a scripted entrance) give force=true with a short reason (shown to the human DM only).',
+      shape: { token: tokArg, x: z.number().int().optional(), y: z.number().int().optional(), area: z.string().optional(), force: z.boolean().optional().describe('in a fight: move past the movement limit or off its turn (needs reason)'), reason: z.string().optional().describe('why force is needed, a few words') },
       fn: a => {
         const t = findToken(a.token);
         if (err(t)) return t;
+        if (a.force && !a.reason?.trim()) return 'Refused: force needs a reason (a few words why it must move past its movement)';
         const to = a.area ? areaSpot(st(), t, a.area) : a.x !== undefined && a.y !== undefined ? { x: a.x, y: a.y } : 'Give x and y, or area';
-        return err(to) ? to : run('move', { token: t.id, x: to.x, y: to.y });
+        return err(to) ? to : run('move', { token: t.id, x: to.x, y: to.y, ...(a.force ? { force: true, reason: a.reason } : {}) });
       },
     },
     {
@@ -1025,7 +1026,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     // ---- combat (server/rules, see shared/rules-api.ts)
     {
       name: 'start_combat',
-      description: "Start a fight: the engine rolls initiative for the listed tokens (default: every visible one) and starts round 1. Monsters only fight creatures on another side: set_side enemy for whoever fights the party first (a fight of the party against only neutral creatures turns them hostile by itself). Then set_tactics once. Check the enemies with encounter before (the table's difficulty setting is the target); the result rates the fight, and when it says easier than the setting (below the target) call scale_fight (no arguments) right away, before the first enemy turn. Also switch the music to a battle track (music track=...).",
+      description: "Start a fight: the engine rolls initiative for the listed tokens (default: every visible one) and starts round 1. Monsters only fight creatures on another side: set_side enemy for whoever fights the party first (a fight of the party against only neutral creatures turns them hostile by itself). Two NPC groups fighting each other: act setSide {char, side, team} with a different team per group (creatures that both have a team fight when the teams differ). In a creature's lair: act sceneUpdate {id, lair: true} (its lair actions then go off on initiative 20). Legendary actions, recharge rolls and loot piles of the dead happen by themselves. Then set_tactics once. Check the enemies with encounter before (the table's difficulty setting is the target); the result rates the fight, and when it says easier than the setting (below the target) call scale_fight (no arguments) right away, before the first enemy turn. Also switch the music to a battle track (music track=...).",
       shape: { tokens: z.array(tokArg).optional() },
       fn: a => {
         const ids = tokenIds(a.tokens);
@@ -1088,7 +1089,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'set_tactics',
-      description: 'Monster tactics for this fight, once at the start ("kobolds swarm the weakest, flee at half HP; the shaman stays back and casts"). The engine plays monster turns from it; without "weakest" or "casters" it already goes for a foe it reaches that is bloodied or concentrating before the nearest. Keywords: casters first, weakest, flee at half / below 30%, keep distance, hold, finish the downed, aggressive, skirmisher, support, boss.',
+      description: 'Monster tactics for this fight (the enemies only: creatures on the party side ignore it), once at the start ("kobolds swarm the weakest, flee at half HP; the shaman stays back and casts"). The engine plays monster turns from it; without "weakest" or "casters" it already goes for a foe it reaches that is bloodied or concentrating before the nearest. Keywords: casters first, weakest, flee at half / below 30%, keep distance, hold, finish the downed, aggressive, skirmisher, support, boss.',
       shape: { text: z.string() },
       fn: a => run('tactics', { text: a.text }),
     },

@@ -361,7 +361,7 @@ test('invisible: a monster still goes for an invisible PC it can\'t see (it hear
   assert.ok(r.attack || r.at, JSON.stringify(r));
 });
 
-test('hidden: with every foe hidden out of reach the monster waits, and the turn still ends', () => {
+test('hidden: with every foe hidden out of reach the monster searches (and finds nobody), and the turn still ends', () => {
   const t = setup({ kob: tpl('Bandit') });
   const k = t.place('kob', 8, 6);
   t.fight();
@@ -369,7 +369,8 @@ test('hidden: with every foe hidden out of reach the monster waits, and the turn
   t.ch('zib').conditions.push('hidden');
   t.turnOf(k.token);
   const r = t.table.act(DM, { type: 'monsterTurn', token: k.token, next: true });
-  assert.ok(r.ok && (r.data as any).waited, JSON.stringify(r));
+  assert.ok(r.ok && Array.isArray((r.data as any).searched), JSON.stringify(r)); // Perception 10 vs 10 + Stealth 2
+  assert.ok(t.ch('wen').conditions.includes('hidden'));
   assert.notEqual(t.s.combat!.order[t.s.combat!.turn].tokenId, k.token);
 });
 

@@ -177,7 +177,7 @@ export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(
 /* ------------------------------------------------------------------- core handlers */
 
 export const core: Record<string, Handler> = { // also run by prepared fights (server/encounters.ts)
-  move(ctx, a: { token: Id; x: number; y: number; free?: boolean; run?: boolean }) {
+  move(ctx, a: { token: Id; x: number; y: number; free?: boolean; run?: boolean; force?: boolean; reason?: string }) {
     const s = ctx.state;
     const t = tokenOf(s, a.token);
     if (!t) return refuse('err.noToken');
@@ -230,6 +230,21 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
       const cost = dist * crawlCost(ch); // crawling while prone: double
       if (eco && eco.moved + cost > speed + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, (speed - eco.moved) / crawlCost(ch)) });
       if (eco) eco.moved += cost;
+    }
+    // the AI DM moves a fighter like a player does (on its turn, within its speed, difficult ground, Dash), unless
+    // it says why it must go further (force + reason: a DM-only log line); the human DM's drags stay free
+    if (s.combat && ch && ctx.actor.role === 'ai' && s.combat.order.some(o => o.tokenId === t.id)) {
+      if (a.force) {
+        const why = String(a.reason ?? '').trim().slice(0, 200);
+        if (!why) return refuse('err.forceReason');
+        ctx.log('sys', msg('log.forceMove', { name: ch.sheet.name, why }), { secret: true });
+      } else {
+        if (turnChar(s)?.id !== ch.id) return refuse('err.moveNotTurn', { name: ch.sheet.name });
+        const eco = s.combat.economy[ch.id];
+        const speed = moveSpeed(ch), cost = dist * crawlCost(ch);
+        if (eco && eco.moved + cost > speed + 0.01) return refuse('err.aiTooFar', { name: ch.sheet.name, ft: Math.max(0, Math.floor((speed - eco.moved) / crawlCost(ch))), d: Math.round(dist) });
+        if (eco) eco.moved += cost;
+      }
     }
     // in a fight, the creature whose turn it is provokes opportunity attacks when it leaves a reach
     if (s.combat && ch && turnChar(s)?.id === ch.id && !lift) return provokingWalk(ctx, t, path, { free: !!a.free, run: !!a.run });
@@ -554,12 +569,26 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
   },
 
   /** Which side a creature fights on (an enemy that surrenders turns neutral, a charmed one an ally). */
-  setSide(ctx, a: { char: Id; side: string }) {
+  /** `team`: a third faction (two NPC groups fighting each other): creatures that both have a team fight when the
+   *  teams differ, whatever their sides (rules/core.ts hostile); '' or null clears it. */
+  setSide(ctx, a: { char: Id; side: string; team?: string | null }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM sets sides';
     const c = ctx.state.characters[a.char];
     if (!c) return 'No such character';
     if (a.side !== 'party' && a.side !== 'enemy' && a.side !== 'neutral') return 'Side is party, enemy or neutral';
     c.side = a.side;
+    if (a.team === null || a.team === '') delete c.team;
+    else if (a.team !== undefined) c.team = String(a.team).trim().slice(0, 40) || undefined;
+  },
+
+  /** An NPC that falls unconscious at 0 HP instead of dying (on = knocked out), or dies like any monster. */
+  setKnockOut(ctx, a: { char: Id; on: boolean }) {
+    if (!isDmSide(ctx.actor)) return 'Only the DM decides that';
+    const c = ctx.state.characters[a.char];
+    if (!c) return 'No such character';
+    if (c.kind !== 'npc') return 'Only NPCs';
+    c.knockOut = !!a.on;
+    ctx.log('sys', msg(a.on ? 'log.koOn' : 'log.koOff', { name: c.sheet.name }), { secret: true });
   },
 
   settings(ctx, a: { patch: Partial<GameState['settings']> }) {
@@ -660,15 +689,21 @@ export function backMsg(s: GameState, c: Character, from: Id) {
   return owner ? msg('log.extraBackTo', { ...params, owner }) : msg('log.extraBack', params);
 }
 
-/** 0 HP: PCs go down (death saves), NPCs die. Healing clears it, but the dead stay dead: only the DM setting
- *  HP (`revive`) or Revivify brings one back (a dead PC must not stand up from a stray heal or turn "down"). */
+/** Does this NPC fall unconscious at 0 HP instead of dying? Its own choice (Character.knockOut), else its library entry's. */
+export const knocksOut = (s: GameState, c: Character) => c.kind === 'npc' && (c.knockOut ?? (!!c.libraryId && !!s.library[c.libraryId]?.knockOut));
+
+/** 0 HP: PCs go down (death saves), NPCs die (or are knocked out and stable: knocksOut). Healing clears it, but the
+ *  dead stay dead: only the DM setting HP (`revive`) or Revivify brings one back (a dead PC must not stand up from a
+ *  stray heal or turn "down"). */
 export function markDown(ctx: Ctx, c: Character, revive = false) {
   if (!revive && c.conditions.includes('dead')) return;
   const was = c.conditions.includes('down') || c.conditions.includes('dead');
   c.conditions = c.conditions.filter(x => x !== 'down' && x !== 'dead');
   if (c.sheet.hp.cur <= 0) {
-    c.conditions.push(c.kind === 'pc' ? 'down' : 'dead');
-    if (!was) ctx.log('act', msg(c.kind === 'pc' ? 'log.goesDown' : 'log.dies', { name: c.sheet.name }));
+    const ko = knocksOut(ctx.state, c);
+    c.conditions.push(c.kind === 'pc' || ko ? 'down' : 'dead');
+    if (ko && !c.conditions.includes('stable')) c.conditions.push('stable');
+    if (!was) ctx.log('act', msg(c.kind === 'pc' ? 'log.goesDown' : ko ? 'log.knockedOut' : 'log.dies', { name: c.sheet.name }));
     if (!was) spellHooks.cond?.(ctx, c, 'down'); // 0 HP (also set by hand): concentration ends
   } else {
     c.conditions = c.conditions.filter(x => x !== 'stable');

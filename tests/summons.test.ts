@@ -133,8 +133,12 @@ test('a library creature of that name wins over the built-in one', () => {
 test('every familiar has a sprite in assets/sprites; a summoned familiar gets it, an older summon entry too', () => {
   const index = JSON.parse(fs.readFileSync(new URL('../assets/sprites/index.json', import.meta.url), 'utf8')) as { id: string; kind: string }[];
   const fams = summonable('familiar');
-  assert.equal(fams.length, 6);
-  for (const f of fams) assert.ok(index.some(e => e.id === f.sprite && e.kind === 'npc'), `${f.id}: sprite ${f.sprite}`);
+  // every PHB Find Familiar form (p. 240), each with a sprite
+  assert.deepEqual(fams.map(f => f.id).sort(), ['bat', 'cat', 'crab', 'frog', 'hawk', 'lizard', 'octopus', 'owl', 'poisonous-snake', 'quipper', 'rat', 'raven', 'sea-horse', 'spider', 'weasel']);
+  // the Pact of the Chain adds the imp, pseudodragon, quasit and sprite (PHB p. 107), drawn too
+  const chain = summonable('chain');
+  assert.deepEqual(chain.map(f => f.id).filter(id => !fams.some(f => f.id === id)).sort(), ['imp', 'pseudodragon', 'quasit', 'sprite']);
+  for (const f of chain) assert.ok(index.some(e => e.id === f.sprite && e.kind === 'npc'), `${f.id}: sprite ${f.sprite}`);
   const { cast, mine, s } = setup({ cls: 'Wizard 3', level: 3, spells: ['Find Familiar'] }, st => {
     // a summon entry saved before familiars had sprites
     st.library['summon-raven'] = { id: 'summon-raven', side: 'party', cr: '0', type: 'beast', sheet: { ...structuredClone(st.library.kob.sheet), name: 'Raven', sprite: undefined } };
@@ -144,6 +148,11 @@ test('every familiar has a sprite in assets/sprites; a summoned familiar gets it
   assert.equal(s().library['summon-owl'].sheet.sprite, 'fam-owl');
   cast('find familiar', { item: 'raven' });
   assert.ok(mine().some(c => c.sheet.name === 'Raven' && c.sheet.sprite === 'fam-raven'));
+  // the CR 1/8 poisonous snake and the weasel (kept with the Bag of Tricks) are Find Familiar forms too
+  cast('find familiar', { item: 'poisonous snake' });
+  assert.ok(mine().some(c => c.sheet.name === 'Poisonous Snake' && c.sheet.sprite === 'fam-poisonous-snake'));
+  cast('find familiar', { item: 'weasel' });
+  assert.ok(mine().some(c => c.sheet.name === 'Weasel' && c.sheet.sprite === 'fam-weasel'));
 });
 
 test('a campaign\'s own library creature keeps its own sprite when summoned', () => {

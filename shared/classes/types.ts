@@ -47,6 +47,8 @@ export interface ClassFeature {
   ally?: boolean; // meant for allies
   rangeFt?: number; // reach of a 'token' feature (default 5: the user walks next to the target first)
   max?: (level: number, c: Character) => number; // uses (Lay on Hands: the pool)
+  pool?: (level: number, c: Character) => { left: number; max: number }; // the uses the bar shows when `max` comes from a shared pool (ki)
+  blocked?: (c: Character) => string | undefined; // why it can't be used right now (a msg; the bar greys it out: Second Wind at full HP)
   rest?: Recovery; // when the uses come back (a long rest restores everything)
   passive?: boolean; // on the bar only as information ("added by itself")
   peace?: string; // only outside a fight (rituals, an hour of work): the refusal key, shown on the bar during one

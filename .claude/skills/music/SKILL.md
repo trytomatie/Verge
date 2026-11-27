@@ -29,6 +29,8 @@ samples (pitch-shifted), renders twice and keeps the second pass so the loop is 
 - Silly versions really over the top (sound effects: gunshot snare, helicopter, screams, explosions) and each
   with its own name, never "crazy". No animal voices as instruments (meow, dog were rejected). An East Asian
   layer (koto, shakuhachi, erhu) on the main theme was rejected.
+- Happy songs relaxed rather than hyper: Sweethearts went from 144 to 108 BPM, without claps or glockenspiel
+  (user: "more chill", "keine Glocken").
 - Main Theme is the leitmotif: Final Boss is built on its melody.
 - Melodies simple and hummable: one short hook with a fixed rhythm, repeated and moved a step, mostly
   stepwise, long held notes in a chorus. Busy melodies (constant jumps, changing rhythms, arpeggio runs in
