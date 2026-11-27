@@ -736,3 +736,48 @@ test('bqa down: a downed PC can not move or act; its turn is the death save', ()
   t.table.act(P1, { type: 'deathSave' });
   assert.notEqual(t.cur(), 'wen', 'rolling ended the turn');
 });
+
+/* ======================================================================= round 3: death saves per hit */
+
+test('bqa death saves: a hit with a rider (two damage types) on a downed PC is one failure, a crit two, not one per type', () => {
+  const t = setup(s => (s.library.kob.sheet.attacks = [{ name: 'Claw', bonus: 4, damage: '1d4+2 slashing plus 1d6 necrotic' }]));
+  const k = t.place('kob', 1, 4); // 15 ft away: no auto-crit
+  t.table.act(DM, { type: 'setHp', char: 'wen', hp: 0 });
+  t.table.act(DM, { type: 'move', token: k.token, x: 1, y: 2 });
+  t.table.act(DM, { type: 'move', token: 'tw', x: 1, y: 0 }); // 10 ft: a reach claw
+  t.ch(k.char).sheet.attacks[0].range = 'reach 10 ft';
+  t.q.push(15, 2, 2); // unconscious but prone from 10 ft: a straight 15 + 4 = 19 hits, 4 slashing + 2 necrotic
+  t.atk(k.char, 0, 'tw');
+  assert.equal(t.ch('wen').deathSaves?.fail, 1);
+  t.q.push(20, 1, 1, 1, 1); // a natural 20: two failures, not four
+  t.atk(k.char, 0, 'tw');
+  assert.equal(t.ch('wen').deathSaves?.fail, 3);
+  assert.ok(t.ch('wen').conditions.includes('dead'));
+});
+
+test('bqa death saves: the hit that drops a PC to 0 is no failure, its rider neither; its parts add up for massive damage', () => {
+  const t = setup(s => (s.library.kob.sheet.attacks = [{ name: 'Claw', bonus: 4, damage: '1d4+2 slashing plus 1d6 necrotic' }]));
+  const k = t.place('kob', 2, 1);
+  t.ch('wen').sheet.hp.cur = 3;
+  t.q.push(15, 2, 2); // 4 slashing drops Wen (1 left over), 2 necrotic more
+  t.atk(k.char, 0, 'tw');
+  assert.deepEqual([t.ch('wen').conditions, t.ch('wen').deathSaves], [['down'], undefined]);
+  t.table.act(DM, { type: 'setHp', char: 'wen', hp: 3 });
+  t.ch(k.char).sheet.attacks[0].damage = '1d4+8 slashing plus 2d6 necrotic';
+  t.q.push(15, 4, 6, 6); // 12 slashing: 9 over; 12 necrotic: 21 over the 12 HP maximum
+  t.atk(k.char, 0, 'tw');
+  assert.ok(t.ch('wen').conditions.includes('dead'));
+});
+
+test('bqa death saves: stable resets the tally; damaged again it starts over at one failure', () => {
+  const t = setup();
+  t.table.act(DM, { type: 'setHp', char: 'wen', hp: 0 });
+  t.q.push(5, 12, 12, 12); // one failure, three successes
+  for (let i = 0; i < 4; i++) t.table.act(P1, { type: 'deathSave' });
+  assert.ok(t.ch('wen').conditions.includes('stable'));
+  damage(t.ctx(), t.ch('wen'), 2);
+  assert.deepEqual(t.ch('wen').deathSaves, { ok: 0, fail: 1 });
+  t.q.push(12);
+  t.table.act(P1, { type: 'deathSave' });
+  assert.ok(!t.ch('wen').conditions.includes('stable'), 'one success is not stable yet');
+});

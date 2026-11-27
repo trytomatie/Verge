@@ -165,6 +165,19 @@ export function provoke(ctx: Ctx, by: Character | undefined, c: Character) {
   ctx.log('act', msg('log.turnsHostile', { name: name(c) }));
 }
 
+/** While one hit (or one effect) lands: the damage each creature at 0 HP took from it so far (core.damage). */
+const oneHit: { at?: Map<Id, number> } = {};
+/** Runs `f` as one hit: a PC at 0 HP fails one death save for it (two on a crit), not one per damage type. */
+export function asOneHit<T>(f: () => T): T {
+  if (oneHit.at) return f();
+  oneHit.at = new Map();
+  try {
+    return f();
+  } finally {
+    oneHit.at = undefined;
+  }
+}
+
 /** Damage after resistances and temp HP; at 0 HP a PC fails death saves instead (two on a crit). */
 export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boolean; type?: string; by?: Id; spell?: boolean } = {}) {
   if (has(c, 'dead') || has(c, 'banished') || has(c, 'sphered')) return; // banished: off this plane; Otiluke's sphere: nothing gets in
@@ -189,12 +202,17 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
     hp.temp -= soaked;
     n -= soaked;
     if (!n) return;
-    if (n >= hp.max) { // massive damage: at 0 HP, a hit of at least the HP maximum kills outright
+    // one hit is one failure, however many damage types it has (a rider, Hex); its parts add up for massive damage
+    const prior = oneHit.at?.get(c.id);
+    oneHit.at?.set(c.id, (prior ?? 0) + n);
+    if ((prior ?? 0) + n >= hp.max) { // massive damage: at 0 HP, a hit of at least the HP maximum kills outright
       ctx.log('act', msg('log.massive', { name: name(c) }));
       setDead(ctx, c);
       return;
     }
+    if (prior !== undefined) return;
     const ds = (c.deathSaves ??= { ok: 0, fail: 0 });
+    if (has(c, 'stable')) Object.assign(ds, { ok: 0, fail: 0 }); // stable again from scratch: the old tally was reset when it got stable
     ds.fail = Math.min(3, ds.fail + (o.crit ? 2 : 1));
     dropConds(c, x => x === 'stable');
     ctx.log('act', msg(o.crit ? 'log.hitDownCrit' : 'log.hitDown', { name: name(c) }));
@@ -217,6 +235,7 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
     setDead(ctx, c);
     return;
   }
+  if (c.kind === 'pc' && hp.cur === 0 && before > 0) oneHit.at?.set(c.id, Math.max(0, left - before)); // the rest of this hit: no failure, counts for massive damage
   markDown(ctx, c);
   spellHooks.damaged?.(ctx, c, n);
   if (c.kind === 'npc' && hp.cur === 0) bark(ctx, c, 'death');
@@ -256,7 +275,11 @@ export interface Hit {
   rider?: { spell: string; by: Id; slot: number }; // a smite's rider (save, push...) once the hit is in
 }
 
+/** One outcome on its creature (one hit: its damage types together are one death save failure at 0 HP). */
 export function applyHit(ctx: Ctx, h: Hit, override?: number) {
+  asOneHit(() => applyHit1(ctx, h, override));
+}
+function applyHit1(ctx: Ctx, h: Hit, override?: number) {
   const c = ctx.state.characters[h.char];
   if (!c) return;
   const tok = tokenOfChar(ctx.state, c.id);
@@ -285,7 +308,7 @@ export function settle(ctx: Ctx, title: string, hits: Hit[]) {
     ctx.state.queue.push({ id: newId('q'), kind: 'ruling', text: `${title}: ${text}`, data: { hits } });
     return;
   }
-  for (const h of hits) applyHit(ctx, h);
+  asOneHit(() => { for (const h of hits) applyHit(ctx, h); }); // an attack's hit and its riders: one hit
 }
 
 /* ------------------------------------------------------------------ attacks */

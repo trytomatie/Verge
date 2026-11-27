@@ -26,7 +26,7 @@ import { moveFeet, reachable, segmentClear, type Sq } from '../../shared/collisi
 import { boxesSee } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 import {
-  addCond, adjFt, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, hostile, initRoll, isFightCond, isOut,
+  addCond, adjFt, asOneHit, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, hostile, initRoll, isFightCond, isOut,
   name, natOf, pointFt, provoke, rollEv, setDead, settle, signed, sizeSq, skillMsg, spellHooks, stamp, standUp, stuckBy, forced, applyHit, type Hit,
 } from './core.ts';
 
@@ -749,7 +749,7 @@ export const combatHandlers: Record<string, Handler> = {
       const hits = (q.data as { hits: Hit[] }).hits;
       const override = a.damage === undefined || a.damage === '' ? undefined : Number(a.damage);
       if (override !== undefined && !Number.isFinite(override)) return 'Damage as a number for a ruling';
-      if (a.allow) for (const h of hits) applyHit(ctx, h, h.miss ? undefined : override);
+      if (a.allow) asOneHit(() => { for (const h of hits) applyHit(ctx, h, h.miss ? undefined : override); });
       ctx.log('act', text || msg(a.allow ? 'log.rulingStands' : 'log.rulingNone', { text: q.text }));
       return { data: { applied: !!a.allow } };
     }
