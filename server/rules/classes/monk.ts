@@ -2,6 +2,8 @@
 // Ki is counted in resources.ki (the `ki` feature: back on a short rest); features that cost ki show how
 // often the pool still pays for them. "Attacked this turn" (Martial Arts, Flurry of Blows) is a turn stamp
 // in resources._monkAtk, set by the attack hook.
+// Levels 13-20: _diamondOff (Diamond Soul's ki reroll switched off), _emptyLeft (Empty Body rounds), _opening (turn
+// stamp: Opportunist may answer a hit next to the monk). On a quivering creature: `_quiverBy:<monk id>`.
 import type { Feature } from '../../../shared/classes/index.ts';
 import { armored, kiCap, kiLeft } from '../../../shared/classes/monk.ts';
 import { msg } from '../../../shared/i18n/index.ts';
@@ -9,10 +11,10 @@ import { hasFeature, turnInfo, weaponsOf, humanPlays, clsLevel, levelOf } from '
 import { mod, statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Attack, Character, GameState, Token } from '../../../shared/types.ts';
 import { lightLevels } from '../../../shared/vision.ts';
-import { charOfToken, refuse, scene, type Ctx, type Result } from '../../table.ts';
-import { offerReaction, spendUse, type AttackedInfo, type AttackInfo, type CastInfo, type DamageInfo, type HitInfo, type RolledInfo, type SaveDamageInfo, type UseOpts } from '../classes.ts';
+import { charOfToken, markDown, refuse, scene, type Ctx, type Result } from '../../table.ts';
+import { offerReaction, resist, spendUse, type AttackedInfo, type AttackInfo, type CastInfo, type DamageInfo, type HitInfo, type RolledInfo, type RollInfo, type SaveDamageInfo, type SavedInfo, type UseOpts } from '../classes.ts';
 import { common, isRefusal, liveTarget, tooFar, weaponAttack } from '../combat.ts';
-import { addCond, attackRoll, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, signed, stamp, walk, forced } from '../core.ts';
+import { addCond, adjFt, attackRoll, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, signed, stamp, forced } from '../core.ts';
 import { castSpell } from '../spells.ts';
 
 // PHB monk weapons: unarmed strikes, shortswords and simple melee weapons that are neither two-handed nor heavy
@@ -206,8 +208,98 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
     case 'fist-of-unbroken-air':
     case 'water-whip':
       return elementalBlow(ctx, c, me, f, targets, opts);
+    // levels 13-20
+    case 'breath-of-winter':
+      return kiCast(ctx, c, me, 6, 'cone of cold', 5, targets, opts);
+    case 'eternal-mountain-defense':
+      return kiCast(ctx, c, me, 5, 'stoneskin', 4, [me], opts);
+    case 'river-of-hungry-flame': {
+      const k = kiFor(c, 5, opts);
+      return kiCast(ctx, c, me, k, 'wall of fire', 4 + k - 5, targets, opts);
+    }
+    case 'wave-of-rolling-earth':
+      return kiCast(ctx, c, me, 6, 'wall of stone', 5, targets, opts);
+    case 'diamond-soul': {
+      const r = (c.resources ??= {}), off = !r._diamondOff;
+      if (off) r._diamondOff = 1;
+      else delete r._diamondOff;
+      ctx.log('act', msg(off ? 'log.monkDiamondOff' : 'log.monkDiamondOn'), { who });
+      return done(f.id, { on: !off });
+    }
+    case 'empty-body': {
+      const no = payKi(c, 4);
+      if (no) return no;
+      addCond(c, 'empty body');
+      addCond(c, 'invisible');
+      (c.resources ??= {})._emptyLeft = 10; // 1 minute
+      ctx.emit({ type: 'anim', token: me.id, anim: 'cast' });
+      ctx.log('act', msg('log.monkEmptyBody', { ki: kiOf(c) }), { who });
+      return done(f.id);
+    }
+    case 'empty-body-astral': {
+      if (ctx.state.combat) return refuse('err.monkAstralPeace');
+      const no = payKi(c, 8);
+      if (no) return no;
+      ctx.log('act', msg('log.monkAstral'), { who });
+      return done(f.id, { narrate: true }); // shortcut: astral projection isn't in the spell data, the DM plays the journey
+    }
+    case 'quivering-palm':
+      if (has(c, 'quivering palm')) {
+        dropConds(c, x => x === 'quivering palm');
+        ctx.log('act', msg('log.monkQuiverOff'), { who });
+        return done(f.id, { on: false });
+      }
+      addCond(c, 'quivering palm');
+      ctx.log('act', msg('log.monkQuiverOn'), { who });
+      return done(f.id, { on: true });
+    case 'quivering-palm-end':
+      return endQuiver(ctx, c);
+    case 'opportunist': {
+      const t = targets[0], tc = t && charOfToken(ctx.state, t.id);
+      if (!t || !tc || c.resources?._opening !== stamp(ctx.state)) return refuse('err.monkNoOpening');
+      const w = reachWeapon(c, gap(ctx.state, me, t));
+      if (!w) return refuse('err.monkNoOpening');
+      delete c.resources!._opening;
+      ctx.log('act', msg('log.monkOpportunist', { name: name(tc) }), { who });
+      return weaponAttack(ctx, c, me, w, t);
+    }
   }
   return refuse('err.featPassive', { name: f.name });
+}
+
+/** The unarmed strike, or a melee weapon, that reaches `ft` (Opportunist). */
+function reachWeapon(c: Character, ft: number) {
+  const u = weaponsOf(c).find(x => UNARMED.test(x.name));
+  if (u && weaponInfo(unarmed(c)).reach >= ft) return unarmed(c);
+  return weaponsOf(c).find(w => weaponInfo(w).reach >= ft);
+}
+
+/** The creature quivering from this monk's palm, if any. */
+const quivering = (ctx: Ctx, c: Character) => Object.values(ctx.state.characters).find(x => x.resources?.[`_quiverBy:${c.id}`]);
+function unquiver(x: Character, by: string) {
+  delete x.resources![`_quiverBy:${by}`];
+  if (!Object.keys(x.resources || {}).some(k => k.startsWith('_quiverBy:'))) dropConds(x, y => y === 'quivering');
+}
+
+/** Quivering Palm, the end: CON save against the ki DC, a failure drops the creature to 0 HP, a success takes 10d10
+ *  necrotic. shortcut: the vibrations last until a long rest of the target's side or the end (PHB: monk level days). */
+function endQuiver(ctx: Ctx, c: Character): Result {
+  const tc = quivering(ctx, c);
+  if (!tc || has(tc, 'dead')) return refuse('err.monkNoQuiver');
+  unquiver(tc, c.id);
+  const dc = statsOf(c).spellDc, sv = saveRoll(ctx, tc, 'con', undefined, dc, 0, { by: c.id });
+  const tok = bodies(ctx.state).find(b => b.c.id === c.id)?.t;
+  if (tok) ctx.emit({ type: 'anim', token: tok.id, anim: 'cast' });
+  if (sv < dc) {
+    Object.assign(tc.sheet.hp, { cur: 0, temp: 0 });
+    ctx.log('roll', msg('log.monkQuiverFail', { name: name(tc), sv, dc }), { who: name(c) });
+    markDown(ctx, tc);
+    return done('quivering-palm-end', { saved: false });
+  }
+  const dmg = rollEv(ctx, name(c), 'Quivering Palm', '10d10').total;
+  ctx.log('roll', msg('log.monkQuiverOk', { name: name(tc), sv, dc, dmg }), { who: name(c) });
+  settle(ctx, `${name(c)}: Quivering Palm -> ${name(tc)}`, [{ char: tc.id, damage: dmg, type: 'necrotic', by: c.id }]);
+  return done('quivering-palm-end', { saved: true, damage: dmg });
 }
 
 /** Disciplines that cast a spell with a ki menu: [spell, base ki, spell level at the base ki]. */
@@ -393,6 +485,17 @@ export function rolled(x: RolledInfo) {
  *  monk's next turn (resources[`_stun:<id>`] = the turn stamp, see turnEnd). */
 export function attacked(x: AttackedInfo) {
   const { ctx, att, tgt, a } = x;
+  opportunist(x);
+  // Quivering Palm (toggled on): an unarmed strike hit spends 3 ki and sets up the vibrations (one creature at a time)
+  if (x.hit && !x.out.held && UNARMED.test(a.name) && !a.spell && has(att, 'quivering palm') && !isOut(tgt) && kiOf(att) >= 3) {
+    att.resources!.ki = (att.resources!.ki || 0) + 3;
+    dropConds(att, y => y === 'quivering palm');
+    const was = quivering(ctx, att);
+    if (was) unquiver(was, att.id);
+    (tgt.resources ??= {})[`_quiverBy:${att.id}`] = 1;
+    if (!has(tgt, 'quivering')) tgt.conditions.push('quivering');
+    ctx.log('act', msg('log.monkQuiverSet', { name: name(tgt) }), { who: name(att) });
+  }
   if (!x.hit || x.out.held || a.spell || !a.melee || !has(att, 'stunning strike') || isOut(tgt)) return;
   if (kiOf(att) < 1) return;
   att.resources!.ki = (att.resources!.ki || 0) + 1;
@@ -403,6 +506,46 @@ export function attacked(x: AttackedInfo) {
     att.resources![`_stun:${tgt.id}`] = stamp(ctx.state);
   }
   ctx.log('roll', msg(sv < dc ? 'log.monkStunFail' : 'log.monkStunOk', { name: name(tgt), sv, dc }), { who: name(att) });
+}
+
+/** Opportunist (Shadow 17): a creature within 5 ft of the monk is hit by someone else's attack: the monk may strike it
+ *  with the reaction (a player is asked; NPCs and AI-played monks strike at once). One monk per hit. */
+function opportunist(x: AttackedInfo) {
+  const { ctx, att, tgt } = x, s = ctx.state;
+  if (!x.hit || x.out.held || isOut(tgt) || x.out.damage >= tgt.sheet.hp.cur + tgt.sheet.hp.temp) return;
+  for (const b of bodies(s)) {
+    const m = b.c;
+    if (m.id === att.id || m.id === tgt.id || !hostile(m, tgt) || !hasFeature(m, 'opportunist') || !canReact(ctx, m)) continue;
+    const d = gap(s, b.t, x.ttok);
+    if (d > adjFt(s)) continue;
+    const w = reachWeapon(m, d);
+    if (!w) continue;
+    (m.resources ??= {})._opening = stamp(s);
+    if (asks(ctx, m)) return void offerReaction(ctx, m, 'opportunist', tgt);
+    delete m.resources._opening;
+    const eco = s.combat?.economy[m.id];
+    if (eco) eco.reaction = false;
+    ctx.log('act', msg('log.monkOpportunist', { name: name(tgt) }), { who: name(m) });
+    weaponAttack(ctx, m, b.t, w, x.ttok);
+    return;
+  }
+}
+
+/** Diamond Soul (14): a failed save with a known DC is rerolled for 1 ki (unless switched off on the bar). */
+export function saved(x: SavedInfo) {
+  const { c } = x;
+  if (!hasFeature(c, 'diamond-soul') || c.resources?._diamondOff || kiOf(c) < 1) return x.total;
+  (c.resources ??= {}).ki = (c.resources.ki || 0) + 1;
+  x.ctx.log('act', msg('log.monkDiamond', { _ab: `ab.${x.ab}` }), { who: name(c) });
+  return x.again();
+}
+
+/** Perfect Self (20): initiative with no ki left brings back 4. */
+export function roll(x: RollInfo) {
+  const { c } = x;
+  if (x.kind !== 'init' || !hasFeature(c, 'perfect-self') || kiOf(c) > 0 || !c.resources?.ki) return;
+  c.resources.ki = Math.max(0, c.resources.ki - 4);
+  x.ctx.log('act', msg('log.monkPerfect'), { who: name(c) });
 }
 
 /** Casting a spell ends Tranquility and Cloak of Shadows. */
@@ -445,6 +588,7 @@ export function hit(x: HitInfo) {
  *  (the player is asked; NPCs and AI-played monks throw it at once). */
 export function damaged(x: DamageInfo) {
   if (x.type === 'poison' && hasFeature(x.c, 'purity-of-body')) return 0; // Purity of Body
+  if (has(x.c, 'empty body') && x.type !== 'force' && x.amount > 0) x.amount = resist(x); // Empty Body: all but force
   const p = pending.get(x.c);
   if (!p) return x.amount;
   pending.delete(x.c);
@@ -470,6 +614,11 @@ export function damaged(x: DamageInfo) {
 
 export function turnStart(ctx: Ctx, c: Character) {
   pending.delete(c);
+  if (has(c, 'empty body')) {
+    const r = (c.resources ??= {});
+    r._emptyLeft = (r._emptyLeft ?? 10) - 1;
+    if (r._emptyLeft <= 0) endEmpty(ctx, c);
+  }
   if (has(c, 'no reactions')) {
     const eco = ctx.state.combat?.economy[c.id];
     if (eco) eco.reaction = false; // Open Hand Technique holds through its turn
@@ -478,6 +627,13 @@ export function turnStart(ctx: Ctx, c: Character) {
     delete c.resources._caught; // a caught missile not thrown back by now is just held
     delete c.resources._caughtType;
   }
+}
+
+/** Empty Body's minute is over (or a rest came): visible and no longer resistant. */
+function endEmpty(ctx: Ctx, c: Character) {
+  dropConds(c, x => x === 'empty body' || x === 'invisible');
+  delete c.resources?._emptyLeft;
+  ctx.log('act', msg('log.monkEmptyEnds', { name: name(c) }));
 }
 
 /** Purity of Body: can't be poisoned or diseased (core addCond asks). */
@@ -513,7 +669,9 @@ export function turnEnd(ctx: Ctx, c: Character) {
 
 /** Fight-only marks don't outlast a rest; a stunned foe comes to; Tranquility starts after a long rest. */
 export function rest(ctx: Ctx, c: Character, kind?: string) {
-  dropConds(c, x => x === 'no reactions' || x === 'fire snake' || x === 'shadow step' || x === 'stunning strike');
+  dropConds(c, x => x === 'no reactions' || x === 'fire snake' || x === 'shadow step' || x === 'stunning strike' || x === 'quivering palm');
+  if (has(c, 'empty body')) endEmpty(ctx, c);
+  delete c.resources?._opening;
   if (c.resources) {
     for (const k of Object.keys(c.resources)) {
       if (!k.startsWith('_stun:')) continue;
