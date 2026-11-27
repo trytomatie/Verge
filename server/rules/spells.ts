@@ -543,7 +543,8 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
   const pre: CastingInfo = { ctx, c, me, key, sp: SPELLS[key], targets, slot: a.slot, meta: a.meta };
   const no = classHooks.casting(pre);
   if (no) return no;
-  if (/V/.test(pre.sp.comp) && !a.prepaid && inSilence(ctx, c)) return refuse('err.silenced'); // inside Silence: no spoken spells
+  const subtle = Array.isArray(a.meta) && a.meta.includes('subtle'); // Subtle Spell: no words, no gestures to see
+  if (/V/.test(pre.sp.comp) && !a.prepaid && !subtle && inSilence(ctx, c)) return refuse('err.silenced'); // inside Silence: no spoken spells
   const base = a.fromItem?.noConc && pre.sp.conc ? { ...pre.sp, conc: false } : pre.sp; // Ring of Invisibility, potions: no concentration
   // no pick sent: the first option (Lesser Restoration: the first condition a target has)
   const fits = (k: string) => base.pickAs !== 'cures' || targets.some(x => { const tc = charOfToken(s, x.id); return !!tc && (has(tc, k) || tc.conditions.some(y => y.startsWith(`${k}:`))); });
@@ -579,7 +580,7 @@ function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], 
     }
   }
   // Counterspell: a foe within 60 ft that sees the caster may stop it (an AI or NPC at once, a player is asked)
-  if (sp.lvl && !a.prepaid && !again && !moveMark && sp.time !== 'reaction') {
+  if (sp.lvl && !a.prepaid && !again && !moveMark && sp.time !== 'reaction' && !subtle) {
     const cs = tryCounter(ctx, c, me, key, slot, sp.lvl, targets, a);
     if (cs === 'stopped') return { data: { countered: true } };
     if (cs === 'wait') return { data: { waiting: 'counterspell' } };
