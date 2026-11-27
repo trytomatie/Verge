@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GameEvent } from '../shared/protocol.ts';
-import type { GameState } from '../shared/types.ts';
+import type { Actor, GameState } from '../shared/types.ts';
 import { createTable, type Ctx } from '../server/table.ts';
 import { hotbarOf } from '../shared/hotbar.ts';
 import { convertScene } from '../shared/grid.ts';
@@ -49,7 +49,7 @@ function setup(mut?: (s: GameState) => void) {
     assert.equal(cur(), id);
   };
   const ctx = (rng = () => 10) => ({ state: table.state, actor: DM, rng, emit: (e: GameEvent) => void events.push(e), log() {} }) as unknown as Ctx;
-  const atk = (char: string, w: number, target: string, by = DM as typeof DM | typeof P1) => table.act(by, { type: 'use', char, action: `w:${w}`, targets: [target] });
+  const atk = (char: string, w: number, target: string, by: Actor = DM) => table.act(by, { type: 'use', char, action: `w:${w}`, targets: [target] });
   /** The last attack line: 'adv', 'dis', 'even' or '' (a straight roll for no reason). */
   const advOf = () => {
     const l = table.state.log.filter(x => x.kind === 'roll' && x.key === 'log.attack').at(-1)!;
@@ -780,4 +780,19 @@ test('bqa death saves: stable resets the tally; damaged again it starts over at 
   t.q.push(12);
   t.table.act(P1, { type: 'deathSave' });
   assert.ok(!t.ch('wen').conditions.includes('stable'), 'one success is not stable yet');
+});
+
+test('bqa AI DM: playing a creature through its bar (use_action) the turn, the economy and conditions count; the human DM may overrule', () => {
+  const AI = { role: 'ai' } as const;
+  const t = setup();
+  const k = t.place('kob', 2, 1);
+  t.ch(k.char).sheet.hp = { cur: 99, max: 99, temp: 0 };
+  t.fight(20, 1, 1);
+  assert.ok(t.atk('wen', 0, k.token, AI).ok);
+  assert.equal(t.atk('wen', 0, k.token, AI).errorKey, 'err.actionUsed');
+  assert.equal(t.table.act(AI, { type: 'use', char: 'zib', action: 'act:dash' }).errorKey, 'err.notYourTurn');
+  t.cb().economy.wen.action = true;
+  t.ch('wen').conditions = ['stunned'];
+  assert.equal(t.atk('wen', 0, k.token, AI).errorKey, 'err.stuck');
+  assert.ok(t.atk('wen', 0, k.token).ok, 'the human DM overrules');
 });

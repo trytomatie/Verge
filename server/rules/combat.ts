@@ -590,7 +590,9 @@ export const combatHandlers: Record<string, Handler> = {
     const player = ctx.actor.role === 'player';
     // nobody runs the world (no DM connected, the AI DM away): no attacks or spells, nobody could answer them
     if (player && ctx.dmAway && hostileEntry(entry)) return refuse('err.noDm');
-    if (player) {
+    // the AI DM plays its creatures "like a player" (use_action): the turn, the economy and conditions count; only the
+    // human DM may overrule them
+    if (player || ctx.actor.role === 'ai') {
       const why = turnBlock(s, c, entry.cost, entry.kind === 'weapon', hasteOk(a.action));
       if (why) return why;
       const stuck = stuckBy(c);
