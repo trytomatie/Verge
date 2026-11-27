@@ -5,10 +5,9 @@
 // Lucky covers attack rolls and saves with a known DC, not ability checks.
 import { msg } from '../../shared/i18n/index.ts';
 import { hasRaceTrait } from '../../shared/races.ts';
-import { resisted } from '../../shared/statblock.ts';
 import { ALL_SPELLS } from '../../shared/spells/index.ts';
 import type { Character } from '../../shared/types.ts';
-import type { DamageInfo, HitInfo, RolledInfo, RollInfo, SavedInfo } from './classes.ts';
+import { sheetCost, type DamageInfo, type HitInfo, type RolledInfo, type RollInfo, type SavedInfo } from './classes.ts';
 import { name, rollEv } from './core.ts';
 
 /** Gnome Cunning: advantage on INT, WIS and CHA saves against magic (a spell or a magic item's power, when the save knows it);
@@ -52,16 +51,14 @@ export function hit(x: HitInfo) {
 }
 
 /** Relentless Endurance (half-orcs): dropped to 0 HP but not killed outright, once per long rest: 1 HP instead.
- *  The sheet's resistances come after the hooks (core.ts damage), so they are counted here.
- *  shortcut: with a vulnerability the rounding may leave 2 HP; Elemental Adept's ignored resistance isn't counted. */
+ *  The sheet's resistances come after the hooks (core.ts damage): counted with sheetCost. */
 export function damaged(x: DamageInfo) {
   const c = x.c, hp = c.sheet.hp;
   if (c.kind !== 'pc' || hp.cur <= 0 || x.amount <= 0 || c.resources?._relentlessEnd || !hasRaceTrait(c.sheet, 'relentless_endurance')) return x.amount;
-  const real = x.resisted ? x.amount : resisted(c.sheet, x.amount, x.type);
+  const cost = sheetCost(x), real = cost.taken(x.amount);
   const over = real - hp.temp - hp.cur; // what's left after reaching 0
   if (over < 0 || over >= hp.max) return x.amount; // still standing, or killed outright (massive damage)
   (c.resources ??= {})._relentlessEnd = 1; // a long rest clears it
   x.ctx.log('act', msg('log.raceRelentless', { name: name(c) }));
-  const want = hp.temp + hp.cur - 1; // the damage that leaves 1 HP, after the sheet's resistance
-  return real === x.amount ? want : real < x.amount ? want * 2 : Math.floor(want / 2);
+  return cost.leaving(hp.temp + hp.cur - 1); // what leaves 1 HP
 }

@@ -12,7 +12,7 @@ import { msg, nest } from '../../../shared/i18n/index.ts';
 import { statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Character, Token } from '../../../shared/types.ts';
 import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { resist, spendUse, type AttackInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo } from '../classes.ts';
+import { resist, sheetCost, spendUse, type AttackInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
 import { addCond, bodies, dropConds, adjFt, ftPer, gap, has, hostile, isOut, name, rollEv, saveRoll, setDead, stamp } from '../core.ts';
 import type { AttackSpec } from '../core.ts';
@@ -223,19 +223,19 @@ export function damaged(x: DamageInfo) {
   const bear = totemOf(c) === 'bear' && hasFeature(c, 'totem-spirit');
   const resists = bear ? !/psychic/.test(x.type || '') : !x.type || /bludg|pierc|slash/.test(x.type);
   const n = resists ? resist(x) : x.amount;
-  return relentless(x.ctx, c, n);
+  return relentless({ ...x, amount: n });
 }
 
 /** Relentless Rage: a raging barbarian dropped to 0 HP (not killed outright) makes a CON save, DC 10 and 5 more
  *  for each try since the last rest, and stays at 1 HP on a success. Returns the damage to take. */
-function relentless(ctx: Ctx, c: Character, n: number) {
-  const hp = c.sheet.hp, left = n - hp.temp;
+function relentless(x: DamageInfo) {
+  const { ctx, c } = x, n = x.amount, hp = c.sheet.hp, cost = sheetCost(x), left = cost.taken(n) - hp.temp; // the sheet's resistances come later (core.ts)
   if (!hasFeature(c, 'relentless-rage') || hp.cur <= 0 || left < hp.cur || left - hp.cur >= hp.max) return n;
   const r = res(c), dc = 10 + 5 * (r._relentless || 0);
   r._relentless = (r._relentless || 0) + 1;
   const sv = saveRoll(ctx, c, 'con', undefined, dc);
   ctx.log('roll', msg(sv >= dc ? 'log.relentless' : 'log.relentlessFail', { sv, dc }), { who: name(c) });
-  return sv >= dc ? hp.temp + hp.cur - 1 : n;
+  return sv >= dc ? cost.leaving(hp.temp + hp.cur - 1) : n;
 }
 
 /** Rage: advantage on STR checks and saves. Danger Sense: advantage on DEX saves. Exhaustion. */

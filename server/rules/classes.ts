@@ -13,6 +13,7 @@ import { FEATURES, type Feature } from '../../shared/classes/index.ts';
 import { FEAT_ACTIONS } from '../../shared/feats.ts';
 import { CLASS_IDS, type ClassId, type Recovery } from '../../shared/classes/types.ts';
 import { used } from '../../shared/hotbar.ts';
+import { resisted } from '../../shared/statblock.ts';
 import { newId, tokenOfChar, type Ctx, type Result } from '../table.ts';
 import type { AttackSpec, Hit } from './core.ts';
 import * as artificer from './classes/artificer.ts';
@@ -135,6 +136,18 @@ export interface DamageInfo {
   crit?: boolean;
   spell?: boolean; // spell damage (Hit.spell): a cast, a lasting effect's tick, a hit held for a reaction
   resisted?: boolean; // a module already halved this damage (set by `resist`)
+}
+
+/** "Drop to 1 HP instead" features (Relentless Rage, Relentless Endurance) work inside `damaged`, before core.ts applies the
+ *  sheet's resistances: `taken` is what a hook's amount `n` really costs, `leaving(want)` the amount that costs `want`.
+ *  shortcut: with a vulnerability the rounding may cost one less; Elemental Adept's ignored resistance isn't counted. */
+export function sheetCost(x: DamageInfo) {
+  const ty = String(x.type || '').toLowerCase(), sh = x.c.sheet;
+  const halves = !!ty && !!sh.resist?.includes(ty), doubles = !!ty && !!sh.vulnerable?.includes(ty);
+  return {
+    taken: (n: number) => resisted(sh, n, ty),
+    leaving: (want: number) => (halves ? want * 2 : doubles ? Math.floor(want / 2) : want),
+  };
 }
 
 /** Resistance from a class feature: half the damage, unless another module already halved it or the sheet

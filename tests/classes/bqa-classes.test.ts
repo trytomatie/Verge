@@ -505,3 +505,54 @@ test('fighting styles (regression): two same-named weapons: the off-hand one get
     assert.equal(lastDmg(one).expr, '1d6+3+2', cls);
   }
 });
+
+test('barbarian (regression): Relentless Rage counts a racial resistance (a dwarf and poison) and leaves exactly 1 HP', () => {
+  // 2 x HP + 2 poison on a raging dwarf: the sheet halves it to HP + 1, so it would drop him: the save keeps 1 HP
+  const f = fight('barbarian', 11, { mut: s => { asRace('dwarf', 'hill-dwarf')(s); s.characters.hero.sheet.resist = ['poison']; } });
+  f.use('feat:rage');
+  f.use('w:0', [f.foe.token]);
+  const hp = f.hero().sheet.hp.cur;
+  f.ch(f.foe.char).sheet.attacks = [{ name: 'Sting', bonus: 20, damage: `${hp * 2 + 2} poison` }];
+  f.table.act(P1, { type: 'nextTurn' });
+  f.table.act(DM, { type: 'nextTurn' });
+  f.q.push(15, 18); // the hit, then the CON save
+  f.table.act(DM, { type: 'use', char: f.foe.char, action: 'w:0', targets: ['th'] });
+  assert.equal(f.hero().sheet.hp.cur, 1);
+  // half that much poison only halves to below his HP: no save asked
+  const g = fight('barbarian', 11, { mut: s => void (s.characters.hero.sheet.resist = ['poison']) });
+  g.use('feat:rage');
+  g.use('w:0', [g.foe.token]);
+  const hp2 = g.hero().sheet.hp.cur;
+  foeHits(g, `${hp2 + 10} poison`);
+  assert.equal(g.hero().sheet.hp.cur, hp2 - Math.floor((hp2 + 10) / 2));
+  assert.equal(g.hero().resources?._relentless, undefined);
+});
+
+test('cleric / druid / rogue / champion: Disciple of Life on an upcast, Preserve Life\'s half-max cap, Moon mending, Assassinate crit, 19 crits', () => {
+  const life = fight('cleric', 5, { subclass: 'life', spells: ['Cure Wounds'], noFight: true });
+  life.table.act(DM, { type: 'setHp', char: 'zib', hp: 1 });
+  life.ch('zib').sheet.hp.max = 100;
+  life.q.push(4, 4, 4);
+  life.use('spell:cure wounds', ['tz'], { slot: 3 });
+  assert.equal(life.ch('zib').sheet.hp.cur, 1 + 12 + 3 + 2 + 3); // 3d8 + WIS + (2 + slot level)
+  const pl = fight('cleric', 5, { subclass: 'life' });
+  pl.table.act(DM, { type: 'setHp', char: 'zib', hp: 1 });
+  pl.table.act(DM, { type: 'setHp', char: 'hero', hp: 10 });
+  assert.equal(err(pl.use('feat:preserve-life')), '');
+  assert.deepEqual([pl.ch('zib').sheet.hp.cur, pl.hero().sheet.hp.cur], [3, 19]); // up to half the max each
+  const moon = fight('druid', 2, { subclass: 'moon', mut: big });
+  assert.equal(err(moon.use('feat:combat-wild-shape', [], { item: 'brown-bear' })), '');
+  assert.equal(moon.table.state.combat!.economy.hero.action, true); // a bonus action
+  moon.hero().sheet.hp.cur = 5;
+  moon.table.act(DM, { type: 'restoreEconomy', char: 'hero', what: 'bonus' });
+  moon.q.push(4);
+  assert.equal(err(moon.use('feat:moon-mending', [], { item: '1' })), '');
+  assert.equal(moon.hero().sheet.hp.cur, 9);
+  const asn = fight('rogue', 3, { subclass: 'assassin', mut: big });
+  asn.ch(asn.foe.char).conditions.push('surprised');
+  asn.q.push(12, 12);
+  assert.equal((asn.use('w:0', [asn.foe.token]).data as { crit: boolean }).crit, true);
+  const champ = fight('fighter', 3, { subclass: 'champion', mut: big });
+  champ.q.push(19);
+  assert.equal((champ.use('w:0', [champ.foe.token]).data as { crit: boolean }).crit, true);
+});
