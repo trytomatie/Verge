@@ -613,6 +613,7 @@ export const de: Record<string, string> = {
   'track.forest-path': 'Waldpfad',
   'track.dungeon-depths': 'Verliestiefen',
   'track.campfire': 'Lagerfeuer',
+  'track.eve-of-battle': 'Vor der Schlacht',
   'track.shenanigans': 'Unfug',
   'track.battle-march': 'Schlachtmarsch',
   'track.violin-rush': 'Geigensturm',

@@ -25,6 +25,7 @@ export const TRACKS = [
   { id: 'forest-path', icon: 'forest', use: 'travel, exploring the wilds or a road by day (pan flute, kalimba)' },
   { id: 'dungeon-depths', icon: 'dungeon', use: 'a dungeon, cave, crypt or anywhere dark and uneasy (celesta, low drone)' },
   { id: 'campfire', icon: 'night', use: 'a quiet, sad or tender moment, resting at camp, a farewell (piano, oboe)' },
+  { id: 'eve-of-battle', icon: 'night', use: 'the night before a big battle: quiet, tense waiting, last words, gathering courage (solo horn, distant drum, strings)' },
   { id: 'shenanigans', icon: 'tavern', use: 'silly mischief outside a fight: sneaking about, a prank, a heist going wrong, comic chaos (bassoon, pizzicato, xylophone)' },
   { id: 'battle-march', icon: 'battle', use: 'a regular fight (orchestra: horns, strings, timpani)' },
   { id: 'violin-rush', icon: 'battle', use: 'a fast, heroic fight (violin over an electronic beat)' },
