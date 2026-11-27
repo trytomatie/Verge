@@ -265,6 +265,16 @@ export function dmTokenItems(state: GameState, tokenId: Id, h: { openCard: () =>
   out.push({ id: 'hide', label: tk.hidden ? t('tm.reveal') : t('tm.hide'), icon: uiIcon(tk.hidden ? 'icon_skill_perception' : 'icon_cond_hidden'), on: () => send({ type: 'updateToken', token: tk.id, hidden: !tk.hidden }) });
   if (c) {
     out.push({ id: 'side', label: t('tm.side'), icon: uiIcon('icon_stat_ac'), hint: t(`side.${c.side}`), sub: SIDES.map(s => ({ id: `side:${s}`, label: t(`side.${s}`), checked: c.side === s, on: () => send({ type: 'setSide', char: c.id, side: s }) })) });
+    if (c.kind === 'npc') {
+      // a third faction (two NPC groups fighting each other) and knocked out instead of killed (rules/core.ts, table.ts)
+      const teams = [...new Set(['1', '2', '3', ...(c.team ? [c.team] : [])])];
+      out.push({ id: 'team', label: t('tm.team'), icon: uiIcon('icon_stat_ac'), hint: c.team ? t('tm.teamN', { n: c.team }) : undefined, sub: [
+        { id: 'team:none', label: t('tm.teamNone'), checked: !c.team, on: () => send({ type: 'setSide', char: c.id, side: c.side, team: null }) },
+        ...teams.map(n => ({ id: `team:${n}`, label: t('tm.teamN', { n }), checked: c.team === n, on: () => send({ type: 'setSide', char: c.id, side: c.side, team: n }) })),
+      ] });
+      const ko = c.knockOut ?? (!!c.libraryId && !!state.library[c.libraryId]?.knockOut);
+      out.push({ id: 'knockOut', label: t('tm.knockOut'), icon: uiIcon('icon_cond_down'), checked: ko, on: () => send({ type: 'setKnockOut', char: c.id, on: !ko }) });
+    }
     out.push({ id: 'speak', label: t('tm.speak', { name: c.sheet.name }), icon: uiIcon('icon_talk'), on: h.speak });
     // a background NPC named after a Twitch viewer from the !join pool (server/stream.ts)
     if (c.kind === 'npc' && state.stream?.cfg.names && state.stream.pool.length) out.push({ id: 'chatName', label: t('stream.nameFromChat'), icon: uiIcon('icon_talk'), hint: String(state.stream.pool.length), on: () => send({ type: 'streamName', char: c.id }) });

@@ -801,6 +801,41 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   "Spellcasting." and "Innate Spellcasting." traits too (spells Verge doesn't have yet stay as a note). **Ask the AI:**
   describe the creature; the AI DM builds it (`create_npc`) and it opens in the editor for you to check.
   Saving, editing and deleting are undoable; placed copies keep their own stats.
+- **The whole stat block in a fight:** traits written as in the book work by themselves (an imported stat block
+  already has them):
+  1. **Recharge abilities** ("Fire Breath (Recharge 5-6). ... 30-foot cone ... DC 17 Dexterity saving throw ...
+     56 (16d6) fire damage ... half as much"), also "(Recharge after a Short or Long Rest)" and "(1/Day)": the
+     engine reads the area (cone, line, sphere around itself or at a point, cube), the save and DC, the damage
+     and type, half on a save and a condition ("or be knocked prone", "paralyzed": a repeat save at the end of
+     each of the target's turns). They sit on the creature's action bar ("Fire Breath (recharge 5-6)"); after a
+     use it rolls a d6 at the start of each of its turns until it comes back (you see the roll in the log, the
+     players don't). **Auto turn** uses one when it beats its attacks and keeps its allies out of the area.
+  2. **Legendary actions:** the options under "Legendary Actions" (an attack like "makes a tail attack", an
+     area like Wing Attack, "Costs 2 Actions", Detect = a search for hidden foes). A creature no player holds
+     takes one at the end of other creatures' turns, 3 a round (or the number its stat block says), back at the
+     start of its turn. They are also free entries on its action bar.
+  3. **Legendary Resistance (3/Day):** when it fails a save that would put a condition on it (Hold Monster,
+     Banishment, a paralyzing breath), it succeeds instead while uses are left. Not against damage only.
+  4. **Lair actions:** tick **The fight here is in a creature's lair** in the scene editor. Once a round, on
+     initiative 20 (after anyone who rolled 20), the creature in the fight with lair actions uses one, never
+     the same one two rounds running. Lair actions the engine can't run are listed in the log for you.
+  5. **Other speeds:** fly, swim, climb, burrow (and hover) in the editor and from "Speed 40 ft., fly 80 ft.
+     (hover)". A flyer moves at its fly speed when that is faster, flies over low obstacles (tables, crates)
+     and difficult terrain, and falls when knocked prone (1d6, no heights in Verge yet) unless it hovers. Swim,
+     climb and burrow are shown, not used for paths yet.
+  6. **Search:** a monster that can't see any foe because they all hide spends its action on a Search
+     (Perception against each hider's Stealth roll) and goes for those it finds.
+  7. **Cornered:** a monster told to flee that has no square farther from its foes fights on instead.
+  8. **Knocked out at 0 HP:** monsters die at 0 HP. Tick **Knocked out at 0 HP, not killed** in the editor for
+     a named NPC, or **Knock out at 0 HP** in a token's menu for one creature: it falls unconscious (stable);
+     more damage kills it, healing gets it up.
+  9. **Factions:** a token's menu has **Faction** (1, 2, 3). Creatures that both have a faction fight each
+     other when the factions differ, whatever their side, so two NPC groups can fight each other: give both
+     groups the side neutral to keep the party out of it, or enemy to have both attack the party too. No
+     faction = the side decides, as before.
+  10. **Loot:** when a fight ends, each dead monster (not the party's, not a summon) leaves a loot pile where it
+      fell with the gear and gold on its sheet (2024 stat blocks: the "Gear" line). One that lists nothing
+      leaves a few coins by its CR (beasts, oozes, plants and swarms carry none). Both are Table rules.
 - **Lobby** (settings): **Players need my approval to join**. A new name lands in the DM queue and a
   popup with **Let in / Always allow / Deny**; known players walk in from their own browser (a known name
   from another browser always asks: "<name> logs in from a new browser"; letting it in hands that browser the
@@ -827,7 +862,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   from the next round), DM rulings instead of the engine, enemy HP for players (percent / bar only / hidden), critical
   hits (double dice / max dice + a roll), feats (optional rule, on by default), prepared spells only after a
   long rest (off by default: players change them any time outside a fight; you always can), fire, water, ice, grease,
-  oil and acid on the ground (optional rule like BG3, off by default; see Players), gambits per fight.
+  oil and acid on the ground (optional rule like BG3, off by default; see Players), loot from dead monsters and
+  coins when a monster lists no loot (both on by default; see The whole stat block in a fight), gambits per fight.
   Defaults are the normal behaviour.
 - **Campaigns** tab: open (switch: saves this one, players at the table follow), **Copy**, **Export** (one
   JSON with the maps and pictures), **Delete** (the first click says what is lost, the second deletes; never the

@@ -17,6 +17,8 @@ const TOGGLES: [Bool, boolean, boolean?][] = [
   ['feats', true],
   ['prepRest', false],
   ['surfaces', false],
+  ['autoLoot', true],
+  ['lootCoins', true],
   ['dmCalcs', false],
 ];
 

@@ -21,7 +21,7 @@ const hasTraits = (a: Record<string, unknown>) => TRAIT_KEYS.some(k => a[k] !== 
 const traitsOf = (a: Record<string, unknown>) => Object.fromEntries(TRAIT_KEYS.filter(k => a[k] !== undefined).map(k => [k, a[k]]));
 const traitsSay = (a: Record<string, unknown>) => TRAIT_KEYS.filter(k => a[k] !== undefined).map(k => `${k}: ${a[k] || '(cleared)'}`).join(', ');
 
-const SHEET_KEYS =['name', 'ac', 'speed', 'abilities', 'attacks', 'features', 'skills', 'saves', 'spells', 'inventory', 'sprite', 'portrait', 'role', 'notes', 'resist', 'immune', 'vulnerable'];
+const SHEET_KEYS =['name', 'ac', 'speed', 'abilities', 'attacks', 'features', 'skills', 'saves', 'spells', 'inventory', 'sprite', 'portrait', 'role', 'notes', 'resist', 'immune', 'vulnerable', 'speeds'];
 
 export function libraryTools({ run, st, pick, findChar }: { run: Run; st: () => GameState; pick: Pick; findChar?: (q: string) => Character | string }): Tool[] {
   return [
@@ -30,7 +30,7 @@ export function libraryTools({ run, st, pick, findChar }: { run: Run; st: () => 
       description:
         'Add a creature to the NPC library (then place_token it). Give a 5e stat block as text (or library JSON) in statblock, and/or fields; fields win over the stat block. ' +
         'attacks: [{name, bonus, damage: "1d6+2 slashing" (riders: "1d8+3 slashing plus 1d6 necrotic"), range?: "80/320 ft" | "reach 10 ft"}]; features: ["Name. text", ...] for traits and "Multiattack. The X makes two attacks: one with its bite and one with its claws." (monster_turn uses it); ' +
-        'tactics: monster_turn keywords (aggressive, caster, skirmisher, boss, casters first, weakest, keep distance, hold, finish the downed, flee at half / below 30%, spells first, heal allies); barks: {taunt|hurt|death: [lines]}. ' +
+        'tactics: monster_turn keywords (aggressive, caster, skirmisher, boss, casters first, weakest, keep distance, hold, finish the downed, flee at half / below 30%, spells first, heal allies); barks: {taunt|hurt|death: [lines]}. Recharge, x/Day, legendary and lair actions stay in features as in the book ("Fire Breath (Recharge 5-6). ...", "Tail Attack (legendary actions). ..."): the engine uses them. knockOut=true for named NPCs (knocked out at 0 HP, not killed). ' +
         'Pass request=<id> when answering a DM request (look_at_table lists them).',
       shape: {
         statblock: z.string().optional().describe('A 5e stat block as text, or JSON in the library format'),
@@ -43,6 +43,8 @@ export function libraryTools({ run, st, pick, findChar }: { run: Run; st: () => 
         hp: z.number().int().optional().describe('Hit point maximum (default: the average of hpDice)'),
         hpDice: z.string().optional().describe('"2d6+2"'),
         speed: z.number().int().optional(),
+        speeds: z.object({ fly: z.number(), swim: z.number(), climb: z.number(), burrow: z.number(), hover: z.boolean() }).partial().optional().describe('Other speeds in ft; flyers path over low obstacles'),
+        knockOut: z.boolean().optional().describe('Named NPCs: knocked out at 0 HP instead of dying'),
         abilities: z.object({ str: z.number(), dex: z.number(), con: z.number(), int: z.number(), wis: z.number(), cha: z.number() }).partial().optional(),
         attacks: z.array(z.object({ name: z.string(), bonus: z.number(), damage: z.string(), range: z.string().optional(), icon: z.string().optional().describe("pixel icon id from assets/ui/elements.json, e.g. icon_lib_weapon_katana") })).optional(),
         features: z.array(z.string()).optional(),
