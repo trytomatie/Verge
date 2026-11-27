@@ -15,6 +15,16 @@ const instruments = {
   tamb:    { bank: 128, prog: 0, key: 54, gain: 4.0, pan: 0.4 },
 };
 
+// "crazy" version (node tavern-jig.mjs out.wav crazy): same notes, a metal jig: overdrive and distortion guitars, rock organ, synth bass, rock kick
+if (process.argv[3] === 'crazy') Object.assign(instruments, {
+  whistle: { prog: 29, gain: 0.59, pan: -0.15 },                  // overdrive guitar
+  fiddle:  { prog: 30, gain: 4.57, pan: 0.2 },                    // distortion guitar
+  accord:  { prog: 18, gain: 0.35, pan: 0.3, release: 0.08 },    // rock organ
+  guitar:  { prog: 30, gain: 0.95, pan: -0.35, release: 0.05 },  // distortion chops
+  bass:    { prog: 38, gain: 0.34, release: 0.08 },               // synth bass
+  drum:    { bank: 128, prog: 16, key: 36, gain: 0.26 },         // rock kick
+});
+
 const A = { ch: ['G', 'C', 'G', 'D', 'G', 'C', 'D', 'G'], mel: [
   'D5:1 B4:1 D5:1 G5:2 B5:1', 'C6:1 B5:1 A5:1 G5:1 E5:1 C5:1', 'B4:1 D5:1 G5:1 B5:2 A5:1', 'A5:2 F#5:1 D5:3',
   'D5:1 G5:1 B5:1 D6:2 B5:1', 'C6:1 E6:1 C6:1 G5:1 E5:1 C5:1', 'D5:1 F#5:1 A5:1 C6:1 B5:1 A5:1', 'G5:3 G4:2 r:1'] };

@@ -13,6 +13,15 @@ const instruments = {
   cello:   { prog: 42, gain: 0.37, pan: 0.1 },
 };
 
+// "crazy" version (node campfire.mjs out.wav crazy): same notes, a sad cowboy: honky-tonk piano, harmonica, banjo, whistling, fretless bass
+if (process.argv[3] === 'crazy') Object.assign(instruments, {
+  piano:   { prog: 3, gain: 1.75, pan: -0.1 },                    // honky-tonk piano
+  oboe:    { prog: 22, gain: 1.51, pan: 0.15 },                   // harmonica
+  guitar:  { prog: 105, gain: 0.62, pan: -0.3 },                  // banjo
+  strings: { bank: 11, prog: 78, gain: 0.22, pan: 0.2 },          // whistling
+  cello:   { prog: 35, gain: 0.52, pan: 0.1 },                   // fretless bass
+});
+
 const A = { ch: ['Am', 'F', 'C', 'G', 'Am', 'F', 'Dm', 'E'], mel: [
   'E5:4 C5:2 B4:2', 'A4:4 C5:2 F5:2', 'E5:4 G5:2 E5:2', 'D5:6 r:2',
   'E5:3 F5:1 E5:2 C5:2', 'A4:4 C5:2 A4:2', 'F5:4 E5:2 D5:2', 'E5:2 G#4:2 B4:4'] };

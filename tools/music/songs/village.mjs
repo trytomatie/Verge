@@ -15,6 +15,15 @@ const instruments = {
   shaker:  { bank: 128, prog: 40, key: 82, gain: 0.25, pan: 0.4 },
 };
 
+// "crazy" version (node village.mjs out.wav crazy): same notes, an 8-bit village: chiptune lead, banjo, chipmunk voices, tuba, birds
+if (process.argv[3] === 'crazy') Object.assign(instruments, {
+  flute:   { prog: 80, gain: 1.76 },                              // square lead (8-bit)
+  harp:    { prog: 105, gain: 1.64, pan: -0.3 },                 // banjo
+  strings: { prog: 54, gain: 0.82, warp: 12 },                   // synth voices an octave up
+  bass:    { prog: 58, gain: 0.71 },                              // tuba
+  shaker:  { prog: 123, key: 84, gain: 0.16, pan: 0.4 },         // birds
+});
+
 const A_CH = ['D', 'G', 'Bm', 'A', 'D', 'G', 'A', 'D'];
 const A_MEL = [
   'A4:2 D5:2 F#5:3 E5:1', 'D5:2 B4:2 G4:4', 'F#4:2 B4:2 D5:2 C#5:1 B4:1', 'C#5:4 A4:4',

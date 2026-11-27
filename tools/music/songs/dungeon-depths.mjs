@@ -15,6 +15,17 @@ const instruments = {
   drops:   { prog: 102, gain: 0.53, pan: 0.5 },                      // echo drops
 };
 
+// "crazy" version (node dungeon-depths.mjs out.wav crazy): same notes, a funhouse: theremin, calliope, tuba, accordion, goblins, telephone drops
+if (process.argv[3] === 'crazy') Object.assign(instruments, {
+  celesta: { prog: 81, gain: 0.93, pan: 0.2, vib: [6, 0.012, 0.1] },  // saw lead with a wide wobble, a theremin
+  musicbox:{ prog: 82, gain: 0.88, pan: -0.3 },                  // calliope
+  drone:   { prog: 58, gain: 0.5 },                             // tuba
+  strings: { prog: 21, gain: 0.44, pan: -0.1 },                  // accordion
+  ghosts:  { prog: 101, gain: 0.37, warp: -12, pan: 0.1 },       // goblins
+  timp:    { prog: 117, gain: 0.8 },                            // melodic tom
+  drops:   { prog: 124, gain: 1.29, pan: 0.5 },                  // telephone
+});
+
 const A = { ch: ['Dm', 'Eb', 'Dm', 'C', 'Dm', 'Bb', 'A', 'A'], mel: [
   'A5:4 r:2 F5:2', 'G5:2 Eb5:2 D5:4', 'r:2 A5:2 D6:2 C6:2', 'Bb5:4 G5:4',
   'A5:3 F5:1 D5:4', 'r:2 Bb5:2 D6:2 F6:2', 'E6:4 C#6:2 A5:2', 'A5:8'] };

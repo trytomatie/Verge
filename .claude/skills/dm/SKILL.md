@@ -101,10 +101,13 @@ Automate every chore; never ask players to roll initiative or change HP.
   the target; `encounter` alone rates the enemies already on the map. A big party (6+) needs many more or
   stronger enemies than the adventure text says: check every time the party grows or levels.
 - Music: every fight gets a battle track (`music track=`): `skirmish` for a small one, `battle-march` or
-  `violin-rush` for a real one (vary them), `cathedral-boss` for a boss, `battle-crazy` when it turns silly.
+  `violin-rush` for a real one (vary them), `cathedral-boss` for a boss, `final-boss` for the campaign's last fight
+  (the main theme as a battle), `battle-crazy` when it turns silly.
   After `end_combat` the place's music comes back. Places: `village` (town by day), `tavern-jig` (inn,
   festival), `forest-path` (travel, the wilds), `dungeon-depths` (dungeon, cave, crypt), `campfire` (camp,
   a sad or tender moment). `main-theme` opens and closes a session and carries the big emotional moments.
+  Every place has a crazy version for silly scenes: `village-crazy`, `tavern-crazy` (metal), `forest-crazy`
+  (calypso), `dungeon-crazy` (funhouse), `campfire-crazy` (sad cowboy), and `final-boss-crazy`.
   Change it on every scene change. `look_at_table` has a Music line.
 - Start: `start_combat` (the engine rolls initiative for everyone), then `set_tactics` once
   ("kobolds swarm the weakest, the shaman stays back, flee at half HP"). Its result rates the fight

@@ -13,7 +13,11 @@ const OUT = path.join(HERE, '..', '..', 'assets', 'music');
 const SF = path.join(HERE, 'sf', 'GeneralUser-GS.sf2');
 const SF_URL = 'https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/main/GeneralUser-GS.sf2';
 // track id -> song file and variant (a song can render more than one track)
-const SONGS = { 'battle-crazy': ['battle-march', 'crazy'] };
+const SONGS = {
+  'battle-crazy': ['battle-march', 'crazy'], 'final-boss-crazy': ['final-boss', 'crazy'],
+  'village-crazy': ['village', 'crazy'], 'tavern-crazy': ['tavern-jig', 'crazy'], 'forest-crazy': ['forest-path', 'crazy'],
+  'dungeon-crazy': ['dungeon-depths', 'crazy'], 'campfire-crazy': ['campfire', 'crazy'],
+};
 
 if (!fs.existsSync(SF)) {
   console.log('fetching the soundfont (32 MB)...');

@@ -15,6 +15,16 @@ const instruments = {
   wood:     { bank: 128, prog: 0, key: 76, gain: 1.25, pan: -0.2 },
 };
 
+// "crazy" version (node forest-path.mjs out.wav crazy): same notes, calypso: muted trumpet, steel drums, harpsichord, ukulele, acid bass, agogo
+if (process.argv[3] === 'crazy') Object.assign(instruments, {
+  panflute: { prog: 59, gain: 3.41, pan: 0.05 },                 // muted trumpet
+  marimba:  { prog: 114, gain: 2.16, pan: 0.3 },                  // steel drums
+  kalimba:  { prog: 6, gain: 0.54, pan: -0.3 },                  // harpsichord
+  guitar:   { bank: 8, prog: 24, gain: 0.55, pan: 0.2 },         // ukulele
+  bass:     { bank: 8, prog: 38, gain: 0.73 },                   // acid bass
+  wood:     { prog: 113, key: 72, gain: 0.39, pan: -0.2 },       // agogo
+});
+
 const A = { ch: ['F', 'C', 'Dm', 'Bb', 'F', 'C', 'Bb', 'C'], mel: [
   'C5:2 F5:2 A5:3 G5:1', 'E5:2 G5:2 C6:4', 'D5:2 F5:2 A5:2 D6:2', 'D6:3 C6:1 Bb5:4',
   'A5:2 C6:2 F5:2 A5:2', 'G5:4 E5:2 C5:2', 'D5:2 F5:2 Bb5:2 A5:2', 'G5:6 r:2'] };
