@@ -649,7 +649,7 @@ export const combatHandlers: Record<string, Handler> = {
     if (!has(c, 'down')) return refuse('err.notDown', { name: name(c) });
     if (has(c, 'stable')) return refuse('err.isStable', { name: name(c) });
     if (s.combat) {
-      if (ctx.actor.role === 'player' && turnInfo(s).charId !== c.id) return refuse('err.deathSaveTurn');
+      if (ctx.actor.role !== 'dm' && turnInfo(s).charId !== c.id) return refuse('err.deathSaveTurn'); // the AI too: a save is the dying PC's turn
       if (c.resources?._ds === stamp(s)) return refuse('err.alreadyRolled');
       (c.resources ??= {})._ds = stamp(s);
     }

@@ -422,6 +422,7 @@ export const en: Record<string, string> = {
   'aigrant.askTip': "There is no human DM, so a player says yes or no when the AI gives a PC something. Allow gives it now; No drops it.",
   'aigrant.allowedBy': '{who} allowed: {_what}',
   'aigrant.declinedBy': '{who} turned down: {_what}',
+  'aigrant.deadNow': "{name} died meanwhile: the AI's heal was not given (healing doesn't bring the dead back)",
   'ai.grants': "The AI may give players' PCs gold, items, levels and healing without asking",
   'ai.grantsTip': 'Off: what the AI gives a PC a human plays waits in the queue for your OK (healing through spells, potions and rests always works). On: the AI gives it right away.',
   'dm.scene': 'Scene',

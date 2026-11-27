@@ -421,6 +421,7 @@ export const de: Record<string, string> = {
   'aigrant.askTip': 'Es gibt keine menschliche SL, also sagt ein Spieler Ja oder Nein, wenn die KI einem SC etwas gibt. Erlauben gibt es sofort; Nein verwirft es.',
   'aigrant.allowedBy': '{who} hat erlaubt: {_what}',
   'aigrant.declinedBy': '{who} hat abgelehnt: {_what}',
+  'aigrant.deadNow': '{name} ist inzwischen gestorben: die Heilung der KI wurde nicht gegeben (Heilung holt Tote nicht zurück)',
   'ai.grants': 'Die KI darf SCs von Spielern Gold, Gegenstände, Stufen und Heilung geben, ohne zu fragen',
   'ai.grantsTip': 'Aus: Was die KI einem SC gibt, den ein Mensch spielt, wartet in der Warteschlange auf dein OK (Heilung durch Zauber, Tränke und Rasten geht immer). An: Die KI gibt es sofort.',
   'dm.scene': 'Szene',

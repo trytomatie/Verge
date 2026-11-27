@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { after, before, test } from 'node:test';
+import { test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { GameEvent } from '../shared/protocol.ts';
@@ -45,7 +45,7 @@ function setup(mut?: (s: GameState) => void) {
   const fight = (...inits: number[]) => {
     q.push(...(inits.length ? inits : [18, 12, 4]));
     const r = table.act(DM, { type: 'startCombat' });
-    assert.ok(r.ok, r.error);
+    assert.ok(r.ok, String(r.error));
     return r;
   };
   const cb = () => table.state.combat!;
@@ -125,7 +125,7 @@ test('a death save ends the dying PC\'s turn; one per turn; not on someone else\
   assert.equal(t.table.act(P1, { type: 'move', token: 'tw', x: 1, y: 2 }).errorKey, 'err.isDown');
   t.q.push(12);
   const r = t.table.act(P1, { type: 'deathSave' });
-  assert.ok(r.ok, r.error);
+  assert.ok(r.ok, String(r.error));
   assert.equal(t.cur(), 'zib', 'the roll ended her turn');
   assert.equal(t.table.act(P1, { type: 'deathSave' }).errorKey, 'err.deathSaveTurn');
   // round 2, her turn again: a 20 gets her up and she keeps the turn
@@ -148,7 +148,7 @@ test('a PC dead from three failed saves and a dead monster take no more turns; t
   assert.equal(t.cur(), 'zib');
   t.q.push(3);
   const r = t.table.act(AI, { type: 'deathSave', char: 'zib' });
-  assert.ok(r.ok, r.error);
+  assert.ok(r.ok, String(r.error));
   assert.ok(t.ch('zib').conditions.includes('dead'));
   assert.equal(t.cur(), t.kob.char);
   t.table.act(DM, { type: 'setHp', char: t.kob.char, hp: 0 });
@@ -229,12 +229,12 @@ test('a gambit in a fight: one charge, the ruling spends the action once; a refu
   const t = setup();
   t.fight();
   const r = t.table.act(P1, { type: 'creative', text: 'I kick the brazier over' });
-  assert.ok(r.ok, r.error);
+  assert.ok(r.ok, String(r.error));
   const qid = (r.data as { queue: string }).queue;
   assert.equal(t.cb().economy.wen.creative, 1);
   t.q.push(15);
   const ok = t.table.act(DM, { type: 'rule', queue: qid, allow: true, check: { skill: 'athletics', dc: 10 } });
-  assert.ok(ok.ok, ok.error);
+  assert.ok(ok.ok, String(ok.error));
   assert.equal(t.cb().economy.wen.action, false);
   assert.equal(t.cb().economy.wen.creative, 1);
   assert.ok(!t.table.act(DM, { type: 'rule', queue: qid, allow: true }).ok, 'the queue item is gone');
@@ -329,7 +329,7 @@ test('save and reload mid-fight: the turn, round, economy, effects and concentra
   assert.ok(t2.act(DM, { type: 'nextTurn' }).ok);
   // the held kobold's turn: the engine plays it (it can't act) and the end-of-turn save may break the hold
   const r = t2.act(DM, { type: 'monsterTurn', next: true });
-  assert.ok(r.ok, r.error);
+  assert.ok(r.ok, String(r.error));
   assert.equal(t2.state.combat!.round, 2);
 });
 
@@ -393,4 +393,176 @@ test('fight log keys built at run time exist in English and German', () => {
     assert.ok(k in en, `en: ${k}`);
     assert.ok(k in de, `de: ${k}`);
   }
+});
+
+/* ------------------------------------------------------------- the AI's fight tools (MCP) */
+
+/** A table with the AI DM in full mode over real MCP: Wen (p1, online), Zib unclaimed, a kobold at 3,1. */
+async function withMcp(mut?: (s: GameState) => void) {
+  const s = makeState();
+  s.settings.aiRole = 'full';
+  s.characters.wen.player = 'p1';
+  Object.assign(s.players.p1, { charId: 'wen', online: true });
+  s.players.p2 = { id: 'p2', name: 'Bo', online: true };
+  mut?.(s);
+  const hub = createHub();
+  const q: number[] = [];
+  const table = createTable(s, { rng: sides => (q.length ? q.shift()! : Math.ceil(sides / 2)), onEvent: e => hub.push('event', { event: e }) });
+  const kob = table.act(DM, { type: 'placeToken', libraryId: 'kob', x: 3, y: 1 }).data as { token: string; char: string };
+  const mcp = createMcp({ table, hub, auth: { checkMcp: tk => tk === 'tok' } });
+  const server = http.createServer((req, res) => void mcp(req, res));
+  await new Promise<void>(res => server.listen(0, '127.0.0.1', res));
+  const client = new Client({ name: 'bqa', version: '1' });
+  await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`), { requestInit: { headers: { authorization: 'Bearer tok' } } }));
+  const call = async (name: string, args: Record<string, unknown> = {}) => ((await client.callTool({ name, arguments: args })) as { content: { text: string }[] }).content.map(c => c.text).join('\n');
+  const close = async () => {
+    await client.close();
+    server.closeAllConnections();
+    await new Promise(res => server.close(res));
+  };
+  const cur = () => {
+    const cb = table.state.combat!;
+    return table.state.scenes.s1.tokens[cb.order[cb.turn].tokenId].charId;
+  };
+  return { table, hub, q, kob, call, close, cur };
+}
+
+test('MCP use_action plays an unclaimed PC like a player: only on its turn, one action per turn (the engine leaves the DM side free)', async () => {
+  const m = await withMcp();
+  try {
+    m.q.push(18, 12, 4); // Wen, Zib, kobold
+    await m.call('start_combat');
+    assert.equal(m.cur(), 'wen');
+    assert.match(await m.call('use_action', { char: 'Zib', action: 'Dodge' }), /^Refused: Not your turn/);
+    assert.ok(!m.table.state.characters.zib.conditions.includes('dodging'));
+    await m.call('next_turn');
+    assert.equal(m.cur(), 'zib');
+    assert.match(await m.call('use_action', { char: 'Zib', action: 'Dodge' }), /dodges/);
+    assert.match(await m.call('use_action', { char: 'Zib', action: 'Dash' }), /^Refused: .*action/i);
+    assert.match(await m.call('use_action', { char: 'Wen', action: 'Dodge' }), /played by Chris: never act for them/);
+  } finally {
+    await m.close();
+  }
+});
+
+test('MCP death_save: never for a human\'s PC; for a PC the AI plays only on its turn', async () => {
+  const m = await withMcp();
+  try {
+    m.q.push(18, 12, 4);
+    await m.call('start_combat');
+    m.table.act(DM, { type: 'setHp', char: 'wen', hp: 0 });
+    m.table.act(DM, { type: 'setHp', char: 'zib', hp: 0 });
+    assert.match(await m.call('death_save', { char: 'Wen' }), /played by Chris: never act for them/);
+    assert.equal(m.table.state.characters.wen.deathSaves, undefined);
+    assert.match(await m.call('death_save', { char: 'Zib' }), /^Refused: /);
+    assert.equal(m.table.state.characters.zib.deathSaves, undefined, 'not on Wen\'s turn');
+    m.table.act(DM, { type: 'nextTurn' });
+    assert.equal(m.cur(), 'zib');
+    assert.match(await m.call('death_save', { char: 'Zib' }), /Death save/);
+    assert.equal(m.cur(), m.kob.char, 'the save ended Zib\'s turn');
+  } finally {
+    await m.close();
+  }
+});
+
+test('MCP look_at_table fight line: a PC still to roll shows "?", the dead are marked; next_turn and end_combat answer plainly', async () => {
+  const m = await withMcp(s => (s.settings.playersRollInit = true));
+  try {
+    const start = await m.call('start_combat');
+    assert.match(start, /Wen \?/);
+    let look = await m.call('look_at_table');
+    assert.match(look, /order: .*Wen \?/);
+    assert.doesNotMatch(look, /order: .*Wen 0/);
+    m.table.act(DM, { type: 'setHp', char: m.kob.char, hp: 0 });
+    look = await m.call('look_at_table');
+    assert.match(look, /order: .*Kobold \d+ \(dead\)/);
+    assert.match(look, /Party: .*Zib \(zib, lvl 1\) - unclaimed -> you play it/);
+    assert.match(await m.call('next_turn'), /"round":/);
+    assert.match(await m.call('end_combat'), /The fight is over/);
+    assert.equal(await m.call('next_turn'), 'Refused: No fight');
+  } finally {
+    await m.close();
+  }
+});
+
+test('MCP in a fight: set_side turns a fighter, set_hp kills a monster on its turn (skipped after), rest and scene are refused', async () => {
+  const m = await withMcp();
+  try {
+    m.q.push(4, 12, 18); // kobold first
+    await m.call('start_combat');
+    assert.equal(m.cur(), m.kob.char);
+    assert.match(await m.call('rest', { kind: 'short' }), /Refused: End the fight first/);
+    assert.match(await m.call('scene', { id: 'Bakery' }), /Refused: End the fight first/);
+    assert.equal(m.table.state.activeScene, 's1');
+    await m.call('act', { type: 'setSide', args: { char: m.kob.char, side: 'neutral' } });
+    assert.match(await m.call('monster_turn', { next: false }), /waits/, 'a neutral kobold has nobody to fight');
+    await m.call('act', { type: 'setSide', args: { char: m.kob.char, side: 'enemy' } });
+    assert.match(await m.call('set_hp', { char: 'Kobold', hp: 0 }), /Kobold dies/);
+    await m.call('next_turn');
+    await m.call('next_turn');
+    await m.call('next_turn');
+    assert.notEqual(m.cur(), m.kob.char);
+    assert.match(await m.call('monster_turn', { token: 'Kobold' }), /Refused: /);
+  } finally {
+    await m.close();
+  }
+});
+
+test('MCP wait_for_events in a fight: a player\'s death save and the new turn reach the AI', async () => {
+  const m = await withMcp();
+  try {
+    m.q.push(18, 12, 4);
+    await m.call('start_combat');
+    const since = /since[^:]*: (\d+:\d+)/.exec(await m.call('look_at_table'))![1];
+    m.table.act(DM, { type: 'setHp', char: 'wen', hp: 0 });
+    m.q.push(14);
+    assert.ok(m.table.act(P1, { type: 'deathSave' }).ok);
+    const news = await m.call('wait_for_events', { since, timeout_s: 1 });
+    assert.match(news, /Death save: success/);
+    assert.match(news, /Turn: Zib/);
+  } finally {
+    await m.close();
+  }
+});
+
+/* ------------------------------------------------------------------ AI grants in a fight */
+
+test('AI grants: the AI\'s heal of a dead human PC is refused; a heal that waited while the PC died is not given when allowed', () => {
+  const t = setup(s => (s.settings.aiRole = 'full'));
+  t.fight();
+  t.table.act(DM, { type: 'setHp', char: 'wen', hp: 0 });
+  assert.ok(t.table.act(AI, { type: 'setHp', char: 'wen', delta: 5 }).ok);
+  const q = t.table.state.queue.find(x => x.kind === 'aiGrant')!;
+  assert.ok(q, 'the heal waits for a player');
+  t.ch('wen').conditions = ['dead']; // three failed saves while the card waits
+  const d = t.table.act(P2, { type: 'aiGrantDecide', id: q.id, ok: true });
+  assert.ok(d.ok, String(d.error));
+  assert.ok(t.ch('wen').conditions.includes('dead'), 'still dead');
+  assert.equal(t.ch('wen').sheet.hp.cur, 0);
+  assert.ok(!t.table.state.queue.some(x => x.id === q.id), 'the card is gone');
+  assert.match(t.log(), /Wen died meanwhile/);
+  // a new heal for the dead PC: refused at once, also with the DM's "AI may give" switch on
+  assert.match(String(t.table.act(AI, { type: 'setHp', char: 'wen', delta: 5 }).error), /Wen is dead/);
+  t.table.state.settings.aiGrants = true;
+  assert.match(String(t.table.act(AI, { type: 'setHp', char: 'wen', hp: 8 }).error), /Wen is dead/);
+  assert.ok(t.ch('wen').conditions.includes('dead'));
+  assert.ok(t.table.act(AI, { type: 'setHp', char: 'wen', hp: 0 }).ok, 'lowering is still fine');
+  // the human DM still can
+  assert.ok(t.table.act(DM, { type: 'setHp', char: 'wen', hp: 8 }).ok);
+  assert.ok(!t.ch('wen').conditions.includes('dead'));
+});
+
+test('AI grants in a fight: damage to a human PC goes through at once; a heal waits, shown to the other player only', () => {
+  const t = setup(s => (s.settings.aiRole = 'full'));
+  t.fight();
+  assert.ok(t.table.act(AI, { type: 'setHp', char: 'wen', delta: -4 }).ok);
+  assert.equal(t.ch('wen').sheet.hp.cur, 6);
+  t.table.act(AI, { type: 'setHp', char: 'wen', delta: 3 });
+  assert.equal(t.ch('wen').sheet.hp.cur, 6);
+  const q = t.table.state.queue.find(x => x.kind === 'aiGrant')!;
+  assert.ok(viewFor(t.table.state, { role: 'player', id: 'p2' }).queue.some(x => x.id === q.id));
+  assert.ok(!viewFor(t.table.state, { role: 'player', id: 'p1' }).queue.some(x => x.id === q.id));
+  assert.equal(t.table.act(P1, { type: 'aiGrantDecide', id: q.id, ok: true }).ok, false);
+  assert.ok(t.table.act(P2, { type: 'aiGrantDecide', id: q.id, ok: true }).ok);
+  assert.equal(t.ch('wen').sheet.hp.cur, 9);
 });
