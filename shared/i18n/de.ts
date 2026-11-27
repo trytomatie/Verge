@@ -1391,6 +1391,7 @@ export const de: Record<string, string> = {
   'log.oaAttack': '{name} schlägt nach {target} (Gelegenheitsangriff)',
   'log.oaWait': '{target} verlässt die Reichweite von {name}: Gelegenheitsangriff?',
   'err.noSight': '{name} ist von hier nicht zu sehen: eine Wand ist im Weg',
+  'err.noSightSquare': 'Dieses Feld ist von hier nicht zu sehen: eine Wand ist im Weg',
   'dm.tool.light': 'Lichter',
   'dm.tool.lightTip': 'Pinsel: Feld anklicken setzt ein Licht (6 m hell, 6 m dämmrig), nochmal entfernt es (Esc beendet)',
   'dm.tool.lightLevel': 'Licht: {level}',

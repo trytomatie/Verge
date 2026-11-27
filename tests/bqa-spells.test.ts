@@ -468,3 +468,188 @@ test('Silence: no spell with a verbal component inside it', () => {
   cast('silence', { at: [2, 1] });
   assert.equal(cast('misty step', { at: [4, 4] }).errorKey, 'err.silenced');
 });
+
+/* ------------------------------------------------------------- batch 2: zones, sight, more reactions */
+
+test('Fireball: a wall between the point and a creature shields it (5e: the blast needs an unblocked line)', () => {
+  const { place, cast, hp, table } = setup({ spells: ['Fireball'] });
+  const k = place(10, 1), behind = place(10, 4);
+  table.state.scenes.s1.walls = ['8,3', '9,3', '10,3', '11,3', '12,3'];
+  cast('fireball', { at: [10, 1] });
+  assert.ok(hp(k.char) < 30);
+  assert.equal(hp(behind.char), 30);
+});
+
+test('Misty Step: only to a square the caster can see (not behind a wall)', () => {
+  const { cast, table } = setup({ spells: ['Misty Step'] });
+  table.state.scenes.s1.walls = ['4,0', '4,1', '4,2', '4,3', '4,4', '4,5'];
+  assert.notEqual(cast('misty step', { at: [6, 1] }).ok, true);
+  assert.equal(table.state.scenes.s1.tokens.tz.x, 2);
+});
+
+test('Hold Monster has no effect on undead', () => {
+  const { place, cast, ch, q } = setup({ spells: ['Hold Monster'] }, s => (s.library.kob.type = 'undead'));
+  const k = place(5, 1);
+  q.push(1);
+  cast('hold monster', { targets: [k.token] });
+  assert.ok(!ch(k.char).conditions.includes('paralyzed'));
+});
+
+test('one reaction a round: Shield spent, Hellish Rebuke can not follow', () => {
+  const { place, ch, q, table, hp } = setup({ cls: 'Warlock 9', spells: ['Shield', 'Hellish Rebuke'] }, s => {
+    s.library.kob.sheet.attacks = [{ name: 'Spear', bonus: 4, damage: '5 piercing' }];
+  });
+  const k = place(3, 1), k2 = place(3, 2);
+  table.act(DM, { type: 'startCombat', tokens: ['tz', k.token, k2.token] });
+  q.push(10); // 14 vs AC 13: Shield makes it miss
+  table.act(DM, { type: 'use', char: k.char, action: 'w:0', targets: ['tz'] });
+  assert.ok(ch('zib').conditions.includes('shield'));
+  q.push(20); // a crit from the other: no reaction left for Rebuke
+  table.act(DM, { type: 'use', char: k2.char, action: 'w:0', targets: ['tz'] });
+  assert.equal(hp(k2.char), 30);
+  assert.ok(hp('zib') < 30);
+});
+
+test('Cloud of Daggers: no damage when it appears, damage when a creature starts its turn inside', () => {
+  const { place, cast, table, hp, turnTo } = setup({ spells: ['Cloud of Daggers'] });
+  const k = place(6, 1);
+  table.act(DM, { type: 'startCombat', tokens: ['tz', k.token] });
+  turnTo('tz');
+  cast('cloud of daggers', { at: [6, 1] });
+  assert.equal(hp(k.char), 30);
+  turnTo(k.token); // starts its turn inside: 4d4 (2 each)
+  assert.equal(hp(k.char), 30 - 8);
+});
+
+test('Spirit Guardians: a foe walking in saves once that turn; the caster and its allies are spared', () => {
+  const { place, cast, table, hp, turnTo } = setup({ cls: 'Cleric 9', spells: ['Spirit Guardians'] });
+  const k = place(8, 1);
+  table.act(DM, { type: 'startCombat', tokens: ['tz', k.token, 'tw'] });
+  turnTo('tz');
+  cast('spirit guardians');
+  turnTo(k.token);
+  table.act(DM, { type: 'move', token: k.token, x: 4, y: 1 });
+  const once = hp(k.char);
+  assert.ok(once < 30, 'entered: damaged');
+  table.act(DM, { type: 'move', token: k.token, x: 3, y: 2 });
+  assert.equal(hp(k.char), once, 'only once a turn');
+  assert.deepEqual([hp('wen'), hp('zib')], [20, 30]);
+});
+
+test('spell attacks: a ranged spell attack with a foe next to the caster has disadvantage, a melee one does not', () => {
+  const { place, cast, log } = setup({ spells: ['Fire Bolt', 'Shocking Grasp'] });
+  const k = place(3, 1);
+  cast('fire bolt', { targets: [k.token] });
+  assert.match(log().split('\n').filter(l => /Fire Bolt ->/.test(l)).at(-1)!, /disadvantage/);
+  cast('shocking grasp', { targets: [k.token] });
+  assert.doesNotMatch(log().split('\n').filter(l => /Shocking Grasp ->/.test(l)).at(-1)!, /disadvantage/);
+});
+
+test('Guiding Bolt: the next attack on the target has advantage, only that one', () => {
+  const { place, cast, use, log, q } = setup({ cls: 'Cleric 9', spells: ['Guiding Bolt'] });
+  const k = place(1, 2);
+  q.push(15);
+  cast('guiding bolt', { targets: [k.token] });
+  use('wen', 'w:0', { targets: [k.token] });
+  use('wen', 'w:0', { targets: [k.token] });
+  const lines = log().split('\n').filter(l => /Shortsword ->/.test(l));
+  assert.match(lines[0], /advantage/);
+  assert.doesNotMatch(lines[1], /advantage/);
+});
+
+test('Color Spray blinds until the end of the caster\'s next turn', () => {
+  const { place, cast, ch, table, q, turnTo } = setup({ spells: ['Color Spray'] });
+  const k = place(4, 1);
+  table.act(DM, { type: 'setHp', char: k.char, hp: 5 });
+  table.act(DM, { type: 'startCombat', tokens: ['tz', k.token] });
+  turnTo('tz');
+  q.push(...Array(6).fill(1));
+  cast('color spray', { at: [5, 1] });
+  assert.ok(ch(k.char).conditions.includes('blinded'));
+  turnTo(k.token);
+  assert.ok(ch(k.char).conditions.includes('blinded'), 'still on its turn');
+  turnTo('tz');
+  assert.ok(ch(k.char).conditions.includes('blinded'), 'through the caster\'s next turn');
+  table.act(DM, { type: 'nextTurn' });
+  assert.ok(!ch(k.char).conditions.includes('blinded'), 'gone at its end');
+});
+
+test('Thunderwave: a push stops at a wall', () => {
+  const { place, cast, table, q } = setup({ spells: ['Thunderwave'] });
+  const a = place(3, 1);
+  table.state.scenes.s1.walls = ['5,1'];
+  q.push(4, 4, 1);
+  cast('thunderwave', { at: [3, 1] });
+  assert.deepEqual([table.state.scenes.s1.tokens[a.token].x, table.state.scenes.s1.tokens[a.token].y], [4, 1]);
+});
+
+test('Spare the Dying stabilises a downed PC only', () => {
+  const { cast, ch, table } = setup({ cls: 'Cleric 9', spells: ['Spare the Dying'] });
+  table.state.scenes.s1.tokens.tw.x = 3;
+  assert.equal(cast('spare the dying', { targets: ['tw'] }).errorKey, 'err.spareTheDying');
+  table.act(DM, { type: 'setHp', char: 'wen', hp: 0 });
+  assert.equal(cast('spare the dying', { targets: ['tw'] }).ok, true);
+  assert.ok(ch('wen').conditions.includes('stable'));
+});
+
+test('Witch Bolt: the repeat deals 1d12 with no roll and ends when the target is out of range', () => {
+  const { place, cast, hp, table, q, turnTo } = setup({ spells: ['Witch Bolt'] });
+  const k = place(5, 1);
+  table.act(DM, { type: 'startCombat', tokens: ['tz', k.token] });
+  turnTo('tz');
+  q.push(15);
+  cast('witch bolt', { targets: [k.token] });
+  const h = hp(k.char);
+  cast('witch bolt');
+  assert.equal(hp(k.char), h - 6);
+  turnTo(k.token);
+  table.act(DM, { type: 'move', token: k.token, x: 12, y: 1 }); // walks to 50 ft: the bolt ends
+  assert.equal(table.state.characters.zib.effects?.length, 0);
+  assert.ok(!table.state.characters.zib.conditions.includes('concentrating'));
+});
+
+test('Magic Missile: an AI target with Shield casts it and takes no darts', () => {
+  const { place, cast, ch, hp } = setup({ spells: ['Magic Missile'] }, s => {
+    Object.assign(s.library.kob.sheet, { spells: ['Shield'], slots: [1], spellcasting: { ability: 'int', dc: 13, atk: 5 } });
+  });
+  const k = place(6, 1);
+  cast('magic missile', { targets: [k.token] });
+  assert.equal(hp(k.char), 30);
+  assert.ok(ch(k.char).conditions.includes('shield'));
+});
+
+test('Bless: a 1st-level slot blesses at most three', () => {
+  const { cast, ch, place } = setup({ cls: 'Cleric 9', spells: ['Bless'] });
+  const k = place(3, 2);
+  cast('bless', { targets: ['tw', 'tz', k.token, 'tw'] });
+  assert.equal([ch('wen'), ch('zib'), ch(k.char)].filter(c => c.conditions.includes('blessed')).length, 3);
+});
+
+test('Haste out of a fight: no lethargy when it ends', () => {
+  const { cast, ch, table } = setup({ spells: ['Haste'] });
+  cast('haste', { targets: ['tw'] });
+  table.act(DM, { type: 'use', char: 'zib', action: 'act:drop-conc' });
+  assert.ok(!ch('wen').conditions.includes('lethargic'));
+});
+
+test('Heroism: temp HP equal to the casting modifier at the start of the target\'s turns, gone when it ends', () => {
+  const { cast, ch, table, place, turnTo } = setup({ cls: 'Bard 9', spells: ['Heroism'] });
+  const k = place(9, 9);
+  table.act(DM, { type: 'startCombat', tokens: ['tz', 'tw', k.token] });
+  turnTo('tz');
+  cast('heroism', { targets: ['tw'] });
+  turnTo('tw');
+  assert.equal(ch('wen').sheet.hp.temp, 3);
+  table.act(DM, { type: 'use', char: 'zib', action: 'act:drop-conc' });
+  assert.equal(ch('wen').sheet.hp.temp, 0);
+});
+
+test('Find Familiar: a familiar appears on the caster\'s side; casting again replaces it', () => {
+  const { cast, table } = setup({ spells: ['Find Familiar'] });
+  const fams = () => Object.values(table.state.characters).filter(c => c.owner);
+  assert.equal(cast('find familiar', { item: 'raven', ritual: true }).ok, true);
+  assert.equal(fams().length, 1);
+  assert.equal(fams()[0].side, 'party');
+  cast('find familiar', { item: 'owl', ritual: true });
+  assert.equal(fams().length, 1);
+});

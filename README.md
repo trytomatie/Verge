@@ -263,7 +263,9 @@ has reconnected by itself.
   Actions tab or your token's right-click menu. It's a free action; in a fight only on your turn. A locked door
   doesn't open: the log says so, a padlock shows on it from then on, and the DM decides how you get through.
 - **Sight and darkness:** walls block sight: no attacking or casting at what you can't see, and creatures
-  behind cover (part of a wall, another creature) get +2 or +5 AC. In dim or dark scenes you see what your
+  behind cover (part of a wall, another creature) get +2 or +5 AC. Area spells stop at walls (a Fireball
+  doesn't reach round a corner), Misty Step only goes to a square you can see, and Witch Bolt ends once its
+  target is out of range or behind a wall. In dim or dark scenes you see what your
   torch or lantern (carried in the inventory) or the DM's lights light up; darkvision sees the dark in grey.
   Enemies outside your sight aren't shown, places you saw before stay dimmed. Attacking what you can't see
   is at disadvantage; attacking someone who can't see you is at advantage. A creature that attacks (or casts
