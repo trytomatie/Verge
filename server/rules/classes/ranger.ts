@@ -10,12 +10,12 @@ import type { Feature } from '../../../shared/classes/index.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { pathFeet, reachable } from '../../../shared/collision.ts';
 import { hasFeature, slotFor, used, weaponsOf, humanPlays } from '../../../shared/hotbar.ts';
-import { avgDice, mod, speedOf, splitDmg, statsOf, weaponInfo } from '../../../shared/spells.ts';
+import { avgDice, mod, moveSpeed, splitDmg, statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Attack, Character, GameState, Token } from '../../../shared/types.ts';
 import { charOfToken, newId, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { offerReaction, type AttackedInfo, type AttackInfo, type CastingInfo, type HitInfo, type RolledInfo, type RollInfo, type UseOpts } from '../classes.ts';
 import { common, isRefusal, weaponAttack } from '../combat.ts';
-import { addCond, bodies, dropConds, freeAt, adjFt, ftPer, sizeSq, cellsFor, gap, has, hostile, isOut, name, route, stamp, walk } from '../core.ts';
+import { addCond, bodies, dropConds, freeAt, adjFt, ftPer, sizeSq, cellsFor, gap, has, hostile, isDash, isOut, name, route, stamp, walk } from '../core.ts';
 
 const pick = (c: Character, id: string) => {
   const v = c.sheet.choices?.[id];
@@ -232,7 +232,7 @@ function moveLeft(ctx: Ctx, b: Character) {
   const s = ctx.state;
   if (!s.combat) return Infinity;
   const st = stamp(s), r = b.resources || {};
-  return speedOf(b) * (has(b, 'dashing') ? 2 : 1) - (r._mvAt === st ? r._mv || 0 : 0);
+  return moveSpeed(b) - (r._mvAt === st ? r._mv || 0 : 0);
 }
 function spendMove(ctx: Ctx, b: Character, feet: number) {
   if (!ctx.state.combat) return;
@@ -491,7 +491,7 @@ export function turnStart(ctx: Ctx, c: Character) {
 export function turnEnd(ctx: Ctx, c: Character) {
   if (!hasFeature(c, 'rangers-companion')) return;
   const b = ctx.state.characters[companionId(c)];
-  if (b) dropConds(b, x => x === 'dashing' || x === 'disengaged');
+  if (b) dropConds(b, x => isDash(x) || x === 'disengaged');
 }
 
 /** A long rest heals the companion too (it isn't a PC, so the engine's rest skips it). */

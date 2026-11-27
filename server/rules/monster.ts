@@ -26,7 +26,9 @@ import { doorsNear } from '../../shared/doors.ts';
 import { charOfToken, isDmSide, scene, tokenOf, tokenOfChar, type Ctx, type Handler } from '../table.ts';
 import { advance, combatHandlers, weaponAttack } from './combat.ts';
 import { hooks } from './classes.ts';
-import { bark, bodies, freeAt, adjFt, ftPer, gap, has, hostile, isOut, moveScene, name, standUp, stuckBy } from './core.ts';
+import { bark, bodies, freeAt, adjFt, ftPer, gap, has, hostile, isOut, moveScene, name, sizeSq, standUp, stuckBy } from './core.ts';
+import { escapeGrapple, grapple } from './bactions.ts';
+import { reachOf as oaReach } from './opportunity.ts';
 import { pickAbility, search, useAbility, type AbilityPlan } from './monster-actions.ts';
 import { abilityBlock, actionsOf } from '../../shared/monster-actions.ts';
 import { boxesSee, sees } from '../../shared/vision.ts';
@@ -51,6 +53,7 @@ export function parseTactics(text = '') {
     finish: /finish|downed|fallen/.test(t),
     aggressive: /aggress|berserk|reckless|charge/.test(t), // closes in even with a bow or spells
     boss: /\bboss\b/.test(t), // daily spells first, control all fight
+    grapple: /grappl/.test(t), // grabs its target first (the Grapple action, server/rules/bactions.ts)
     flee: flee ? (flee[1] === 'half' || flee[1] === 'bloodied' ? { pct: 50 } : flee[1].includes('%') ? { pct: parseInt(flee[1]) } : { hp: parseInt(flee[1]) }) : null,
   };
 }
@@ -197,6 +200,7 @@ export const monsterHandlers: Record<string, Handler> = {
       ctx.log('act', msg('log.isCond', { name: name(c), _cond: `cond.${stuck}` }));
       return finish({ ...out, stuck });
     }
+    if (has(c, 'surprised')) return finish({ ...out, surprised: true }); // its first turn: no move, no action (bactions.ts)
     // knocked prone: it gets up first (half its speed), when it has the movement for it
     if (has(c, 'prone') && !standUp(ctx, c)) out.stood = true;
 
@@ -335,6 +339,12 @@ export const monsterHandlers: Record<string, Handler> = {
       target = was;
     }
 
+    // grappled with nothing to hit from here: the action goes on breaking free (bactions.ts escapeGrapple)
+    if (!pick.value && canAct && has(c, 'grappled') && c.grappledBy) {
+      out.escape = (escapeGrapple(ctx, c) as { data?: unknown }).data;
+      if (eco) eco.action = false;
+      return finish(out);
+    }
     // nothing to do from any square: Dash (or just walk, the action spent) toward the target; ranged
     // creatures only until their longest spell or shot reaches, never into melee
     let dashed = false;
@@ -381,8 +391,18 @@ export const monsterHandlers: Record<string, Handler> = {
     // the attack, or each attack of a Multiattack: the next foe in reach when the target falls
     // shortcut: a held hit (a player's Shield prompt) doesn't pause the rest of a Multiattack; pause it if that matters
     const done: Record<string, unknown>[] = [];
-    let tgt = target.t;
-    for (const wpn of pick.atk.seq) {
+    let tgt = target.t, seq = pick.atk.seq;
+    // a grappler (its stat block or tactics say "grapple"): the first attack grabs the target when it isn't held yet
+    const tcg = charOfToken(s, tgt.id);
+    if ((tac.grapple || c.sheet.features.some(f => /grappl/i.test(f))) && pick.atk.melee && tcg && !isOut(tcg) && !has(c, 'grappling') && !(has(tcg, 'grappled') && tcg.grappledBy === c.id)
+      && gap(s, tok, tgt) <= Math.max(adjFt(s), oaReach(c)) && sizeSq(s, tgt) <= sizeSq(s, tok) + 1) {
+      const g = grapple(ctx, c, tok, [tgt]);
+      if (typeof g !== 'string') {
+        done.push({ name: 'Grapple', ...(g as { data: object }).data });
+        seq = seq.slice(1);
+      }
+    }
+    for (const wpn of seq) {
       const tc = charOfToken(s, tgt.id);
       if (!tc || has(tc, 'dead') || (isOut(tc) && !tac.finish)) {
         const next = foeToks.find(f => { const x = charOfToken(s, f.id); return x && !isOut(x) && bestAttack(ctx, [wpn], tok, f, foeToks); });

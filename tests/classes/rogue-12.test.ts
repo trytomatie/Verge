@@ -125,7 +125,7 @@ test('Evasion: a DEX save for half takes nothing on a success and half on a fail
 });
 
 test('Reliable Talent: a proficient check never counts a d20 under 10; others roll as usual', () => {
-  const t = fight('rogue', 11, { subclass: 'thief', mut: s => void (s.characters.hero.sheet.profs = profs(['sleight_of_hand'])) });
+  const t = fight('rogue', 11, { subclass: 'thief', mut: s => void ((s.characters.hero.sheet.profs = profs(['sleight_of_hand'])), (s.scenes.s1.light = 'dim')) }); // dim: Hide works without cover
   t.q.push(2);
   assert.equal((t.use('feat:fast-hands-sleight').data as { sleightOfHand: number }).sleightOfHand, 10 + 3);
   t.table.act(DM, { type: 'restoreEconomy', char: 'hero', what: 'bonus' });
@@ -141,7 +141,7 @@ test('Reliable Talent: a proficient check never counts a d20 under 10; others ro
 });
 
 test('Supreme Sneak: Stealth with advantage after moving at most half the speed this turn', () => {
-  const t = fight('rogue', 9, { subclass: 'thief' });
+  const t = fight('rogue', 9, { subclass: 'thief', mut: s => void (s.scenes.s1.light = 'dim') }); // dim: Hide works without cover
   t.q.push(3, 17);
   assert.equal((t.use('feat:cunning-hide').data as { stealth: number }).stealth, 17 + 3);
   assert.equal(rollEvents(t, /Stealth/).at(-1)!.dice.length, 2);
@@ -150,7 +150,7 @@ test('Supreme Sneak: Stealth with advantage after moving at most half the speed 
   t.q.push(3, 17);
   assert.equal((t.use('feat:cunning-hide').data as { stealth: number }).stealth, 3 + 3);
   // an assassin doesn't have it
-  const u = fight('rogue', 9, { subclass: 'assassin' });
+  const u = fight('rogue', 9, { subclass: 'assassin', mut: s => void (s.scenes.s1.light = 'dim') });
   u.q.push(3, 17);
   assert.equal((u.use('feat:cunning-hide').data as { stealth: number }).stealth, 3 + 3);
 });

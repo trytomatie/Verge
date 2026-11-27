@@ -526,7 +526,7 @@ test('bqa help: the helper needs a hostile within 5 ft, the ally may stand anywh
 });
 
 test('bqa hide: beats the best passive Perception of the hostiles that can act', () => {
-  const t = setup(s => (s.library.kob.sheet.skills = { perception: 5 })); // passive 15
+  const t = setup(s => ((s.library.kob.sheet.skills = { perception: 5 }), (s.scenes.s1.light = 'dim'))); // passive 15; dim light: no hiding in plain sight otherwise
   t.place('kob', 6, 6);
   t.q.push(12); // 12 + 2 = 14
   assert.equal((t.table.act(DM, { type: 'use', char: 'wen', action: 'act:hide' }).data as { hidden: boolean }).hidden, false);

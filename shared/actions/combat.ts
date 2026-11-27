@@ -6,7 +6,7 @@ import { act, arr, bool, id, ID, line, NAME, num, pt, str, TEXT } from './base.t
 const ids = (max = 500) => arr(id(), max);
 
 export const combatActions = [
-  act('startCombat', { tokens: ids().optional() }),
+  act('startCombat', { tokens: ids().optional(), surprised: ids().optional() }), // surprised: tokens surprised (server/rules/bactions.ts surprisedAt)
   // what: all, action, bonus, reaction, move, gambit (the handler logs anything else as is and restores nothing)
   act('restoreEconomy', { char: id(), what: str(ID).optional() }),
   act('joinFight', { token: id() }),
@@ -45,4 +45,8 @@ export const combatActions = [
     selfConds: arr(str(ID), 50).optional(),
   }),
   act('react', { char: id(), use: bool().optional() }),
+  // server/rules/bactions.ts: Ready (trigger reach / range / attacks / acts / other), the DM fires a readied action, exhaustion
+  act('ready', { char: id(), action: str(NAME), trigger: str(ID), who: id().optional(), text: line(TEXT).optional(), item: str(NAME).optional(), slot: num().optional() }),
+  act('readyFire', { char: id(), target: id().optional() }),
+  act('setExhaustion', { char: id(), level: num().optional(), delta: num().optional() }),
 ] as const;

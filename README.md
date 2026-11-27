@@ -163,7 +163,9 @@ has reconnected by itself.
 
 - **Move:** click the square to walk to (or drag your token, or WASD / arrow keys). In a fight you move on your
   turn, within your speed, by clicking or dragging (no WASD in a fight); the squares you can still reach are shown, with the cost in feet.
-  Your speed there is the one that counts (Haste and Dash double it, grappled or restrained make it 0). You walk
+  Your speed there is the one that counts (Haste doubles it, each Dash adds it once more: Dash and a rogue's Cunning
+  Action Dash make three times your speed; grappled or restrained make it 0, grappling someone halves it). Difficult
+  terrain (the DM's rough ground, webs, spikes, grease) costs double, and the reachable squares show it. You walk
   through allies but around enemies (through one only when it is two sizes bigger or smaller, a Huge ogre for
   you), and you can't stop on another creature's square.
 - **Run:** hold Shift while you click a square or walk with WASD. Your character runs: twice as fast outside a fight,
@@ -315,13 +317,38 @@ has reconnected by itself.
   on ability checks; Dodge: advantage on DEX saves (Dodge is lost while incapacitated or at speed 0). An unconscious
   creature (0 HP, Sleep) lies prone: attacks from farther than 5 ft are a straight roll. A ranged attack has disadvantage
   with a hostile next to you, unless that hostile is incapacitated.
-- **Prone:** moving while prone is crawling: every foot costs two (the reachable squares show it). **Stand up** (end of the Actions tab, while you lie prone) costs half your speed; it's refused when less movement is
+- **Prone:** moving while prone is crawling: every foot costs one more (two per foot, three in difficult terrain; the reachable squares show it). **Stand up** (end of the Actions tab, while you lie prone) costs half your speed; it's refused when less movement is
   left, or while your speed is 0 (grappled, restrained). Monsters on Auto turn get up by themselves, and everyone stands up when the fight ends.
 - **End turn** (or **Space**) when you're done. At 0 HP the bar turns into death saves; rolling one ends your turn (a natural 20 gets you up at 1 HP and you keep the turn). Damage at 0 HP of at least
   your HP maximum kills outright (massive damage), as does dropping to 0 with that much damage left over (temporary
   HP soak the hit first; only what gets through counts). One hit is one failed death save (two on a crit), however many
   damage types it has; becoming stable resets the tally, so a stable PC hit again starts over at one failure.
-- **Help** (action; you need an enemy within 5 ft, the ally can stand anywhere): the ally has advantage on their next attack, until your next turn starts.
+- **Help** (action; the ally can stand anywhere): pick what you help with. **Attack on <foe>**: you distract a foe within
+  5 ft of you, and the ally's next attack against that foe (not another) has advantage, until your next turn starts.
+  **An ability check**: the ally's next ability check has advantage. From the token menu Help distracts the nearest foe.
+- **Hide** (action): your Stealth against the enemies' passive Perception. Not while an enemy sees you clearly: you need
+  cover from every enemy that can see you (a wall, a crate, another creature in between), dim light or darkness, or to be
+  invisible.
+- **Grapple** (one attack of your Attack action, so with Extra Attack you still get the other): pick a creature within
+  reach, at most one size larger. Your Athletics against its Athletics or Acrobatics (a tie fails). It is **grappled**:
+  speed 0. You drag it along when you move (your speed is halved while you hold it). The grapple ends when you are
+  incapacitated, when one of you is pushed or moved out of reach, or with **Let go** (free, on the bar while you hold
+  someone). Grappled yourself? **Escape grapple** (action): your Athletics or Acrobatics against the grappler's
+  Athletics. Monsters grapple too.
+- **Ready** (action): the bar asks what (a weapon attack, a spell cast with an action, or Dash, Disengage, Dodge, Hide,
+  Help, Grapple, Shove) and when: a foe moves within your reach, a foe comes within range, a foe attacks, a creature you
+  pick acts, or something else in your words (the DM decides when it happens). When the trigger comes a box asks
+  "Take it now?"; yes uses your reaction (a walking foe is stopped where it comes in). It lapses when your next turn
+  starts. A readied spell spends its slot at once and needs your concentration until it goes off; losing concentration
+  loses the spell.
+- **Surprise:** when a fight starts from an ambush, the creatures that didn't notice it are surprised: no move and no
+  action on their first turn, and no reaction until that turn ends. The DM marks them (Surprised in the token menu
+  before starting the fight); when the attackers start hidden, their Stealth against each foe's passive Perception decides.
+- **Exhaustion** (levels 1-6, on your sheet and over your token as "exhaustion: N"): 1 disadvantage on ability checks,
+  2 half speed, 3 disadvantage on attacks and saving throws, 4 HP maximum halved, 5 speed 0, 6 death. The levels add up;
+  a long rest takes one away. The DM sets the level (token menu, Exhaustion); a berserker's Frenzy adds one.
+- **Cover** helps against areas too: a wall corner, a crate or a creature between you and where a spell's area comes
+  from adds +2 (half cover) or +5 (three-quarters) to your DEX save, as it adds to your AC against attacks.
 - **Shove** (a bonus action at this table): your Athletics against their Athletics or Acrobatics, a tie fails; it pushes
   5 ft straight away from you, or knocks prone when there's no room. Not on a creature more than one size larger.
 - **Racial traits:** Gnome Cunning gives advantage on INT, WIS and CHA saves against spells and magic items (also
@@ -567,7 +594,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   says so; the sprite pickers show each sprite's name. A creature card with no story yet shows **+ Add story
   details** instead of the Memory, feelings, romance, likes and boundaries fields.
 - **Right-click a token** on the map: open card, take control (its action bar), damage / heal by an amount,
-  conditions, hide / reveal (a hidden creature that attacks or casts at someone shows itself, with a log line), side (enemy / neutral / party; monsters only fight the other side, and a neutral creature the party attacks or puts a condition on (with the other copies of that creature on the map), a fight
+  conditions (Surprised marks it for the next fight's start), exhaustion (levels 0-6), **Take readied action** (when it readied
+  one: it goes off now, at the creature you pick), hide / reveal (a hidden creature that attacks or casts at someone shows itself, with a log line), side (enemy / neutral / party; monsters only fight the other side, and a neutral creature the party attacks or puts a condition on (with the other copies of that creature on the map), a fight
   against only neutral ones, or one joining a fight with no enemies left, turns hostile by itself), speak as it (fills the Say box), **Change
   look...** (its map sprite and portrait), roll an
   ability check or save for it, move to the front of the initiative or out of the fight (whoever already had
@@ -612,6 +640,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
     down there; tokens without a sprite are always carried like that. WASD never goes through walls. Wall / Erase brushes; you
     see them as red squares (the AI uses `set_walls`). **Furniture** brush: low walls (tables, counters,
     crates) block movement and give half cover but never block sight; you see them teal (`set_walls low=true`).
+  - **Rough ground** (walls group, in the tools drawer): a brush for difficult terrain (mud, rubble, undergrowth):
+    moving into those squares costs double for everyone, monsters too, and the players' reachable squares show it.
+    You see it amber with the collision; Erase clears it, Line and Box draw it too (`set_walls rough=true`).
   - **Show collision** (walls group, a switch with a lamp; on at first, also on the quick bar): off hides the
     red walls, teal furniture and the door squares' outlines on your map, so you see the map as the players
     do. While a Wall, Furniture, Door, Erase (also as Line or Box) or Tile collision brush is picked they
@@ -959,7 +990,9 @@ whose player is connected (they pick on their own screen). The AI's healing neve
 like Revivify does, or you): it is refused, and a heal that waited while the PC died is not given when allowed.
 In a fight the AI plays its PCs and NPCs like a player: `use_action` only on that creature's turn (reactions any
 time) and within its action, bonus action and reaction; `death_save` only on the dying PC's turn and never for a
-PC a human plays.
+PC a human plays. It grapples with `use_action` (Grapple), readies with `ready_action` (and fires a free-text
+trigger with `fire`), starts an ambush with `start_combat surprised=[...]`, and sets exhaustion with
+`set_exhaustion`. Monsters whose stat block or tactics say "grapple" grab their target on their own turn.
 
 **With the AI running the whole table, the players decide instead.** When the AI role is the full DM, nobody
 watches the DM queue, so these cards go to the players: their screen shows "The AI DM wants to: heal Wen: 5 to

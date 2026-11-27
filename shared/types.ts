@@ -101,6 +101,8 @@ export interface Character {
   deathSaves?: { ok: number; fail: number };
   resources?: Record<string, number>; // used slots / feature uses: "slot1": 1, "rage": 1
   effects?: SpellEffect[]; // lasting spells this creature cast (server/rules/spells.ts)
+  grappledBy?: Id; // the creature grappling this one (it has 'grappled', the grappler 'grappling'; server/rules/bactions.ts)
+  ready?: ReadyAction; // a readied action waiting for its trigger (server/rules/bactions.ts)
   ask?: ReactionAsk; // a reaction the engine offers its player right now (Shield, Hellish Rebuke)
   form?: TempForm; // a temporary body (Wild Shape, Polymorph)
   timed?: TimedCond[]; // conditions that end at the start or end of someone's next turn (server/rules/spells.ts)
@@ -108,6 +110,20 @@ export interface Character {
   team?: string; // a faction inside its side: two creatures that both have a team are hostile when the teams differ (core.ts hostile); unset = its side decides
   knockOut?: boolean; // an NPC that falls unconscious at 0 HP instead of dying (unset: its library entry's knockOut, else it dies)
   owner?: Id; // the creature that commands it (a summon, a dominated creature): its player or the AI plays it (shared/hotbar.ts holderOf)
+}
+
+/** A readied action (PHB Ready): a bar entry and the trigger it waits for, until the creature's next turn starts.
+ *  reach: a hostile creature moves within its reach; range: within the entry's range; attacks: a hostile creature
+ *  (or `who`) attacks; acts: the creature on token `who` acts; other: free text the DM resolves. */
+export interface ReadyAction {
+  action: string; // a HotbarEntry id
+  trigger: 'reach' | 'range' | 'attacks' | 'acts' | 'other';
+  who?: Id; // a token: the creature it waits for
+  text?: string; // trigger 'other': what it waits for, in words
+  item?: string; // the entry's pick (a spell option)
+  slot?: number; // a readied spell: the slot spent when it was readied
+  effect?: Id; // a readied spell: the concentration effect holding it
+  fired?: Id; // the trigger happened (by this token): answered after the action (server/rules/bactions.ts)
 }
 
 /** A condition for a short while: it ends at the start or end of `of`'s next turn (`set`: the turn stamp it came on). */
@@ -158,6 +174,7 @@ export interface SpellEffect {
   summoned?: Id[]; // characters it brought (removed when it ends unless the spell says they stay)
   full?: boolean; // it lasted its whole duration (Banishment: a native of another plane stays there)
   used?: number; // shots used of a spell with `shots` (Magic Stone's pebbles, Flame Arrows' ammunition)
+  held?: boolean; // a readied spell, not let go yet: only holds the caster's concentration (server/rules/bactions.ts)
 }
 
 /** Where a lasting spell area is: the aimed square and the caster's square when it was cast (a wall stands
@@ -193,6 +210,7 @@ export interface ReactionAsk {
   counter?: { key: string; targets: Id[]; slot: number; level: number; at?: [number, number]; dir?: string; pick?: string }; // Counterspell: the spell waits for the answer
   missile?: { key: string; targets: Id[]; slot: number }; // Shield against Magic Missile: the darts wait for the answer
   absorb?: { type: string; n: number }; // Absorb Elements: the damage just taken (a yes gives back what resistance would have saved)
+  ready?: { target?: Id; oa?: OpportunityPause }; // a readied action's trigger came (target: the triggering token; oa: the walk waits)
 }
 
 /** A walk paused where it left a player's reach: the rest of it, or the action to run again after the answer. */
@@ -348,6 +366,7 @@ export interface Scene {
   // and wind (Gust of Wind: moving toward `at` costs double).
   zones?: SceneZone[];
   difficult?: string[];
+  rough?: string[]; // difficult terrain the DM painted ("x,y"); syncZones adds it to `difficult` (DM-only, players get `difficult`)
   obscured?: { dark?: string[]; fog?: string[] };
   winds?: { cells: string[]; at: [number, number] }[];
   // Surfaces on the ground (optional rule Settings.surfaces; shared/surfaces.ts, server/rules/surfaces.ts): "x,y" -> fire,

@@ -26,11 +26,12 @@ import { CONDITIONS } from '../../shared/statblock.ts';
 import { surfaceFightOver, surfaceRound, surfaceThrow } from './surfaces.ts';
 import { afterTurn, fightOver as abilitiesFightOver, lairTurn, turnStart as abilityTurnStart, useAbility } from './monster-actions.ts';
 import { backMsg, charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
-import { moveFeet, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
+import { moveCost, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
 import { boxesSee, seesCreature } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
+import { battleFightOver, escapeGrapple, grapple, release, seenClearlyBy, surprisedAt } from './bactions.ts';
 import {
-  addCond, adjFt, asOneHit, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, hostile, initRoll, isFightCond, isOut,
+  addCond, addDash, adjFt, asOneHit, attackRoll, bodies, checkRoll, damage, dropConds, dropHelp, freeAt, freshEconomy, ftPer, gap, has, hostile, initRoll, isDash, isFightCond, isOut,
   fightHooks, name, natOf, pointFt, provoke, rollEv, setDead, settle, signed, sizeSq, skillMsg, spellHooks, stamp, standUp, stuckBy, forced, applyHit, type Hit,
 } from './core.ts';
 
@@ -87,7 +88,7 @@ export function advance(ctx: Ctx, skip?: (tokenId: Id) => boolean, ended?: Id) {
   recordStep(s); // fight replay: how the turn ended, before the next one starts (a monster's turn and the next in one action)
   const { c } = current(ctx);
   if (c) {
-    dropConds(c, x => x === 'dashing' || x === 'disengaged');
+    dropConds(c, x => isDash(x) || x === 'disengaged');
     spellTurnEnd(ctx, c); // end-of-turn saves (Hold Person)
     hooks.turnEnd(ctx, c);
     afterTurn(ctx, c); // repeat saves against monster abilities, other creatures' legendary actions
@@ -145,19 +146,20 @@ function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number, 
   const fp = ftPer(s);
   const eco = s.combat?.economy[c.id];
   const speed = moveSpeed(c);
-  const crawl = s.combat ? crawlCost(c) : 1; // prone: crawling costs double
-  const budget = s.combat ? Math.max(0, speed - (eco?.moved || 0)) / crawl : speed * 2; // feet
+  const crawl = !!s.combat && crawlCost(c) > 1; // prone: crawling costs one more foot per foot
+  const budget = s.combat ? Math.max(0, speed - (eco?.moved || 0)) : speed * 2; // feet of movement
+  const shown = Math.floor(budget / (crawl ? 2 : 1)); // the feet it could still crawl, for the refusal
   // fewest squares first; among those the one closest to the straight line (looks like walking at it)
   const along = (q: { x: number; y: number }) => Math.hypot(q.x - me.x, q.y - me.y);
-  const to = reachable(scene(s), me, me.size, budget)
+  const to = reachable(scene(s), me, me.size, budget, undefined, crawl)
     .filter(q => gap(s, { ...q, size: me.size }, t) <= rangeFt && freeAt(s, q.x, q.y, me.size, me.id))
     .sort((a, b) => a.ft - b.ft || a.steps - b.steps || along(a) - along(b))[0];
-  if (!to) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: Math.floor(budget) });
+  if (!to) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: shown });
   const squares = to.path();
   if (squares[0][0] !== me.x || squares[0][1] !== me.y) squares.unshift([me.x, me.y]);
-  const feet = moveFeet(scene(s), squares, fp, me.size); // difficult terrain costs double
-  if (feet > budget + 0.01) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: Math.floor(budget) });
-  if (eco) eco.moved += feet * crawl;
+  const feet = moveCost(scene(s), squares, me.size, crawl, fp); // difficult terrain costs double, crawling one more
+  if (feet > budget + 0.01) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: shown });
+  if (eco) eco.moved += feet;
   const path: Sq[] = segmentClear(scene(s), me, to, me.size) && !scene(s).difficult && !scene(s).zones?.some(z => SPELLS[z.spell]?.shell) ? [[me.x, me.y], [to.x, to.y]] : squares;
   return provokingWalk(ctx, me, path, { then }); // opportunity attacks on the way
 }
@@ -297,16 +299,28 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       return no ?? { data: { done: 'stand' } };
     }
     case 'dash-bonus': // Expeditious Retreat
-      addCond(c, 'dashing');
+      addDash(c);
       ctx.log('act', msg('log.dash'), { who });
       return { data: { done: 'dash' } };
-    case 'dash':
+    case 'dash': // a second Dash (Cunning Action, Haste) stacks: three times the speed
     case 'dodge':
     case 'disengage':
-      addCond(c, id === 'dash' ? 'dashing' : id === 'dodge' ? 'dodging' : 'disengaged');
+      if (id === 'dash') addDash(c);
+      else addCond(c, id === 'dodge' ? 'dodging' : 'disengaged');
       ctx.log('act', msg(`log.${id}`), { who });
       return { data: { done: id } };
+    case 'ready': // the `ready` action says what and when (server/rules/bactions.ts)
+      return refuse('err.readyHow');
+    case 'grapple': // server/rules/bactions.ts
+      return grapple(ctx, c, me, targets);
+    case 'escape-grapple':
+      return escapeGrapple(ctx, c);
+    case 'release':
+      return release(ctx, c);
     case 'hide': {
+      // PHB: not while a foe sees you clearly (no cover, no dim light or darkness between you)
+      const seer = seenClearlyBy(ctx, c, me);
+      if (seer) return refuse('err.hideSeen', { name: name(seer) });
       const total = checkRoll(ctx, c, 'stealth', 'Stealth (Hide)').total;
       const watchers = bodies(s).filter(b => hostile(c, b.c) && !isOut(b.c));
       const dc = Math.max(0, ...watchers.map(b => 10 + checkBonus(b.c.sheet, 'perception')));
@@ -322,12 +336,18 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       if (isRefusal(r)) return r;
       if (r.c.id === c.id) return refuse('err.helpSelf');
       if (hostile(c, r.c)) return refuse('err.helpAllies');
-      // 5e: you distract a creature within 5 ft of you; the ally gets advantage against it
-      if (!bodies(s).some(b => hostile(c, b.c) && !isOut(b.c) && gap(s, me, b.t) <= adjFt(s))) return refuse('err.helpEnemy');
+      // 5e: with an attack, you distract a creature within 5 ft of you and the ally's next attack against it has
+      // advantage (o.item: that creature's token; none: the nearest); 'check': advantage on the ally's next ability check
+      const near = bodies(s).filter(b => hostile(c, b.c) && !isOut(b.c) && gap(s, me, b.t) <= adjFt(s)).sort((x, y) => gap(s, me, x.t) - gap(s, me, y.t));
+      const check = o.item === 'check';
+      const foe = check ? undefined : o.item ? near.find(b => b.t.id === o.item) : near[0];
+      if (!check && !foe) return refuse(o.item ? 'err.helpFoeFar' : 'err.helpEnemy');
+      dropHelp(r.c);
       addCond(r.c, 'helped', ctx);
-      spellHooks.timed?.(ctx, r.c, 'helped', { end: 'start', of: c.id }); // unused, it ends when the helper's next turn starts
-      ctx.log('act', msg('log.helps', { target: name(r.c) }), { who });
-      return { data: { helped: name(r.c) } };
+      (r.c.resources ??= {})[`_helpvs:${foe ? foe.t.id : 'check'}`] = 1;
+      if (s.combat) spellHooks.timed?.(ctx, r.c, 'helped', { end: 'start', of: c.id }); // it lasts until the helper's next turn starts
+      ctx.log('act', foe ? msg('log.helpsVs', { target: name(r.c), foe: name(foe.c) }) : msg('log.helpsCheck', { target: name(r.c) }), { who });
+      return { data: { helped: name(r.c), ...(foe ? { against: name(foe.c) } : { check: true }) } };
     }
     case 'shove': {
       const r = liveTarget(ctx, targets);
@@ -394,7 +414,7 @@ const charOfActor = (ctx: Ctx, id?: Id) => {
 const hasteOk = (action: string) => action.startsWith('w:') || ['act:dash', 'act:disengage', 'act:hide'].includes(action);
 /** An attack or a spell (or anything else that hurts someone): what a player can't do with no DM at the table. */
 export const hostileEntry = (e: HotbarEntry) =>
-  e.kind === 'spell' || e.kind === 'weapon' || e.id === 'act:throw' || e.id === 'act:shove' || (e.target !== 'self' && !!e.damage && !/heal/i.test(e.damage));
+  e.kind === 'spell' || e.kind === 'weapon' || e.id === 'act:throw' || e.id === 'act:shove' || e.id === 'act:grapple' || (e.target !== 'self' && !!e.damage && !/heal/i.test(e.damage));
 
 /** A target that can't be picked: a charmed creature's charmer (for anything hostile), a banished or ethereal one. */
 function targetBlock(s: Ctx['state'], c: Character, entry: HotbarEntry, tl: Token[]): Refusal | undefined {
@@ -432,7 +452,9 @@ fightHooks.join = (ctx, c) => {
 };
 
 export const combatHandlers: Record<string, Handler> = {
-  startCombat(ctx, a: { tokens?: Id[] }) {
+  /** `surprised`: the tokens that are surprised (none: the DM's marks, or hidden attackers' Stealth against passive
+   *  Perception; bactions.ts surprisedAt). */
+  startCombat(ctx, a: { tokens?: Id[]; surprised?: Id[] }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM starts a fight';
     const s = ctx.state;
     if (s.combat) return 'A fight is already on';
@@ -455,6 +477,8 @@ export const combatHandlers: Record<string, Handler> = {
     if (fighters.some(f => f.c.side === 'party') && !fighters.some(f => f.c.side === 'enemy') && !fighters.some(x => fighters.some(y => hostile(x.c, y.c))))
       for (const f of fighters) if (f.c.kind === 'npc' && f.c.side === 'neutral') { f.c.side = 'enemy'; ctx.log('act', msg('log.turnsHostile', { name: name(f.c) })); }
     delete s.rest; // a fight ends the short rest's hit dice moment (server/rules/hitdice.ts)
+    if (a.surprised?.some(id => !tokenOf(s, id))) return 'No such token';
+    const surprised = surprisedAt(ctx, fighters, a.surprised); // before the fight's conditions (hidden) are cleared
     // table rule: PCs of online players wait at the end of the order until their player rolls (rollInitiative)
     const self = (c: Character) => !!s.settings.playersRollInit && humanPlays(s, c);
     const rolled = fighters.map(({ t, c }) => {
@@ -471,10 +495,16 @@ export const combatHandlers: Record<string, Handler> = {
     const shown = rolled.filter(r => !tokenOf(s, r.tokenId)?.hidden);
     if (shown.length < rolled.length) ctx.log('sys', initLine(rolled), { secret: true });
     if (shown.length) ctx.log('sys', initLine(shown));
+    // surprised: no move or action on its first turn, no reaction until that turn ends (bactions.ts turnStart / turnEnd)
+    for (const f of surprised) {
+      addCond(f.c, 'surprised');
+      s.combat.economy[f.c.id].reaction = false;
+    }
+    if (surprised.length) ctx.log('act', msg('log.surprised', { names: surprised.map(f => name(f.c)).join(', ') }));
     logDifficulty(ctx); // the rating against the table's difficulty setting (secret)
     lairTurn(ctx); // nobody at 20 or above: the lair acts first
     startTurn(ctx);
-    return { data: { order: rolled.map(r => ({ token: r.tokenId, name: name(r.c), init: r.init })) } };
+    return { data: { order: rolled.map(r => ({ token: r.tokenId, name: name(r.c), init: r.init })), ...(surprised.length ? { surprised: surprised.map(f => name(f.c)) } : {}) } };
   },
 
   /** DM: give a creature back its action / bonus action / reaction / movement / a gambit, or everything. */
@@ -594,6 +624,7 @@ export const combatHandlers: Record<string, Handler> = {
     for (const c of Object.values(s.characters)) dropConds(c, x => isFightCond(x) || x === 'prone'); // after the fight everyone gets up
     for (const t of Object.values(scene(s)?.tokens || {})) delete t.seenAt; // squares given away by attacking
     spellFightOver(ctx);
+    battleFightOver(ctx); // readied actions (bactions.ts)
     surfaceFightOver(ctx); // fire and steam are gone
     ctx.log('sys', msg('log.fightOver'));
     itemsFightOver(ctx); // Ring of Regeneration, Sword of Wounding (server/rules/items.ts)
@@ -648,7 +679,7 @@ export const combatHandlers: Record<string, Handler> = {
     // the AI DM plays its creatures "like a player" (use_action): the turn, the economy and conditions count; only the
     // human DM may overrule them
     if (player || ctx.actor.role === 'ai') {
-      const why = turnBlock(s, c, entry.cost, entry.kind === 'weapon', hasteOk(a.action));
+      const why = turnBlock(s, c, entry.cost, entry.kind === 'weapon' || a.action === 'act:grapple', hasteOk(a.action)); // a grapple is one of the Attack action's attacks
       if (why) return why;
       const stuck = stuckBy(c);
       if (stuck) return refuse('err.stuck', { name: name(c), _cond: `cond.${stuck}` });
@@ -705,11 +736,12 @@ export const combatHandlers: Record<string, Handler> = {
     // Extra Attack: the Attack action's first weapon attack spends the action and leaves hooks.attacks - 1
     const eco = s.combat?.economy[c.id];
     // Haste's extra action: one weapon attack, Dash, Disengage or Hide once the action is spent
-    if (eco && entry.cost === 'action' && !eco.action && eco.hasteAction && hasteOk(a.action) && !(kind === 'w' && eco.attacks)) {
+    const attackish = kind === 'w' || a.action === 'act:grapple'; // Grapple replaces one attack of the Attack action (PHB)
+    if (eco && entry.cost === 'action' && !eco.action && eco.hasteAction && hasteOk(a.action) && !(attackish && eco.attacks)) {
       eco.hasteAction = false;
       return r;
     }
-    if (eco && kind === 'w' && entry.cost === 'action') {
+    if (eco && attackish && entry.cost === 'action') {
       if (!eco.action && eco.attacks) {
         eco.attacks--;
         return r;
@@ -771,7 +803,7 @@ export const combatHandlers: Record<string, Handler> = {
     for (const c of rested) {
       dropConds(c, isFightCond);
       if (a.kind === 'long') {
-        c.resources = Object.fromEntries(Object.entries(c.resources || {}).filter(([k]) => k.startsWith('chg:') || k === 'raised')); // item charges come back by their dice (items.ts rest); Raise Dead's penalty fades in spellRested
+        c.resources = Object.fromEntries(Object.entries(c.resources || {}).filter(([k]) => k.startsWith('chg:') || k === 'raised' || k === 'exhHp')); // item charges come back by their dice (items.ts rest); Raise Dead's penalty fades in spellRested
         Object.assign(c.sheet.hp, { cur: c.sheet.hp.max, temp: 0 });
         dropConds(c, x => x === 'down' || x === 'stable' || x === 'prone');
         c.deathSaves = undefined;

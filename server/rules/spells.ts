@@ -11,6 +11,7 @@ import { weaponAttack } from './combat.ts';
 import { answerFeature, hooks as classHooks, type CastingInfo } from './classes.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { answerOpportunity } from './opportunity.ts';
+import { answerReady } from './bactions.ts';
 import { giveAway } from '../sight.ts';
 import { globeBlocks, inSilence, shellBlocks, zoneCast, zoneShift, zoneTurnEnd, zoneTurnStart } from './zones.ts';
 import { maxDice, typeOf } from './spell-conds.ts';
@@ -20,7 +21,7 @@ import {
   afterCast, arrowAfter, banishToken, controlTurnEnd, controlTurnStart, effectGone, fleeWhispers, heatAfter, keepUp, landNear, metalOf, reachBlock, ridersTurnEnd, ridersTurnStart,
   roundsFor, sealed, sleepless, summon, targetFreed, unaffected, vineAt, weaponStrike,
 } from './control.ts';
-import { boxesSee } from '../../shared/vision.ts';
+import { boxesSee, coverOf } from '../../shared/vision.ts';
 import { doorGap } from '../../shared/doors.ts';
 import { lineOf, parseLine } from '../../shared/items.ts';
 import { charOfToken, controls, newId, refuse, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
@@ -419,6 +420,7 @@ function answerCounter(ctx: Ctx, x: Character, ask: ReactionAsk, yes: boolean) {
 function answer(ctx: Ctx, c: Character, yes: boolean, expired = false) {
   const ask = c.ask as ReactionAsk;
   c.ask = undefined;
+  if (ask.ready) return answerReady(ctx, c, ask.ready, yes, expired); // a readied action (server/rules/bactions.ts)
   if (ask.oa) return answerOpportunity(ctx, c, ask.oa, yes, expired); // the walk goes on after it
   if (ask.feature) return void (yes && answerFeature(ctx, c, ask.feature, ask.by)); // a class reaction
   if (ask.counter) return answerCounter(ctx, c, ask, yes && canReact(ctx, c, 'counterspell'));
@@ -477,6 +479,31 @@ export function escapeSpell(ctx: Ctx, c: Character): Result {
   const ok = total >= dc;
   if (ok) freeTarget(ctx, h.x, h.e, c.id);
   return { data: { escaped: ok, total } };
+}
+
+/** Ready with a spell (server/rules/bactions.ts): it is cast now and held until the trigger. The slot (or an innate
+ *  use) is spent now, and holding it takes concentration: an effect with no targets that ends quietly when the spell
+ *  is let go, lapses, or concentration breaks (then the spell is lost). Returns the slot and the effect's id. */
+export function readySpell(ctx: Ctx, c: Character, key: string, want?: number): { slot: number; effect: Id } | Refusal {
+  const sp = SPELLS[key];
+  if (!sp) return refuse('err.unknownAction');
+  let slot = 0;
+  const per = innateOf(c.sheet, key);
+  if (per !== undefined) {
+    if (per > 0 && used(c, dayKey(key)) >= per) return refuse('err.noneLeft');
+    if (per > 0) (c.resources ??= {})[dayKey(key)] = used(c, dayKey(key)) + 1;
+    slot = sp.lvl;
+  } else if (sp.lvl) {
+    const r = pickSlot(c, sp.lvl, want);
+    if (isRefusal(r)) return r;
+    slot = r;
+    spendSlot(c, slot);
+  }
+  endConcentration(ctx, c);
+  const e: SpellEffect = { id: newId('e'), spell: key, slot, left: 10, targets: [], conc: true, set: stamp(ctx.state), held: true };
+  effectsOf(c).push(e);
+  addCond(c, 'concentrating');
+  return { slot, effect: e.id };
 }
 
 export const spellHandlers: Record<string, Handler> = {
@@ -785,7 +812,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         const r = saves(ctx, c, key, { ...sp, dmg: undefined }, chars, 0, st.spellDc, slot);
         return { data: { ...r.data, damage: lureAfter(ctx, c, key, sp, r.failedAll, dmg) }, hold: none };
       }
-      const r = saves(ctx, c, key, sp, chars, rolled, st.spellDc, slot, splitRoll(), pullFrom);
+      const r = saves(ctx, c, key, sp, chars, rolled, st.spellDc, slot, splitRoll(), pullFrom, key === 'sacred flame' ? undefined : pullFrom || me); // Sacred Flame: no benefit from cover
       if (sp.flee) fleeWhispers(ctx, c, r.failedAll); // Dissonant Whispers: its reaction goes on running away
       return { data: r.data, hold: { ...hold0, targets: r.failed } };
     }
@@ -845,7 +872,7 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
         settle(ctx, `${who}: ${nm}`, inside.map(b => ({ char: b.c.id, damage: rolled, type: sp.type, cond: sp.cond, spell: true })));
         return { data: { affected: inside.map(b => name(b.c)), damage: rolled }, hold: { targets: conds.length ? inside.map(b => b.c.id) : [], at } };
       }
-      const r = saves(ctx, c, key, sp, inside.map(b => b.c), rolled, st.spellDc, slot, splitRoll());
+      const r = saves(ctx, c, key, sp, inside.map(b => b.c), rolled, st.spellDc, slot, splitRoll(), undefined, from); // cover from the point of origin
       return { data: r.data, hold: { targets: r.failed, at } };
     }
     case 'auto': {
@@ -1070,7 +1097,16 @@ function resolve(ctx: Ctx, c: Character, me: Token, key: string, sp: SpellDef, s
 }
 
 /** Saving throws against one damage roll: failed = full damage and the conditions, saved = half or none. */
-export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Character[], rolled: number, dc: number, slot = sp.lvl, split?: { n: number; type: string }, pullFrom?: Token) {
+/** `origin`: where the effect comes from (an area's point of origin, the caster): walls and creatures between it and
+ *  the target give cover, +2 (half) or +5 (three-quarters) to DEX saves (PHB, as for attacks: core.ts coverAc). */
+export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: Character[], rolled: number, dc: number, slot = sp.lvl, split?: { n: number; type: string }, pullFrom?: Token, origin?: { x: number; y: number; size: number }) {
+  const s0 = ctx.state;
+  const coverFor = (x: Character) => {
+    const tt = origin && sp.save === 'dex' ? tokenOfChar(s0, x.id) : undefined;
+    if (!tt) return 0;
+    const others = bodies(s0).filter(b => b.c.id !== c.id && b.c.id !== x.id && !has(b.c, 'dead')).map(b => b.t);
+    return coverOf(scene(s0), origin!, tt, others);
+  };
   const hits: Hit[] = [];
   const out: Record<string, string> = {};
   const failed: Id[] = []; // failed and caught by its condition
@@ -1106,7 +1142,8 @@ export function saves(ctx: Ctx, c: Character, key: string, sp: SpellDef, chars: 
     }
     const fighting = sp.fightAdv && !!ctx.state.combat && hostile(c, x); // Charm Person: advantage while you fight it
     const circle = has(x, 'circle of power'); // advantage against spells, and a save takes no damage
-    const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','), dc, (fighting ? 1 : 0) + (circle ? 1 : 0), { spell: key, by: c.id });
+    const cover = coverFor(x);
+    const sv = saveRoll(ctx, x, sp.save!, sp.cond?.split(','), dc, (fighting ? 1 : 0) + (circle ? 1 : 0), { spell: key, by: c.id, ...(cover ? { cover } : {}) });
     const ok = sv >= dc;
     const dmg = classHooks.saveDamage({ ctx, c: x, ab: sp.save!, saved: ok, half: !!sp.half, rolled, amount: ok ? (sp.half && !circle ? Math.floor(rolled / 2) : 0) : rolled }); // Evasion
     const dealt = sp.noKill ? Math.min(dmg, Math.max(0, x.sheet.hp.cur + x.sheet.hp.temp - 1)) : dmg; // Harm leaves 1 HP

@@ -9,7 +9,7 @@ import { NOTE_ENTRIES, noteAsk } from '../shared/spells/notes.ts';
 import { en } from '../shared/i18n/en.ts';
 import { boxesSee } from '../shared/vision.ts';
 import { cellFeet, isFine } from '../shared/grid.ts';
-import { acOf, speedOf, statsOf } from '../shared/spells.ts';
+import { acOf, moveSpeed, statsOf } from '../shared/spells.ts';
 import { memKey } from '../shared/memory.ts';
 import { hdText, hitDice } from '../shared/hitdice.ts';
 import { adjFt, coverAc, gap } from './rules/core.ts';
@@ -142,7 +142,7 @@ export function seatLook(s: GameState, pid: Id, label: string): string {
     const mine = turnInfo(s).charId === me.id;
     const eco = cb.economy[me.id];
     if (mine && eco) {
-      const speed = speedOf(me) * (me.conditions.includes('dashing') ? 2 : 1); // as core move counts it
+      const speed = moveSpeed(me); // as core move counts it
       L.push(`It is YOUR turn: action ${eco.action ? 'ready' : 'used'}${eco.attacks ? ` (${eco.attacks} more attack${eco.attacks > 1 ? 's' : ''})` : ''}, bonus action ${eco.bonus ? 'ready' : 'used'}, ${Math.max(0, Math.floor(speed - eco.moved))} of ${speed} ft movement left, ${eco.creative} gambits left. End it with end_turn.`);
     } else L.push(`Now: ${turnId ? nm(turnId) : 'someone you cannot see'}'s turn. Not yours: wait.`);
   }

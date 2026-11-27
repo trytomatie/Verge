@@ -7,6 +7,7 @@ import { hotbarOf } from '../../shared/hotbar.ts';
 import { acOf, speedOf } from '../../shared/spells.ts';
 import type { Character } from '../../shared/types.ts';
 import * as barb from '../../server/rules/classes/barbarian.ts';
+import * as bact from '../../server/rules/bactions.ts';
 import type { RollInfo } from '../../server/rules/classes.ts';
 import { DM, P1, fight } from './helper.ts';
 
@@ -25,6 +26,12 @@ function rollAdv(c: Character, kind: 'save' | 'check', ability: RollInfo['abilit
   let n = 0;
   const ctx = { log() {}, emit() {}, state: {} } as unknown as RollInfo['ctx'];
   barb.roll({ ctx, c, kind, key: ability, ability, adv: d => void (n += d), bonus: '' });
+  return n;
+}
+/** Exhaustion's advantage on a save or check (server/rules/bactions.ts, for every creature). */
+function tiredAdv(c: Character, kind: 'save' | 'check', ability: RollInfo['ability']) {
+  let n = 0;
+  bact.roll({ ctx: {} as RollInfo['ctx'], c, kind, key: ability, ability, adv: d => void (n += d), bonus: '' });
   return n;
 }
 const dmg = (c: Character, amount: number, type?: string) => barb.damaged({ ctx: {} as never, c, amount, type });
@@ -195,7 +202,7 @@ test('berserker: Frenzy right after raging, a bonus attack on later turns, exhau
   f.table.act(DM, { type: 'restoreEconomy', char: 'hero', what: 'bonus' });
   f.use('feat:rage'); // ends the rage
   assert.deepEqual(f.hero().conditions.filter(x => x !== 'reckless'), ['exhaustion:1']);
-  assert.equal(rollAdv(f.hero(), 'check', 'wis'), -1); // exhaustion 1: disadvantage on checks
+  assert.equal(tiredAdv(f.hero(), 'check', 'wis'), -1); // exhaustion 1: disadvantage on checks
   assert.match(logText(f), /exhausted \(level 1\)/);
   // Frenzy only right after starting the rage
   round(f);
@@ -213,7 +220,7 @@ test('berserker: Frenzy right after raging, a bonus attack on later turns, exhau
   assert.deepEqual(g.hero().conditions, ['exhaustion:1']);
   g.hero().conditions = ['exhaustion:3'];
   assert.equal(speedOf(g.hero()), 15); // level 2+: half speed
-  assert.equal(rollAdv(g.hero(), 'save', 'con'), -1); // level 3+: disadvantage on saves
+  assert.equal(tiredAdv(g.hero(), 'save', 'con'), -1); // level 3+: disadvantage on saves
   g.table.act(DM, { type: 'rest', kind: 'long' });
   assert.deepEqual(g.hero().conditions, ['exhaustion:2']);
 });

@@ -14,7 +14,7 @@ import type { Character, Token } from '../../../shared/types.ts';
 import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { resist, sheetCost, spendUse, type AttackInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
-import { addCond, bodies, dropConds, adjFt, ftPer, gap, has, hostile, isOut, name, rollEv, saveRoll, setDead, stamp } from '../core.ts';
+import { addCond, addDash, bodies, dropConds, adjFt, gap, has, hostile, isOut, name, rollEv, saveRoll, setExhaustion, stamp } from '../core.ts';
 import type { AttackSpec } from '../core.ts';
 import { endConcentration } from '../spells.ts';
 
@@ -99,7 +99,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       if (totemOf(c) !== 'eagle') return refuse('err.needsEagle');
       if (!has(c, 'raging')) return refuse('err.notRaging');
       if (wearsHeavy(c)) return refuse('err.rageHeavy');
-      addCond(c, 'dashing');
+      addDash(c);
       ctx.log('act', msg('log.eagleDash'), { who });
       return done(f);
   }
@@ -118,15 +118,6 @@ function settleFrenzy(ctx: Ctx, c: Character) {
   if (!has(c, 'frenzied') || has(c, 'raging')) return;
   dropConds(c, x => x === 'frenzied');
   setExhaustion(ctx, c, exhaustionOf(c) + 1);
-}
-
-function setExhaustion(ctx: Ctx, c: Character, n: number) {
-  n = Math.max(0, Math.min(6, n));
-  dropConds(c, x => x.startsWith('exhaustion:'));
-  if (!n) return;
-  addCond(c, `exhaustion:${n}`);
-  ctx.log('act', msg('log.exhaustion', { name: name(c), n }));
-  if (n >= 6) setDead(ctx, c);
 }
 
 /** Rage: no casting spells (racial or feat spells); a magic item's spell (a potion, a wand) still works.
@@ -182,7 +173,7 @@ export function attacks(c: Character) {
 /** Rage stays only while you attack foes or get hurt: remember that it happened since the last turn end. */
 const feed = (c: Character) => void (hasFeature(c, 'rage') && (res(c)._fed = 1));
 
-/** Reckless Attack, Rage upkeep, Wolf totem, exhaustion 3+. */
+/** Reckless Attack, Rage upkeep, Wolf totem. */
 export function attack(x: AttackInfo) {
   const { att, tgt, a, ctx } = x, s = ctx.state;
   if (hostile(att, tgt)) feed(att);
@@ -195,8 +186,6 @@ export function attack(x: AttackInfo) {
     const wolf = bodies(s).find(b => b.c.id !== att.id && b.c.side === att.side && has(b.c, 'raging') && totemOf(b.c) === 'wolf' && hasFeature(b.c, 'totem-spirit') && hostile(b.c, tgt) && gap(s, b.t, x.ttok) <= adjFt(s));
     if (wolf) x.adv(1, 'wolf totem');
   }
-  // shortcut: exhaustion effects live here because Frenzy is its only source; move them to core when another one appears
-  if (exhaustionOf(att) >= 3) x.adv(-1, 'exhausted');
 }
 
 /** Rage: extra damage on Strength melee weapon hits. Brutal Critical: extra weapon dice on a melee crit, rolled
@@ -238,7 +227,7 @@ function relentless(x: DamageInfo) {
   return sv >= dc ? cost.leaving(hp.temp + hp.cur - 1) : n;
 }
 
-/** Rage: advantage on STR checks and saves. Danger Sense: advantage on DEX saves. Exhaustion. */
+/** Rage: advantage on STR checks and saves. Danger Sense: advantage on DEX saves. */
 export function roll(x: RollInfo) {
   const c = x.c;
   settleFrenzy(x.ctx, c);
@@ -247,8 +236,6 @@ export function roll(x: RollInfo) {
   // Aspect of the Bear: plain STR checks (push, pull, lift, break), not Athletics
   if (x.kind === 'check' && x.key === 'str' && aspectOf(c) === 'bear' && hasFeature(c, 'aspect-of-the-beast')) x.adv(1, 'bear aspect');
   if (x.kind === 'save' && x.ability === 'dex' && hasFeature(c, 'danger-sense') && !NO_SENSE.some(k => has(c, k))) x.adv(1, 'danger sense');
-  const e = exhaustionOf(c);
-  if ((e >= 1 && x.kind === 'check') || (e >= 3 && x.kind === 'save')) x.adv(-1, 'exhausted');
 }
 
 /** Reckless Attack ends; a rage counts down its minute and ends when you are knocked out. */
@@ -270,12 +257,11 @@ export function turnEnd(ctx: Ctx, c: Character) {
   delete r._fed;
 }
 
-/** A frenzy that outlasted the fight costs its exhaustion now; a long rest removes one level. A rest ends
- *  Intimidating Presence (yours and on you) and resets Relentless Rage's DC. */
-export function rest(ctx: Ctx, c: Character, kind: 'short' | 'long') {
+/** A frenzy that outlasted the fight costs its exhaustion now (a long rest then removes one level: bactions.ts). A rest
+ *  ends Intimidating Presence (yours and on you) and resets Relentless Rage's DC. */
+export function rest(ctx: Ctx, c: Character) {
   settleFrenzy(ctx, c);
   delete res(c)._relentless;
   for (const o of Object.values(ctx.state.characters)) if (o.resources && `_ipBy:${c.id}` in o.resources) endFright(ctx, o, c.id);
   for (const k of Object.keys(c.resources || {}).filter(x => x.startsWith('_ipBy:'))) endFright(ctx, c, k.slice(6));
-  if (kind === 'long' && exhaustionOf(c)) setExhaustion(ctx, c, exhaustionOf(c) - 1);
 }

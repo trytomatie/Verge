@@ -28,6 +28,7 @@ import { restDe } from './rest.de.ts';
 import { gearDe } from './gear.de.ts';
 import { flowDe } from './flow.de.ts';
 import { classUiDe } from './classui.de.ts';
+import { bactionsDe } from './bactions.de.ts';
 import { monstersDe } from './monsters.de.ts';
 
 export const de: Record<string, string> = {
@@ -56,6 +57,7 @@ export const de: Record<string, string> = {
   ...restDe, // Trefferwürfel, die Karte der kurzen Rast
   ...gearDe, // ammunition, loading, thrown weapons, spell components, giving potions
   ...classUiDe, // Zauber vorbereiten, ins Zauberbuch schreiben, bekannte Zauber tauschen
+  ...bactionsDe, // Packen, Bereithalten, Überraschung, Erschöpfung, schwieriges Gelände
   ...monstersDe, // Monster nutzen ihren ganzen Werteblock
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
@@ -973,7 +975,7 @@ export const de: Record<string, string> = {
   'hb.disengage': 'Rückzug',
   'hb.disengage.text': 'Bewegen ohne Gelegenheitsangriffe',
   'hb.hide': 'Verstecken',
-  'hb.hide.text': 'Heimlichkeit gegen die passive Wahrnehmung der Feinde',
+  'hb.hide.text': 'Heimlichkeit gegen die passive Wahrnehmung der Feinde. Nicht, solange ein Feind dich deutlich sieht (keine Deckung, helles Licht)',
   'hb.talk': "Sprechen",
   'hb.talk.text': "Sprich eine Kreatur an: der SL antwortet in ihrer Rolle. Eine freie Aktion.",
   'log.talksTo': "spricht {target} an",
@@ -1016,7 +1018,7 @@ export const de: Record<string, string> = {
   'dice.mod': "Bonus auf die Würfel",
   'dice.modReset': "Klicken setzt den Bonus auf +0",
   'hb.help': 'Helfen',
-  'hb.help.text': 'Ein Verbündeter hat Vorteil auf seinen nächsten Angriff (ein Feind höchstens 5 ft von dir entfernt)',
+  'hb.help.text': 'Ein Verbündeter hat Vorteil: auf seinen nächsten Angriff gegen einen Feind höchstens 5 ft von dir (du wählst ihn) oder auf seine nächste Attributsprobe',
   'hb.shove': 'Stoßen',
   'hb.shove.text': 'Athletik-Wettstreit: 5 ft wegstoßen (liegend, wenn der Weg versperrt ist)',
   'hb.heal.text': 'Heilt {dice}',
@@ -1196,7 +1198,7 @@ export const de: Record<string, string> = {
   'log.castsText': 'wirkt {spell}: {text}',
   'log.castsOnText': 'wirkt {spell} auf {target}: {text}',
   'log.casts': 'wirkt {spell}',
-  'log.dash': 'spurtet (doppelte Bewegung in diesem Zug)',
+  'log.dash': 'spurtet (noch einmal seine Bewegungsrate in diesem Zug)',
   'log.dodge': 'weicht aus (Angriffe gegen ihn haben Nachteil)',
   'log.stands': 'steht auf',
   'log.disengage': 'zieht sich zurück',
