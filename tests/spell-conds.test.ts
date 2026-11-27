@@ -91,7 +91,7 @@ test('Magic Weapon: the bar offers higher slots; +2 with a 4th-level slot', () =
 });
 
 test('Enhance Ability: advantage on checks of the picked ability', () => {
-  const { cast, use, rolls, place } = setup({ cls: 'Bard 9', spells: ['Enhance Ability'] });
+  const { cast, use, rolls, place } = setup({ cls: 'Bard 9', spells: ['Enhance Ability'] }, s => void (s.scenes.s1.light = 'dim')); // dim: Hide works without cover
   place(8, 8);
   cast('enhance ability', { targets: ['tw'], item: 'dex' });
   use('wen', 'act:hide');

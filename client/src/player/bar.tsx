@@ -6,7 +6,7 @@ import { type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { add, arrange, type Bar, COLS, loadBar, loadHidden, loadTab, page, place, remove, saveBar, saveHidden, saveTab, type Tab, TABS } from './barLayout.ts';
 import { diceRange, splitDamage } from './dice.ts';
 import uiElements from '../../../assets/ui/elements.json';
-import { entrySpell, hotbarOf } from '../../../shared/hotbar.ts';
+import { READY_TRIGGERS, entrySpell, hotbarOf, readiable } from '../../../shared/hotbar.ts';
 import { SPELLS, acOf, moveSpeed } from '../../../shared/spells.ts';
 import { NOTE_ENTRIES, NOTE_MAX, noteAsk } from '../../../shared/spells/notes.ts';
 import { t, tm } from '../../../shared/i18n/index.ts';
@@ -115,7 +115,8 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
   const cast = (e: HotbarEntry, c: Cast) => (setSlotting(null), go(meta.length ? metaEntry(e, meta) : e, undefined, meta.length ? { ...c, meta } : c));
   // the reaction being offered (Shield while "Cast Shield?" is up): its bar slot answers the prompt, else it
   // would cast a second, useless Shield and the held hit would still land
-  const pick = (e: HotbarEntry) => curtain ? denied() : mine.ask?.spell && e.id === `spell:${mine.ask.spell}` ? void send({ type: 'react', char: mine.id, use: true }) : (e.picks ?setPicking(x => (x ? null : e)) : e.options ? setThrowing(x => (x ? null : e)) : asksSlot(e, !!state.combat) || metaFor(mine, e).length ? (setMeta([]), setSlotting(x => (x ? null : e))) : go(e));
+  const [readying, setReadying] = useState(false); // Ready's "what and when?" form (server/rules/bactions.ts)
+  const pick = (e: HotbarEntry) => curtain ? denied() : e.id === 'act:ready' ? setReadying(x => !x) : mine.ask?.spell && e.id === `spell:${mine.ask.spell}` ? void send({ type: 'react', char: mine.id, use: true }) : (e.picks ?setPicking(x => (x ? null : e)) : e.options ? setThrowing(x => (x ? null : e)) : asksSlot(e, !!state.combat) || metaFor(mine, e).length ? (setMeta([]), setSlotting(x => (x ? null : e))) : go(e));
   // the bag's "Use" on an item that needs a target or a pick: picked here like a click on its bar slot
   const pickRef = useRef(pick);
   pickRef.current = pick;
@@ -363,6 +364,7 @@ export function ActionBar({ state, mine, aim, onPick, onCancel, onSheet, onInven
           <button className="btn" onClick={() => setSlotting(null)}>{t('pl.cancel')}</button>
         </div>
       )}
+      {readying && <ReadyForm state={state} c={mine} entries={hb.entries} onDone={() => setReadying(false)} />}
       {mine.ask && <ReactionAsk c={mine} />}
       <HotkeyBar row={slots.slice(0, cols)} onPick={pick} />
     </div>
@@ -411,18 +413,74 @@ function Tooltip({ e }: { e: HotbarEntry }) {
   );
 }
 
+/** Ready (an action): what to ready (a weapon attack, a spell cast with an action, a common action) and what sets it
+ *  off; sent as the `ready` action. A thing to throw is picked on the map, so Throw is left out here. */
+function ReadyForm({ state, c, entries, onDone }: { state: GameState; c: Character; entries: HotbarEntry[]; onDone: () => void }) {
+  const list = entries.filter(e => readiable(e) && !e.options && !e.disabled);
+  const [action, setAction] = useState(list[0]?.id || '');
+  const [trigger, setTrigger] = useState<(typeof READY_TRIGGERS)[number]>('reach');
+  const me = tokenOfChar(state, c.id);
+  const others = Object.values(state.scenes[state.activeScene]?.tokens || {}).filter(o => o.id !== me?.id && o.charId && !o.prop);
+  const [who, setWho] = useState(others[0]?.id || '');
+  const [text, setText] = useState('');
+  const spell = action.startsWith('spell:');
+  const ok = !!action && (trigger !== 'acts' || !!who) && (trigger !== 'other' || !!text.trim());
+  const submit = () => {
+    if (!ok) return;
+    onDone();
+    void send({ type: 'ready', char: c.id, action, trigger, ...(trigger === 'acts' ? { who } : {}), ...(trigger === 'other' ? { text: text.trim().slice(0, 200) } : {}) });
+  };
+  return (
+    <form className="win col throwmenu readyform" aria-label={t('pl.ready.title')} onSubmit={ev => (ev.preventDefault(), submit())}
+      onKeyDown={ev => ev.key === 'Escape' && (ev.preventDefault(), ev.stopPropagation(), onDone())}>
+      <span className="ttl">{t('pl.ready.title')}</span>
+      <label className="col" style={{ gap: 4 }}>
+        <span className="dim">{t('pl.ready.what')}</span>
+        <select className="field" autoFocus value={action} onChange={ev => setAction(ev.target.value)}>
+          {list.map(e => <option key={e.id} value={e.id}>{nameOf(e)}</option>)}
+        </select>
+      </label>
+      <label className="col" style={{ gap: 4 }}>
+        <span className="dim">{t('pl.ready.when')}</span>
+        <select className="field" value={trigger} onChange={ev => setTrigger(ev.target.value as typeof trigger)}>
+          {READY_TRIGGERS.map(x => <option key={x} value={x}>{t(`pl.ready.trig.${x}`)}</option>)}
+        </select>
+      </label>
+      {trigger === 'acts' && (
+        <label className="col" style={{ gap: 4 }}>
+          <span className="dim">{t('pl.ready.who')}</span>
+          <select className="field" value={who} onChange={ev => setWho(ev.target.value)}>
+            {others.map(o => <option key={o.id} value={o.id}>{charOfToken(state, o.id)?.sheet.name || o.name || '?'}</option>)}
+          </select>
+        </label>
+      )}
+      {trigger === 'other' && (
+        <label className="col" style={{ gap: 4 }}>
+          <span className="dim">{t('pl.ready.text')}</span>
+          <input className="field" maxLength={200} value={text} onChange={ev => setText(ev.target.value)} />
+        </label>
+      )}
+      {spell && <span className="dim">{t('pl.ready.spellNote')}</span>}
+      <div className="row" style={{ gap: 6 }}>
+        <button className="btn gold grow" disabled={!ok}>{t('pl.ready.ok')}</button>
+        <button type="button" className="btn" onClick={onDone}>{t('pl.cancel')}</button>
+      </div>
+    </form>
+  );
+}
+
 /** "Use Shield?": the engine offers a reaction (Character.ask); the answer goes back as `react`. */
 function ReactionAsk({ c }: { c: Character }) {
   const a = c.ask!;
   const answer = (use: boolean) => void send({ type: 'react', char: c.id, use });
-  const title = t(a.feature ? `hb.${a.feature}` : `sp.${a.spell}`); // a class feature or a spell
-  const ask = a.oa ? 'pl.react.opportunity' : a.feature ? 'pl.react.feature' : a.missile ? 'pl.react.missile' : a.spell === 'shield' ? 'pl.react.shield' : a.spell === 'counterspell' ? 'pl.react.counter' : 'pl.react.rebuke';
+  const title = t(a.ready ? 'hb.ready' : a.feature ? `hb.${a.feature}` : `sp.${a.spell}`); // a readied action, a class feature or a spell
+  const ask = a.ready ? 'pl.react.ready' : a.oa ? 'pl.react.opportunity' : a.feature ? 'pl.react.feature' : a.missile ? 'pl.react.missile' : a.spell === 'shield' ? 'pl.react.shield' : a.spell === 'counterspell' ? 'pl.react.counter' : 'pl.react.rebuke';
   return (
     <div className="win col throwmenu" role="alertdialog" aria-label={title}>
       <span className="ttl">{title}</span>
       <span>{t(ask, { name: a.byName, total: a.total ?? 0, ac: a.ac ?? 0, feat: title })}</span>
       <div className="row" style={{ gap: 6 }}>
-        <button className="btn gold grow" autoFocus onClick={() => answer(true)}>{t(a.oa ? 'pl.reactAttack' : a.feature ? 'pl.reactFeature' : 'pl.reactUse')}</button>
+        <button className="btn gold grow" autoFocus onClick={() => answer(true)}>{t(a.ready ? 'pl.reactReady' : a.oa ? 'pl.reactAttack' : a.feature ? 'pl.reactFeature' : 'pl.reactUse')}</button>
         <button className="btn" onClick={() => answer(false)}>{t('pl.reactSkip')}</button>
       </div>
     </div>

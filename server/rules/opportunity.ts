@@ -8,7 +8,7 @@
 // A Polearm Master's polearm reach provokes on the way in too (feats.ts polearmReach).
 import type { Attack, Character, OpportunityPause, Token } from '../../shared/types.ts';
 import type { Sq } from '../../shared/collision.ts';
-import { moveFeet } from '../../shared/collision.ts';
+import { moveCost } from '../../shared/collision.ts';
 import { weaponsOf, humanPlays } from '../../shared/hotbar.ts';
 import { avgDice, splitDmg, weaponInfo } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
@@ -19,6 +19,7 @@ import { isRefusal, weaponAttack } from './combat.ts';
 import { rulesHandlers } from './index.ts';
 import { mobileSafe, polearmReach, sentinelIgnoresDisengage } from './feats.ts';
 import { tacticsOf } from './tactic-hint.ts';
+import { readyStops, triggerReady } from './bactions.ts';
 
 const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'petrified']; // core.ts STUCK
 /** Can't keep walking after the attack (or at all). */
@@ -85,17 +86,19 @@ export function provokingWalk(ctx: Ctx, t: Token, path: Sq[], o: WalkOpts = {}):
   const s = ctx.state, c = charOfToken(s, t.id);
   const eco = c && s.combat?.economy[c.id];
   if (spellHooks.fence) path = spellHooks.fence(ctx, t, path); // Antilife Shell: it stops at the barrier
-  if (o.count && eco) eco.moved += moveFeet(moveScene(s, c), path, undefined, t.size); // difficult terrain costs double (not for flyers)
+  if (o.count && eco) eco.moved += moveCost(moveScene(s, c), path, t.size, !!c && has(c, 'prone')); // difficult terrain costs double (not for flyers), crawling one more
   const end = path[path.length - 1];
   const plain = () => void walk(ctx, t, end[0], end[1], false, path, o.run);
   if (!s.combat || !c || path.length < 2) return plain();
   // Disengaged: only Sentinels still swing; Mobile: no swing from foes it attacked in melee this turn (server/rules/feats.ts)
   const free = (f: Character) => (!has(c, 'disengaged') || sentinelIgnoresDisengage(f)) && !mobileSafe(ctx, c, f);
   const foes = bodies(s).filter(b => b.t.id !== t.id && !o.done?.includes(b.c.id) && hostile(b.c, c) && ready(ctx, b.c) && reachOf(b.c) > 0 && !holdsBack(ctx, b.c) && free(b.c) && seesMover(ctx, b.c, c));
-  if (!foes.length) return plain();
+  const pts = dense(path, !!o.free);
+  // readied actions waiting for a creature to come within reach or range (server/rules/bactions.ts)
+  const rd = readyStops(ctx, c, t, pts, o.done || []);
+  if (!foes.length && rd.at < 0) return plain();
   // where the walk leaves each reach (positions counted by the square the mover stands on), or enters a Polearm
   // Master's polearm reach (feats.ts): the first of the two
-  const pts = dense(path, !!o.free);
   let at = -1, who: typeof foes = [];
   for (const f of foes) {
     const reach = reachOf(f.c), pole = polearmReach(f.c);
@@ -107,6 +110,13 @@ export function provokingWalk(ctx: Ctx, t: Token, path: Sq[], o: WalkOpts = {}):
     if (at < 0 || i < at) (at = i), (who = [f]);
     else if (i === at) who.push(f);
   }
+  // a readied trigger first (or at the same spot): it goes off there, the opportunity attacks wait for their own spot
+  let readiers: typeof rd.who = [];
+  if (rd.at >= 0 && (at < 0 || rd.at <= at)) {
+    if (rd.at < at || at < 0) who = [];
+    at = rd.at;
+    readiers = rd.who;
+  }
   if (at < 0) return plain();
   // off-grid walks (WASD, approach) stop on the square they leave the reach from: the swing must reach them
   const stop = { x: Math.round(pts[at].x), y: Math.round(pts[at].y), seg: pts[at].seg };
@@ -114,7 +124,7 @@ export function provokingWalk(ctx: Ctx, t: Token, path: Sq[], o: WalkOpts = {}):
   if (walked.length > 1) walk(ctx, t, stop.x, stop.y, false, walked, o.run);
   const tail = path.slice(Math.max(1, stop.seg));
   if (tail[0] && tail[0][0] === stop.x && tail[0][1] === stop.y) tail.shift();
-  const pause: OpportunityPause = { id: newId('oa'), token: t.id, path: [[stop.x, stop.y], ...tail], ...(o.free ? { free: true } : {}), ...(o.then ? { then: o.then } : {}), done: [...(o.done || []), ...who.map(f => f.c.id)] };
+  const pause: OpportunityPause = { id: newId('oa'), token: t.id, path: [[stop.x, stop.y], ...tail], ...(o.free ? { free: true } : {}), ...(o.then ? { then: o.then } : {}), done: [...(o.done || []), ...who.map(f => f.c.id), ...readiers.map(f => f.c.id)] };
   let waiting = false;
   for (const f of who) {
     if (asksPlayer(ctx, f.c)) {
@@ -123,6 +133,7 @@ export function provokingWalk(ctx: Ctx, t: Token, path: Sq[], o: WalkOpts = {}):
       waiting = true;
     } else strike(ctx, f.c, f.t, t);
   }
+  for (const f of readiers) if (triggerReady(ctx, f.c, t, pause) === 'wait') waiting = true;
   if (waiting) return { data: { paused: 'reaction', at: [stop.x, stop.y] } };
   if (stopped(c)) return { data: { stopped: true, at: [stop.x, stop.y] } };
   return provokingWalk(ctx, t, pause.path, { free: o.free, then: o.then, done: pause.done });
@@ -139,7 +150,14 @@ export function interrupted(r: Result) {
 export function answerOpportunity(ctx: Ctx, c: Character, pause: OpportunityPause, yes: boolean, expired = false) {
   const s = ctx.state, t = tokenOf(s, pause.token), me = tokenOfChar(s, c.id);
   if (yes && t && me && !isOut(c) && !INCAP.some(x => has(c, x)) && s.combat?.economy[c.id]?.reaction) strike(ctx, c, me, t);
-  if (expired || !t || Object.values(s.characters).some(x => x.ask?.oa?.id === pause.id)) return;
+  if (!expired) resumeWalk(ctx, pause);
+}
+
+/** A paused walk goes on once nobody is deciding about it any more (an opportunity attack or a readied action, both
+ *  Character.ask): the rest of the path, then the paused action from where the mover stands. */
+export function resumeWalk(ctx: Ctx, pause: OpportunityPause) {
+  const s = ctx.state, t = tokenOf(s, pause.token);
+  if (!t || Object.values(s.characters).some(x => x.ask?.oa?.id === pause.id || x.ask?.ready?.oa?.id === pause.id)) return;
   const mover = charOfToken(s, t.id);
   if (!mover || stopped(mover)) return;
   // the rest of the walk (it may stop again at the next reach), then the paused action from there

@@ -2,7 +2,7 @@
 // it, the engine (server/rules) resolves `use` through the same entries, so both agree on what exists.
 import { english, msg } from './i18n/index.ts';
 import type { Hotbar, HotbarEntry, Throwable } from './rules-api.ts';
-import type { Attack, Character, Economy, GameState, Id, Player } from './types.ts';
+import type { Attack, Character, Economy, GameState, Id, Player, ReadyAction } from './types.ts';
 import { SPELLS, castsAs, dayKey, innateOf, innateSpells, mod, rangeOf, ridersOf, spellCount, spellDice, spellKey, splitDmg, statsOf, title, upcasts, weaponInfo, type SpellDef } from './spells.ts';
 
 import { CLASSES, FEATURES, alwaysPrepared, type Feature } from './classes/index.ts';
@@ -34,8 +34,17 @@ export const COMMON: { id: string; name: string; target: HotbarEntry['target']; 
   { id: 'hide', name: 'Hide', target: 'self' },
   { id: 'help', name: 'Help', target: 'token', ally: true },
   { id: 'shove', name: 'Shove', target: 'token' },
+  { id: 'grapple', name: 'Grapple', target: 'token' }, // one attack of the Attack action (server/rules/bactions.ts)
+  { id: 'ready', name: 'Ready', target: 'self' }, // the bar opens a "what and when?" form; it sends the `ready` action
   { id: 'talk', name: 'Talk', target: 'token' }, // a free action: address one creature (the AI DM answers)
 ];
+
+/** Ready (server/rules/bactions.ts): the triggers, and what can be readied (a weapon attack, a spell cast with an
+ *  action, or one of the common actions). The bar's Ready form offers the same. */
+export const READY_TRIGGERS: ReadyAction['trigger'][] = ['reach', 'range', 'attacks', 'acts', 'other'];
+const READY_ACTS = ['act:dash', 'act:disengage', 'act:dodge', 'act:hide', 'act:help', 'act:grapple', 'act:shove', 'act:throw'];
+export const readiable = (e: HotbarEntry) =>
+  e.kind === 'weapon' || (e.id.startsWith('spell:') && SPELLS[entrySpell(e.id)]?.time === 'action') || READY_ACTS.includes(e.id);
 
 /** Weapons from the sheet (spells listed as attacks are left out), plus an unarmed strike. */
 export function weaponsOf(c: Character): Attack[] {
@@ -410,7 +419,21 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     out.push(e);
   }
   out.push(...abilityEntries(c, s)); // a stat block's breath weapons, legendary and lair actions (shared/monster-actions.ts)
-  for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : a.id === 'shove' ? 'bonus' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'shove' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
+  for (const a of COMMON) out.push({ id: `act:${a.id}`, name: a.name, nameMsg: msg(`hb.${a.id}`), kind: 'action', cost: a.id === 'talk' ? 'free' : a.id === 'shove' ? 'bonus' : 'action', target: a.target, ally: a.ally, ...text(msg(`hb.${a.id}.text`)), ...(a.id === 'shove' || a.id === 'grapple' ? { rangeFt: 5 } : a.id === 'talk' ? { rangeFt: 60 } : {}) });
+  const sc0 = s?.scenes[s.activeScene], me0 = sc0 && Object.values(sc0.tokens).find(t => t.charId === c.id);
+  // Help: with an attack against which foe within 5 ft (they're distracted), or with an ability check
+  const help = out.find(e => e.id === 'act:help');
+  if (help && s && sc0 && me0) {
+    const foes = Object.values(sc0.tokens).flatMap(t => {
+      const x = t.charId ? s.characters[t.charId] : undefined;
+      const foe = x && x.side !== c.side && x.side !== 'neutral' && c.side !== 'neutral' && !x.conditions.includes('dead') && !x.conditions.includes('down') && x.sheet.hp.cur > 0;
+      return foe && !t.hidden && boxFeet(t, me0, sc0.grid.feet || 5) <= nearFt(sc0.grid) ? [{ id: t.id, name: x.sheet.name }] : [];
+    });
+    help.picks = [...foes.map(f => ({ ...f, nameMsg: msg('pick.helpVs', { name: f.name }) })), { id: 'check', name: english(msg('pick.helpCheck')), nameMsg: msg('pick.helpCheck') }];
+  }
+  // grappled by a creature: Escape (an action); grappling one: Let go (free)
+  if (c.conditions.includes('grappled') && c.grappledBy) out.push({ id: 'act:escape-grapple', name: 'Escape grapple', nameMsg: msg('hb.escapeGrapple'), kind: 'action', cost: 'action', target: 'self', ...text(msg('hb.escapeGrapple.text')) });
+  if (c.conditions.includes('grappling')) out.push({ id: 'act:release', name: 'Let go', nameMsg: msg('hb.release'), kind: 'action', cost: 'free', target: 'self', ...text(msg('hb.release.text')) });
   // knocked prone: Stand up costs half the speed (a free entry; server/rules/core.ts standUp checks the movement left)
   if (c.conditions.includes('prone')) out.push({ id: 'act:stand', name: 'Stand up', nameMsg: msg('hb.stand'), kind: 'action', cost: 'free', target: 'self', ...text(msg('hb.stand.text')) });
   // concentrating: drop it any time, for free (PHB: no action needed)
@@ -604,7 +627,9 @@ export function hotbarOf(s: GameState, charId: Id): Hotbar {
     if (e.id === 'act:drop-conc' || e.id === 'act:dismiss-familiar') return e; // free, any time, also on someone else's turn (rules/combat.ts use)
     const key = e.kind === 'spell' ? entrySpell(e.id) : '';
     const rage = e.id.startsWith('spell:') && c.conditions.includes('raging') ? msg('err.rageNoSpells') : undefined; // no spells while raging (an item's spell still works)
-    const why = rage || turnBlock(s, c, e.cost, e.kind === 'weapon', e.kind === 'weapon' || ['act:dash', 'act:disengage', 'act:hide'].includes(e.id)) || (key ? spellBlock(s, c, key, e.cost) : undefined) || loadBlock(c, e, economy);
+    // Ready: only in a fight, one at a time (server/rules/bactions.ts)
+    const ready = e.id === 'act:ready' ? (!s.combat ? msg('err.readyFight') : c.ready ? msg('err.readyAlready', { name: c.sheet.name }) : undefined) : undefined;
+    const why = rage || ready || turnBlock(s, c, e.cost, e.kind === 'weapon' || e.id === 'act:grapple', e.kind === 'weapon' || ['act:dash', 'act:disengage', 'act:hide'].includes(e.id)) || (key ? spellBlock(s, c, key, e.cost) : undefined) || loadBlock(c, e, economy);
     return why && !e.disabled ? { ...e, ...block(why) } : e;
   });
   return { ...base, entries };

@@ -10,12 +10,12 @@ import type { Feature } from '../../../shared/classes/index.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { pathFeet, reachable } from '../../../shared/collision.ts';
 import { featuresOf, hasFeature, slotFor, turnInfo, used, usesLeft, weaponsOf, humanPlays, clsLevel } from '../../../shared/hotbar.ts';
-import { SPELLS, avgDice, mod, speedOf, splitDmg, weaponInfo } from '../../../shared/spells.ts';
+import { SPELLS, avgDice, mod, speedOf, splitDmg, weaponInfo, moveSpeed, statsOf } from '../../../shared/spells.ts';
 import type { Attack, Character, GameState, Token } from '../../../shared/types.ts';
 import { charOfToken, newId, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { offerReaction, type AttackedInfo, type AttackInfo, type CastInfo, type CastingInfo, type HitInfo, type RolledInfo, type RollInfo, type UseOpts } from '../classes.ts';
 import { common, isRefusal, weaponAttack } from '../combat.ts';
-import { addCond, attackRoll, bodies, dropConds, freeAt, adjFt, ftPer, sizeSq, cellsFor, gap, has, hostile, isOut, name, route, settle, stamp, walk } from '../core.ts';
+import { addCond, attackRoll, bodies, dropConds, freeAt, adjFt, ftPer, sizeSq, cellsFor, gap, has, hostile, isOut, name, route, settle, stamp, walk, isDash } from '../core.ts';
 import { endConcentration } from '../spells.ts';
 import { dodgeBack } from './rogue.ts';
 
@@ -331,7 +331,7 @@ function moveLeft(ctx: Ctx, b: Character) {
   const s = ctx.state;
   if (!s.combat) return Infinity;
   const st = stamp(s), r = b.resources || {};
-  return speedOf(b) * (has(b, 'dashing') ? 2 : 1) - (r._mvAt === st ? r._mv || 0 : 0);
+  return moveSpeed(b) - (r._mvAt === st ? r._mv || 0 : 0);
 }
 function spendMove(ctx: Ctx, b: Character, feet: number) {
   if (!ctx.state.combat) return;
@@ -605,7 +605,7 @@ export function turnStart(ctx: Ctx, c: Character) {
 export function turnEnd(ctx: Ctx, c: Character) {
   if (!hasFeature(c, 'rangers-companion')) return;
   const b = ctx.state.characters[companionId(c)];
-  if (b) dropConds(b, x => x === 'dashing' || x === 'disengaged');
+  if (b) dropConds(b, x => isDash(x) || x === 'disengaged');
 }
 
 /** A long rest heals the companion too (it isn't a PC, so the engine's rest skips it). */

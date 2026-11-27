@@ -3,9 +3,10 @@
 import type { GameEvent } from '../../shared/protocol.ts';
 import type { Ability, Character, Economy, GameState, Id, Token } from '../../shared/types.ts';
 import { turnInfo } from '../../shared/hotbar.ts';
-import { SKILLS, acOf, checkBonus, saveBonus, speedOf } from '../../shared/spells.ts';
+import { SKILLS, acOf, checkBonus, dashesOf, moveSpeed, saveBonus, speedOf } from '../../shared/spells.ts';
+import { exhaustionOf } from '../../shared/classes/barbarian.ts';
 import { msg } from '../../shared/i18n/index.ts';
-import { findPath, isBlocked, moveFeet, segmentClear, type Sq } from '../../shared/collision.ts';
+import { findPath, isBlocked, moveCost, segmentClear, type Sq } from '../../shared/collision.ts';
 import { roll, type RollResult } from '../dice.ts';
 import { coverOf, sees } from '../../shared/vision.ts';
 import { markDown, newId, refuse, sayMs, scene, tokenOfChar, type Ctx, type Handler } from '../table.ts';
@@ -106,8 +107,17 @@ export function bodies(s: GameState): { t: Token; c: Character }[] {
 
 // Conditions that only mean something during a fight (cleared when it ends and on rests).
 export const FIGHT_CONDS = ['dashing', 'dodging', 'disengaged', 'reckless', 'helped', 'hidden', 'raging', 'blessed', 'baned', 'outlined', 'inspired', 'shield of faith', 'asleep', 'restrained', 'paralyzed',
-  'goaded', 'distracted', 'feinted', 'menaced', 'disarmed', 'evasive', 'eldritch-struck', 'stopped', 'cheered']; // goaded..evasive: Battle Master maneuvers, eldritch-struck: Eldritch Strike (fighter.ts), stopped: Sentinel (feats.ts), cheered: Twitch chat (cheer.ts)
-export const isFightCond = (x: string) => FIGHT_CONDS.includes(x) || x.startsWith('mark:');
+  'goaded', 'distracted', 'feinted', 'menaced', 'disarmed', 'evasive', 'eldritch-struck', 'stopped', 'cheered', 'surprised']; // goaded..evasive: Battle Master maneuvers, eldritch-struck: Eldritch Strike (fighter.ts), stopped: Sentinel (feats.ts), cheered: Twitch chat (cheer.ts), surprised: bactions.ts
+export const isFightCond = (x: string) => FIGHT_CONDS.includes(x) || x.startsWith('mark:') || x.startsWith('dashing:');
+/** One more Dash this turn: 'dashing', then 'dashing:2', 'dashing:3' (they stack: shared/spells.ts dashesOf). */
+export function addDash(c: Character) {
+  const n = dashesOf(c);
+  if (!n) return void addCond(c, 'dashing');
+  dropConds(c, x => x.startsWith('dashing:'));
+  c.conditions.push(`dashing:${n + 1}`);
+}
+/** The end of a turn: Dash is over. */
+export const isDash = (x: string) => x === 'dashing' || x.startsWith('dashing:');
 
 /** Conditions that leave a creature unable to move or act (each brings incapacitated; the engine's plain
  *  incapacitated comes from Hypnotic Pattern and the like, which stop movement too). */
@@ -124,7 +134,7 @@ export function standUp(ctx: Ctx, c: Character): string | undefined {
   if (eco) {
     const speed = speedOf(c), cost = speed / 2;
     if (!speed) return refuse('err.cantStandSpeed0', { name: name(c) }); // grappled, restrained...
-    if (speed * (has(c, 'dashing') ? 2 : 1) - eco.moved < cost) return refuse('err.cantStand', { name: name(c), ft: cost });
+    if (moveSpeed(c) - eco.moved < cost) return refuse('err.cantStand', { name: name(c), ft: cost });
     eco.moved += cost;
   }
   dropConds(c, x => x === 'prone');
@@ -166,6 +176,33 @@ export function setDead(ctx: Ctx, c: Character) {
   addCond(c, 'dead');
   (c.resources ??= {}).deadAt = ctx.state.combat?.round ?? 0; // Revivify: within a minute
   ctx.log('act', msg('log.dies', { name: name(c) }));
+}
+
+/** Sets a creature's exhaustion level (0-6, condition "exhaustion:N"; PHB): 1 disadvantage on ability checks, 2 speed
+ *  halved (shared/spells.ts speedOf), 3 disadvantage on attacks and saves, 4 hit point maximum halved, 5 speed 0, 6 death.
+ *  Levels stack; a long rest removes one (food and drink assumed). Immune creatures (stat block, class hooks) don't gain any. */
+export function setExhaustion(ctx: Ctx, c: Character, level: number) {
+  const n = Math.max(0, Math.min(6, Math.round(level))), was = exhaustionOf(c);
+  if (n === was) return;
+  const tpl = c.libraryId ? ctx.state.library[c.libraryId] : undefined;
+  if (n > was && (tpl?.condImmune?.includes('exhaustion') || hooks.immune(c, 'exhaustion', ctx) || hooks.immune(c, 'exhausted', ctx))) {
+    ctx.log('act', msg('log.condImmune', { name: name(c), _cond: 'cond.exhaustion' }));
+    return;
+  }
+  dropConds(c, x => x.startsWith('exhaustion:'));
+  if (n) c.conditions.push(`exhaustion:${n}`);
+  // level 4: the hit point maximum halves (what it lost is kept in resources.exhHp and comes back below 4)
+  const hp = c.sheet.hp, r = (c.resources ??= {});
+  if (n >= 4 && !r.exhHp) {
+    r.exhHp = hp.max - Math.floor(hp.max / 2);
+    hp.max -= r.exhHp;
+    hp.cur = Math.min(hp.cur, hp.max);
+  } else if (n < 4 && r.exhHp) {
+    hp.max += r.exhHp;
+    delete r.exhHp;
+  }
+  ctx.log('act', n ? msg('log.exhaustion', { name: name(c), n }) : msg('log.exhaustionGone', { name: name(c) }));
+  if (n >= 6 && !has(c, 'dead')) setDead(ctx, c);
 }
 
 /** Set by server/rules/combat.ts: a creature joins the running fight (it rolls initiative). */
@@ -364,6 +401,20 @@ export interface AttackSpec {
 
 const HELPLESS = ['down', 'asleep', 'paralyzed', 'unconscious'];
 
+/** Help (combat.ts common 'help') remembers what it helps with in Character.resources: `_helpvs:<token>` the foe the
+ *  helper distracted, `_helpvs:check` the next ability check. Plain 'helped' without one (a class feature, the DM)
+ *  helps against anyone. Does the help count for an attack on this token? */
+export function helpFits(c: Character, tokenId: Id) {
+  if (!has(c, 'helped')) return false;
+  const keys = Object.keys(c.resources || {}).filter(k => k.startsWith('_helpvs:'));
+  return !keys.length || keys.includes(`_helpvs:${tokenId}`);
+}
+/** The help is used up (or a new one replaces it). */
+export function dropHelp(c: Character) {
+  dropConds(c, x => x === 'helped');
+  for (const k of Object.keys(c.resources || {})) if (k.startsWith('_helpvs:')) delete c.resources![k];
+}
+
 /** 5e: any advantage and any disadvantage cancel out to a straight roll, however many reasons each side has. */
 export const netAdv = (ds: number[]) => (ds.some(d => d > 0) ? 1 : 0) - (ds.some(d => d < 0) ? 1 : 0);
 
@@ -399,7 +450,7 @@ function advantage(s: GameState, att: Character, atok: Token, tgt: Character, tt
   // an unconscious creature (a downed PC, Sleep) lies prone too (PHB): from farther than 5 ft that cancels the advantage
   if (has(tgt, 'prone') || ['down', 'unconscious', 'asleep'].some(x => has(tgt, x))) add(dist <= adjFt(s) ? 1 : -1, 'prone target');
   if (has(tgt, 'hidden')) add(-1, 'hidden target');
-  if (has(att, 'helped')) add(1, 'helped');
+  if (has(att, 'helped') && helpFits(att, ttok.id)) add(1, 'helped');
   if (has(att, 'hidden')) add(1, 'unseen');
   if (['prone', 'restrained', 'poisoned'].some(x => has(att, x))) add(-1, 'hindered');
   if (a.longRange) add(-1, 'long range');
@@ -454,7 +505,8 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   const x: AttackInfo = { ctx, att, atok, tgt, ttok, a, dist, helpless, adv: (d, w) => base.add(d, w), cancel: (w, all) => base.cancel(w, all), bonus: '', critOn: 20, ...(a.opportunity ? { opportunity: true } : {}) };
   hooks.attack(x);
   const adv = x.noAdv ? base.dis : base.n, why = base.why;
-  dropConds(att, x => x === 'helped' || x === 'hidden');
+  if (helpFits(att, ttok.id)) dropHelp(att); // Help: the first attack against the distracted foe (another target keeps it)
+  dropConds(att, x => x === 'hidden');
   if (spellHooks.reveal) spellHooks.reveal(ctx, att);
   else dropConds(att, x => x === 'invisible');
   dropConds(tgt, x => x === 'guided'); // Guiding Bolt: only the next attack
@@ -528,6 +580,8 @@ export function rollMods(ctx: Ctx, c: Character, kind: 'save' | 'check' | 'init'
   if (kind === 'check' && (has(c, 'poisoned') || has(c, 'frightened'))) ds.push(-1);
   if (kind === 'save' && x.ability === 'dex' && has(c, 'restrained')) ds.push(-1);
   if (kind === 'save' && x.ability === 'dex' && dodges(c)) ds.push(1);
+  // Help with a task: advantage on the next ability check (used up by it)
+  if (kind === 'check' && has(c, 'helped') && c.resources?.['_helpvs:check']) (ds.push(1), dropHelp(c));
   hooks.roll(x);
   return { bonus: x.bonus, adv: netAdv(ds), advs: ds, min: x.min, reroll1: x.reroll1 };
 }
@@ -550,7 +604,7 @@ export function initRoll(ctx: Ctx, c: Character, token: Id) {
  *  conditions a failed save brings (RollInfo.against: Countercharm, advantage against charmed / frightened).
  *  `dc`: when the caller knows it, a failed save goes to the class `saved` hooks (Indomitable rerolls). */
 /** What a save is against, when the caller knows it: a spell key, the creature behind it (Scarab of Protection). */
-export type SaveFrom = { spell?: string; by?: Id };
+export type SaveFrom = { spell?: string; by?: Id; cover?: number }; // cover: +2 / +5 on a DEX save (spells.ts saves)
 
 export function saveRoll(ctx: Ctx, c: Character, ab: Ability, against?: string[], dc?: number, adv = 0, from?: SaveFrom) {
   // paralyzed, stunned, petrified and unconscious (also a PC at 0 HP) creatures fail STR and DEX saves
@@ -559,7 +613,8 @@ export function saveRoll(ctx: Ctx, c: Character, ab: Ability, against?: string[]
   const m = rollMods(ctx, c, 'save', ab, against, from);
   let nat = 0;
   const again = () => {
-    const r = rollEv(ctx, name(c), `${ab.toUpperCase()} save`, `1d20${signed(saveBonus(c, ab))}${luck}${m.bonus}`, { adv: netAdv([...m.advs, adv]) });
+    const cover = ab === 'dex' && from?.cover ? signed(from.cover) : '';
+    const r = rollEv(ctx, name(c), `${ab.toUpperCase()} save`, `1d20${signed(saveBonus(c, ab))}${luck}${m.bonus}${cover}`, { adv: netAdv([...m.advs, adv]) });
     nat = natOf(r);
     return r.total;
   };
@@ -657,11 +712,15 @@ export function walk(ctx: Ctx, t: Token, x: number, y: number, count = true, pat
   const s = ctx.state;
   const c = t.charId ? s.characters[t.charId] : undefined;
   const eco = c && s.combat?.economy[c.id];
-  if (eco && count) eco.moved += moveFeet(moveScene(s, c), path, undefined, t.size); // difficult terrain costs double (not for flyers)
+  if (eco && count) eco.moved += moveCost(moveScene(s, c), path, t.size, !!c && has(c, 'prone')); // difficult terrain costs double (not for flyers), crawling one more
   ctx.emit({ type: 'walk', token: t.id, path, ...(run ? { run: true as const } : {}) });
   const [lx, ly] = path.at(-2)!;
   t.facing = Math.abs(x - lx) >= Math.abs(y - ly) ? (x > lx ? 'right' : 'left') : y > ly ? 'down' : 'up';
   t.x = x;
   t.y = y;
   spellHooks.moved?.(ctx, t, path, !forcedWalk.on);
+  if (!forcedWalk.on) moveHooks.drag?.(ctx, t, path);
 }
+
+/** Set by server/rules/bactions.ts: a grappler that walked of its own will drags the creature it grapples along. */
+export const moveHooks: { drag?: (ctx: Ctx, t: Token, path: Sq[]) => void } = {};

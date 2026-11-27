@@ -41,7 +41,7 @@ export class WallShape {
   /** The armed shape brush, if any (a line or box over Wall, Furniture or Erase). */
   private brush() {
     const b = this.o.brush();
-    return b?.shape && (b.mode === 'wall' || b.mode === 'low' || b.mode === 'erase' || b.mode === 'area') ? b : undefined;
+    return b?.shape && (b.mode === 'wall' || b.mode === 'low' || b.mode === 'rough' || b.mode === 'erase' || b.mode === 'area') ? b : undefined;
   }
   /** Thickness in cells: the brush size on fine (1 ft) scenes, one square otherwise (an area's box: its cells). */
   private thick(b: Brush) {

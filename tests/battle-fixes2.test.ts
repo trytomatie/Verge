@@ -267,9 +267,9 @@ test('the movement budget is the server\'s speed (Haste, Dash, grappled), and th
   assert.match(src('../client/src/player/bar.tsx'), /moveSpeed\(mine\) - eco\.moved/);
   assert.match(src('../client/src/tokenmenu.tsx'), /const speed = moveSpeed\(mine\)/);
   const stage = src('../client/src/map/stage.ts');
-  assert.match(stage, /left = \(moveSpeed\(c\) - \(eco\?\.moved \|\| 0\)\) \/ crawlCost\(c\)/); // crawling while prone: double cost
+  assert.match(stage, /left = moveSpeed\(c\) - \(eco\?\.moved \|\| 0\)/);
   assert.match(stage, /const speed = c \? moveSpeed\(c\) : 30/);
-  assert.match(stage, /reachable\(sc, t, size, left, near\.occupied\)/);
+  assert.match(stage, /reachable\(sc, t, size, left, near\.occupied, crawlCost\(c!\) > 1\)/); // crawling while prone: one more foot per foot (shared/collision.ts)
   for (const f of ['../client/src/player/bar.tsx', '../client/src/tokenmenu.tsx', '../client/src/map/stage.ts']) assert.doesNotMatch(src(f), /sheet\.speed \* \(/, f);
 });
 

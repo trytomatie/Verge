@@ -7,7 +7,7 @@ import type { Brush } from './api.ts';
 
 const KEY = 'verge.showCollision';
 /** The brushes that paint collision: Wall, Furniture, Door, Erase (their line / box shapes too) and Tile collision. */
-const WALL_MODES: ReadonlySet<string> = new Set(['wall', 'low', 'door', 'erase', 'kit']);
+const WALL_MODES: ReadonlySet<string> = new Set(['wall', 'low', 'rough', 'door', 'erase', 'kit']);
 
 /** Does the DM's map show the collision overlays? On, or a wall-group brush armed. */
 export const collisionShown = (on: boolean, brush?: Pick<Brush, 'mode'> | null) => on || (!!brush && WALL_MODES.has(brush.mode));

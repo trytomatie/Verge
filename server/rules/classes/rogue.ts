@@ -22,7 +22,7 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
     case 'cunning-dash':
     case 'cunning-disengage':
     case 'cunning-hide':
-      // shortcut: Dash as an action plus Cunning Dash doesn't triple movement ('dashing' is one condition)
+      // Dash with the action plus Cunning Action's Dash stack (core.ts addDash): three times the speed
       return common(ctx, c, me, f.id.slice(8), targets);
     case 'fast-hands-sleight': {
       const total = checkRoll(ctx, c, 'sleight_of_hand', 'Sleight of Hand (Fast Hands)').total;
@@ -279,9 +279,8 @@ function reflexes(ctx: Ctx) {
   }
 }
 
-/** Surprise ends when the surprised creature's first turn does. Versatile Trickster lasts the turn. */
+/** Versatile Trickster lasts the turn. */
 export function turnEnd(_ctx: Ctx, c: Character) {
-  if (has(c, 'surprised')) dropConds(c, x => x === 'surprised');
   dropConds(c, x => x.startsWith('mark:versatile-trickster:'));
 }
 

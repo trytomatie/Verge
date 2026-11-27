@@ -29,6 +29,7 @@ import { restEn } from './rest.en.ts';
 import { gearEn } from './gear.en.ts';
 import { flowEn } from './flow.en.ts';
 import { classUiEn } from './classui.en.ts';
+import { bactionsEn } from './bactions.en.ts';
 import { monstersEn } from './monsters.en.ts';
 
 export const en: Record<string, string> = {
@@ -57,6 +58,7 @@ export const en: Record<string, string> = {
   ...restEn, // hit dice, the short rest card
   ...gearEn, // ammunition, loading, thrown weapons, spell components, giving potions
   ...classUiEn, // preparing spells, copying into a spellbook, swapping a known spell
+  ...bactionsEn, // Grapple, Ready, surprise, exhaustion, difficult terrain (server/rules/bactions.ts)
   ...monstersEn, // monsters using their whole stat block: breath weapons, legendary and lair actions, loot
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Loading...',
@@ -974,7 +976,7 @@ export const en: Record<string, string> = {
   'hb.disengage': 'Disengage',
   'hb.disengage.text': 'Move without opportunity attacks',
   'hb.hide': 'Hide',
-  'hb.hide.text': "Stealth against the enemies' passive Perception",
+  'hb.hide.text': "Stealth against the enemies' passive Perception. Not while a foe sees you clearly (no cover, in bright light)",
   'hb.talk': "Talk",
   'hb.talk.text': "Speak to one creature: the DM answers in character. A free action.",
   'log.talksTo': "talks to {target}",
@@ -1017,7 +1019,7 @@ export const en: Record<string, string> = {
   'dice.mod': "Bonus added to the dice",
   'dice.modReset': "Click to reset the bonus to +0",
   'hb.help': 'Help',
-  'hb.help.text': 'An ally gets advantage on their next attack (an enemy within 5 ft of you)',
+  'hb.help.text': "An ally gets advantage: on their next attack against a foe within 5 ft of you (you pick it), or on their next ability check",
   'hb.shove': 'Shove',
   'hb.shove.text': 'Athletics contest: push 5 ft (prone when blocked)',
   'hb.heal.text': 'Heal {dice}',
@@ -1203,7 +1205,7 @@ export const en: Record<string, string> = {
   'log.castsText': 'casts {spell}: {text}',
   'log.castsOnText': 'casts {spell} on {target}: {text}',
   'log.casts': 'casts {spell}',
-  'log.dash': 'dashes (double movement this turn)',
+  'log.dash': 'dashes (its speed once more this turn)',
   'log.dodge': 'dodges (attacks against them have disadvantage)',
   'log.stands': 'stands up',
   'log.disengage': 'disengages',

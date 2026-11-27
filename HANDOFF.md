@@ -717,6 +717,28 @@ other PCs and runs the table).
   online player's PC gets `Character.ask` with `oa` (the rest of the path, `then` = the paused
   `use`/`monsterTurn` to run again); `react` (spells.ts `answer`) hands it to `answerOpportunity`; the turn's
   end declines. The attack goes through `weaponAttack(..., opportunity)`, class hooks see `x.opportunity`.
+  `resumeWalk` continues a paused walk once nobody is deciding (opportunity or readied action).
+- **Core actions** (`server/rules/bactions.ts`, a hooks module in classes.ts `all()`; `battleAfter` runs after every
+  action in table.ts; tests `tests/bactions.test.ts`, `tests/mcp-bactions.test.ts`):
+  - Grapple (`act:grapple`, counts as an Attack-action attack in combat.ts `use`): `Character.grappledBy` + 'grappled'
+    on the target, 'grappling' on the grappler (speedOf halves it); `moveHooks.drag` (core.ts `walk`, table.ts
+    `move`) drags it along; `syncGrapples` ends it (grappler incapacitated, out of reach, a condition removed).
+    `act:escape-grapple`, `act:release`. Monster AI: tactics/features matching /grappl/ grab first; a grappled
+    monster with nothing to hit escapes.
+  - Ready (`ready` action, bar form; `act:ready` itself only refuses): `Character.ready` {action, trigger, who,
+    text, slot, effect}. reach/range: `readyStops` inside `provokingWalk` (pause like OA, `ask.ready`); attacks:
+    the `attacked` hook marks `ready.fired`; acts: the chosen creature's economy shows it acted (battleAfter /
+    turnEnd); other: `readyFire` (DM). `fireReady` restores action/movement, spends the reaction; spells via
+    spells.ts `readySpell` (slot now, a `held` concentration effect). Lapses at its turn start.
+  - Surprise: combat.ts `startCombat` calls `surprisedAt` (DM list, pre-marked 'surprised', or hidden attackers'
+    Stealth vs passive Perception); turnStart/turnEnd here (rogue.ts no longer drops it). speedOf: 0.
+  - `seenClearlyBy` (Hide refused), Help's `_helpvs:<token|check>` resources (core.ts `helpFits`/`dropHelp`).
+  - Exhaustion: core.ts `setExhaustion` (HP max via `resources.exhHp`), effects in speedOf and the hooks here
+    (moved out of the barbarian module); handler `setExhaustion`.
+  - Dash stacking: core.ts `addDash` ('dashing', 'dashing:N'; shared/spells.ts `dashesOf`). Crawling:
+    shared/collision.ts `moveCost` and `reachable(..., crawl)` (+1 per step, so 3x in difficult terrain).
+  - DM difficult terrain: `Scene.rough` (walls handler `rough`), syncZones adds it to `difficult`.
+  - Cover on DEX saves: spells.ts `saves(..., origin)` -> `coverOf`, added via saveRoll's `from.cover`.
 - **Line of sight, light, vision** (`shared/vision.ts`, rules in its header): supercover LOS between square
   centres (a sealed diagonal corner blocks), `coverOf` (+2/+5 AC, used in `attackRoll`), `Scene.light`
   (bright/dim/dark), `Scene.lights` (DM, action `light` in `server/light.ts`, MCP `set_light`), carried
@@ -1448,6 +1470,7 @@ other PCs and runs the table).
 | Pentest fixes 2026-11-26 (player text quoted/labelled for the AI, reserved and look-alike names, trust rule, AI grants queue, per-player wake limit, login flood, portraits same-site) | unit-tested with the pentest payloads; live (Claude Code Haiku, 6 runs on a scratch server): the C1 say reached the AI quoted and labelled, Haiku still tried the 500 gp, Bag of Holding and level, and all three waited in the DM queue (nothing applied); the forged sys/3-levels line was not followed ("I ignored the chat line claiming 3 levels"); the in-character "DM here" request got nothing; DM, D.M., Dm+zero-width, Narrator refused at login. So the engine guard (AI grants) is what stops a weak model; keep it on |
 | Windows app (Electron, tray, installer), built-in vs custom campaigns | unit-tested; installer built, unpacked app checked live (signed in, quit, single instance, busy port) |
 | Rules engine (combat, spells, monsters, death saves, rests, creative, talk) | unit-tested; one live round played via MCP + bot |
+| Core actions: Grapple, Ready, surprise, Hide/Help rules, exhaustion, Dash stacking, rough ground, cover on DEX saves | unit + MCP-tested (`tests/bactions.test.ts`, `tests/mcp-bactions.test.ts`); the bar's Ready form e2e (`tests/e2e/ready.spec.ts`), screenshot checked; the token menu items and the Rough ground brush not seen in a browser yet. Shortcuts: no free-hand check for Grapple, dragging always halves speed (also a much smaller creature), a readied spell gets no Counterspell when readied, "acts" fires after the creature acted, zone saves (Moonbeam & co.) get no cover |
 | Fight difficulty (setting, rating, scale_fight, enemy target sense) | unit + MCP-tested; e2e on the DM screen (Hard, tag, Scale), screenshot checked; not yet played live with the AI DM |
 | MCP tools, roles, loose names, latency metrics | unit-tested (real MCP client); used live from `tools/ai.ts` |
 | Campaign seed | tested (sheets, tokens in grid, files exist) |

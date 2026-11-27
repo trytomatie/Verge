@@ -16,7 +16,7 @@ const HEAVY_ARMOR = /ring mail|chain mail|\bsplint\b|(?<!half )\bplate\b/i;
 export const wearsArmor = (c: Character) => c.sheet.inventory.some(i => ANY_ARMOR.test(i));
 export const wearsHeavy = (c: Character) => c.sheet.inventory.some(i => HEAVY_ARMOR.test(i));
 
-/** Exhaustion level from the condition "exhaustion:N" (Frenzy leaves it). */
+/** Exhaustion level (0-6) from the condition "exhaustion:N" (Frenzy, the DM; server/rules/bactions.ts setExhaustion). */
 export const exhaustionOf = (c: Character) => {
   const x = c.conditions.find(k => k.startsWith('exhaustion:'));
   return x ? Number(x.slice(11)) || 0 : 0;
@@ -62,12 +62,8 @@ export const barbarian: ClassDef = {
     const a = c.sheet.abilities, shield = c.sheet.inventory.some(i => /\bshield\b/i.test(i)) ? 2 : 0;
     return Math.max(ac, 10 + mod(a.dex) + mod(a.con) + shield);
   },
-  // Fast Movement (5th level): +10 ft without heavy armor; exhaustion (from Frenzy): level 2 halves speed, level 5 makes it 0
-  speed: (c, ft) => {
-    if (barbLevel(c) >= 5 && !wearsHeavy(c)) ft += 10;
-    const e = exhaustionOf(c);
-    return e >= 5 ? 0 : e >= 2 ? Math.floor(ft / 2) : ft;
-  },
+  // Fast Movement (5th level): +10 ft without heavy armor (exhaustion's effect on speed: shared/spells.ts speedOf)
+  speed: (c, ft) => (barbLevel(c) >= 5 && !wearsHeavy(c) ? ft + 10 : ft),
   subclassLevel: 3,
   features: [
     feat('rage', 'Rage', 1, { cost: 'bonus', target: 'self', max: rageUses, rest: 'long', text: L => msg('hb.rage.text', { bonus: rageBonus(L) }) }),

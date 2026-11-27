@@ -90,14 +90,14 @@ export function mapTools({ run, st, pick, mapFile }: { run: Run; st: () => GameS
       name: 'set_walls',
       description:
         `Mark blocked cells (walls, pillars, deep water) on a scene (default: the active one): tokens path around them and walls block sight. ${SHAPES_TEXT} ` +
-        'set replaces all walls, then add, then remove (erase; also clears low furniture there). low=true marks the set/added cells as low furniture instead (tables, counters, crates: block movement, give half cover, never block sight). Doors go on with set_doors (a door over a wall cell replaces it). After generating or opening a map: suggest_walls, view_map, then fix it here.',
-      shape: { scene: z.string().optional(), set: SHAPES.optional(), add: SHAPES.optional(), remove: SHAPES.optional(), low: z.boolean().optional() },
+        'set replaces all walls, then add, then remove (erase; also clears low furniture there). low=true marks the set/added cells as low furniture instead (tables, counters, crates: block movement, give half cover, never block sight). rough=true works on difficult terrain instead (mud, rubble, undergrowth: moving there costs double; set/add/remove act on it, not on the walls). Doors go on with set_doors (a door over a wall cell replaces it). After generating or opening a map: suggest_walls, view_map, then fix it here.',
+      shape: { scene: z.string().optional(), set: SHAPES.optional(), add: SHAPES.optional(), remove: SHAPES.optional(), low: z.boolean().optional(), rough: z.boolean().optional() },
       fn: a => {
         const sc = sceneOf(a.scene);
         if (typeof sc === 'string') return sc;
         const set = a.set && flat(a.set, sc), add = flat(a.add, sc), remove = flat(a.remove, sc);
         for (const x of [set, add, remove]) if (typeof x === 'string') return `Refused: ${x}`;
-        return run('walls', { scene: sc.id, set: set || undefined, add, remove, low: a.low });
+        return run('walls', { scene: sc.id, set: set || undefined, add, remove, low: a.low, rough: a.rough });
       },
     },
     {

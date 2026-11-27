@@ -4,6 +4,7 @@ import type { Ability, Attack, Character, Sheet } from './types.ts';
 import { SKILLS, classLevels, mod, multiSlots, profBonus, slotsFor, type ClassLevel } from './classes/common.ts';
 import { CLASSES } from './classes/index.ts';
 import { CLASS_IDS, type ClassId } from './classes/types.ts';
+import { exhaustionOf } from './classes/barbarian.ts';
 
 export { ALL_SPELLS as SPELLS, addDice, cantripScale, classSpells, scaleDice, spellCount, spellDice, upcasts } from './spells/index.ts';
 export type { CasterClass, CastTime, School, Shape, SpellDef, SpellKind, Zone, ZoneHit } from './spells/index.ts';
@@ -201,12 +202,15 @@ export function rangeOf(c: Character, key: string) {
   return SPELLS[key]?.kind === 'atk' && c.sheet.feats?.some(f => f.id === 'spell-sniper') ? out * 2 : out; // Spell Sniper
 }
 
-/** Walking speed in feet: the sheet's, through the class's `speed` (Fast Movement, Unarmored Movement; 0 is a
- *  real speed: exhaustion 5). Grappled and restrained make it 0 (not under Freedom of Movement). */
+/** Walking speed in feet: the sheet's, through the class's `speed` (Fast Movement, Unarmored Movement). Grappled and
+ *  restrained make it 0 (not under Freedom of Movement); exhaustion halves it (level 2) or makes it 0 (level 5);
+ *  grappling someone (dragging them along) halves it; a surprised creature can't move on its first turn. */
 export function speedOf(c: Character) {
   const ids = statsOf(c).classes.map(e => e.id), has = (x: string) => c.conditions.includes(x);
-  if (has('stopped')) return 0; // Sentinel: speed 0 for the rest of the turn
+  if (has('stopped') || has('surprised')) return 0; // Sentinel: speed 0 for the rest of the turn
   if ((has('grappled') || has('restrained')) && !has('free moving')) return 0;
+  const tired = exhaustionOf(c);
+  if (tired >= 5) return 0;
   let ft: number | undefined;
   for (const id of ids) ft = CLASSES[id].speed?.(c, ft ?? c.sheet.speed) ?? ft; // Fast Movement and Unarmored Movement add up
   // spells: Fly 60 ft, Gaseous Form 10 ft, Longstrider +10, Ray of Frost -10, Haste doubles, Slow and Spirit Guardians halve, Otto's dance stops it
@@ -218,11 +222,17 @@ export function speedOf(c: Character) {
   if (has('slowed')) v /= 2;
   if (has('halfspeed') || has('buffeted')) v /= 2; // inside Spirit Guardians, inside someone's Warding Wind
   if (has('sphered')) v /= 2; // Otiluke's Resilient Sphere: it rolls the sphere at half its speed
+  if (tired >= 2) v /= 2;
+  // shortcut: dragging a creature two or more sizes smaller doesn't halve it by the PHB; not told apart
+  if (has('grappling')) v /= 2;
   return Math.max(0, Math.floor(v));
 }
-/** The movement a creature has this turn: its speed (speedOf), twice that after Dash. The server's move budget;
+/** Dashes taken this turn: 'dashing' is one, 'dashing:N' N (Dash with the action, then Cunning Action's Dash: 2). */
+export const dashesOf = (c: Character) => Math.max(c.conditions.includes('dashing') ? 1 : 0, ...c.conditions.filter(x => x.startsWith('dashing:')).map(x => Number(x.slice(8)) || 0));
+/** The movement a creature has this turn: its speed (speedOf), once more for each Dash. The server's move budget;
  *  the clients show the same (feet left, reachable squares, aim range). */
-export const moveSpeed = (c: Character) => speedOf(c) * (c.conditions.includes('dashing') ? 2 : 1);
-/** Crawling (prone, PHB): every foot moved costs 2. The server charges it, the clients divide the feet left by it. */
+export const moveSpeed = (c: Character) => speedOf(c) * (1 + dashesOf(c));
+/** Crawling (prone, PHB): every foot moved costs 1 more (3 in difficult terrain, not 4). The server charges it
+ *  (shared/collision.ts moveCost), the clients pass `crawl` to reachable. */
 export const crawlCost = (c: Character) => (c.conditions.includes('prone') ? 2 : 1);
 

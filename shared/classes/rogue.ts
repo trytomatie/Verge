@@ -159,7 +159,7 @@ export const rogue: ClassDef = {
     'skill.thieves_tools': "Thieves' tools",
     'extra.Sneak Attack': 'Sneak Attack',
     'why.assassinate': 'assassinate',
-    // the DM sets "surprised" at the start of an ambush; it ends with the creature's first turn (rogue.ts turnEnd)
+    // surprised at the start of a fight (server/rules/bactions.ts surprisedAt); it ends with the creature's first turn
     'cond.surprised': 'surprised',
     'sh.cond.surprised': "Caught off guard: no move, action or reaction until its first turn ends. An Assassin's hits on it are critical.",
     'log.rogue.sleight': 'Sleight of Hand {total} (Fast Hands)',

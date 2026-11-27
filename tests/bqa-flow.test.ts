@@ -294,10 +294,11 @@ test('hotbar: every entry shown usable on the turn spends what it says (action, 
     s.characters.wen.sheet.inventory.push('Potion of healing');
     s.characters.wen.sheet.hp.cur = 3;
     Object.assign(s.scenes.s1.tokens.tw, { x: 2, y: 2 }); // next to the kobold (Help needs an enemy within 5 ft)
+    s.scenes.s1.light = 'dim'; // Hide works without cover
   });
   t.fight();
   const snap = JSON.stringify(t.table.state);
-  for (const e of hotbarOf(t.table.state, 'wen').entries.filter(x => !x.disabled)) {
+  for (const e of hotbarOf(t.table.state, 'wen').entries.filter(x => !x.disabled && x.id !== 'act:ready')) { // Ready goes through its own action (tests/bactions.test.ts)
     const tt = createTable(JSON.parse(snap), { rng: () => 10 });
     const targets = e.target === 'token' ? [e.ally ? 'tz' : t.kob.token] : undefined;
     const r = tt.act(P1, { type: 'use', char: 'wen', action: e.id, targets, item: e.options?.[0]?.id });

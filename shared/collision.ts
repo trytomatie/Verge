@@ -198,14 +198,20 @@ export function moveFeet(scene: Scene, path: Sq[], feetPer = scene.grid.feet || 
   return base + (feetPer === 1 ? Math.round(extra) : extra);
 }
 
+/** Feet of movement a walk along `path` uses: moveFeet, plus its length again when crawling (prone, PHB: 1 extra foot
+ *  per foot, so 3 per foot in difficult terrain, not 4). The server charges this; reachable(..., crawl) agrees. */
+export function moveCost(scene: Scene, path: Sq[], size = 1, crawl = false, feetPer = scene.grid.feet || 5) {
+  return moveFeet(scene, path, feetPer, size) + (crawl ? feetOfPath(path, feetPer) : 0);
+}
+
 type Node = { x: number; y: number; steps: number; g: number; prev: number };
 const DIRS: Sq[] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 /** Dijkstra (A* when there is a goal) over cells, 8-way, diagonals never cut a blocked corner. `g` is the
  *  cost in steps: on 5 ft squares a diagonal costs a hair more than a straight step (so equal-length paths
  *  come out straight), on fine scenes it costs sqrt 2. `maxCost` bounds g. `occupied` marks more cells a
- *  token can't stand on (e.g. enemies). The start cell is never checked. */
-function search(scene: Scene, from: Pt, size: number, maxCost: number, occupied?: (x: number, y: number) => boolean, goal?: Pt) {
+ *  token can't stand on (e.g. enemies). The start cell is never checked. `crawl`: every step costs one more (prone). */
+function search(scene: Scene, from: Pt, size: number, maxCost: number, occupied?: (x: number, y: number) => boolean, goal?: Pt, crawl = false) {
   const c = cellsOf(scene), cols = c.cols;
   const fine = scene.grid.feet === 1, diag = fine ? Math.SQRT2 : 1.001;
   const start: Node = { x: Math.round(from.x), y: Math.round(from.y), steps: 0, g: 0, prev: -1 };
@@ -263,7 +269,7 @@ function search(scene: Scene, from: Pt, size: number, maxCost: number, occupied?
       if (x < 0 || y < 0 || x >= cols || y >= c.rows) continue;
       const nk = id(x, y);
       if (done.has(nk)) continue;
-      const g = n.g + (dx && dy ? diag : 1) * (tr === NO_TERRAIN ? 1 : 1 + Number(tr.hard(x, y, size)) + Number(tr.wind(n.x, n.y, x, y, size)));
+      const g = n.g + (dx && dy ? diag : 1) * ((tr === NO_TERRAIN ? 1 : 1 + Number(tr.hard(x, y, size)) + Number(tr.wind(n.x, n.y, x, y, size))) + Number(crawl));
       if (g > maxCost) continue;
       const old = seen.get(nk);
       if (old && old.g <= g) continue;
@@ -304,9 +310,9 @@ export function findPath(scene: Scene, from: Pt, to: Pt, size = 1, maxFeet?: num
 }
 
 /** Every square a token of `size` can walk to from `from` within `maxFeet`, with the path to each and its
- *  cost in feet (`ft`). */
-export function reachable(scene: Scene, from: Pt, size = 1, maxFeet?: number, occupied?: (x: number, y: number) => boolean) {
-  const { seen, done } = search(scene, from, size, costFor(scene, maxFeet), occupied);
+ *  cost in feet (`ft`). `crawl`: prone, every step costs one more (moveCost). */
+export function reachable(scene: Scene, from: Pt, size = 1, maxFeet?: number, occupied?: (x: number, y: number) => boolean, crawl = false) {
+  const { seen, done } = search(scene, from, size, costFor(scene, maxFeet), occupied, undefined, crawl);
   const feet = scene.grid.feet || 5, fine = feet === 1;
   return [...done].map(k => {
     const n = seen.get(k)!;

@@ -136,7 +136,7 @@ test('Feral Senses (18): no disadvantage attacking a creature the ranger cannot 
 });
 
 test('Vanish (14): Hide as a bonus action', () => {
-  const t = fight('ranger', 14);
+  const t = fight('ranger', 14, { mut: s => void (s.scenes.s1.light = 'dim') }); // hiding needs dim light or cover now (bactions)
   const e = hotbarOf(t.table.state, 'hero').entries.find(x => x.id === 'feat:vanish')!;
   assert.equal(e.cost, 'bonus');
   ok(t.use('feat:vanish'));
