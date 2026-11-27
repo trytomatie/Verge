@@ -17,6 +17,7 @@ const SONGS = {
   'bagpipe-brawl': ['battle-march', 'crazy'], 'steel-drum-showdown': ['final-boss', 'crazy'],
   'chiptune-village': ['village', 'crazy'], 'metal-tavern': ['tavern-jig', 'crazy'], 'calypso-forest': ['forest-path', 'crazy'],
   'funhouse-dungeon': ['dungeon-depths', 'crazy'], 'sad-cowboy': ['campfire', 'crazy'],
+  'circus-storm': ['rising-storm', 'crazy'],
 };
 
 if (!fs.existsSync(SF)) {

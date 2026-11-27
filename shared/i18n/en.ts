@@ -622,6 +622,7 @@ export const en: Record<string, string> = {
   'track.bagpipe-brawl': 'Bagpipe Brawl',
   'track.final-boss': 'Final Boss',
   'track.steel-drum-showdown': 'Steel Drum Showdown',
+  'track.circus-storm': 'Circus Storm',
   'track.chiptune-village': 'Chiptune Village',
   'track.metal-tavern': 'Metal Tavern',
   'track.calypso-forest': 'Calypso Forest',

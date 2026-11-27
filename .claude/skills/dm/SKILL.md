@@ -108,7 +108,8 @@ Automate every chore; never ask players to roll initiative or change HP.
   a sad or tender moment). `main-theme` opens and closes a session and carries the big emotional moments;
   `distant-home` (solo piano) for the deepest ones: a death, a farewell, a memory.
   Every place has a silly version for silly scenes: `chiptune-village`, `metal-tavern`, `calypso-forest`,
-  `funhouse-dungeon` (eerie too), `sad-cowboy` (mock-sad), and `steel-drum-showdown` (a silly final boss).
+  `funhouse-dungeon` (eerie too), `sad-cowboy` (mock-sad), `steel-drum-showdown` (a silly final boss),
+  `circus-storm` (a silly rival fight).
   Change it on every scene change. `look_at_table` has a Music line.
 - Start: `start_combat` (the engine rolls initiative for everyone), then `set_tactics` once
   ("kobolds swarm the weakest, the shaman stays back, flee at half HP"). Its result rates the fight
