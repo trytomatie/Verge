@@ -164,7 +164,9 @@ export function provoke(ctx: Ctx, by: Character | undefined, c: Character) {
 }
 
 /** Damage after resistances and temp HP; at 0 HP a PC fails death saves instead (two on a crit). */
-export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boolean; type?: string; by?: Id; spell?: boolean } = {}) {
+/** Returns the damage that got through resistances (before temp HP), when the creature wasn't already down. `noConc`: the
+ *  caller asks for the concentration save itself (one attack's damage of several types is one source, one save). */
+export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boolean; type?: string; by?: Id; spell?: boolean; noConc?: boolean } = {}): number | undefined {
   if (has(c, 'dead') || has(c, 'banished') || has(c, 'sphered')) return; // banished: off this plane; Otiluke's sphere: nothing gets in
   if (o.by) provoke(ctx, ctx.state.characters[o.by] ?? (t => t?.charId ? ctx.state.characters[t.charId] : undefined)(Object.values(scene(ctx.state)?.tokens || {}).find(t => t.id === o.by)), c);
   const hp = c.sheet.hp;
@@ -212,9 +214,10 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
     return;
   }
   markDown(ctx, c);
-  spellHooks.damaged?.(ctx, c, n);
+  if (!o.noConc) spellHooks.damaged?.(ctx, c, n);
   if (c.kind === 'npc' && hp.cur === 0) bark(ctx, c, 'death');
   else if (c.kind === 'npc' && bloodied) bark(ctx, c, 'hurt');
+  return n;
 }
 
 /** Heals up to max HP and returns the HP gained; `quiet`: no log line (the caller writes its own). */
@@ -260,8 +263,12 @@ export function applyHit(ctx: Ctx, h: Hit, override?: number) {
     return;
   }
   const dmg = override ?? h.damage;
-  if (dmg > 0) damage(ctx, c, dmg, h);
-  if (override === undefined) for (const p of h.parts || []) if (p.damage > 0) damage(ctx, c, p.damage, { ...h, type: p.type }); // Hex, smites: their own type
+  const parts = override === undefined ? (h.parts || []).filter(p => p.damage > 0) : [];
+  // Hex, smites: their own type, resisted apart; still one source of damage, so one concentration save for the lot
+  let dealt = 0;
+  if (dmg > 0) dealt += damage(ctx, c, dmg, { ...h, noConc: parts.length > 0 }) || 0;
+  for (const p of parts) dealt += damage(ctx, c, p.damage, { ...h, type: p.type, noConc: true }) || 0;
+  if (parts.length && dealt > 0) spellHooks.damaged?.(ctx, c, dealt);
   if (h.cond && !has(c, 'dead')) {
     const conds = h.cond.split(',').filter(x => addCond(c, x, ctx));
     if (conds.length) ctx.log('act', msg('log.isCond', { name: name(c), _cond: conds.map(x => `cond.${x}`).join(',') }));
