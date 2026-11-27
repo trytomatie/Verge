@@ -382,7 +382,9 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     if (s.combat) {
       const cb = s.combat;
       const cur = cb.order[cb.turn];
-      L.push(`Combat round ${cb.round}, turn: ${cur ? nameById(s, cur.tokenId) : '?'} | order: ${cb.order.map(o => `${nameById(s, o.tokenId)} ${o.init}`).join(', ')}`);
+      // a PC still to roll shows "?" (not its placeholder 0); the dead keep their place but take no turns
+      const dead = (id: string) => { const c = charOf(s, s.scenes[s.activeScene]?.tokens[id]); return !!c && c.conditions.includes('dead'); };
+      L.push(`Combat round ${cb.round}, turn: ${cur ? nameById(s, cur.tokenId) : '?'} | order: ${cb.order.map(o => `${nameById(s, o.tokenId)} ${o.waiting ? '?' : o.init}${dead(o.tokenId) ? ' (dead)' : ''}`).join(', ')}`);
       if (cb.tactics) L.push(`Tactics: ${cut(cb.tactics, 200)}`);
       const rated = rateTable(s);
       if (rated) L.push(ratingLine(s, rated));
@@ -1059,6 +1061,9 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         let action = a.action, item = a.item;
         const e = pick(hotbarOf(c.id).entries, a.action, x => x.id, x => x.name, 'hotbar entry');
         if (err(e)) return e;
+        // like a player: in a fight only on its own turn (reactions any time) and within its economy; the engine
+        // leaves the DM side unlimited, so the bar's own check (shared/hotbar.ts hotbarOf) is the AI's limit
+        if (s.combat && e.disabled && !(a.ritual && e.ritual)) return `Refused: ${e.disabled}`;
         action = e.id;
         if (e.options && item) {
           const o = pick(e.options, item, x => x.id, x => x.name, 'thing to throw');
@@ -1122,7 +1127,9 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       shape: { char: charArg },
       fn: a => {
         const c = findChar(a.char);
-        return err(c) ? c : run('deathSave', { char: c.id });
+        if (err(c)) return c;
+        const human = humanHolder(st(), c); // a human rolls their own (as use_action: never for them)
+        return human ? `${c.sheet.name} is played by ${human.name}: never act for them` : run('deathSave', { char: c.id });
       },
     },
     {

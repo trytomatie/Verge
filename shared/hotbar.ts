@@ -356,6 +356,10 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     const unprepared = !!prepared && sp.lvl > 0 && !prepared.includes(k) && !always.includes(k) && innateOf(c.sheet, k) === undefined; // feat spells need no preparing
     if (unprepared && !(sp.ritual && cs?.known && cs.ritual)) continue;
     const e = spellEntry(c, k, sp, s);
+    // a spell that takes a minute or more (Augury, Find Familiar, Mending) can't be cast in a fight (rules/spells.ts castSpell);
+    // a repeat of one already running (Spiritual Weapon) or moving a mark is not a new cast
+    const repeat = (sp.again || sp.kind === 'mark') && c.effects?.some(x => x.spell === k);
+    if (s?.combat && !repeat && !['action', 'bonus', 'reaction'].includes(sp.time)) Object.assign(e, block(msg('err.castTimeFight')));
     const per = innateOf(c.sheet, k);
     if (per !== undefined) {
       // a creature's innate spell: no slot, N per day (or at will)
@@ -522,6 +526,7 @@ export function hotbarOf(s: GameState, charId: Id): Hotbar {
   if (c.conditions.includes('dead')) return { ...base, entries: [] };
   if (c.conditions.includes('down')) return { ...base, entries: [], down: c.deathSaves || { ok: 0, fail: 0 } };
   const entries = buildEntries(c, s).map(e => {
+    if (e.id === 'act:drop-conc') return e; // free, any time, also on someone else's turn (rules/combat.ts use)
     const key = e.kind === 'spell' ? entrySpell(e.id) : '';
     const why = turnBlock(s, c, e.cost, e.kind === 'weapon', e.kind === 'weapon' || ['act:dash', 'act:disengage', 'act:hide'].includes(e.id)) || (key ? spellBlock(s, c, key, e.cost) : undefined);
     return why && !e.disabled ? { ...e, ...block(why) } : e;

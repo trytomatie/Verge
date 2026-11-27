@@ -235,7 +235,8 @@ has reconnected by itself.
   Ray, Magic Missile and Eldritch Blast take one pick per ray/dart/beam (click a creature again to stack).
   One concentration spell at a time (a new one ends the old one; damage asks for a CON save, one per hit even when
   it has two damage types; 0 HP or being stunned, paralyzed or asleep ends it, also when the DM sets it; **Stop concentrating**
-  on the hotbar ends it yourself, free and at any time). Cure Wounds, Healing Word and the other PHB healing spells that say so don't heal undead or constructs. Spiritual
+  on the hotbar ends it yourself, free and at any time, also on someone else's turn). Spells that take a minute or
+  more to cast (Find Familiar, Augury, Mending) are greyed out during a fight. Cure Wounds, Healing Word and the other PHB healing spells that say so don't heal undead or constructs. Spiritual
   Weapon, Flaming Sphere & co. attack again on later turns without a slot; Hex and Hunter's Mark move for
   free once their target drops. When you're hit (or Magic Missile is coming) and could cast **Shield** (or are hurt and could answer
   with **Hellish Rebuke**), a box asks you; unanswered by the end of the turn means no. The same box offers
@@ -870,7 +871,11 @@ human plays land in the DM queue as **AI grant** ("500 gp for Ostric", **Allow**
 the AI hears that it waits for you. Healing through the rules (spells, potions, rests) works as always, and so does
 anything for the PCs and NPCs the AI plays itself. **The AI may give players' PCs gold, items, levels and healing
 without asking** (AI tab, off by default) lets it give at once. The AI never makes the level-up choices for a PC
-whose player is connected (they pick on their own screen).
+whose player is connected (they pick on their own screen). The AI's healing never brings a dead PC back (a spell
+like Revivify does, or you): it is refused, and a heal that waited while the PC died is not given when allowed.
+In a fight the AI plays its PCs and NPCs like a player: `use_action` only on that creature's turn (reactions any
+time) and within its action, bonus action and reaction; `death_save` only on the dying PC's turn and never for a
+PC a human plays.
 
 **With the AI running the whole table, the players decide instead.** When the AI role is the full DM, nobody
 watches the DM queue, so these cards go to the players: their screen shows "The AI DM wants to: heal Wen: 5 to

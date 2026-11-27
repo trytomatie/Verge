@@ -39,6 +39,11 @@ export function aiGrantCheck(s: GameState, a: Action & Record<string, any>): { t
     const h = one(a.char);
     if (h?.p.online) return { refuse: `${h.c.sheet.name}'s player ${h.p.name} is connected: they make their own level-up choices on their screen (grant_level gives them the level to pick${s.settings.aiGrants ? '' : '; it waits for the DM\'s OK'}).` };
   }
+  if (a.type === 'setHp') { // the DM's set_hp also raises the dead; the AI's healing of a human's PC never does (Revivify through use_action does)
+    const h = one(a.char);
+    if (h?.c.conditions.includes('dead') && (Number(a.hp) > 0 || (a.hp === undefined && Number(a.delta) > 0)))
+      return { refuse: `${h.c.sheet.name} is dead: healing doesn't bring them back (a spell like Revivify does, or the human DM)` };
+  }
   if (s.settings.aiGrants) return undefined;
   switch (a.type) {
     case 'giveGold': {
@@ -151,6 +156,12 @@ export function grantHandlers(handlers: () => Record<string, Handler>): Record<s
       // deciding a heal settles the older ones for that PC too (they stacked up before heals replaced each other)
       s.queue = s.queue.filter(x => x !== q && !(heal && x.kind === 'aiGrant' && healKey(actionOf(x)) === heal));
       let r: Result = undefined;
+      // a heal that waited while its PC died: allowing it must not raise the dead (the DM's set_hp would); the card goes
+      const died = act?.type === 'setHp' ? s.characters[String(act.char)] : undefined;
+      if (a.ok && died?.conditions.includes('dead')) {
+        ctx.log('sys', msg('aigrant.deadNow', { name: died.sheet.name }));
+        return { data: { given: false, dead: died.sheet.name } };
+      }
       if (a.ok && act && typeof act.type === 'string') {
         const h = Object.hasOwn(handlers(), act.type) ? handlers()[act.type] : undefined;
         if (!h) return 'That grant can no longer be given';
