@@ -625,7 +625,6 @@ export const de: Record<string, string> = {
   'track.eve-of-battle': 'Vor der Schlacht',
   'track.moonlit-waltz': 'Mondscheinwalzer',
   'track.sweethearts': 'Liebesglück',
-  'track.last-laugh': 'Das letzte Lachen',
   'track.shenanigans': 'Unfug',
   'track.battle-march': 'Schlachtmarsch',
   'track.violin-rush': 'Geigensturm',

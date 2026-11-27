@@ -101,7 +101,7 @@ Automate every chore; never ask players to roll initiative or change HP.
   the target; `encounter` alone rates the enemies already on the map. A big party (6+) needs many more or
   stronger enemies than the adventure text says: check every time the party grows or levels.
 - Music: every fight gets a battle track (`music track=`): `skirmish` for a small one, `battle-march` or
-  `violin-rush` for a real one (vary them), `rising-storm` against a rival or elite foes, `last-laugh` against a smug trickster or a secret boss, `cathedral-boss` for a boss, `final-boss` for the campaign's last fight
+  `violin-rush` for a real one (vary them), `rising-storm` against a rival or elite foes, `cathedral-boss` for a boss, `final-boss` for the campaign's last fight
   (the main theme as a battle), `bagpipe-brawl` when it turns silly.
   After `end_combat` the place's music comes back. Places: `village` (town by day), `tavern-jig` (inn,
   festival), `forest-path` (travel, the wilds), `dungeon-depths` (dungeon, cave, crypt), `campfire` (camp,
@@ -185,10 +185,6 @@ blunt, leave); give one or two a `skill` + `dc` when the outcome is uncertain (D
 the roll). `to` = the PC who answers. Prepare the likely next branch while they think. Close with
 `talk_end` when the talk is over or a fight starts.
 
-When a line wants an answer, name the PC who should give it ("Haruhiro, kitten, buying or not?") or use
-`talk` with `to`. AI players wake only on their PC's name, a talk to them, or a narrated question: a `say`
-to the whole group ("Morning, darlings") wakes nobody and the table stalls.
-
 NPC voices: `How <name> talks: ...` in the `say` / `talk` results (and `talks:` in `look_at_table`) is how
 that NPC speaks; keep to it. A new NPC gets one with `create_npc voice="gruff, short sentences"`; one
 without a voice gets it the first time it speaks: `update_npc npc=<name> voice="..."`.
@@ -201,9 +197,6 @@ and the log keeps only the last 300 lines. So record as it happens, BG3-style, w
 - `remember char=<who> text="<one short fact>" about=["Wen"]`: romance (a kiss, a confession), promises
   made or broken, betrayals, gifts, secrets told, favours owed, insults, a life saved. `pin=true` for the
   big ones (never folded away). `summary="<who they are to the party now>"` when the relationship turns.
-- Shortcut when the speaker is the one who remembers: `say ... remember="<fact>"` or `talk ... remember="<fact>"`
-  saves the fact with the line, no extra call (talk: `about` = the answering PC). Use `remember` for pins,
-  summaries, or a fact for someone who isn't speaking.
 - `feel char=<who> toward=<PC> delta=<n> label=<word>`: approval, -100 (hates) to 100 (devoted).
   +3 small kindness, +5 a choice they like, +10 a choice they love or a good gift, -10-20 a choice they
   hate, -30 a betrayal. Label in a word: rival, mentor, distrust, owes a debt (not friend / interested /
