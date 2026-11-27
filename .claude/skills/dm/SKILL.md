@@ -107,6 +107,7 @@ Automate every chore; never ask players to roll initiative or change HP.
   festival), `forest-path` (travel, the wilds), `dungeon-depths` (dungeon, cave, crypt), `campfire` (camp,
   a sad or tender moment). `main-theme` opens and closes a session and carries the big emotional moments;
   `distant-home` (solo piano) for the deepest ones: a death, a farewell, a memory.
+  `shenanigans` for sneaking about, pranks, a heist going wrong, comic chaos outside a fight.
   Every place has a silly version for silly scenes: `chiptune-village`, `metal-tavern`, `calypso-forest`,
   `funhouse-dungeon` (eerie too), `sad-cowboy` (mock-sad), `steel-drum-showdown` (a silly final boss),
   `circus-storm` (a silly rival fight).

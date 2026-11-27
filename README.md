@@ -600,7 +600,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
     (players).
   - **Music** (page 3): background music for everyone, synthesized in the browser (Tavern, Dungeon,
     Battle, Forest; click again to stop), the built-in songs on the second row (Main Theme, Distant Home, Village, Tavern Jig, Forest
-    Path, Dungeon Depths, Campfire, Battle March, Violin Rush, Skirmish, Rising Storm, Cathedral Boss, Final Boss, and silly versions: Bagpipe Brawl, Steel Drum
+    Path, Dungeon Depths, Campfire, Shenanigans, Battle March, Violin Rush, Skirmish, Rising Storm, Cathedral Boss, Final Boss, and silly versions: Bagpipe Brawl, Steel Drum
     Showdown, Circus Storm, Chiptune Village, Metal Tavern, Calypso Forest, Funhouse Dungeon, Sad Cowboy: real
     instruments, they loop seamlessly; a saved
     music page gets them from the drawer's Music group) and ambience layers under it (Rain, Fire, Night,
