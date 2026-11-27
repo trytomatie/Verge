@@ -1,5 +1,7 @@
 // Warlock (PHB p. 105). Behaviour: server/rules/classes/warlock.ts. Checklist: docs/classes.md.
 import { msg } from '../i18n/msg.ts';
+// the spell data imports nothing back (no i18n, no classes), so this is no import cycle
+import { ALL_SPELLS, classSpells } from '../spells/index.ts';
 import type { Character, Sheet } from '../types.ts';
 import type { Summon } from '../spells/def.ts';
 import { at, feat, featPicks, classLevel } from './common.ts';
@@ -12,7 +14,7 @@ export const picks = (c: Character, featureId: string): string[] => {
 };
 /** The invocation picks: two at level 2, one more at 5, 7, 9 and 12 (PHB table: 2, 3, 4, 5, 6). Each later
  *  pick is its own feature (`eldritch-invocations-<level>`), so the level-up screen offers it once. */
-export const INVOCATION_PICKS = ['eldritch-invocations', 'eldritch-invocations-5', 'eldritch-invocations-7', 'eldritch-invocations-9', 'eldritch-invocations-12'];
+export const INVOCATION_PICKS = ['eldritch-invocations', 'eldritch-invocations-5', 'eldritch-invocations-7', 'eldritch-invocations-9', 'eldritch-invocations-12', 'eldritch-invocations-15', 'eldritch-invocations-18'];
 export const hasInvocation = (c: Character, inv: string) => INVOCATION_PICKS.some(id => picks(c, id).includes(inv)) || adeptInvocation(c, inv);
 /** The feat Eldritch Adept's invocation (any class with Spellcasting or Pact Magic). */
 const adeptInvocation = (c: Character, inv: string) => featPicks(c.sheet, 'eldritch-adept', 'invocation').includes(inv);
@@ -35,6 +37,7 @@ export const HIGH_INVOCATIONS: Record<string, number> = {
   'bewitching-whispers': 7, 'dreadful-word': 7, 'sculptor-of-flesh': 7,
   'ascendant-step': 9, 'minions-of-chaos': 9, 'otherworldly-leap': 9, 'whispers-of-the-grave': 9,
   lifedrinker: 12,
+  'chains-of-carceri': 15, 'master-of-myriad-forms': 15, 'shroud-of-shadow': 15, 'visions-of-distant-realms': 15, 'witch-sight': 15,
 };
 /** The invocations a warlock of `level` may pick. */
 export const invocationsAt = (level: number) => [...INVOCATIONS, ...Object.keys(HIGH_INVOCATIONS).filter(k => HIGH_INVOCATIONS[k] <= level)];
@@ -44,9 +47,18 @@ export const SLOT_INVOCATIONS: Record<string, string> = {
   'dreadful-word': 'confusion', 'sculptor-of-flesh': 'polymorph', 'minions-of-chaos': 'conjure elemental',
 };
 /** Invocations that cast a spell at will without a slot (innate spells on the bar). */
-export const AT_WILL_INVOCATIONS: Record<string, string> = { 'ascendant-step': 'levitate', 'otherworldly-leap': 'jump', 'whispers-of-the-grave': 'speak with dead' };
+export const AT_WILL_INVOCATIONS: Record<string, string> = {
+  'ascendant-step': 'levitate', 'otherworldly-leap': 'jump', 'whispers-of-the-grave': 'speak with dead',
+  'master-of-myriad-forms': 'alter self', 'shroud-of-shadow': 'invisibility', 'visions-of-distant-realms': 'arcane eye',
+};
 /** Mystic Arcanum (level 11): the warlock's 6th-level spells (PHB). */
 export const ARCANUM_6 = ['arcane gate', 'circle of death', 'conjure fey', 'create undead', 'eyebite', 'flesh to stone', 'mass suggestion', 'true seeing'];
+/** Mystic Arcanum of 7th, 8th and 9th level (warlock 13 / 15 / 17): every warlock spell of that level the spells data has. */
+export const arcanumOf = (lvl: number) => classSpells('warlock', lvl).filter(k => ALL_SPELLS[k]?.lvl === lvl);
+/** The Mystic Arcanum features by spell level -> the warlock level it comes at. */
+export const ARCANUM_LEVELS: Record<number, number> = { 6: 11, 7: 13, 8: 15, 9: 17 };
+/** Dark Delirium (Archfey 14): the condition it brings (label `cond.<x>`). */
+export const DELIRIUM = ['charmed', 'frightened'];
 /** Fiendish Resilience: the damage types to pick from (label `dmg.<x>`). */
 export const DAMAGE_TYPES = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder'];
 
@@ -107,8 +119,8 @@ export const warlock: ClassDef = {
   // at-will invocation spells (no slot) and the Mystic Arcanum (once per long rest, at its own level)
   innate: sh => {
     const c = { sheet: sh } as Character, L = sheetLevel(sh);
-    const atWill = Object.keys(AT_WILL_INVOCATIONS).filter(i => L >= HIGH_INVOCATIONS[i] && hasInvocation(c, i)).map(i => AT_WILL_INVOCATIONS[i]);
-    const arcanum = L >= 11 ? picks(c, 'mystic-arcanum-6') : [];
+    const atWill = Object.keys(AT_WILL_INVOCATIONS).filter(i => L >= HIGH_INVOCATIONS[i] && hasInvocation(c, i) && ALL_SPELLS[AT_WILL_INVOCATIONS[i]]).map(i => AT_WILL_INVOCATIONS[i]);
+    const arcanum = Object.entries(ARCANUM_LEVELS).filter(([, at]) => L >= at).flatMap(([lvl]) => picks(c, `mystic-arcanum-${lvl}`));
     return [...(atWill.length ? [{ per: 0, spells: atWill }] : []), ...(arcanum.length ? [{ per: 1, spells: arcanum }] : [])];
   },
   subclassLevel: 1,
@@ -151,6 +163,15 @@ export const warlock: ClassDef = {
     inv('whispers-of-the-grave', 'Whispers of the Grave'),
     inv('lifedrinker', 'Lifedrinker', { when: c => hasInvocation(c, 'lifedrinker') && pactOf(c) === 'blade' }),
     feat('mystic-arcanum-6', 'Mystic Arcanum (6th level)', 11, { choices: { count: 1, options: ARCANUM_6, key: 'sp' }, text: txt('mystic-arcanum-6') }),
+    // levels 13-20: Mystic Arcanum 7th-9th (options from the spells data), two more invocations, Eldritch Master
+    ...[7, 8, 9].map(lvl => feat(`mystic-arcanum-${lvl}`, `Mystic Arcanum (${lvl}th level)`, ARCANUM_LEVELS[lvl], { choices: { count: 1, options: arcanumOf(lvl), key: 'sp' }, text: txt(`mystic-arcanum-${lvl}`) })),
+    morePicks(15), morePicks(18),
+    inv('chains-of-carceri', 'Chains of Carceri', { when: c => hasInvocation(c, 'chains-of-carceri') && pactOf(c) === 'chain', cost: 'action', target: 'token', rangeFt: 90 }),
+    inv('master-of-myriad-forms', 'Master of Myriad Forms'),
+    inv('shroud-of-shadow', 'Shroud of Shadow'),
+    inv('visions-of-distant-realms', 'Visions of Distant Realms'),
+    inv('witch-sight', 'Witch Sight'),
+    feat('eldritch-master', 'Eldritch Master', 20, { cost: 'action', peace: 'err.wl.minuteFight', max: () => 1, rest: 'long', text: txt('eldritch-master') }),
   ],
   subclasses: [
     {
@@ -160,6 +181,7 @@ export const warlock: ClassDef = {
         feat('fey-presence', 'Fey Presence', 1, { cost: 'action', target: 'area', max: () => 1, rest: 'short', text: txt('fey-presence') }),
         feat('misty-escape', 'Misty Escape', 6, { cost: 'reaction', target: 'self', max: () => 1, rest: 'short', text: txt('misty-escape') }),
         feat('beguiling-defenses', 'Beguiling Defenses', 10, { text: txt('beguiling-defenses') }),
+        feat('dark-delirium', 'Dark Delirium', 14, { cost: 'action', target: 'token', rangeFt: 60, max: () => 1, rest: 'short', picks: () => DELIRIUM.map(id => ({ id, name: id, nameMsg: msg(`cond.${id}`) })), text: txt('dark-delirium') }),
       ],
     },
     {
@@ -172,6 +194,7 @@ export const warlock: ClassDef = {
           cost: 'free', target: 'self', peace: 'err.wl.restFight', text: txt('fiendish-resilience'),
           picks: () => DAMAGE_TYPES.map(id => ({ id, name: id, nameMsg: msg(`dmg.${id}`) })),
         }),
+        feat('hurl-through-hell', 'Hurl Through Hell', 14, { cost: 'free', target: 'self', max: () => 1, rest: 'long', text: txt('hurl-through-hell') }),
       ],
     },
     {
@@ -181,6 +204,7 @@ export const warlock: ClassDef = {
         feat('awakened-mind', 'Awakened Mind', 1, { cost: 'free', target: 'token', rangeFt: 30, text: txt('awakened-mind') }),
         feat('entropic-ward', 'Entropic Ward', 6, { cost: 'reaction', passive: true, max: () => 1, rest: 'short', text: txt('entropic-ward') }),
         feat('thought-shield', 'Thought Shield', 10, { text: txt('thought-shield') }),
+        feat('create-thrall', 'Create Thrall', 14, { cost: 'action', target: 'token', text: txt('create-thrall') }),
       ],
     },
   ],
@@ -368,6 +392,53 @@ export const warlock: ClassDef = {
     'log.wl.resilience': 'Fiendish Resilience: now resists {_dmg} damage',
     'log.wl.ward': 'Entropic Ward: {target} attacks with disadvantage',
     'log.wl.thought': 'Thought Shield: {target} takes {n} psychic damage back',
+    'hb.mystic-arcanum-7': 'Mystic Arcanum (7th level)',
+    'hb.mystic-arcanum-7.text': 'Your patron grants one 7th-level spell: cast it once per long rest without a slot',
+    'hb.mystic-arcanum-8': 'Mystic Arcanum (8th level)',
+    'hb.mystic-arcanum-8.text': 'Your patron grants one 8th-level spell: cast it once per long rest without a slot',
+    'hb.mystic-arcanum-9': 'Mystic Arcanum (9th level)',
+    'hb.mystic-arcanum-9.text': 'Your patron grants one 9th-level spell: cast it once per long rest without a slot',
+    'hb.eldritch-invocations-15': 'Eldritch Invocation (15th level)',
+    'hb.eldritch-invocations-15.text': 'A seventh invocation; Chains of Carceri, Master of Myriad Forms, Shroud of Shadow, Visions of Distant Realms and Witch Sight are now open to you',
+    'hb.eldritch-invocations-18': 'Eldritch Invocation (18th level)',
+    'hb.eldritch-invocations-18.text': 'An eighth invocation',
+    'hb.inv-chains-of-carceri': 'Chains of Carceri',
+    'hb.inv-chains-of-carceri.text': 'Hold Monster at will, no slot, on a celestial, fiend or elemental. Once you used it on a creature, not again on that one until your long rest (needs Pact of the Chain)',
+    'hb.inv-master-of-myriad-forms': 'Master of Myriad Forms',
+    'hb.inv-master-of-myriad-forms.text': 'Alter Self at will, no slot',
+    'hb.inv-shroud-of-shadow': 'Shroud of Shadow',
+    'hb.inv-shroud-of-shadow.text': 'Invisibility at will, no slot',
+    'hb.inv-visions-of-distant-realms': 'Visions of Distant Realms',
+    'hb.inv-visions-of-distant-realms.text': 'Arcane Eye at will, no slot',
+    'hb.inv-witch-sight': 'Witch Sight',
+    'hb.inv-witch-sight.text': 'You see the true form of a shapechanger or a creature hidden by illusion or transmutation magic within 30 ft that you can see. The DM tells you what you see',
+    'inv.chains-of-carceri': 'Chains of Carceri (Chain)',
+    'inv.master-of-myriad-forms': 'Master of Myriad Forms',
+    'inv.shroud-of-shadow': 'Shroud of Shadow',
+    'inv.visions-of-distant-realms': 'Visions of Distant Realms',
+    'inv.witch-sight': 'Witch Sight',
+    'hb.eldritch-master': 'Eldritch Master',
+    'hb.eldritch-master.text': 'Once per long rest, a minute of entreating your patron (not in a fight): you regain all your spent Pact Magic slots',
+    'hb.dark-delirium': 'Dark Delirium',
+    'hb.dark-delirium.text': 'A creature within 60 ft makes a WIS save or is charmed or frightened by you for a minute (pick one), lost in a misty realm. It ends when the creature takes damage. Once per short rest',
+    'hb.hurl-through-hell': 'Hurl Through Hell',
+    'hb.hurl-through-hell.text': 'Ready it, and your next hit hurls the creature through the lower planes: it vanishes until the end of your next turn and then takes 10d10 psychic damage, unless it is a fiend. Once per long rest',
+    'hb.create-thrall': 'Create Thrall',
+    'hb.create-thrall.text': 'Touch an incapacitated humanoid: it is charmed by you until Remove Curse ends it, you dismiss it or you use this again. You can talk to it telepathically on the same plane. The DM plays the thrall',
+    'log.wl.carceri': 'binds {target} with the Chains of Carceri',
+    'log.wl.eldritchMaster': 'entreats the patron and regains the Pact Magic slots',
+    'log.wl.delirium': 'Dark Delirium: {target} rolls {sv} against DC {dc}: {_res}',
+    'log.wl.deliriumEnds': 'Dark Delirium on {target} ends',
+    'log.wl.hurlReady': 'readies Hurl Through Hell for the next hit',
+    'log.wl.hurled': 'hurls {target} through the lower planes',
+    'log.wl.hurlBack': '{target} returns from the lower planes',
+    'log.wl.thrall': 'makes {target} a thrall (charmed until Remove Curse)',
+    'err.wl.carceriType': 'Chains of Carceri binds only celestials, fiends and elementals',
+    'err.wl.carceriAgain': '{name} was already bound by the Chains of Carceri today',
+    'err.wl.minuteFight': 'Eldritch Master takes a minute: not during a fight',
+    'err.wl.slotsFull': 'Your Pact Magic slots are full',
+    'err.wl.hurlFight': 'Hurl Through Hell works in a fight',
+    'err.wl.thrall': 'Create Thrall needs an incapacitated humanoid next to you',
     'extra.agonizing': 'agonizing',
     'extra.lifedrinker': 'lifedrinker',
     'why.entropic-ward': 'entropic ward',
@@ -562,6 +633,53 @@ export const warlock: ClassDef = {
     'log.wl.resilience': 'Unholde Widerstandskraft: jetzt resistent gegen {_dmg}schaden',
     'log.wl.ward': 'Entropische Abwehr: {target} greift mit Nachteil an',
     'log.wl.thought': 'Gedankenschild: {target} erleidet {n} psychischen Schaden zurück',
+    'hb.mystic-arcanum-7': 'Mystisches Arkanum (7. Grad)',
+    'hb.mystic-arcanum-7.text': 'Dein Schutzpatron gewährt dir einen Zauber des 7. Grades: einmal pro langer Rast ohne Zauberplatz wirken',
+    'hb.mystic-arcanum-8': 'Mystisches Arkanum (8. Grad)',
+    'hb.mystic-arcanum-8.text': 'Dein Schutzpatron gewährt dir einen Zauber des 8. Grades: einmal pro langer Rast ohne Zauberplatz wirken',
+    'hb.mystic-arcanum-9': 'Mystisches Arkanum (9. Grad)',
+    'hb.mystic-arcanum-9.text': 'Dein Schutzpatron gewährt dir einen Zauber des 9. Grades: einmal pro langer Rast ohne Zauberplatz wirken',
+    'hb.eldritch-invocations-15': 'Schauerliche Anrufung (15. Stufe)',
+    'hb.eldritch-invocations-15.text': 'Eine siebte Anrufung; jetzt stehen dir Ketten von Carceri, Meister der unzähligen Gestalten, Schattenhülle, Visionen ferner Reiche und Hexensicht offen',
+    'hb.eldritch-invocations-18': 'Schauerliche Anrufung (18. Stufe)',
+    'hb.eldritch-invocations-18.text': 'Eine achte Anrufung',
+    'hb.inv-chains-of-carceri': 'Ketten von Carceri',
+    'hb.inv-chains-of-carceri.text': 'Monster festhalten nach Belieben, ohne Platz, gegen einen Celestischen, Unhold oder Elementar. Hast du es bei einer Kreatur genutzt, bei dieser erst nach deiner langen Rast wieder (braucht Pakt der Kette)',
+    'hb.inv-master-of-myriad-forms': 'Meister der unzähligen Gestalten',
+    'hb.inv-master-of-myriad-forms.text': 'Selbstverkleidung nach Belieben, ohne Platz',
+    'hb.inv-shroud-of-shadow': 'Schattenhülle',
+    'hb.inv-shroud-of-shadow.text': 'Unsichtbarkeit nach Belieben, ohne Platz',
+    'hb.inv-visions-of-distant-realms': 'Visionen ferner Reiche',
+    'hb.inv-visions-of-distant-realms.text': 'Arkanes Auge nach Belieben, ohne Platz',
+    'hb.inv-witch-sight': 'Hexensicht',
+    'hb.inv-witch-sight.text': 'Du siehst die wahre Gestalt eines Gestaltwandlers oder einer Kreatur, die Illusions- oder Verwandlungsmagie verbirgt, im Umkreis von 9 m, sofern du sie sehen kannst. Die SL sagt dir, was du siehst',
+    'inv.chains-of-carceri': 'Ketten von Carceri (Kette)',
+    'inv.master-of-myriad-forms': 'Meister der unzähligen Gestalten',
+    'inv.shroud-of-shadow': 'Schattenhülle',
+    'inv.visions-of-distant-realms': 'Visionen ferner Reiche',
+    'inv.witch-sight': 'Hexensicht',
+    'hb.eldritch-master': 'Schauerlicher Meister',
+    'hb.eldritch-master.text': 'Einmal pro langer Rast, eine Minute Flehen zu deinem Schutzpatron (nicht im Kampf): Du erhältst alle verbrauchten Paktmagie-Plätze zurück',
+    'hb.dark-delirium': 'Finsteres Delirium',
+    'hb.dark-delirium.text': 'Eine Kreatur im Umkreis von 18 m macht einen WE-Rettungswurf oder ist eine Minute lang von dir bezaubert oder verängstigt (wähle), verloren in einem nebligen Reich. Es endet, wenn die Kreatur Schaden nimmt. Einmal pro kurzer Rast',
+    'hb.hurl-through-hell': 'Durch die Hölle schleudern',
+    'hb.hurl-through-hell.text': 'Bereite es vor, und dein nächster Treffer schleudert die Kreatur durch die niederen Ebenen: Sie verschwindet bis zum Ende deines nächsten Zuges und erleidet dann 10W10 psychischen Schaden, außer sie ist ein Unhold. Einmal pro langer Rast',
+    'hb.create-thrall': 'Diener erschaffen',
+    'hb.create-thrall.text': 'Berühre einen kampfunfähigen Humanoiden: Er ist von dir bezaubert, bis Fluch brechen es beendet, du ihn freigibst oder dies erneut nutzt. Auf derselben Ebene kannst du telepathisch mit ihm sprechen. Die SL spielt den Diener',
+    'log.wl.carceri': 'bindet {target} mit den Ketten von Carceri',
+    'log.wl.eldritchMaster': 'fleht den Schutzpatron an und erhält die Paktmagie-Plätze zurück',
+    'log.wl.delirium': 'Finsteres Delirium: {target} würfelt {sv} gegen SG {dc}: {_res}',
+    'log.wl.deliriumEnds': 'Finsteres Delirium auf {target} endet',
+    'log.wl.hurlReady': 'bereitet Durch die Hölle schleudern für den nächsten Treffer vor',
+    'log.wl.hurled': 'schleudert {target} durch die niederen Ebenen',
+    'log.wl.hurlBack': '{target} kehrt aus den niederen Ebenen zurück',
+    'log.wl.thrall': 'macht {target} zum Diener (bezaubert bis Fluch brechen)',
+    'err.wl.carceriType': 'Die Ketten von Carceri binden nur Celestische, Unholde und Elementare',
+    'err.wl.carceriAgain': '{name} war heute schon in den Ketten von Carceri gebunden',
+    'err.wl.minuteFight': 'Schauerlicher Meister dauert eine Minute: nicht im Kampf',
+    'err.wl.slotsFull': 'Deine Paktmagie-Plätze sind voll',
+    'err.wl.hurlFight': 'Durch die Hölle schleudern wirkt im Kampf',
+    'err.wl.thrall': 'Diener erschaffen braucht einen kampfunfähigen Humanoiden neben dir',
     'extra.agonizing': 'qualvoll',
     'extra.lifedrinker': 'Lebenstrinker',
     'why.entropic-ward': 'entropische Abwehr',
