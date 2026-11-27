@@ -39,8 +39,8 @@ export const MANEUVERS = M.map(m => m[0]);
 /** Maneuvers that ready the next weapon attack (applied when it hits; Precision when it misses). */
 export const ARMED = ['disarming-attack', 'distracting-strike', 'goading-attack', 'maneuvering-attack', 'menacing-attack', 'precision-attack', 'pushing-attack', 'sweeping-attack', 'trip-attack'];
 
-/** Features whose picks are maneuvers: 3 at level 3, 2 more at 7 and at 10 (15 is past our range). */
-export const MANEUVER_PICKS = ['combat-superiority', 'maneuvers-7', 'maneuvers-10'];
+/** Features whose picks are maneuvers: 3 at level 3, 2 more at 7, 10 and 15. */
+export const MANEUVER_PICKS = ['combat-superiority', 'maneuvers-7', 'maneuvers-10', 'maneuvers-15'];
 /** The maneuvers a character picked (Sheet.choices of MANEUVER_PICKS, and the feat Martial Adept's two). */
 export function maneuversOf(c: Character): string[] {
   return [...new Set([...MANEUVER_PICKS.flatMap(id => {
@@ -109,6 +109,7 @@ export const fighter: ClassDef = {
     feat('extra-attack-2', 'Extra Attack (2)', 11, { text: L => msg('hb.extra-attack.text', { n: fighterAttacks(L) }) }),
     // the reroll happens by itself when a save with a known DC fails (server: `saved`)
     feat('indomitable', 'Indomitable', 9, { cost: 'free', target: 'none', passive: true, max: indomitableUses, rest: 'long', text: () => msg('hb.indomitable.text') }),
+    feat('extra-attack-3', 'Extra Attack (3)', 20, { text: L => msg('hb.extra-attack.text', { n: fighterAttacks(L) }) }),
   ],
   subclasses: [
     {
@@ -116,6 +117,8 @@ export const fighter: ClassDef = {
         feat('improved-critical', 'Improved Critical', 3),
         feat('remarkable-athlete', 'Remarkable Athlete', 7),
         feat('additional-fighting-style', 'Additional Fighting Style', 10, { choices: fightingStyle() }),
+        feat('superior-critical', 'Superior Critical', 15),
+        feat('survivor', 'Survivor', 18),
       ],
     },
     {
@@ -126,6 +129,9 @@ export const fighter: ClassDef = {
         feat('maneuvers-7', 'Additional Maneuvers', 7, { choices: { count: 2, options: MANEUVERS, key: 'maneuver' } }),
         feat('improved-combat-superiority', 'Improved Combat Superiority', 10),
         feat('maneuvers-10', 'Additional Maneuvers', 10, { choices: { count: 2, options: MANEUVERS, key: 'maneuver' } }),
+        feat('maneuvers-15', 'Additional Maneuvers', 15, { choices: { count: 2, options: MANEUVERS, key: 'maneuver' } }),
+        feat('relentless-bm', 'Relentless (Battle Master)', 15),
+        feat('improved-combat-superiority-18', 'Improved Combat Superiority (d12)', 18),
         ...maneuvers,
       ],
     },
@@ -135,6 +141,8 @@ export const fighter: ClassDef = {
         feat('weapon-bond', 'Weapon Bond', 3, { cost: 'bonus', target: 'self', text: () => msg('hb.weapon-bond.text') }),
         feat('war-magic', 'War Magic', 7, { cost: 'bonus', target: 'token', text: () => msg('hb.war-magic.text') }),
         feat('eldritch-strike', 'Eldritch Strike', 10, { cost: 'free', target: 'none', passive: true, text: () => msg('hb.eldritch-strike.text') }),
+        feat('arcane-charge', 'Arcane Charge', 15, { cost: 'free', target: 'area', rangeFt: 30, text: () => msg('hb.arcane-charge.text') }),
+        feat('improved-war-magic', 'Improved War Magic', 18, { text: () => msg('hb.improved-war-magic.text') }),
       ],
       // abjuration and evocation, except 1 spell of any school at 3 (2 at 8, 3 at 14, 4 at 20)
       spellcasting: { ability: 'int', kind: 'third', list: 'wizard', cantrips: at({ 3: 2, 10: 3 }), known: thirdKnown, schools: ['abj', 'evo'], anySchool: at({ 3: 1, 8: 2, 14: 3, 20: 4 }) },
@@ -299,6 +307,30 @@ export const fighter: ClassDef = {
     'err.allyOnly': 'Pick an ally',
     'err.enemyOnly': 'Pick an enemy',
     'err.actionNeeded': 'This takes your attack: your action is used',
+    // levels 13-20
+    'hb.extra-attack-3': 'Extra Attack (3)',
+    'hb.extra-attack-3.text': 'The Attack action makes four weapon attacks',
+    'hb.superior-critical': 'Superior Critical',
+    'hb.superior-critical.text': 'Your weapon attacks crit on 18, 19 or 20',
+    'hb.survivor': 'Survivor',
+    'hb.survivor.text': 'At the start of your turn, if you have half your hit points or less (but more than 0), you regain 5 + CON modifier hit points',
+    'hb.maneuvers-15': 'Additional Maneuvers',
+    'hb.maneuvers-15.text': 'Learn two more maneuvers',
+    'hb.relentless-bm': 'Relentless',
+    'hb.relentless-bm.text': 'When you roll initiative with no superiority dice left, you regain one',
+    'hb.improved-combat-superiority-18': 'Improved Combat Superiority',
+    'hb.improved-combat-superiority-18.text': 'Your superiority dice are d12s',
+    'hb.arcane-charge': 'Arcane Charge',
+    'hb.arcane-charge.text': 'Right after you use Action Surge: teleport up to 30 ft to a free square you can see (once per Action Surge)',
+    'hb.improved-war-magic': 'Improved War Magic',
+    'hb.improved-war-magic.text': 'War Magic works after any spell you cast with your action, not only cantrips',
+    'log.survivor': 'Survivor: regains {n} hit points',
+    'log.relentlessBm': 'Relentless: regains a superiority die',
+    'log.arcaneCharge': 'Arcane Charge: teleports {ft} ft',
+    'err.surgeOnce': 'Action Surge only once a turn',
+    'err.arcaneCharge': 'Use Action Surge first this turn',
+    'err.arcaneChargeAt': 'Pick a free square within 30 ft that you can see',
+    'err.warMagicSpell': 'Cast a spell with your action this turn first',
   },
   de: {
     'cls.fighter': 'Kämpfer',
@@ -489,5 +521,29 @@ export const fighter: ClassDef = {
     'err.allyOnly': 'Wähle einen Verbündeten',
     'err.enemyOnly': 'Wähle einen Gegner',
     'err.actionNeeded': 'Das kostet deinen Angriff: deine Aktion ist verbraucht',
+    // Stufen 13-20
+    'hb.extra-attack-3': 'Zusätzlicher Angriff (3)',
+    'hb.extra-attack-3.text': 'Die Angriffsaktion führt vier Waffenangriffe aus',
+    'hb.superior-critical': 'Überlegener kritischer Treffer',
+    'hb.superior-critical.text': 'Deine Waffenangriffe sind bei 18, 19 oder 20 kritisch',
+    'hb.survivor': 'Überlebender',
+    'hb.survivor.text': 'Zu Beginn deines Zuges erhältst du 5 + KO-Modifikator Trefferpunkte zurück, wenn du höchstens die Hälfte deiner Trefferpunkte hast (aber mehr als 0)',
+    'hb.maneuvers-15': 'Weitere Manöver',
+    'hb.maneuvers-15.text': 'Lerne zwei weitere Manöver',
+    'hb.relentless-bm': 'Unermüdlich',
+    'hb.relentless-bm.text': 'Würfelst du Initiative und hast keine Überlegenheitswürfel mehr, erhältst du einen zurück',
+    'hb.improved-combat-superiority-18': 'Verbesserte Kampfüberlegenheit',
+    'hb.improved-combat-superiority-18.text': 'Deine Überlegenheitswürfel sind W12',
+    'hb.arcane-charge': 'Arkaner Ansturm',
+    'hb.arcane-charge.text': 'Direkt nachdem du Tatendrang benutzt hast: teleportiere dich bis zu 9 m (30 ft) auf ein freies Feld, das du siehst (einmal pro Tatendrang)',
+    'hb.improved-war-magic': 'Verbesserte Kriegsmagie',
+    'hb.improved-war-magic.text': 'Kriegsmagie wirkt nach jedem Zauber, den du mit deiner Aktion wirkst, nicht nur nach Zaubertricks',
+    'log.survivor': 'Überlebender: erhält {n} Trefferpunkte zurück',
+    'log.relentlessBm': 'Unermüdlich: erhält einen Überlegenheitswürfel zurück',
+    'log.arcaneCharge': 'Arkaner Ansturm: teleportiert sich {ft} ft',
+    'err.surgeOnce': 'Tatendrang nur einmal pro Zug',
+    'err.arcaneCharge': 'Benutze zuerst in diesem Zug Tatendrang',
+    'err.arcaneChargeAt': 'Wähle ein freies Feld im Umkreis von 9 m (30 ft), das du siehst',
+    'err.warMagicSpell': 'Wirke zuerst in diesem Zug mit deiner Aktion einen Zauber',
   },
 };
