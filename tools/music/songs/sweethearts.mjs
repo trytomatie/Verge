@@ -1,16 +1,15 @@
 // "Sweethearts": gleeful, giddy romance: falling in love, a happy reunion, a wedding, a dance at the fair.
 // A skipping (dotted) tune on flute over a strummed ukulele, bouncing bass, piano offbeats and a soft
-// tambourine; the chorus bursts out on violin and flute together, strings and a crash; the second time a
-// glockenspiel sparkles on the tune and voices hum the chorus. A major, 126 BPM. Original melody.
+// tambourine; the chorus bursts out on violin and flute together, strings and a crash; the second chorus
+// adds humming voices. A major, 108 BPM. Original melody.
 import { render, chord, melody, voice } from '../engine.mjs';
 
-const BPM = 126;
+const BPM = 108;
 const STEP = 60 / BPM / 4;  // one step = a 16th note, 16 per bar
 
 const instruments = {
   flute:   { prog: 73, gain: 0.5, pan: 0.15, vib: [5.5, 0.004, 0.2] },
   violin:  { prog: 40, gain: 0.8, pan: 0.2, vib: [6, 0.005, 0.15] },
-  glock:   { prog: 9, gain: 0.7, pan: 0.35 },
   uke:     { bank: 8, prog: 24, gain: 0.4, pan: -0.3, release: 0.08 },
   bass:    { prog: 32, gain: 0.7, release: 0.06 },
   piano:   { prog: 0, gain: 0.6, pan: -0.1, release: 0.08 },
@@ -30,10 +29,10 @@ const B = { ch: ['D', 'E', 'C#m7', 'F#m7', 'Bm7', 'E7', 'A', 'E7'], mel: [
   'A6:6 F#6:2 D6:4 F#6:4', 'G#6:6 E6:2 B6:8', 'A6:6 E6:2 C#6:4 E6:4', 'D6:4 E6:4 G#6:8'] };
 
 const SECTIONS = [
-  { ch: ['A', 'F#m', 'D', 'E'], parts: ['uke', 'tamb'], sparkle: true },
+  { ch: ['A', 'F#m', 'D', 'E'], parts: ['uke', 'tamb'] },
   { ...A, lead: 'flute', parts: ['uke', 'bass', 'piano', 'drums'] },
   { ...B, lead: 'violin', also: 'flute', parts: ['uke', 'bass', 'piano', 'drums', 'strings'], crash: true },
-  { ...A, lead: 'flute', also: 'glock', parts: ['uke', 'bass', 'piano', 'drums'] },
+  { ...A, lead: 'flute', parts: ['uke', 'bass', 'piano', 'drums'] },
   { ...B, lead: 'violin', also: 'flute', parts: ['uke', 'bass', 'piano', 'drums', 'strings', 'hum'], crash: true },
 ];
 
@@ -61,13 +60,10 @@ for (const sec of SECTIONS) {
     }
     if (has('drums') || has('tamb')) for (let s = 0; s < 16; s += 4) { ev('tamb', b + s, 1, 0, 0.7); ev('tamb', b + s + 3, 1, 0, 0.45); }
     if (sec.crash && bi === 0) ev('crash', b, 8, 0, 0.9);
-    if (sec.sparkle) [12, 12 + c.t, 12 + c.f, 24].forEach((iv, k) => ev('glock', b + 8 + k * 2, 3, c.r + 12 + iv, 0.6));
     if (sec.mel) {
       melody(events, sec.lead, b, sec.mel[bi], 0.85, { gap: 0.4 });
-      if (sec.also) melody(events, sec.also, b, sec.mel[bi], sec.also === 'glock' ? 0.6 : 0.55, { gap: 0.4 });
+      if (sec.also) melody(events, sec.also, b, sec.mel[bi], 0.55, { gap: 0.4 });
     }
-    // a run up into the chorus
-    if (last && sec.ch === A.ch) [64, 66, 68, 69].forEach((m, k) => ev('glock', b + 12 + k, 1, m + 12, 0.5 + k * 0.1));
   });
   bar += sec.ch.length;
 }
