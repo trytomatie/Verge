@@ -111,6 +111,7 @@ Automate every chore; never ask players to roll initiative or change HP.
   `eve-of-battle` for the night before a big fight: tense waiting, last words, gathering courage.
   `moonlit-waltz` for a romantic moment: a dance, a confession, two people alone.
   `sweethearts` for gleeful, happy romance: falling in love, a reunion, a wedding, a dance at the fair.
+  `lone-guardian` for a cool, stoic warrior: a legend appears, a veteran walks calmly into danger, a duel of honour.
   Every place has a silly version for silly scenes: `chiptune-village`, `metal-tavern`, `calypso-forest`,
   `funhouse-dungeon` (eerie too), `sad-cowboy` (mock-sad), `steel-drum-showdown` (a silly final boss),
   `circus-storm` (a silly rival fight).

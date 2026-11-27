@@ -626,6 +626,7 @@ export const en: Record<string, string> = {
   'track.eve-of-battle': 'Eve of Battle',
   'track.moonlit-waltz': 'Moonlit Waltz',
   'track.sweethearts': 'Sweethearts',
+  'track.lone-guardian': 'Lone Guardian',
   'track.shenanigans': 'Shenanigans',
   'track.battle-march': 'Battle March',
   'track.violin-rush': 'Violin Rush',
