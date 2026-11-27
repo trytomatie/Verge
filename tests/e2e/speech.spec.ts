@@ -92,3 +92,25 @@ test('an action in a spoken line: its own grey italic rows in the bubble, grey i
   dm.close();
   expect(errors).toEqual([]);
 });
+
+test('two characters speaking at once take turns: the second bubble types only after the first (talkqueue.ts)', async ({ page }) => {
+  const dm = await dmSocket();
+  await dm.act({ type: 'endCombat' });
+  await dm.act({ type: 'talkEnd' });
+  await page.goto(`/dm?key=${cfg.dmKey}`);
+  await page.waitForFunction(() => !!(window as unknown as { __vergeMap?: unknown }).__vergeMap);
+  await page.waitForTimeout(500);
+  const s = dm.state();
+  const pcs = Object.values(s.scenes[s.activeScene].tokens).filter(t => t.charId && s.characters[t.charId]?.kind === 'pc' && !t.hidden).slice(0, 2);
+  expect(pcs.length).toBe(2);
+  const [a, b] = pcs;
+  const bubbles = () => page.evaluate(() => (window as unknown as { __vergeMap?: { bubbles: () => unknown } }).__vergeMap?.bubbles() ?? []) as Promise<Rows>;
+  // about 2 s of typing for the first line
+  expect((await dm.act({ type: 'say', token: a.id, text: 'Hold the line, all of you, and nobody runs!' })).ok).toBe(true);
+  expect((await dm.act({ type: 'say', token: b.id, text: 'Easy for you to say.' })).ok).toBe(true);
+  await expect.poll(async () => (await bubbles()).some(x => x.id === a.id)).toBe(true);
+  expect((await bubbles()).some(x => x.id === b.id)).toBe(false); // waiting its turn
+  await expect.poll(async () => (await bubbles()).some(x => x.id === b.id), { timeout: 6000 }).toBe(true);
+  expect((await bubbles()).some(x => x.id === a.id)).toBe(true); // the first stays up
+  dm.close();
+});

@@ -7,6 +7,7 @@ import type { SpriteKit } from './sprites.ts';
 import { bannerPose, numberPose, tagPose } from './anim.ts';
 import { hsl, hue } from './tokens.ts';
 import { speechParts } from '../../../shared/speech.ts';
+import { TalkQueue } from './talkqueue.ts';
 
 type P = { x: number; y: number };
 type ToScreen = (x: number, y: number) => P;
@@ -47,6 +48,8 @@ export class Effects {
   private floats: Float[] = [];
   private pings: Ping[] = [];
   private bubbles = new Map<string, Bubble>();
+  // bubbles take turns (talkqueue.ts): a line said while another bubble is still typing waits for it
+  private talkQ = new TalkQueue<{ id: string; text: string; ms: number; head: () => P | null; onLetter?: (ch: string) => void }>();
   private emotes = new Map<string, EmoteIcon>();
   private banner: { t0: number; ms: number; c: Container } | null = null;
   /** Where the narration banner's top goes (screen px): under the HUD at the top of the screen. */
@@ -314,6 +317,11 @@ export class Effects {
   /** Speech bubble over a token: sized for the whole line up front, pops in, then types itself in
    *  (`onLetter` hears each letter as it appears: the speech blips). */
   say(id: string, text: string, ms: number, now: number, head: () => P | null, onLetter?: (ch: string) => void) {
+    const line = { id, text, ms, head, onLetter };
+    if (this.talkQ.offer(line, now)) this.showBubble(line, now);
+  }
+
+  private showBubble({ id, text, ms, head, onLetter }: { id: string; text: string; ms: number; head: () => P | null; onLetter?: (ch: string) => void }, now: number) {
     this.bubbles.get(id)?.c.destroy({ children: true });
     const fs = 13, lh = Math.round(fs * 1.3), maxW = 190, padX = 9, padY = 6, r = 7, tail = 9, bw = 2.5;
     // stage directions (*nods*, shared/speech.ts) get their own rows in small grey italics; the speech stays bold
@@ -353,6 +361,7 @@ export class Effects {
     c.visible = false;
     this.talk.addChild(c);
     const letters = lines.reduce((n, l) => n + l.line.length, 0);
+    this.talkQ.started(now, letters * TYPE_MS);
     this.bubbles.set(id, { t0: now, ms: Math.max(ms, letters * TYPE_MS + 1500), c, lines, shown: -1, head, onLetter });
   }
 
@@ -494,7 +503,8 @@ export class Effects {
       }
       return true;
     });
-    // speech bubbles
+    // speech bubbles: the next waiting line starts once the one typing now is done
+    for (let line = this.talkQ.next(now); line; line = this.talkQ.next(now)) this.showBubble(line, now);
     for (const [id, b] of this.bubbles) {
       const t = now - b.t0;
       const head = b.head();

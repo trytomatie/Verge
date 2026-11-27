@@ -816,6 +816,10 @@ other PCs and runs the table).
   `__vergeMap.bubbles()` returns the rows for tests. `actionEmote` maps obvious actions (laughs, waves, bows,
   shrugs, sobs, points, dances, cheers) to an emote; `sayEmote` (server/table.ts) plays it with `say` and talk lines.
   The AI rules ask for a few words per action. Tests: `tests/speech.test.ts`, `tests/e2e/speech.spec.ts`.
+  Bubbles take turns (`client/src/map/talkqueue.ts` `TalkQueue`, driven by `effects.ts say`): a line said while another
+  bubble is still typing waits until it has typed in plus `TALK_GAP_MS` (600), in the order said; bubbles already up stay;
+  the voice blips follow the typing; a burst keeps the newest `TALK_QUEUE_MAX` (6) waiting lines (the log has them all).
+  Tests: `tests/talkqueue.test.ts`, the second test in `tests/e2e/speech.spec.ts`.
 - **Conversations end on their own** (`server/rules/talk.ts`): `talk end:true` = the NPC's last line (no options,
   `Talk.end` + `closeAt = now + readMs(line)`, 4-15 s; talkReply refused); server/app.ts `armTalk` runs `talkExpire`
   (DM side, only once `closeAt` passed; NO_UNDO) when it's due. An option with `end:true` is a farewell: picking it
