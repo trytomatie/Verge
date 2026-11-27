@@ -18,7 +18,7 @@ export const MAX_AMBIENCE = 4;
 /** Built-in music files (assets/music/<id>.ogg, rendered by tools/music, all loop seamlessly): `track:<id>`
  *  as a src. `icon` is the proc whose tool icon it borrows; `use` tells the AI when to play it (English). */
 export const TRACKS = [
-  { id: 'main-theme', icon: 'night', use: 'the campaign theme: the opening or end of a session, a title card, a big emotional moment (piano ballad with koto, shakuhachi, erhu-like violin)' },
+  { id: 'main-theme', icon: 'night', use: 'the campaign theme: the opening or end of a session, a title card, a big emotional moment (piano ballad, strings)' },
   { id: 'village', icon: 'tavern', use: 'a calm town or village by day (flute, harp)' },
   { id: 'tavern-jig', icon: 'tavern', use: 'a lively tavern or inn, a festival, dancing (fiddle, tin whistle, accordion)' },
   { id: 'forest-path', icon: 'forest', use: 'travel, exploring the wilds or a road by day (pan flute, kalimba)' },
