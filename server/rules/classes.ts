@@ -134,6 +134,16 @@ export interface DamageInfo {
   type?: string;
   crit?: boolean;
   spell?: boolean; // spell damage (Hit.spell): a cast, a lasting effect's tick, a hit held for a reaction
+  resisted?: boolean; // a module already halved this damage (set by `resist`)
+}
+
+/** Resistance from a class feature: half the damage, unless another module already halved it or the sheet
+ *  resists the type (core.ts applies that after the hooks). Resistances don't stack. */
+export function resist(x: DamageInfo, n = x.amount): number {
+  const ty = String(x.type || '').toLowerCase();
+  if (x.resisted || (ty && (x.c.sheet.resist?.includes(ty) || x.c.sheet.immune?.includes(ty)))) return n;
+  x.resisted = true;
+  return Math.floor(n / 2);
 }
 
 /** A spell that was just cast (server/rules/spells.ts castSpell): Arcane Ward, Grim Harvest. */
@@ -156,6 +166,7 @@ export interface CastingInfo {
   targets: Token[];
   slot?: number; // the asked slot level (unset: the lowest free one)
   meta: unknown; // cast options sent with `use` (Metamagic ids), unchecked
+  fromItem?: boolean; // a magic item's spell (a potion, a wand), not the creature's own casting
 }
 
 /** Saving throws against the caster's own spell are about to be rolled: `spare` a creature to have it
@@ -210,7 +221,12 @@ export const hooks = {
   rolled: (x: RolledInfo) => all().forEach(m => m.rolled?.(x)),
   attacked: (x: AttackedInfo) => all().forEach(m => m.attacked?.(x)),
   roll: (x: RollInfo) => all().forEach(m => m.roll?.(x)),
-  damaged: (x: DamageInfo) => all().reduce((n, m) => (m.damaged ? m.damaged({ ...x, amount: n }) : n), x.amount),
+  /** One info object for every module, so `resisted` set by one (Rage) stops another halving again (resistances don't stack). */
+  damaged: (x: DamageInfo) => {
+    const o = { ...x };
+    for (const m of all()) if (m.damaged) o.amount = m.damaged(o);
+    return o.amount;
+  },
   saveDamage: (x: SaveDamageInfo) => all().reduce((n, m) => (m.saveDamage ? m.saveDamage({ ...x, amount: n }) : n), x.amount),
   /** A failed save with a known DC: each module may change the total while it still fails. */
   saved: (x: SavedInfo) => all().reduce((n, m) => (m.saved && n < x.dc ? m.saved({ ...x, total: n }) : n), x.total),

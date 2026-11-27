@@ -95,6 +95,7 @@ A class module exports any of these as `function` declarations (not `const`: imp
 | `cast(x)` | a spell was cast (`x.slot`, `x.killed`) | Arcane Ward, Grim Harvest |
 | `spare(x)` | saves against the caster's own spell | `x.spare(id, unharmed)`: Sculpt Spells |
 | `keepFocus(ctx, c, key)` | damage would ask for a concentration save on spell `key` | return true to keep concentrating without the save: Focused Conjuration |
+| (resistance) | inside `damaged` | halve with `resist(x)` (classes.ts), not `Math.floor(x.amount / 2)`: it skips damage another module already halved or the sheet resists (resistances don't stack) |
 | `immune(c, cond, ctx?)` | `addCond` is about to put a condition on a creature (core.ts) | return true and it doesn't land (logged when the caller passed a ctx): Mindless Rage, Nature's Ward, Purity of Body, Divine Health, Auras of Courage / Devotion (`ctx` to look at the scene; unset when the caller has none). Stat-block `condImmune` is checked there too |
 
 **Reactions** use the same mechanism as the spells (Shield, Hellish Rebuke): `Character.ask`, shown to
@@ -168,7 +169,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
 - Totem Warrior: [tested] Spirit Seeker (ritual bar entries, out of combat, logged for the DM),
   [tested] Totem Spirit (pick: bear resists all but psychic / eagle bonus Dash (opportunity attacks: no
   engine OAs yet) / wolf advantage for allies' melee next to you)
-- Limits: casting spells while raging isn't blocked (spells file); exhaustion 4 (half max HP) not applied
+- [tested] no spells while raging (racial / feat spells refused in `casting`, greyed on the bar; a magic item's spell still works) - Limits: exhaustion 4 (half max HP) not applied
 - Levels 4-12 (`tests/classes/barbarian-12.test.ts`, incl. 1 -> 12 level-ups per path): [tested] Extra Attack (5,
   `attacks` hook) - [tested] Fast Movement (+10 ft in `speed`, not in heavy armor) - [tested] Feral Instinct
   (initiative advantage; raging ends `surprised`) - [tested] Brutal Critical (bar info; extra weapon dice rolled

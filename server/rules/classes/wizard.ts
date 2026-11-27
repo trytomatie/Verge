@@ -13,7 +13,7 @@ import type { Character, Id, Token } from '../../../shared/types.ts';
 import { darkvisionOf } from '../../../shared/vision.ts';
 import { charOfToken, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { perSquare } from '../../../shared/grid.ts';
-import { offerReaction, spendUse, type AttackedInfo, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type RollInfo, type SpareInfo } from '../classes.ts';
+import { offerReaction, resist, spendUse, type AttackedInfo, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type RollInfo, type SpareInfo } from '../classes.ts';
 import { isRefusal, target } from '../combat.ts';
 import { addCond, attackRoll, bodies, dropConds, freeAt, adjFt, ftPer, sizeSq, pointFt, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, spellHooks, stamp, type AttackSpec, type Hit } from '../core.ts';
 import { castSpell } from '../spells.ts';
@@ -444,8 +444,8 @@ export function damaged(x: DamageInfo) {
   const { ctx, c } = x;
   let n = x.amount;
   const type = (x.type || '').toLowerCase();
-  if (n > 0 && type.includes('necrotic') && hasFeature(c, 'inured-to-undeath')) n = Math.floor(n / 2);
-  if (n > 0 && STONE.slice(3).some(t => type.includes(t) && holdsStone(ctx, c, t))) n = Math.floor(n / 2);
+  if (n > 0 && type.includes('necrotic') && hasFeature(c, 'inured-to-undeath')) n = resist(x, n);
+  if (n > 0 && STONE.slice(3).some(t => type.includes(t) && holdsStone(ctx, c, t))) n = resist(x, n);
   if (n > 0) for (const w of Object.values(ctx.state.characters)) if (gazeOf(w) === c.id) endGaze(ctx, w, c.id);
   if (n > 0 && c.sheet.hp.cur > 0) n -= projectWard(ctx, c, n);
   if (n > 0 && c.resources?._arcaneWard && hasFeature(c, 'arcane-ward')) {

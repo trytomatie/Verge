@@ -19,7 +19,7 @@ import { addItem, findItem, ITEMS, parseLine, SLOTS, takeItem, type ItemDef } fr
 import { addDice, classSpells, mod, statsOf } from '../../../shared/spells.ts';
 import type { Character, Id, Sheet, Token } from '../../../shared/types.ts';
 import { charOfToken, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { hooks, spendUse, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type HitInfo, type RolledInfo, type RollInfo, type SavedInfo, type UseOpts } from '../classes.ts';
+import { hooks, resist, spendUse, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type HitInfo, type RolledInfo, type RollInfo, type SavedInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, target, tooFar, weaponAttack } from '../combat.ts';
 import { addCond, adjFt, bodies, cellsFor, damage, dropConds, freeAt, gap, has, heal, hostile, inArea, isOut, name, rollEv, saveRoll, signed, stamp } from '../core.ts';
 import { push } from '../spells.ts';
@@ -489,7 +489,7 @@ export function saved(x: SavedInfo) {
 export function damaged(x: DamageInfo) {
   if (!x.type || x.amount <= 0) return x.amount;
   const body = equipOf(x.c.sheet).body;
-  return body && carries(body, 'resistant-armor') && body.endsWith(`: ${x.type})`) ? Math.floor(x.amount / 2) : x.amount;
+  return body && carries(body, 'resistant-armor') && body.endsWith(`: ${x.type})`) ? resist(x) : x.amount;
 }
 
 /** The companions' condition immunities (charmed, exhausted, poisoned). */

@@ -12,7 +12,7 @@ import { msg, nest } from '../../../shared/i18n/index.ts';
 import { statsOf, weaponInfo } from '../../../shared/spells.ts';
 import type { Character, Token } from '../../../shared/types.ts';
 import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { spendUse, type AttackInfo, type DamageInfo, type HitInfo, type RollInfo } from '../classes.ts';
+import { resist, spendUse, type AttackInfo, type CastingInfo, type DamageInfo, type HitInfo, type RollInfo } from '../classes.ts';
 import { isRefusal, liveTarget, weaponAttack } from '../combat.ts';
 import { addCond, bodies, dropConds, adjFt, ftPer, gap, has, hostile, isOut, name, rollEv, saveRoll, setDead, stamp } from '../core.ts';
 import type { AttackSpec } from '../core.ts';
@@ -45,7 +45,6 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       }
       calm(ctx, c);
       endConcentration(ctx, c, true); // no concentration while raging
-      // shortcut: casting spells while raging isn't blocked (barbarians have none); block it in castSpell when a race or feat gives one
       ctx.emit({ type: 'anim', token: me.id, anim: 'rage' });
       ctx.log('act', msg('log.rages', nest(f.text!(statsOf(c).level), '_text')), { who });
       return done(f);
@@ -128,6 +127,12 @@ function setExhaustion(ctx: Ctx, c: Character, n: number) {
   addCond(c, `exhaustion:${n}`);
   ctx.log('act', msg('log.exhaustion', { name: name(c), n }));
   if (n >= 6) setDead(ctx, c);
+}
+
+/** Rage: no casting spells (racial or feat spells); a magic item's spell (a potion, a wand) still works.
+ *  shortcut: spell scrolls count as items too (by the PHB they are cast). */
+export function casting(x: CastingInfo) {
+  if (has(x.c, 'raging') && !x.fromItem) return refuse('err.rageNoSpells');
 }
 
 /** Mindless Rage: a raging berserker can't be charmed or frightened (core addCond asks `immune`). */
@@ -217,7 +222,7 @@ export function damaged(x: DamageInfo) {
   }
   const bear = totemOf(c) === 'bear' && hasFeature(c, 'totem-spirit');
   const resists = bear ? !/psychic/.test(x.type || '') : !x.type || /bludg|pierc|slash/.test(x.type);
-  const n = resists ? Math.floor(x.amount / 2) : x.amount;
+  const n = resists ? resist(x) : x.amount;
   return relentless(x.ctx, c, n);
 }
 

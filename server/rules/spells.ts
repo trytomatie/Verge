@@ -540,7 +540,7 @@ export function castSpell(ctx: Ctx, c: Character, me: Token, key: string, target
 function cast(ctx: Ctx, c: Character, me: Token, key: string, targets: Token[], a: CastOpts): Result {
   const s = ctx.state;
   // class hooks (Metamagic) may refuse, or change the spell for this cast only (range, duration, targets)
-  const pre: CastingInfo = { ctx, c, me, key, sp: SPELLS[key], targets, slot: a.slot, meta: a.meta };
+  const pre: CastingInfo = { ctx, c, me, key, sp: SPELLS[key], targets, slot: a.slot, meta: a.meta, ...(a.fromItem ? { fromItem: true } : {}) };
   const no = classHooks.casting(pre);
   if (no) return no;
   if (/V/.test(pre.sp.comp) && !a.prepaid && inSilence(ctx, c)) return refuse('err.silenced'); // inside Silence: no spoken spells

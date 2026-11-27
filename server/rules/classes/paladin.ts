@@ -15,7 +15,7 @@ import { featuresOf, hasFeature, slotFor, used, usesLeft } from '../../../shared
 import { mod, saveBonus, speedOf, statsOf } from '../../../shared/spells.ts';
 import type { Ability, Character, GameState, Token } from '../../../shared/types.ts';
 import { refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { spendUse, type AttackedInfo, type AttackInfo, type DamageInfo, type HitInfo, type RollInfo, type UseOpts } from '../classes.ts';
+import { resist, spendUse, type AttackedInfo, type AttackInfo, type DamageInfo, type HitInfo, type RollInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, target, tooFar } from '../combat.ts';
 import { addCond, bodies, dropConds, adjFt, ftPer, gap, has, heal, hostile, isOut, name, saveRoll } from '../core.ts';
 
@@ -325,8 +325,9 @@ export function roll(x: RollInfo) {
 export function damaged(x: DamageInfo) {
   if (x.amount > 0) for (const cond of ['turned', 'frightened', 'abjured']) untime(x.ctx, x.c, cond);
   if (x.amount > 0 && x.spell && aurasOn(x.ctx.state, x.c, 'aura-of-warding', true).length) {
-    x.ctx.log('act', msg('log.palWarding', { name: name(x.c), _feat: 'hb.aura-of-warding' }));
-    return Math.floor(x.amount / 2);
+    const n = resist(x);
+    if (n < x.amount) x.ctx.log('act', msg('log.palWarding', { name: name(x.c), _feat: 'hb.aura-of-warding' }));
+    return n;
   }
   return x.amount;
 }
