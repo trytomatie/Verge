@@ -13,6 +13,7 @@ import { adjFt, gap } from './rules/core.ts';
 import { isFine, sizeCells } from '../shared/grid.ts';
 import { freeSpot } from '../shared/scenes.ts';
 import { blockingWalls } from '../shared/collision.ts';
+import { pileMarker } from '../shared/markers.ts';
 
 /** Something that holds items and gold: a character or a loot pile (a marker token with `loot`). */
 interface Holder {
@@ -157,9 +158,10 @@ export function besides(s: GameState, t: Token): [number, number] {
   return [Math.round(t.x), Math.round(t.y)];
 }
 
-export function newPile(s: GameState, x: number, y: number, name: string, hidden?: boolean): Token {
+/** A new loot pile token; its picture is the marker for its name (shared/markers.ts) unless `pic` is given. */
+export function newPile(s: GameState, x: number, y: number, name: string, hidden?: boolean, pic = pileMarker(name)): Token {
   const id = newId('t');
-  const t: Token = { id, name, x, y, size: sizeCells(1, scene(s).grid), loot: { items: [], gold: 0 }, ...(hidden ? { hidden: true } : {}) };
+  const t: Token = { id, name, x, y, size: sizeCells(1, scene(s).grid), pic, loot: { items: [], gold: 0 }, ...(hidden ? { hidden: true } : {}) };
   scene(s).tokens[id] = t;
   return t;
 }
@@ -382,7 +384,7 @@ export const shopHandlers: Record<string, Handler> = {
   },
 
   /** A loot pile (chest/bag marker) at a square, with items and gold. Hidden piles show up on reveal. */
-  lootPile(ctx, a: { x: number; y: number; name?: string; items?: string[]; gold?: number; hidden?: boolean }) {
+  lootPile(ctx, a: { x: number; y: number; name?: string; items?: string[]; gold?: number; hidden?: boolean; pic?: string }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM places loot';
     const sc = scene(ctx.state);
     if (!sc) return 'No scene';
@@ -391,7 +393,10 @@ export const shopHandlers: Record<string, Handler> = {
     // a container object on that square (a crate, a barrel) gets the loot instead of a new pile
     const box = Object.values(sc.tokens).find(k => k.prop?.container && k.x === x && k.y === y);
     if (box) box.loot ??= { items: [], gold: 0 };
-    const t = box || newPile(ctx.state, x, y, String(a.name || '').trim().slice(0, 40) || 'Chest', a.hidden);
+    // pic: a catalog picture for a new pile (a slain monster's remains); else the marker for its name
+    const pic = typeof a.pic === 'string' && /^\/assets\/objects\/[\w-]+\.png$/.test(a.pic) ? a.pic : undefined;
+    const pileName = String(a.name || '').trim().slice(0, 40) || 'Chest';
+    const t = box || newPile(ctx.state, x, y, pileName, a.hidden, pic || pileMarker(pileName));
     for (const it of Array.isArray(a.items) ? a.items : []) {
       const { name, n } = parseLine(String(it));
       if (name.trim()) addItem(t.loot!.items, name.trim(), n);

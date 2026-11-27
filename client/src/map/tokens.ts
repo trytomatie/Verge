@@ -150,7 +150,7 @@ export class TokenView {
     this.info = kit.info(c?.sheet.sprite);
     const php = t.prop?.hp; // a breakable map object shows its HP like a creature
     const hpPct = c && c.sheet.hp.max > 0 ? Math.round((100 * c.sheet.hp.cur) / c.sheet.hp.max) : php && php.max > 0 ? Math.round((100 * php.cur) / php.max) : -1;
-    const sig = [t.prop?.url, t.prop?.px, t.prop?.side && t.facing, this.info?.id, c?.sheet.portrait, this.name, c?.side, down, t.hidden, d.selected, d.turn, this.size, g.size, d.showHp && hpPct, kit.byId.size, c?.conditions.join()].join('|');
+    const sig = [t.prop?.url, t.prop?.px, t.pic, t.prop?.side && t.facing, this.info?.id, c?.sheet.portrait, this.name, c?.side, down, t.hidden, d.selected, d.turn, this.size, g.size, d.showHp && hpPct, kit.byId.size, c?.conditions.join()].join('|');
     if (sig !== this.sig) {
       this.sig = sig;
       this.build(d, g, down, hpPct);
@@ -267,9 +267,10 @@ export class TokenView {
   bounce(now: number) { this.bounceT0 = now; }
   hasAnim(a: string) { return !!animOf(this.info?.anims, a, this.facing); }
 
-  /** A map object: only its picture, its bottom on the bottom edge of the token's square (and the DM's selection). */
+  /** A map object (or a loot pile with a marker picture, Token.pic, 64 px per square): only its picture, its bottom
+   *  on the bottom edge of the token's square (and the DM's selection). */
   private buildProp(d: TokenData, g: Grid, hpPct: number) {
-    const u = this.size * g.size, prop = d.t.prop!;
+    const u = this.size * g.size, prop: NonNullable<Token['prop']> = d.t.prop || { url: d.t.pic!, px: 64 };
     for (const x of [this.ring, this.shadow, this.turnG, this.turnArrow, this.hp]) x.clear();
     this.drawHp(u, d.showHp ? hpPct : -1);
     for (const ch of this.conds.removeChildren()) ch.destroy();
@@ -299,7 +300,7 @@ export class TokenView {
     const u = this.size * g.size;
     const side = c?.side || 'neutral';
     this.root.alpha = t.hidden ? 0.45 : 1;
-    if (t.prop) return this.buildProp(d, g, hpPct);
+    if (t.prop || (t.pic && !t.charId)) return this.buildProp(d, g, hpPct);
     // ground ring in the side's colour (none while down) and the selection glow
     this.ring.clear();
     if (!down) this.ring.ellipse(0, -u * 0.02, u * 0.4, u * 0.15).fill({ color: SIDE_COLOR[side], alpha: 0.16 }).stroke({ width: Math.max(1.5, u * 0.035), color: SIDE_COLOR[side], alpha: 0.95 });

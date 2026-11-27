@@ -1,6 +1,39 @@
 {
   "objects": [
     {
+      "id": "amulet",
+      "name": "amulet",
+      "kind": "marker-amulet",
+      "set": "marker-items",
+      "file": "amulet.png",
+      "px": 64
+    },
+    {
+      "id": "arrows",
+      "name": "arrows",
+      "kind": "marker-arrows",
+      "set": "marker-weapons",
+      "file": "arrows.png",
+      "px": 64
+    },
+    {
+      "id": "backpack",
+      "name": "backpack",
+      "kind": "marker-backpack",
+      "set": "marker-loot",
+      "file": "backpack.png",
+      "px": 64,
+      "container": true
+    },
+    {
+      "id": "ball-bearings",
+      "name": "ball bearings",
+      "kind": "marker-ball-bearings",
+      "set": "marker-hazards",
+      "file": "ball-bearings.png",
+      "px": 64
+    },
+    {
       "id": "barrel",
       "name": "barrel",
       "kind": "barrel",
@@ -11,6 +44,22 @@
       "movable": true,
       "hp": 10,
       "container": true
+    },
+    {
+      "id": "battleaxe",
+      "name": "battleaxe",
+      "kind": "marker-battleaxe",
+      "set": "marker-weapons",
+      "file": "battleaxe.png",
+      "px": 64
+    },
+    {
+      "id": "bear-trap",
+      "name": "bear trap",
+      "kind": "marker-bear-trap",
+      "set": "marker-hazards",
+      "file": "bear-trap.png",
+      "px": 64
     },
     {
       "id": "bed",
@@ -37,6 +86,38 @@
       "seat": true
     },
     {
+      "id": "blood",
+      "name": "blood",
+      "kind": "marker-blood",
+      "set": "marker-hazards",
+      "file": "blood.png",
+      "px": 64
+    },
+    {
+      "id": "bones-gear",
+      "name": "bones and gear",
+      "kind": "marker-bones-gear",
+      "set": "marker-loot",
+      "file": "bones-gear.png",
+      "px": 64
+    },
+    {
+      "id": "book",
+      "name": "book",
+      "kind": "marker-book",
+      "set": "marker-items",
+      "file": "book.png",
+      "px": 64
+    },
+    {
+      "id": "bow",
+      "name": "bow",
+      "kind": "marker-bow",
+      "set": "marker-weapons",
+      "file": "bow.png",
+      "px": 64
+    },
+    {
       "id": "bush",
       "name": "bush",
       "kind": "bush",
@@ -45,6 +126,46 @@
       "px": 64,
       "block": "low",
       "hp": 5
+    },
+    {
+      "id": "caltrops",
+      "name": "caltrops",
+      "kind": "marker-caltrops",
+      "set": "marker-hazards",
+      "file": "caltrops.png",
+      "px": 64
+    },
+    {
+      "id": "campfire",
+      "name": "campfire",
+      "kind": "marker-campfire",
+      "set": "marker-hazards",
+      "file": "campfire.png",
+      "px": 64
+    },
+    {
+      "id": "chest-closed",
+      "name": "chest",
+      "kind": "marker-chest-closed",
+      "set": "marker-loot",
+      "file": "chest-closed.png",
+      "px": 64,
+      "block": "low",
+      "movable": true,
+      "hp": 12,
+      "container": true
+    },
+    {
+      "id": "chest-open",
+      "name": "open chest",
+      "kind": "marker-chest-open",
+      "set": "marker-loot",
+      "file": "chest-open.png",
+      "px": 64,
+      "block": "low",
+      "movable": true,
+      "hp": 12,
+      "container": true
     },
     {
       "id": "clay-jars",
@@ -58,6 +179,22 @@
       "container": true
     },
     {
+      "id": "coins-large",
+      "name": "coin hoard",
+      "kind": "marker-coins-large",
+      "set": "marker-loot",
+      "file": "coins-large.png",
+      "px": 64
+    },
+    {
+      "id": "coins-small",
+      "name": "coins",
+      "kind": "marker-coins-small",
+      "set": "marker-loot",
+      "file": "coins-small.png",
+      "px": 64
+    },
+    {
       "id": "crate",
       "name": "crate",
       "kind": "crate",
@@ -68,6 +205,30 @@
       "movable": true,
       "hp": 10,
       "container": true
+    },
+    {
+      "id": "crossbow",
+      "name": "crossbow",
+      "kind": "marker-crossbow",
+      "set": "marker-weapons",
+      "file": "crossbow.png",
+      "px": 64
+    },
+    {
+      "id": "dagger",
+      "name": "dagger",
+      "kind": "marker-dagger",
+      "set": "marker-weapons",
+      "file": "dagger.png",
+      "px": 64
+    },
+    {
+      "id": "darts",
+      "name": "darts",
+      "kind": "marker-darts",
+      "set": "marker-weapons",
+      "file": "darts.png",
+      "px": 64
     },
     {
       "id": "door-ew",
@@ -88,6 +249,22 @@
       "px": 64,
       "hp": 18,
       "door": true
+    },
+    {
+      "id": "embers",
+      "name": "embers",
+      "kind": "marker-embers",
+      "set": "marker-hazards",
+      "file": "embers.png",
+      "px": 64
+    },
+    {
+      "id": "exclamation",
+      "name": "exclamation mark",
+      "kind": "marker-exclamation",
+      "set": "marker-signs",
+      "file": "exclamation.png",
+      "px": 64
     },
     {
       "id": "fallen-beam",
@@ -111,6 +288,14 @@
       "hp": 6
     },
     {
+      "id": "flag",
+      "name": "flag",
+      "kind": "marker-flag",
+      "set": "marker-signs",
+      "file": "flag.png",
+      "px": 64
+    },
+    {
       "id": "flower-box",
       "name": "flower box",
       "kind": "flowers",
@@ -120,6 +305,22 @@
       "block": "low",
       "movable": true,
       "hp": 5
+    },
+    {
+      "id": "food",
+      "name": "food",
+      "kind": "marker-food",
+      "set": "marker-items",
+      "file": "food.png",
+      "px": 64
+    },
+    {
+      "id": "gems",
+      "name": "gems",
+      "kind": "marker-gems",
+      "set": "marker-loot",
+      "file": "gems.png",
+      "px": 64
     },
     {
       "id": "giant-mushroom",
@@ -140,6 +341,14 @@
       "px": 64,
       "movable": true,
       "hp": 4
+    },
+    {
+      "id": "grave",
+      "name": "grave",
+      "kind": "marker-grave",
+      "set": "marker-signs",
+      "file": "grave.png",
+      "px": 64
     },
     {
       "id": "guard-post",
@@ -164,6 +373,14 @@
       "side": "hand-cart-side.7a5f45d0.png"
     },
     {
+      "id": "handaxe",
+      "name": "handaxe",
+      "kind": "marker-handaxe",
+      "set": "marker-weapons",
+      "file": "handaxe.png",
+      "px": 64
+    },
+    {
       "id": "hay-bale",
       "name": "hay bale",
       "kind": "hay",
@@ -173,6 +390,22 @@
       "block": "low",
       "movable": true,
       "hp": 6
+    },
+    {
+      "id": "ice-patch",
+      "name": "ice patch",
+      "kind": "marker-ice-patch",
+      "set": "marker-hazards",
+      "file": "ice-patch.png",
+      "px": 64
+    },
+    {
+      "id": "javelin",
+      "name": "javelin",
+      "kind": "marker-javelin",
+      "set": "marker-weapons",
+      "file": "javelin.png",
+      "px": 64
     },
     {
       "id": "junk-pile",
@@ -209,6 +442,55 @@
       "container": true
     },
     {
+      "id": "key",
+      "name": "key",
+      "kind": "marker-key",
+      "set": "marker-items",
+      "file": "key.png",
+      "px": 64
+    },
+    {
+      "id": "lantern",
+      "name": "lantern",
+      "kind": "marker-lantern",
+      "set": "marker-items",
+      "file": "lantern.png",
+      "px": 64
+    },
+    {
+      "id": "light-hammer",
+      "name": "light hammer",
+      "kind": "marker-light-hammer",
+      "set": "marker-weapons",
+      "file": "light-hammer.png",
+      "px": 64
+    },
+    {
+      "id": "loot-sack",
+      "name": "loot sack",
+      "kind": "marker-loot-sack",
+      "set": "marker-loot",
+      "file": "loot-sack.png",
+      "px": 64,
+      "container": true
+    },
+    {
+      "id": "mace",
+      "name": "mace",
+      "kind": "marker-mace",
+      "set": "marker-weapons",
+      "file": "mace.png",
+      "px": 64
+    },
+    {
+      "id": "map",
+      "name": "map",
+      "kind": "marker-map",
+      "set": "marker-items",
+      "file": "map.png",
+      "px": 64
+    },
+    {
       "id": "market-stall",
       "name": "market stall",
       "kind": "stall",
@@ -240,6 +522,22 @@
       "hp": 15
     },
     {
+      "id": "mud",
+      "name": "mud",
+      "kind": "marker-mud",
+      "set": "marker-hazards",
+      "file": "mud.png",
+      "px": 64
+    },
+    {
+      "id": "net",
+      "name": "net",
+      "kind": "marker-net",
+      "set": "marker-weapons",
+      "file": "net.png",
+      "px": 64
+    },
+    {
       "id": "notice-board",
       "name": "notice board",
       "kind": "notice",
@@ -248,6 +546,14 @@
       "px": 64,
       "block": "low",
       "hp": 8
+    },
+    {
+      "id": "oil-slick",
+      "name": "oil slick",
+      "kind": "marker-oil-slick",
+      "set": "marker-hazards",
+      "file": "oil-slick.png",
+      "px": 64
     },
     {
       "id": "ore-heap",
@@ -259,6 +565,78 @@
       "block": "low"
     },
     {
+      "id": "pin",
+      "name": "waypoint",
+      "kind": "marker-pin",
+      "set": "marker-signs",
+      "file": "pin.png",
+      "px": 64
+    },
+    {
+      "id": "pit",
+      "name": "pit",
+      "kind": "marker-pit",
+      "set": "marker-hazards",
+      "file": "pit.png",
+      "px": 64
+    },
+    {
+      "id": "poison",
+      "name": "poison puddle",
+      "kind": "marker-poison",
+      "set": "marker-hazards",
+      "file": "poison.png",
+      "px": 64
+    },
+    {
+      "id": "potion",
+      "name": "potion",
+      "kind": "marker-potion",
+      "set": "marker-items",
+      "file": "potion.png",
+      "px": 64
+    },
+    {
+      "id": "puddle",
+      "name": "puddle",
+      "kind": "marker-puddle",
+      "set": "marker-hazards",
+      "file": "puddle.png",
+      "px": 64
+    },
+    {
+      "id": "question",
+      "name": "question mark",
+      "kind": "marker-question",
+      "set": "marker-signs",
+      "file": "question.png",
+      "px": 64
+    },
+    {
+      "id": "remains",
+      "name": "monster remains",
+      "kind": "marker-remains",
+      "set": "marker-loot",
+      "file": "remains.png",
+      "px": 64
+    },
+    {
+      "id": "rope",
+      "name": "rope",
+      "kind": "marker-rope",
+      "set": "marker-items",
+      "file": "rope.png",
+      "px": 64
+    },
+    {
+      "id": "rubble",
+      "name": "rubble",
+      "kind": "marker-rubble",
+      "set": "marker-hazards",
+      "file": "rubble.png",
+      "px": 64
+    },
+    {
       "id": "rubble-pile",
       "name": "rubble pile",
       "kind": "rubble",
@@ -266,6 +644,30 @@
       "file": "rubble-pile.png",
       "px": 64,
       "block": "low"
+    },
+    {
+      "id": "scorch",
+      "name": "scorch mark",
+      "kind": "marker-scorch",
+      "set": "marker-hazards",
+      "file": "scorch.png",
+      "px": 64
+    },
+    {
+      "id": "scroll",
+      "name": "scroll",
+      "kind": "marker-scroll",
+      "set": "marker-items",
+      "file": "scroll.png",
+      "px": 64
+    },
+    {
+      "id": "shield",
+      "name": "shield",
+      "kind": "marker-shield",
+      "set": "marker-weapons",
+      "file": "shield.png",
+      "px": 64
     },
     {
       "id": "siege-ladder",
@@ -279,6 +681,64 @@
       "use": "climb the ladder"
     },
     {
+      "id": "signpost",
+      "name": "signpost",
+      "kind": "marker-signpost",
+      "set": "marker-signs",
+      "file": "signpost.png",
+      "px": 64
+    },
+    {
+      "id": "skull-marker",
+      "name": "skull on a stake",
+      "kind": "marker-skull-marker",
+      "set": "marker-signs",
+      "file": "skull-marker.png",
+      "px": 64
+    },
+    {
+      "id": "smoke",
+      "name": "smoke",
+      "kind": "marker-smoke",
+      "set": "marker-hazards",
+      "file": "smoke.png",
+      "px": 64
+    },
+    {
+      "id": "spear",
+      "name": "spear",
+      "kind": "marker-spear",
+      "set": "marker-weapons",
+      "file": "spear.png",
+      "px": 64
+    },
+    {
+      "id": "spikes",
+      "name": "spike trap",
+      "kind": "marker-spikes",
+      "set": "marker-hazards",
+      "file": "spikes.png",
+      "px": 64
+    },
+    {
+      "id": "stairs-down",
+      "name": "stairs down",
+      "kind": "marker-stairs-down",
+      "set": "marker-signs",
+      "file": "stairs-down.png",
+      "px": 64,
+      "use": "go down the stairs"
+    },
+    {
+      "id": "stairs-up",
+      "name": "stairs up",
+      "kind": "marker-stairs-up",
+      "set": "marker-signs",
+      "file": "stairs-up.png",
+      "px": 64,
+      "use": "go up the stairs"
+    },
+    {
       "id": "stall-frame",
       "name": "broken stall frame",
       "kind": "frame",
@@ -289,6 +749,14 @@
       "hp": 8
     },
     {
+      "id": "star",
+      "name": "quest star",
+      "kind": "marker-star",
+      "set": "marker-signs",
+      "file": "star.png",
+      "px": 64
+    },
+    {
       "id": "street-lantern",
       "name": "street lantern",
       "kind": "lantern",
@@ -296,6 +764,14 @@
       "file": "street-lantern.png",
       "px": 64,
       "hp": 6
+    },
+    {
+      "id": "sword",
+      "name": "sword",
+      "kind": "marker-sword",
+      "set": "marker-weapons",
+      "file": "sword.png",
+      "px": 64
     },
     {
       "id": "table",
@@ -310,6 +786,22 @@
       "side": "table-side.a4de5c67.png"
     },
     {
+      "id": "target",
+      "name": "target",
+      "kind": "marker-target",
+      "set": "marker-signs",
+      "file": "target.png",
+      "px": 64
+    },
+    {
+      "id": "torch",
+      "name": "torch",
+      "kind": "marker-torch",
+      "set": "marker-items",
+      "file": "torch.png",
+      "px": 64
+    },
+    {
       "id": "tribute-pile",
       "name": "tribute pile",
       "kind": "tribute",
@@ -317,6 +809,22 @@
       "file": "tribute-pile.png",
       "px": 64,
       "container": true
+    },
+    {
+      "id": "trident",
+      "name": "trident",
+      "kind": "marker-trident",
+      "set": "marker-weapons",
+      "file": "trident.png",
+      "px": 64
+    },
+    {
+      "id": "weapon-pile",
+      "name": "weapon pile",
+      "kind": "marker-weapon-pile",
+      "set": "marker-weapons",
+      "file": "weapon-pile.png",
+      "px": 64
     },
     {
       "id": "weapon-rack",
@@ -328,6 +836,14 @@
       "block": "low",
       "movable": true,
       "hp": 10
+    },
+    {
+      "id": "web",
+      "name": "web",
+      "kind": "marker-web",
+      "set": "marker-hazards",
+      "file": "web.png",
+      "px": 64
     },
     {
       "id": "well",
@@ -347,6 +863,14 @@
       "px": 64,
       "block": "full",
       "hp": 15
+    },
+    {
+      "id": "x-mark",
+      "name": "X mark",
+      "kind": "marker-x-mark",
+      "set": "marker-signs",
+      "file": "x-mark.png",
+      "px": 64
     }
   ]
 }

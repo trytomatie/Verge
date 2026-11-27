@@ -1294,7 +1294,12 @@ other PCs and runs the table).
   tokens with `Token.prop` (picture, catalog id, block full/low, movable, hp, ac, door), one square, from the shared
   catalog `assets/objects/catalog.json` (`tools/object-catalog.mjs`, sprites via `tools/sprite-sheet.mjs`). Full and
   low objects join `blockingWalls()`, low ones `lowCells()` (shared/collision.ts: movement, sight, half cover); a door
-  object hides while its door is open; players click through objects (`tests/objects.test.ts`). The DM places them
+  object hides while its door is open; players click through objects (`tests/objects.test.ts`). 64 flat **markers**
+  (catalog sets `marker-*`: loot, dropped weapons, hazards, items, map signs; PixelLab, `tools/pixellab/markers.mjs`,
+  docs/sprite-workflow.md) double as loot pile pictures: `Token.pic` (a path, drawn like a prop at 64 px) set by
+  `newPile` from the name (shared/markers.ts `pileMarker`), by `landThrown` (`weaponMarker`, a weapon pile for two
+  kinds) and by the fight's-end loot (`remainsMarker`; `tests/markers.test.ts`). Spell areas, surfaces and rough
+  ground stay drawn washes (client/src/map/zones.ts, stage.ts). The DM places them
   from the Objects tab (`client/src/dm/Objects.tsx`, dragged as `obj:<id>` through the NPC drop), the AI with
   `list_objects` / `place_object` (server/mcp.ts, catalog read in app.ts, `tests/objects-mcp.test.ts`). Players
   right-click an object: Push / Pull (`shove` in server/table.ts) and weapon attacks at ones with hp

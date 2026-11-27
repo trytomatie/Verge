@@ -89,3 +89,26 @@ Familiars and other tiny beasts (the `fam-*` sprites) skip the full set: three s
 
 A size 0.5 token draws a sprite px at half a humanoid's size, so the 20-48 px familiars stand a fifth to two
 fifths as tall as the ~53 px people.
+
+## Map markers (static objects)
+
+The 64 markers in the object catalog's `marker-*` sets (loot, dropped weapons, hazards, items, map signs; 64x64,
+`px` 64 like the other catalog objects) come from PixelLab's **create-1-direction-object** endpoint: one call with
+64x64 style images draws a "consistent-style pack" of 16 objects of 64x64 with a transparent background for
+10 generations (0.6 per picture; Pro Flash is about 5 per picture, generate-with-style-v2 10).
+
+1. A batch file per group: `{ "id": "weapons", "description": "<the shared look: what lies there, low top-down,
+   detailed pixel art, dark outline, light from the top left, centred, no ground>", "items": [{ "id": "spear",
+   "d": "a wooden spear ... lying diagonally" }, ... 16] }`. Slots past the listed items come back as extras drawn
+   from the description.
+2. `node tools/pixellab/markers.mjs gen <work> <batch.json> [more batches]` (batches run in parallel): the style
+   images are grain sack, barrel, bed and a 64x64 crop of the junk pile from `assets/objects`; the pictures land in
+   `<work>/<batch>/<item id>.png`. A done batch is skipped; delete its folder to redo it.
+3. `node tools/pixellab/markers.mjs sheet <dir> <sheet.png>` for a contact sheet; look at every picture. Known
+   misses: flat patches drawn as blocks (the first ice patch was a cube of ice: "a thin flat sheet... no thickness",
+   "a flat frozen puddle with a frosty rim" fixed it), stairwells with a ragged broken-floor frame (ask for "a clean
+   stone rim"). Symbols (question mark, star, pin) come with a small dirt patch under them; that is fine.
+4. Copy the chosen pictures to `assets/objects/<id>.png` (plain names: shared/markers.ts points at them) and add
+   catalog entries with `kind: marker-<id>` (never the kind of a furniture object) and a `marker-*` set; names for
+   the Objects tab go into `shared/i18n/markers.{en,de}.ts`. `tests/markers.test.ts` checks the files, sizes and
+   names.
