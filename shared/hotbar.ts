@@ -403,6 +403,7 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
       if (!e.uses.left) Object.assign(e, block(msg('err.noneLeft')));
     }
     if (f.passive) Object.assign(e, block(msg('err.passive')));
+    if (f.peace && s?.combat && !e.disabled) Object.assign(e, block(msg(f.peace)));
     if (f.picks) e.picks = f.picks(c);
     out.push(e);
   }

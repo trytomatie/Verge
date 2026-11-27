@@ -49,6 +49,7 @@ export interface ClassFeature {
   max?: (level: number, c: Character) => number; // uses (Lay on Hands: the pool)
   rest?: Recovery; // when the uses come back (a long rest restores everything)
   passive?: boolean; // on the bar only as information ("added by itself")
+  peace?: string; // only outside a fight (rituals, an hour of work): the refusal key, shown on the bar during one
   text?: (level: number) => string; // a shared/i18n message: msg(key hb.<id>.text, params)
   choices?: Choice;
   picks?: (c: Character) => PickOption[] | undefined; // a "which one?" menu on the bar (Wild Shape forms); the pick is sent as `item`; undefined = no menu right now

@@ -32,6 +32,8 @@ tables (`common.slotsFor`), the spell engine spends them; Pact Magic slots come 
   spells by class level, always prepared) or `expanded` (patron spells added to the list).
 - `features`: `{ id, name, level, cost?, target?, ally?, max?, rest?, passive?, text?, choices? }`.
   - `cost` set = it gets a bar entry (`feat:<id>`); no `cost` = sheet only (Danger Sense, Expertise).
+  - `peace: '<refusal key>'`: only outside a fight (rituals, Infuse Item, Know Your Enemy); greyed on the bar during
+    one with that reason (the feature's `use` still refuses it). tests/classes/bqa-fuzz.test.ts uses every enabled entry once.
   - `max(level, c)` + `rest` (`short` / `long`): uses, counted in `Character.resources[id]`; a short
     rest clears every `rest: 'short'` feature, a long rest clears all resources.
   - `choices: { count, options, key }`: what the level-up screen offers; the pick is saved in

@@ -122,7 +122,7 @@ export const fighter: ClassDef = {
       id: 'battle-master', name: 'Battle Master', features: [
         feat('combat-superiority', 'Combat Superiority', 3, { max: L => supDice(L), rest: 'short', text: L => msg('hb.combat-superiority.text', { n: supDice(L), die: supDie(L) }), choices: { count: 3, options: MANEUVERS, key: 'maneuver' } }),
         feat('student-of-war', 'Student of War', 3, { choices: { count: 1, options: ARTISAN_TOOLS, key: 'bm-tool' } }),
-        feat('know-your-enemy', 'Know Your Enemy', 7, { cost: 'action', target: 'token', rangeFt: 60, picks: () => KNOW_PAIRS.map(p => ({ id: p, name: p, nameMsg: msg('know.pair', { _a: `know.${p.split('+')[0]}`, _b: `know.${p.split('+')[1]}` }) })), text: () => msg('hb.know-your-enemy.text') }),
+        feat('know-your-enemy', 'Know Your Enemy', 7, { peace: 'err.knowFight', cost: 'action', target: 'token', rangeFt: 60, picks: () => KNOW_PAIRS.map(p => ({ id: p, name: p, nameMsg: msg('know.pair', { _a: `know.${p.split('+')[0]}`, _b: `know.${p.split('+')[1]}` }) })), text: () => msg('hb.know-your-enemy.text') }),
         feat('maneuvers-7', 'Additional Maneuvers', 7, { choices: { count: 2, options: MANEUVERS, key: 'maneuver' } }),
         feat('improved-combat-superiority', 'Improved Combat Superiority', 10),
         feat('maneuvers-10', 'Additional Maneuvers', 10, { choices: { count: 2, options: MANEUVERS, key: 'maneuver' } }),

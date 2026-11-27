@@ -96,7 +96,7 @@ export const ranger: ClassDef = {
     feat('natural-explorer-2', 'Natural Explorer (2nd terrain)', 6, { text: d('natural-explorer-2'), choices: { count: 1, options: TERRAINS, key: 'terrain' } }),
     feat('lands-stride', "Land's Stride", 8, { text: d('lands-stride') }),
     feat('natural-explorer-3', 'Natural Explorer (3rd terrain)', 10, { text: d('natural-explorer-3'), choices: { count: 1, options: TERRAINS, key: 'terrain' } }),
-    feat('hide-in-plain-sight', 'Hide in Plain Sight', 10, { cost: 'action', target: 'self', text: d('hide-in-plain-sight') }),
+    feat('hide-in-plain-sight', 'Hide in Plain Sight', 10, { peace: 'err.ranger.hipFight', cost: 'action', target: 'self', text: d('hide-in-plain-sight') }),
   ],
   subclasses: [
     {
@@ -115,7 +115,7 @@ export const ranger: ClassDef = {
       id: 'beast-master',
       name: 'Beast Master',
       features: [
-        feat('rangers-companion', "Ranger's Companion", 3, { cost: 'action', target: 'self', text: d('rangers-companion'), choices: { count: 1, options: COMPANIONS.map(b => b.id), key: 'companion' } }),
+        feat('rangers-companion', "Ranger's Companion", 3, { peace: 'err.ranger.companionFight', cost: 'action', target: 'self', text: d('rangers-companion'), choices: { count: 1, options: COMPANIONS.map(b => b.id), key: 'companion' } }),
         feat('command-attack', 'Command: Attack', 3, { cost: 'action', target: 'area', text: d('command-attack') }),
         feat('command-dash', 'Command: Dash', 3, { cost: 'action', target: 'area', text: d('command-dash') }),
         feat('command-disengage', 'Command: Disengage', 3, { cost: 'action', target: 'area', text: d('command-disengage') }),

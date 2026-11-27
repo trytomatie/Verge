@@ -231,14 +231,14 @@ export const artificer: ClassDef = {
   features: [
     feat('magical-tinkering', 'Magical Tinkering', 1, { cost: 'action', picks: menu(TINKER, 'tinker'), text: d('magical-tinkering') }),
     feat('infusions', 'Infusions', 2, { text: L => msg('hb.infusions.text', { known: infusionsKnown(L), max: infusedMaxAt(L) }), choices: { count: 4, options: upTo(2), key: 'infusion' } }),
-    feat('infuse-item', 'Infuse Item', 2, { cost: 'action', picks: infusePicks, text: L => msg('hb.infuse-item.text', { n: infusedMaxAt(L) }) }),
-    feat('right-tool', 'The Right Tool for the Job', 3, { cost: 'action', picks: menu(ARTISAN, 'prof'), text: d('right-tool') }),
+    feat('infuse-item', 'Infuse Item', 2, { peace: 'err.art.fight', cost: 'action', picks: infusePicks, text: L => msg('hb.infuse-item.text', { n: infusedMaxAt(L) }) }),
+    feat('right-tool', 'The Right Tool for the Job', 3, { peace: 'err.art.fight', cost: 'action', picks: menu(ARTISAN, 'prof'), text: d('right-tool') }),
     feat('infusions-6', 'Infusions', 6, { text: d('infusions-6'), choices: { count: 2, options: upTo(6), key: 'infusion' } }),
     feat('tool-expertise', 'Tool Expertise', 6, { text: d('tool-expertise') }),
     feat('flash-of-genius', 'Flash of Genius', 7, { cost: 'reaction', target: 'token', ally: true, rangeFt: 30, max: (_L, c) => Math.max(1, intMod(c)), rest: 'long', text: d('flash-of-genius') }),
     feat('infusions-10', 'Infusions', 10, { text: d('infusions-10'), choices: { count: 2, options: upTo(10), key: 'infusion' } }),
     feat('magic-item-adept', 'Magic Item Adept', 10, { text: d('magic-item-adept') }),
-    feat('spell-storing-item', 'Spell-Storing Item', 11, { cost: 'action', picks: storePicks, text: d('spell-storing-item') }),
+    feat('spell-storing-item', 'Spell-Storing Item', 11, { peace: 'err.art.fight', cost: 'action', picks: storePicks, text: d('spell-storing-item') }),
   ],
   subclasses: [
     {
