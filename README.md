@@ -538,6 +538,16 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   objects (a ladder, a hatch) have **Use**, which asks the DM what happens. Next to a bench, **Sit** sits your
   character down on it (walking away stands up); characters with a sitting pose show it. The DM can **Turn** benches, tables and
   carts. How maps and objects are made: `docs/map-workflow.md`.
+- **Map markers:** below the furniture the **Objects** tab has 64 markers in five groups: **Loot** (coins, coin
+  hoard, chests, loot sack, backpack, monster remains, bones and gear, gems), **Dropped weapons** (one per common
+  weapon, arrows, a weapon pile), **Hazards and ground** (caltrops, ball bearings, bear trap, pit, spike trap, rubble,
+  puddle, oil slick, ice patch, web, blood, scorch mark, campfire, embers, smoke, poison puddle, mud), **Items on the
+  ground** (potion, scroll, key, book, torch, lantern, rope, food, amulet, map) and **Map signs** (X mark, flag,
+  waypoint, skull on a stake, question and exclamation marks, quest star, target, grave, signpost, stairs down and
+  up). Markers never block; chests block like a crate and hold loot; the stairs have **Use**. Loot piles show a
+  picture by themselves: a chest when the pile is called Chest, a loot sack for bags and other piles, coins for gold;
+  a thrown weapon that lands shows that weapon (two different weapons on one square: a weapon pile); a dead
+  monster's loot shows its remains (bones and gear for people, a beast's remains otherwise).
 - **Quick bar** (the tool slots down the map's left edge): hover or Tab to a slot for its name and what it does.
 
 - **Characters:** Party tab: "New character" opens the character builder ("DM: skip the checks" makes anything);

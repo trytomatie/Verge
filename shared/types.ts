@@ -335,6 +335,7 @@ export interface Token {
   size: number; // cells per side (1 = medium on 5 ft squares, 5 on fine scenes: shared/grid.ts sizeCells)
   hidden?: boolean; // DM-only
   facing?: 'down' | 'up' | 'left' | 'right';
+  pic?: string; // a loot pile's picture: a catalog marker (/assets/objects/<id>.png, 64 px per square: shared/markers.ts)
   loot?: { items: string[]; gold: number; thrown?: boolean }; // a loot pile (chest/bag marker): players next to it take from it; thrown: a thrown weapon landed here (picking it up puts it back in hand)
   // a map object (bed, crate, door) on a marker token: its picture stands on the token's square and sorts with the
   // creatures by depth (client/src/map/tokens.ts). px: the picture's pixels per 5 ft square. door: shown only while

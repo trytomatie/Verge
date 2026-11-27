@@ -8,6 +8,7 @@ import type { Attack, Character, Token } from '../../shared/types.ts';
 import { refuse, scene, type Ctx } from '../table.ts';
 import { besides, newPile } from '../shop.ts';
 import { name } from './core.ts';
+import { weaponMarker } from '../../shared/markers.ts';
 
 const SPENT = 'ammo:';
 
@@ -51,6 +52,8 @@ export function landThrown(ctx: Ctx, c: Character, w: Attack, t: Token, hit: boo
   const pile = Object.values(sc.tokens).find(k => k.loot?.thrown && !k.hidden && !k.prop && k.x === x && k.y === y) || newPile(ctx.state, x, y, item);
   pile.loot!.thrown = true;
   addItem(pile.loot!.items, item, 1);
+  // the picture of the weapon lying there; two kinds of weapon on one square: a weapon pile
+  pile.pic = pile.loot!.items.length > 1 ? weaponMarker('') : weaponMarker(item);
   ctx.log('act', msg('log.thrownLands', { name: name(c), item }));
 }
 

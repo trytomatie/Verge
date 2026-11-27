@@ -18,6 +18,7 @@ import { bodies, checkRoll, dropConds, gap, has, hostile, inArea, isOut, monster
 import { hooks } from './classes.ts';
 import { weaponAttack } from './combat.ts';
 import { shopHandlers } from '../shop.ts';
+import { remainsMarker } from '../../shared/markers.ts';
 
 const HIT = 0.65; // as monster-spells.ts: the chance a save or attack goes the monster's way
 const CONTROL = 12; // worth of a condition that takes a foe out for a while (monster-spells.ts)
@@ -285,7 +286,8 @@ export function fightOver(ctx: Ctx) {
     if (!items.length && !gold && s.settings.lootCoins !== false) gold = coinRoll(ctx, c);
     (c.resources ??= {}).looted = 1;
     if (!items.length && !gold) continue;
-    const r = shopHandlers.lootPile(ctx, { x: b.t.x, y: b.t.y, name: name(c), items, gold });
+    // the pile shows what is left of the creature: bones and gear for people, a beast's remains otherwise
+    const r = shopHandlers.lootPile(ctx, { x: b.t.x, y: b.t.y, name: name(c), items, gold, pic: remainsMarker(c.libraryId ? s.library[c.libraryId]?.type : undefined) });
     if (typeof r === 'string') continue;
     c.sheet.inventory = [];
     c.sheet.gold = 0;
