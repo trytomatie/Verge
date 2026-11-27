@@ -169,8 +169,8 @@ export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'camp
   };
   /** Keeps a copy of this game as a save state; auto ones beyond AUTO_KEEP go, the oldest first. */
   function keepState(id: string, s: GameState, rawName: unknown, auto = false): SaveState | string {
-    const name = cleanName(rawName) || new Date().toLocaleString();
     const list = stateIndex(id);
+    const name = cleanName(rawName) || `Save ${list.filter(x => !x.auto).length + 1}`;
     if (!auto && list.filter(x => !x.auto).length >= STATES_MAX) return `This campaign has ${STATES_MAX} save states already: delete one first`;
     const last = Math.max(0, ...list.map(x => Number(x.id)));
     const st: SaveState = { id: String(Math.max(Date.now(), last + 1)), name, t: Date.now(), ...(auto ? { auto: true } : {}) };

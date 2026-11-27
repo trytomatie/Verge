@@ -963,8 +963,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   open one), **Reset** for a campaign with its own folder (built-in ones): it starts over as it first was; the
   warning names what is replaced, and the old save, with its history, is kept as a backup (the last three, in
   `saves/.backups/<id>/`): **Restore** next to "Backup from <time>" brings it back (the save it replaces becomes
-  the backup, so you can switch back; open another campaign first). **Save states** (every campaign): type a
-  name and **Save now** to keep the game as it is (for the open campaign, the game being played); **Load** (a
+  the backup, so you can switch back; open another campaign first). **Save states** (every campaign): the list
+  starts with **Current version** (the game as it is; for the open campaign, the game being played); **New**
+  keeps a copy of it as a save state ("Save 1", "Save 2", ...; **Rename** gives it a name); **Load** (a
   second click confirms) brings one back, also into the open campaign while everyone plays: the game it replaces
   is kept as an automatic save state ("Before loading ..."; the newest five are kept), so a load can be undone.
   A campaign from a folder lists **Start** (it as it first was); a copy, a campaign made from a template and an

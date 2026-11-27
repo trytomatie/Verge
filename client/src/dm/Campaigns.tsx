@@ -23,10 +23,12 @@ async function call(body?: object): Promise<List | null> {
   return j;
 }
 
-/** A campaign's save states: save the game now under a name, load one (two clicks: the first says what
- *  happens), delete one. A seed campaign lists its Start too. */
+/** A campaign's save states. First the Current version (the game as it is now): New keeps a copy of it as a
+ *  save state ("Save 3", rename by clicking Rename). Then the saved ones: load (two clicks: the first says
+ *  what happens), rename, delete. A seed campaign lists its Start too. */
 function States({ id, active, onList }: { id: string; active: boolean; onList: (l: List) => void }) {
   const [states, setStates] = useState<SaveState[] | null>(null);
+  const [renaming, setRenaming] = useState(''); // the state whose name is being edited
   const [name, setName] = useState('');
   const [armed, setArmed] = useState(''); // the state whose Load was clicked once
   const [busy, setBusy] = useState(false);
@@ -46,17 +48,31 @@ function States({ id, active, onList }: { id: string; active: boolean; onList: (
   if (!states) return <span className="dim">{t('app.loading')}</span>;
   return (
     <div className="col camp-states" data-states={id}>
-      <form className="row camp-state" onSubmit={e => (e.preventDefault(), void run({ op: 'saveState', name }, t('setup.camp.stateSaved', { name: name.trim() || '…' })).then(r => r && setName('')))}>
-        <input className="field grow" value={name} onChange={e => setName(e.target.value)} placeholder={t('setup.camp.statePh')} maxLength={60} aria-label={t('setup.camp.stateName')} />
-        <button className="chip" disabled={busy}>{t('setup.camp.stateSave')}</button>
-      </form>
-      {!states.length && <span className="dim">{t('setup.camp.statesNone')}</span>}
+      <div className="col camp-state" data-state="current">
+        <span className="camp-state-name now">{t('setup.camp.stateCurrent')}</span>
+        <div className="row camp-tools">
+          <span className="dim">{active ? t('setup.camp.stateCurrentLive') : t('setup.camp.stateCurrentSaved')}</span>
+          <button className="chip" disabled={busy} title={t('setup.camp.stateNewTip')}
+            onClick={() => run({ op: 'saveState' }).then(r => r?.states && toast(t('setup.camp.stateSaved', { name: [...r.states].filter(s => !s.start).sort((a, b) => b.t - a.t)[0]?.name || '' })))}>
+            {t('setup.camp.stateNew')}
+          </button>
+        </div>
+      </div>
       {states.map(s => (
-        <div key={s.id} className="col">
-          <div className="row camp-state">
-            <span className="grow">{s.start ? t('setup.camp.stateStart') : s.name}</span>
+        <div key={s.id} className="col camp-state">
+          {renaming === s.id ? (
+            <form className="row camp-tools" onSubmit={e => (e.preventDefault(), void run({ op: 'renameState', state: s.id, name }).then(r => r && setRenaming('')))}>
+              <input className="field grow" autoFocus value={name} onChange={e => setName(e.target.value)} maxLength={60} aria-label={t('setup.camp.stateName')} />
+              <button className="chip" disabled={busy || !name.trim()}>{t('setup.camp.stateRenameDo')}</button>
+              <button type="button" className="chip" onClick={() => setRenaming('')}>{t('setup.camp.cancel')}</button>
+            </form>
+          ) : (
+            <span className="camp-state-name">{s.start ? t('setup.camp.stateStart') : s.name}</span>
+          )}
+          <div className="row camp-tools">
             {!s.start && <span className="dim">{new Date(s.t).toLocaleString()}{s.auto ? ` · ${t('setup.camp.stateAuto')}` : ''}</span>}
             <button className={`chip ${armed === s.id ? 'on' : ''}`} disabled={busy} aria-expanded={armed === s.id} onClick={() => setArmed(armed === s.id ? '' : s.id)}>{t('setup.camp.stateLoad')}</button>
+            {!s.start && renaming !== s.id && <button className="chip" disabled={busy} onClick={() => (setRenaming(s.id), setName(s.name))}>{t('setup.camp.stateRename')}</button>}
             {!s.start && <button className="chip" disabled={busy} title={t('setup.camp.stateDeleteTip')} onClick={() => run({ op: 'deleteState', state: s.id }, t('setup.camp.stateDeleted'))}>{t('setup.camp.stateDelete')}</button>}
           </div>
           {armed === s.id && (
@@ -124,10 +140,10 @@ export function Campaigns({ online = 0 }: { online?: number }) {
         const active = c.id === data.active;
         const when = c.backup ? new Date(c.backup).toLocaleString() : '';
         return (
-          <div key={c.id} className={`col camp-box ${active ? 'on' : ''}`} data-camp={c.id}>
-            <div className={`row camp ${active ? 'on' : ''}`}>
-              {/* the id (folder name) only on hover: the DM thinks in names */}
-              <span className={`grow camp-name ${active ? 'ttl' : ''}`} title={t('setup.camp.idTip', { id: c.id })}>{c.name}</span>
+          <div key={c.id} className={`col camp camp-box ${active ? 'on' : ''}`} data-camp={c.id}>
+            {/* the id (folder name) only on hover: the DM thinks in names */}
+            <span className={`camp-name ${active ? 'ttl' : ''}`} title={t('setup.camp.idTip', { id: c.id })}>{c.name}</span>
+            <div className="row camp-tools">
               {active ? <span className="dim">{t('camp.open')}</span> : (
                 <button className="chip" disabled={busy} onClick={() => run({ op: 'switch', id: c.id }, t('camp.switched', { name: c.name }))}>{t('camp.switch')}</button>
               )}

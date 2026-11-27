@@ -6,8 +6,11 @@
 .camp-name { min-width: 0; overflow-wrap: anywhere; }
 .camp-warn { gap: 6px; padding: 6px 8px; border: 2px solid var(--warn, #d9734e); background: rgba(217, 115, 78, .08); }
 .camp-backup { gap: 6px; padding: 0 4px; font-size: 14px; }
-.camp-states { gap: 4px; padding: 4px 6px; border-left: 2px solid var(--line, #555); font-size: 14px; }
-.camp-state { gap: 6px; align-items: center; }
+.camp-tools { gap: 4px; flex-wrap: wrap; }
+.camp-states { gap: 6px; padding: 4px 6px; border-left: 2px solid var(--line, #555); font-size: 14px; }
+.camp-state { gap: 2px; }
+.camp-state-name { min-width: 0; overflow-wrap: anywhere; }
+.camp-state-name.now { color: var(--gold); }
 
 /* the scene editor as a dialog over the whole DM screen: the picture left, the settings right; the settings scroll
    and the footer (Create / Save, Close) stays in view. Under 900 px the picture goes on top. */
