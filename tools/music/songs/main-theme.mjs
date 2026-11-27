@@ -1,7 +1,9 @@
 // "Main Theme": the campaign's theme. A solo piano ballad (flowing left-hand arpeggios, a wistful melody)
-// in a high register with a celesta sparkle; strings, cello, harp and a flute join, swelling in the middle
-// and falling back to the piano alone.
-// E minor, 64 BPM. Style inspired by JRPG piano themes; original melody.
+// in a high register with a celesta sparkle. Then an East Asian colour: koto pentatonic runs answer the
+// phrases, a breathy shakuhachi floats over the middle, an erhu-like solo violin sings the melody there over
+// taiko and a gong; strings and cello swell, then it falls back to the piano alone.
+// E minor, 64 BPM. Style inspired by JRPG piano themes and Asian-flavoured animated-series scores;
+// original melody.
 import { render, chord, melody } from '../engine.mjs';
 
 const BPM = 64;
@@ -10,14 +12,23 @@ const STEP = 60 / BPM / 4;  // one step = a 16th note, 16 per bar
 const instruments = {
   piano:   { prog: 0, gain: 3.6, pan: 0.05 },            // melody
   pianoL:  { prog: 0, gain: 0.85, pan: -0.15 },           // left-hand arpeggios
-  violins: { prog: 48, gain: 0.75, pan: 0.2, vib: [5.5, 0.004, 0.3] },
+  erhu:    { prog: 40, gain: 0.45, pan: 0.15, vib: [6.5, 0.009, 0.12] },  // solo violin, wide fast vibrato
+  violins: { prog: 48, gain: 0.35, pan: 0.25 },
   strings: { prog: 49, gain: 0.3, pan: -0.1 },
   cello:   { prog: 42, gain: 0.25, pan: 0.15 },
-  celesta: { prog: 8, gain: 1.8, pan: -0.3 },          // sparkle an octave over the melody
-  harp:    { prog: 46, gain: 0.7, pan: 0.35 },
-  flute:   { prog: 73, gain: 0.55, pan: -0.25, vib: [5, 0.004, 0.3] },
-  timp:    { prog: 47, gain: 0.35 },
-  cymbal:  { bank: 128, prog: 48, key: 49, gain: 0.18, pan: 0.3 },
+  celesta: { prog: 8, gain: 1.8, pan: -0.3 },           // sparkle an octave over the melody
+  koto:    { prog: 107, gain: 0.6, pan: 0.35 },
+  shaku:   { prog: 77, gain: 1.0, pan: -0.25, vib: [4.5, 0.006, 0.35] },  // shakuhachi
+  taiko:   { prog: 116, gain: 0.5, pan: -0.05 },
+  gong:    { bank: 128, prog: 0, key: 52, gain: 0.6, pan: 0.2 },        // Chinese cymbal
+};
+
+// E minor pentatonic (E G A B D): the koto runs stay on it
+const PENT = [4, 7, 9, 11, 2];
+const pentBelow = (top, n) => {
+  const out = [];
+  for (let m = top; out.length < n; m--) if (PENT.includes(m % 12)) out.unshift(m);
+  return out;
 };
 
 // "D/F#" = D chord over an F# bass
@@ -28,14 +39,15 @@ const A = { ch: ['Em', 'C', 'G', 'D/F#', 'Em', 'Am', 'C', 'B'], mel: [
 const B = { ch: ['C', 'D', 'Bm', 'Em', 'Am', 'D', 'G', 'B'], mel: [
   'G5:2 E5:2 C6:3 B5:1', 'A5:4 F#5:2 A5:2', 'F#5:2 B5:2 D6:3 C#6:1', 'B5:6 G5:1 A5:1',
   'C6:3 B5:1 A5:2 C6:2', 'F#5:2 A5:2 D6:2 C6:2', 'B5:3 A5:1 G5:2 B5:2', 'D#5:2 F#5:2 B5:4'] };
-const FLUTE_B = ['E6:8', 'F#6:8', 'D6:8', 'E6:4 G6:4', 'E6:8', 'F#6:4 A6:4', 'G6:4 D6:4', 'F#6:8'];
+// shakuhachi over the middle: long pentatonic notes, rising
+const SHAKU_B = ['E6:6 G6:2', 'A6:8', 'D6:6 E6:2', 'G6:4 B6:4', 'E6:6 G6:2', 'A6:4 D6:2 E6:2', 'G6:4 A6:4', 'B6:8'];
 
 const SECTIONS = [
-  { ch: ['Em', 'C'], parts: [] },
+  { ch: ['Em', 'C'], parts: ['koto'] },
   { ...A, lead: 'piano', parts: [] },
-  { ...A, lead: 'piano', also: 'celesta', parts: ['strings', 'cello'] },
-  { ...B, lead: 'violins', parts: ['strings', 'cello', 'harp', 'flute', 'timp'] },
-  { ...A, lead: 'piano', soft: true, parts: ['strings'] },
+  { ...A, lead: 'piano', also: 'celesta', parts: ['strings', 'cello', 'koto'] },
+  { ...B, lead: 'erhu', parts: ['violins', 'strings', 'cello', 'koto', 'shaku', 'taiko'] },
+  { ...A, lead: 'piano', soft: true, parts: ['strings', 'koto'] },
 ];
 
 const events = [];
@@ -52,11 +64,15 @@ for (const sec of SECTIONS) {
     [f, 12, 12 + t, 19, 24, 19, 12 + t].forEach((iv, k) => ev('pianoL', b + 2 + k * 2, 4, r + iv, arp));
     if (has('strings')) [12, 12 + t, 12 + f].forEach(iv => ev('strings', b, 15.8, r + 12 + iv, 0.6));
     if (has('cello')) { ev('cello', b, 7.8, bass, 0.75); ev('cello', b + 8, 7.8, bass + (over ? 0 : f), 0.65); }
-    if (has('harp')) [0, f, 12, 12 + t, 12 + f, 24].forEach((iv, k) => ev('harp', b + k, 6, r + 12 + iv, 0.6));
-    if (has('flute')) melody(events, 'flute', b, FLUTE_B[bi], 0.6, { scale: 2, gap: 0.2 });
-    if (has('timp') && bi % 4 === 0) ev('timp', b, 8, 40 + ((r - 40) % 12 + 12) % 12, 0.7);
-    if (has('timp') && bi === 0) ev('cymbal', b, 16, 0, 0.8);
-    if (sec.lead) melody(events, sec.lead, b, sec.mel[bi], sec.soft ? 0.7 : 0.85, { scale: 2, gap: 0.15, shift: 12 });
+    // koto: a quick rising pentatonic run answering every second bar, up to the chord's root
+    if (has('koto') && bi % 2 === 1) pentBelow(r + 24, 5).forEach((m, k) => ev('koto', b + 11 + k, 5 - k, m, 0.55 + k * 0.07));
+    // in the middle the koto also plucks the chord on the beat
+    if (has('koto') && sec.lead === 'erhu') [0, 4, 8].forEach(s => ev('koto', b + s, 3, r + 12 + (s === 4 ? f : s === 8 ? 12 : 0), 0.5));
+    if (has('violins')) melody(events, 'violins', b, sec.mel[bi], 0.6, { scale: 2, gap: 0.1 });
+    if (has('shaku')) melody(events, 'shaku', b, SHAKU_B[bi], 0.6, { scale: 2, gap: 0.3, shift: -12 });
+    if (has('taiko')) { ev('taiko', b, 2, 60, 0.85); ev('taiko', b + 6, 2, 60, 0.55); ev('taiko', b + 10, 2, 60, 0.7); }
+    if (has('taiko') && bi % 4 === 0) ev('gong', b, 16, 0, 0.8);
+    if (sec.lead) melody(events, sec.lead, b, sec.mel[bi], sec.soft ? 0.7 : 0.85, { scale: 2, gap: sec.lead === 'erhu' ? 0.05 : 0.15, shift: 12 });
     if (sec.also) melody(events, sec.also, b, sec.mel[bi], 0.5, { scale: 2, gap: 0.15, shift: 24 });
   });
   bar += sec.ch.length;
