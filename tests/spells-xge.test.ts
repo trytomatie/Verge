@@ -279,7 +279,7 @@ test('Snare: the first creature to walk in saves DEX or is restrained, the trap 
   move(k.token, 2, 2);
   assert.ok(ch(k.char).conditions.includes('restrained'));
   assert.ok(!table.state.scenes.s1.zones?.length, 'sprung: no area left');
-  q.push(20); // its save at the end of the turn
+  q.push(20, 20); // its save at the end of the turn (restrained: DEX with disadvantage)
   table.act(DM, { type: 'nextTurn' });
   nextUntil(k2.token);
   move(k2.token, 3, 2);

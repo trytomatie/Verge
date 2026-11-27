@@ -10,7 +10,7 @@ import { camEase, camNeeded, drawIn, dustDue, eventTokens, HITSTOP_MS, missileFo
 import { juiceFull } from '../juice.ts';
 import { areaSquares, facingTo, fitStep, gapFeet, key, stepFrom, zoomSteps, type Sq } from './geometry.ts';
 import { crowd, objectCells, reachable, segmentClear } from '../../../shared/collision.ts';
-import { moveSpeed } from '../../../shared/spells.ts';
+import { crawlCost, moveSpeed } from '../../../shared/spells.ts';
 import { doorAt } from '../../../shared/doors.ts';
 import { drawDoors } from './doors.ts';
 import { AreaLayer } from './areas.ts';
@@ -568,7 +568,7 @@ export class MapStage {
     let left = -1;
     if (t && c && cur === id && !isDown(c)) {
       const eco = s.combat!.economy[c.id];
-      left = moveSpeed(c) - (eco?.moved || 0); // the server's speed (Haste, Dash, grappled...)
+      left = (moveSpeed(c) - (eco?.moved || 0)) / crawlCost(c); // the server's speed (Haste, Dash, grappled...), crawling while prone costs double
     }
     const sig = t && left >= 0 ? JSON.stringify([t.x, t.y, t.size, left, sc!.grid, Object.values(sc!.tokens).map(o => [o.x, o.y, o.size, this.charOf(o)?.side]), sc!.doors?.map(d => d.open)]) : '';
     if (sig === this.reachSig) return;
@@ -1001,7 +1001,7 @@ export class MapStage {
     const c = a.charId ? this.state.characters[a.charId] : undefined;
     const eco = c && this.state.combat?.economy[c.id];
     const speed = c ? moveSpeed(c) : 30;
-    const walk = this.state.combat ? Math.max(0, speed - (eco?.moved || 0)) : speed * 2;
+    const walk = this.state.combat ? Math.max(0, speed - (eco?.moved || 0)) / (c ? crawlCost(c) : 1) : speed * 2;
     return gapFeet({ x: a.x, y: a.y, size: a.size || 1 }, { x: b.x, y: b.y, size: b.size || 1 }, this.grid.feet) <= aim.rangeFt + walk;
   }
 

@@ -8,7 +8,7 @@ import { hotbarOf } from '../../shared/hotbar.ts';
 import { boxFeet, cellsToSquares, isFine } from '../../shared/grid.ts';
 import { freeSpot } from '../../shared/scenes.ts';
 import { blockingWalls } from '../../shared/collision.ts';
-import { moveSpeed } from '../../shared/spells.ts';
+import { crawlCost, moveSpeed } from '../../shared/spells.ts';
 import { distText } from '../../shared/units.ts';
 import { t, tm } from '../../shared/i18n/index.ts';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
@@ -368,7 +368,7 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
   // how far the engine would still walk to get in range (it approaches a single target by itself)
   const eco = state.combat?.economy[mine.id];
   const speed = moveSpeed(mine); // the server's (Haste, Dash, grappled...)
-  const budget = state.combat ? Math.max(0, speed - (eco?.moved || 0)) : speed * 2;
+  const budget = state.combat ? Math.max(0, speed - (eco?.moved || 0)) / crawlCost(mine) : speed * 2; // crawling while prone costs double
   const ally = c.side === mine.side;
   const list = hb.entries.filter(e => e.target === 'token' && e.id !== 'act:talk' && !!e.ally === ally);
   list.forEach((e, i) => {

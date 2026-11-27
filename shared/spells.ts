@@ -194,4 +194,6 @@ export function speedOf(c: Character) {
 /** The movement a creature has this turn: its speed (speedOf), twice that after Dash. The server's move budget;
  *  the clients show the same (feet left, reachable squares, aim range). */
 export const moveSpeed = (c: Character) => speedOf(c) * (c.conditions.includes('dashing') ? 2 : 1);
+/** Crawling (prone, PHB): every foot moved costs 2. The server charges it, the clients divide the feet left by it. */
+export const crawlCost = (c: Character) => (c.conditions.includes('prone') ? 2 : 1);
 

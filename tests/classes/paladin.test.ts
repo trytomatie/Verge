@@ -281,7 +281,7 @@ test("paladin: Nature's Wrath restrains; the creature saves again at the end of 
   assert.ok(kob.conditions.includes('restrained'));
   t.table.act(DM, { type: 'nextTurn' }); // hero, round 2
   t.table.act(DM, { type: 'nextTurn' }); // the kobold
-  t.q.push(20);
+  t.q.push(20, 20); // restrained: its DEX save has disadvantage
   t.table.act(DM, { type: 'nextTurn' });
   assert.ok(!kob.conditions.includes('restrained'));
   assert.ok(t.table.state.log.some(e => /restrained ends/.test(e.text)));

@@ -100,11 +100,13 @@ test('fighter: Protection gives disadvantage on an attack against an ally next t
 test('fighter: Two-Weapon Fighting adds the modifier to the off-hand attack', () => {
   const off: Attack[] = [{ name: 'Shortsword', bonus: 5, damage: '1d6 piercing', hand: 'off' }];
   const t = fight('fighter', 1, { choices: { 'fighting-style': 'two-weapon' }, attacks: off });
-  t.q.push(15, 4);
+  t.q.push(1, 15, 4); // the off hand comes after the Attack action (a missed unarmed strike)
+  t.use('w:1', [t.foe.token]);
   t.use('w:0', [t.foe.token]);
   assert.equal(hpOf(t), 30 - 7);
   const u = fight('fighter', 1, { choices: { 'fighting-style': 'defense' }, attacks: off });
-  u.q.push(15, 4);
+  u.q.push(1, 15, 4);
+  u.use('w:1', [u.foe.token]);
   u.use('w:0', [u.foe.token]);
   assert.equal(hpOf(u), 30 - 4);
 });
