@@ -4,7 +4,7 @@
 import type { SpellDef } from '../spells/def.ts';
 import type { Character } from '../types.ts';
 import { msg } from '../i18n/msg.ts';
-import { at, feat, featPicks, mod, slotsFor, classLevel, hasSubclass, levelIn, sheetSlots } from './common.ts';
+import { at, feat, featPicks, mod, classLevel, hasSubclass, levelIn, sheetSlots } from './common.ts';
 import type { ClassDef, PickOption } from './types.ts';
 
 const DRAGONS = ['black', 'blue', 'brass', 'bronze', 'copper', 'gold', 'green', 'red', 'silver', 'white'];
@@ -15,11 +15,11 @@ export const DRAGON_TYPE: Record<string, string> = { black: 'acid', blue: 'light
 /** The damage type of a Draconic sorcerer's ancestor ('' without a pick). */
 export const ancestryType = (c: Character) => DRAGON_TYPE[String([c.sheet.choices?.['dragon-ancestor']].flat()[0])] || '';
 
-/** The Metamagic options a character knows: a sorcerer's two at 3 and a third at 10 (feature metamagic-10),
- *  plus the feat Metamagic Adept's two (any class), no repeats. */
+/** The Metamagic options a character knows: a sorcerer's two at 3, a third at 10 and a fourth at 17 (metamagic-10 /
+ *  -17), plus the feat Metamagic Adept's two (any class), no repeats. */
 export function metaKnown(c: Character): string[] {
-  const ch = c.sheet.choices || {}, sorc = levelIn(c.sheet, 'sorcerer') >= 3;
-  const own = sorc ? [ch.metamagic, levelIn(c.sheet, 'sorcerer') >= 10 ? ch['metamagic-10'] : undefined].flat() : [];
+  const ch = c.sheet.choices || {}, L = levelIn(c.sheet, 'sorcerer');
+  const own = L >= 3 ? [ch.metamagic, L >= 10 ? ch['metamagic-10'] : undefined, L >= 17 ? ch['metamagic-17'] : undefined].flat() : [];
   return [...new Set([...own, ...featPicks(c.sheet, 'metamagic-adept', 'metamagic')].filter((x): x is string => !!x))];
 }
 /** Metamagic Adept's 2 sorcery points (on top of a sorcerer's own). shortcut: one shared pool, so a sorcerer
@@ -86,8 +86,12 @@ export const slotPicks = (c: Character): PickOption[] =>
 export const pointPicks = (c: Character): PickOption[] =>
   slotsOf(c).filter(s => s.max - s.used > 0).map(s => ({ id: String(s.lvl), name: `Level ${s.lvl} slot`, nameMsg: msg('pick.slot', { slot: s.lvl }), hint: msg('pick.slotGain', { n: s.lvl }) }));
 
+/** Draconic Presence (Draconic 18): the aura charms or frightens (label `presence.<id>`). */
+export const PRESENCE = ['charm', 'fear'];
 /** Draconic Resilience: 13 + DEX without armour (guessed from the inventory, no armour tracking yet). */
 const ARMOR = /\b(leather|studded|hide armou?r|chain|scale mail|breastplate|half plate|ring mail|splint|plate armou?r|shield)\b/i;
+/** Does the sheet wear armour (worn on the paper doll, else guessed from the inventory; Dragon Wings)? */
+export const wearsArmor = (c: Character) => !!c.sheet.equip?.body || ARMOR.test(c.sheet.inventory.join('\n'));
 
 export const sorcerer: ClassDef = {
   id: 'sorcerer',
@@ -122,6 +126,8 @@ export const sorcerer: ClassDef = {
     // Choice.count is fixed, so the third option (level 10; the fourth at 17) is its own pick with the same key:
     // options already known aren't offered and the server refuses them (create.ts pickedBefore).
     feat('metamagic-10', 'Metamagic (third option)', 10, { choices: { count: 1, options: METAMAGIC, key: 'meta' }, text: () => msg('hb.metamagic-10.text') }),
+    feat('metamagic-17', 'Metamagic (fourth option)', 17, { choices: { count: 1, options: METAMAGIC, key: 'meta' }, text: () => msg('hb.metamagic-17.text') }),
+    feat('sorcerous-restoration', 'Sorcerous Restoration', 20, { text: () => msg('hb.sorcerous-restoration.text') }),
   ],
   subclasses: [
     {
@@ -130,6 +136,8 @@ export const sorcerer: ClassDef = {
         feat('dragon-ancestor', 'Dragon Ancestor', 1, { choices: { count: 1, options: DRAGONS, key: 'dragon' }, text: () => msg('hb.dragon-ancestor.text') }),
         feat('draconic-resilience', 'Draconic Resilience', 1, { text: () => msg('hb.draconic-resilience.text') }),
         feat('elemental-affinity', 'Elemental Affinity', 6, { cost: 'free', text: () => msg('hb.elemental-affinity.text') }),
+        feat('dragon-wings', 'Dragon Wings', 14, { cost: 'bonus', text: () => msg('hb.dragon-wings.text') }),
+        feat('draconic-presence', 'Draconic Presence', 18, { cost: 'action', picks: () => PRESENCE.map(id => ({ id, name: id, nameMsg: msg(`presence.${id}`) })), text: () => msg('hb.draconic-presence.text') }),
       ],
     },
     {
@@ -138,6 +146,8 @@ export const sorcerer: ClassDef = {
         feat('wild-magic-surge', 'Wild Magic Surge', 1, { text: () => msg('hb.wild-magic-surge.text') }),
         feat('tides-of-chaos', 'Tides of Chaos', 1, { cost: 'free', max: () => 1, rest: 'long', text: () => msg('hb.tides-of-chaos.text') }),
         feat('bend-luck', 'Bend Luck', 6, { cost: 'reaction', target: 'token', rangeFt: 60, text: () => msg('hb.bend-luck.text') }),
+        feat('controlled-chaos', 'Controlled Chaos', 14, { text: () => msg('hb.controlled-chaos.text') }),
+        feat('spell-bombardment', 'Spell Bombardment', 18, { text: () => msg('hb.spell-bombardment.text') }),
       ],
     },
   ],
@@ -165,6 +175,32 @@ export const sorcerer: ClassDef = {
     'hb.elemental-affinity.text': 'Spells of your ancestor\'s damage type add your CHA modifier to their damage (by itself). Right after casting one: 1 sorcery point for resistance to that type for an hour',
     'hb.bend-luck': 'Bend Luck',
     'hb.bend-luck.text': 'Reaction, 2 sorcery points: a creature\'s next attack roll, check or save gets +1d4 (ally) or -1d4 (foe) this turn',
+    'hb.metamagic-17': 'Metamagic: fourth option',
+    'hb.metamagic-17.text': 'Learn one more Metamagic option',
+    'hb.sorcerous-restoration': 'Sorcerous Restoration',
+    'hb.sorcerous-restoration.text': 'When you finish a short rest, you regain 4 spent sorcery points (by itself)',
+    'hb.dragon-wings': 'Dragon Wings',
+    'hb.dragon-wings.text': 'Bonus action: dragon wings grow from your back and you fly at your walking speed until you dismiss them (use it again). Not while you wear armour',
+    'hb.draconic-presence': 'Draconic Presence',
+    'hb.draconic-presence.text': '5 sorcery points: for a minute (concentration) hostile creatures that start their turn within 60 ft of you make a WIS save or are charmed (awe) or frightened (fear) by you until the aura ends. One that saves is immune to it for a day',
+    'hb.controlled-chaos': 'Controlled Chaos',
+    'hb.controlled-chaos.text': 'A wild magic surge rolls on the table twice; the engine keeps the roll that doesn\'t hurt you (the first when both are fine)',
+    'hb.spell-bombardment': 'Spell Bombardment',
+    'hb.spell-bombardment.text': 'Once a turn, when a damage die of your spell rolls its highest number, roll that die once more and add it (by itself)',
+    'presence.charm': 'Awe (charmed)',
+    'presence.fear': 'Fear (frightened)',
+    'cond.dragon-wings': 'dragon wings',
+    'sh.cond.dragon-wings': 'Flies at its walking speed on dragon wings (Dragon Wings)',
+    'sp.draconic presence': 'Draconic Presence',
+    'err.wingsArmor': 'Dragon Wings can\'t grow while you wear armour',
+    'err.presencePoints': 'Draconic Presence needs 5 sorcery points, you have {left}',
+    'log.wingsOn': 'spreads dragon wings and takes to the air',
+    'log.wingsOff': 'folds the dragon wings away',
+    'log.presence': 'radiates a draconic aura for a minute: {_kind} (5 sorcery points)',
+    'log.presenceSave': 'Draconic Presence: {target} rolls {sv} against DC {dc}: {_res}',
+    'log.chaos': 'Controlled Chaos: {a} or {b}, keeps {n}',
+    'log.bombard': 'Spell Bombardment: one more d{sides}',
+    'log.restoration': 'Sorcerous Restoration: regains {n} sorcery points',
     'cond.affinity-resist': 'elemental resistance',
     'sh.cond.affinity-resist': 'Resistance to your dragon ancestor\'s damage type for an hour (Elemental Affinity)',
     'err.affinityNone': 'Cast a damaging spell of your ancestor\'s type first (this turn)',
@@ -326,6 +362,32 @@ export const sorcerer: ClassDef = {
     'hb.elemental-affinity.text': 'Zauber mit der Schadensart deines Vorfahren addieren deinen CHA-Modifikator zum Schaden (von selbst). Direkt danach: 1 Zauberpunkt für eine Stunde Resistenz gegen diese Art',
     'hb.bend-luck': 'Glück beugen',
     'hb.bend-luck.text': 'Reaktion, 2 Zauberpunkte: Der nächste Angriffs-, Attributs- oder Rettungswurf einer Kreatur erhält in diesem Zug +1W4 (Verbündete) oder -1W4 (Feinde)',
+    'hb.metamagic-17': 'Metamagie: vierte Option',
+    'hb.metamagic-17.text': 'Lerne eine weitere Metamagie-Option',
+    'hb.sorcerous-restoration': 'Zauberische Erholung',
+    'hb.sorcerous-restoration.text': 'Nach einer kurzen Rast erhältst du 4 verbrauchte Zauberpunkte zurück (von selbst)',
+    'hb.dragon-wings': 'Drachenschwingen',
+    'hb.dragon-wings.text': 'Bonusaktion: Drachenschwingen wachsen dir aus dem Rücken, und du fliegst mit deiner Gehgeschwindigkeit, bis du sie wieder einziehst (noch einmal nutzen). Nicht in Rüstung',
+    'hb.draconic-presence': 'Drakonische Präsenz',
+    'hb.draconic-presence.text': '5 Zauberpunkte: Eine Minute lang (Konzentration) machen feindliche Kreaturen, die ihren Zug im Umkreis von 18 m beginnen, einen WE-Rettungswurf oder sind von dir bezaubert (Ehrfurcht) oder verängstigt (Furcht), bis die Aura endet. Wer ihn besteht, ist einen Tag lang immun',
+    'hb.controlled-chaos': 'Kontrolliertes Chaos',
+    'hb.controlled-chaos.text': 'Eine Woge wilder Magie würfelt zweimal auf der Tabelle; das Spiel behält den Wurf, der dir nicht schadet (den ersten, wenn beide harmlos sind)',
+    'hb.spell-bombardment': 'Zauberbombardement',
+    'hb.spell-bombardment.text': 'Einmal pro Zug: Zeigt ein Schadenswürfel deines Zaubers seine höchste Zahl, wirf diesen Würfel noch einmal und addiere ihn (von selbst)',
+    'presence.charm': 'Ehrfurcht (bezaubert)',
+    'presence.fear': 'Furcht (verängstigt)',
+    'cond.dragon-wings': 'Drachenschwingen',
+    'sh.cond.dragon-wings': 'Fliegt mit seiner Gehgeschwindigkeit auf Drachenschwingen (Drachenschwingen)',
+    'sp.draconic presence': 'Drakonische Präsenz',
+    'err.wingsArmor': 'Drachenschwingen wachsen nicht, solange du Rüstung trägst',
+    'err.presencePoints': 'Drakonische Präsenz braucht 5 Zauberpunkte, du hast {left}',
+    'log.wingsOn': 'breitet Drachenschwingen aus und erhebt sich in die Luft',
+    'log.wingsOff': 'faltet die Drachenschwingen ein',
+    'log.presence': 'strahlt eine Minute lang eine drakonische Aura aus: {_kind} (5 Zauberpunkte)',
+    'log.presenceSave': 'Drakonische Präsenz: {target} würfelt {sv} gegen SG {dc}: {_res}',
+    'log.chaos': 'Kontrolliertes Chaos: {a} oder {b}, behält {n}',
+    'log.bombard': 'Zauberbombardement: noch ein W{sides}',
+    'log.restoration': 'Zauberische Erholung: erhält {n} Zauberpunkte zurück',
     'cond.affinity-resist': 'Elementarresistenz',
     'sh.cond.affinity-resist': 'Eine Stunde Resistenz gegen die Schadensart deines Drachenvorfahren (Elementare Affinität)',
     'err.affinityNone': 'Wirke zuerst einen Schadenszauber mit der Schadensart deines Vorfahren (in diesem Zug)',

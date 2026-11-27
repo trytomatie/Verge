@@ -4,17 +4,22 @@
 // the rest), Tides of Chaos and the Wild Magic Surge table (automated where the engine can, else narrated).
 // Level 6: Elemental Affinity (CHA onto ancestor-type spell damage, resistance for a point) and Bend Luck
 // (readied +-1d4 on a creature's next roll this turn; NPC / AI wild sorcerers use it by themselves).
+// Levels 14-20: Dragon Wings, Draconic Presence (a concentration aura effect), Controlled Chaos, Spell Bombardment (the
+// dice wrapper in `casting`), Sorcerous Restoration (rest).
 import { FEATURES, type Feature } from '../../../shared/classes/index.ts';
-import { METAMAGIC, SLOT_COST, ancestryType, metaCost, metaFits, metaKnown, pointsLeft } from '../../../shared/classes/sorcerer.ts';
+import { METAMAGIC, PRESENCE, SLOT_COST, ancestryType, metaCost, metaFits, metaKnown, pointsLeft, wearsArmor } from '../../../shared/classes/sorcerer.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { hasFeature, slotFor, used, humanPlays, clsLevel } from '../../../shared/hotbar.ts';
 import type { HotbarEntry } from '../../../shared/rules-api.ts';
-import { SPELLS, mod, statsOf } from '../../../shared/spells.ts';
+import { SPELLS, mod, speedOf, statsOf } from '../../../shared/spells.ts';
 import type { Character, Token } from '../../../shared/types.ts';
-import { charOfToken, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
+import { charOfToken, newId, refuse, tokenOfChar, type Ctx, type Result } from '../../table.ts';
 import { resist, spendUse, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type RolledInfo, type RollInfo, type SpareInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, target } from '../combat.ts';
-import { addCond, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, type Hit } from '../core.ts';
+import { addCond, bodies, dropConds, freeAt, ftPer, gap, has, heal, hostile, isOut, name, rollEv, saveRoll, settle, stamp, type Hit } from '../core.ts';
+import { activeOf, endConcentration, endEffect } from '../spells.ts';
+
+const PRESENCE_FX = 'draconic presence'; // the concentration effect of Draconic Presence (its failed creatures are its targets)
 
 const metaList = (m: unknown) => (Array.isArray(m) ? [...new Set(m.map(String))] : []);
 const chaMod = (c: Character) => Math.max(1, mod(c.sheet.abilities.cha));
@@ -70,6 +75,28 @@ export function use(ctx: Ctx, c: Character, _me: Token, f: Feature, targets: Tok
       ctx.log('act', msg('log.affinity', { type: ancestryType(c) }), { who });
       return { data: { resist: ancestryType(c) } };
     }
+    case 'dragon-wings': {
+      if (has(c, 'dragon-wings')) {
+        dropConds(c, y => y === 'dragon-wings');
+        ctx.log('act', msg('log.wingsOff'), { who });
+        return { data: { wings: false } };
+      }
+      if (wearsArmor(c)) return refuse('err.wingsArmor');
+      addCond(c, 'dragon-wings', ctx);
+      ctx.log('act', msg('log.wingsOn'), { who });
+      return { data: { wings: true, fly: speedOf(c) } };
+    }
+    case 'draconic-presence': {
+      const left = pointsLeft(c);
+      if (left < 5) return refuse('err.presencePoints', { left });
+      const kind = PRESENCE.includes(String(opts.item)) ? String(opts.item) : 'fear';
+      spendUse(c, font(), 5);
+      endConcentration(ctx, c); // it takes your concentration
+      (c.effects ??= []).push({ id: newId('e'), spell: PRESENCE_FX, slot: 0, left: 10, targets: [], conc: true, conds: [kind === 'charm' ? 'charmed' : 'frightened'] });
+      addCond(c, 'concentrating');
+      ctx.log('act', msg('log.presence', { _kind: `presence.${kind}` }), { who });
+      return { data: { aura: kind } };
+    }
     case 'bend-luck': {
       const r = target(ctx, targets);
       if (isRefusal(r)) return r;
@@ -97,6 +124,7 @@ interface Cast {
   allDis: boolean; // Wild Magic 21-22: every save has disadvantage
   empower: number; // damage dice still to reroll
   max: boolean; // Wild Magic 33-34: damage dice roll their maximum
+  bomb: boolean; // Spell Bombardment still to come this cast
   restore?: () => void;
 }
 const CASTS = new WeakMap<Ctx, Cast>();
@@ -124,9 +152,12 @@ export function casting(x: CastingInfo): string | void {
   // Elemental Affinity: the spell adds the casting (CHA) modifier to its damage.
   // shortcut: rays and twinned targets each get it (the PHB: one damage roll), fine for the few multi-roll spells
   const aff = affine(c, x.key) && !sp.mod;
-  if (!meta.length && !dis && !max && !aff) return;
+  // Spell Bombardment: once a turn (out of a fight: each spell)
+  const now = ctx.state.combat ? stamp(ctx.state) : undefined;
+  const bomb = !!sp.dmg && sp.kind !== 'heal' && hasFeature(c, 'spell-bombardment') && (now === undefined || c.resources?._bombAt !== now);
+  if (!meta.length && !dis && !max && !aff && !bomb) return;
   const copy = { ...sp, ...(aff ? { mod: true } : {}) };
-  const cast: Cast = { c, key: x.key, save: sp.save, careful: 0, allDis: dis, empower: 0, max };
+  const cast: Cast = { c, key: x.key, save: sp.save, careful: 0, allDis: dis, empower: 0, max, bomb };
   if (meta.length) {
     const known = metaKnown(c); // a sorcerer's picks and Metamagic Adept's
     const bad = meta.find(m => !METAMAGIC.includes(m) || !known.includes(m));
@@ -158,17 +189,23 @@ export function casting(x: CastingInfo): string | void {
   }
   if (dis) dropConds(c, y => y === 'surge-dis');
   if (max) dropConds(c, y => y === 'surge-max');
-  if (cast.empower || cast.max) {
+  if (cast.empower || cast.max || cast.bomb) {
     // shortcut: rerolls / maximises every die of the spell's damage size during the cast (a Bless d4 on a
     // d4 spell too); Empowered rerolls dice at or below half, the player can't pick. Upgrade with tagged rolls.
+    // Spell Bombardment's extra die is added to the die that rolled its maximum (the total is right, the die shows more).
     const faces = Number(/d(\d+)/.exec(sp.dmg || '')?.[1]), base = ctx.rng;
     ctx.rng = sides => {
       if (sides !== faces) return base(sides);
-      if (cast.max) return sides;
-      const v = base(sides);
-      if (cast.empower <= 0 || v > sides / 2) return v;
-      cast.empower--;
-      return base(sides);
+      let v = cast.max ? sides : base(sides);
+      if (!cast.max && cast.empower > 0 && v <= sides / 2) {
+        cast.empower--;
+        v = base(sides);
+      }
+      if (!cast.bomb || v !== sides) return v;
+      cast.bomb = false;
+      if (now !== undefined) (c.resources ??= {})._bombAt = now;
+      ctx.log('act', msg('log.bombard', { sides }), { who: name(c) });
+      return v + base(sides);
     };
     cast.restore = () => void (ctx.rng = base);
   }
@@ -282,7 +319,25 @@ export function damaged(x: DamageInfo) {
   return n;
 }
 
+/** Draconic Presence: a hostile creature that starts its turn within 60 ft of the sorcerer saves (WIS) or is charmed /
+ *  frightened until the aura ends; one that saves is immune for a day (until the sorcerer's long rest). */
+function presence(ctx: Ctx, c: Character) {
+  const s = ctx.state, me = tokenOfChar(s, c.id);
+  if (!me || isOut(c)) return;
+  for (const w of Object.values(s.characters)) {
+    const e = w.id !== c.id ? activeOf(w, PRESENCE_FX) : undefined;
+    const wt = e && tokenOfChar(s, w.id);
+    if (!e || !wt || e.targets.includes(c.id) || w.resources?.[`presence:${c.id}`] || !hostile(w, c) || gap(s, wt, me) > 60) continue;
+    const cond = e.conds?.[0] || 'frightened', dc = statsOf(w).spellDc, sv = saveRoll(ctx, c, 'wis', [cond], dc);
+    const ok = sv >= dc;
+    ctx.log('roll', msg('log.presenceSave', { target: name(c), sv, dc, _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(w) });
+    if (ok) (w.resources ??= {})[`presence:${c.id}`] = 1;
+    else if (addCond(c, cond, ctx)) e.targets.push(c.id);
+  }
+}
+
 export function turnStart(ctx: Ctx, c: Character) {
+  presence(ctx, c);
   if (c.resources?._affinity) delete c.resources._affinity;
   if (has(c, 'potted-plant')) dropConds(c, y => y === 'potted-plant' || y === 'incapacitated');
   if (has(c, 'surge-regen')) heal(ctx, c, 5, 'Wild Magic');
@@ -302,8 +357,16 @@ export function turnEnd(ctx: Ctx, c: Character) {
 
 // shortcut: minute-long surge effects only tick in a fight (no fight-end hook for classes); a rest ends them
 const TEMP = ['tides', 'surging', 'surge-regen', 'third-eye', 'surge-quick', 'spectral-shield', 'surge-resist', 'pierce-vulnerable', 'potted-plant', 'surge-dis', 'surge-max', 'distant', 'surge-action', 'affinity-resist'];
-export function rest(_ctx: Ctx, c: Character) {
+export function rest(ctx: Ctx, c: Character, kind: 'short' | 'long') {
+  // Sorcerous Restoration: 4 sorcery points back after a short rest
+  if (kind === 'short' && used(c, 'font-of-magic') && hasFeature(c, 'sorcerous-restoration')) {
+    const n = Math.min(4, used(c, 'font-of-magic'));
+    c.resources!['font-of-magic'] -= n;
+    ctx.log('act', msg('log.restoration', { n }), { who: name(c) });
+  }
   dropConds(c, y => TEMP.includes(y));
+  const aura = activeOf(c, PRESENCE_FX); // a minute: over after any rest
+  if (aura) endEffect(ctx, c, aura, true);
   if (c.resources) for (const k of ['_affinity', '_bend']) delete c.resources[k];
   for (const k of Object.keys(c.resources || {})) if (k.startsWith('_t:')) delete c.resources![k];
 }
@@ -408,13 +471,26 @@ const SURGE: Record<number, (ctx: Ctx, c: Character) => void> = {
   },
 };
 
+/** Surge entries that hurt the sorcerer (Controlled Chaos avoids them): the fireball on you, confusion on you, grease,
+ *  the potted plant, silence, fright, the sheep, piercing vulnerability. */
+const SELF_HARM = [4, 7, 10, 21, 25, 34, 39, 48];
+
 /** Rolls the Wild Magic Surge table and applies the entry. `again`: 01-02 is rerolled (it is already running). */
 export function surge(ctx: Ctx, c: Character, again = false) {
-  let n = 0, i = 1;
-  do {
-    n = rollEv(ctx, name(c), 'Wild Magic Surge', '1d100').total;
-    i = Math.ceil(n / 2);
-  } while (again && i === 1);
+  const once = () => {
+    let n = 0;
+    do n = rollEv(ctx, name(c), 'Wild Magic Surge', '1d100').total;
+    while (again && Math.ceil(n / 2) === 1);
+    return n;
+  };
+  let n = once();
+  if (hasFeature(c, 'controlled-chaos')) {
+    // Controlled Chaos: two rolls, the player picks. shortcut: the engine keeps the one that doesn't hurt the sorcerer
+    const b = once(), keep = SELF_HARM.includes(Math.ceil(n / 2)) && !SELF_HARM.includes(Math.ceil(b / 2)) ? b : n;
+    ctx.log('act', msg('log.chaos', { a: n, b, n: keep }), { who: name(c) });
+    n = keep;
+  }
+  const i = Math.ceil(n / 2);
   ctx.log('act', msg('log.surge', { n, _text: `surge.${i}` }), { who: name(c) });
   SURGE[i]?.(ctx, c);
   return i;
