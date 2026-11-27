@@ -33,8 +33,8 @@ test('ranger: data, spellcasting table, choices for the level-up screen, texts',
   const all = [...r.features, ...r.subclasses.flatMap(s => s.features)];
   const choices = Object.fromEntries(all.filter(f => f.choices).map(f => [f.id, f.choices!.options.length]));
   assert.deepEqual(choices, {
-    'favored-enemy': 14, 'natural-explorer': 8, 'fighting-style-ranger': 4, 'favored-enemy-2': 14, 'natural-explorer-2': 8, 'natural-explorer-3': 8,
-    'hunters-prey': 3, 'defensive-tactics': 3, 'hunter-multiattack': 2, 'rangers-companion': COMPANIONS.length,
+    'favored-enemy': 15, 'natural-explorer': 8, 'fighting-style-ranger': 4, 'favored-enemy-2': 14, 'natural-explorer-2': 8, 'natural-explorer-3': 8, 'favored-enemy-3': 14,
+    'hunters-prey': 3, 'defensive-tactics': 3, 'hunter-multiattack': 2, 'superior-hunters-defense': 3, 'rangers-companion': COMPANIONS.length,
   });
   assert.deepEqual(r.features.find(f => f.id === 'fighting-style-ranger')!.choices!.options, ['archery', 'defense', 'dueling', 'two-weapon']);
   for (const f of all) {

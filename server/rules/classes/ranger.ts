@@ -4,18 +4,20 @@
 // Slayer, Giant Killer, Horde Breaker) and the Beast Master's companion with its commands. Levels 4-12:
 // Extra Attack (`attacks`), the second Favored Enemy, Land's Stride and Steel Will (saves), Hide in Plain
 // Sight, Defensive Tactics, Volley / Whirlwind Attack, Exceptional Training and Bestial Fury.
-import { COMPANIONS, companionSheet } from '../../../shared/classes/ranger.ts';
+import { COMPANIONS, companionSheet, favoredFoe, foeDie } from '../../../shared/classes/ranger.ts';
 import { PLANT_SPELLS } from '../../../shared/classes/druid.ts';
 import type { Feature } from '../../../shared/classes/index.ts';
 import { msg } from '../../../shared/i18n/index.ts';
 import { pathFeet, reachable } from '../../../shared/collision.ts';
-import { hasFeature, slotFor, used, weaponsOf, humanPlays, clsLevel } from '../../../shared/hotbar.ts';
-import { avgDice, mod, speedOf, splitDmg, statsOf, weaponInfo } from '../../../shared/spells.ts';
+import { featuresOf, hasFeature, slotFor, turnInfo, used, usesLeft, weaponsOf, humanPlays, clsLevel } from '../../../shared/hotbar.ts';
+import { SPELLS, avgDice, mod, speedOf, splitDmg, weaponInfo } from '../../../shared/spells.ts';
 import type { Attack, Character, GameState, Token } from '../../../shared/types.ts';
 import { charOfToken, newId, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { offerReaction, type AttackedInfo, type AttackInfo, type CastingInfo, type HitInfo, type RolledInfo, type RollInfo, type UseOpts } from '../classes.ts';
+import { offerReaction, type AttackedInfo, type AttackInfo, type CastInfo, type CastingInfo, type HitInfo, type RolledInfo, type RollInfo, type UseOpts } from '../classes.ts';
 import { common, isRefusal, weaponAttack } from '../combat.ts';
-import { addCond, bodies, dropConds, freeAt, adjFt, ftPer, sizeSq, cellsFor, gap, has, hostile, isOut, name, route, stamp, walk } from '../core.ts';
+import { addCond, attackRoll, bodies, dropConds, freeAt, adjFt, ftPer, sizeSq, cellsFor, gap, has, hostile, isOut, name, route, settle, stamp, walk } from '../core.ts';
+import { endConcentration } from '../spells.ts';
+import { dodgeBack } from './rogue.ts';
 
 const pick = (c: Character, id: string) => {
   const v = c.sheet.choices?.[id];
@@ -66,6 +68,9 @@ export function isOfType(s: GameState, c: Character, kind: string) {
   return !!TYPE_WORDS[kind]?.test(`${c.sheet.race || ''} ${c.sheet.name} ${c.sheet.notes || ''}`.toLowerCase());
 }
 
+/** The creature kinds a ranger picked as favored enemies (1, 6, 14; 'favored-foe' is no kind and matches nothing). */
+const enemiesOf = (c: Character) => (['favored-enemy', 'favored-enemy-2', 'favored-enemy-3'] as const).filter(id => hasFeature(c, id)).map(id => pick(c, id)).filter(k => k && k !== 'favored-foe') as string[];
+
 /** Favored Enemy (and the second one at 6): advantage on Survival checks (tracking) and INT checks (lore) while
  *  one is on the scene. Hide in Plain Sight: +10 Stealth. Saves: Steel Will, Land's Stride.
  *  shortcut: the check doesn't say what it is about, so a favored enemy in sight stands for "about them". */
@@ -75,7 +80,7 @@ export function roll(x: RollInfo) {
   if (x.kind !== 'check') return;
   if (x.key === 'stealth' && camouflaged(ctx, c)) x.bonus += '+10';
   if (!(x.key === 'survival' || x.ability === 'int')) return;
-  const kinds = (['favored-enemy', 'favored-enemy-2'] as const).filter(id => hasFeature(c, id)).map(id => pick(c, id)).filter(Boolean) as string[];
+  const kinds = enemiesOf(c);
   if (!kinds.length) return;
   if (bodies(ctx.state).some(b => b.c.id !== c.id && !b.t.hidden && !has(b.c, 'dead') && kinds.some(k => isOfType(ctx.state, b.c, k)))) x.adv(1, 'ranger favored enemy');
 }
@@ -97,8 +102,16 @@ export function casting(x: CastingInfo) {
   plantCast = PLANT_SPELLS.includes(x.key) ? x.ctx : undefined;
   dropConds(x.c, k => k === 'camouflaged'); // casting gives the hider away
 }
-export function cast() {
+/** Share Spells (Beast Master 15): a spell on the ranger itself (range self, no area) while the companion is within
+ *  30 ft: logged for the DM. shortcut: the spell's effect isn't copied onto the companion. */
+export function cast(x?: CastInfo) {
   plantCast = undefined;
+  if (!x) return;
+  const sp = SPELLS[x.key], s = x.ctx.state;
+  if (!sp || sp.range || sp.origin || !hasFeature(x.c, 'share-spells')) return;
+  const b = s.characters[companionId(x.c)], me = tokenOfChar(s, x.c.id), bt = b && tokenOfChar(s, b.id);
+  if (!b || !me || !bt || isOut(b) || gap(s, me, bt) > 30) return;
+  x.ctx.log('act', msg('log.ranger.share', { companion: name(b), _sp: `sp.${x.key}` }), { who: name(x.c) });
 }
 
 /* ----------------------------------------------------------- hide in plain sight */
@@ -134,19 +147,94 @@ export function attack(x: AttackInfo) {
   // Escape the Horde: opportunity attacks against the hunter have disadvantage
   if (x.opportunity && tacticOf(x.tgt) === 'escape-the-horde') x.adv(-1, 'ranger escape the horde');
   dropConds(att, k => k === 'camouflaged'); // attacking ends Hide in Plain Sight
+  // Feral Senses: not seeing the target gives no disadvantage (Blur is seen, so it still counts)
+  if (hasFeature(att, 'feral-senses')) {
+    x.cancel('hidden target', true);
+    if (has(x.tgt, 'blurred')) x.adv(-1, 'hidden target');
+  }
 }
 
-/** Multiattack Defense: +4 AC against a creature that already hit the hunter this turn. */
+/** Multiattack Defense: +4 AC against a creature that already hit the hunter this turn. Foe Slayer: + WIS to the
+ *  roll when that turns a miss into a hit. */
 export function rolled(x: RolledInfo) {
   const st = stamp(x.ctx.state);
   if (st >= 0 && tacticOf(x.tgt) === 'multiattack-defense' && x.tgt.resources?.[`_mad:${x.att.id}`] === st) x.ac += 4;
+  const w = slayer(x);
+  if (w > 0 && x.total < x.ac && x.nat !== 1 && x.total + w >= x.ac) {
+    x.total += w;
+    res(x.att)._slayer = st;
+    x.ctx.log('act', msg('log.ranger.foeSlayer', { n: w }), { who: name(x.att) });
+  }
+}
+
+/** Foe Slayer (20): the WIS modifier, when the attack is against a favored enemy (or the Favored Foe mark) and it
+ *  wasn't used yet this turn (once on each of the ranger's turns; out of a fight every time); else 0. */
+function slayer(x: AttackInfo) {
+  const { att, ctx } = x, s = ctx.state;
+  if (!hasFeature(att, 'foe-slayer') || (s.combat && turnInfo(s).charId !== att.id) || (s.combat && att.resources?._slayer === stamp(s))) return 0;
+  const favored = att.conditions.includes(`mark:favored foe:${x.ttok.id}`) || enemiesOf(att).some(k => isOfType(s, x.tgt, k));
+  return favored ? Math.max(0, mod(att.sheet.abilities.wis)) : 0;
+}
+
+/* ----------------------------------------------------------- favored foe */
+
+const FOE = 'favored foe'; // the concentration effect's key on the ranger (no spell of that name: spells.ts skips it)
+const foeMark = (t: Token) => `mark:${FOE}:${t.id}`;
+
+/** Favored Foe (TCE): a hit while it's readied (the AI's rangers: whenever they aren't concentrating) marks the target,
+ *  concentration, 1 minute; the first hit each of the ranger's turns on the marked creature adds the die. */
+function favoredFoeHit(x: HitInfo) {
+  const { att, ctx } = x, s = ctx.state;
+  if (!hasFeature(att, 'favored-foe')) return;
+  let marked = att.conditions.includes(foeMark(x.ttok));
+  const f = featuresOf(att).find(y => y.id === 'favored-foe');
+  const auto = !asks(ctx, att) && !att.effects?.some(e => e.conc);
+  if (!marked && f && usesLeft(att, f) > 0 && (has(att, 'foe-ready') || auto) && !isOut(x.tgt)) {
+    endConcentration(ctx, att);
+    const mark = foeMark(x.ttok);
+    (att.effects ??= []).push({ id: newId('e'), spell: FOE, slot: 0, left: 10, targets: [], conc: true, self: [mark], set: stamp(s) });
+    att.conditions.push(mark);
+    addCond(att, 'concentrating');
+    res(att)['favored-foe'] = used(att, 'favored-foe') + 1;
+    dropConds(att, k => k === 'foe-ready');
+    ctx.log('act', msg('log.ranger.foeMark', { target: name(x.tgt) }), { who: name(att) });
+    marked = true;
+  }
+  if (!marked || (s.combat && turnInfo(s).charId !== att.id)) return;
+  const st = stamp(s);
+  if (s.combat && att.resources?._foeAt === st) return;
+  res(att)._foeAt = st;
+  x.extra(`+${foeDie(clsLevel(att, 'ranger'))}`, 'ranger favored foe');
 }
 
 export function attacked(x: AttackedInfo) {
+  tide(x);
   const st = stamp(x.ctx.state), key = `_mad:${x.att.id}`;
   if (!x.hit || st < 0 || tacticOf(x.tgt) !== 'multiattack-defense' || x.tgt.resources?.[key] === st) return;
   res(x.tgt)[key] = st;
   x.ctx.log('act', msg('log.ranger.mad', { name: name(x.att) }), { who: name(x.tgt) });
+}
+
+/** Stand Against the Tide (Hunter 15 pick): a hostile melee attack misses the hunter; its reaction makes the attacker
+ *  repeat it against another creature next to the attacker (a foe of the hunter first, else anyone but the attacker).
+ *  shortcut: used by itself, for players too (no prompt: the attack can't wait), the creature picked by the engine. */
+function tide(x: AttackedInfo) {
+  const { ctx, att, tgt } = x, s = ctx.state;
+  if (inner || x.hit || pick(tgt, 'superior-hunters-defense') !== 'stand-against-the-tide' || !x.a?.melee || x.a.spell || !hostile(att, tgt) || !hasFeature(tgt, 'superior-hunters-defense')) return;
+  if (isOut(tgt) || INCAP.some(k => has(tgt, k)) || tgt.ask) return;
+  const eco = s.combat?.economy[tgt.id];
+  if (eco && !eco.reaction) return;
+  const near = bodies(s).filter(b => b.c.id !== att.id && b.c.id !== tgt.id && !isOut(b.c) && gap(s, x.atok, b.t) <= Math.max(adjFt(s), x.dist));
+  const other = near.find(b => hostile(tgt, b.c)); // the hunter picks one of its own foes
+  if (!other) return;
+  if (eco) eco.reaction = false;
+  ctx.log('act', msg('log.ranger.tide', { name: name(tgt), target: name(other.c) }), { who: name(tgt) });
+  inner = true;
+  try {
+    settle(ctx, `${name(att)}: ${x.a.name}`, [attackRoll(ctx, att, x.atok, other.c, other.t, x.a)]);
+  } finally {
+    inner = false;
+  }
 }
 
 /** Giant Killer: a Large or bigger creature within 5 ft attacks the hunter, who strikes back with the reaction.
@@ -184,6 +272,7 @@ function strikeBack(ctx: Ctx, c: Character, me: Token, t: Token): Result {
 
 export function hit(x: HitInfo) {
   const { att, a, tgt, ctx } = x;
+  extraOnHit(x);
   if (a.spell) return;
   // Colossus Slayer: +1d8 once a turn against a creature below its maximum
   if (preyOf(att) === 'colossus-slayer' && tgt.sheet.hp.cur < tgt.sheet.hp.max) {
@@ -201,6 +290,16 @@ export function hit(x: HitInfo) {
   if (style === 'two-weapon' && a.offHand) {
     const s = att.sheet.abilities, m = mod(a.finesse ? Math.max(s.str, s.dex) : a.melee ? s.str : s.dex);
     if (m > 0) x.extra(`+${m}`, 'ranger two-weapon');
+  }
+}
+
+/** Any attack roll's hit (spell attacks too): Favored Foe; Foe Slayer onto the damage when the roll didn't need it. */
+function extraOnHit(x: HitInfo) {
+  favoredFoeHit(x);
+  const w = slayer(x);
+  if (w > 0) {
+    res(x.att)._slayer = stamp(x.ctx.state);
+    x.extra(`+${w}`, 'ranger foe slayer');
   }
 }
 
@@ -459,6 +558,21 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
     case 'volley':
     case 'whirlwind-attack':
       return manyAttacks(ctx, c, me, f.id === 'volley', opts.at);
+    case 'vanish':
+      return common(ctx, c, me, 'hide', targets);
+    case 'superior-uncanny-dodge':
+      return dodgeBack(ctx, c);
+    case 'favored-foe': {
+      if (!favoredFoe(c)) return refuse('err.featPassive', { name: f.name });
+      if (has(c, 'foe-ready')) {
+        dropConds(c, k => k === 'foe-ready');
+        ctx.log('act', msg('log.ranger.foeOff'), { who });
+        return { data: { ready: false } };
+      }
+      addCond(c, 'foe-ready');
+      ctx.log('act', msg('log.ranger.foeOn'), { who });
+      return { data: { ready: true } };
+    }
   }
   return refuse('err.featPassive', { name: f.name });
 }

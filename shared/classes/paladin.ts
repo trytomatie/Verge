@@ -2,15 +2,23 @@
 import { msg } from '../i18n/msg.ts';
 import type { Character } from '../types.ts';
 import { feat, fightingStyle, mod, preparedHalf, levelIn } from './common.ts';
+import { channelUses } from './cleric.ts';
 import type { ClassDef, ClassFeature } from './types.ts';
 
 /** The paladin's Fighting Style pick ('' before level 2 or when none is picked). */
 export const paladinStyle = (c: Character) => (levelIn(c.sheet, 'paladin') >= 2 ? String(c.sheet.choices?.['fighting-style-paladin'] || '') : '');
 
-// Channel Divinity: one use per short rest, shared by the oath's two options. Each option shows the same
+// Channel Divinity: one use per short rest (a cleric 2+ multiclass: the cleric's count, one pool for both classes), shared by the oath's two options. Each option shows the same
 // count on the bar: spending one marks the pool and every option as used (server: spendChannel).
 export const CHANNEL = 'channel-divinity-paladin';
-const channel = (id: string, name: string, o: Partial<ClassFeature>) => feat(id, name, 3, { max: () => 1, rest: 'short', text: () => msg(`hb.${id}.text`), ...o });
+const channelMax = (_L: number, c: Character) => Math.max(1, levelIn(c.sheet, 'cleric') >= 2 ? channelUses(levelIn(c.sheet, 'cleric')) : 0);
+const channel = (id: string, name: string, o: Partial<ClassFeature>) => feat(id, name, 3, { max: channelMax, rest: 'short', text: () => msg(`hb.${id}.text`), ...o });
+
+/** The reach of a paladin's auras at a paladin level: 10 ft, 30 ft from level 18 (Aura Improvements). */
+export const auraFt = (level: number) => (level >= 18 ? 30 : 10);
+const aura = (id: string) => (L: number) => msg(`hb.${id}.text`, { ft: auraFt(L) });
+// a 1-minute capstone, once per long rest (Holy Nimbus, Elder Champion, Avenging Angel)
+const capstone = (id: string, name: string) => feat(id, name, 20, { cost: 'action', target: 'self', max: () => 1, rest: 'long', text: () => msg(`hb.${id}.text`) });
 
 export const paladin: ClassDef = {
   id: 'paladin',
@@ -33,35 +41,45 @@ export const paladin: ClassDef = {
     feat('fighting-style-paladin', 'Fighting Style', 2, { choices: fightingStyle(['defense', 'dueling', 'great-weapon', 'protection']), text: () => msg('hb.fighting-style-paladin.text') }),
     feat('divine-smite', 'Divine Smite', 2, { cost: 'free', text: () => msg('hb.divine-smite.text') }),
     feat('divine-health', 'Divine Health', 3, { text: () => msg('hb.divine-health.text') }),
-    feat(CHANNEL, 'Channel Divinity', 3, { max: () => 1, rest: 'short', text: () => msg(`hb.${CHANNEL}.text`) }),
+    feat(CHANNEL, 'Channel Divinity', 3, { max: channelMax, rest: 'short', text: () => msg(`hb.${CHANNEL}.text`) }),
     feat('extra-attack-paladin', 'Extra Attack', 5, { cost: 'free', target: 'none', passive: true, text: () => msg('hb.extra-attack-paladin.text') }),
-    feat('aura-of-protection', 'Aura of Protection', 6, { cost: 'free', target: 'none', passive: true, text: () => msg('hb.aura-of-protection.text') }),
-    feat('aura-of-courage', 'Aura of Courage', 10, { cost: 'free', target: 'none', passive: true, text: () => msg('hb.aura-of-courage.text') }),
+    feat('aura-of-protection', 'Aura of Protection', 6, { cost: 'free', target: 'none', passive: true, text: aura('aura-of-protection') }),
+    feat('aura-of-courage', 'Aura of Courage', 10, { cost: 'free', target: 'none', passive: true, text: aura('aura-of-courage') }),
     feat('improved-divine-smite', 'Improved Divine Smite', 11, { cost: 'free', target: 'none', passive: true, text: () => msg('hb.improved-divine-smite.text') }),
+    feat('cleansing-touch', 'Cleansing Touch', 14, { cost: 'action', target: 'token', ally: true, max: (_L, c) => Math.max(1, mod(c.sheet.abilities.cha)), rest: 'long', text: () => msg('hb.cleansing-touch.text') }),
+    feat('aura-improvements', 'Aura Improvements', 18, { text: () => msg('hb.aura-improvements.text') }),
   ],
   subclasses: [
     {
-      id: 'devotion', name: 'Oath of Devotion', spells: { 3: ['protection from evil and good', 'sanctuary'], 5: ['lesser restoration', 'zone of truth'], 9: ['beacon of hope', 'dispel magic'] },
+      id: 'devotion', name: 'Oath of Devotion', spells: { 3: ['protection from evil and good', 'sanctuary'], 5: ['lesser restoration', 'zone of truth'], 9: ['beacon of hope', 'dispel magic'], 13: ['freedom of movement', 'guardian of faith'], 17: ['commune', 'flame strike'] },
       features: [
         channel('sacred-weapon', 'Channel Divinity: Sacred Weapon', { cost: 'action' }),
         channel('turn-the-unholy', 'Channel Divinity: Turn the Unholy', { cost: 'action' }),
-        feat('aura-of-devotion', 'Aura of Devotion', 7, { cost: 'free', target: 'none', passive: true, text: () => msg('hb.aura-of-devotion.text') }),
+        feat('aura-of-devotion', 'Aura of Devotion', 7, { cost: 'free', target: 'none', passive: true, text: aura('aura-of-devotion') }),
+        feat('purity-of-spirit', 'Purity of Spirit', 15, { cost: 'free', target: 'none', passive: true, text: () => msg('hb.purity-of-spirit.text') }),
+        capstone('holy-nimbus', 'Holy Nimbus'),
       ],
     },
     {
-      id: 'ancients', name: 'Oath of the Ancients', spells: { 3: ['ensnaring strike', 'speak with animals'], 5: ['moonbeam', 'misty step'], 9: ['plant growth', 'protection from energy'] },
+      id: 'ancients', name: 'Oath of the Ancients', spells: { 3: ['ensnaring strike', 'speak with animals'], 5: ['moonbeam', 'misty step'], 9: ['plant growth', 'protection from energy'], 13: ['ice storm', 'stoneskin'], 17: ['commune with nature', 'tree stride'] },
       features: [
         channel('natures-wrath', "Channel Divinity: Nature's Wrath", { cost: 'action', target: 'token', rangeFt: 10 }),
         channel('turn-the-faithless', 'Channel Divinity: Turn the Faithless', { cost: 'action' }),
-        feat('aura-of-warding', 'Aura of Warding', 7, { cost: 'free', target: 'none', passive: true, text: () => msg('hb.aura-of-warding.text') }),
+        feat('aura-of-warding', 'Aura of Warding', 7, { cost: 'free', target: 'none', passive: true, text: aura('aura-of-warding') }),
+        // drop to 1 HP instead of 0 by itself (paladin.ts damaged); the use is counted, a long rest gives it back
+        feat('undying-sentinel', 'Undying Sentinel', 15, { max: () => 1, rest: 'long', text: () => msg('hb.undying-sentinel.text') }),
+        capstone('elder-champion', 'Elder Champion'),
       ],
     },
     {
-      id: 'vengeance', name: 'Oath of Vengeance', spells: { 3: ['bane', "hunter's mark"], 5: ['hold person', 'misty step'], 9: ['haste', 'protection from energy'] },
+      id: 'vengeance', name: 'Oath of Vengeance', spells: { 3: ['bane', "hunter's mark"], 5: ['hold person', 'misty step'], 9: ['haste', 'protection from energy'], 13: ['banishment', 'dimension door'], 17: ['hold monster', 'scrying'] },
       features: [
         channel('abjure-enemy', 'Channel Divinity: Abjure Enemy', { cost: 'action', target: 'token', rangeFt: 60 }),
         channel('vow-of-enmity', 'Channel Divinity: Vow of Enmity', { cost: 'bonus', target: 'token', rangeFt: 10 }),
         feat('relentless-avenger', 'Relentless Avenger', 7, { cost: 'free', target: 'none', passive: true, text: () => msg('hb.relentless-avenger.text') }),
+        // asked like Shield when the vowed creature attacks (paladin.ts attacked); the bar entry answers it
+        feat('soul-of-vengeance', 'Soul of Vengeance', 15, { cost: 'reaction', target: 'none', text: () => msg('hb.soul-of-vengeance.text') }),
+        capstone('avenging-angel', 'Avenging Angel'),
       ],
     },
   ],
@@ -97,15 +115,15 @@ export const paladin: ClassDef = {
     'hb.extra-attack-paladin': 'Extra Attack',
     'hb.extra-attack-paladin.text': 'The Attack action gives you two weapon attacks: after the first, your weapons stay usable for the second',
     'hb.aura-of-protection': 'Aura of Protection',
-    'hb.aura-of-protection.text': 'While you are conscious, you and friendly creatures within 10 ft add your CHA modifier (at least +1) to saving throws. Added by itself',
+    'hb.aura-of-protection.text': 'While you are conscious, you and friendly creatures within {ft} ft add your CHA modifier (at least +1) to saving throws. Added by itself',
     'hb.aura-of-courage': 'Aura of Courage',
-    'hb.aura-of-courage.text': "While you are conscious, you and friendly creatures within 10 ft can't be frightened. Added by itself",
+    'hb.aura-of-courage.text': "While you are conscious, you and friendly creatures within {ft} ft can't be frightened. Added by itself",
     'hb.improved-divine-smite': 'Improved Divine Smite',
     'hb.improved-divine-smite.text': 'Every melee weapon hit deals an extra 1d8 radiant damage (on top of a Divine Smite). Added by itself',
     'hb.aura-of-devotion': 'Aura of Devotion',
-    'hb.aura-of-devotion.text': "While you are conscious, you and friendly creatures within 10 ft can't be charmed. Added by itself",
+    'hb.aura-of-devotion.text': "While you are conscious, you and friendly creatures within {ft} ft can't be charmed. Added by itself",
     'hb.aura-of-warding': 'Aura of Warding',
-    'hb.aura-of-warding.text': 'You and friendly creatures within 10 ft have resistance to damage from spells. Added by itself',
+    'hb.aura-of-warding.text': 'You and friendly creatures within {ft} ft have resistance to damage from spells. Added by itself',
     'hb.relentless-avenger': 'Relentless Avenger',
     'hb.relentless-avenger.text': 'When you hit with an opportunity attack, you may move up to half your speed right after, as part of the same reaction, without provoking opportunity attacks (the DM moves your token)',
     'log.palAura': '{name} is shielded by {_feat}: no longer {_cond}',
@@ -139,6 +157,43 @@ export const paladin: ClassDef = {
     'err.palNotLiving': 'Lay on Hands has no effect on undead and constructs',
     'err.palNothingToCure': '{name} has no disease or poison to cure',
     'err.palPoolLow': 'Curing takes 5 points of the pool',
+    'hb.cleansing-touch': 'Cleansing Touch',
+    'hb.cleansing-touch.text': 'Touch yourself or a willing creature: end one spell on it (CHA modifier uses per long rest, at least 1). Pick the spell, else a foe\'s spell goes first',
+    'hb.aura-improvements': 'Aura Improvements',
+    'hb.aura-improvements.text': 'Your auras (Protection, Courage and your oath\'s aura) reach 30 ft instead of 10 ft.',
+    'hb.purity-of-spirit': 'Purity of Spirit',
+    'hb.purity-of-spirit.text': 'You are always under Protection from Evil and Good: aberrations, celestials, elementals, fey, fiends and undead have disadvantage attacking you and can\'t charm or frighten you. Added by itself',
+    'hb.holy-nimbus': 'Holy Nimbus',
+    'hb.holy-nimbus.text': 'Once per long rest, for 1 minute: bright light 30 ft around you; each foe that starts its turn in it takes 10 radiant damage, and you have advantage on saves against spells cast by fiends and undead',
+    'hb.undying-sentinel': 'Undying Sentinel',
+    'hb.undying-sentinel.text': 'Once per long rest, when you drop to 0 HP and aren\'t killed outright, you drop to 1 HP instead (by itself). You no longer age and can\'t be aged magically.',
+    'hb.elder-champion': 'Elder Champion',
+    'hb.elder-champion.text': 'Once per long rest, for 1 minute: you regain 10 HP at the start of each of your turns, your paladin spells with a casting time of 1 action take a bonus action, and foes within 10 ft have disadvantage on saves against your spells and Channel Divinity',
+    'hb.soul-of-vengeance': 'Soul of Vengeance',
+    'hb.soul-of-vengeance.text': 'Reaction when the creature under your Vow of Enmity makes an attack: make a melee weapon attack against it, if it is within reach',
+    'hb.avenging-angel': 'Avenging Angel',
+    'hb.avenging-angel.text': 'Once per long rest, for 1 minute: you fly at 60 ft, and each foe that starts its turn within 30 ft of you (once each) makes a WIS save or is frightened of you for 1 minute or until it takes damage; attacks against it have advantage',
+    'cond.holy-nimbus': 'holy nimbus',
+    'sh.cond.holy-nimbus': 'Bright light 30 ft: foes starting their turn in it take 10 radiant damage; advantage on saves against spells of fiends and undead.',
+    'cond.elder-champion': 'elder champion',
+    'sh.cond.elder-champion': 'Regains 10 HP each turn; paladin spells of 1 action take a bonus action; foes within 10 ft save at disadvantage against its spells.',
+    'cond.avenging-angel': 'avenging angel',
+    'sh.cond.avenging-angel': 'Flies at 60 ft; foes starting their turn within 30 ft save or are frightened.',
+    'why.purity-of-spirit': 'Purity of Spirit',
+    'why.holy-nimbus': 'Holy Nimbus',
+    'why.elder-champion': 'Elder Champion',
+    'why.avenging-angel': 'Avenging Angel',
+    'log.palCleanse': '{name} ends {_sp} on {target} (Cleansing Touch)',
+    'log.palNimbus': '{name} blazes with a holy nimbus',
+    'log.palNimbusBurn': '{target} is seared by the holy nimbus of {name}',
+    'log.palElder': '{name} takes the form of an ancient force of nature',
+    'log.palAngel': '{name} grows spectral wings (Avenging Angel)',
+    'log.palSentinel': '{name} drops to 1 HP instead (Undying Sentinel)',
+    'log.palSoul': '{name} strikes back at {target} (Soul of Vengeance)',
+    'err.palNoSpell': 'No spell to end on {name}',
+    'err.palUnwilling': 'Only yourself or a willing creature (one of your side)',
+    'err.palNoVowAttack': 'Soul of Vengeance answers an attack by the creature under your Vow of Enmity',
+    'err.palVowFar': '{name} is out of your reach',
   },
   de: {
     'cls.paladin': 'Paladin',
@@ -172,15 +227,15 @@ export const paladin: ClassDef = {
     'hb.extra-attack-paladin': 'Zusätzlicher Angriff',
     'hb.extra-attack-paladin.text': 'Die Aktion Angriff gibt dir zwei Waffenangriffe: nach dem ersten bleiben deine Waffen für den zweiten nutzbar',
     'hb.aura-of-protection': 'Aura des Schutzes',
-    'hb.aura-of-protection.text': 'Solange du bei Bewusstsein bist, addieren du und verbündete Kreaturen im Umkreis von 3 m deinen CHA-Modifikator (mindestens +1) auf Rettungswürfe. Wirkt von selbst',
+    'hb.aura-of-protection.text': 'Solange du bei Bewusstsein bist, addieren du und verbündete Kreaturen im Umkreis von {ft} ft deinen CHA-Modifikator (mindestens +1) auf Rettungswürfe. Wirkt von selbst',
     'hb.aura-of-courage': 'Aura des Mutes',
-    'hb.aura-of-courage.text': 'Solange du bei Bewusstsein bist, können du und verbündete Kreaturen im Umkreis von 3 m nicht verängstigt werden. Wirkt von selbst',
+    'hb.aura-of-courage.text': 'Solange du bei Bewusstsein bist, können du und verbündete Kreaturen im Umkreis von {ft} ft nicht verängstigt werden. Wirkt von selbst',
     'hb.improved-divine-smite': 'Verbessertes Göttliches Niederstrecken',
     'hb.improved-divine-smite.text': 'Jeder Nahkampfwaffentreffer verursacht zusätzlich 1W8 gleißenden Schaden (zusätzlich zu einem Göttlichen Niederstrecken). Wirkt von selbst',
     'hb.aura-of-devotion': 'Aura der Hingabe',
-    'hb.aura-of-devotion.text': 'Solange du bei Bewusstsein bist, können du und verbündete Kreaturen im Umkreis von 3 m nicht bezaubert werden. Wirkt von selbst',
+    'hb.aura-of-devotion.text': 'Solange du bei Bewusstsein bist, können du und verbündete Kreaturen im Umkreis von {ft} ft nicht bezaubert werden. Wirkt von selbst',
     'hb.aura-of-warding': 'Aura der Abwehr',
-    'hb.aura-of-warding.text': 'Du und verbündete Kreaturen im Umkreis von 3 m seid resistent gegen Schaden durch Zauber. Wirkt von selbst',
+    'hb.aura-of-warding.text': 'Du und verbündete Kreaturen im Umkreis von {ft} ft seid resistent gegen Schaden durch Zauber. Wirkt von selbst',
     'hb.relentless-avenger': 'Unerbittlicher Rächer',
     'hb.relentless-avenger.text': 'Triffst du mit einem Gelegenheitsangriff, darfst du dich direkt danach als Teil derselben Reaktion bis zur halben Bewegungsrate bewegen, ohne Gelegenheitsangriffe auszulösen (der SL bewegt deine Spielfigur)',
     'log.palAura': '{name} wird von {_feat} geschützt: nicht mehr {_cond}',
@@ -214,5 +269,42 @@ export const paladin: ClassDef = {
     'err.palNotLiving': 'Handauflegen wirkt nicht auf Untote und Konstrukte',
     'err.palNothingToCure': '{name} hat keine Krankheit oder Vergiftung',
     'err.palPoolLow': 'Heilen kostet 5 Punkte aus dem Vorrat',
+    'hb.cleansing-touch': 'Reinigende Berührung',
+    'hb.cleansing-touch.text': 'Berühre dich oder eine willige Kreatur: beende einen Zauber auf ihr (CHA-Modifikator Mal pro langer Rast, mindestens 1). Wähle den Zauber, sonst endet zuerst der Zauber eines Feindes',
+    'hb.aura-improvements': 'Verbesserte Auren',
+    'hb.aura-improvements.text': 'Deine Auren (Schutz, Mut und die Aura deines Eids) reichen 9 m statt 3 m.',
+    'hb.purity-of-spirit': 'Reinheit des Geistes',
+    'hb.purity-of-spirit.text': 'Du stehst ständig unter Schutz vor Gut und Böse: Aberrationen, Himmlische, Elementare, Feenwesen, Unholde und Untote haben Nachteil bei Angriffen gegen dich und können dich nicht bezaubern oder verängstigen. Wirkt von selbst',
+    'hb.holy-nimbus': 'Heiliger Nimbus',
+    'hb.holy-nimbus.text': 'Einmal pro langer Rast, 1 Minute lang: helles Licht 9 m um dich; jeder Feind, der seinen Zug darin beginnt, nimmt 10 gleißenden Schaden, und du hast Vorteil auf Rettungswürfe gegen Zauber von Unholden und Untoten',
+    'hb.undying-sentinel': 'Unsterblicher Wächter',
+    'hb.undying-sentinel.text': 'Einmal pro langer Rast, wenn du auf 0 TP fällst und nicht sofort stirbst, fällst du stattdessen auf 1 TP (von selbst). Du alterst nicht mehr und kannst nicht magisch gealtert werden.',
+    'hb.elder-champion': 'Uralter Streiter',
+    'hb.elder-champion.text': 'Einmal pro langer Rast, 1 Minute lang: du erhältst zu Beginn jedes deiner Züge 10 TP zurück, deine Paladinzauber mit 1 Aktion Zeitaufwand brauchen nur eine Bonusaktion, und Feinde im Umkreis von 3 m haben Nachteil bei Rettungswürfen gegen deine Zauber und Göttliche Macht fokussieren',
+    'hb.soul-of-vengeance': 'Seele der Rache',
+    'hb.soul-of-vengeance.text': 'Reaktion, wenn die Kreatur unter deinem Schwur der Feindschaft angreift: führe einen Nahkampfwaffenangriff gegen sie aus, wenn sie in Reichweite ist',
+    'hb.avenging-angel': 'Racheengel',
+    'hb.avenging-angel.text': 'Einmal pro langer Rast, 1 Minute lang: du fliegst mit 18 m, und jeder Feind, der seinen Zug im Umkreis von 9 m um dich beginnt (jeder einmal), macht einen WE-Rettungswurf oder ist 1 Minute lang (oder bis er Schaden nimmt) vor dir verängstigt; Angriffe gegen ihn haben Vorteil',
+    'cond.holy-nimbus': 'heiliger Nimbus',
+    'sh.cond.holy-nimbus': 'Helles Licht 9 m: Feinde, die ihren Zug darin beginnen, nehmen 10 gleißenden Schaden; Vorteil auf Rettungswürfe gegen Zauber von Unholden und Untoten.',
+    'cond.elder-champion': 'uralter Streiter',
+    'sh.cond.elder-champion': 'Erhält jeden Zug 10 TP; Paladinzauber mit 1 Aktion brauchen eine Bonusaktion; Feinde im Umkreis von 3 m haben Nachteil bei Rettungswürfen gegen seine Zauber.',
+    'cond.avenging-angel': 'Racheengel',
+    'sh.cond.avenging-angel': 'Fliegt mit 18 m; Feinde, die ihren Zug im Umkreis von 9 m beginnen, retten oder sind verängstigt.',
+    'why.purity-of-spirit': 'Reinheit des Geistes',
+    'why.holy-nimbus': 'Heiliger Nimbus',
+    'why.elder-champion': 'Uralter Streiter',
+    'why.avenging-angel': 'Racheengel',
+    'log.palCleanse': '{name} beendet {_sp} auf {target} (Reinigende Berührung)',
+    'log.palNimbus': '{name} erstrahlt in einem heiligen Nimbus',
+    'log.palNimbusBurn': '{target} wird vom heiligen Nimbus von {name} versengt',
+    'log.palElder': '{name} nimmt die Gestalt einer uralten Naturgewalt an',
+    'log.palAngel': '{name} wachsen geisterhafte Schwingen (Racheengel)',
+    'log.palSentinel': '{name} fällt stattdessen auf 1 TP (Unsterblicher Wächter)',
+    'log.palSoul': '{name} schlägt gegen {target} zurück (Seele der Rache)',
+    'err.palNoSpell': 'Kein Zauber auf {name} zum Beenden',
+    'err.palUnwilling': 'Nur du selbst oder eine willige Kreatur (deiner Seite)',
+    'err.palNoVowAttack': 'Seele der Rache antwortet auf einen Angriff der Kreatur unter deinem Schwur der Feindschaft',
+    'err.palVowFar': '{name} ist außerhalb deiner Reichweite',
   },
 };

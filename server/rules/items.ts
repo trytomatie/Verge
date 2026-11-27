@@ -14,7 +14,7 @@
 import { msg } from '../../shared/i18n/index.ts';
 import { addItem, defOf, findLine, ITEMS, parseLine, takeItem, type ItemDef } from '../../shared/items.ts';
 import { POWERS, armKey, perKey, powerCost, powerOf, type Power } from '../../shared/magic/powers.ts';
-import { activeItems, attuneMax, chargesLeft, itemFx, itemUse, namedType, scrollDc, scrollSpell, shiftAbility } from '../../shared/magic.ts';
+import { activeItems, attuneMax, chargesLeft, ignoresItemLimits, itemFx, itemUse, namedType, scrollDc, scrollSpell, shiftAbility } from '../../shared/magic.ts';
 import { dropMissing } from '../../shared/equip.ts';
 import { ALL_SPELLS, classSpells, type CasterClass } from '../../shared/spells/index.ts';
 import { SPELLS, statsOf } from '../../shared/spells.ts';
@@ -136,10 +136,11 @@ function readScroll(ctx: Ctx, c: Character, me: Token, d: ItemDef, line: string,
   const sp = SPELLS[spell], st = statsOf(c);
   const lists = st.classes.map(e => e.id).filter(x => CASTERS.includes(x as CasterClass)) as CasterClass[]; // multiclassed: any of its classes' lists
   const list = CASTERS.includes(st.cls as CasterClass) ? (st.cls as CasterClass) : st.castAb ? 'wizard' : undefined; // Eldritch Knight, Arcane Trickster: the wizard list
-  if (!list || ![list, ...lists].some(l => classSpells(l).includes(spell))) return refuse('err.scrollNotYours', { _sp: `sp.${spell}` });
+  const umd = ignoresItemLimits(c.sheet); // Use Magic Device (Thief 13): any scroll, no check for its level
+  if (!umd && (!list || ![list, ...lists].some(l => classSpells(l).includes(spell)))) return refuse('err.scrollNotYours', { _sp: `sp.${spell}` });
   if (d.scroll !== undefined && d.scroll !== sp.lvl) return refuse('err.cantUse', { item: parseLine(line).name });
   const top = st.slotsMax.reduce((m, n, j) => (n > 0 ? j + 1 : m), 0);
-  if (sp.lvl > top) {
+  if (sp.lvl > top && !umd) {
     const r = checkRoll(ctx, c, st.castAb || 'int', `${parseLine(line).name}: ${st.castAb?.toUpperCase() || 'INT'} check`);
     if (r.total < 10 + sp.lvl) {
       useUp(c, i);
