@@ -11,7 +11,8 @@
 // creatures (a bow first, "keep distance", spellcasters without a Multiattack), plus getting closer to the
 // target for melee ones; it walks there, then casts or attacks. With
 // nothing in reach from any square it Dashes: melee creatures toward the target, ranged ones only until
-// their longest spell or shot reaches it.
+// their longest spell or shot reaches it. It walks around walls and enemies (through allies), opens a closed door
+// that is its only way (doorWay), never targets its charmer and never walks closer to what frightens it.
 import type { Attack, Character, GameState, Id, Token } from '../../shared/types.ts';
 import { perSquare } from '../../shared/grid.ts';
 import { HIT, pickSpell, type SpellPlan } from './monster-spells.ts';
@@ -20,6 +21,8 @@ import { buildEntries, castTag, holdingSpell, humanHolder, weaponsOf } from '../
 import { avgHit, moveSpeed, statsOf, weaponInfo } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { crowd, findPath, lineCrosses, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
+import { useDoor } from './doors.ts';
+import { doorsNear } from '../../shared/doors.ts';
 import { charOfToken, isDmSide, scene, tokenOf, tokenOfChar, type Ctx, type Handler } from '../table.ts';
 import { advance, combatHandlers, weaponAttack } from './combat.ts';
 import { hooks } from './classes.ts';
@@ -129,6 +132,27 @@ function wayTo(ctx: Ctx, t: Token, p: Pos): Sq[] {
 const walkTo = (ctx: Ctx, t: Token, p: Pos, then: WalkOpts['then']) =>
   p.x === t.x && p.y === t.y ? undefined : provokingWalk(ctx, t, wayTo(ctx, t, p), { count: true, then });
 
+/** No way to its target but through a closed door: it opens one next to it (a free object interaction, true),
+ *  else the door's square is where it heads. Locked doors stay shut (doors.ts useDoor logs the try). */
+function doorWay(ctx: Ctx, c: Character, t: Token, goal: Token): Pos | boolean {
+  const sc = scene(ctx.state);
+  const shut = (sc.doors || []).filter(d => !d.open && !d.locked);
+  if (!shut.length) return false;
+  const size = Math.min(t.size, perSquare(sc.grid)); // a 5 ft probe: big creatures squeeze (shortcut)
+  if (findPath(sc, t, goal, size)) return false; // a way already
+  const opened = { ...sc, doors: (sc.doors || []).map(d => (d.locked ? d : { ...d, open: true })) };
+  const path = findPath(opened, t, goal, size);
+  if (!path) return false;
+  const door = path.map(([x, y]) => shut.find(d => d.cells.some(k => {
+    const [dx, dy] = k.split(',').map(Number);
+    return dx >= x && dx < x + size && dy >= y && dy < y + size;
+  }))).find(Boolean);
+  if (!door) return false;
+  if (doorsNear(sc, t).some(d => d.id === door.id)) return typeof useDoor(ctx, c, t, door.id, true) !== 'string';
+  const [x, y] = door.cells[0].split(',').map(Number);
+  return { x, y, size: 1 };
+}
+
 /** The creatures whose spell put this condition on `c` (Charm Person's caster, Fear's). */
 const condFrom = (s: GameState, c: Character, cond: string) =>
   Object.values(s.characters).filter(x => x.id !== c.id && has(c, cond) && x.effects?.some(e => e.conds?.includes(cond) && e.targets.includes(c.id)));
@@ -218,6 +242,9 @@ export const monsterHandlers: Record<string, Handler> = {
     const seen = foes.filter(b => sees(s, c, tok, b.t));
     const target = (seen.length ? seen : foes).slice().sort((p, q) =>
       (tac.casters ? Number(caster(q.c)) - Number(caster(p.c)) : 0) || (tac.weakest ? p.c.sheet.hp.cur - q.c.sheet.hp.cur : 0) || worth.get(p)! - worth.get(q)!)[0];
+    // a closed door in the way: opened when it stands next to it, else where it heads (doorWay)
+    const door = budget > 0 ? doorWay(ctx, c, tok, target.t) : false;
+    if (door === true) out.door = 'opened';
     const spellFoes = (seen.length ? seen : foes).filter(b => !isOut(b.c)).map(b => b.t);
 
     const castNow = (p: SpellPlan) => {
@@ -272,9 +299,10 @@ export const monsterHandlers: Record<string, Handler> = {
     let dashed = false;
     if (!pick.value) {
       const longest = Math.max(step, ...buildEntries(c, s).filter(e => !e.disabled && e.cost === 'action' && (e.kind === 'spell' || e.kind === 'weapon')).map(e => e.rangeFt || 0));
-      const want = ranged ? longest : step;
+      const aim = typeof door === 'object' ? door : target.t;
+      const want = aim !== target.t ? step : ranged ? longest : step;
       dashed = canAct && budget > 0;
-      const away = (p: Pos & { steps: number }) => Math.max(0, gap(s, p, target.t) - want) / step + (boxesSee(scene(s), p, target.t) ? 0 : 3)
+      const away = (p: Pos & { steps: number }) => Math.max(0, gap(s, p, aim) - want) / step + (boxesSee(scene(s), p, aim) ? 0 : 3)
         + (ranged && foeToks.some(f => gap(s, p, f) <= step) ? 20 : 0) + p.steps * 0.01;
       const to = walkable(dashed ? budget * 2 : budget).reduce((x, y) => (away(y) < away(x) ? y : x));
       dashed &&= to.x !== tok.x || to.y !== tok.y;

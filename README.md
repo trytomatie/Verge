@@ -469,7 +469,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
 - **Left:** initiative (Start fight rolls for everyone on the map; Next turn: on the turn of an online player who
   hasn't done anything yet, the first press only warns, a second press within 5 seconds ends it, and the log
   and the player hear that you ended it; "Auto turn" runs a
-  monster's turn and then ends it, unless a player is still deciding on a reaction) and **DM queue** (gambits and "spell" cards, what a player says their Minor Illusion, Message...
+  monster's turn and then ends it, unless a player is still deciding on a reaction; on the turn of a PC nobody plays that is at 0 HP it rolls the death save) and **DM queue** (gambits and "spell" cards, what a player says their Minor Illusion, Message...
   makes or does, to rule on: allow, optionally with a check and DC, or no). Out of a fight, **Past fights** under the initiative opens a replay of one of the last
   three fights on the map (everything, hidden creatures shown faded; the same controls as the players').
 - **Centre:** the map (drag any token), the log, dice (one click per die; the Dis | Normal | Adv switch and the Secret switch; or type `2d6+3`), narration
@@ -517,8 +517,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   says so; the sprite pickers show each sprite's name. A creature card with no story yet shows **+ Add story
   details** instead of the Memory, feelings, romance, likes and boundaries fields.
 - **Right-click a token** on the map: open card, take control (its action bar), damage / heal by an amount,
-  conditions, hide / reveal, side (enemy / neutral / party; monsters only fight the other side, and a neutral creature the party attacks, or a fight
-  against only neutral ones, turns hostile by itself), speak as it (fills the Say box), **Change
+  conditions, hide / reveal, side (enemy / neutral / party; monsters only fight the other side, and a neutral creature the party attacks or puts a condition on, a fight
+  against only neutral ones, or one joining a fight with no enemies left, turns hostile by itself), speak as it (fills the Say box), **Change
   look...** (its map sprite and portrait), roll an
   ability check or save for it, move to the front of the initiative or out of the fight (whoever already had
   their turn this round keeps their place until the round ends, so nobody acts twice; taking out the creature
@@ -777,7 +777,8 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   groups, heals on badly hurt allies, control early on the most dangerous PC who isn't held already, cantrips
   on weak targets and when slots run out, a higher slot only when it pays (Hold Person on a second target);
   it walks into spell range and casts in the same turn, keeps casters out of melee, and closes in with melee
-  creatures. Players never see an
+  creatures. It walks around walls and its enemies (through allies only), opens a closed door in its way (not a
+  locked one), never attacks the one who charmed it, and never walks closer to the one who frightened it. Players never see an
   NPC's spells, only the spell's name in the log. Barks (taunt, hurt, death lines), map
   sprite (**From parts**, as in character creation, starting from a random look, or **Ready-made**) and portrait, and DM-only story (description, **How they talk** for the AI, secrets, notes). **Import:** paste a 5e
   stat block from a book, PDF or website (or library JSON) and **Read it** fills the form, its

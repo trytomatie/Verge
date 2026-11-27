@@ -126,6 +126,32 @@ test('pathing: a closed door keeps a monster in; it does not walk through it', (
   for (const w of t.walks(from)) for (const c of cellsOn(w.path)) assert.ok(c !== '4,1' && !t.s.scenes.s1.walls!.includes(c), `walked through ${c}`);
 });
 
+test('doors: a monster shut in a room heads for the door, opens it and comes out (it never waits there forever)', () => {
+  // the room x 5..9 behind a wall down column 4; its only way out is the door at (4,6)
+  const t = setup({ brute: tpl('Brute') }, s => {
+    s.scenes.s1.walls = [0, 1, 2, 3, 4, 5, 7].map(y => `4,${y}`);
+    s.scenes.s1.doors = [{ id: 'd1', cells: ['4,6'], open: false }];
+  });
+  const b = t.place('brute', 7, 1);
+  t.fight();
+  for (let i = 0; i < 3; i++) {
+    t.turnOf(b.token);
+    t.turn(b.token);
+  }
+  assert.equal(t.s.scenes.s1.doors![0].open, true, 'opened the door');
+  assert.ok(t.tok(b.token).x < 4 || t.s.combat!.economy[b.char].action === false, `came out: ${t.tok(b.token).x},${t.tok(b.token).y}`);
+  // a locked door stays shut: it tries no more than that, and the turn still ends
+  const u = setup({ brute: tpl('Brute') }, s => {
+    s.scenes.s1.walls = [0, 1, 2, 3, 4, 5, 7].map(y => `4,${y}`);
+    s.scenes.s1.doors = [{ id: 'd1', cells: ['4,6'], open: false, locked: true }];
+  });
+  const c = u.place('brute', 5, 6);
+  u.fight();
+  u.turnOf(c.token);
+  assert.ok(u.table.act(DM, { type: 'monsterTurn', token: c.token, next: true }).ok);
+  assert.ok(!u.s.scenes.s1.doors![0].open, 'locked stays shut');
+});
+
 /* ------------------------------------------------------------------- sides */
 
 test('sides: a party-side NPC ally fights the enemies on its own turn', () => {
