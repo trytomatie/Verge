@@ -6,6 +6,9 @@
 // (initiative). Companions (Steel Defender, Homunculus Servant, Eldritch Cannon) are characters owned by the
 // artificer (Character.owner: its player plays them); the defender and the homunculus act right after it in a
 // fight, the cannon has no turn of its own (the artificer's bonus action fires it).
+// Levels 14-20: Fortified Position (a second cannon `<id>-cannon2`, both fire with one bonus action, half cover near them),
+// Perfected Armor (Guardian pull at a creature's turn end, Infiltrator glow), Improved Defender, Chemical Mastery, Soul of
+// Artifice (saves + attuned items, an infusion ends to stay at 1 HP). Magic Item Savant / Master: shared/magic.ts.
 import {
   CANNONS, ELIXIRS, INFUSION, MODELS, RESIST_TYPES, TINKER, arcaneOn, baseName, cannonId, cannonSheet, carries, defenderId, defenderSheet,
   fitsInfusion, homunculusId, homunculusSheet, infusedMax, infusedName, knownInfusions, modelOf, storeOptions,
@@ -14,14 +17,14 @@ import { ARTISAN } from '../../../shared/backgrounds.ts';
 import { alwaysPrepared, FEATURES, type Feature } from '../../../shared/classes/index.ts';
 import { equipItem, equipOf, dropMissing, rangedOnly } from '../../../shared/equip.ts';
 import { msg, tr } from '../../../shared/i18n/index.ts';
-import { hasFeature, slotFor, used, usesLeft, clsLevel, levelOf } from '../../../shared/hotbar.ts';
+import { hasFeature, slotFor, used, usesLeft, clsLevel, levelOf, humanPlays } from '../../../shared/hotbar.ts';
 import { addItem, findItem, ITEMS, parseLine, SLOTS, takeItem, type ItemDef } from '../../../shared/items.ts';
 import { addDice, classSpells, mod, statsOf } from '../../../shared/spells.ts';
 import type { Character, Id, Sheet, Token } from '../../../shared/types.ts';
 import { charOfToken, refuse, scene, tokenOfChar, type Ctx, type Result } from '../../table.ts';
-import { hooks, resist, spendUse, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type HitInfo, type RolledInfo, type RollInfo, type SavedInfo, type UseOpts } from '../classes.ts';
+import { hooks, offerReaction, resist, sheetCost, spendUse, type AttackInfo, type CastInfo, type CastingInfo, type DamageInfo, type HitInfo, type RolledInfo, type RollInfo, type SavedInfo, type UseOpts } from '../classes.ts';
 import { isRefusal, target, tooFar, weaponAttack } from '../combat.ts';
-import { addCond, adjFt, bodies, cellsFor, damage, dropConds, freeAt, gap, has, heal, hostile, inArea, isOut, name, rollEv, saveRoll, signed, stamp } from '../core.ts';
+import { addCond, adjFt, bodies, cellsFor, damage, dropConds, freeAt, gap, has, heal, hostile, inArea, isOut, name, rollEv, saveRoll, signed, sizeSq, stamp } from '../core.ts';
 import { push } from '../spells.ts';
 
 const EN = 'en' as const;
@@ -96,13 +99,20 @@ function bring(ctx: Ctx, c: Character, me: Token, id: Id, fresh: Sheet, ownTurn:
   return b;
 }
 
-/** The artificer's cannon on the map within 60 ft, or why not. */
-function cannon(ctx: Ctx, c: Character, me: Token): { b: Character; t: Token } | string {
-  const s = ctx.state, b = s.characters[cannonId(c)], t = b && tokenOfChar(s, b.id);
-  if (!b || !t || isOut(b)) return refuse('err.art.noCannon');
-  const d = gap(s, me, t);
-  if (d > 60) return refuse('err.art.cannonFar', { d });
-  return { b, t };
+/** Fortified Position (15): the second cannon's character id. */
+const cannon2Id = (c: Character) => `${cannonId(c)}2`;
+/** The artificer's cannons on the map (the first, then the second of Fortified Position). */
+function cannonsOf(ctx: Ctx, c: Character) {
+  const s = ctx.state;
+  return [cannonId(c), cannon2Id(c)].map(id => s.characters[id]).filter(b => b && !isOut(b)).map(b => ({ b, t: tokenOfChar(s, b.id)! })).filter(x => x.t);
+}
+/** The artificer's cannons on the map within 60 ft (one bonus action fires them all), or why not. */
+function cannons(ctx: Ctx, c: Character, me: Token): { b: Character; t: Token }[] | string {
+  const all = cannonsOf(ctx, c);
+  if (!all.length) return refuse('err.art.noCannon');
+  const near = all.filter(x => gap(ctx.state, me, x.t) <= 60);
+  if (!near.length) return refuse('err.art.cannonFar', { d: gap(ctx.state, me, all[0].t) });
+  return near;
 }
 const cannonDice = (c: Character, n = 2) => `${n + (clsLevel(c, 'artificer') >= 9 ? 1 : 0)}d8`;
 
@@ -272,50 +282,67 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
         ctx.log('act', msg('log.art.cannonSlot', { name: who, slot }), { who });
       } else res(c)._cannonFree = 1;
       removeChar(ctx, cannonId(c));
+      removeChar(ctx, cannon2Id(c));
       const b = bring(ctx, c, me, cannonId(c), cannonSheet(c, kind), false);
       if (typeof b === 'string') return b;
+      // Fortified Position: a second cannon with the same action and slot (shortcut: of the same kind)
+      if (hasFeature(c, 'fortified-position')) bring(ctx, c, me, cannon2Id(c), cannonSheet(c, kind), false);
       res(c)._cannonKind = CANNONS.indexOf(kind) + 1;
       ctx.log('act', msg('log.art.cannon', { name: who, _cannon: `cannon.${kind}` }), { who });
       return { data: { cannon: kind, hp: b.sheet.hp.cur } };
     }
     case 'cannon-flamethrower': {
-      const cn = cannon(ctx, c, me);
-      if (isRefusal(cn)) return cn;
+      const cns = cannons(ctx, c, me);
+      if (isRefusal(cns)) return cns;
       const at = opts.at || (targets[0] ? ([targets[0].x, targets[0].y] as [number, number]) : undefined);
       if (!at) return refuse('err.pickSquare');
-      const hit = bodies(s).filter(x => x.c.id !== cn.b.id && !has(x.c, 'dead') && inArea(s, 'cone', 15, 'self', cn.t, at, x.t)).map(x => x.c);
-      ctx.emit({ type: 'anim', token: cn.t.id, anim: 'cast', at });
-      return { data: blast(ctx, c, 'Flamethrower', cannonDice(c), 'fire', hit) };
+      const out = cns.map(cn => {
+        const hit = bodies(s).filter(x => !cns.some(y => y.b.id === x.c.id) && !has(x.c, 'dead') && inArea(s, 'cone', 15, 'self', cn.t, at, x.t)).map(x => x.c);
+        ctx.emit({ type: 'anim', token: cn.t.id, anim: 'cast', at });
+        return blast(ctx, c, 'Flamethrower', cannonDice(c), 'fire', hit);
+      });
+      return { data: out.length === 1 ? out[0] : { cannons: out } };
     }
     case 'cannon-force-ballista': {
-      const cn = cannon(ctx, c, me);
-      if (isRefusal(cn)) return cn;
+      const cns = cannons(ctx, c, me);
+      if (isRefusal(cns)) return cns;
       const r = target(ctx, targets);
       if (isRefusal(r)) return r;
-      const d = gap(s, cn.t, r.t);
-      if (d > 120) return refuse('err.art.cannonRange', { d, ft: 120 });
-      const out = weaponAttack(ctx, cn.b, cn.t, { name: 'Force Ballista', bonus: st.spellAtk, damage: `${cannonDice(c)} force`, range: '120 ft' }, r.t);
-      if (isRefusal(out)) return out;
-      if ((out as { data?: { hit?: boolean } })?.data?.hit && !has(r.c, 'dead')) push(ctx, cn.t, r.t, 5);
-      return out;
+      const inRange = cns.filter(cn => gap(s, cn.t, r.t) <= 120);
+      if (!inRange.length) return refuse('err.art.cannonRange', { d: gap(s, cns[0].t, r.t), ft: 120 });
+      let out: Result | undefined;
+      for (const cn of inRange) {
+        if (has(r.c, 'dead') || !tokenOfChar(s, r.c.id)) break;
+        const o = weaponAttack(ctx, cn.b, cn.t, { name: 'Force Ballista', bonus: st.spellAtk, damage: `${cannonDice(c)} force`, range: '120 ft' }, r.t);
+        if (isRefusal(o)) return out || o;
+        if ((o as { data?: { hit?: boolean } })?.data?.hit && !has(r.c, 'dead')) push(ctx, cn.t, r.t, 5);
+        out ??= o;
+      }
+      return out!;
     }
     case 'cannon-protector': {
-      const cn = cannon(ctx, c, me);
-      if (isRefusal(cn)) return cn;
-      const n = Math.max(0, rollEv(ctx, who, 'Protector', `1d8+${Math.max(1, intMod(c))}`).total);
-      const got = bodies(s).filter(x => !isOut(x.c) && !hostile(x.c, c) && x.c.side === c.side && (x.c.id === cn.b.id || gap(s, cn.t, x.t) <= 10)).map(x => x.c);
-      for (const x of got) x.sheet.hp.temp = Math.max(x.sheet.hp.temp, n);
-      ctx.log('act', msg('log.art.protector', { names: got.map(name).join(', '), n }), { who });
-      return { data: { temp: n, shielded: got.map(name) } };
+      const cns = cannons(ctx, c, me);
+      if (isRefusal(cns)) return cns;
+      const all: string[] = [];
+      let n = 0;
+      for (const cn of cns) {
+        n = Math.max(0, rollEv(ctx, who, 'Protector', `1d8+${Math.max(1, intMod(c))}`).total);
+        const got = bodies(s).filter(x => !isOut(x.c) && !hostile(x.c, c) && x.c.side === c.side && (x.c.id === cn.b.id || gap(s, cn.t, x.t) <= 10)).map(x => x.c);
+        for (const x of got) x.sheet.hp.temp = Math.max(x.sheet.hp.temp, n);
+        ctx.log('act', msg('log.art.protector', { names: got.map(name).join(', '), n }), { who });
+        all.push(...got.map(name));
+      }
+      return { data: { temp: n, shielded: [...new Set(all)] } };
     }
     case 'cannon-detonate': {
-      const cn = cannon(ctx, c, me);
-      if (isRefusal(cn)) return cn;
+      const cns = cannons(ctx, c, me);
+      if (isRefusal(cns)) return cns;
+      const cn = cns[cns.length - 1]; // the second cannon first: the first keeps the bar's cannon entries going
       const hit = bodies(s).filter(x => x.c.id !== cn.b.id && !has(x.c, 'dead') && gap(s, cn.t, x.t) <= 20).map(x => x.c);
       ctx.log('act', msg('log.art.detonate'), { who });
       const out = blast(ctx, c, 'Detonate', '3d8', 'force', hit);
       removeChar(ctx, cn.b.id);
-      delete res(c)._cannonKind;
+      if (!cannonsOf(ctx, c).length) delete res(c)._cannonKind;
       return { data: out };
     }
     case 'steel-defender': {
@@ -345,6 +372,12 @@ export function use(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Toke
       ctx.log('act', msg('log.art.repair', { name: who, target: name(r.c) }), { who });
       heal(ctx, r.c, n, f.name);
       return { data: { target: name(r.c), healed: n } };
+    }
+    case 'perfected-armor-guardian': {
+      const tc = targets[0] && charOfToken(s, targets[0].id);
+      if (!tc || !c.conditions.includes(`mark:pull:${tc.id}`)) return refuse('err.art.noTrigger'); // asked at the creature's turn end
+      dropConds(c, k => k.startsWith('mark:pull:'));
+      return { data: pull(ctx, c, me, tc) };
     }
     case 'arcane-jolt': {
       if (has(c, 'jolting')) {
@@ -399,7 +432,16 @@ export function attack(x: AttackInfo) {
     s.combat!.economy[guard.c.id].reaction = false;
     x.adv(-1, 'deflect-attack');
     ctx.log('act', msg('log.art.deflect', { name: name(guard.c), target: name(tgt) }), { who: name(guard.c) });
+    // Improved Defender (15): the attacker takes 1d4 + INT force damage
+    const smith = guard.c.owner ? s.characters[guard.c.owner] : undefined;
+    if (smith && hasFeature(smith, 'improved-defender')) {
+      const n = Math.max(0, rollEv(ctx, name(guard.c), 'Deflect Attack', `1d4+${Math.max(0, intMod(smith))}`).total);
+      ctx.log('act', msg('log.art.deflectHurt', { target: name(att), n }), { who: name(guard.c) });
+      damage(ctx, att, n, { type: 'force', by: guard.c.id });
+    }
   }
+  // Perfected Armor (Infiltrator): a glowing creature is easy to hit
+  if (tgt.conditions.some(k => k.startsWith('mark:glow:'))) x.adv(1, 'glowing');
 }
 
 let firearmFor: Id | undefined; // Arcane Firearm: the caster whose attack spell's first hit gets the d8
@@ -419,13 +461,21 @@ export function hit(x: HitInfo) {
     }
   }
   if (a.name === 'Thunder Gauntlets' && hasFeature(att, 'thunder-gauntlets')) addCond(x.tgt, `mark:thunder:${x.atok.id}`, ctx);
+  // Perfected Armor (Infiltrator): the next hit on a glowing creature deals 1d6 lightning more; a launcher hit makes it glow
+  if (x.tgt.conditions.some(k => k.startsWith('mark:glow:'))) {
+    if (x.typed) x.typed('+1d6', 'lightning', 'glowing');
+    else x.extra('+1d6', 'glowing');
+    dropConds(x.tgt, k => k.startsWith('mark:glow:'));
+  }
+  if (a.name === 'Lightning Launcher' && hasFeature(att, 'perfected-armor-infiltrator') && arcaneOn(att)) addCond(x.tgt, `mark:glow:${x.atok.id}`, ctx);
   // Arcane Jolt: the smith's magic weapon, or its steel defender
   const owner = att.owner ? s.characters[att.owner] : undefined;
   const smith = owner && att.id === defenderId(owner) ? owner : att;
   const jolt = FEAT.get('arcane-jolt')!;
   if (has(smith, 'jolting') && hasFeature(smith, 'arcane-jolt') && usesLeft(smith, jolt) > 0 && (smith !== att || magicWeapon(a))) {
-    if (x.typed) x.typed('+2d6', 'force', 'arcane-jolt');
-    else x.extra('+2d6', 'arcane-jolt');
+    const dice = hasFeature(smith, 'improved-defender') ? '+4d6' : '+2d6'; // Improved Defender (15)
+    if (x.typed) x.typed(dice, 'force', 'arcane-jolt');
+    else x.extra(dice, 'arcane-jolt');
     spendUse(smith, jolt);
     dropConds(smith, k => k === 'jolting');
   }
@@ -438,6 +488,14 @@ export function hit(x: HitInfo) {
 /** An Experimental Elixir of Resilience: +1 AC. */
 export function rolled(x: RolledInfo) {
   if (has(x.tgt, 'elixir-resilience')) x.ac += 1;
+  if (fortified(x.ctx, x.tgt)) x.ac += 2;
+}
+
+/** Fortified Position: the creature is an artillerist's ally (or the artillerist) within 10 ft of one of its cannons: half cover. */
+function fortified(ctx: Ctx, t: Character) {
+  const s = ctx.state, me = tokenOfChar(s, t.id);
+  if (!me || /-cannon2?$/.test(t.id)) return false;
+  return bodies(s).some(b => hasFeature(b.c, 'fortified-position') && b.c.side === t.side && !hostile(b.c, t) && cannonsOf(ctx, b.c).some(cn => gap(s, cn.t, me) <= 10));
 }
 
 let concFor: Id | undefined; // Mind Sharpener: the creature rolling a concentration save right now
@@ -452,6 +510,9 @@ export function roll(x: RollInfo) {
     delete res(c)._flash;
   }
   if (x.kind === 'check' && x.key === 'stealth' && hasFeature(c, 'dampening-field') && arcaneOn(c)) x.adv(1, 'dampening-field');
+  // Soul of Artifice: +1 to saves per attuned magic item; Fortified Position: half cover on DEX saves
+  if (x.kind === 'save' && hasFeature(c, 'soul-of-artifice') && c.sheet.attuned?.length) x.bonus += `+${c.sheet.attuned.length}`;
+  if (x.kind === 'save' && x.ability === 'dex' && fortified(x.ctx, c)) x.bonus += '+2';
   if (x.kind === 'init' && wears(c, 'helm-of-awareness')) x.adv(1, 'helm-of-awareness');
   if (x.kind === 'save') concFor = x.against?.includes('concentration') && wears(c, 'mind-sharpener') ? c.id : concFor === c.id ? undefined : concFor;
 }
@@ -487,14 +548,31 @@ export function saved(x: SavedInfo) {
 
 /** Resistant Armor: half damage of the armor's type. */
 export function damaged(x: DamageInfo) {
-  if (!x.type || x.amount <= 0) return x.amount;
-  const body = equipOf(x.c.sheet).body;
-  return body && carries(body, 'resistant-armor') && body.endsWith(`: ${x.type})`) ? resist(x) : x.amount;
+  const c = x.c;
+  let n = x.amount;
+  if (n <= 0) return n;
+  const body = equipOf(c.sheet).body;
+  if (x.type && body && carries(body, 'resistant-armor') && body.endsWith(`: ${x.type})`)) n = resist(x, n);
+  if (x.type && /acid|poison/.test(x.type) && hasFeature(c, 'chemical-mastery')) n = resist(x, n); // Chemical Mastery
+  // Soul of Artifice: dropped to 0 (not killed outright): the reaction ends an infusion and the artificer stays at 1 HP
+  // shortcut: taken by itself, the oldest infusion ends
+  const hp = c.sheet.hp, cost = sheetCost(x), eco = x.ctx.state.combat?.economy[c.id];
+  const list = asList(c.sheet.choices?.infused);
+  if (hp.cur > 0 && cost.taken(n) >= hp.cur + hp.temp && cost.taken(n) - hp.cur - hp.temp < hp.max && list.length && eco?.reaction !== false && hasFeature(c, 'soul-of-artifice')) {
+    const gone = list.shift()!;
+    endInfusion(x.ctx, gone);
+    picks(c).infused = list;
+    if (eco) eco.reaction = false;
+    x.ctx.log('act', msg('log.art.soul', { name: name(c), item: gone.slice(gone.indexOf('|') + 1) }), { who: name(c) });
+    n = cost.leaving(Math.max(0, hp.cur + hp.temp - 1));
+  }
+  return n;
 }
 
 /** The companions' condition immunities (charmed, exhausted, poisoned). */
 export function immune(c: Character, cond: string) {
-  return /-(steel-defender|homunculus|cannon)$/.test(c.id) && !!c.owner && ['charmed', 'exhausted', 'poisoned'].includes(cond);
+  if (cond === 'poisoned' && hasFeature(c, 'chemical-mastery')) return true; // Chemical Mastery
+  return /-(steel-defender|homunculus|cannon2?)$/.test(c.id) && !!c.owner && ['charmed', 'exhausted', 'poisoned'].includes(cond);
 }
 
 /** Alchemical Savant (+INT on acid / fire / necrotic / poison damage spells, a healing spell heals more) and Arcane
@@ -531,13 +609,14 @@ export function cast(x: CastInfo) {
 export function turnStart(ctx: Ctx, c: Character) {
   const s = ctx.state, cb = s.combat, me = tokenOfChar(s, c.id);
   if (!cb || !levelOf(c, 'artificer')) return;
-  const ct = tokenOfChar(s, cannonId(c));
-  if (ct && cb.order.some(o => o.tokenId === ct.id)) {
+  for (const id of [cannonId(c), cannon2Id(c)]) {
+    const ct = tokenOfChar(s, id);
+    if (!ct || !cb.order.some(o => o.tokenId === ct.id)) continue;
     const cur = cb.order[cb.turn]?.tokenId;
     cb.order = cb.order.filter(o => o.tokenId !== ct.id);
     cb.turn = Math.max(0, cb.order.findIndex(o => o.tokenId === cur));
   }
-  if (me) for (const x of Object.values(s.characters)) dropConds(x, k => k === `mark:thunder:${me.id}`);
+  if (me) for (const x of Object.values(s.characters)) dropConds(x, k => k === `mark:thunder:${me.id}` || k === `mark:glow:${me.id}`);
   dropConds(c, k => k === 'jolting');
 }
 
@@ -546,7 +625,7 @@ export function turnStart(ctx: Ctx, c: Character) {
 export function rest(ctx: Ctx, c: Character, kind: 'short' | 'long') {
   if (kind !== 'long' || !levelOf(c, 'artificer')) return;
   const s = ctx.state;
-  if (s.characters[cannonId(c)]) removeChar(ctx, cannonId(c));
+  for (const id of [cannonId(c), cannon2Id(c)]) if (s.characters[id]) removeChar(ctx, id);
   for (const id of [defenderId(c), homunculusId(c)]) {
     const b = s.characters[id];
     if (!b || has(b, 'dead')) continue;
@@ -562,5 +641,44 @@ export function rest(ctx: Ctx, c: Character, kind: 'short' | 'long') {
     const e = ELIXIRS[ctx.rng(6) - 1] || ELIXIRS[0];
     addItem(c.sheet.inventory, ITEMS[`experimental-elixir-${e}`].name);
     ctx.log('act', msg('log.art.elixir', { name: name(c), _elixir: `elixir.${e}` }), { who: name(c) });
+  }
+}
+
+/** Perfected Armor (Guardian): pulls a creature up to 25 ft closer (STR save against the spell DC), then strikes it with the
+ *  Thunder Gauntlets when it ends up next to the armorer. Spends a use and the reaction. */
+function pull(ctx: Ctx, c: Character, me: Token, tc: Character) {
+  const s = ctx.state, t = tokenOfChar(s, tc.id), f = FEAT.get('perfected-armor-guardian')!;
+  if (!t || isOut(tc)) return { pulled: 0 };
+  spendUse(c, f);
+  const eco = s.combat?.economy[c.id];
+  if (eco) eco.reaction = false;
+  const dc = statsOf(c).spellDc, sv = saveRoll(ctx, tc, 'str', undefined, dc), ok = sv >= dc;
+  ctx.log('roll', msg('log.art.pullSave', { target: name(tc), sv, dc, _res: ok ? 'frag.saved' : 'frag.failed' }), { who: name(c) });
+  if (ok) return { pulled: 0 };
+  const before = gap(s, me, t);
+  push(ctx, me, t, -25);
+  const ft = Math.max(0, before - gap(s, me, t));
+  ctx.log('act', msg('log.art.pull', { name: name(c), target: name(tc), ft }), { who: name(c) });
+  const gauntlets = c.sheet.attacks.find(a => a.name === 'Thunder Gauntlets');
+  if (gauntlets && gap(s, me, t) <= adjFt(s) && !has(tc, 'dead')) weaponAttack(ctx, c, me, gauntlets, t);
+  return { pulled: ft };
+}
+
+/** A creature ends its turn: a Guardian armorer within 30 ft may pull it in (Perfected Armor). Online players are asked, the
+ *  AI and NPCs use it on a hostile creature by themselves. */
+export function turnEnd(ctx: Ctx, c: Character) {
+  const s = ctx.state, t = tokenOfChar(s, c.id);
+  if (!s.combat || !t || isOut(c) || sizeSq(s, t) > 3) return;
+  const f = FEAT.get('perfected-armor-guardian')!;
+  for (const b of bodies(s)) {
+    const a = b.c;
+    if (a.id === c.id || !hostile(a, c) || !hasFeature(a, f.id) || !arcaneOn(a) || isOut(a) || a.ask || usesLeft(a, f) <= 0) continue;
+    if (s.combat.economy[a.id]?.reaction === false || gap(s, b.t, t) > 30 || gap(s, b.t, t) <= adjFt(s)) continue;
+    if (humanPlays(s, a)) {
+      dropConds(a, k => k.startsWith('mark:pull:'));
+      a.conditions.push(`mark:pull:${c.id}`);
+      offerReaction(ctx, a, f.id, c);
+    } else pull(ctx, a, b.t, c);
+    return;
   }
 }

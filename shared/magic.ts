@@ -18,7 +18,7 @@ import type { Ability, Character, Sheet } from './types.ts';
 
 export const ATTUNE_MAX = 3;
 /** Items a creature can be attuned to at once: 3, an artificer more (Magic Item Adept 10: 4; Savant 14: 5; Master 18: 6). */
-export const attuneMax = (sh: Sheet) => (sh.classId === 'artificer' ? ATTUNE_MAX + (sh.level >= 18 ? 3 : sh.level >= 14 ? 2 : sh.level >= 10 ? 1 : 0) : ATTUNE_MAX);
+export const attuneMax = (sh: Sheet) => { const L = levelIn(sh, 'artificer'); return ATTUNE_MAX + (L >= 18 ? 3 : L >= 14 ? 2 : L >= 10 ? 1 : 0); }; // the artificer level (multiclassing)
 const DAMAGE = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder'];
 const DRAGON: Record<string, string> = { black: 'acid', blue: 'lightning', brass: 'fire', bronze: 'lightning', copper: 'acid', gold: 'fire', green: 'poison', red: 'fire', silver: 'cold', white: 'cold' };
 
@@ -34,8 +34,9 @@ export function namedType(line: string): string | undefined {
 /** Does a spellcaster's sheet cast spells (class casting, slots or a stat block's spellcasting)? */
 const castsSpells = (sh: Sheet) => !!(sh.spellcasting || sh.slots?.some(n => n > 0) || sh.spells.length);
 
-/** Use Magic Device (Thief 13): class, race and level requirements of magic items don't apply (attunement, scrolls). */
-export const ignoresItemLimits = (sh: Sheet) => hasSubclass(sh, 'thief') && levelIn(sh, 'rogue') >= 13;
+/** Use Magic Device (Thief 13), Magic Item Savant (artificer 14): class, race and level requirements of magic items don't
+ *  apply (attunement, scrolls). */
+export const ignoresItemLimits = (sh: Sheet) => (hasSubclass(sh, 'thief') && levelIn(sh, 'rogue') >= 13) || levelIn(sh, 'artificer') >= 14;
 
 /** Why this creature can't attune to the item (a message key), or undefined when it can. */
 export function attuneBlock(sh: Sheet, d: ItemDef): string | undefined {
