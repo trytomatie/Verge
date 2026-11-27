@@ -19,11 +19,11 @@ const instruments = {
 
 // a rising hook (long-short-long, up), repeated a step higher; every phrase ends on a high note
 const A = { ch: ['Dmaj7', 'Bm7', 'Gmaj7', 'A', 'Dmaj7', 'F#m', 'Gmaj7', 'A'], mel: [
-  'F#5:3 G5:1 A5:2', 'B5:4 A5:2', 'G5:3 A5:1 B5:2', 'A5:2 B5:1 C#6:3',
-  'F#5:3 G5:1 A5:2', 'C#6:4 A5:2', 'B5:3 C#6:1 D6:2', 'E6:6'] };
+  'F#5:3 G5:1 A5:2', 'B5:6', 'G5:3 A5:1 B5:2', 'A5:2 B5:1 C#6:3',
+  'F#5:3 G5:1 A5:2', 'C#6:6', 'B5:3 C#6:1 D6:2', 'E6:6'] };
 const B = { ch: ['Gmaj7', 'A', 'F#m', 'Bm', 'Gmaj7', 'A7', 'Gm', 'A'], mel: [
-  'D6:4 B5:2', 'C#6:4 A5:2', 'A5:3 B5:1 C#6:2', 'B5:3 C#6:1 D6:2',
-  'D6:3 E6:1 F#6:2', 'G6:4 E6:2', 'Bb5:3 A5:1 G5:2', 'A5:2 C#6:2 E6:2'] };
+  'D6:4 B5:2', 'C#6:6', 'A5:3 B5:1 C#6:2', 'B5:3 C#6:1 D6:2',
+  'D6:3 E6:1 F#6:2', 'G6:6', 'Bb5:3 A5:1 G5:2', 'A5:2 C#6:2 E6:2'] };
 
 const SECTIONS = [
   { ch: ['Dmaj7', 'Bm7', 'Gmaj7', 'A'], parts: ['left', 'harp'] },

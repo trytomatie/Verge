@@ -21,7 +21,7 @@ const instruments = {
 
 // a simple hook (A D E, then a long note), repeated; the B part climbs to its end
 const A = { ch: ['Dm', 'Bb', 'F', 'C', 'Dm', 'Gm', 'Bb', 'A'], mel: [
-  'A4:4 D5:2 E5:2', 'F5:6 D5:2', 'C5:4 F5:2 G5:2', 'E5:4 G5:4',
+  'A4:4 D5:2 E5:2', 'F5:8', 'C5:4 F5:2 G5:2', 'E5:4 G5:4',
   'A4:4 D5:2 E5:2', 'Bb5:6 A5:1 G5:1', 'F5:4 D5:2 F5:2', 'C#5:2 E5:2 A5:4'] };
 const B = { ch: ['Bb', 'C', 'Am', 'Dm', 'Gm', 'C', 'A7sus4|A7', 'A7'], mel: [
   'D5:4 F5:2 Bb5:2', 'G5:4 C6:4', 'E5:4 A5:2 C6:2', 'D6:8',
