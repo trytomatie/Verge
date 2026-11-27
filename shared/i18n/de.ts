@@ -1185,6 +1185,7 @@ export const de: Record<string, string> = {
   'log.check': '{_skill} {total}',
   'log.checkDc': '{_skill} {total} gegen SG {dc}: {_res}',
   'log.waits': '{name} wartet',
+  'log.turnsHostile': '{name} wird feindselig',
   'log.flees': '{name} flieht',
   'log.dashesTo': '{name} spurtet auf {target} zu',
   'log.alreadyActed': '{name} hat in diesem Zug schon gehandelt',

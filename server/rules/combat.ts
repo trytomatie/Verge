@@ -27,7 +27,7 @@ import { boxesSee } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 import {
   addCond, adjFt, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, hostile, initRoll, isFightCond, isOut,
-  name, natOf, pointFt, rollEv, setDead, settle, signed, skillMsg, spellHooks, stamp, standUp, stuckBy, forced, applyHit, type Hit,
+  name, natOf, pointFt, provoke, rollEv, setDead, settle, signed, skillMsg, spellHooks, stamp, standUp, stuckBy, forced, applyHit, type Hit,
 } from './core.ts';
 
 type Refusal = string;
@@ -161,6 +161,7 @@ export function weaponAttack(ctx: Ctx, c: Character, me: Token, w0: Attack, t: T
   if (!tc) return refuse('err.notCreature');
   if (t.id === me.id) return refuse('err.attackSelf');
   if (has(tc, 'dead')) return refuse('err.alreadyDead', { name: name(tc) });
+  provoke(ctx, c, tc);
   const wi = weaponInfo(w);
   const dist = gap(ctx.state, me, t);
   let melee = wi.reach > 0, longRange = false;
@@ -401,6 +402,9 @@ export const combatHandlers: Record<string, Handler> = {
       return c ? [{ t, c }] : [];
     });
     if (!fighters.length) return 'Nobody to fight';
+    // the party against nobody hostile: the neutral creatures in the fight are who it's against (else they all wait)
+    if (fighters.some(f => f.c.side === 'party') && !fighters.some(f => f.c.side === 'enemy'))
+      for (const f of fighters) if (f.c.kind === 'npc' && f.c.side === 'neutral') { f.c.side = 'enemy'; ctx.log('act', msg('log.turnsHostile', { name: name(f.c) })); }
     delete s.rest; // a fight ends the short rest's hit dice moment (server/rules/hitdice.ts)
     // table rule: PCs of online players wait at the end of the order until their player rolls (rollInitiative)
     const self = (c: Character) => !!s.settings.playersRollInit && humanPlays(s, c);

@@ -155,9 +155,18 @@ export function setDead(ctx: Ctx, c: Character) {
   ctx.log('act', msg('log.dies', { name: name(c) }));
 }
 
+/** A neutral creature the party attacks turns on them: monsters only fight hostile creatures, so a neutral one
+ *  (and the party's allies next to it) would stand there all fight. */
+export function provoke(ctx: Ctx, by: Character | undefined, c: Character) {
+  if (!by || by.side !== 'party' || c.kind !== 'npc' || c.side !== 'neutral') return;
+  c.side = 'enemy';
+  ctx.log('act', msg('log.turnsHostile', { name: name(c) }));
+}
+
 /** Damage after resistances and temp HP; at 0 HP a PC fails death saves instead (two on a crit). */
 export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boolean; type?: string; by?: Id; spell?: boolean } = {}) {
   if (has(c, 'dead') || has(c, 'banished') || has(c, 'sphered')) return; // banished: off this plane; Otiluke's sphere: nothing gets in
+  if (o.by) provoke(ctx, ctx.state.characters[o.by] ?? (t => t?.charId ? ctx.state.characters[t.charId] : undefined)(Object.values(scene(ctx.state)?.tokens || {}).find(t => t.id === o.by)), c);
   const hp = c.sheet.hp;
   const tok = tokenOfChar(ctx.state, c.id);
   let n = Math.max(0, Math.round(amount));

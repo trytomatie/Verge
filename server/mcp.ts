@@ -991,7 +991,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     // ---- combat (server/rules, see shared/rules-api.ts)
     {
       name: 'start_combat',
-      description: "Start a fight: the engine rolls initiative for the listed tokens (default: every visible one) and starts round 1. Then set_tactics once. Check the enemies with encounter before (the table's difficulty setting is the target); the result rates the fight, and when it says easier than the setting (below the target) call scale_fight (no arguments) right away, before the first enemy turn. Also switch the music to a battle track (music track=...).",
+      description: "Start a fight: the engine rolls initiative for the listed tokens (default: every visible one) and starts round 1. Monsters only fight creatures on another side: set_side enemy for whoever fights the party first (a fight of the party against only neutral creatures turns them hostile by itself). Then set_tactics once. Check the enemies with encounter before (the table's difficulty setting is the target); the result rates the fight, and when it says easier than the setting (below the target) call scale_fight (no arguments) right away, before the first enemy turn. Also switch the music to a battle track (music track=...).",
       shape: { tokens: z.array(tokArg).optional() },
       fn: a => {
         const ids = tokenIds(a.tokens);
