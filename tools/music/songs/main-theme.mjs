@@ -1,10 +1,10 @@
 // "Main Theme": the campaign's theme. A solo piano ballad (flowing left-hand arpeggios, a wistful melody)
 // in a high register with a celesta sparkle; strings, cello, harp and a flute join, swelling in the middle
 // and falling back to the piano alone.
-// E minor, 64 BPM. Style inspired by JRPG piano themes; original melody.
+// E minor, 72 BPM. Style inspired by JRPG piano themes; original melody.
 import { render, chord, melody } from '../engine.mjs';
 
-const BPM = 64;
+const BPM = 72;
 const STEP = 60 / BPM / 4;  // one step = a 16th note, 16 per bar
 
 const instruments = {
@@ -47,9 +47,10 @@ for (const sec of SECTIONS) {
     const [c, over] = name.split('/'), { r, t, f } = chord(c);
     const bass = over ? chord(over).r - 12 : r - 12;
     const arp = sec.soft ? 0.42 : 0.55;
-    // left hand: bass, then fifth up to two octaves and back to the tenth in 8ths, the bass held
+    // left hand: the bass held, then flowing 16ths up past two octaves and back, ending high
     ev('pianoL', b, 15, bass, arp - 0.1);
-    [f, 12, 12 + t, 19, 24, 19, 12 + t].forEach((iv, k) => ev('pianoL', b + 2 + k * 2, 4, r + iv, arp));
+    [f, 12, 12 + t, 19, 24, 19, 12 + t, 19, 24, 24 + t, 24 + f, 24 + t, 24, 19, 24]
+      .forEach((iv, k) => ev('pianoL', b + 1 + k, 3, r + iv, (k % 4 === 3 ? arp : arp - 0.08)));
     if (has('strings')) [12, 12 + t, 12 + f].forEach(iv => ev('strings', b, 15.8, r + 12 + iv, 0.6));
     if (has('cello')) { ev('cello', b, 7.8, bass, 0.75); ev('cello', b + 8, 7.8, bass + (over ? 0 : f), 0.65); }
     if (has('harp')) [0, f, 12, 12 + t, 12 + f, 24].forEach((iv, k) => ev('harp', b + k, 6, r + 12 + iv, 0.6));
