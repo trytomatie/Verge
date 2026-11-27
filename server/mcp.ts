@@ -90,6 +90,10 @@ interface ToolDef {
   fn: ToolFn;
 }
 
+/** A stand-in word in place of the line (an AI DM once said "placeholder" at the table): refused, never logged. */
+const PLACEHOLDER_RE = /^\W*(placeholder|todo|tbd|lorem ipsum\b.*|x{3,}|\.{3}|…)\W*$/i;
+const placeholder = (text: string) => (PLACEHOLDER_RE.test(text) ? `Refused: "${text.trim()}" is a placeholder, not a line: nothing was said. Send the real words.` : '');
+
 // Tools each AI role may use ('codm' and 'full' get everything).
 const NPC_TOOLS = new Set(['look_at_table', 'wait_for_events', 'say', 'talk', 'talk_end', 'roll_dice', 'reply_dm', 'ask_dm', ...MEMORY_TOOLS]);
 const QUIET = new Set(['look_at_table', 'wait_for_events']); // not counted as a reaction
@@ -729,6 +733,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       description: 'Speech bubble: an NPC/monster (or a PC you play) talks. token = who speaks; as = a speaker name without a token. A hidden token that speaks is revealed on the map (players see who talks): keep a character hidden by not letting it speak yet, or narrate a voice from the dark instead. Keep it short (one or two sentences). An action goes between asterisks, a few words ("*nods* Fine."): shown apart from the speech.',
       shape: { token: tokArg.optional(), as: z.string().optional(), text: z.string(), to: tokArg.optional().describe('Who it is said to (a PC\'s token or name): their player is woken to answer, and remember= is about them. Leave it out for the whole group'), remember: REMEMBER_ARG, about: ABOUT_ARG, tags: TAGS_ARG },
       fn: a => {
+        if (placeholder(a.text)) return placeholder(a.text);
         let token: string | undefined, to: string | undefined;
         if (a.token) {
           const t = findToken(a.token);
@@ -761,7 +766,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       name: 'narrate',
       description: 'Narration for the whole table (banner + log). Big moments only: scene openings, reveals, a boss falling. 1-3 sentences. banner:false = log only.',
       shape: { text: z.string(), banner: z.boolean().optional() },
-      fn: a => run('narrate', { text: a.text, banner: a.banner }),
+      fn: a => placeholder(a.text) || run('narrate', { text: a.text, banner: a.banner }),
     },
     {
       name: 'set_time',

@@ -97,6 +97,11 @@ test('say / talk remember=: the speaker keeps the fact in the same call', async 
   assert.match(lone, /Not remembered: no one character or library NPC is called "A voice"/);
   assert.ok(table.state.log.some(e => /Turn back/.test(e.text)), 'the line is still said');
   assert.doesNotMatch(await call('say', { token: 'tz', text: 'Quiet now.' }), /remembers/, 'no remember, no fact');
+  // a stand-in word instead of the line is refused and never reaches the log (session: "placeholder" to a tree)
+  for (const text of ['placeholder', ' TODO ', '...']) assert.match(await call('say', { token: 'tz', text }), /^Refused: .*placeholder/);
+  assert.match(await call('narrate', { text: 'Placeholder.' }), /^Refused/);
+  assert.ok(!table.state.log.some(e => /^\W*(placeholder|todo|\.\.\.)\W*$/i.test(e.text)), 'nothing logged');
+  assert.doesNotMatch(await call('say', { token: 'tz', text: 'The placeholder stone is gone.' }), /Refused/, 'the word inside a real line is fine');
   assert.equal(facts().length, n);
   const t = await call('talk', { npc: 'Zib', token: 'tz', line: 'Will you come back?', to: 'Wen', options: [{ text: 'Yes' }, { text: 'No' }], remember: 'Wen promised to come back' });
   assert.match(t, /Zib remembers \[f\d+\] \(pinned\) Wen promised to come back/);
