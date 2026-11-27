@@ -34,7 +34,9 @@ samples (pitch-shifted), renders twice and keeps the second pass so the loop is 
 - "Inspired by X" works when X is a genre or a sound (FFX ballad, To Zanarkand). A song known for one riff
   (Megalovania) doesn't: style-only sounded "nothing like it", closer sounded like "a budget copy"; it was dropped.
   Say so up front and offer a song with the same job (a smug trickster boss) in its own style instead.
-- Main Theme is the leitmotif: Final Boss is built on its melody.
+- Main Theme is the leitmotif, but only Final Boss uses it. Every other song gets its own hook: don't start
+  tunes with the theme's low climb (5-1-2-3, a held note, rising) or they all sound alike (user: "we don't need
+  the leitmotif everywhere").
 - Melodies simple and hummable: one short hook with a fixed rhythm, repeated and moved a step, mostly
   stepwise, long held notes in a chorus. Busy melodies (constant jumps, changing rhythms, arpeggio runs in
   every bar) sound like "trying too hard to be unique" (user, on Rising Storm's first melody).
@@ -78,3 +80,37 @@ under the melody, the bass alone at the bottom.
 - Instrument ranges: keep each in its sweet spot (violin above G3, cello C2-A4, flute C4-C7, piano anywhere);
   `warp` pitches a sample past its range on purpose (demon choir, chipmunks).
 - Meter changes feel: 12/8 or 6/8 (triplets) flows and sways; 16ths drive; dotted rhythms gallop.
+
+## Production toolkit (from 90 Synthet shorts; full notes with sources in production-learnings.md)
+
+Always our own soundfont samples, never recordings ("keep our samples"): rebuild a famous sound's feel
+(tempo, rhythm, register, instrument family), not the record.
+
+- **Groove.** Hats drive it: vary velocity (beats 100, 8ths 80, 16ths 50-60), one open hat per bar on step 14
+  that the next closed hat cuts; swap hats for a ride to lift a section; shaker/tambourine panned out on top.
+  Ghost notes: snare 25-40 vel between backbeats, 0.25-step muted-guitar or chord stabs on 3, 6, 10. Swing the
+  whole song or nothing (off 8ths at 2.67 of 4, off 16ths about +0.18 step). Humanize +-0.05 step, vel +-8.
+  A drum break alone at the start reads as "the groove" (funk breaks, bongo intros).
+- **Bass.** Root on step 0, then octave pops, 5th and 7th, syncopated; a new bass note cuts the last (never let
+  low notes overlap). Organ root+5th on the offbeats = 90s house; offbeat octave bass = bounce.
+- **Harmony.** Change only the bass (IV/V, D/E before A) for a yearning transition; a dim triad a semitone below
+  the target as a passing chord; m7 everywhere softens minor, maj7 loops = lounge/house; sus2/sus4 cycled over
+  one root for intros; the target chord a semitone low as a 0.5-step grace = jazzy approach; pedal bass under
+  moving chords for a bridge; last chorus +1 semitone. Quartal stacks for alien/dungeon.
+- **Melody.** A 2-7 note cell with a fixed rhythm, bent to each chord; leave rests (4+ steps per 2 bars) and
+  fill them with a different instrument (call and response, choir or muted-guitar answer, or rhythm only).
+  A static motif over moving chords gives free extensions and sticks. Hook peaks above C5. Grace "baby notes"
+  (0.5 step, 40-55% vel, a step away) make lines human; an octave-below grace into long notes floats.
+  Harmony voice = diatonic thirds (3 or 4 semitones as the key gives, never a fixed +4); fifths sound neutral.
+- **Arrangement.** Delete layers rather than add; drop bass and kick for the last bar before a chorus; a short
+  silence or extra half-bar before the chorus downbeat; stutter (repeat beat 1 four times) to end a phrase;
+  one sparkle (high bell/celesta note) on bar 1 every 8 bars, not every bar; echo one note by hand (+3, +6
+  steps at 60%, 35%); narrow pans in the build, wide in the chorus; a quiet filler/atmosphere layer always;
+  strum chords (offset notes 10-25 ms); tremolo = re-struck 16ths alternating velocity. Drums sit a few dB
+  under "punchy" (they dominate on speakers).
+- **Odd meters.** 5/4 as 3+2 (accents 0 and 12 of 20); 7/4 as 2+2+2+1 or 4+3, hide the stumble with a fill on
+  beat 7; 6/8 for ballads and sad folk, 3/4 for waltz/tavern; triplet hats over a straight beat feel like a
+  tempo change.
+- **No tool for:** filters, sidechain, pitch bend, glide, distortion, reverse. Fake glide/bends with 32nd
+  chromatic grace notes, sidechain with re-struck pad 8ths ramping up, risers with a fast run into the
+  downbeat or a reverse cymbal (GM 119).
