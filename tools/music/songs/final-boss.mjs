@@ -60,12 +60,13 @@ if (CRAZY) Object.assign(instruments, {
 });
 
 // the Main Theme's phrases (written as there, one unit = an 8th of a theme bar); phrases end high
-const THEME_A = { ch: ['Em', 'C', 'G', 'D/F#', 'Em', 'Am', 'C', 'B'], mel: [
-  'B4:3 E5:1 F#5:2 G5:2', 'E5:3 D5:1 G5:4', 'D5:3 B4:1 D5:2 G5:2', 'F#5:2 E5:2 A5:4',
-  'B4:3 E5:1 G5:2 B5:2', 'A5:3 G5:1 E5:2 A5:2', 'G5:3 F#5:1 E5:2 G5:2', 'F#5:4 D#5:2 B5:2'] };
-const THEME_B = { ch: ['C', 'D', 'Bm', 'Em', 'Am', 'D', 'G', 'B'], mel: [
-  'G5:2 E5:2 C6:3 B5:1', 'A5:4 F#5:2 A5:2', 'F#5:2 B5:2 D6:3 C#6:1', 'B5:6 G5:1 A5:1',
-  'C6:3 B5:1 A5:2 C6:2', 'F#5:2 A5:2 D6:2 C6:2', 'B5:3 A5:1 G5:2 B5:2', 'D#5:2 F#5:2 B5:4'] };
+// one chord per bar here (the theme's half-bar sus/passing chords merged), fine under rock power chords
+const THEME_A = { ch: ['Em', 'Em/D', 'C', 'B7', 'Em', 'Am', 'C', 'B7'], mel: [
+  'B4:3 E5:1 F#5:2 G5:2', 'E5:3 G5:1 B5:4', 'E5:3 A5:1 B5:2 C6:2', 'B5:4 A5:2 B5:2',
+  'B4:3 E5:1 F#5:2 G5:2', 'C6:3 B5:1 A5:2 G5:2', 'G5:2 B5:2 A5:2 D6:2', 'B5:6 A5:1 B5:1'] };
+const THEME_B = { ch: ['C', 'D', 'Bm', 'Em', 'C', 'D', 'Cm', 'B7'], mel: [
+  'E5:2 G5:2 B5:4', 'A5:3 F#5:1 D5:2 A5:2', 'F#5:3 A5:1 B5:4', 'G5:2 E5:2 B5:4',
+  'C6:3 B5:1 G5:2 B5:2', 'F#5:2 A5:2 D6:4', 'C6:3 G5:1 Eb5:2 G5:2', 'E5:2 F#5:2 A5:2 B5:2'] };
 
 // each section: bars (chord names), the melody (theme bars), how many boss bars one theme bar takes
 const twice = a => a.flatMap(x => [x, x]);
@@ -94,7 +95,7 @@ for (const sec of SECTIONS) {
       [0, t, f].forEach(iv => ev('organ', b, 15.8, r + 12 + iv, 0.6));
       ev('timp', b, 2, drum(r), 0.8); ev('timp', b + 3, 2, drum(r), 0.55);
       if (bi === 0) melody(events, 'celesta', b, 'B5:3 E6:1 F#6:2 G6:2', 0.7, { scale: 2 });
-      if (bi === 1) melody(events, 'celesta', b, 'E6:3 D6:1 G6:4', 0.7, { scale: 2 });
+      if (bi === 1) melody(events, 'celesta', b, 'E6:3 G6:1 B6:4', 0.7, { scale: 2 });
       if (bi >= 2) for (let k = 0; k < 16; k += 2) ev('ostinato', b + k, 1.6, r + (k % 4 ? 12 : 0), 0.4 + bi * 0.12);
       if (last) for (let k = 8; k < 16; k++) ev('snare', b + k, 1, 0, 0.4 + (k - 8) * 0.07);
       return;
