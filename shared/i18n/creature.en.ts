@@ -48,7 +48,7 @@ export const creatureEn: Record<string, string> = {
   'ce.addSkill': '+ skill',
   'ce.remove': 'Remove',
   'ce.defenses': 'Defenses and senses',
-  'ce.dmgHint': 'Click a damage type: resistant, immune, vulnerable, normal.',
+  'ce.dmgHint': 'Click a damage type: resistant, immune, vulnerable, normal. Bludgeoning, piercing and slashing also have "only against nonmagical attacks".',
   'ce.dmg.resist': 'Resistant',
   'ce.dmg.immune': 'Immune',
   'ce.dmg.vulnerable': 'Vulnerable',

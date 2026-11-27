@@ -79,7 +79,7 @@ test('statblock: the 2014 Monster Manual layout', () => {
   assert.deepEqual(s.saves, { con: 3 });
   assert.deepEqual(s.saveProf, ['con']);
   assert.deepEqual(s.skills, { stealth: 5, perception: 2 });
-  assert.deepEqual(s.resist, ['bludgeoning', 'cold', 'piercing', 'slashing']);
+  assert.deepEqual(s.resist, ['cold', 'nonmagical bludgeoning', 'nonmagical piercing', 'nonmagical slashing']); // "from nonmagical attacks" kept
   assert.deepEqual(t.condImmune, ['frightened']);
   assert.equal(t.senses, 'darkvision 60 ft., passive Perception 12');
   assert.equal(t.cr, '1');

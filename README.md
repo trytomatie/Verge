@@ -190,8 +190,37 @@ has reconnected by itself.
 - **Throw** (action): opens a small menu of what you can throw: thrown weapons (spear, dagger, handaxe,
   javelin: on the bar they are melee only), throwable things in your inventory (flask of oil, alchemist's
   fire, acid, holy water, torch, bottle, rock) and "something nearby" (1d4). Pick one, then the target;
-  beyond normal range you roll with disadvantage. Flasks and other items are used up; a thrown weapon stays
-  on your sheet (no picking it up yet). Holy water only hurts fiends and undead.
+  beyond normal range you roll with disadvantage. Flasks and other items are used up. A thrown weapon leaves
+  your hand: it lands on the target's square (next to it on a miss) as a pile you can pick up from next to it;
+  several throws stack there (two daggers: one pile "Dagger (2)"). Picking it up puts it back in your hand if
+  that hand is free. A weapon "of returning" (and the Dwarven Thrower) flies back by itself. Holy water only
+  hurts fiends and undead.
+- **Weapon rules** (2014 PHB):
+  1. **Ammunition:** bows shoot arrows, crossbows bolts, slings bullets, blowguns needles, from your bag. The
+     bar shows how many are left on the weapon; with none left it's greyed out ("No ammunition"). With
+     several kinds (Arrow and Arrow +1) you pick which to shoot; magic ammunition adds its +1 to hit and damage.
+     When the fight ends you find half of what you shot (rounded down) and the log says how many. Characters
+     made before this rule got 20 arrows / bolts / bullets (10 needles) once if they had none. Monsters without
+     ammunition in their bag shoot without counting.
+  2. **Loading:** a crossbow or blowgun fires once per action (or bonus action / reaction), even with Extra
+     Attack; your other attacks can still use another weapon. The feat Crossbow Expert ignores this for crossbows.
+  3. **Versatile:** a longsword, battleaxe, warhammer, quarterstaff, spear or trident with the other hand free
+     (no shield, no off-hand weapon) deals its bigger die; the bar says "in both hands (versatile)". A throw
+     always uses one hand.
+  4. **Magic against resistance:** monsters that resist bludgeoning, piercing and slashing "from nonmagical
+     attacks" take half from ordinary weapons; magic weapons (+1 and up, magic items), Magic Weapon,
+     Shillelagh, a monk's unarmed strikes from level 6, a moon druid's beast attacks from level 6 and spells
+     get through.
+- **Costly spell components:** spells whose material component has a gold price need it in your bag
+  (Revivify: Diamond (300 gp), Raise Dead: Diamond (500 gp), Stoneskin and Greater Restoration: Diamond dust
+  (100 gp), Chromatic Orb: Diamond (50 gp), Identify: Pearl (100 gp), Find Familiar: Charcoal, incense and
+  herbs (10 gp), and the others from the PHB). Without it the spell is greyed out and says which item it needs.
+  Spells that use the component up remove it when cast (the log says so); the others keep it. Shops can sell
+  them (they are in the item list). Components without a price are covered by your pouch or focus and aren't
+  counted. Scrolls, magic items and innate spells need none.
+- **Give potion** (action, on the bar while you carry a potion): pick a creature next to you (an unconscious
+  ally too) and the potion works on them. With several kinds of potion you pick which one; right-clicking an
+  ally's token offers the same.
 - **Gambit** (gold button): anything not on the bar ("throw flour in the kobold's eyes"). The DM rules
   on it; you have 2 per fight (on your turn) unless the DM changes that. Out of a fight, or while your PC
   isn't in the running one, gambits are free and unlimited. While your turn waits for your initiative roll, roll first. A card above the bar (bottom left) shows
@@ -777,7 +806,9 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   **Duplicate**. The editor shows the stat block live on the right while you fill in name, side, size
   (Large and up make bigger tokens), type, CR (sets the proficiency bonus), AC, HP (hit dice with **Roll**,
   rolled secretly, or **Average**), speed, the six abilities, saves and skills, damage resistances /
-  immunities / vulnerabilities (click a type to cycle; the engine applies them), condition immunities,
+  immunities / vulnerabilities (click a type to cycle; the engine applies them; bludgeoning, piercing and
+  slashing also cycle through "nonmagical": only ordinary weapons are resisted, magic weapons and spells get
+  through, and a pasted 2014 stat block's "from nonmagical attacks" comes in that way), condition immunities,
   senses, languages, attacks (to hit from an ability + proficiency, or your own number; damage dice and
   type, extra damage on a hit like "plus 1d6 necrotic" rolled with its own type; reach or range; the slot in
   front picks its bar icon from every pixel icon we have, searchable by name: sword, food, fire...), multiattack

@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { GameState } from '../shared/types.ts';
 import { migrateSheet } from '../shared/classes/index.ts';
 import { migrateHitDice } from '../shared/hitdice.ts';
+import { ensureAmmo } from '../shared/gear.ts';
 import { cleanTimeText, CLOCK_SIZES, isTimeOf, parseCalendar, TIME_DAY_MAX, type ClockSize } from '../shared/time.ts';
 import { migrateFeeling } from './romance.ts';
 
@@ -83,6 +84,8 @@ function readState(file: string): GameState {
  *  covers, so it can't land in a wall. */
 export function migrate(s: GameState): GameState {
   for (const c of Object.values(s.characters)) if (c.kind === 'pc') migrateSheet(c.sheet), migrateHitDice(c.sheet); // no hit dice count yet = all there
+  // ammunition counts now (shared/gear.ts): a PC with a bow and no arrows gets a stack, once
+  for (const c of Object.values(s.characters)) if (c.kind === 'pc' && !c.sheet.gearRules) (ensureAmmo(c.sheet), (c.sheet.gearRules = true));
   for (const sc of Object.values(s.scenes || {})) {
     for (const t of Object.values(sc.tokens || {})) Object.assign(t, { x: Math.round(t.x), y: Math.round(t.y) });
     // doors (shared/doors.ts): older saves have none; drop broken ones from a hand-edited save

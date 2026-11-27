@@ -23,6 +23,7 @@ export interface Attack {
   range?: string; // "80/320 ft" or "reach 10 ft"; empty = melee 5 ft
   hand?: 'off'; // the off-hand weapon (two-weapon fighting): a bonus action, no ability bonus to damage
   icon?: string; // a pixel icon id the DM chose (icon_lib_weapon_katana); none = picked by the name
+  oneHand?: string; // never stored: weaponsOf's versatile weapon in both hands keeps its one-handed damage here (a throw uses it)
 }
 
 /** Our own minimal 5e sheet, used for PCs and NPCs alike (NPCs simply leave most of it empty). */
@@ -71,6 +72,7 @@ export interface Sheet {
   feats?: SheetFeat[]; // feats taken instead of an Ability Score Improvement (shared/feats.ts)
   attuned?: string[]; // names of the magic items it is attuned to (at most 3; shared/magic.ts)
   itemFx?: Applied; // what magic items added to AC, speed, scores and max HP (shared/magic.ts syncItems)
+  gearRules?: boolean; // under the equipment rules (shared/gear.ts: ammunition, loading, versatile, thrown, spell components); set by creation, once on load with starting ammunition (server/store.ts)
 }
 
 /** A creature's own spellcasting (NPC stat blocks; PCs get theirs from the class). Spells cast with slots are
@@ -307,7 +309,7 @@ export interface Token {
   size: number; // cells per side (1 = medium on 5 ft squares, 5 on fine scenes: shared/grid.ts sizeCells)
   hidden?: boolean; // DM-only
   facing?: 'down' | 'up' | 'left' | 'right';
-  loot?: { items: string[]; gold: number }; // a loot pile (chest/bag marker): players next to it take from it
+  loot?: { items: string[]; gold: number; thrown?: boolean }; // a loot pile (chest/bag marker): players next to it take from it; thrown: a thrown weapon landed here (picking it up puts it back in hand)
   // a map object (bed, crate, door) on a marker token: its picture stands on the token's square and sorts with the
   // creatures by depth (client/src/map/tokens.ts). px: the picture's pixels per 5 ft square. door: shown only while
   // the door on its square is closed (an open door leaves the doorway painted in the map; Scene.doors blocks).
@@ -531,6 +533,7 @@ export interface Economy {
   attacks?: number; // weapon attacks left from this turn's Attack action (Extra Attack; server/rules/classes.ts hooks.attacks)
   hasteAction?: boolean; // Haste: one more action this turn (one weapon attack, Dash, Disengage or Hide)
   spells?: ('A' | 'A0' | 'B')[]; // spells cast this turn: A = leveled with the action, A0 = action cantrip, B = bonus action (shared/hotbar.ts spellBlock)
+  loaded?: ('action' | 'bonus' | 'reaction')[]; // a loading weapon (crossbow) fired with these this turn: one shot each (shared/gear.ts loadingOf)
 }
 
 export interface Combat {

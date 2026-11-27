@@ -25,6 +25,7 @@ import { kitDe } from './kit.de.ts';
 import { timeDe } from './time.de.ts';
 import { romanceDe } from './romance.de.ts';
 import { restDe } from './rest.de.ts';
+import { gearDe } from './gear.de.ts';
 import { flowDe } from './flow.de.ts';
 import { classUiDe } from './classui.de.ts';
 
@@ -52,6 +53,7 @@ export const de: Record<string, string> = {
   ...timeDe, // die Tageszeit
   ...romanceDe, // Beziehungen: Romanze, Vorlieben, Stufen
   ...restDe, // Trefferwürfel, die Karte der kurzen Rast
+  ...gearDe, // ammunition, loading, thrown weapons, spell components, giving potions
   ...classUiDe, // Zauber vorbereiten, ins Zauberbuch schreiben, bekannte Zauber tauschen
   /* ------------------------------------------------------------ app, login */
   'app.loading': 'Lädt...',
