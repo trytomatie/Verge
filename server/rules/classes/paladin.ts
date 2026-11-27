@@ -219,12 +219,15 @@ function channel(ctx: Ctx, c: Character, me: Token, f: Feature, targets: Token[]
 
 const AURA_FT = 10; // shortcut: 30 ft from level 18 is past the level-12 cap; scale here when levels go higher
 
+/** Conscious: Auras of Protection, Courage and Devotion need it (Warding doesn't). */
+const awake = (c: Character) => !isOut(c) && !has(c, 'unconscious') && !has(c, 'asleep');
+
 /** The paladins whose aura `featureId` covers `c` (themselves included): on the scene, within 10 ft, same
  *  side, conscious unless `asleepToo` (Aura of Warding names no such limit). */
 function aurasOn(s: GameState, c: Character, featureId: string, asleepToo = false) {
   const me = tokenOfChar(s, c.id);
   if (!me) return [];
-  return bodies(s).filter(b => b.c.side === c.side && hasFeature(b.c, featureId) && (asleepToo ? !has(b.c, 'dead') : !isOut(b.c)) && gap(s, b.t, me) <= AURA_FT).map(b => b.c);
+  return bodies(s).filter(b => b.c.side === c.side && hasFeature(b.c, featureId) && (asleepToo ? !has(b.c, 'dead') : awake(b.c)) && gap(s, b.t, me) <= AURA_FT).map(b => b.c);
 }
 
 const AURA_CONDS = [['frightened', 'aura-of-courage'], ['charmed', 'aura-of-devotion']] as const;
@@ -236,7 +239,7 @@ export function immune(c: Character, cond: string, ctx?: Ctx) {
   if (cond === 'diseased') return hasFeature(c, 'divine-health');
   const fid = AURA_CONDS.find(([k]) => k === cond)?.[1];
   if (!fid) return false;
-  return (hasFeature(c, fid) && !isOut(c)) || (!!ctx && aurasOn(ctx.state, c, fid).length > 0);
+  return (hasFeature(c, fid) && awake(c)) || (!!ctx && aurasOn(ctx.state, c, fid).length > 0);
 }
 
 /** A creature that walked into an aura already frightened / charmed loses it (each turn start and end). */

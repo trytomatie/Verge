@@ -380,3 +380,83 @@ test('races (new): Brave (frightened) and Dwarven Resilience (poisoned) give adv
   assert.equal(dice('dwarf', 'poisoned'), 2);
   assert.equal(dice('halfling', 'poisoned'), 1);
 });
+
+/* ------------------------------------------------------------------ round 2 */
+
+/** Zib's WIS save expression through the real save roller (a minimal ctx). */
+async function zibSave(f: Fight) {
+  const { saveRoll } = await import('../../server/rules/core.ts');
+  let expr = '';
+  const ctx = { state: f.table.state, rng: (n: number) => Math.ceil(n / 2), log() {}, emit(e: { type: string; expr?: string }) { if (e.type === 'roll') expr = e.expr!; } } as never;
+  saveRoll(ctx, f.ch('zib'), 'wis', [], 12);
+  return expr;
+}
+
+test('paladin (regression): Aura of Protection needs a conscious paladin within 10 ft', async () => {
+  const f = fight('paladin', 6, { abilities: { cha: 16 }, noFight: true });
+  assert.match(await zibSave(f), /\+3$/);
+  f.hero().conditions = ['unconscious'];
+  assert.doesNotMatch(await zibSave(f), /\+3$/);
+  f.hero().conditions = ['asleep'];
+  assert.doesNotMatch(await zibSave(f), /\+3$/);
+  f.hero().conditions = ['paralyzed']; // paralyzed is still conscious
+  assert.match(await zibSave(f), /\+3$/);
+  f.hero().conditions = [];
+  Object.assign(f.table.state.scenes.s1.tokens.tz, { x: 3, y: 1 }); // 10 ft
+  assert.match(await zibSave(f), /\+3$/);
+  Object.assign(f.table.state.scenes.s1.tokens.tz, { x: 4, y: 1 }); // 15 ft
+  assert.doesNotMatch(await zibSave(f), /\+3$/);
+});
+
+test('rests: sorcery points only on a long rest, ki and pact slots on a short one', () => {
+  const s = fight('sorcerer', 5, { noFight: true });
+  s.hero().resources = { 'font-of-magic': 3 };
+  s.table.act(DM, { type: 'rest', kind: 'short' });
+  assert.equal(s.hero().resources?.['font-of-magic'], 3);
+  s.table.act(DM, { type: 'rest', kind: 'long' });
+  assert.equal(s.hero().resources?.['font-of-magic'], undefined);
+  const m = fight('monk', 5, { noFight: true });
+  m.hero().resources = { ki: 3 };
+  m.table.act(DM, { type: 'rest', kind: 'short' });
+  assert.equal(m.hero().resources?.ki, undefined);
+});
+
+test('druid: Wild Shape keeps concentration on a spell cast before it', () => {
+  const f = fight('druid', 4, { spells: ['Hold Person'], mut: big });
+  f.q.push(1);
+  f.use('spell:hold person', [f.foe.token]);
+  f.table.act(DM, { type: 'restoreEconomy', char: 'hero', what: 'all' });
+  assert.equal(err(f.use('feat:wild-shape', [], { item: 'wolf' })), '');
+  assert.ok(f.hero().conditions.includes('concentrating'));
+  assert.deepEqual((f.hero().effects || []).map(e => e.spell), ['hold person']);
+});
+
+test('ranger: Hunter\'s Mark adds to weapon hits, not to a spell attack', () => {
+  const f = fight('ranger', 3, { spells: ["Hunter's Mark", 'Fire Bolt'], mut: big });
+  f.use("spell:hunter's mark", [f.foe.token]);
+  f.q.push(15);
+  f.use('w:0', [f.foe.token]);
+  assert.equal(lastDmg(f).expr, '1d6+3+1d6');
+  f.table.act(DM, { type: 'restoreEconomy', char: 'hero', what: 'action' });
+  f.q.push(15, 15);
+  f.use('spell:fire bolt', [f.foe.token]);
+  assert.equal(lastDmg(f).expr, '1d10');
+});
+
+test('bard: an inspired ally\'s miss by no more than the die turns into a hit', () => {
+  const f = fight('bard', 3, { mut: s => { big(s); s.characters.zib.sheet.attacks = [{ name: 'Club', bonus: 2, damage: '1d4 bludgeoning' }]; s.scenes.s1.tokens.tz = { id: 'tz', charId: 'zib', x: 3, y: 1, size: 1 }; } });
+  assert.equal(err(f.use('feat:bardic-inspiration', ['tz'])), '');
+  assert.ok(f.ch('zib').conditions.includes('inspired'));
+  f.q.push(8, 4); // 10 vs AC 12, the d6 shows 4
+  f.table.act(DM, { type: 'use', char: 'zib', action: 'w:0', targets: [f.foe.token] });
+  assert.ok(kobHp(f) < 300);
+  assert.equal(f.ch('zib').conditions.includes('inspired'), false);
+});
+
+test('eldritch knight: Action Surge allows a second leveled spell in the turn', () => {
+  const f = fight('fighter', 3, { subclass: 'eldritch-knight', spells: ['Magic Missile', 'Shield'], mut: big });
+  assert.equal(err(f.use('spell:magic missile', [f.foe.token])), '');
+  f.use('feat:action-surge');
+  assert.equal(err(f.use('spell:magic missile', [f.foe.token])), '');
+  assert.equal(f.hero().resources?.slot1, 2);
+});
