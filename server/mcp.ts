@@ -105,7 +105,7 @@ const PLAY_CORE = [
   'start_combat', 'monster_turn', 'set_tactics', 'scale_fight', 'next_turn', 'end_combat',
 ];
 export const TOOL_PROFILES: Record<string, Set<string>> = {
-  fight: new Set([...PLAY_CORE, 'death_save', 'start_encounter', 'complete_objective']), // a step finished in a fight is ticked on the spot
+  fight: new Set([...PLAY_CORE, 'death_save', 'start_encounter', 'complete_objective', 'ready_action']), // a step finished in a fight is ticked on the spot
   play: new Set([
     ...PLAY_CORE, 'start_encounter', 'list_encounters', 'encounter', 'scene', 'list_scenes', 'list_npcs', 'rest', 'moment', 'stage_check', 'ambience',
     'give_item', 'give_gold', 'loot_pile', 'list_objects', 'place_object', 'reward', 'approve_player', 'deny_player', 'add_quest', 'update_quest', 'complete_objective', 'journal_entry',
@@ -1025,11 +1025,13 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     // ---- combat (server/rules, see shared/rules-api.ts)
     {
       name: 'start_combat',
-      description: "Start a fight: the engine rolls initiative for the listed tokens (default: every visible one) and starts round 1. Monsters only fight creatures on another side: set_side enemy for whoever fights the party first (a fight of the party against only neutral creatures turns them hostile by itself). Then set_tactics once. Check the enemies with encounter before (the table's difficulty setting is the target); the result rates the fight, and when it says easier than the setting (below the target) call scale_fight (no arguments) right away, before the first enemy turn. Also switch the music to a battle track (music track=...).",
-      shape: { tokens: z.array(tokArg).optional() },
+      description: "Start a fight: the engine rolls initiative for the listed tokens (default: every visible one) and starts round 1. Monsters only fight creatures on another side: set_side enemy for whoever fights the party first (a fight of the party against only neutral creatures turns them hostile by itself). Then set_tactics once. Check the enemies with encounter before (the table's difficulty setting is the target); the result rates the fight, and when it says easier than the setting (below the target) call scale_fight (no arguments) right away, before the first enemy turn. Also switch the music to a battle track (music track=...). surprised = the tokens caught unaware (an ambush): no move or action on their first turn, no reaction until it ends; [] = nobody. Without it, creatures whose every foe is hidden (hidden tokens, Hide) are surprised when their passive Perception is below the hidden foes' Stealth (the engine rolls it).",
+      shape: { tokens: z.array(tokArg).optional(), surprised: z.array(tokArg).optional() },
       fn: a => {
         const ids = tokenIds(a.tokens);
-        return err(ids) ? ids : run('startCombat', { tokens: ids });
+        if (err(ids)) return ids;
+        const surprised = a.surprised ? (a.surprised.length ? tokenIds(a.surprised) : []) : undefined;
+        return surprised && err(surprised) ? surprised : run('startCombat', { tokens: ids, ...(surprised ? { surprised } : {}) });
       },
     },
     { name: 'next_turn', description: 'End the current turn and move to the next combatant.', shape: {}, fn: () => run('nextTurn') },
@@ -1076,6 +1078,39 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
       },
     },
     {
+      name: 'ready_action',
+      description: 'Ready (the action) for a creature you play: action = a hotbar entry (a weapon attack, a spell cast with an action, or Dash, Disengage, Dodge, Hide, Help, Grapple, Shove, Throw); trigger = reach (a foe moves within its reach), range (a foe comes within the entry\'s range), attacks (a foe, or creature, attacks), acts (creature acts on its turn), other (text: what it waits for; you fire it). It goes off with the reaction at the triggering creature before the creature\'s next turn (the engine stops a walk there); a readied spell spends its slot now and needs concentration. fire=true (DM side): the readied action of char goes off now at target (an "other" trigger came).',
+      shape: { char: charArg, action: z.string().optional(), trigger: z.enum(['reach', 'range', 'attacks', 'acts', 'other']).optional(), creature: tokArg.optional(), text: z.string().optional(), item: z.string().optional(), slot: z.number().int().min(1).max(9).optional(), fire: z.boolean().optional(), target: tokArg.optional() },
+      fn: a => {
+        const c = findChar(a.char);
+        if (err(c)) return c;
+        if (a.fire) {
+          const t = a.target ? findToken(a.target) : undefined;
+          if (typeof t === 'string') return t;
+          return run('readyFire', { char: c.id, ...(t ? { target: t.id } : {}) });
+        }
+        const human = humanHolder(st(), c);
+        if (human) return `${c.sheet.name} is played by ${human.name}: never act for them`;
+        if (!a.action || !a.trigger) return 'Give action and trigger';
+        const e = pick(hotbarOf(c.id).entries, a.action, x => x.id, x => x.name, 'hotbar entry');
+        if (err(e)) return e;
+        const who = a.creature ? findToken(a.creature) : undefined;
+        if (who !== undefined && err(who)) return who;
+        return run('ready', { char: c.id, action: e.id, trigger: a.trigger, ...(who ? { who: who.id } : {}), ...(a.text ? { text: a.text } : {}), ...(a.item ? { item: a.item } : {}), ...(a.slot ? { slot: a.slot } : {}) });
+      },
+    },
+    {
+      name: 'set_exhaustion',
+      description: 'A creature\'s exhaustion level 0-6 (level), or delta levels more or fewer (a forced march, no rest, a Frenzy): 1 disadvantage on ability checks, 2 half speed, 3 disadvantage on attacks and saves, 4 HP maximum halved, 5 speed 0, 6 death. A long rest takes one level off by itself.',
+      shape: { char: charArg.optional(), token: tokArg.optional(), level: z.number().int().min(0).max(6).optional(), delta: z.number().int().optional() },
+      fn: a => {
+        const c = findChar(a.char || a.token);
+        if (err(c)) return c;
+        if (a.level === undefined && a.delta === undefined) return 'Give level or delta';
+        return run('setExhaustion', { char: c.id, level: a.level, delta: a.delta });
+      },
+    },
+    {
       name: 'monster_turn',
       description: "The engine plays the current NPC's whole turn from the fight's tactics (a given token must be the one whose turn it is; out of a fight any NPC): moves, attacks, applies damage, then ends the turn (next=false keeps it open, e.g. to add a say). Returns what happened and whose turn it is now; waiting: reaction means a player is deciding on a reaction (Shield): wait_for_events, then next_turn; noFoes means nobody hostile is left: end_combat. An engine-played PC at 0 HP rolls its death save.",
       shape: { token: tokArg.optional(), next: z.boolean().optional() },
@@ -1088,7 +1123,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'set_tactics',
-      description: 'Monster tactics for this fight, once at the start ("kobolds swarm the weakest, flee at half HP; the shaman stays back and casts"). The engine plays monster turns from it; without "weakest" or "casters" it already goes for a foe it reaches that is bloodied or concentrating before the nearest. Keywords: casters first, weakest, flee at half / below 30%, keep distance, hold, finish the downed, aggressive, skirmisher, support, boss.',
+      description: 'Monster tactics for this fight, once at the start ("kobolds swarm the weakest, flee at half HP; the shaman stays back and casts"). The engine plays monster turns from it; without "weakest" or "casters" it already goes for a foe it reaches that is bloodied or concentrating before the nearest. Keywords: casters first, weakest, flee at half / below 30%, keep distance, hold, finish the downed, aggressive, skirmisher, support, boss, grapple (melee monsters grab their target first; a stat block feature naming grapple does the same).',
       shape: { text: z.string() },
       fn: a => run('tactics', { text: a.text }),
     },

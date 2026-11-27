@@ -12,8 +12,8 @@
 import type { Character, Id, OpportunityPause, ReadyAction, Token } from '../../shared/types.ts';
 import type { HotbarEntry } from '../../shared/rules-api.ts';
 import { exhaustionOf } from '../../shared/classes/barbarian.ts';
-import { buildEntries, entrySpell, humanPlays, pickThrowable, turnBlock } from '../../shared/hotbar.ts';
-import { SPELLS, checkBonus } from '../../shared/spells.ts';
+import { READY_TRIGGERS, buildEntries, entrySpell, humanPlays, pickThrowable, readiable, turnBlock } from '../../shared/hotbar.ts';
+import { checkBonus } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { coverOf, darkvisionOf, lightLevels, sees } from '../../shared/vision.ts';
 import { footprint } from '../../shared/collision.ts';
@@ -161,11 +161,6 @@ moveHooks.drag = (ctx, t, path) => {
 
 /* ---------------------------------------------------------------------- ready */
 
-const READY_ACTS = ['act:dash', 'act:disengage', 'act:dodge', 'act:hide', 'act:help', 'act:grapple', 'act:shove', 'act:throw'];
-export const READY_TRIGGERS: ReadyAction['trigger'][] = ['reach', 'range', 'attacks', 'acts', 'other'];
-/** Can this bar entry be readied: a weapon attack, a spell cast with an action, or one of the common actions? */
-export const readiable = (e: HotbarEntry) =>
-  e.kind === 'weapon' || (e.id.startsWith('spell:') && SPELLS[entrySpell(e.id)]?.time === 'action') || READY_ACTS.includes(e.id);
 
 /** Able to take its readied action now: in the fight with its reaction, not knocked out or incapacitated, not asked something else. */
 function canReady(ctx: Ctx, c: Character) {

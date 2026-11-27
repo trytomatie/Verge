@@ -141,7 +141,8 @@ export function DmView({ state, me }: { state: GameState; me: Me }) {
     else if (brush.mode === 'reveal' || brush.mode === 'hide') send({ type: 'fog', [brush.mode]: squares });
     else if (brush.mode === 'door') send({ type: 'doors', add: squares }); // touching cells make one door
     else if (brush.mode === 'area') send({ type: 'area', name: brush.area, add: squares }); // a named area (Fights tab): each box adds to it
-    else if (brush.mode === 'erase') send({ type: 'walls', remove: squares, doors: true }); // walls and doors, one undo step
+    else if (brush.mode === 'erase') send({ type: 'walls', remove: squares, doors: true }); // walls, doors and difficult terrain, one undo step
+    else if (brush.mode === 'rough') send({ type: 'walls', add: squares, rough: true }); // difficult terrain (Scene.rough)
     else {
       // wall or low furniture; a wall line or box leaves the doors it crosses alone
       const doors = brush.shape && new Set(state.scenes[state.activeScene]?.doors?.flatMap(d => d.cells));

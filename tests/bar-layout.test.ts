@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { add, addTool, arrange, clearTool, COLS, DM_TOOLS, isMusicPage, isSoundPage, page, place, remove, ROWS, setTool, TOOL_PAGES, TOOL_SLOTS, toolPages } from '../client/src/player/barLayout.ts';
+import { add, addTool, arrange, clearTool, COLS, DM_TOOLS, DRAWER_ONLY, isMusicPage, isSoundPage, page, place, remove, ROWS, setTool, TOOL_PAGES, TOOL_SLOTS, toolPages } from '../client/src/player/barLayout.ts';
 import { diceRange, splitDamage } from '../client/src/player/dice.ts';
 import type { HotbarEntry } from '../shared/rules-api.ts';
 
@@ -63,7 +63,7 @@ test('no Free tab: free entries close the Actions page; Cantrips lists slot-less
 test('DM tools: page 1 holds the table tools, page 2 the sounds (labelled Sounds), page 3 the music (labelled Music), the rest empty; all full-size', () => {
   const p = toolPages(undefined);
   assert.equal(p.length, TOOL_PAGES);
-  assert.deepEqual([...p[0], ...p[1], ...p[2]].filter(Boolean).sort(), [...DM_TOOLS].sort()); // every tool once
+  assert.deepEqual([...p[0], ...p[1], ...p[2]].filter(Boolean).sort(), DM_TOOLS.filter(x => !DRAWER_ONLY.includes(x)).sort()); // every tool once (the drawer-only ones in the drawer)
   assert.equal(p[0][0], 'reveal');
   assert.ok(p[1].filter(Boolean).every(x => x!.startsWith('sfx:')));
   assert.ok(p.every(l => l.length === TOOL_SLOTS));

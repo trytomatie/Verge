@@ -84,7 +84,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
   // the Line / Box switches: the Wall, Furniture and Erase brushes draw that shape instead of painting (map/wallshape.ts)
   const [shape, setShape] = useState<Brush['shape']>(brush?.shape);
   const [surfKind, setSurfKind] = useState<NonNullable<Brush['surface']>>(brush?.surface || 'fire'); // what the ground brush puts down
-  const walled = (m: Brush['mode']) => m === 'wall' || m === 'low' || m === 'erase';
+  const walled = (m: Brush['mode']) => m === 'wall' || m === 'low' || m === 'rough' || m === 'erase';
   const shapeTool = (s: 'line' | 'rect', icon: string): Def => ({
     icon, label: t(s === 'line' ? 'dm.tool.wallLine' : 'dm.tool.wallRect'), tip: t(s === 'line' ? 'dm.tool.wallLineTip' : 'dm.tool.wallRectTip'), on: shape === s, toggle: true,
     run: () => {
@@ -125,6 +125,7 @@ export function ToolsBar({ state, dm, brush, setBrush: setBrushRaw, hidden, setH
       case 'hide': return brushTool('hide', 'icon_dm_fog_hide');
       case 'wall': return brushTool('wall', 'icon_dm_wall');
       case 'low': return brushTool('low', 'icon_dm_low');
+      case 'rough': return brushTool('rough', 'icon_dm_rough'); // difficult terrain (label until its icon is drawn)
       case 'door': return brushTool('door', 'icon_dm_door'); // label until its icon is drawn
       case 'erase': return brushTool('erase', 'icon_dm_wall_erase');
       case 'wallLine': return shapeTool('line', 'icon_dm_wall_line'); // labels until their icons are drawn

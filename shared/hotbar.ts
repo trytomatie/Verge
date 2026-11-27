@@ -2,7 +2,7 @@
 // it, the engine (server/rules) resolves `use` through the same entries, so both agree on what exists.
 import { english, msg } from './i18n/index.ts';
 import type { Hotbar, HotbarEntry, Throwable } from './rules-api.ts';
-import type { Attack, Character, Economy, GameState, Id, Player } from './types.ts';
+import type { Attack, Character, Economy, GameState, Id, Player, ReadyAction } from './types.ts';
 import { SPELLS, dayKey, innateOf, innateSpells, mod, rangeOf, ridersOf, spellCount, spellDice, spellKey, splitDmg, statsOf, title, upcasts, weaponInfo, type SpellDef } from './spells.ts';
 
 import { CLASSES, FEATURES, alwaysPrepared, type Feature } from './classes/index.ts';
@@ -35,6 +35,13 @@ export const COMMON: { id: string; name: string; target: HotbarEntry['target']; 
   { id: 'ready', name: 'Ready', target: 'self' }, // the bar opens a "what and when?" form; it sends the `ready` action
   { id: 'talk', name: 'Talk', target: 'token' }, // a free action: address one creature (the AI DM answers)
 ];
+
+/** Ready (server/rules/bactions.ts): the triggers, and what can be readied (a weapon attack, a spell cast with an
+ *  action, or one of the common actions). The bar's Ready form offers the same. */
+export const READY_TRIGGERS: ReadyAction['trigger'][] = ['reach', 'range', 'attacks', 'acts', 'other'];
+const READY_ACTS = ['act:dash', 'act:disengage', 'act:dodge', 'act:hide', 'act:help', 'act:grapple', 'act:shove', 'act:throw'];
+export const readiable = (e: HotbarEntry) =>
+  e.kind === 'weapon' || (e.id.startsWith('spell:') && SPELLS[entrySpell(e.id)]?.time === 'action') || READY_ACTS.includes(e.id);
 
 /** Weapons from the sheet (spells listed as attacks are left out), plus an unarmed strike. */
 export function weaponsOf(c: Character): Attack[] {

@@ -204,7 +204,8 @@ function Row({ it, armed, onPick, onDone }: { it: MenuItem; armed: boolean; onPi
 /* ------------------------------------------------------------------ the DM's items */
 
 // the conditions offered (5e plus the engine's own); ones a creature has that aren't listed are added
-const CONDS = ['prone', 'poisoned', 'restrained', 'grappled', 'frightened', 'charmed', 'blinded', 'deafened', 'stunned', 'paralyzed', 'incapacitated', 'invisible', 'asleep', 'concentrating', 'hidden', 'blessed', 'baned', 'outlined'];
+// surprised: marked before a fight starts, it holds for the creature's first turn (server/rules/bactions.ts)
+const CONDS = ['prone', 'poisoned', 'restrained', 'grappled', 'frightened', 'charmed', 'blinded', 'deafened', 'stunned', 'paralyzed', 'incapacitated', 'invisible', 'asleep', 'concentrating', 'hidden', 'blessed', 'baned', 'outlined', 'surprised'];
 const SIDES: Side[] = ['enemy', 'neutral', 'party'];
 
 /** The first free square around a token (rings outward), for a duplicate. */
@@ -253,12 +254,24 @@ export function dmTokenItems(state: GameState, tokenId: Id, h: { openCard: () =>
       { label: t('tm.damage'), on: n => send({ type: 'setHp', char: c.id, delta: -n }) },
       { label: t('tm.heal'), on: n => send({ type: 'setHp', char: c.id, delta: n }) },
     ] });
-    const list = [...CONDS, ...c.conditions.filter(x => !CONDS.includes(x) && x !== 'down' && x !== 'dead' && !x.startsWith('mark:'))];
+    const list = [...CONDS, ...c.conditions.filter(x => !CONDS.includes(x) && x !== 'down' && x !== 'dead' && !x.startsWith('mark:') && !x.startsWith('exhaustion:'))];
     out.push({ id: 'conds', label: t('tm.conditions'), icon: uiIcon('icon_cond_restrained'), hint: c.conditions.length ? String(c.conditions.length) : undefined, sub: list.map(x => {
       const on = c.conditions.includes(x);
       return { id: `cond:${x}`, label: condName(x), icon: condIcon(x), checked: on, keep: true,
         on: () => send({ type: 'setConditions', char: c.id, conditions: on ? c.conditions.filter(y => y !== x) : [...c.conditions, x] }) };
     }) });
+    // exhaustion levels 0-6 (server/rules/bactions.ts: the effects, HP maximum halved at 4, death at 6)
+    const tired = Number(c.conditions.find(x => x.startsWith('exhaustion:'))?.slice(11)) || 0;
+    out.push({ id: 'exhaustion', label: t('tm.exhaustion'), icon: condIcon('exhaustion'), hint: tired ? String(tired) : undefined, sub: [0, 1, 2, 3, 4, 5, 6].map(n => ({
+      id: `exh:${n}`, label: n ? t('tm.exhaustionLevel', { n }) : t('tm.exhaustionNone'), checked: n === tired, on: () => send({ type: 'setExhaustion', char: c.id, level: n }),
+    })) });
+    // a readied action whose trigger is the DM's to call: it goes off now, at a creature
+    if (c.ready) {
+      const sc = state.scenes[state.activeScene], me = tokenOfChar(state, c.id);
+      const near = Object.values(sc?.tokens || {}).filter(o => o.id !== me?.id && o.charId && !o.prop).sort((a, b) => (me ? gapFt(state, me, a) - gapFt(state, me, b) : 0)).slice(0, 8);
+      const fire = (target?: Id) => () => void send({ type: 'readyFire', char: c.id, ...(target ? { target } : {}) });
+      out.push({ id: 'readyFire', label: t('tm.readyFire'), icon: uiIcon('icon_stat_init'), ...(c.ready.who ? { on: fire(c.ready.who) } : { sub: near.map(o => ({ id: `ready:${o.id}`, label: charOfToken(state, o.id)?.sheet.name || o.name || '?', on: fire(o.id) })) }) });
+    }
   }
   // a map object with a side picture: turn it 90 degrees
   if (tk.prop?.side) out.push({ id: 'turn', label: t('obj.turn'), icon: uiIcon('icon_skill_acrobatics'), on: () => send({ type: 'updateToken', token: tk.id, facing: tk.facing === 'right' ? 'left' : tk.facing === 'left' ? 'down' : 'right' }) }); // front, right, left
@@ -329,7 +342,7 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
     return { id: e.id, label: entryName(e), icon: ic.src, small: !ic.big, disabled: e.disabled ? tm(e.disabled) : undefined, ...extra };
   };
   if (me && tk.id === me.id) {
-    const self = hb.entries.filter(e => e.target === 'self');
+    const self = hb.entries.filter(e => e.target === 'self' && e.id !== 'act:ready'); // Ready asks what and when: from the bar
     return [
       { id: 'sheet', label: t('tm.sheet'), icon: uiIcon('icon_stat_prof'), on: h.sheet },
       { id: 'inv', label: t('pl.inventory'), icon: uiIcon('icon_stat_gold'), on: h.inventory },

@@ -122,15 +122,17 @@ const DRAW = ['draw_pen', 'draw_line', 'draw_rect', 'draw_circle', 'draw_text', 
 const SURFACE = ['surface', 'surfaceKind'];
 // the Show collision switch (map/showCollision.ts); page 1, row 3's last slot
 const COLLISION = ['showCollision'];
+/** Tools only in the drawer and their group, not on the default pages (page 1 is full): the difficult terrain brush (Scene.rough). */
+export const DRAWER_ONLY = ['rough'];
 /** Every DM tool (the "All tools" drawer's order). */
-export const DM_TOOLS = [...ROW1, ...ROW2, ...DRAW, ...SURFACE, ...COLLISION, ...SOUNDS, ...MUSIC];
+export const DM_TOOLS = [...ROW1, ...ROW2, ...DRAW, ...SURFACE, ...COLLISION, ...DRAWER_ONLY, ...SOUNDS, ...MUSIC];
 export type ToolPages = Layout[];
 
 /** The drawer's groups. A whole group can go onto a slot as `group:<id>`: a dropdown slot that opens its tools.
  *  `npc` lists the NPC library (filled in by the tools bar). */
 export const TOOL_GROUPS: { id: string; tools: string[] }[] = [
   { id: 'fog', tools: ['reveal', 'hide', 'size', 'revealAll', 'fogAll', 'fogAuto'] },
-  { id: 'walls', tools: ['wall', 'low', 'door', 'erase', 'wallLine', 'wallRect', 'kitTile', ...COLLISION] },
+  { id: 'walls', tools: ['wall', 'low', 'door', 'erase', 'wallLine', 'wallRect', 'kitTile', ...DRAWER_ONLY, ...COLLISION] },
   { id: 'scene', tools: ['prep', 'hidden'] },
   { id: 'fight', tools: ['startFight', 'nextTurn', 'endFight', 'restore'] },
   { id: 'rest', tools: ['shortRest', 'longRest'] },

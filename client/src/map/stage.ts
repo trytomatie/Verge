@@ -304,7 +304,7 @@ export class MapStage {
     this.zonesL.update(sc, !!this.state.settings.surfaces); // spell zones: Spirit Guardians, Cloudkill drifting, Web, Darkness, Fog Cloud...
     this.surfL.update(sc, !!this.state.settings.surfaces); // surfaces on the ground (optional rule)
     const dm = this.p.me.role === 'dm';
-    const fs = JSON.stringify([gs, dm, sc.fog?.revealed, dm && sc.walls, dm && sc.low, dm && sc.doors?.map(d => d.cells), dm && objectCells(sc).sig]);
+    const fs = JSON.stringify([gs, dm, sc.fog?.revealed, dm && sc.walls, dm && sc.low, dm && sc.rough, dm && sc.doors?.map(d => d.cells), dm && objectCells(sc).sig]);
     if (fs !== this.fogSig) {
       this.fogSig = fs;
       this.drawFog(sc, dm);
@@ -496,7 +496,7 @@ export class MapStage {
       f.fill(dm ? { color: 0x0a1028, alpha: 0.55 } : { color: 0x07080c, alpha: 1 });
     }
     const obj = dm ? objectCells(sc) : null;
-    if (dm && (sc.walls?.length || obj?.sig)) {
+    if (dm && (sc.walls?.length || obj?.sig || sc.rough?.length)) {
       // walls and full map objects red, low furniture (Scene.low, low map objects: no sight block) teal
       const low = new Set([...(sc.low || []), ...(obj?.low || [])]);
       for (const d of sc.doors || []) for (const k of d.cells) low.add(k); // a door overrides the wall under it (drawn by doors.ts)
@@ -525,6 +525,7 @@ export class MapStage {
       };
       squares([...(sc.walls || []), ...(obj?.full || [])].filter(k => !low.has(k)), 0xd04040, 0xff7a7a);
       squares([...(sc.low || []), ...(obj?.low || [])].filter(k => !doorAt(sc, ...(k.split(',').map(Number) as [number, number]))), 0x30b0a0, 0x7ae0d4);
+      squares(sc.rough || [], 0xc89030, 0xf0c060); // difficult terrain the DM painted (amber)
     }
   }
 
@@ -547,7 +548,7 @@ export class MapStage {
       x -= r;
       y -= r;
     }
-    const col = { reveal: 0xfde68a, hide: 0x8ea0e0, wall: 0xef4444, low: 0x46c8be, erase: 0xd1d5db, spawn: 0x86efac, light: 0xffc44d, door: 0xd08a3c, surface: 0x60a5fa, area: 0xc4b5fd, kit: 0xf2c058 }[b.mode];
+    const col = { reveal: 0xfde68a, hide: 0x8ea0e0, wall: 0xef4444, low: 0x46c8be, rough: 0xf0c060, erase: 0xd1d5db, spawn: 0x86efac, light: 0xffc44d, door: 0xd08a3c, surface: 0x60a5fa, area: 0xc4b5fd, kit: 0xf2c058 }[b.mode];
     g.rect(ox + x * size, oy + y * size, n * size, n * size).stroke({ width: 4, color: 0x000000, alpha: 0.55, pixelLine: false });
     g.rect(ox + x * size, oy + y * size, n * size, n * size).stroke({ width: 2, color: col, alpha: 0.95, pixelLine: false });
   }
@@ -568,9 +569,9 @@ export class MapStage {
     let left = -1;
     if (t && c && cur === id && !isDown(c)) {
       const eco = s.combat!.economy[c.id];
-      left = (moveSpeed(c) - (eco?.moved || 0)) / crawlCost(c); // the server's speed (Haste, Dash, grappled...), crawling while prone costs double
+      left = moveSpeed(c) - (eco?.moved || 0); // the server's speed (Haste, Dash, grappled...); crawling (prone) is reachable()'s crawl
     }
-    const sig = t && left >= 0 ? JSON.stringify([t.x, t.y, t.size, left, sc!.grid, Object.values(sc!.tokens).map(o => [o.x, o.y, o.size, this.charOf(o)?.side]), sc!.doors?.map(d => d.open)]) : '';
+    const sig = t && left >= 0 ? JSON.stringify([t.x, t.y, t.size, left, sc!.grid, Object.values(sc!.tokens).map(o => [o.x, o.y, o.size, this.charOf(o)?.side]), sc!.doors?.map(d => d.open), sc!.difficult, c?.conditions.includes('prone')]) : ''; // rough ground and crawling change the costs
     if (sig === this.reachSig) return;
     this.reachSig = sig;
     this.reach.clear();
@@ -586,7 +587,7 @@ export class MapStage {
     const overlaps = near.taken;
     const fine = isFine(g), gap = fine ? 0 : 1;
     const ends = new Set<string>();
-    for (const p of reachable(sc, t, size, left, near.occupied)) {
+    for (const p of reachable(sc, t, size, left, near.occupied, crawlCost(c!) > 1)) {
       if ((p.x === t.x && p.y === t.y) || overlaps(p.x, p.y)) continue;
       this.reach.set(key(p.x, p.y), p.ft);
       this.reachPath.set(key(p.x, p.y), p.path);
@@ -1120,7 +1121,7 @@ export class MapStage {
       this.app.canvas.style.cursor = 'crosshair';
     } else if (this.p.brush) {
       // the brush: what this drag painted so far, and the footprint under the pointer
-      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, low: 0x46c8be, erase: 0x9ca3af, spawn: 0x86efac, light: 0xffc44d, door: 0xd08a3c, surface: 0x60a5fa, area: 0xc4b5fd, kit: 0xf2c058 }[b.mode];
+      const b = this.p.brush, col = { reveal: 0xfde68a, hide: 0x1e2a5a, wall: 0xef4444, low: 0x46c8be, rough: 0xf0c060, erase: 0x9ca3af, spawn: 0x86efac, light: 0xffc44d, door: 0xd08a3c, surface: 0x60a5fa, area: 0xc4b5fd, kit: 0xf2c058 }[b.mode];
       const d = this.drag;
       if (d?.kind === 'brush') {
         for (const k of d.painted) square(...(k.split(',').map(Number) as [number, number]));

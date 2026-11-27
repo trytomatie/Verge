@@ -158,7 +158,7 @@ test('grapple: a monster whose tactics or stat block say "grapple" grabs its tar
   assert.equal(t.cur(), k.char);
   t.q.push(18, 2); // the grapple: 20 vs Wen's 5
   const r = t.table.act(AI, { type: 'monsterTurn', next: false });
-  assert.ok(r.ok, r.error);
+  assert.ok(r.ok, r.error ?? '');
   assert.ok(t.ch('wen').conditions.includes('grappled'), JSON.stringify(r.data));
   assert.equal(t.ch('wen').grappledBy, k.char);
   // held by a bystander, with no foe in reach: it tries to break free instead of standing there
@@ -189,7 +189,7 @@ test('ready: a player readies an attack for a foe coming within reach; the walk 
   assert.equal(t.table.act(P1, { type: 'ready', char: 'wen', action: 'act:talk', trigger: 'reach' }).errorKey, 'err.cantReady');
   assert.equal(t.table.act(P1, { type: 'ready', char: 'wen', action: 'w:0', trigger: 'soon' }).errorKey, 'err.readyTrigger');
   const r = t.table.act(P1, { type: 'ready', char: 'wen', action: 'w:0', trigger: 'reach' });
-  assert.ok(r.ok, r.error);
+  assert.ok(r.ok, r.error ?? '');
   assert.equal(t.cb().economy.wen.action, false);
   assert.deepEqual(t.ch('wen').ready, { action: 'w:0', trigger: 'reach' });
   assert.match(t.log(), /readies Longsword: when a foe moves within reach/);
@@ -465,7 +465,7 @@ test('cover on DEX saves: a crate between a cone\'s origin and the target is +2 
   const k = t.place(3, 5);
   t.table.act(DM, { type: 'walls', add: ['2,5'], low: true });
   const r = t.use('zib', 'spell:burning hands', { at: [3, 5] });
-  assert.ok(r.ok, r.error);
+  assert.ok(r.ok, r.error ?? '');
   const save = t.events.filter(e => e.type === 'roll' && e.label === 'DEX save').at(-1) as { expr: string } | undefined;
   assert.equal(save!.expr, '1d20+2+2'); // DEX +2, cover +2
   assert.ok(k);
