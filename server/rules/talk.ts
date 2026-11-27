@@ -66,7 +66,10 @@ export const talkHandlers: Record<string, Handler> = {
       const d = (t: (typeof pcs)[number]['t']) => (tok ? gap(s, tok, t) : 0);
       to = pcs.sort((p, q) => Number(!!q.c.player) - Number(!!p.c.player) || d(p.t) - d(q.t))[0]?.c.id;
     }
-    s.talk = { id: newId('k'), npc, tokenId: tok?.id, line, to, options, scene: s.activeScene, ...(a.end ? { end: true, closeAt: Date.now() + readMs(line) } : {}) };
+    // conv: one id for the whole conversation (the next line of the same NPC, before it ends); id is per line
+    const prev = s.talk, conv = prev && !prev.end && prev.npc.toLowerCase() === npc.toLowerCase() ? prev.conv || prev.id : undefined;
+    const id = newId('k');
+    s.talk = { id, conv: conv || id, npc, tokenId: tok?.id, line, to, options, scene: s.activeScene, ...(a.end ? { end: true, closeAt: Date.now() + readMs(line) } : {}) };
     say(ctx, npc, line, tok?.id);
     return { data: { id: s.talk.id, answers: to ? s.characters[to].sheet.name : null, options: options.length, ...(a.end ? { ended: true } : {}) } };
   },

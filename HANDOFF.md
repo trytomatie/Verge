@@ -72,14 +72,14 @@ other PCs and runs the table).
   Body, Wholeness of Body, Tranquility, Shadow Step, Cloak of Shadows, disciplines at 6 / 11 with a ki menu for
   extra ki); Slow Fall, Ki-Empowered Strikes and wall / water running only tell the DM.
   Extra Attack for every class: hook `attacks(c)`, the rest of the Attack action in `Economy.attacks`.
+  Bard is done to level 12 (Countercharm, Magical Secrets as level-up spell picks, Valor Extra Attack).
+  Sorcerer is done to level 12 (third Metamagic pick `metamagic-10`, Elemental Affinity, Bend Luck).
+  Druid is done to level 12 (Moon CR 2-4 beasts and Elemental Wild Shape, Land circle spells to 9, Land's
+  Stride, Nature's Ward); Primal Strike is text only (no magical-attack flag in the engine yet).
   Paladin is done to level 12 (Extra Attack, Auras of Protection / Courage / Devotion / Warding, Improved
   Divine Smite, oath spells to 9); Relentless Avenger only tells the DM (no out-of-turn moves for players).
   Barbarian is done to level 12 (Extra Attack, Fast Movement, Feral Instinct, Brutal Critical, Relentless Rage,
   Mindless Rage, Intimidating Presence, Aspect of the Beast); Aspect of the Eagle / Wolf and Spirit Walker are narrated.
-  Bard is done to level 12 (Countercharm, Magical Secrets as level-up spell picks, Valor Extra Attack).
-  Druid is done to level 12 (Moon CR 2-4 beasts and Elemental Wild Shape, Land circle spells to 9, Land's
-  Stride, Nature's Ward); Primal Strike is text only (no magical-attack flag in the engine yet).
-  Sorcerer is done to level 12 (third Metamagic pick `metamagic-10`, Elemental Affinity, Bend Luck).
   Cleric is done to level 12 (Destroy Undead, Divine Strike in its own type, Potent Spellcasting, every domain's
   6th-level feature, domain spells to 9); Divine Intervention rolls, the DM grants the miracle.
   Ranger is done to level 12 (Extra Attack, second Favored Enemy, Land's Stride saves, Hide in Plain Sight, Defensive
@@ -447,11 +447,21 @@ other PCs and runs the table).
   PC's own memory): distances/reach/cover from core `gap` / `reachOf` / `coverAc` on the filtered state; targets
   resolve only among the view's tokens. Per-seat cursor in memory (log n, turn stamp, talk, ask): `wakeReasons`
   (own turn via `actingChar`, a reaction `ask`, a talk `to` the PC with options, a say/narration naming the PC's
-  first name or `→ PC`, out of a fight a DM/narration line ending in "?"; seat-to-seat speech stops waking after
-  `BANTER` = 4 lines in a row). `wait_for_my_turn` consumes; `POST /mcp/player/peek {timeout_s, status, note,
+  first name or `→ PC`, out of a fight a line ending in "?" from anyone but a player or a seat, not said `→`
+  someone and not the open talk's line to one PC (a companion the DM voices asking "Hiro, everyone?" stalled a
+  session; nicknames still don't match); seat-to-seat speech stops waking after `BANTER` = 4 lines in a row; a
+  plain say to the group wakes nobody, so the DM rules (`ANSWER_TEXT` in shared/connect.ts, the dm skill) tell
+  the AI DM to name the PC or use say / talk `to=`: a live session stalled on "Morning, darlings ..." 2026-11-27). `wait_for_my_turn` consumes; `POST /mcp/player/peek {timeout_s, status, note,
   skip}` is the runner's non-consuming long-poll (also reports `turn.open` = its turn was handed over and is still
   running; `status` = the runner's word for the card). Online: any seat request sets `Player.online`, 120 s without
   one clears it. memory.ts `ownGate`: a player may `memoryRemember` / `memoryForget` its own PC's memory only.
+  Seat `say` / `choose` take `remember` (`withNote`: the action first, the note only when it went
+  through, "Noted:" echoes the stored text, "Already noted." skips a note equal to one kept, ignoring case and
+  punctuation); the persona, the field's text and the runner's `turnPrompt` say
+  lasting things only, never fight moves (Haiku seats wrote a combat diary on every call in the 2026-11-27
+  session; `end_turn` lost the field for that). seat-look shows pinned notes first, then the newest, 6 in all.
+  A seat's note (`by: 'player'`) doesn't bump `Memory.changed`, `memoryBlock` leaves those facts out, mcp.ts
+  `compact` drops a player's memoryRemember from the news and aidm.ts `QUIET_ACTIONS` has it (no run).
   `look_at_table` marks seat players "(an AI player ... never act for it)". Runner (`run.ts`): per seat peek ->
   CLI run (prompt on stdin, `turnPrompt`) -> peek(0); a fight turn left open gets up to 2 "still your turn" runs,
   then `end_turn` over MCP; a wake not taken twice is `skip`ped; errors back off 5 s doubling to 2 min. Adapters
@@ -978,11 +988,20 @@ other PCs and runs the table).
   {char, summary?, earlier?}`; `char` = character id, library id or key. Over 40 facts the oldest unpinned fold
   into `earlier` (its newest 800 chars kept); max 20 pins. The AI's changes log a secret `sys` line (`log.memory`,
   `log.memoryFeel(L)`). MCP `remember`, `feel`, `recall`, `forget` (also in `NPC_TOOLS` and the heavy live /
-  dispatch roles); `char` resolves characters, then library NPCs by name. Context: `talkersIn` picks who speaks
+  dispatch roles); `char` resolves characters, then library NPCs by name. `say` / `talk` take `remember` (mcp.ts
+  `noteFor`, after the line: the speaker's token char, else `as` / `npc` as a character, then a library NPC, strictly
+  (exact name or id, else one unique name prefix; never a word inside a name, so an extra called "Guard" isn't "Kobold guard");
+  talk: `about` = the answering PC; say: `to=` (a token: the say rule writes "A → B") or the open talk's PC when
+  the speaker is its NPC; `about=[names]` (findChar, the speaker itself dropped) wins over both; `PROMISE_RE` /
+  `autoPin` (memory.ts) pin a remember= fact (DM and seat, and the seat `remember` tool without pin) that says
+  promised / owes / debt / vow while pins are left (session 2: Sherry's promise went unpinned); `speakerByName` resolves `as`; say shows the speaker's / addressee's block like talk; marks the
+  memory seen; refused or no character = a "Not remembered" line, the speech stays). Context: `talkersIn` picks who speaks
   or is spoken to in wait_for_events' hub entries (say speaker token / name, the "A → B" target, the open
   talk's NPC on a talkReply, a DM-sent talk), `createMemoryContext` shows each `memoryBlock` once per
-  conversation (`Talk.id`), again when `changed` moves or after 30 min; the AI's own memory tool calls mark it
-  seen; the `talk` tool adds the speaker's and the answering PC's. `look_at_table`: `memoryListLine`, and DM /
+  conversation (`Talk.conv`: kept while the same NPC's talk lines go on until it ends; `Talk.id` is new per line,
+  seats and the client key on it), again when `changed` moves or after 30 min; facts are cut with `whole` (no half
+  emoji); the AI's own memory tool calls mark it
+  seen; the `say` / `talk` tools add the speaker's and the addressed PC's. `look_at_table`: `memoryListLine`, and DM /
   scene notes show their newest part (`tail`). Saves: `migrate` fixes fields and `n`. The library card passes
   `libraryId` so its Memory section edits the template's memory. Connect prompts carry `MEMORY_TEXT`
   (`shared/connect.ts`). Tests: `tests/memory.test.ts`, `tests/e2e/memory.spec.ts`.

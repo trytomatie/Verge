@@ -87,6 +87,65 @@ test('remember, feel, recall, forget over MCP; the AI\'s changes leave a secret 
   assert.equal(table.act(P1, { type: 'memoryRemember', char: 'zib', text: 'x' }).ok, false, 'players cannot write memories');
 });
 
+test('say / talk remember=: the speaker keeps the fact in the same call', async () => {
+  const facts = () => table.state.memory?.zib?.facts || [];
+  assert.match(await call('say', { token: 'tz', text: 'You owe me one.', remember: 'Wen owes her a favour' }), /Zib remembers \[f\d+\] \(pinned\) Wen owes her a favour/);
+  assert.equal(facts().at(-1)?.text, 'Wen owes her a favour');
+  assert.match(await call('say', { as: 'zib', text: 'Hm.', remember: 'Saw the cellar door open' }), /Zib remembers .*cellar door/, 'as= finds the character by name');
+  const n = facts().length;
+  const lone = await call('say', { as: 'A voice', text: 'Turn back.', remember: 'x' });
+  assert.match(lone, /Not remembered: no one character or library NPC is called "A voice"/);
+  assert.ok(table.state.log.some(e => /Turn back/.test(e.text)), 'the line is still said');
+  assert.doesNotMatch(await call('say', { token: 'tz', text: 'Quiet now.' }), /remembers/, 'no remember, no fact');
+  assert.equal(facts().length, n);
+  const t = await call('talk', { npc: 'Zib', token: 'tz', line: 'Will you come back?', to: 'Wen', options: [{ text: 'Yes' }, { text: 'No' }], remember: 'Wen promised to come back' });
+  assert.match(t, /Zib remembers \[f\d+\] \(pinned\) Wen promised to come back/);
+  assert.deepEqual(facts().at(-1)?.about, ['wen'], 'talk: about the answering PC');
+  await call('talk_end');
+  // say to=: said to that PC ("Zib → Wen", which wakes an AI player), and the fact is about them
+  assert.match(await call('say', { token: 'tz', text: 'Still owe me.', to: 'tw', remember: 'Wen still owes the favour' }), /Zib remembers .*still owes/);
+  assert.deepEqual(facts().at(-1)?.about, ['wen'], 'say to=: about the PC spoken to');
+  assert.equal(table.state.log.findLast(e => e.kind === 'say')?.who, 'Zib → Wen');
+  assert.equal(facts().at(-1)?.pin, true, 'a debt pins itself');
+  assert.match(await call('say', { token: 'tz', text: 'Tell her.', to: 'tw', remember: 'Told Wen her own real name', about: ['Zib'] }), /Zib remembers \[f\d+\] Told Wen/);
+  assert.deepEqual(facts().at(-1)?.about, undefined, 'about= wins over to= (here: herself, which is no about)');
+  assert.equal(facts().at(-1)?.pin, undefined, 'no promise, no pin');
+  assert.match(await call('say', { token: 'tz', text: 'Hm.', remember: 'x', about: ['Nobody'] }), /Not remembered: about /);
+  // say shows the speaker's memory block like talk, when it is news (here: changed outside the tools)
+  table.act(DM, { type: 'memoryRemember', char: 'zib', text: 'Breakfast is on her tomorrow', pin: true });
+  const sb = await call('say', { token: 'tz', text: 'Morning.' });
+  assert.match(sb, /Memory of Zib .*Breakfast is on her tomorrow/);
+  assert.doesNotMatch(await call('say', { token: 'tz', text: 'Well?' }), /Memory of Zib/, 'once, not on every line');
+  // a speaker without a token: a library NPC by name, like the remember tool (say as= and talk npc=)
+  table.state.library['cellar-rat'] = { ...table.state.library.kob, id: 'cellar-rat', sheet: { ...table.state.library.kob.sheet, name: 'Cellar Rat' } }; // its own NPC: the later tests use the kobold
+  assert.match(await call('say', { as: 'Cellar Rat', text: 'Squeak!', remember: 'The rogue threw bread at him' }), /Cellar Rat remembers \[f\d+\] The rogue threw bread/);
+  assert.match(await call('talk', { npc: 'cellar', line: 'Squeak?', to: 'Wen', options: [{ text: 'No.' }], remember: 'Wen has nothing to eat' }), /Cellar Rat remembers .*nothing to eat/);
+  assert.deepEqual(table.state.memory?.['lib:cellar-rat']?.facts.map(f => f.text), ['The rogue threw bread at him', 'Wen has nothing to eat']);
+  // a word inside a name is not that NPC: an unnamed extra called "Rat" stays nobody
+  assert.match(await call('say', { as: 'Rat', text: 'Squeak.', remember: 'x' }), /Not remembered: no one/);
+  assert.equal(table.state.memory?.['lib:cellar-rat']?.facts.length, 2);
+  await call('talk_end');
+  delete table.state.library['cellar-rat'];
+  delete table.state.memory!['lib:cellar-rat'];
+});
+
+test('an AI seat\'s own notes stay the player\'s: no new block for the DM, left out of it', () => {
+  const t = createTable(makeState());
+  t.act(P1, { type: 'claim', char: 'wen' });
+  t.act(DM, { type: 'memoryRemember', char: 'wen', text: 'Owes Zib a favour' });
+  const ctx = createMemoryContext();
+  assert.equal(ctx.lines(t.state, ['wen']).length, 1);
+  assert.equal(t.act(P1, { type: 'memoryRemember', char: 'wen', text: 'Round 3: stabbed a kobold' }).ok, true);
+  assert.deepEqual(ctx.lines(t.state, ['wen']), [], 'a player note is no change for the DM context');
+  assert.doesNotMatch(memoryBlock(t.state, 'wen'), /stabbed/, 'and not in the block');
+  assert.match(memoryBlock(t.state, 'wen'), /Owes Zib a favour/);
+  const t2 = createTable(makeState());
+  t2.act(P1, { type: 'claim', char: 'wen' });
+  t2.act(P1, { type: 'memoryRemember', char: 'wen', text: 'Only mine' });
+  assert.equal(memoryBlock(t2.state, 'wen'), '', 'only player notes: no block at all');
+  assert.deepEqual(createMemoryContext().lines(t2.state, ['wen']), []);
+});
+
 test('players never get memories; the DM does', () => {
   assert.ok(table.state.memory?.zib);
   assert.equal(viewFor(table.state, { role: 'player', id: 'p1' }).memory, undefined);
@@ -200,7 +259,25 @@ test('context block: when a character with memory speaks or is spoken to, wait_f
   evs = await call('wait_for_events', { since, timeout_s: 5 });
   assert.match(evs, /player Chris \(as Wen\) says: "I did\."/);
   assert.doesNotMatch(evs, /Memory of/);
+  // the NPC's next line is the same conversation (Talk.conv): no block again, though each line has a new id
+  const firstConv = table.state.talk!.conv;
+  const tk2 = await call('talk', { npc: kname, token: k.token, line: 'Stay a while.', to: 'Wen', options: [{ text: 'Fine.' }] });
+  assert.equal(table.state.talk!.conv, firstConv);
+  assert.doesNotMatch(tk2, /Memory of/);
   table.act(DM, { type: 'talkEnd' });
+  // after it ends, a new talk is a new conversation: shown again
+  const tk3 = await call('talk', { npc: kname, token: k.token, line: 'Back again?', to: 'Wen', options: [{ text: 'Yes.' }] });
+  assert.notEqual(table.state.talk!.conv, firstConv);
+  assert.match(tk3, /Memory of Kobold/);
+  table.act(DM, { type: 'talkEnd' });
+});
+
+test('a fact cut at its length limit never keeps half an emoji', () => {
+  const text = 'x'.repeat(299) + '😀 and more';
+  assert.equal(table.act(DM, { type: 'memoryRemember', char: 'zib', text }).ok, true);
+  const f = table.state.memory!.zib.facts.at(-1)!.text;
+  assert.equal(f, 'x'.repeat(299), 'the emoji that would be cut in half is dropped');
+  assert.doesNotMatch(tail('😀' + 'y'.repeat(20), 20), /^\.\.\.[\uDC00-\uDFFF]/);
 });
 
 test('talkersIn and the context tracker without MCP: speaker by name, "A → B", talkReply; again after a while', () => {

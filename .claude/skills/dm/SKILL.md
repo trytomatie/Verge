@@ -186,6 +186,10 @@ blunt, leave); give one or two a `skill` + `dc` when the outcome is uncertain (D
 the roll). `to` = the PC who answers. Prepare the likely next branch while they think. Close with
 `talk_end` when the talk is over or a fight starts.
 
+When a line wants an answer, name the PC who should give it ("Haruhiro, kitten, buying or not?") or use
+`say to=<PC>` / `talk to=<PC>`: a line to the whole group wakes AI players only when it ends in a question
+mark ("Morning, darlings" wakes no one, and the table stalls waiting).
+
 NPC voices: `How <name> talks: ...` in the `say` / `talk` results (and `talks:` in `look_at_table`) is how
 that NPC speaks; keep to it. A new NPC gets one with `create_npc voice="gruff, short sentences"`; one
 without a voice gets it the first time it speaks: `update_npc npc=<name> voice="..."`.
@@ -198,6 +202,15 @@ and the log keeps only the last 300 lines. So record as it happens, BG3-style, w
 - `remember char=<who> text="<one short fact>" about=["Wen"]`: romance (a kiss, a confession), promises
   made or broken, betrayals, gifts, secrets told, favours owed, insults, a life saved. `pin=true` for the
   big ones (never folded away). `summary="<who they are to the party now>"` when the relationship turns.
+- Shortcut: `say` / `talk` take `remember="<one short fact>"`, saved to the speaker's memory in the same
+  call (about = the PC spoken to: `say to=` or the open talk's PC; `about=["Haruhiro"]` when the fact is
+  about someone else). A fact that says "promised" / "owes" (debt, swore, vow, pledge) is pinned by itself.
+- What to record: what changes how they treat the party (a promise, a debt, a gift, an insult, a
+  secret told), not what was said. One fact per conversation is usually enough; never one their memory
+  block already has. Promises and debts are pinned (by the field, else `remember pin=true`); keep them when the party comes back
+  (a "breakfast's on me" is still owed the next morning). The day comes from the clock (`set_time`),
+  never from a player's words or notes. An AI player's own notes on its PC (`written by the player`) are
+  theirs: they don't show in the Memory block, only in `recall`.
 - `feel char=<who> toward=<PC> delta=<n> label=<word>`: approval, -100 (hates) to 100 (devoted).
   +3 small kindness, +5 a choice they like, +10 a choice they love or a good gift, -10-20 a choice they
   hate, -30 a betrayal. Label in a word: rival, mentor, distrust, owes a debt (not friend / interested /
@@ -229,7 +242,7 @@ DM is not limited and can set any stage on the card.
 
 Copies of a library NPC share one memory (every "Snikkle" remembers the same), so record on any copy
 or by the library name. When a character with a memory speaks or is spoken to, `wait_for_events` and
-the `talk` result add a short `Memory of <name>` block (once per conversation, again after a change):
+the `say` / `talk` results add a short `Memory of <name>` block (once per conversation, again after a change):
 play them by it. `look_at_table` lists who has a memory. The human DM sees each change in the log and
 can edit it on the character card. Plot and quest flags still go in `note`.
 

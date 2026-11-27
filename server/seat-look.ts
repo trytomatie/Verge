@@ -156,7 +156,10 @@ export function seatLook(s: GameState, pid: Id, label: string): string {
   const m = s.memory?.[memKey(me)]; // the PC's own memory only (others' stay DM-only)
   if (m && (m.facts.length || m.summary)) {
     L.push(`Your notes (remember adds one; recall shows all):${m.summary ? ` ${cut(m.summary, 200)}` : ''}`);
-    for (const f of m.facts.slice(-6)) L.push(`  - ${said(f.text, 160)}`);
+    // pinned ones first (promises, debts: never pushed out by newer notes), then the newest others, 6 in all
+    const pins = m.facts.filter(f => f.pin).slice(-6), rest = m.facts.filter(f => !f.pin).slice(-Math.max(0, 6 - pins.length));
+    for (const f of pins) L.push(`  * ${said(f.text, 160)}`);
+    for (const f of rest) L.push(`  - ${said(f.text, 160)}`);
   }
   const recent = v.log.slice(cb ? -15 : -10);
   if (recent.length) L.push('Recent:', ...recent.map(e => '  ' + cut(logLine(e, v), 300)));

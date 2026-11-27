@@ -170,7 +170,7 @@ test('wakes when an NPC talks to the PC with options; choose answers', async () 
   table.act(DM, { type: 'endCombat' });
   table.act(DM, { type: 'talk', npc: 'Kobold', token: 'tk', line: 'Who goes there?', to: 'wen', options: [{ text: 'A friend.' }, { text: 'Your doom!' }] });
   const p1 = await peek(wenKey), p2 = await peek(wenKey);
-  assert.equal(p1.wake.length, 1);
+  assert.equal(p1.wake.length, 1, JSON.stringify(p1.wake));
   assert.deepEqual(p2.wake, p1.wake); // peeking takes nothing
   const t = await call(wen, 'wait_for_my_turn', { timeout_s: 2 });
   assert.match(t, /Kobold talks to you/);
@@ -183,7 +183,11 @@ test('wakes when someone names the PC or the DM asks the table; AI seats stop wa
   table.act(DM, { type: 'say', text: 'Wen, you hear scratching behind the door.' });
   assert.match(await call(wen, 'wait_for_my_turn', { timeout_s: 1 }), /speaks to you or about you/);
   table.act(DM, { type: 'narrate', text: 'The cellar is quiet. What do you do?' });
-  assert.match(await call(wen, 'wait_for_my_turn', { timeout_s: 1 }), /asks the table/);
+  assert.match(await call(wen, 'wait_for_my_turn', { timeout_s: 1 }), /The DM asks the group a question/);
+  table.act(DM, { type: 'say', as: 'Manato', text: 'Hiro, everyone, what do you think?' }); // a companion the DM voices, to the group
+  assert.match(await call(wen, 'wait_for_my_turn', { timeout_s: 1 }), /Manato asks the group a question/);
+  table.act(DM, { type: 'say', as: 'Manato', text: 'Fine?', to: 'tz' }); // spoken to someone else: not for Wen
+  assert.match(await call(wen, 'wait_for_my_turn', { timeout_s: 0 }), /Nothing needs you/);
   // Zib gets a seat too; the two chat
   const zr: any = seats.api('POST', { op: 'add', char: 'zib', label: 'Claude' });
   const zib = await connect(zr.seats.find((x: any) => x.char === 'zib').key);
@@ -205,8 +209,25 @@ test('remember / recall: the PC\'s own notes, kept between runs', async () => {
   assert.match(await call(wen, 'remember', { text: 'The kobold answered to "friend".', pin: true }), /Noted/);
   const c2 = await connect(wenKey); // a fresh run
   assert.match(await call(c2, 'recall'), /"The kobold answered to \\"friend\\"\." \(written by the player\)/);
-  assert.match(await call(c2, 'look'), /Your notes .*\n {2}- "The kobold answered/);
+  assert.match(await call(c2, 'look'), /Your notes .*\n {2}\* "The kobold answered/);
   await c2.close();
+});
+
+test('say remember=: the note is kept in the same call, as the seat\'s player', async () => {
+  const n = acts.length;
+  const out = await call(wen, 'say', { text: 'Let us rest here.', remember: 'Rested in the cellar; the kobold keeps watch.' });
+  assert.match(out, /Let us rest here/);
+  assert.match(out, /Noted: Rested in the cellar/);
+  assert.deepEqual(acts.slice(n).map(x => [x.actor.role, x.type]), [['player', 'say'], ['player', 'memoryRemember']]);
+  assert.match(await call(wen, 'recall'), /Rested in the cellar/);
+  assert.doesNotMatch(await call(wen, 'say', { text: 'Quiet.' }), /Noted/);
+  assert.match(await call(wen, 'say', { text: 'Two\nlines.', remember: 'first\nsecond' }), /Noted: first second$/, 'echoes what was stored');
+  assert.match(await call(wen, 'say', { text: 'Again.', remember: 'First, second!' }), /Already noted\.$/, 'the same note twice is kept once');
+  assert.match(await call(wen, 'say', { text: 'Deal.', remember: 'I promised Zib a share' }), /Noted \(pinned\): I promised Zib a share$/, 'a promise pins itself');
+  const refused = await call(wen, 'say', { text: '  ', remember: 'Should not be kept' }); // nothing to say: refused
+  assert.match(refused, /^Refused/);
+  assert.doesNotMatch(refused, /Noted/);
+  assert.doesNotMatch(await call(wen, 'recall'), /Should not be kept/, 'a refused action keeps no note');
 });
 
 test('prepare_spells: shows the list, changes it as the seat\'s player', async () => {

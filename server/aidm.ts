@@ -58,7 +58,8 @@ const MODEL_RE = /^[A-Za-z0-9][\w.:/[\]-]{0,79}$/;
 const EFFORT_RE = /^[a-z]{2,10}$/;
 
 /** Player actions that never need the DM by themselves (they still show in the next run's news). */
-const QUIET_ACTIONS = new Set(['move', 'ping', 'say', 'roll', 'narrate', 'endTurn', 'face', 'emote', 'sceneReady', 'react', 'equip', 'unequip', 'takeItem', 'takeGold', 'dropItem', 'splitGold', 'spendHitDice', 'draw', 'drawing', 'clearDrawings', 'placeClock']);
+const QUIET_ACTIONS = new Set(['move', 'ping', 'say', 'roll', 'narrate', 'endTurn', 'face', 'emote', 'sceneReady', 'react', 'equip', 'unequip', 'takeItem', 'takeGold', 'dropItem', 'splitGold', 'spendHitDice', 'draw', 'drawing', 'clearDrawings', 'placeClock',
+  'memoryRemember']); // an AI player seat's own notes (server/seat-mcp.ts)
 /** What the human DM does at the DM screen that is meant for the AI. */
 const DM_WAKES = new Set(['dmChat', 'answerAsk', 'aiRequest', 'jobAdd', 'jobRetry']);
 

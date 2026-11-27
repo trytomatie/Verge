@@ -29,11 +29,19 @@ export const SUMMARY_MAX = 600;
 export const EARLIER_MAX = 800;
 export const LABEL_MAX = 40;
 
+/** A cut text without half an emoji: drops a lone surrogate left at either end by slice(). */
+/** A promise or a debt: the remember= fields pin it by themselves (the AIs forgot to: Sherry's "first round's on
+ *  me" went unpinned in the 2026-11-27 session), while pins are left. */
+export const PROMISE_RE = /\b(promis\w*|owes?|owed|owing|debts?|swore|sworn|vow\w*|pledge\w*)\b/i;
+export const autoPin = (s: GameState, key: string | undefined, text: string): boolean =>
+  PROMISE_RE.test(text) && (s.memory?.[key ?? '']?.facts.filter(f => f.pin).length ?? 0) < MAX_PINS;
+export const whole = (s: string) => s.replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, '');
+
 /** The newest part of a long text: '...' + its last n characters, starting at a line break when one is
  *  near (DM notes grow at the end, so the end is what matters). */
 export function tail(s: string, n: number): string {
   if (s.length <= n) return s;
-  let x = s.slice(-(n - 3));
+  let x = whole(s.slice(-(n - 3)));
   const nl = x.indexOf('\n');
   if (nl >= 0 && nl < x.length / 2) x = x.slice(nl + 1);
   return '...' + x;
@@ -75,7 +83,7 @@ export function fold(m: Memory) {
   }
 }
 
-const clean = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const clean = (v: unknown, max: number) => whole(String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max));
 const clamp = (n: number) => Math.max(-100, Math.min(100, Math.round(n)));
 
 function aboutIds(s: GameState, about: unknown): Id[] | string {
@@ -128,7 +136,9 @@ export const memoryHandlers: Record<string, Handler> = {
       fold(m);
       tell(ctx, 'log.memory', { name: tg.name, text });
     }
-    m.changed++;
+    // an AI player seat's own notes (server/seat-mcp.ts) are the player's: they don't bring the PC's block back
+    // into the DM's context (memoryBlock leaves them out too); the DM reads them with recall
+    if (ctx.actor.role !== 'player' || a.summary !== undefined) m.changed++;
     return { data: { key: tg.key, fact: fact?.id } };
   },
 
@@ -326,7 +336,7 @@ export const memoryHandlers: Record<string, Handler> = {
 
 /* ------------------------------------------------------------------ for the AI (mcp.ts) */
 
-const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 3) + '...' : s);
+const short = (s: string, n: number) => (s.length > n ? whole(s.slice(0, n - 3)) + '...' : s);
 /** A fact for the AI: quoted, one line; one its player wrote says so (shared/safetext.ts). */
 const factText = (f: MemoryFact, n: number) => `${said(f.text, n)}${f.by === 'player' ? ' (written by the player)' : ''}`;
 const nameOfId = (s: GameState, id: Id) => s.characters[id]?.sheet.name || id;
@@ -351,13 +361,15 @@ export function memoryBlock(s: GameState, key: string, facts = 4): string {
   if (m.summary) parts.push(`to the party: ${said(m.summary, 160)}`);
   const feel = feelingsLine(s, m);
   if (feel) parts.push(`feels: ${short(feel, 160)}`);
-  const pinned = m.facts.filter(f => f.pin).slice(-3);
-  const recent = m.facts.filter(f => !f.pin).slice(-Math.max(0, facts - pinned.length));
+  const dm = m.facts.filter(f => f.by !== 'player'); // a seat's own notes stay out (recall shows them)
+  const pinned = dm.filter(f => f.pin).slice(-3);
+  const recent = dm.filter(f => !f.pin).slice(-Math.max(0, facts - pinned.length));
   const list = [...pinned, ...recent].sort((a, b) => a.t - b.t || Number(a.id.slice(1)) - Number(b.id.slice(1)));
   if (list.length) parts.push(`remembers: ${list.map(f => `[${f.id}]${f.pin ? '*' : ''} ${factText(f, 90)}`).join('; ')}`);
   if (m.facts.length > list.length) parts.push(`(${m.facts.length - list.length} more)`);
   const traits = traitsLine(m.traits, isNpcKey(s, key));
   if (traits) parts.push(traits);
+  if (!m.summary && !feel && !list.length && !traits) return ''; // only the player's own notes: nothing for the DM
   return parts.join(' ');
 }
 
@@ -435,18 +447,19 @@ export function createMemoryContext(now = () => Date.now(), againMs = 30 * 60_00
       for (const key of keys) {
         const m = s.memory?.[key];
         if (!hasMemory(m)) continue;
-        const prev = shown.get(key), talk = s.talk?.id;
+        const prev = shown.get(key), talk = s.talk?.conv ?? s.talk?.id; // once per conversation, not per line
         const fresh = !prev || prev.sig !== m.changed || (talk && prev.talk !== talk) || now() - prev.at > againMs;
         if (!fresh) continue;
         shown.set(key, { sig: m.changed, at: now(), talk });
-        out.push(memoryBlock(s, key));
+        const block = memoryBlock(s, key);
+        if (block) out.push(block);
       }
       return out;
     },
     /** The AI just wrote or read this memory: no need to show it again until it changes. */
     seen(s: GameState, key: string) {
       const m = s.memory?.[key];
-      if (m) shown.set(key, { sig: m.changed, at: now(), talk: s.talk?.id ?? shown.get(key)?.talk });
+      if (m) shown.set(key, { sig: m.changed, at: now(), talk: s.talk?.conv ?? s.talk?.id ?? shown.get(key)?.talk });
     },
   };
 }

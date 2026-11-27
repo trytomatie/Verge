@@ -41,7 +41,7 @@ export function turnPrompt(name: string, still = false): string {
     '1. Call wait_for_my_turn first.',
     '2. If it says nothing needs you, stop at once.',
     `3. Otherwise act as ${name}, in character. In a fight on your turn: move, attack, cast or use_action, then end_turn. When someone speaks to you, answer with say, or choose for dialogue options. For a reaction offer, use react.`,
-    '4. If something is worth keeping for later turns (a plan, a promise, a clue), call remember.',
+    '4. Only when something lasting happens (a promise, a debt, a secret, what an NPC told you), add remember="<short note>" to that say or choose (a promise or a debt pins itself), unless your notes already have it. Never note fight moves: most runs note nothing.',
     '5. Then stop. Keep it quick. Use only the verge tools.',
     'Call the tools one at a time and read each result before the next (a refusal tells you what to do instead). In a fight, call end_turn last, on its own, after your other actions have worked.',
   ].join('\n');

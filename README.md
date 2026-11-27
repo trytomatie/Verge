@@ -1218,9 +1218,15 @@ secrets told, approval changes), so it survives a restart of the AI. MCP `rememb
 pin?, summary?}` adds a fact and/or sets the summary, `feel {char, toward, delta | score, label?}` changes
 how they feel about a PC (-100..100), `recall {char}` returns everything with fact ids, `forget {char,
 fact}` drops a fact. `char` is a character, its token or a library NPC; every copy of a library NPC shares
-its memory. When a character with a memory speaks or is spoken to (a say, "Wen → Snikkle", a talk and its
-replies), `wait_for_events` and the `talk` result add a short "Memory of ..." block, once per conversation
-and again after a change. `look_at_table` lists who has a memory and shows the newest part of long DM and
+its memory. `say` and `talk` take `remember: "<fact>"` too: saved to the speaker's memory in the same call
+(about the PC spoken to: `say to=` or the talk's PC, or `about: [names]`; a fact saying "promised" or "owes"
+is pinned by itself); the result says what was kept, or "Not remembered:
+..." when the speaker has no character or library NPC (a name must match exactly or be the start of one
+name). `say to=<PC>` says it to that PC ("Britney → Haruhiro"), which wakes its AI player. When a character
+with a memory speaks or is spoken to (a say, "Wen → Snikkle", a talk and its replies), `wait_for_events`
+and the `say` / `talk` results add a short "Memory of ..." block, once per conversation (all lines of one
+NPC's talk count as one) and again after a change. An AI player's own notes on its PC don't bring that
+block back and stay out of it (`recall` shows them). `look_at_table` lists who has a memory and shows the newest part of long DM and
 scene notes.
 
 **Relationships:** `feel` is limited for the AI (+10 / -30 per change, +25 per day toward one character, per
@@ -1454,10 +1460,14 @@ each seat gets an empty working folder and its last run's log, default your temp
 command-line agent, one per turn: "wait for my turn, act, stop". Between turns no model runs (the runner just
 asks the table whether the seat is needed), so hours of play cost only the turns. A seat is woken for its
 turn in a fight, a reaction offer (Shield, an opportunity attack), a dialogue answer it must choose, someone
-speaking to it or naming its character, and the DM asking the table a question ("What do you do?"). Two AI
+speaking to it or naming its character, and a question to the whole group out of a fight ("What do you
+do?" from the DM, an NPC or a companion the DM voices). Two AI
 players stop waking each other after four lines in a row of talking only to each other, until someone else
 speaks. Each run starts fresh, so the character keeps notes (`remember` / `recall`, the PC's own memory,
-which the DM sees in the character's Memory section). The runner prints each seat's state (waiting,
+which the DM sees in the character's Memory section; `say` and `choose` take `remember: "<note>"` to keep
+one in the same call; a promise or a debt pins itself, the same note twice is kept once). Seats are told to note only what lasts (promises, debts, secrets, what an NPC
+told them), never fight moves; `look` shows pinned notes first, then the newest, 6 in all. Their notes
+don't wake the AI DM and stay out of its news. The runner prints each seat's state (waiting,
 thinking, acted, error) and the model's last words; on a crash or a run that takes too long it waits and
 tries again (5 s, doubling up to 2 min). If a model leaves its fight turn open, the runner runs it once or
 twice more to finish, then ends the turn itself.

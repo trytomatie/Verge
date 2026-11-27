@@ -25,7 +25,7 @@ import { memKey } from '../shared/memory.ts';
 import type { Hub } from './events.ts';
 import type { Table } from './table.ts';
 import { pick, strictInput } from './mcp.ts';
-import { recallText } from './memory.ts';
+import { autoPin, recallText } from './memory.ts';
 import { prepText } from './rules/classui.ts';
 import { askLine, logLine, seatLook, seatView } from './seat-look.ts';
 import { seatJoin, seatLeave, type Seat, type SeatStatus, type SeatStore } from './seats.ts';
@@ -73,7 +73,9 @@ export function wakeReasons(s: GameState, pid: Id, cur: Cursor): string[] {
     if (bySeat && run > BANTER) continue;
     const toYou = who.includes('→') && named.test(who.split('→')[1]);
     if (toYou || named.test(e.text)) out.push(`${e.kind === 'narr' ? 'The DM' : who.split('→')[0].trim() || 'Someone'} speaks to you or about you.`);
-    else if (!s.combat && /\?\s*$/.test(e.text) && (e.kind === 'narr' || (!e.pl && (!who || /^(DM|AI DM)$/.test(who))))) out.push('The DM asks the table a question.');
+    // a question to the whole group out of a fight (the DM, an NPC or a companion the DM voices; not a player's,
+    // not one spoken to someone else, nor a talk line to one PC): every seat may answer, else the table stalls waiting
+    else if (!s.combat && /\?\s*$/.test(e.text) && !e.pl && !bySeat && !who.includes('→') && !(tk?.to && who.toLowerCase() === tk.npc.toLowerCase())) out.push(`${e.kind === 'narr' || !who || /^(DM|AI DM)$/.test(who) ? 'The DM' : who} asks the group a question.`);
   }
   return [...new Set(out)];
 }
@@ -225,6 +227,19 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
     };
     const tgt = z.array(z.string()).optional().describe('Names of creatures you can see (from look)');
     const at = z.tuple([z.number().int(), z.number().int()]).optional().describe('[x, y] square to aim an area at');
+    const note = z.string().optional().describe('A short note your character keeps, saved like remember in the same call: only what they would still care about tomorrow (a promise, a debt, a secret, what an NPC told you, who you trust). Never fight moves or what just happened, nor what your notes already say; leave it out almost always. A promise or a debt is pinned by itself');
+    /** The `remember` field on say / choose: the action runs first; only when it went through is the note saved (a retry after a refusal doesn't save it twice). */
+    const withNote = (text: unknown, act: () => string): string => {
+      const out = act();
+      const t = typeof text === 'string' ? text.trim().slice(0, 1000) : '', c = view().me; // a note keeps 300 chars anyway
+      if (!t || !c || out.startsWith('Refused')) return out;
+      const norm = (x: string) => x.toLowerCase().replace(/\W+/g, ' ').trim();
+      if (st().memory?.[memKey(c)]?.facts.some(f => norm(f.text) === norm(t))) return `${out}\nAlready noted.`; // the same note twice
+      const m = run('memoryRemember', { char: c.id, text: t, pin: autoPin(st(), memKey(c), t) || undefined }); // its own output (the turn line again) is dropped; a promise or debt pins itself
+      if (m.startsWith('Refused')) return `${out}\nNot noted: ${m}`;
+      const f = st().memory?.[memKey(c)]?.facts.at(-1);
+      return `${out}\nNoted${f?.pin ? ' (pinned)' : ''}: ${f?.text ?? t}`; // exactly what was stored (one line, at most 300 chars)
+    };
 
     return [
       {
@@ -322,7 +337,7 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
       {
         name: 'say',
         description: 'Speak in character, out loud (one or two sentences). to = the creature you speak to (an NPC or another PC), else the whole party hears it.',
-        shape: { text: z.string(), to: z.string().optional() },
+        shape: { text: z.string(), to: z.string().optional(), remember: note },
         fn: a => {
           let to: string | undefined;
           if (a.to) {
@@ -330,16 +345,16 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
             if (typeof t === 'string') return t;
             to = t.id;
           }
-          return run('say', { text: a.text, to });
+          return withNote(a.remember, () => run('say', { text: a.text, to }));
         },
       },
       {
         name: 'choose',
         description: 'Answer in a conversation: option = the number of an answer from look (1, 2, 3...), or text = your own words instead.',
-        shape: { option: z.number().int().optional(), text: z.string().optional() },
+        shape: { option: z.number().int().optional(), text: z.string().optional(), remember: note },
         fn: a => {
-          if (a.option !== undefined) return run('talkReply', { choice: a.option - 1 });
-          if (a.text) return run('talkReply', { text: a.text });
+          if (a.option !== undefined) return withNote(a.remember, () => run('talkReply', { choice: a.option - 1 }));
+          if (a.text) return withNote(a.remember, () => run('talkReply', { text: a.text }));
           return 'Give option or text';
         },
       },
@@ -373,12 +388,12 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
       },
       {
         name: 'remember',
-        description: 'Write a short note your character keeps (each turn you start fresh, so write down plans, promises, who you trust, what you learned). pin = important, never folded away.',
+        description: 'Write a short note your character keeps (each run you start fresh). Only what they would still care about tomorrow: a promise, a debt, a secret, what an NPC told you, who you trust. Never fight moves or a diary of what just happened. pin = important, always shown in look (a promise or a debt pins itself).',
         shape: { text: z.string(), pin: z.boolean().optional() },
         fn: a => {
           const c = view().me;
           if (!c) return 'You have no character at the table';
-          const r = run('memoryRemember', { char: c.id, text: a.text, pin: a.pin });
+          const r = run('memoryRemember', { char: c.id, text: a.text, pin: a.pin ?? (autoPin(st(), memKey(c), String(a.text ?? '')) || undefined) });
           return r.startsWith('Refused') ? r : `Noted: ${cut(String(a.text), 200)}`;
         },
       },
@@ -436,7 +451,7 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
   /** The persona the endpoint tells the model (MCP instructions). */
   function persona(seat: Seat) {
     const name = st().characters[seat.char]?.sheet.name || 'your character';
-    return `You are ${name}, a player character in a Dungeons & Dragons 5e game on Verge, played by ${seat.label}. An AI DM runs the world and the monsters. Play in character: decide and speak as ${name} would, with the party. Keep turns quick: call wait_for_my_turn, act, then stop. Call the tools one at a time and read each result; in a fight call end_turn last, on its own. Only these tools exist; the game enforces the rules, and a refusal tells you what is allowed.`;
+    return `You are ${name}, a player character in a Dungeons & Dragons 5e game on Verge, played by ${seat.label}. An AI DM runs the world and the monsters. Play in character: decide and speak as ${name} would, with the party. Keep turns quick: call wait_for_my_turn, act, then stop. Call the tools one at a time and read each result; in a fight call end_turn last, on its own. Each run starts fresh: when something lasting happens (a promise, a debt, a secret, what an NPC told you), add remember="<short note>" to say or choose; never note fight moves. Only these tools exist; the game enforces the rules, and a refusal tells you what is allowed.`;
   }
 
   async function call(seat: Seat, def: ToolDef, args: any) {

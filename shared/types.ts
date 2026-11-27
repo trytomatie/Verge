@@ -731,7 +731,8 @@ export interface DmAsk {
 }
 
 export interface Talk {
-  id: Id;
+  id: Id; // new for every line
+  conv?: Id; // the same for every line of one conversation (server/rules/talk.ts); older saves lack it
   npc: string;
   tokenId?: Id;
   line: string;
