@@ -4,7 +4,7 @@ export const rewardEn: Record<string, string> = {
   'log.reward': 'Reward for {names}: {title}',
   'log.rewardChoose': '{names} may choose {n} of the reward: {title}',
   'log.rewardTake': '{name} makes a choice: {title}',
-  'log.rewardXp': '{name} gains {n} XP',
+  'log.rewardXp': '{name} gains {n} XP ({total} in all)',
   'err.rw.none': 'That reward is gone',
   'err.rw.notYours': 'That reward is not meant for this hero',
   'err.rw.taken': 'The choice has already been made',

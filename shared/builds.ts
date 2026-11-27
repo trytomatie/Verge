@@ -271,20 +271,22 @@ function autoAsi(sh: Sheet, order: Ability[]): Partial<Scores> | undefined {
 /** A complete level-up input for the sheet's next level. `given` wins where set (subclass, feature picks,
  *  asi, cantrips, spells, prepared, hp); everything else is picked sensibly from the class's suggested build. */
 export function autoLevel(sh: Sheet, given: Partial<LevelInput> = {}): LevelInput {
-  const def = sh.classId ? CLASSES[sh.classId] : undefined;
-  const b = sh.classId ? STARTERS[sh.classId] : undefined;
-  const o0 = def && levelOffer(sh);
+  const cls = given.cls && given.cls !== sh.classId ? given.cls : undefined; // multiclassing: the class that gains the level
+  const id = cls || sh.classId;
+  const def = id ? CLASSES[id] : undefined;
+  const b = id ? STARTERS[id] : undefined;
+  const o0 = def && levelOffer(sh, undefined, undefined, sh.abilities, cls);
   if (!def || !b || !o0) return { hp: given.hp || 'avg', ...given } as LevelInput;
   const subclass = o0.subclasses.length ? (subOf(def, given.subclass) || subOf(def, b.subclass) || o0.subclasses[0]).id : given.subclass;
   const have = new Set(sh.spells.map(s => s.trim().toLowerCase()));
   const known: Known = { skills: new Set(sh.profs?.skills || []), expertise: new Set(sh.profs?.expertise || []), tools: new Set(sh.profs?.tools || []), spells: new Set(have) };
   const picks: Picks = { ...(given.choices || {}) };
   for (const v of Object.values(picks)) for (const o of asList(v)) known.spells.add(o);
-  let o = levelOffer(sh, subclass, picks)!;
+  let o = levelOffer(sh, subclass, picks, sh.abilities, cls)!;
   for (let i = 0; i < 4; i++) {
     const n = Object.keys(picks).length;
     pickFeatures(o.features, picks, known, b, sh);
-    o = levelOffer(sh, subclass, picks)!;
+    o = levelOffer(sh, subclass, picks, sh.abilities, cls)!;
     if (Object.keys(picks).length === n) break;
   }
   const feat = o.asi ? given.feat : undefined; // a feat instead of the asi (validated by the level-up)
@@ -293,8 +295,8 @@ export function autoLevel(sh: Sheet, given: Partial<LevelInput> = {}): LevelInpu
   for (const a of ABILITIES) ab[a] += asi?.[a] || 0;
   const fa = featAbility(feat);
   if (fa) ab[fa] += 1;
-  o = levelOffer(sh, subclass, picks, ab)!;
-  const out: LevelInput = { hp: given.hp || 'avg', subclass, choices: Object.keys(picks).length ? picks : undefined, asi, ...(feat ? { feat } : {}) };
+  o = levelOffer(sh, subclass, picks, ab, cls)!;
+  const out: LevelInput = { hp: given.hp || 'avg', ...(cls ? { cls } : {}), subclass, choices: Object.keys(picks).length ? picks : undefined, asi, ...(feat ? { feat } : {}) };
   if (o.plan) {
     const prepNow = o.plan.book ? (sh.prepared || []).map(s => s.toLowerCase()) : [...have].filter(k => lvl(k) > 0);
     const bookHave = [...have].filter(k => o.plan!.spellList.includes(k) && lvl(k) > 0);
@@ -303,6 +305,12 @@ export function autoLevel(sh: Sheet, given: Partial<LevelInput> = {}): LevelInpu
     out.spells = given.spells || sp.spells;
     if (given.prepared || sp.prepared) out.prepared = given.prepared || sp.prepared;
     if (given.swap) out.swap = given.swap; // replace a known spell (known casters), only when asked
+  }
+  if (o.newClass) {
+    // multiclassing: the class's skill pick (from the build's skills first) and its tool picks
+    const free = o.multiSkills.from.filter(k => !known.skills.has(k));
+    if (o.multiSkills.count) out.multiSkills = given.multiSkills || [...free.filter(k => b.skills.includes(k)), ...free].filter((k, i, a) => a.indexOf(k) === i).slice(0, o.multiSkills.count);
+    if (o.multiTools.length) out.multiTools = given.multiTools || o.multiTools.map(g => TOOL_GROUPS[g][0]);
   }
   return out;
 }

@@ -5,6 +5,7 @@
 // The DM can prepare rewards as drafts (`rewardDrafts`, DM-only) and give them later (rewardDraftGive).
 // Refusals people see are keyed; DM-only ones stay English (see HANDOFF, Languages).
 import { msg } from '../shared/i18n/index.ts';
+import { levelForXp } from '../shared/create.ts';
 import { SPELLS, spellKey, title } from '../shared/spells.ts';
 import { holderOf } from '../shared/hotbar.ts';
 import type { GameState, Id, Reward, RewardDraft, RewardLine } from '../shared/types.ts';
@@ -61,7 +62,16 @@ function grant(playerCtx: Ctx, char: Id, l: RewardLine): string | undefined {
   else if (l.kind === 'gold') r = shopHandlers.giveGold(ctx, { to: char, amount: l.n });
   else if (l.kind === 'level') r = c.sheet.classId ? createHandlers.grantLevel(ctx, { char, n: l.n }) : undefined; // classless sheets: shown only
   else if (l.kind === 'spell') r = createHandlers.grantSpell(ctx, { char, spell: l.name!, per: l.per });
-  else if (l.kind === 'xp') ctx.log('act', msg('log.rewardXp', { name: c.sheet.name, n: l.n! })); // shortcut: Verge levels by milestone and keeps no XP total; XP is shown and logged only
+  else if (l.kind === 'xp') {
+    // the PC's XP total (Sheet.xp); crossing a PHB threshold grants the level (the player takes it on the level-up screen).
+    // A table that levels by milestone keeps working: only an XP level above the PC's level (and granted ones) grants.
+    const before = c.sheet.xp || 0;
+    c.sheet.xp = before + l.n!;
+    ctx.log('act', msg('log.rewardXp', { name: c.sheet.name, n: l.n!, total: c.sheet.xp }));
+    const has = c.sheet.level + (c.levelUps || 0);
+    const up = Math.min(levelForXp(c.sheet.xp) - Math.max(levelForXp(before), has), 20 - has);
+    if (up > 0 && c.sheet.classId) r = createHandlers.grantLevel(ctx, { char, n: up });
+  }
   return typeof r === 'string' ? r : undefined;
 }
 

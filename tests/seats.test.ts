@@ -97,7 +97,7 @@ test('wrong or missing key: 401; a seat of a campaign that is not open: 403', as
 
 test('only player tools, persona in the instructions', async () => {
   const names = (await wen.listTools()).tools.map(t => t.name).sort();
-  assert.deepEqual(names, ['attack', 'cast', 'choose', 'copy_spell', 'death_save', 'end_turn', 'look', 'move', 'prepare_spells', 'react', 'recall', 'remember', 'say', 'try_something', 'use_action', 'use_item', 'wait_for_my_turn'].sort());
+  assert.deepEqual(names, ['attack', 'cast', 'choose', 'copy_spell', 'death_save', 'end_turn', 'level_up', 'look', 'move', 'prepare_spells', 'react', 'recall', 'remember', 'say', 'try_something', 'use_action', 'use_item', 'wait_for_my_turn'].sort());
   assert.match(String(wen.getInstructions()), /You are Wen, a player character .* played by Codex/);
 });
 

@@ -13,6 +13,9 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { z } from 'zod';
 import type { Character, GameState, Id, Token } from '../shared/types.ts';
 import type { HotbarEntry } from '../shared/rules-api.ts';
+import { CLASS_IDS, type ClassId } from '../shared/classes/types.ts';
+import { autoLevel } from '../shared/builds.ts';
+import { levelClasses } from '../shared/create.ts';
 import { actingChar, hotbarOf, turnInfo } from '../shared/hotbar.ts';
 import { findPath, footprint, moveFeet } from '../shared/collision.ts';
 import { cellFeet } from '../shared/grid.ts';
@@ -391,13 +394,31 @@ export function createSeatMcp({ table, hub, seats, campaign, touched }: { table:
       {
         name: 'prepare_spells',
         description: 'Clerics, druids, paladins, wizards and artificers: without spells, shows your prepared spells and what you can prepare (by level, with the most you may prepare). With spells = the whole new list of leveled spells to prepare (names), changes it. Only outside a fight.',
-        shape: { spells: z.array(z.string()).optional().describe('The whole new prepared list, e.g. ["Bless", "Cure Wounds", "Spiritual Weapon"]') },
+        shape: { spells: z.array(z.string()).optional().describe('The whole new prepared list, e.g. ["Bless", "Cure Wounds", "Spiritual Weapon"]'), cls: z.string().optional().describe('Multiclassed: which of your classes prepares (cleric, wizard...); default the first') },
         fn: a => {
           const c = view().me;
           if (!c) return 'You have no character at the table';
-          if (!a.spells) return prepText(st().characters[c.id] || c, st());
-          const r = run('prepareSpells', { char: c.id, spells: a.spells });
-          return r.startsWith('Refused') ? `${r}\n${prepText(st().characters[c.id] || c, st())}` : r;
+          const cls = a.cls?.trim().toLowerCase() as ClassId | undefined;
+          if (!a.spells) return prepText(st().characters[c.id] || c, st(), cls);
+          const r = run('prepareSpells', { char: c.id, spells: a.spells, cls });
+          return r.startsWith('Refused') ? `${r}\n${prepText(st().characters[c.id] || c, st(), cls)}` : r;
+        },
+      },
+      {
+        name: 'level_up',
+        description: 'Take a level the DM granted you. Without cls: shows the classes you could take it in. cls = the class that gains the level: one of yours, or a new one (multiclassing: needs 13 in its main abilities and in those of your classes). Picks (subclass, features, ASI, spells) are made from the class\'s suggested build; give subclass to choose it yourself.',
+        shape: { cls: z.string().optional().describe('The class that gains the level, e.g. "fighter" or "wizard"'), subclass: z.string().optional(), hp: z.enum(['avg', 'roll']).optional() },
+        fn: a => {
+          const me = view().me, c = me && st().characters[me.id];
+          if (!c) return 'You have no character at the table';
+          if (!c.levelUps) return `No level is waiting for ${c.sheet.name} (the DM grants levels).`;
+          const opts = levelClasses(c.sheet);
+          const list = opts.map(o => `${o.cls}${o.level ? ` ${o.level} -> ${o.level + 1}` : ' (new)'}${o.missing.length ? ` [needs 13 in ${o.missing.map(g => g.join('/')).join(', ')}]` : ''}`).join('; ');
+          if (!a.cls) return `${c.sheet.name} (${c.sheet.cls}) has ${c.levelUps} level(s) to take. Classes: ${list}. Call level_up with cls.`;
+          const cls = CLASS_IDS.find(x => x === a.cls.trim().toLowerCase());
+          if (!cls) return `Unknown class "${a.cls}". Classes: ${list}`;
+          const r = run('levelUp', { char: c.id, input: autoLevel(c.sheet, { cls, subclass: a.subclass?.trim().toLowerCase(), hp: a.hp || 'avg' }) });
+          return r.startsWith('Refused') ? r : `${r}\n${st().characters[c.id].sheet.name} is now ${st().characters[c.id].sheet.cls}.`;
         },
       },
       {

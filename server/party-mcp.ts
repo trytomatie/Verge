@@ -45,8 +45,8 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
     let featLeft = feat;
     for (let i = 0; i < n; i++) {
       const c = st().characters[id];
-      const g: Partial<LevelInput> = i === 0 ? { ...given } : { hp: given.hp };
-      if (featLeft && levelOffer(c.sheet)?.asi) (g.feat = autoFeat(c.sheet, featLeft.id, featLeft.ab, featLeft.picks)), (featLeft = undefined);
+      const g: Partial<LevelInput> = i === 0 ? { ...given } : { hp: given.hp, cls: given.cls };
+      if (featLeft && levelOffer(c.sheet, undefined, undefined, c.sheet.abilities, given.cls)?.asi) (g.feat = autoFeat(c.sheet, featLeft.id, featLeft.ab, featLeft.picks)), (featLeft = undefined);
       const inp = autoLevel(c.sheet, g);
       const r = run('levelUp', { char: id, input: inp });
       if (refused(r)) return [...out, r];
@@ -98,11 +98,12 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
     },
     {
       name: 'grant_level',
-      description: 'Level a PC up n times (default 1). A PC a human plays gets the levels granted and picks them on their level-up screen (auto=true levels it now instead). Others level up right away with sensible picks from the class\'s suggested build: subclass, feature picks, ASI to the main ability, new spells, average HP. Give subclass/choices/asi/cantrips/spells/prepared/hp to decide yourself (they apply to the first of the n levels).',
+      description: 'Level a PC up n times (default 1). A PC a human plays gets the levels granted and picks them on their level-up screen (auto=true levels it now instead). Others level up right away with sensible picks from the class\'s suggested build: subclass, feature picks, ASI to the main ability, new spells, average HP. Give subclass/choices/asi/cantrips/spells/prepared/hp to decide yourself (they apply to the first of the n levels). cls = multiclassing: the class that gains the levels (another class needs 13 in its main abilities and in those of the PC classes).',
       shape: {
         char: z.string().describe('PC id or name, or its token'),
         n: z.number().int().min(1).max(19).optional(),
         auto: z.boolean().optional().describe('Level a human-played PC now with the default picks'),
+        cls: z.string().optional().describe('Multiclassing: the class that gains the levels (fighter, wizard...); default the first class of the PC'),
         hp: z.enum(['avg', 'roll']).optional(),
         subclass: z.string().optional(),
         choices: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional().describe('feature id -> pick(s), e.g. {"fighting-style":"defense"}'),
@@ -125,14 +126,20 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
           const r = run('grantLevel', { char: c.id, n });
           return refused(r) ? r : `${r}\n${human.name} picks on their level-up screen${feat ? ' (the feat too)' : ''} (auto=true would level ${c.sheet.name} now).`;
         }
+        let cls: ClassId | undefined;
+        if (a.cls) {
+          const p = pick(CLASS_IDS, a.cls, x => x, x => CLASSES[x].name, 'class');
+          if (err(p)) return p;
+          cls = p;
+        }
         let sub: string | undefined;
         if (a.subclass) {
-          const subs = c.sheet.classId ? CLASSES[c.sheet.classId].subclasses : [];
+          const subs = cls || c.sheet.classId ? CLASSES[(cls || c.sheet.classId)!].subclasses : [];
           const p = pick(subs, a.subclass, x => x.id, x => x.name, 'subclass');
           if (err(p)) return p;
           sub = p.id;
         }
-        const given: Partial<LevelInput> = { hp: a.hp, subclass: sub, choices: a.choices, asi: a.asi, cantrips: a.cantrips, spells: a.spells, prepared: a.prepared, ...(a.swap_from && a.swap_to ? { swap: { from: a.swap_from, to: a.swap_to } } : {}) };
+        const given: Partial<LevelInput> = { hp: a.hp, cls, subclass: sub, choices: a.choices, asi: a.asi, cantrips: a.cantrips, spells: a.spells, prepared: a.prepared, ...(a.swap_from && a.swap_to ? { swap: { from: a.swap_from, to: a.swap_to } } : {}) };
         return levelUp(c.id, n, given, feat).join('\n');
       },
     },
@@ -142,14 +149,16 @@ export function partyTools({ run, st, findChar, pick }: { run: Run; st: () => Ga
       shape: {
         char: z.string().describe('PC id or name, or its token'),
         spells: z.array(z.string()).optional().describe('The whole new prepared list'),
+        cls: z.string().optional().describe('Multiclassed PCs: which class prepares (cleric, wizard...); default the first'),
       },
       fn: a => {
         const c = findChar(a.char);
         if (err(c)) return c;
         if (c.kind !== 'pc') return `${c.sheet.name} is not a PC`;
-        if (!a.spells) return prepText(c, st());
-        const r = run('prepareSpells', { char: c.id, spells: a.spells });
-        return refused(r) ? `${r}\n${prepText(st().characters[c.id], st())}` : r;
+        const cls = a.cls?.trim().toLowerCase() as ClassId | undefined;
+        if (!a.spells) return prepText(c, st(), cls);
+        const r = run('prepareSpells', { char: c.id, spells: a.spells, cls });
+        return refused(r) ? `${r}\n${prepText(st().characters[c.id], st(), cls)}` : r;
       },
     },
     {

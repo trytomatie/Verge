@@ -2,9 +2,11 @@
 // the class's choosable spells by level as square slots with tooltips, always-prepared ones ticked and locked, one
 // counter "n of max" for all levels, Save -> prepareSpells (server/rules/classui.ts checks it again). A wizard's
 // window also copies spells from spell scrolls in the bag into the spellbook (copySpell).
-// Opened through openPrepare(charId); PrepareHost is mounted once on the player and the DM screen.
-import { useEffect, useState } from 'react';
-import { copyOffer, prepOffer } from '../../../shared/prepare.ts';
+// Opened through openPrepare(charId); PrepareHost is mounted once on the player and the DM screen. A multiclassed PC
+// with two preparing classes (cleric and wizard) gets a tab per class: each has its own list and count.
+import { useEffect, useState, type ReactNode } from 'react';
+import { copyOffer, prepClasses, prepKey, prepOffer } from '../../../shared/prepare.ts';
+import type { ClassId } from '../../../shared/classes/types.ts';
 import { t } from '../../../shared/i18n/index.ts';
 import { SPELLS } from '../../../shared/spells.ts';
 import type { Character, GameState, Id } from '../../../shared/types.ts';
@@ -23,12 +25,19 @@ export function PrepareHost({ state, dm }: { state: GameState; dm?: boolean }) {
   }, []);
   const c = open ? state.characters[open] : undefined;
   if (!c || c.kind !== 'pc' || !prepOffer(c.sheet)) return null;
-  return <PrepareWindow key={c.id} state={state} c={c} dm={dm} onClose={() => setOpen(null)} />;
+  return <PrepareTabs key={c.id} state={state} c={c} dm={dm} onClose={() => setOpen(null)} />;
 }
 
-function PrepareWindow({ state, c, dm, onClose }: { state: GameState; c: Character; dm?: boolean; onClose: () => void }) {
+function PrepareTabs(p: { state: GameState; c: Character; dm?: boolean; onClose: () => void }) {
+  const list = prepClasses(p.c.sheet);
+  const [cls, setCls] = useState<ClassId>(list[0]);
+  const tabs = list.length > 1 ? <div className="cc-chips">{list.map(id => <button key={id} className={`chip ${id === cls ? 'on' : ''}`} onClick={() => setCls(id)}>{t(`cls.${id}`)}</button>)}</div> : null;
+  return <PrepareWindow key={cls} {...p} cls={list.includes(cls) ? cls : list[0]} tabs={tabs} />;
+}
+
+function PrepareWindow({ state, c, dm, onClose, cls, tabs }: { state: GameState; c: Character; dm?: boolean; onClose: () => void; cls: ClassId; tabs: ReactNode }) {
   const sh = c.sheet;
-  const o = prepOffer(sh)!;
+  const o = prepOffer(sh, cls)!;
   const [picks, setPicks] = useState<string[]>(o.prepared);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -41,13 +50,13 @@ function PrepareWindow({ state, c, dm, onClose }: { state: GameState; c: Charact
   const mine = picks.filter(k => o.options.includes(k)); // a spell copied out of the book meanwhile drops out
   const free = o.max - mine.length;
   const fight = !!state.combat;
-  const rested = !dm && !!state.settings.prepRest && !!c.resources?._prepped;
+  const rested = !dm && !!state.settings.prepRest && !!c.resources?.[prepKey(sh, cls)];
   const why = fight ? t('prep.inFight') : rested ? t('prep.afterRest') : free < 0 ? t('prep.over', { n: -free }) : '';
   const copies = o.book ? copyOffer(sh) : [];
 
   const save = async () => {
     setBusy(true);
-    const r = await send({ type: 'prepareSpells', char: c.id, spells: mine });
+    const r = await send({ type: 'prepareSpells', char: c.id, spells: mine, cls });
     setBusy(false);
     if (r.ok) (toast(t('prep.saved')), onClose());
   };
@@ -66,6 +75,7 @@ function PrepareWindow({ state, c, dm, onClose }: { state: GameState; c: Charact
         </div>
         <div className="cc-lv-body">
           <div className="col scroll cc-main">
+            {tabs}
             <span className="dim">{o.book ? t('prep.fromBook') : t('prep.fromList')}</span>
             {o.always.length > 0 && <SpellGrid title={t('cc.always')} count={0} options={[]} value={[]} locked={o.always} />}
             {levels.map(l => {

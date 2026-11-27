@@ -10,7 +10,12 @@ import { clsLevel, featuresOf, hasFeature, levelOf } from '../../shared/hotbar.t
 import { hitDiceOf, hdText } from '../../shared/hitdice.ts';
 import { acOf, speedOf, statsOf } from '../../shared/spells.ts';
 import type { Character, Sheet } from '../../shared/types.ts';
-import { heroSheet } from './helper.ts';
+import { DM, P1, fight, heroSheet } from './helper.ts';
+import { autoLevel } from '../../shared/builds.ts';
+import { levelClasses, levelForXp, levelOffer, pickedBefore, validateLevel } from '../../shared/create.ts';
+import { english } from '../../shared/i18n/index.ts';
+import { applyPrepare, prepClasses, prepKey, prepOffer, validatePrepare } from '../../shared/prepare.ts';
+import { hooks } from '../../server/rules/classes.ts';
 
 const multi = (base: Sheet, list: NonNullable<Sheet['classes']>) => (setClasses(base, list), base);
 const char = (sheet: Sheet): Character => ({ id: 'x', kind: 'pc', side: 'party', conditions: [], sheet });
@@ -100,4 +105,88 @@ test('multiclass migration: an old "Fighter 5 / Wizard 3" text gets its classes;
   const one = heroSheet('wizard', 17);
   assert.equal(migrateSheet(one), false);
   assert.equal(one.classes, undefined);
+});
+
+/* ------------------------------------------------------------------ level-up into another class */
+
+test('multiclass level-up: prerequisites, the new class at level 1, multiclass proficiencies, average HP of its die', () => {
+  const t = fight('fighter', 5, { noFight: true, abilities: { str: 16, int: 12 } });
+  const sh = t.hero().sheet;
+  sh.profs = { skills: ['athletics'], expertise: [], armor: ['light', 'medium', 'heavy', 'shields'], weapons: ['simple', 'martial'], tools: [] };
+  const wiz = levelClasses(sh).find(x => x.cls === 'wizard')!;
+  assert.deepEqual(wiz.missing, [['int']]);
+  assert.match(english(validateLevel(sh, { hp: 'avg', cls: 'wizard' })!), /Multiclassing into Wizard needs 13 in: INT/);
+  sh.abilities.int = 13;
+  const inp = autoLevel(sh, { cls: 'wizard' });
+  assert.equal(validateLevel(sh, inp), null);
+  const hp = sh.hp.max;
+  t.table.act(DM, { type: 'grantLevel', char: 'hero' });
+  const r = t.table.act(P1, { type: 'levelUp', char: 'hero', input: inp });
+  assert.ok(r.ok, String(r.error));
+  const after = t.hero().sheet;
+  assert.deepEqual(after.classes, [{ id: 'fighter', level: 5 }, { id: 'wizard', level: 1 }]);
+  assert.equal(after.level, 6);
+  assert.equal(after.cls, 'Fighter 5 / Wizard 1');
+  assert.equal(after.hp.max, hp + 4 + 2); // d6 average 4 + CON 2, not the full die
+  assert.deepEqual(after.saveProf.sort(), ['con', 'str']); // no new saving throws
+  assert.ok(after.spells.length >= 3 + 6, after.spells.join()); // 3 cantrips and 6 spellbook spells
+  assert.deepEqual(statsOf(t.hero()).slotsMax, [2]);
+  assert.ok(hasFeature(t.hero(), 'arcane-recovery') && hasFeature(t.hero(), 'extra-attack'));
+  assert.equal(hitDiceOf(after)!.pools!.length, 2);
+  // the next level can go to either class; the fighter keeps counting its own levels (ASI at fighter 6)
+  const o = levelOffer(after, undefined, undefined, after.abilities, 'fighter')!;
+  assert.deepEqual([o.level, o.total, o.asi, o.newClass], [6, 7, true, false]);
+  assert.equal(levelOffer(after, undefined, undefined, after.abilities, 'wizard')!.asi, false);
+});
+
+test('multiclass level-up: a rogue dip brings one skill pick, light armor and thieves\' tools; a skill pick is required', () => {
+  const t = fight('wizard', 4, { noFight: true, abilities: { int: 16, dex: 14 } });
+  const sh = t.hero().sheet;
+  sh.profs = { skills: ['arcana', 'history'], expertise: [], armor: [], weapons: ['dagger'], tools: [] };
+  const o = levelOffer(sh, undefined, undefined, sh.abilities, 'rogue')!;
+  assert.equal(o.multiSkills.count, 1);
+  assert.ok(o.multiSkills.from.includes('stealth') && !o.multiSkills.from.includes('arcana'));
+  const inp = autoLevel(sh, { cls: 'rogue', choices: { expertise: ['arcana', 'stealth'] }, multiSkills: ['stealth'] });
+  assert.match(String(validateLevel(sh, { ...inp, multiSkills: [] })), /err\.cc\.pickN/);
+  assert.equal(validateLevel(sh, inp), null);
+  t.table.act(DM, { type: 'grantLevel', char: 'hero' });
+  assert.ok(t.table.act(P1, { type: 'levelUp', char: 'hero', input: inp }).ok);
+  const p = t.hero().sheet.profs!;
+  assert.ok(p.skills.includes('stealth') && p.armor.includes('light') && p.tools.includes('thieves-tools'));
+  assert.ok(!p.weapons.includes('martial'));
+  assert.ok(hasFeature(t.hero(), 'sneak-attack'));
+});
+
+test('multiclass: Extra Attack from two classes does not stack; a Fighting Style is not offered twice', () => {
+  const sh = multi(heroSheet('fighter', 5, { choices: { 'fighting-style': 'defense' } }), [{ id: 'fighter', level: 5 }, { id: 'paladin', level: 5, subclass: 'devotion' }]);
+  assert.equal(hooks.attacks(char(sh)), 2);
+  const style = CLASSES.paladin.features.find(f => f.id === 'fighting-style-paladin')!;
+  assert.ok(pickedBefore(sh, style).has('defense'));
+});
+
+test('multiclass prepare: each preparing class has its own list; the wizard book stays', () => {
+  const sh = multi(heroSheet('wizard', 3, { abilities: { int: 16, wis: 14 }, spells: ['fire bolt', 'magic missile', 'shield', 'sleep', 'mage armor'] }), [{ id: 'wizard', level: 3 }, { id: 'cleric', level: 1, subclass: 'life' }]);
+  sh.prepared = ['Magic Missile', 'Shield'];
+  assert.deepEqual(prepClasses(sh), ['wizard', 'cleric']);
+  const cl = prepOffer(sh, 'cleric')!;
+  assert.equal(cl.max, 2 + 1); // WIS 2 + cleric level 1
+  assert.equal(cl.maxLvl, 1);
+  assert.equal(prepOffer(sh)!.cls, 'wizard');
+  assert.equal(validatePrepare(sh, ['guiding bolt', 'healing word'], 'cleric'), null);
+  applyPrepare(sh, ['guiding bolt', 'healing word'], 'cleric');
+  const keys = sh.spells.map(s => s.toLowerCase());
+  for (const k of ['magic missile', 'shield', 'sleep', 'mage armor', 'guiding bolt', 'healing word']) assert.ok(keys.includes(k), k);
+  assert.deepEqual(sh.prepared, ['Magic Missile', 'Shield']);
+  assert.equal(prepKey(sh, 'cleric'), '_prepped:cleric');
+});
+
+test('XP: a reward that crosses a PHB threshold grants the level; milestone tables are not affected', () => {
+  const t = fight('fighter', 3, { noFight: true });
+  assert.equal(levelForXp(899), 2);
+  assert.equal(levelForXp(355000), 20);
+  t.table.act(DM, { type: 'reward', title: 'Ogre', to: ['hero'], lines: [{ kind: 'xp', n: 500 }] });
+  assert.equal(t.hero().levelUps, undefined); // 500 XP is level 2: below the level the PC has, nothing to grant
+  t.table.act(DM, { type: 'reward', title: 'Dragon', to: ['hero'], lines: [{ kind: 'xp', n: 6000 }] });
+  assert.equal(t.hero().sheet.xp, 6500);
+  assert.equal(t.hero().levelUps, 2); // XP level 5, the PC is level 3
 });
