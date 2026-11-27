@@ -27,7 +27,7 @@ import { boxesSee } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 import {
   addCond, adjFt, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, hostile, initRoll, isFightCond, isOut,
-  name, natOf, pointFt, provoke, rollEv, setDead, settle, signed, skillMsg, spellHooks, stamp, standUp, stuckBy, forced, applyHit, type Hit,
+  fightHooks, name, natOf, pointFt, provoke, rollEv, setDead, settle, signed, skillMsg, spellHooks, stamp, standUp, stuckBy, forced, applyHit, type Hit,
 } from './core.ts';
 
 type Refusal = string;
@@ -383,6 +383,25 @@ function targetBlock(s: Ctx['state'], c: Character, entry: HotbarEntry, tl: Toke
   }
 }
 
+/** A newcomer joins the running fight: rolls initiative and slots in; whose turn it is stays the same. */
+function slotInFight(ctx: Ctx, t: Token, c: Character) {
+  const s = ctx.state, cb = s.combat!;
+  const init = initRoll(ctx, c, t.id);
+  const cur = cb.order[cb.turn]?.tokenId;
+  let at = cb.order.findIndex(o => o.init < init); // after everyone with the same or a higher roll
+  if (at < 0) at = cb.order.length;
+  cb.order.splice(at, 0, { tokenId: t.id, init });
+  cb.turn = Math.max(0, cb.order.findIndex(o => o.tokenId === cur));
+  cb.economy[c.id] = freshEconomy(s);
+  ctx.log('sys', msg('log.joins', { name: name(c), init }));
+  return init;
+}
+// a neutral turned hostile that was left out of the fight joins it (core.ts provoke), else it never gets a turn
+fightHooks.join = (ctx, c) => {
+  const t = tokenOfChar(ctx.state, c.id), cb = ctx.state.combat;
+  if (t && cb && !t.hidden && !cb.order.some(o => o.tokenId === t.id)) slotInFight(ctx, t, c);
+};
+
 export const combatHandlers: Record<string, Handler> = {
   startCombat(ctx, a: { tokens?: Id[] }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM starts a fight';
@@ -447,15 +466,13 @@ export const combatHandlers: Record<string, Handler> = {
     const t = tokenOf(s, a.token), c = t && charOfToken(s, t.id);
     if (!t || !c) return 'No such token';
     if (cb.order.some(o => o.tokenId === t.id)) return 'Already in the fight';
-    const init = initRoll(ctx, c, t.id);
-    const cur = cb.order[cb.turn]?.tokenId;
-    let at = cb.order.findIndex(o => o.init < init); // after everyone with the same or a higher roll
-    if (at < 0) at = cb.order.length;
-    cb.order.splice(at, 0, { tokenId: t.id, init });
-    cb.turn = Math.max(0, cb.order.findIndex(o => o.tokenId === cur));
-    cb.economy[c.id] = freshEconomy(s);
-    ctx.log('sys', msg('log.joins', { name: name(c), init }));
-    return { data: { init } };
+    // as at the start: a neutral joining a fight of the party against nobody hostile (left) is who it's against
+    const inFight = cb.order.map(o => charOfToken(s, o.tokenId)).filter((x): x is Character => !!x && !has(x, 'dead'));
+    if (c.kind === 'npc' && c.side === 'neutral' && inFight.some(x => x.side === 'party') && !inFight.some(x => x.side === 'enemy')) {
+      c.side = 'enemy';
+      ctx.log('act', msg('log.turnsHostile', { name: name(c) }));
+    }
+    return { data: { init: slotInFight(ctx, t, c) } };
   },
 
   /** A player rolls their PC's initiative (settings.playersRollInit). Before its place in the order came up it

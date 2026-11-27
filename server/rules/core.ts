@@ -155,12 +155,20 @@ export function setDead(ctx: Ctx, c: Character) {
   ctx.log('act', msg('log.dies', { name: name(c) }));
 }
 
+/** Set by server/rules/combat.ts: a creature joins the running fight (it rolls initiative). */
+export const fightHooks: { join?: (ctx: Ctx, c: Character) => void } = {};
+
 /** A neutral creature the party attacks turns on them: monsters only fight hostile creatures, so a neutral one
  *  (and the party's allies next to it) would stand there all fight. */
 export function provoke(ctx: Ctx, by: Character | undefined, c: Character) {
   if (!by || by.side !== 'party' || c.kind !== 'npc' || c.side !== 'neutral') return;
-  c.side = 'enemy';
-  ctx.log('act', msg('log.turnsHostile', { name: name(c) }));
+  // its own kind on the map (copies of the same creature: the rest of the gang) turns with it, else they stand
+  // there watching; other neutrals (the farmer) stay out of it
+  for (const x of [c, ...bodies(ctx.state).map(b => b.c).filter(x => x !== c && !!c.libraryId && x.libraryId === c.libraryId && x.kind === 'npc' && x.side === 'neutral' && !isOut(x))]) {
+    x.side = 'enemy';
+    ctx.log('act', msg('log.turnsHostile', { name: name(x) }));
+    fightHooks.join?.(ctx, x);
+  }
 }
 
 /** Damage after resistances and temp HP; at 0 HP a PC fails death saves instead (two on a crit). */
@@ -255,6 +263,8 @@ export function applyHit(ctx: Ctx, h: Hit, override?: number) {
   if (!c) return;
   const tok = tokenOfChar(ctx.state, c.id);
   if (h.held) return;
+  // a missed attack or a condition from the party turns a neutral hostile too (damage does it in damage())
+  if (h.by && (h.miss || h.cond)) provoke(ctx, ctx.state.characters[h.by], c);
   if (h.miss) {
     if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: 0, miss: true });
     return;

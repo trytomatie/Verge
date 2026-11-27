@@ -11,17 +11,20 @@
 // creatures (a bow first, "keep distance", spellcasters without a Multiattack), plus getting closer to the
 // target for melee ones; it walks there, then casts or attacks. With
 // nothing in reach from any square it Dashes: melee creatures toward the target, ranged ones only until
-// their longest spell or shot reaches it.
-import type { Attack, Character, Id, Token } from '../../shared/types.ts';
+// their longest spell or shot reaches it. It walks around walls and enemies (through allies), opens a closed door
+// that is its only way (doorWay), never targets its charmer and never walks closer to what frightens it.
+import type { Attack, Character, GameState, Id, Token } from '../../shared/types.ts';
 import { perSquare } from '../../shared/grid.ts';
 import { HIT, pickSpell, type SpellPlan } from './monster-spells.ts';
 import { castSpell, escapeSpell } from './spells.ts';
 import { buildEntries, castTag, holdingSpell, humanHolder, weaponsOf } from '../../shared/hotbar.ts';
 import { avgHit, moveSpeed, statsOf, weaponInfo } from '../../shared/spells.ts';
 import { msg } from '../../shared/i18n/index.ts';
-import { reachable } from '../../shared/collision.ts';
-import { charOfToken, isDmSide, scene, tokenOf, type Ctx, type Handler } from '../table.ts';
-import { advance, weaponAttack } from './combat.ts';
+import { crowd, findPath, lineCrosses, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
+import { useDoor } from './doors.ts';
+import { doorsNear } from '../../shared/doors.ts';
+import { charOfToken, isDmSide, scene, tokenOf, tokenOfChar, type Ctx, type Handler } from '../table.ts';
+import { advance, combatHandlers, weaponAttack } from './combat.ts';
 import { hooks } from './classes.ts';
 import { bark, bodies, freeAt, adjFt, ftPer, gap, has, hostile, isOut, name, route, standUp, stuckBy } from './core.ts';
 import { boxesSee, sees } from '../../shared/vision.ts';
@@ -32,19 +35,21 @@ type Pos = { x: number; y: number; size: number };
 
 export function parseTactics(text = '') {
   const t = text.toLowerCase();
-  const flee = /flee\s*(?:at|below|under|when)?\s*(half|\d+\s*%?)/.exec(t);
+  // "flee at half", "flees below 30%", "retreats under 10", "flee when bloodied" (= half)
+  const flee = /(?:flee|retreat|run away|runs away)(?:s|ing)?\s*(?:at|below|under|when|if)?\s*(?:hp\s*)?(half|bloodied|\d+\s*%?)/.exec(t);
   return {
-    casters: /casters/.test(t),
+    casters: /casters|healers?\b/.test(t), // "kill the healer first" goes for them, it doesn't make this one a healer
     spells: /spells? first|\bcaster\b/.test(t), // plays as a caster: spells count more, keeps its distance
-    support: /support|heal/.test(t), // heals allies sooner
+    support: /support|heal(?!ers?\b)/.test(t), // heals allies sooner
     weakest: /weak|lowest|wounded|skirmish/.test(t),
     distance: /keep (?:their |its )?distance|ranged|snipe|skirmish/.test(t),
     // not "guard": "veterans guard Zoran" (protect him) froze the whole fight, Zoran too; not the spells Hold Person / Monster
-    hold: /\bhold\b(?! (?:person|monster))|stay put/.test(t),
+    // nor "don't hold back" (all-out: it stood still all fight)
+    hold: /\bhold\b(?! (?:person|monster|back|nothing))|stay put/.test(t) && !/(?:n't|not|never|no)\s+hold/.test(t),
     finish: /finish|downed|fallen/.test(t),
     aggressive: /aggress|berserk|reckless|charge/.test(t), // closes in even with a bow or spells
     boss: /\bboss\b/.test(t), // daily spells first, control all fight
-    flee: flee ? (flee[1] === 'half' ? { pct: 50 } : flee[1].includes('%') ? { pct: parseInt(flee[1]) } : { hp: parseInt(flee[1]) }) : null,
+    flee: flee ? (flee[1] === 'half' || flee[1] === 'bloodied' ? { pct: 50 } : flee[1].includes('%') ? { pct: parseInt(flee[1]) } : { hp: parseInt(flee[1]) }) : null,
   };
 }
 
@@ -95,21 +100,65 @@ function bestAttack(ctx: Ctx, attacks: Attack[], from: Pos, foe: Token, foes: To
   return best;
 }
 
-/** Squares the token can walk to (around walls) with `budget` squares of movement and stand on. */
+/** The squares a walker can't pass (5e, as for players' moves: shared/collision.ts crowd): a hostile creature's,
+ *  unless one is two sizes bigger. Allies, neutrals and the fallen don't block. */
+function blockers(ctx: Ctx, t: Token) {
+  const s = ctx.state, me = charOfToken(s, t.id);
+  const others = bodies(s).filter(b => b.t.id !== t.id && !b.t.hidden && !isOut(b.c)).map(b => ({ x: b.t.x, y: b.t.y, size: b.t.size, side: b.c.side }));
+  return crowd({ x: t.x, y: t.y, size: t.size, side: me?.side }, others, perSquare(scene(s).grid)).occupied;
+}
+
+/** Squares the token can walk to (around walls and enemies) with `budget` squares of movement and stand on. */
 function squares(ctx: Ctx, t: Token, budget: number): (Pos & { steps: number })[] {
   const s = ctx.state;
   // fine scenes (1 ft cells): every 5th cell each way is plenty and keeps the turn fast (a 30 ft move has
   // ~2800 cells); the 5 ft lattice always lands in a 5 ft reach band around a target
   const k = perSquare(scene(s).grid);
-  return [{ x: t.x, y: t.y, size: t.size, steps: 0 }, ...reachable(scene(s), t, t.size, budget * ftPer(s))
+  return [{ x: t.x, y: t.y, size: t.size, steps: 0 }, ...reachable(scene(s), t, t.size, budget * ftPer(s), blockers(ctx, t))
     .filter(p => (p.x !== t.x || p.y !== t.y) && (k === 1 || ((p.x - t.x) % k === 0 && (p.y - t.y) % k === 0)) && freeAt(s, p.x, p.y, t.size, t.id))
     .map(p => ({ x: p.x, y: p.y, size: t.size, steps: p.steps }))];
 }
 
-/** Walks there on the straight line, or around the walls when one is in the way; leaving a reach on the way
- *  provokes opportunity attacks (a player's answer pauses the turn: it runs again from there). */
+/** The way there: the straight line when no wall or enemy is in the way, else around them. */
+function wayTo(ctx: Ctx, t: Token, p: Pos): Sq[] {
+  const occ = blockers(ctx, t);
+  if (!occ) return route(ctx.state, t, p.x, p.y) ?? [[t.x, t.y], [p.x, p.y]];
+  if (segmentClear(scene(ctx.state), t, p, t.size) && !lineCrosses(t, p, occ)) return [[t.x, t.y], [p.x, p.y]];
+  return findPath(scene(ctx.state), t, p, t.size, undefined, occ) ?? [[t.x, t.y], [p.x, p.y]];
+}
+
+/** Walks there on the straight line, or around walls and enemies when one is in the way; leaving a reach on the
+ *  way provokes opportunity attacks (a player's answer pauses the turn: it runs again from there). */
 const walkTo = (ctx: Ctx, t: Token, p: Pos, then: WalkOpts['then']) =>
-  p.x === t.x && p.y === t.y ? undefined : provokingWalk(ctx, t, route(ctx.state, t, p.x, p.y) ?? [[t.x, t.y], [p.x, p.y]], { count: true, then });
+  p.x === t.x && p.y === t.y ? undefined : provokingWalk(ctx, t, wayTo(ctx, t, p), { count: true, then });
+
+/** No way to its target but through a closed door: it opens one next to it (a free object interaction, true),
+ *  else the door's square is where it heads. Locked doors stay shut (doors.ts useDoor logs the try). */
+function doorWay(ctx: Ctx, c: Character, t: Token, goal: Token): Pos | boolean {
+  const sc = scene(ctx.state);
+  const shut = (sc.doors || []).filter(d => !d.open && !d.locked);
+  if (!shut.length) return false;
+  const size = Math.min(t.size, perSquare(sc.grid)); // a 5 ft probe: big creatures squeeze (shortcut)
+  if (findPath(sc, t, goal, size)) return false; // a way already
+  const opened = { ...sc, doors: (sc.doors || []).map(d => (d.locked ? d : { ...d, open: true })) };
+  const path = findPath(opened, t, goal, size);
+  if (!path) return false;
+  const door = path.map(([x, y]) => shut.find(d => d.cells.some(k => {
+    const [dx, dy] = k.split(',').map(Number);
+    return dx >= x && dx < x + size && dy >= y && dy < y + size;
+  }))).find(Boolean);
+  if (!door) return false;
+  if (doorsNear(sc, t).some(d => d.id === door.id)) return typeof useDoor(ctx, c, t, door.id, true) !== 'string';
+  const [x, y] = door.cells[0].split(',').map(Number);
+  return { x, y, size: 1 };
+}
+
+/** The creatures whose spell put this condition on `c` (Charm Person's caster, Fear's). */
+const condFrom = (s: GameState, c: Character, cond: string) =>
+  Object.values(s.characters).filter(x => x.id !== c.id && has(c, cond) && x.effects?.some(e => e.conds?.includes(cond) && e.targets.includes(c.id)));
+
+/** An engine-played PC's turn at 0 HP: its death save (the deathSave action ends the turn). */
+const deathSaveTurn = (ctx: Ctx, c: Character) => combatHandlers.deathSave(ctx, { char: c.id });
 
 export const monsterHandlers: Record<string, Handler> = {
   monsterTurn(ctx, a: { token?: Id; next?: boolean }) {
@@ -121,9 +170,14 @@ export const monsterHandlers: Record<string, Handler> = {
     const c = charOfToken(s, tok.id);
     if (!c) return 'That is not a creature';
     if (humanHolder(s, c)) return `${name(c)} is played by a player`; // an offline player's battle extra falls back to the AI
-    if (isOut(c)) return `${name(c)} can't act (down)`;
     // in a fight only the creature whose turn it is acts (else it acts out of turn and `next` ends someone else's turn)
     if (cb && cb.order[cb.turn]?.tokenId !== tok.id) return `It is not ${name(c)}'s turn`;
+    if (isOut(c)) {
+      if (!cb || !a.next) return `${name(c)} can't act (down)`;
+      // an engine-played PC at 0 HP: its turn is the death save (which ends it); else the turn just goes on
+      if (c.kind === 'pc' && has(c, 'down') && !has(c, 'stable') && !has(c, 'dead')) return deathSaveTurn(ctx, c);
+      return { data: { name: name(c), down: true, next: advance(ctx) } };
+    }
     const eco = cb?.economy[c.id];
     const tac = parseTactics([cb?.tactics, c.libraryId && s.library[c.libraryId]?.tactics].filter(Boolean).join('; ')); // the fight's + its own
     const out: Record<string, unknown> = { name: name(c) };
@@ -147,20 +201,28 @@ export const monsterHandlers: Record<string, Handler> = {
       if (eco) eco.action = false;
       out.escape = (r as { data?: unknown }).data;
     }
-    const foes = bodies(s).filter(b => hostile(c, b.c) && !has(b.c, 'dead') && !has(b.c, 'sphered') && !has(b.c, 'banished') && (tac.finish || !isOut(b.c)) && (!has(b.c, 'hidden') || gap(s, tok, b.t) <= adjFt(s)));
+    // charmed: never against the one who charmed it (5e)
+    const charmers = condFrom(s, c, 'charmed').map(x => x.id);
+    const foes = bodies(s).filter(b => hostile(c, b.c) && !charmers.includes(b.c.id) && !has(b.c, 'dead') && !has(b.c, 'sphered') && !has(b.c, 'banished') && (tac.finish || !isOut(b.c)) && (!has(b.c, 'hidden') || gap(s, tok, b.t) <= adjFt(s)));
     const foeToks = foes.filter(b => !isOut(b.c)).map(b => b.t);
     if (!foes.length) {
       ctx.log('act', msg('log.waits', { name: name(c) }));
-      return finish({ ...out, waited: true });
+      // nobody in the fight is hostile to anyone any more: tell the DM side the fight is over (end_combat)
+      const left = cb ? cb.order.map(o => charOfToken(s, o.tokenId)).filter((x): x is Character => !!x && !isOut(x)) : [];
+      const over = !!cb && !left.some(x => left.some(y => hostile(x, y)));
+      return finish({ ...out, waited: true, ...(over ? { noFoes: true } : {}) });
     }
     const step = ftPer(s);
+    // frightened: it never walks closer to what frightens it while it can see it (5e)
+    const fears = condFrom(s, c, 'frightened').flatMap(x => { const t = tokenOfChar(s, x.id); return t && sees(s, c, tok, t) ? [t] : []; });
+    const walkable = (n: number) => squares(ctx, tok, n).filter(p => fears.every(f => gap(s, p, f) >= gap(s, tok, f)));
     const budget = tac.hold ? 0 : Math.max(0, Math.floor((moveSpeed(c) - (eco?.moved || 0)) / step));
 
     // flee: as far from every enemy as a Dash gets it
     const hp = c.sheet.hp;
     if (tac.flee && (tac.flee.pct !== undefined ? hp.cur <= (hp.max * tac.flee.pct) / 100 : hp.cur <= tac.flee.hp!)) {
       const far = (p: Pos) => Math.min(...foeToks.map(f => gap(s, p, f)));
-      const to = squares(ctx, tok, budget * 2).sort((p, q) => far(q) - far(p))[0];
+      const to = walkable(budget * 2).sort((p, q) => far(q) - far(p))[0];
       const w = cut(walkTo(ctx, tok, to, again));
       if (w) return w;
       if (eco) eco.action = false;
@@ -178,8 +240,12 @@ export const monsterHandlers: Record<string, Handler> = {
     const reachFt = reachOf(c), worth = new Map(foes.map(b => [b, foeScore(s, tok, b, budget * step, reachFt)]));
     // it goes for those it can see (shared/vision.ts); unseen ones only when it sees nobody (it heard them)
     const seen = foes.filter(b => sees(s, c, tok, b.t));
-    const target = (seen.length ? seen : foes).slice().sort((p, q) =>
-      (tac.casters ? Number(caster(q.c)) - Number(caster(p.c)) : 0) || (tac.weakest ? p.c.sheet.hp.cur - q.c.sheet.hp.cur : 0) || worth.get(p)! - worth.get(q)!)[0];
+    const ranked = (seen.length ? seen : foes).slice().sort((p, q) =>
+      (tac.casters ? Number(caster(q.c)) - Number(caster(p.c)) : 0) || (tac.weakest ? p.c.sheet.hp.cur - q.c.sheet.hp.cur : 0) || worth.get(p)! - worth.get(q)!);
+    let target = ranked[0];
+    // a closed door in the way: opened when it stands next to it, else where it heads (doorWay)
+    const door = budget > 0 ? doorWay(ctx, c, tok, target.t) : false;
+    if (door === true) out.door = 'opened';
     const spellFoes = (seen.length ? seen : foes).filter(b => !isOut(b.c)).map(b => b.t);
 
     const castNow = (p: SpellPlan) => {
@@ -213,10 +279,13 @@ export const monsterHandlers: Record<string, Handler> = {
     };
     const canAct = !eco || eco.action;
     // every square it can walk to: what it could do there, and how good the square is
+    const spellAt = new Map<string, SpellPlan | undefined>();
     const rate = (p: Pos & { steps: number }) => {
       const atk = canAct ? attackPlan(p) : undefined;
       const wv = atk ? atk.value * HIT : 0;
-      const sp = canAct && casts ? pickSpell(ctx, c, { ...tok, x: p.x, y: p.y }, spellFoes, tac, eco, 'action') : undefined;
+      const key = `${p.x},${p.y}`; // the spell doesn't depend on the target: once per square
+      if (canAct && casts && !spellAt.has(key)) spellAt.set(key, pickSpell(ctx, c, { ...tok, x: p.x, y: p.y }, spellFoes, tac, eco, 'action'));
+      const sp = spellAt.get(key);
       const useSpell = !!sp && sp.value >= wv;
       const value = useSpell ? sp!.value : wv;
       const meleeAtk = !useSpell && !!atk?.melee;
@@ -227,18 +296,30 @@ export const monsterHandlers: Record<string, Handler> = {
         : (meleeAtk ? 1 : 0) - (gap(s, p, target.t) / step) * 0.2); // melee: closer to the target
       return { p, value, score, atk: useSpell ? undefined : atk, spell: useSpell ? sp : undefined };
     };
-    let pick = squares(ctx, tok, budget).map(rate).reduce((x, y) => (y.score > x.score ? y : x));
+    const around = walkable(budget);
+    const bestOf = () => around.map(rate).reduce((x, y) => (y.score > x.score ? y : x));
+    let pick = bestOf();
+    // nothing to do against the one it wanted (out of reach behind others, out of sight): the next foe it can hit
+    // this turn, rather than walking up to someone and doing nothing
+    if (!pick.value && canAct) for (const alt of ranked.slice(1).filter(b => !isOut(b.c))) {
+      const was = target;
+      target = alt;
+      const p = bestOf();
+      if (p.value) { pick = p; break; }
+      target = was;
+    }
 
     // nothing to do from any square: Dash (or just walk, the action spent) toward the target; ranged
     // creatures only until their longest spell or shot reaches, never into melee
     let dashed = false;
     if (!pick.value) {
       const longest = Math.max(step, ...buildEntries(c, s).filter(e => !e.disabled && e.cost === 'action' && (e.kind === 'spell' || e.kind === 'weapon')).map(e => e.rangeFt || 0));
-      const want = ranged ? longest : step;
+      const aim = typeof door === 'object' ? door : target.t;
+      const want = aim !== target.t ? step : ranged ? longest : step;
       dashed = canAct && budget > 0;
-      const away = (p: Pos & { steps: number }) => Math.max(0, gap(s, p, target.t) - want) / step + (boxesSee(scene(s), p, target.t) ? 0 : 3)
+      const away = (p: Pos & { steps: number }) => Math.max(0, gap(s, p, aim) - want) / step + (boxesSee(scene(s), p, aim) ? 0 : 3)
         + (ranged && foeToks.some(f => gap(s, p, f) <= step) ? 20 : 0) + p.steps * 0.01;
-      const to = squares(ctx, tok, dashed ? budget * 2 : budget).reduce((x, y) => (away(y) < away(x) ? y : x));
+      const to = walkable(dashed ? budget * 2 : budget).reduce((x, y) => (away(y) < away(x) ? y : x));
       dashed &&= to.x !== tok.x || to.y !== tok.y;
       pick = { p: to, value: 0, score: 0, atk: undefined, spell: undefined };
     }
