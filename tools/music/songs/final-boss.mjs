@@ -2,7 +2,7 @@
 // notes over a demon choir, then brass state it broad over galloping strings, rock drums and distortion guitar;
 // a violin takes it high and fast, the full choir and brass shout it, and a bridge brings back the theme's
 // flowing piano before it all starts again. E minor, 150 BPM. Original (the theme is ours).
-// "crazy" version (node final-boss.mjs out.wav crazy): faster, a dog barks the theme, gunshot snare, a helicopter,
+// "crazy" version (node final-boss.mjs out.wav crazy): faster, steel drums play the theme, gunshot snare, a helicopter,
 // birds, a telephone, screams and car crashes.
 import { render, chord, melody } from '../engine.mjs';
 
@@ -35,8 +35,8 @@ const instruments = {
 
 if (CRAZY) Object.assign(instruments, {
   ostinato: { prog: 105, gain: 0.36, pan: -0.25, release: 0.06 },     // banjo
-  lowstr:   { bank: 1, prog: 123, gain: 0.5, pan: 0.1 },              // a dog barks the bass line
-  horns:    { bank: 1, prog: 123, gain: 1.0, pan: 0.2 },              // ...and the theme
+  lowstr:   { prog: 58, gain: 0.47, pan: 0.1, release: 0.1 },         // tuba
+  horns:    { prog: 114, gain: 0.75, pan: 0.2 },                      // steel drums play the theme
   trumpet:  { prog: 22, gain: 0.8, pan: -0.15 },                      // harmonica
   bones:    { prog: 55, gain: 0.2, pan: 0.0 },                        // orchestra hit
   violin:   { prog: 80, gain: 0.95, pan: 0.15, warp: 12 },            // 8-bit square lead, squeaky high
