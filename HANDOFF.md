@@ -171,8 +171,7 @@ other PCs and runs the table).
   Areas only reach creatures with a clear line (`boxesSee`) to the point of origin. Battle QA scenarios against the
   PHB: `tests/bqa-spells.test.ts`. Known gaps: "a creature you can see" spells (Hold Person, Magic Missile, Healing
   Word...) only check walls, not darkness or invisibility; no cover bonus on DEX saves; cantrips can't be countered;
-  no material components or costs; familiars keep their attacks and can't be dismissed; Find Familiar offers only
-  the six beasts with sprites; Witch Bolt doesn't end when the caster acts otherwise. Lasting spells are
+  no material components or costs; familiars keep their attacks and can't be dismissed; Witch Bolt doesn't end when the caster acts otherwise. Lasting spells are
   `Character.effects` on the caster (rounds left, counted at the caster's turn start; conditions on the
   targets come off when it ends; end-of-turn saves; auras); fights end minute-long ones, rests the rest.
   **Cast notes**: `shared/spells/notes.ts` `NOTE_SPELLS` (spell key -> question kind, i18n `note.ask.<kind>`;
@@ -229,8 +228,9 @@ other PCs and runs the table).
   name wins, else a `summon-<id>` entry is added), placed around `at`, inserted after the caster in the order, removed
   with the effect (`stay`: raised undead lose their owner and turn hostile; familiars and steeds last until dismissed).
   One familiar per caster (a new Find Familiar removes the old one); Pact of the Chain casts it as a ritual with the
-  'chain' group (imp, quasit, pseudodragon, sprite and the other forms; no sprites drawn for the new ones yet).
-  `switchScene` brings the PCs' owned creatures along with them. `Summonable.sprite` goes on the made entry's sheet (the six familiars: `fam-<id>`; a `summon-<id>` entry saved
+  'chain' group (imp, quasit, pseudodragon, sprite and every Find Familiar form). Find Familiar ('familiar' group plus
+  the frog and weasel kept in other groups) offers all 15 PHB forms, up to CR 1/8 for the poisonous snake.
+  `switchScene` brings the PCs' owned creatures along with them. `Summonable.sprite` goes on the made entry's sheet (every familiar and chain form: `fam-<id>`, `FAM_SPRITES`; a `summon-<id>` entry saved
   without one gets it on the next summon; the campaign's own entries keep theirs); other summons show initials.
   Riders: Melf's `later` / `missHalf`, Phantasmal Force `turnDmg`, Heat Metal `metal`, `willing`, `minInt`,
   `humanoid`, `longer` (Hex, Dominate by slot), `pickTemp` (Bear's Endurance), Levitate (speed 0, `reachBlock`),
@@ -1221,7 +1221,7 @@ other PCs and runs the table).
   Ranged weapon attacks emit `shoot` (core.ts `attackRoll`, `a.melee` false); `normAnim` keeps it, `TokenView.play`
   falls back to `atk` when the sheet has no `shoot_*`. The standard workflow for every character sprite is
   `docs/sprite-workflow.md` with `tools/pixellab/` (char.mjs runs base import -> animations -> pack, resumable).
-  Small creatures (the familiars `fam-bat/owl/rat/raven/hawk/spider`): `tools/pixellab/critter.mjs`, one Pro Flash
+  Small creatures (the 19 familiar sprites `fam-*`, `FAM_SPRITES` in shared/summons.ts): `tools/pixellab/critter.mjs`, one Pro Flash
   image of three views per creature, idle stills + a 2-frame 1 px bob as walk, no attack frames (the lunge plays).
   "Change look..." (token menu, DM on any token, a player on their own; `client/src/LookDialog.tsx`, the creature
   editor's `LookPicker`) sends `setSheet {sprite, portrait}`; players may set those two on their own sheet (sprite

@@ -102,7 +102,7 @@ export const formPicks = (c: Character): PickOption[] => {
   return BEASTS.filter(b => !formRefusal(b, level, moon)).map(b => ({ id: b.id, name: b.name, nameMsg: msg(`beast.${b.id}`), hint: msg('hb.wild-shape.hint', { cr: crText(b.cr), ac: b.ac, hp: b.hp, speed: b.speed }) }));
 };
 
-export const crText = (cr: number) => (cr === 0.25 ? '1/4' : cr === 0.5 ? '1/2' : String(cr));
+export const crText = (cr: number) => (cr === 0.125 ? '1/8' : cr === 0.25 ? '1/4' : cr === 0.5 ? '1/2' : String(cr));
 
 /** Wild Shape uses left (Combat and Elemental Wild Shape spend the same pool, counted under 'wild-shape'). */
 const shapesLeft = (c: Character) => Math.max(0, 2 - (c.resources?.['wild-shape'] || 0));
