@@ -174,6 +174,14 @@ test('startServer: custom campaigns are listed, opened and served like built-in 
     assert.match(john.v, /^[0-9a-z]+$/);
     assert.match(hero.v, /^[0-9a-z]+$/);
     assert.equal(await (await fetch(`${v.url}/assets/sprites/grim-hero.png?v=${hero.v}`)).text(), 'sprite!');
+    // a copy keeps the sprites in its save folder (saves/<copy>/sprites/) and still shows them
+    const post = (body: object) => fetch(`${v.url}/api/campaigns`, { method: 'POST', headers: { ...dm.headers, 'content-type': 'application/json', origin: v.url }, body: JSON.stringify(body) }).then(r => r.json());
+    const copy = await post({ op: 'duplicate', id: 'grim' });
+    assert.ok(copy.id, JSON.stringify(copy));
+    await post({ op: 'switch', id: copy.id });
+    const copied = await (await fetch(`${v.url}/assets/sprites/index.json`)).json();
+    assert.ok(copied.some((x: { id: string }) => x.id === 'grim-hero'), 'the copy lists the sprite');
+    assert.equal(await (await fetch(`${v.url}/assets/sprites/grim-hero.png`)).text(), 'sprite!', 'and serves it');
   } finally {
     await v.stop();
   }

@@ -339,7 +339,6 @@ export async function startServer(opts: ServerOptions = {}) {
         return [];
       }
     };
-    const own = path.join(campaignDir(cfg.campaign, seeds), 'sprites');
     const base = read(path.join(assetsDir, 'sprites', 'index.json'));
     const have = new Set(base.map(s => s.id));
     const version = (dir: string) => (s: { id: string }) => {
@@ -349,8 +348,16 @@ export async function startServer(opts: ServerOptions = {}) {
         return s;
       }
     };
-    return [...base.map(version(path.join(assetsDir, 'sprites'))), ...read(path.join(own, 'index.json')).filter(s => s && typeof s.id === 'string' && !have.has(s.id)).map(version(own))];
+    const out = base.map(version(path.join(assetsDir, 'sprites')));
+    for (const own of ownSpriteDirs()) {
+      const add = read(path.join(own, 'index.json')).filter(s => s && typeof s.id === 'string' && !have.has(s.id));
+      for (const s of add) have.add(s.id);
+      out.push(...add.map(version(own)));
+    }
+    return out;
   }
+  /** The open campaign's sprite folders: its seed folder's, then its save's (a copy keeps the sprites there). */
+  const ownSpriteDirs = () => [path.join(campaignDir(cfg.campaign, seeds), 'sprites'), path.join(savesDir, cfg.campaign, 'sprites')];
 
   /** Writes the game and the stream's file now; false when the game save failed (logged; it is retried). */
   function flush() {
@@ -670,12 +677,12 @@ export async function startServer(opts: ServerOptions = {}) {
         if (serveFile(res, path.join(savesDir, cfg.campaign), p.slice(3), 'max-age=3600')) return;
         return void res.writeHead(404).end();
       }
-      // token sprites: the built-in list plus the open campaign's own (<seed>/sprites/index.json + <id>.png)
+      // token sprites: the built-in list plus the open campaign's own (<seed>/sprites/, then saves/<id>/sprites/: index.json + <id>.png)
       // shortcut: public like the rest of /assets/, and a client fetches the list once (reload after a switch).
       if (p === '/assets/sprites/index.json') return json(res, 200, spriteIndex());
       if (p === '/assets/sfx/index.json') return json(res, 200, sfxManifest(path.join(assetsDir, 'sfx'))); // live: samples dropped in count after a reload
       if (p.startsWith('/assets/') && serveFile(res, assetsDir, p.slice(8), 'max-age=3600')) return;
-      if (p.startsWith('/assets/sprites/') && serveFile(res, path.join(campaignDir(cfg.campaign, seeds), 'sprites'), p.slice(16), 'max-age=3600')) return;
+      if (p.startsWith('/assets/sprites/') && ownSpriteDirs().some(d => serveFile(res, d, p.slice(16), 'max-age=3600'))) return;
 
       if (vite) return vite.middlewares(req, res);
       if (p !== '/' && serveFile(res, distDir, p, 'max-age=86400')) return;
