@@ -33,7 +33,7 @@ import { cellFeet, cellsToSquares, perSquare, sizeCells } from '../shared/grid.t
 import { english, msg, parseMsg, type Params } from '../shared/i18n/index.ts';
 import { blockingWalls, crowd, findPath, lineCrosses, moveFeet, segmentClear } from '../shared/collision.ts';
 import { arrivalSquares } from '../shared/scenes.ts';
-import { moveSpeed } from '../shared/spells.ts';
+import { crawlCost, moveSpeed } from '../shared/spells.ts';
 import { cleanSpriteId } from '../shared/look.ts';
 import { actingChar, holderOf } from '../shared/hotbar.ts';
 import { liftFog } from './sight.ts';
@@ -226,8 +226,9 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
       if (s.combat.order[s.combat.turn]?.waiting) return refuse('err.rollInitFirst');
       const eco = s.combat.economy[ch.id];
       const speed = moveSpeed(ch);
-      if (eco && eco.moved + dist > speed + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, speed - eco.moved) });
-      if (eco) eco.moved += dist;
+      const cost = dist * crawlCost(ch); // crawling while prone: double
+      if (eco && eco.moved + cost > speed + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, (speed - eco.moved) / crawlCost(ch)) });
+      if (eco) eco.moved += cost;
     }
     // in a fight, the creature whose turn it is provokes opportunity attacks when it leaves a reach
     if (s.combat && ch && turnChar(s)?.id === ch.id && !lift) return provokingWalk(ctx, t, path, { free: !!a.free, run: !!a.run });

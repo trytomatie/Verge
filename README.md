@@ -275,13 +275,21 @@ has reconnected by itself.
   itself where your party sees.
 - **Advantage and disadvantage** cancel out: one reason for each (however many of either) makes a straight roll;
   the log line names the reasons. Paralyzed, stunned, asleep, unconscious, petrified or incapacitated (Hypnotic
-  Pattern) you can't move or act; at 0 HP, paralyzed, stunned, petrified or unconscious you fail STR and DEX saves.
-- **Prone:** **Stand up** (end of the Actions tab, while you lie prone) costs half your speed; it's refused when less movement is
+  Pattern) you can't move or act, take no reactions or opportunity attacks, and don't count for flanking or Sneak Attack;
+  at 0 HP, paralyzed, stunned, petrified or unconscious you fail STR and DEX saves. Attacks against a petrified creature
+  have advantage and it resists all damage. Restrained: disadvantage on DEX saves; poisoned or frightened: disadvantage
+  on ability checks; Dodge: advantage on DEX saves (Dodge is lost while incapacitated or at speed 0). An unconscious
+  creature (0 HP, Sleep) lies prone: attacks from farther than 5 ft are a straight roll. A ranged attack has disadvantage
+  with a hostile next to you, unless that hostile is incapacitated.
+- **Prone:** moving while prone is crawling: every foot costs two (the reachable squares show it). **Stand up** (end of the Actions tab, while you lie prone) costs half your speed; it's refused when less movement is
   left, or while your speed is 0 (grappled, restrained). Monsters on Auto turn get up by themselves, and everyone stands up when the fight ends.
 - **End turn** (or **Space**) when you're done. At 0 HP the bar turns into death saves; rolling one ends your turn (a natural 20 gets you up at 1 HP and you keep the turn). Damage at 0 HP of at least
   your HP maximum kills outright (massive damage), as does dropping to 0 with that much damage left over (temporary
-  HP soak the hit first; only what gets through counts).
-- **Help** (action, an ally next to an enemy near you): the ally has advantage on their next attack, until your next turn starts.
+  HP soak the hit first; only what gets through counts). One hit is one failed death save (two on a crit), however many
+  damage types it has; becoming stable resets the tally, so a stable PC hit again starts over at one failure.
+- **Help** (action; you need an enemy within 5 ft, the ally can stand anywhere): the ally has advantage on their next attack, until your next turn starts.
+- **Shove** (a bonus action at this table): your Athletics against their Athletics or Acrobatics, a tie fails; it pushes
+  5 ft straight away from you, or knocks prone when there's no room. Not on a creature more than one size larger.
 - **Racial traits:** Gnome Cunning gives advantage on INT, WIS and CHA saves against spells and magic items (also
   Sanctuary's save and the repeat saves of Hideous Laughter, Otto's dance, Eyebite); Fey Ancestry (elves, half-elves)
   against being charmed, and magic can't put them to sleep. The race text counts too ("Elven", "Eladrin",
@@ -314,7 +322,7 @@ has reconnected by itself.
   an action, or a bonus action if the DM turned that on). **Equipment** (left of the bag): drag items onto
   the slots around your portrait (head, cloak, armor, hands, feet, amulet, rings, main / off hand, ranged);
   fitting slots light up and your AC and attacks show before → after while you drag. A light weapon in the
-  off hand gives a bonus-action attack. Drag it back or right-click to take it off.
+  off hand gives a bonus-action attack, after you attacked with the Attack action that turn. Drag it back or right-click to take it off.
 - **Magic items:** every magic item of the Dungeon Master's Guide and Xanathar's common ones. The tooltip
   shows the rarity in its colour, whether it needs attunement (and who may attune), its charges and what
   it does. Many items work only while worn or held and attuned: right-click it in the bag, **Attune**

@@ -3,7 +3,7 @@
 import type { HotbarEntry, Throwable } from '../../shared/rules-api.ts';
 import type { Attack, Character, Combatant, Id, Token } from '../../shared/types.ts';
 import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, playerTurn, pickThrowable, turnBlock, turnInfo, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
-import { SPELLS, checkBonus, moveSpeed, ridersOf, skillKey, skillLabel, splitDmg, statsOf, title, weaponInfo } from '../../shared/spells.ts';
+import { SPELLS, checkBonus, crawlCost, moveSpeed, ridersOf, skillKey, skillLabel, splitDmg, statsOf, title, weaponInfo } from '../../shared/spells.ts';
 import { cleanNote, NOTE_ENTRIES, noteAsk } from '../../shared/spells/notes.ts';
 import { reachBlock, touchBlock } from './control.ts';
 import { shellBlocks } from './zones.ts';
@@ -26,8 +26,8 @@ import { moveFeet, reachable, segmentClear, type Sq } from '../../shared/collisi
 import { boxesSee } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 import {
-  addCond, adjFt, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, hostile, initRoll, isFightCond, isOut,
-  fightHooks, name, natOf, pointFt, provoke, rollEv, setDead, settle, signed, skillMsg, spellHooks, stamp, standUp, stuckBy, forced, applyHit, type Hit,
+  addCond, adjFt, asOneHit, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, hostile, initRoll, isFightCond, isOut,
+  fightHooks, name, natOf, pointFt, provoke, rollEv, setDead, settle, signed, sizeSq, skillMsg, spellHooks, stamp, standUp, stuckBy, forced, applyHit, type Hit,
 } from './core.ts';
 
 type Refusal = string;
@@ -138,7 +138,8 @@ function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number, 
   const fp = ftPer(s);
   const eco = s.combat?.economy[c.id];
   const speed = moveSpeed(c);
-  const budget = s.combat ? Math.max(0, speed - (eco?.moved || 0)) : speed * 2; // feet
+  const crawl = s.combat ? crawlCost(c) : 1; // prone: crawling costs double
+  const budget = s.combat ? Math.max(0, speed - (eco?.moved || 0)) / crawl : speed * 2; // feet
   // fewest squares first; among those the one closest to the straight line (looks like walking at it)
   const along = (q: { x: number; y: number }) => Math.hypot(q.x - me.x, q.y - me.y);
   const to = reachable(scene(s), me, me.size, budget)
@@ -149,7 +150,7 @@ function approach(ctx: Ctx, c: Character, me: Token, t: Token, rangeFt: number, 
   if (squares[0][0] !== me.x || squares[0][1] !== me.y) squares.unshift([me.x, me.y]);
   const feet = moveFeet(scene(s), squares, fp, me.size); // difficult terrain costs double
   if (feet > budget + 0.01) return refuse('err.cantReach', { name: nameOfTok(ctx, t), ft: Math.floor(budget) });
-  if (eco) eco.moved += feet;
+  if (eco) eco.moved += feet * crawl;
   const path: Sq[] = segmentClear(scene(s), me, to, me.size) && !scene(s).difficult && !scene(s).zones?.some(z => SPELLS[z.spell]?.shell) ? [[me.x, me.y], [to.x, to.y]] : squares;
   return provokingWalk(ctx, me, path, { then }); // opportunity attacks on the way
 }
@@ -310,15 +311,19 @@ export function common(ctx: Ctx, c: Character, me: Token, id: string, targets: T
       if (r.c.id === c.id) return refuse('err.shoveSelf');
       const far = tooFar(ctx, me, r.t, adjFt(s), 'Shove');
       if (far) return far;
+      if (sizeSq(s, r.t) > sizeSq(s, me) + 1) return refuse('err.shoveTooBig', { name: name(r.c) }); // PHB: no more than one size larger
       const mine = checkRoll(ctx, c, 'athletics', `Shove -> ${name(r.c)}`).total;
       const resist = checkBonus(r.c.sheet, 'athletics') >= checkBonus(r.c.sheet, 'acrobatics') ? 'athletics' : 'acrobatics';
       const theirs = checkRoll(ctx, r.c, resist, 'Resists the shove').total;
-      if (mine < theirs) {
+      if (mine <= theirs) { // a contest's tie leaves things as they are
         ctx.log('roll', msg('log.shoveFail', { target: name(r.c), mine, theirs }), { who });
         return { data: { success: false } };
       }
-      const nx = r.t.x + Math.sign(r.t.x - me.x), ny = r.t.y + Math.sign(r.t.y - me.y);
-      const push = freeAt(s, nx, ny, r.t.size, r.t.id);
+      // 5 ft straight away from the shover (a side it lines up with stays put: a large creature beside you goes sideways)
+      const away = (m: number, ms: number, t: number, ts: number) => (m + ms <= t ? 1 : t + ts <= m ? -1 : 0);
+      const dx = away(me.x, me.size, r.t.x, r.t.size), dy = away(me.y, me.size, r.t.y, r.t.size), step = Math.round(5 / ftPer(s));
+      const nx = r.t.x + dx * step, ny = r.t.y + dy * step;
+      const push = !!(dx || dy) && freeAt(s, nx, ny, r.t.size, r.t.id) && segmentClear(scene(s), r.t, { x: nx, y: ny }, r.t.size);
       if (push) forced(ctx, r.t, nx, ny);
       else addCond(r.c, 'prone', ctx);
       ctx.log('roll', msg(push ? 'log.shovePush' : 'log.shoveProne', { target: name(r.c), mine, theirs }), { who });
@@ -606,7 +611,9 @@ export const combatHandlers: Record<string, Handler> = {
     const player = ctx.actor.role === 'player';
     // nobody runs the world (no DM connected, the AI DM away): no attacks or spells, nobody could answer them
     if (player && ctx.dmAway && hostileEntry(entry)) return refuse('err.noDm');
-    if (player) {
+    // the AI DM plays its creatures "like a player" (use_action): the turn, the economy and conditions count; only the
+    // human DM may overrule them
+    if (player || ctx.actor.role === 'ai') {
       const why = turnBlock(s, c, entry.cost, entry.kind === 'weapon', hasteOk(a.action));
       if (why) return why;
       const stuck = stuckBy(c);
@@ -765,7 +772,7 @@ export const combatHandlers: Record<string, Handler> = {
       const hits = (q.data as { hits: Hit[] }).hits;
       const override = a.damage === undefined || a.damage === '' ? undefined : Number(a.damage);
       if (override !== undefined && !Number.isFinite(override)) return 'Damage as a number for a ruling';
-      if (a.allow) for (const h of hits) applyHit(ctx, h, h.miss ? undefined : override);
+      if (a.allow) asOneHit(() => { for (const h of hits) applyHit(ctx, h, h.miss ? undefined : override); });
       ctx.log('act', text || msg(a.allow ? 'log.rulingStands' : 'log.rulingNone', { text: q.text }));
       return { data: { applied: !!a.allow } };
     }

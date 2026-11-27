@@ -1270,6 +1270,8 @@ export const de: Record<string, string> = {
   'err.helpAllies': 'Helfen ist für Verbündete',
   'err.helpEnemy': 'Helfen braucht einen Feind höchstens 5 ft von dir entfernt',
   'err.shoveSelf': 'Du kannst dich nicht selbst stoßen',
+  'err.shoveTooBig': '{name} ist zu groß zum Stoßen (mehr als eine Größe größer als du)',
+  'err.offHandFirst': 'Der Angriff mit der Zweitwaffe kommt nach einem Angriff mit der Aktion Angriff',
   'err.unknownAction': 'Unbekannte Aktion',
   'err.fullHp': '{name} hat volle TP',
   'err.featPassive': '{name} wirkt von selbst',

@@ -19,9 +19,13 @@ import { isRefusal, weaponAttack } from './combat.ts';
 import { rulesHandlers } from './index.ts';
 import { mobileSafe, polearmReach, sentinelIgnoresDisengage } from './feats.ts';
 
-const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious'];
+const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'petrified']; // core.ts STUCK
 /** Can't keep walking after the attack (or at all). */
 const stopped = (c: Character) => isOut(c) || INCAP.some(x => has(c, x)) || has(c, 'restrained') || has(c, 'grappled') || has(c, 'stopped');
+/** An invisible mover is seen only by a creature that sees the invisible (See Invisibility, True Seeing, truesight or
+ *  blindsight in its senses); PHB: an opportunity attack needs a hostile you can see. */
+const seesMover = (ctx: Ctx, f: Character, mover: Character) => !has(mover, 'invisible') || has(f, 'true seeing') || has(f, 'see invisibility')
+  || /truesight|blindsight/i.test([f.libraryId && ctx.state.library[f.libraryId]?.senses, ...f.sheet.features].filter(Boolean).join('\n'));
 
 /** A creature's melee weapons with their reach in feet. */
 const meleeOf = (c: Character) => weaponsOf(c).map(w => ({ w, reach: weaponInfo(w).reach })).filter(m => m.reach > 0);
@@ -86,7 +90,7 @@ export function provokingWalk(ctx: Ctx, t: Token, path: Sq[], o: WalkOpts = {}):
   if (!s.combat || !c || path.length < 2) return plain();
   // Disengaged: only Sentinels still swing; Mobile: no swing from foes it attacked in melee this turn (server/rules/feats.ts)
   const free = (f: Character) => (!has(c, 'disengaged') || sentinelIgnoresDisengage(f)) && !mobileSafe(ctx, c, f);
-  const foes = bodies(s).filter(b => b.t.id !== t.id && !o.done?.includes(b.c.id) && hostile(b.c, c) && ready(ctx, b.c) && reachOf(b.c) > 0 && !holdsBack(ctx, b.c) && free(b.c));
+  const foes = bodies(s).filter(b => b.t.id !== t.id && !o.done?.includes(b.c.id) && hostile(b.c, c) && ready(ctx, b.c) && reachOf(b.c) > 0 && !holdsBack(ctx, b.c) && free(b.c) && seesMover(ctx, b.c, c));
   if (!foes.length) return plain();
   // where the walk leaves each reach (positions counted by the square the mover stands on), or enters a Polearm
   // Master's polearm reach (feats.ts): the first of the two
@@ -133,7 +137,7 @@ export function interrupted(r: Result) {
  *  is deciding about the same walk, the walk goes on (or the paused action runs again). */
 export function answerOpportunity(ctx: Ctx, c: Character, pause: OpportunityPause, yes: boolean, expired = false) {
   const s = ctx.state, t = tokenOf(s, pause.token), me = tokenOfChar(s, c.id);
-  if (yes && t && me && !isOut(c) && s.combat?.economy[c.id]?.reaction) strike(ctx, c, me, t);
+  if (yes && t && me && !isOut(c) && !INCAP.some(x => has(c, x)) && s.combat?.economy[c.id]?.reaction) strike(ctx, c, me, t);
   if (expired || !t || Object.values(s.characters).some(x => x.ask?.oa?.id === pause.id)) return;
   const mover = charOfToken(s, t.id);
   if (!mover || stopped(mover)) return;

@@ -1271,6 +1271,8 @@ export const en: Record<string, string> = {
   'err.helpAllies': 'Help is for allies',
   'err.helpEnemy': 'Help needs an enemy within 5 ft of you',
   'err.shoveSelf': "You can't shove yourself",
+  'err.shoveTooBig': '{name} is too big to shove (more than one size larger than you)',
+  'err.offHandFirst': 'The off-hand attack comes after an attack with the Attack action',
   'err.unknownAction': 'Unknown action',
   'err.fullHp': '{name} is at full HP',
   'err.featPassive': '{name} is added by itself',

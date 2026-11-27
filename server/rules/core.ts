@@ -102,6 +102,8 @@ export const isFightCond = (x: string) => FIGHT_CONDS.includes(x) || x.startsWit
  *  incapacitated comes from Hypnotic Pattern and the like, which stop movement too). */
 export const STUCK = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'petrified'];
 export const stuckBy = (c: Character) => STUCK.find(x => has(c, x));
+/** Dodge counts (PHB: lost while incapacitated or at speed 0). */
+export const dodges = (c: Character) => has(c, 'dodging') && !stuckBy(c) && speedOf(c) > 0;
 
 /** Stands up from prone: in a fight it costs half the creature's speed (5e), refused when less is left or
  *  its speed is 0. Returns a refusal or undefined. */
@@ -171,6 +173,19 @@ export function provoke(ctx: Ctx, by: Character | undefined, c: Character) {
   }
 }
 
+/** While one hit (or one effect) lands: the damage each creature at 0 HP took from it so far (core.damage). */
+const oneHit: { at?: Map<Id, number> } = {};
+/** Runs `f` as one hit: a PC at 0 HP fails one death save for it (two on a crit), not one per damage type. */
+export function asOneHit<T>(f: () => T): T {
+  if (oneHit.at) return f();
+  oneHit.at = new Map();
+  try {
+    return f();
+  } finally {
+    oneHit.at = undefined;
+  }
+}
+
 /** Damage after resistances and temp HP; at 0 HP a PC fails death saves instead (two on a crit). */
 /** Returns the damage that got through resistances (before temp HP), when the creature wasn't already down. `noConc`: the
  *  caller asks for the concentration save itself (one attack's damage of several types is one source, one save). */
@@ -181,9 +196,13 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
   const tok = tokenOfChar(ctx.state, c.id);
   let n = Math.max(0, Math.round(amount));
   n = Math.max(0, Math.round(hooks.damaged({ ctx, c, amount: n, type: o.type, crit: o.crit, spell: o.spell }))); // class resistances (Rage)
+  const pre = n;
   if (!adeptIgnores(o.by ? ctx.state.characters[o.by] : undefined, o.type)) n = resisted(c.sheet, n, o.type); // a stat block's immunities, resistances, vulnerabilities (Elemental Adept ignores its element's resistance)
+  // Petrified: resistance to all damage (not on top of a resistance it already has; with a vulnerability they cancel)
+  const stone = has(c, 'petrified') && n >= pre && !has(c, 'raging');
+  if (stone) n = Math.floor(n / 2);
   // Blade Ward; resistances don't stack, so not on top of Rage's
-  if (has(c, 'blade ward') && !has(c, 'raging') && !o.spell && (!o.type || /bludg|pierc|slash/.test(o.type))) n = Math.floor(n / 2); // weapon attacks only
+  if (has(c, 'blade ward') && !has(c, 'raging') && !stone && !o.spell && (!o.type || /bludg|pierc|slash/.test(o.type))) n = Math.floor(n / 2); // weapon attacks only
   if (n > 0 && o.type && spellHooks.absorb) n = spellHooks.absorb(ctx, c, n, o.type, o.by); // Absorb Elements (server/rules/spells.ts)
   const type = o.type ? ` ${o.type}` : ''; // shortcut: damage types stay English in every language, translate when it bothers anyone
   if (tok) ctx.emit({ type: 'damage', token: tok.id, amount: n, crit: o.crit || undefined, ...(o.type ? { kind: o.type } : {}) });
@@ -193,12 +212,17 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
     hp.temp -= soaked;
     n -= soaked;
     if (!n) return;
-    if (n >= hp.max) { // massive damage: at 0 HP, a hit of at least the HP maximum kills outright
+    // one hit is one failure, however many damage types it has (a rider, Hex); its parts add up for massive damage
+    const prior = oneHit.at?.get(c.id);
+    oneHit.at?.set(c.id, (prior ?? 0) + n);
+    if ((prior ?? 0) + n >= hp.max) { // massive damage: at 0 HP, a hit of at least the HP maximum kills outright
       ctx.log('act', msg('log.massive', { name: name(c) }));
       setDead(ctx, c);
       return;
     }
+    if (prior !== undefined) return;
     const ds = (c.deathSaves ??= { ok: 0, fail: 0 });
+    if (has(c, 'stable')) Object.assign(ds, { ok: 0, fail: 0 }); // stable again from scratch: the old tally was reset when it got stable
     ds.fail = Math.min(3, ds.fail + (o.crit ? 2 : 1));
     dropConds(c, x => x === 'stable');
     ctx.log('act', msg(o.crit ? 'log.hitDownCrit' : 'log.hitDown', { name: name(c) }));
@@ -221,6 +245,7 @@ export function damage(ctx: Ctx, c: Character, amount: number, o: { crit?: boole
     setDead(ctx, c);
     return;
   }
+  if (c.kind === 'pc' && hp.cur === 0 && before > 0) oneHit.at?.set(c.id, Math.max(0, left - before)); // the rest of this hit: no failure, counts for massive damage
   markDown(ctx, c);
   if (!o.noConc) spellHooks.damaged?.(ctx, c, n);
   if (c.kind === 'npc' && hp.cur === 0) bark(ctx, c, 'death');
@@ -261,7 +286,11 @@ export interface Hit {
   rider?: { spell: string; by: Id; slot: number }; // a smite's rider (save, push...) once the hit is in
 }
 
+/** One outcome on its creature (one hit: its damage types together are one death save failure at 0 HP). */
 export function applyHit(ctx: Ctx, h: Hit, override?: number) {
+  asOneHit(() => applyHit1(ctx, h, override));
+}
+function applyHit1(ctx: Ctx, h: Hit, override?: number) {
   const c = ctx.state.characters[h.char];
   if (!c) return;
   const tok = tokenOfChar(ctx.state, c.id);
@@ -296,7 +325,7 @@ export function settle(ctx: Ctx, title: string, hits: Hit[]) {
     ctx.state.queue.push({ id: newId('q'), kind: 'ruling', text: `${title}: ${text}`, data: { hits } });
     return;
   }
-  for (const h of hits) applyHit(ctx, h);
+  asOneHit(() => { for (const h of hits) applyHit(ctx, h); }); // an attack's hit and its riders: one hit
 }
 
 /* ------------------------------------------------------------------ attacks */
@@ -338,16 +367,17 @@ function advantage(s: GameState, att: Character, atok: Token, tgt: Character, tt
   const add = r.add;
   const helpless = HELPLESS.some(x => has(tgt, x)) || tgt.sheet.hp.cur <= 0;
   const dist = gap(s, atok, ttok);
-  if (has(tgt, 'dodging') && !helpless) add(-1, 'dodging');
+  if (dodges(tgt) && !helpless) add(-1, 'dodging');
   if (has(tgt, 'outlined')) add(1, 'outlined');
   if (has(tgt, 'guided')) add(1, 'guided');
-  if (has(tgt, 'blinded') || has(tgt, 'stunned')) add(1, 'helpless target');
+  if (has(tgt, 'blinded') || has(tgt, 'stunned') || has(tgt, 'petrified')) add(1, 'helpless target');
   if (has(tgt, 'invisible')) add(-1, 'hidden target');
   if (has(tgt, 'blurred')) add(-1, 'hidden target'); // apart: seeing the invisible cancels one, not the blur
   if (has(att, 'invisible')) add(1, 'unseen');
   if (has(att, 'blinded') || has(att, 'frightened')) add(-1, 'hindered');
   if (helpless || has(tgt, 'restrained')) add(1, 'helpless target');
-  if (has(tgt, 'prone')) add(dist <= adjFt(s) ? 1 : -1, 'prone target');
+  // an unconscious creature (a downed PC, Sleep) lies prone too (PHB): from farther than 5 ft that cancels the advantage
+  if (has(tgt, 'prone') || ['down', 'unconscious', 'asleep'].some(x => has(tgt, x))) add(dist <= adjFt(s) ? 1 : -1, 'prone target');
   if (has(tgt, 'hidden')) add(-1, 'hidden target');
   if (has(att, 'helped')) add(1, 'helped');
   if (has(att, 'hidden')) add(1, 'unseen');
@@ -357,7 +387,8 @@ function advantage(s: GameState, att: Character, atok: Token, tgt: Character, tt
   if (!sees(s, att, atok, ttok)) add(-1, 'hidden target');
   if (!helpless && !sees(s, tgt, ttok, atok)) add(1, 'unseen');
   if (a.melee && s.settings.flanking && flanked(s, att, atok, tgt, ttok)) add(1, 'flanking');
-  if (!a.melee && bodies(s).some(b => b.c.id !== att.id && hostile(att, b.c) && !isOut(b.c) && gap(s, atok, b.t) <= adjFt(s))) add(-1, 'enemy next to you');
+  // (a hostile that is incapacitated doesn't hinder the shot)
+  if (!a.melee && bodies(s).some(b => b.c.id !== att.id && hostile(att, b.c) && !isOut(b.c) && !stuckBy(b.c) && gap(s, atok, b.t) <= adjFt(s))) add(-1, 'enemy next to you');
   return Object.assign(r, { helpless, dist });
 }
 
@@ -368,7 +399,7 @@ export function flanked(s: GameState, att: Character, atok: Token, tgt: Characte
   const mid = (t: Token) => [t.x + t.size / 2, t.y + t.size / 2];
   const [tx, ty] = mid(ttok), [ax, ay] = mid(atok);
   return bodies(s).some(b => {
-    if (b.c.id === att.id || b.c.id === tgt.id || hostile(att, b.c) || !hostile(b.c, tgt) || isOut(b.c) || gap(s, b.t, ttok) > adjFt(s)) return false;
+    if (b.c.id === att.id || b.c.id === tgt.id || hostile(att, b.c) || !hostile(b.c, tgt) || isOut(b.c) || !!stuckBy(b.c) || gap(s, b.t, ttok) > adjFt(s)) return false;
     const [bx, by] = mid(b.t);
     return Math.sign(bx - tx) === -Math.sign(ax - tx) && Math.sign(by - ty) === -Math.sign(ay - ty);
   });
@@ -380,9 +411,9 @@ export function coverAc(s: GameState, att: Character, atok: Token, tgt: Characte
   return coverOf(scene(s), atok, ttok, others);
 }
 
-/** Is a creature hostile to `tgt` (other than the attacker) standing next to it? (Sneak Attack) */
+/** Is a creature hostile to `tgt` (other than the attacker, not incapacitated) standing next to it? (Sneak Attack) */
 export function allyNextTo(s: GameState, att: Character, tgt: Character, ttok: Token) {
-  return bodies(s).some(b => b.c.id !== att.id && b.c.id !== tgt.id && !hostile(att, b.c) && hostile(b.c, tgt) && !isOut(b.c) && gap(s, b.t, ttok) <= adjFt(s));
+  return bodies(s).some(b => b.c.id !== att.id && b.c.id !== tgt.id && !hostile(att, b.c) && hostile(b.c, tgt) && !isOut(b.c) && !stuckBy(b.c) && gap(s, b.t, ttok) <= adjFt(s));
 }
 
 /** Rolls an attack against AC and its damage (doubled dice on a crit). Class hooks (server/rules/classes.ts)
@@ -464,6 +495,10 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
 export function rollMods(ctx: Ctx, c: Character, kind: 'save' | 'check' | 'init', key: string, against?: string[], from?: SaveFrom) {
   const ds: number[] = [];
   const x: RollInfo = { ctx, c, kind, key, ability: (SKILLS[key] || key) as Ability, adv: d => void ds.push(d), bonus: '', ...(against?.length ? { against } : {}), ...from };
+  // conditions (PHB appendix A): poisoned and frightened: disadvantage on ability checks; restrained: on DEX saves; Dodge: advantage on DEX saves
+  if (kind === 'check' && (has(c, 'poisoned') || has(c, 'frightened'))) ds.push(-1);
+  if (kind === 'save' && x.ability === 'dex' && has(c, 'restrained')) ds.push(-1);
+  if (kind === 'save' && x.ability === 'dex' && dodges(c)) ds.push(1);
   hooks.roll(x);
   return { bonus: x.bonus, adv: netAdv(ds), advs: ds, min: x.min };
 }
