@@ -70,12 +70,42 @@ export const midiOf = n => {
   if (!m) throw new Error(`bad note ${n}`);
   return PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12 * (+m[3] + 1);
 };
-// chord name -> root in octave 3 and its third/fifth intervals ("Bdim" -> minor third, flat fifth)
+// chord name -> root in octave 3, third/fifth intervals, every tone, and the bass note.
+//   "Bdim" minor third + flat fifth; "F#m7", "Dmaj7", "C#7", "C#7sus4", "Bm7b5", "Esus4", "Asus2", "F#madd9";
+//   "C#/E#" = C# over an E# bass (the slash note nearest the root an octave down)
+const pcOf = (l, acc) => PC[l] + (acc === '#' ? 1 : acc === 'b' ? -1 : 0);
 export const chord = c => {
-  const m = c.match(/^([A-G])(#|b)?(m|dim)?$/);
+  const m = c.match(/^([A-G])(#|b)?(m|dim)?(maj7|7b5|7sus4|7|sus2|sus4|add9)?(?:\/([A-G])(#|b)?)?$/);
   if (!m) throw new Error(`bad chord ${c}`);
-  return { r: 48 + PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0), t: m[3] ? 3 : 4, f: m[3] === 'dim' ? 6 : 7 };
+  const r = 48 + pcOf(m[1], m[2]), t = m[3] ? 3 : 4, f = m[3] === 'dim' || m[4] === '7b5' ? 6 : 7;
+  const ext = m[4];
+  const tones = [0, ext === 'sus2' ? 2 : ext === 'sus4' || ext === '7sus4' ? 5 : t, f];
+  if (ext === '7' || ext === '7b5' || ext === '7sus4') tones.push(10);
+  if (ext === 'maj7') tones.push(11);
+  if (ext === 'add9') tones.push(14);
+  // the bass: the root an octave down, or the slash note nearest to it (within a fifth either way)
+  const bass = m[5] ? r - 12 + ((pcOf(m[5], m[6]) - r) % 12 + 18) % 12 - 6 : r - 12;
+  return { r, t, f, tones, bass };
 };
+// voice leading: the chord's tones (intervals over root r) placed in [lo, hi], as close as possible to the
+// previous voicing (common tones stay, the rest move by the smallest steps). No previous = closest to the middle.
+export function voice(r, tones, prev, lo, hi) {
+  const opts = tones.map(iv => { const o = []; for (let m = lo; m <= hi; m++) if ((m - r - iv) % 12 === 0) o.push(m); return o; });
+  const target = prev?.length ? prev : [(lo + hi) / 2];
+  let best = null, bestCost = Infinity;
+  const pick = (i, cur) => {
+    if (i === opts.length) {
+      const s = [...cur].sort((a, b) => a - b);
+      if (new Set(s).size < s.length) return;
+      const cost = s.reduce((sum, m, k) => sum + Math.abs(m - target[Math.min(k, target.length - 1)]), 0) + (s.at(-1) - s[0] > 14 ? 6 : 0);
+      if (cost < bestCost) { bestCost = cost; best = s; }
+      return;
+    }
+    for (const m of opts[i]) pick(i + 1, [...cur, m]);
+  };
+  pick(0, []);
+  return best;
+}
 // "A4:2 D5:2 r:4" -> events starting at step `at`, `scale` steps per token unit
 export function melody(events, inst, at, line, vel, { scale = 1, gap = 0.1, shift = 0 } = {}) {
   let e = at;
