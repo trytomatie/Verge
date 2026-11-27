@@ -616,6 +616,7 @@ export const en: Record<string, string> = {
   'track.dungeon-depths': 'Dungeon Depths',
   'track.campfire': 'Campfire',
   'track.eve-of-battle': 'Eve of Battle',
+  'track.moonlit-waltz': 'Moonlit Waltz',
   'track.shenanigans': 'Shenanigans',
   'track.battle-march': 'Battle March',
   'track.violin-rush': 'Violin Rush',
