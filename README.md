@@ -185,7 +185,8 @@ has reconnected by itself.
   small Gambit button stays next to the handle.
   Pick one, then click the target (the hit chance shows on hover) or place the area template; Esc or right
   click cancels. The gems on the tabs light up while action, bonus action and reaction are free. The engine
-  rolls and applies everything.
+  rolls and applies everything. A feature that can't help right now is greyed out with the reason (Second Wind at
+  full HP). Features paid from a pool show the pool on the icon: a monk's ki features show the ki left (0/2 when it's out).
 - **Talk** (free action): pick someone and say something to them; the AI DM answers in their voice.
 - **Throw** (action): opens a small menu of what you can throw: thrown weapons (spear, dagger, handaxe,
   javelin: on the bar they are melee only), throwable things in your inventory (flask of oil, alchemist's
@@ -197,7 +198,7 @@ has reconnected by itself.
   isn't in the running one, gambits are free and unlimited. While your turn waits for your initiative roll, roll first. A card above the bar (bottom left) shows
   "waiting for the DM" until the ruling comes, then the ruling: allowed (green) or refused (red), with
   the DM's words and the check; click it to close. A refused gambit gives the charge back. In a fight an allowed gambit also uses up your action, worked or not
-  (the DM can make it a bonus action, a reaction or free), and what the DM rules happens on the map: a tackle
+  (the DM can make it a bonus action, a reaction or free; ruled only after that turn is over, it costs nothing, not your new turn's action), and what the DM rules happens on the map: a tackle
   that works really knocks the enemy prone (the ruling can put conditions on the targets and on you). In a fight the
   button is greyed out while it isn't your turn or no gambits are left.
 - **Spells:** every PHB spell of levels 0-6 works or is narrated (only pure story spells like Divination or
@@ -216,7 +217,7 @@ has reconnected by itself.
   Madness and the like take over the start of the creature's turn (yours too). **Summons** (Conjure Animals,
   Find Familiar, Animate Dead...) and creatures you **Dominate** are real tokens on your side: they act right
   after you, and you play them from the PC row like your own PC. You have one familiar at a time: casting Find
-  Familiar again replaces it. A warlock's **Pact of the Chain** on the bar calls it as a ritual (out of a fight,
+  Familiar again replaces it; **Dismiss familiar** on the bar (free, any time, also for the DM) sends it away. A warlock's **Pact of the Chain** on the bar calls it as a ritual (out of a fight,
   no slot) and may also be an imp, pseudodragon, quasit or sprite. Polymorph swaps in a beast's body, Banishment
   takes the token off the map until it returns, Spiritual Weapon floats on the map and strikes from there,
   Enlarge/Reduce changes the token's size, Dimension Door can take a friend next to you along, Jump adds a
@@ -235,11 +236,14 @@ has reconnected by itself.
   Ray, Magic Missile and Eldritch Blast take one pick per ray/dart/beam (click a creature again to stack).
   One concentration spell at a time (a new one ends the old one; damage asks for a CON save, one per hit even when
   it has two damage types; 0 HP or being stunned, paralyzed or asleep ends it, also when the DM sets it; **Stop concentrating**
-  on the hotbar ends it yourself, free and at any time, also on someone else's turn). Spells that take a minute or
+  on the hotbar ends it yourself, free and at any time, also on someone else's turn). Spells that say "a creature you can see" (Hold Person, Magic Missile, Healing Word, Charm Person, Command and the
+  rest) need you to see the target: not behind a wall, not in darkness you can't see in or in magical darkness or fog
+  you can't see through (darkvision, Devil's Sight, blindsight and truesight count), not an invisible creature
+  unless you see the invisible (See Invisibility, True Seeing); monsters keep to that too. Spells that take a minute or
   more to cast (Find Familiar, Augury, Mending) are greyed out during a fight. Cure Wounds, Healing Word and the other PHB healing spells that say so don't heal undead or constructs. Spiritual
   Weapon, Flaming Sphere & co. attack again on later turns without a slot; Hex and Hunter's Mark move for
   free once their target drops. When you're hit (or Magic Missile is coming) and could cast **Shield** (or are hurt and could answer
-  with **Hellish Rebuke**), a box asks you; unanswered by the end of the turn means no. The same box offers
+  with **Hellish Rebuke**), a box asks you; unanswered by the end of the turn (or of the fight) means no, and the hit lands. The same box offers
   an **opportunity attack** when an enemy walks out of your reach (it waits where it left your reach until
   you answer); walking out of an enemy's reach draws theirs, unless you Disengage first.
 - **Fire, water and ice on the ground** (only when the DM switches the table rule on): spells and thrown flasks
@@ -410,7 +414,7 @@ has reconnected by itself.
 - **Handouts:** a letter, a note or a picture the DM shows you pops up (pictures zoom with the wheel or
   +/-; Esc closes); **Menu > Handouts** opens them again.
 - **Rewards:** loot and quest rewards pop up in a reward window (items, spells, gold, XP, levels; hover an
-  icon for its tooltip); they are already in your bag / sheet. A choice reward ("Choose 1"): click the
+  icon for its tooltip); they are already in your bag / sheet. A reward for the party skips dead PCs. A choice reward ("Choose 1"): click the
   icons you want, then **Take**; **Later** keeps it waiting behind the **A reward awaits** button.
 - **Journal** (**J**, or the **Journal** button by the menu): tabs Quests (objectives, rewards, the quest's
   story), Notes (your own, **Private** or **Shared with the party**; the DM reads shared ones), People,
@@ -533,7 +537,7 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   says so; the sprite pickers show each sprite's name. A creature card with no story yet shows **+ Add story
   details** instead of the Memory, feelings, romance, likes and boundaries fields.
 - **Right-click a token** on the map: open card, take control (its action bar), damage / heal by an amount,
-  conditions, hide / reveal, side (enemy / neutral / party; monsters only fight the other side, and a neutral creature the party attacks or puts a condition on (with the other copies of that creature on the map), a fight
+  conditions, hide / reveal (a hidden creature that attacks or casts at someone shows itself, with a log line), side (enemy / neutral / party; monsters only fight the other side, and a neutral creature the party attacks or puts a condition on (with the other copies of that creature on the map), a fight
   against only neutral ones, or one joining a fight with no enemies left, turns hostile by itself), speak as it (fills the Say box), **Change
   look...** (its map sprite and portrait), roll an
   ability check or save for it, move to the front of the initiative or out of the fight (whoever already had
@@ -1058,7 +1062,13 @@ With the AI switched off there is no badge. A watcher script marks its requests 
 
 PCs nobody has claimed are played by the AI. In a fight the DM or the AI can hand a PC to a player for that
 fight only (MCP `assign_battle {char, player}`, no `player` takes it back); `look_at_table` lists such a PC as
-"<player> (this fight)", and while that player is offline the AI plays it.
+"<player> (this fight)", and while that player is offline the AI plays it. The same goes for a player's own PC: when its
+player is offline on its turn in a fight, the AI plays that turn (so a fight never stalls); out of a fight it stays theirs.
+
+In a fight `move_token` moves a creature in the order like a player moves: only on its own turn and within its movement
+(speed, difficult ground costs double, Dash doubles it). When the story truly needs more (swept away, thrown), the AI
+adds `force: true` with a short reason, which the log shows to you only. Your own drags on the map stay free.
+`set_tactics` (and a prepared fight's tactics) drive the enemies only: allies on the party side ignore them.
 
 **Talk to the AI DM:** the **AI DM** tab next to the Log (bottom of the DM screen) is your private chat with
 it. Type what you want ("spawn three goblins by the door", "make this fight harder", "narrate the bridge

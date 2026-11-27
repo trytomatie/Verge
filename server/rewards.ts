@@ -74,7 +74,7 @@ export const rewardHandlers: Record<string, Handler> = {
     const lines = cleanLines(a.lines);
     if (typeof lines === 'string') return lines;
     const party = a.to === undefined || a.to === null || (Array.isArray(a.to) && !a.to.length);
-    const to = party ? Object.values(s.characters).filter(c => c.kind === 'pc').map(c => c.id) : Array.isArray(a.to) ? [...new Set(a.to.map(String))] : null;
+    const to = party ? Object.values(s.characters).filter(c => c.kind === 'pc' && !c.conditions.includes('dead')).map(c => c.id) /* the dead get no share */ : Array.isArray(a.to) ? [...new Set(a.to.map(String))] : null;
     if (!to) return 'to is a list of PC ids';
     const bad = to.find(id => s.characters[id]?.kind !== 'pc');
     if (bad !== undefined) return `No such PC: ${bad}`;

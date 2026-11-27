@@ -360,7 +360,7 @@ export const shopHandlers: Record<string, Handler> = {
   splitGold(ctx, a: { amount?: number; from?: Id; chars?: Id[] }) {
     if (!isDmSide(ctx.actor)) return refuse('err.notAllowed');
     const s = ctx.state;
-    const pcs = a.chars?.length ? a.chars.map(id => s.characters[id]) : Object.values(s.characters).filter(c => c.kind === 'pc' && c.side === 'party');
+    const pcs = a.chars?.length ? a.chars.map(id => s.characters[id]) : Object.values(s.characters).filter(c => c.kind === 'pc' && c.side === 'party' && !c.conditions.includes('dead')); // the dead get no share
     if (!pcs.length || pcs.some(c => !c)) return 'No party to split between';
     const from = a.from === undefined ? undefined : holderOf(s, a.from);
     if (a.from !== undefined && !from) return 'No such pile or character';

@@ -162,7 +162,8 @@ export function idlePlayerTurn(s: GameState): Character | undefined {
 }
 
 /** The player the AI must not act for: a battle extra's player while online (offline, the extra falls back
- *  to the AI), else the PC's own player (online or not, as before). */
+ *  to the AI), else the PC's own player: in a fight only while online (an offline player's PC is run by the AI
+ *  so a fight never stalls), out of a fight online or not. */
 export function humanHolder(s: GameState, c: Character): Player | undefined {
   const x = s.combat?.extra?.[c.id];
   if (x) return s.players[x]?.online ? s.players[x] : undefined;
@@ -170,7 +171,8 @@ export function humanHolder(s: GameState, c: Character): Player | undefined {
     const p = holderOf(s, c); // a summon or dominated creature: its master's player while online, else the AI
     return p && s.players[p]?.online ? s.players[p] : undefined;
   }
-  return c.player ? s.players[c.player] : undefined;
+  const p = c.player ? s.players[c.player] : undefined;
+  return p && (p.online || !s.combat) ? p : undefined;
 }
 
 /** The characters a player plays: their own PC first, then their battle extras. */
@@ -385,6 +387,8 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
   // concentrating: drop it any time, for free (PHB: no action needed)
   const conc = c.effects?.find(e => e.conc);
   if (conc) out.push({ id: 'act:drop-conc', name: 'Stop concentrating', nameMsg: msg('hb.dropConc'), kind: 'action', cost: 'free', target: 'self', ...text(msg('hb.dropConc.text', { _sp: conc.spell.startsWith('item:') ? `item.${conc.spell.slice(5)}` : `sp.${conc.spell}` })) });
+  // a familiar (Find Familiar, Pact of the Chain): send it away any time, for free (as in BG3)
+  if (c.effects?.some(e => SPELLS[e.spell]?.summon?.from === 'familiar' && e.summoned?.length)) out.push({ id: 'act:dismiss-familiar', name: 'Dismiss familiar', nameMsg: msg('hb.dismissFamiliar'), kind: 'action', cost: 'free', target: 'self', ...text(msg('hb.dismissFamiliar.text')) });
   if (c.effects?.some(e => e.spell === 'expeditious retreat')) out.push({ id: 'act:dash-bonus', name: 'Dash', nameMsg: msg('hb.dashBonus'), kind: 'action', cost: 'bonus', target: 'self', ...text(msg('hb.dashBonus.text')) });
   // Jump: a long leap to a square (three times the Strength score in feet)
   if (c.conditions.includes('jumping')) out.push({ id: 'act:jump', name: 'Jump', nameMsg: msg('hb.jump'), kind: 'action', cost: 'free', target: 'area', rangeFt: c.sheet.abilities.str * 3, ...text(msg('hb.jump.text')) });
@@ -406,9 +410,12 @@ export function buildEntries(c: Character, s?: GameState): HotbarEntry[] {
     const e: HotbarEntry = { id: `feat:${f.id}`, name: f.name, nameMsg: msg(`hb.${f.id}`), kind: 'feature', cost: f.cost, target: f.target || 'self', ally: f.ally, ...(f.text ? text(f.text(st.level)) : {}) };
     if (f.target === 'token') e.rangeFt = f.rangeFt ?? 5;
     if (f.max) {
-      e.uses = { left: usesLeft(c, f), max: f.max(st.level, c) };
-      if (!e.uses.left) Object.assign(e, block(msg('err.noneLeft')));
+      const left = usesLeft(c, f);
+      e.uses = f.pool ? f.pool(st.level, c) : { left, max: f.max(st.level, c) }; // ki: the pool (3/5), not 0/0 when it's out
+      if (!left) Object.assign(e, block(msg('err.noneLeft')));
     }
+    const no = !e.disabled && f.blocked?.(c);
+    if (no) Object.assign(e, block(no));
     if (f.passive) Object.assign(e, block(msg('err.passive')));
     if (f.peace && s?.combat && !e.disabled) Object.assign(e, block(msg(f.peace)));
     if (f.picks) e.picks = f.picks(c);
@@ -530,7 +537,7 @@ export function hotbarOf(s: GameState, charId: Id): Hotbar {
   if (c.conditions.includes('dead')) return { ...base, entries: [] };
   if (c.conditions.includes('down')) return { ...base, entries: [], down: c.deathSaves || { ok: 0, fail: 0 } };
   const entries = buildEntries(c, s).map(e => {
-    if (e.id === 'act:drop-conc') return e; // free, any time, also on someone else's turn (rules/combat.ts use)
+    if (e.id === 'act:drop-conc' || e.id === 'act:dismiss-familiar') return e; // free, any time, also on someone else's turn (rules/combat.ts use)
     const key = e.kind === 'spell' ? entrySpell(e.id) : '';
     const rage = e.id.startsWith('spell:') && c.conditions.includes('raging') ? msg('err.rageNoSpells') : undefined; // no spells while raging (an item's spell still works)
     const why = rage || turnBlock(s, c, e.cost, e.kind === 'weapon', e.kind === 'weapon' || ['act:dash', 'act:disengage', 'act:hide'].includes(e.id)) || (key ? spellBlock(s, c, key, e.cost) : undefined);

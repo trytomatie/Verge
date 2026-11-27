@@ -27,7 +27,7 @@ const itemName = (v: unknown) => String(v ?? '').slice(0, 80);
 
 /** The PCs a reward goes to (the party when `to` is empty), as the reward handler reads it. */
 function rewardTargets(s: GameState, to: unknown): Id[] {
-  if (to === undefined || to === null || to === 'party' || (Array.isArray(to) && !to.length)) return Object.values(s.characters).filter(c => c.kind === 'pc').map(c => c.id);
+  if (to === undefined || to === null || to === 'party' || (Array.isArray(to) && !to.length)) return Object.values(s.characters).filter(c => c.kind === 'pc' && !c.conditions.includes('dead')).map(c => c.id); // as rewards.ts: not the dead
   return Array.isArray(to) ? to.map(String) : [];
 }
 

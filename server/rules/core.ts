@@ -417,6 +417,14 @@ export function allyNextTo(s: GameState, att: Character, tgt: Character, ttok: T
   return bodies(s).some(b => b.c.id !== att.id && b.c.id !== tgt.id && !hostile(att, b.c) && hostile(b.c, tgt) && !isOut(b.c) && !stuckBy(b.c) && gap(s, b.t, ttok) <= adjFt(s));
 }
 
+/** A token the DM hid (Token.hidden) that attacks or casts at someone is out in the open: the token shows for
+ *  everyone and the log says so, so its name in the attack lines gives nothing away. */
+export function unhide(ctx: Ctx, c: Character, t: Token) {
+  if (!t.hidden) return;
+  delete t.hidden;
+  ctx.log('act', msg('log.revealed', { name: name(c) }), { who: name(c) });
+}
+
 /** Rolls an attack against AC and its damage (doubled dice on a crit). Class hooks (server/rules/classes.ts)
  *  add advantage, to-hit, crit range and damage (Rage, Sneak Attack); spell marks add their dice. */
 export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character, ttok: Token, a: AttackSpec): Hit {
@@ -432,6 +440,7 @@ export function attackRoll(ctx: Ctx, att: Character, atok: Token, tgt: Character
   else dropConds(att, x => x === 'invisible');
   dropConds(tgt, x => x === 'guided'); // Guiding Bolt: only the next attack
   const luck = (has(att, 'blessed') ? '+1d4' : '') + (has(att, 'baned') ? '-1d4' : '');
+  unhide(ctx, att, atok); // a token the DM kept hidden shows itself (its name is in the log now)
   giveAway(att, atok); // players learn where it is (and see the swing) even when it stands in the dark
   ctx.emit({ type: 'anim', token: atok.id, anim: a.spell ? 'cast' : a.melee ? 'attack' : 'shoot', target: ttok.id });
   // a ranged weapon attack: the projectile flies (the map picks arrow / bolt / javelin... from the weapon's name)

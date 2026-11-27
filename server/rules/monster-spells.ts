@@ -10,7 +10,7 @@
 import type { Character, Economy, Token } from '../../shared/types.ts';
 import { buildEntries, slotFor, spellBlock } from '../../shared/hotbar.ts';
 import { SPELLS, avgDice, avgHit, innateOf, rangeOf, spellCount, spellDice, statsOf } from '../../shared/spells.ts';
-import { boxesSee } from '../../shared/vision.ts';
+import { boxesSee, seesCreature } from '../../shared/vision.ts';
 import { scene, type Ctx } from '../table.ts';
 import { bodies, gap, has, hostile, inArea, isOut, pointFt } from './core.ts';
 import { activeOf, concOf } from './spells.ts';
@@ -74,7 +74,9 @@ export function pickSpell(ctx: Ctx, c: Character, me: Token, foes: Token[], tac:
     // innate: its own level, a daily use costs its level (at will: nothing); slots: every free level, cost level squared
     const levels = per !== undefined || !sp.lvl ? [sp.lvl] : e.upcast || [slotFor(c, sp.lvl) || sp.lvl];
     const spendOf = (l: number) => (!sp.lvl || per === 0 ? 0 : (per !== undefined ? l : l * l) * cheap);
-    const inReach = foes.filter(t => gap(s, me, t) <= range && boxesSee(sc, me, t));
+    // line of sight; a spell at "a creature you can see" (Hold Person) also needs light, no magical darkness, no invisibility
+    const seen = (t: Token) => (sp.sight ? seesCreature(s, c, me, t) : boxesSee(sc, me, t));
+    const inReach = foes.filter(t => gap(s, me, t) <= range && seen(t));
     const condWorth = (t: Token) => {
       const x = charOf(t);
       if (!sp.cond || sp.timed || !x || OUT.some(k => has(x, k)) || sp.cond.split(',').every(k => has(x, k) || immune(x, k))) return 0;
@@ -123,7 +125,7 @@ export function pickSpell(ctx: Ctx, c: Character, me: Token, foes: Token[], tac:
         }
         case 'heal': {
           const low = allies
-            .filter(b => b.c.sheet.hp.cur <= b.c.sheet.hp.max * (tac.support ? 0.75 : 0.5) && (b.t.id === me.id || gap(s, me, b.t) <= range))
+            .filter(b => b.c.sheet.hp.cur <= b.c.sheet.hp.max * (tac.support ? 0.75 : 0.5) && (b.t.id === me.id || (gap(s, me, b.t) <= range && (!sp.sight || seesCreature(s, c, me, b.t)))))
             .sort((a, b) => a.c.sheet.hp.cur / a.c.sheet.hp.max - b.c.sheet.hp.cur / b.c.sheet.hp.max)
             .slice(0, n);
           if (!low.length) break;

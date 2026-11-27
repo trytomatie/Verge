@@ -176,7 +176,7 @@ export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(
 /* ------------------------------------------------------------------- core handlers */
 
 export const core: Record<string, Handler> = { // also run by prepared fights (server/encounters.ts)
-  move(ctx, a: { token: Id; x: number; y: number; free?: boolean; run?: boolean }) {
+  move(ctx, a: { token: Id; x: number; y: number; free?: boolean; run?: boolean; force?: boolean; reason?: string }) {
     const s = ctx.state;
     const t = tokenOf(s, a.token);
     if (!t) return refuse('err.noToken');
@@ -229,6 +229,21 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
       const cost = dist * crawlCost(ch); // crawling while prone: double
       if (eco && eco.moved + cost > speed + 0.01) return refuse('err.tooFarLeft', { ft: Math.max(0, (speed - eco.moved) / crawlCost(ch)) });
       if (eco) eco.moved += cost;
+    }
+    // the AI DM moves a fighter like a player does (on its turn, within its speed, difficult ground, Dash), unless
+    // it says why it must go further (force + reason: a DM-only log line); the human DM's drags stay free
+    if (s.combat && ch && ctx.actor.role === 'ai' && s.combat.order.some(o => o.tokenId === t.id)) {
+      if (a.force) {
+        const why = String(a.reason ?? '').trim().slice(0, 200);
+        if (!why) return refuse('err.forceReason');
+        ctx.log('sys', msg('log.forceMove', { name: ch.sheet.name, why }), { secret: true });
+      } else {
+        if (turnChar(s)?.id !== ch.id) return refuse('err.moveNotTurn', { name: ch.sheet.name });
+        const eco = s.combat.economy[ch.id];
+        const speed = moveSpeed(ch), cost = dist * crawlCost(ch);
+        if (eco && eco.moved + cost > speed + 0.01) return refuse('err.aiTooFar', { name: ch.sheet.name, ft: Math.max(0, Math.floor((speed - eco.moved) / crawlCost(ch))), d: Math.round(dist) });
+        if (eco) eco.moved += cost;
+      }
     }
     // in a fight, the creature whose turn it is provokes opportunity attacks when it leaves a reach
     if (s.combat && ch && turnChar(s)?.id === ch.id && !lift) return provokingWalk(ctx, t, path, { free: !!a.free, run: !!a.run });
