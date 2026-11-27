@@ -415,6 +415,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   Wild Magic 6: [tested] Bend Luck (reaction from the bar, 2 points: +1d4 for an ally / -1d4 for a foe on its next
   attack, check or save this turn; NPC / AI wild sorcerers turn a foe's hit on a friend into a miss by themselves).
   Limits: Bend Luck is readied before the roll, not after it; Elemental Affinity adds CHA to every ray.
+- Levels 13-20 (`tests/classes/sorcerer-20.test.ts`): [tested] slots to 9th, 15 known at 17 - [tested] fourth Metamagic option (`metamagic-17`) - [tested] Sorcerous Restoration (4 points back after a short rest). Draconic: [tested] Dragon Wings (bonus action toggle, not in armor; flying is a speed note only), [tested] Draconic Presence (5 points, awe or fear, concentration; hostile creatures starting their turn within 60 ft save WIS or are charmed / frightened; a success gives a day's immunity). Wild Magic: [tested] Controlled Chaos (two d100 rolls; shortcut: the engine keeps the one that doesn't hurt the sorcerer), [tested] Spell Bombardment (once a turn: a damage die that rolls its maximum adds one more die)
 
 ### Warlock
 - [tested] Pact Magic (1 / 2 slots, 2nd level at 3, back on a short rest) - [tested] Eldritch Invocations (pick 2 of 15;
@@ -443,6 +444,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   Entropic Ward (by itself like Warding Flare; a miss marks `mark:entropic-ward:<token>` for advantage until the end of
   the warlock's next turn), [tested] Thought Shield (psychic halved and dealt back to the creature whose turn it is;
   mind-reading immunity narrated). Expanded spells of levels 3-5 for every patron
+- Levels 13-20 (`tests/classes/warlock-20.test.ts`): [tested] pact slots stay 5th level (4 at 17) - [tested] Mystic Arcanum 7th / 8th / 9th (13 / 15 / 17; options from `classSpells` by level; innate once per long rest) - [tested] invocation picks at 15 and 18 - [tested] Master of Myriad Forms / Shroud of Shadow / Visions of Distant Realms (at will) - [tested] Chains of Carceri (Pact of the Chain; Hold Monster on celestials, fiends, elementals, once per creature per long rest) - Witch Sight (sheet, DM-ruled) - [tested] Eldritch Master (once per long rest out of a fight: pact slots back; multiclassed: the pact-level slots only). Archfey: [tested] Dark Delirium (60 ft, WIS save, charmed or frightened 1 minute, damage ends it; the misty realm is narrated). Fiend: [tested] Hurl Through Hell (readied; the next hit banishes the target until the end of your next turn, then 10d10 psychic unless a fiend). Great Old One: [tested] Create Thrall (an incapacitated humanoid next to you is charmed; Remove Curse and telepathy DM-ruled)
 
 ### Wizard
 - [tested] Cantrips + Spellbook picks (6 at 1, 2 a level; `spellbookOf(sheet)` for the UI) - [tested] prepared
@@ -475,6 +477,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   Limits: Projected Ward / Illusory Self / Instinctive Charm are decided after the hit (like Parry); a ranged
   attack's diversion reaches 60 ft; the Shapechanger form has no concentration link; Arcane Recovery stays capped
   at 5th level (PHB)
+- Levels 13-20 (`tests/classes/wizard-20.test.ts`): [tested] two book spells a level to 20 (7th-9th level spells), slots to 9th - [tested] Spell Mastery (bar pick out of a fight, a 1st- and a 2nd-level book spell at will; shortcut: no upcast with a slot) - [tested] Signature Spells (bar pick, two 3rd-level book spells, always prepared, once each per short rest without a slot) - [tested] multiclassed: the book holds only wizard-list spells. Abjuration: [tested] Spell Resistance. Conjuration: [tested] Durable Summons (30 temp HP). Divination: [tested] Greater Portent (3 dice). Enchantment: Alter Memories (sheet, DM-ruled). Evocation: [tested] Overchannel (1st-5th level damage spell at maximum; later uses cost (n+1)d12 per level). Illusion: Illusory Reality (sheet, DM-ruled). Necromancy: [tested] Command Undead (CHA save, a failed undead changes side; the hourly save at INT 12+ is DM-ruled). Transmutation: [tested] Master Transmuter (Panacea automated; the other three options DM-ruled)
 
 ### Artificer (TCE)
 - Core: d8, INT, CON/INT saves, light/medium armor and shields, simple weapons (no firearms in the catalog), thieves'
@@ -511,3 +514,4 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   heal option is not in).
 - Limits: the defender acts fully on its turn (TCE: it Dodges unless commanded); the cannon doesn't move; companions
   have no sprites.
+- Levels 13-20 (`tests/classes/artificer-20.test.ts`): [tested] infusions at 14 / 18 (10 / 12 known, 5 / 6 infused) - [tested] Magic Item Savant (attune 5, class / race / spell requirements ignored via `ignoresItemLimits`) - [tested] Magic Item Master (attune 6) - [tested] Soul of Artifice (+1 to saves per attuned item; at 0 HP the oldest infusion ends and you stay at 1 HP, without asking). Alchemist: [tested] Chemical Mastery (acid / poison resistance, immune to poisoned, Greater Restoration and Heal once per long rest). Armorer: [tested] Perfected Armor (Guardian pull + attack; Infiltrator glow: advantage and +1d6 lightning). Artillerist: [tested] Fortified Position (a second cannon, one bonus action fires both, half cover within 10 ft). Battle Smith: [tested] Improved Defender (Arcane Jolt 4d6, defender AC 17, Deflect Attack 1d4 + INT force)
