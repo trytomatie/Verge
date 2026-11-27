@@ -11,11 +11,14 @@ export const NOTE_SPELLS: Record<string, string> = {
   'major image': 'look',
   'hallucinatory terrain': 'look',
   'programmed illusion': 'look',
+  'mirage arcane': 'look',
+  'project image': 'look',
   'phantasmal force': 'phantasm',
   // your own look
   'disguise self': 'form',
   'alter self': 'form',
   'seeming': 'form',
+  'shapechange': 'form',
   // small tricks and helpers
   'mage hand': 'hand',
   'prestidigitation': 'do',
@@ -28,12 +31,16 @@ export const NOTE_SPELLS: Record<string, string> = {
   'plant growth': 'do',
   'hallow': 'do',
   'guards and wards': 'do',
+  'control weather': 'do',
+  'wish': 'do',
   // words to someone
   'message': 'say',
   'sending': 'say',
   'animal messenger': 'say',
   'dream': 'say',
   'magic mouth': 'say',
+  'telepathy': 'say',
+  'glibness': 'say',
   'illusory script': 'write',
   // what they are told to do
   'suggestion': 'suggest',
@@ -60,6 +67,7 @@ export const NOTE_SPELLS: Record<string, string> = {
   // set up for later
   'glyph of warding': 'trigger',
   'contingency': 'trigger',
+  'symbol': 'trigger',
 };
 
 /** Bar entries that aren't spells but steer one and so ask the same note (entry id -> spell key):

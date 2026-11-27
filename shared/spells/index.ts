@@ -1,4 +1,4 @@
-// Every PHB spell of levels 0-6 (data files level0..level6.ts), the Xanathar's / Tasha's spells the artificer
+// Every PHB spell of levels 0-9 (data files level0..level9.ts), the Xanathar's / Tasha's spells the artificer
 // list names (xge-tce.ts), class spell lists, and the scaling rules shared by the action bar and the engine:
 // cantrips at levels 5/11/17, upcasting by slot level.
 import { ARTIFICER_SPELLS } from './artificer.ts';
@@ -10,12 +10,15 @@ import { LEVEL3 } from './level3.ts';
 import { LEVEL4 } from './level4.ts';
 import { LEVEL5 } from './level5.ts';
 import { LEVEL6 } from './level6.ts';
+import { LEVEL7 } from './level7.ts';
+import { LEVEL8 } from './level8.ts';
+import { LEVEL9 } from './level9.ts';
 import { XGE_TCE } from './xge-tce.ts';
 
 export type { CasterClass, CastTime, School, Shape, SpellDef, SpellKind, Zone, ZoneHit } from './def.ts';
 
 /** Spell key (lower-case English name) -> definition. */
-export const ALL_SPELLS: Record<string, SpellDef> = { ...LEVEL0, ...LEVEL1, ...LEVEL2, ...LEVEL3, ...LEVEL4, ...LEVEL5, ...LEVEL6, ...XGE_TCE };
+export const ALL_SPELLS: Record<string, SpellDef> = { ...LEVEL0, ...LEVEL1, ...LEVEL2, ...LEVEL3, ...LEVEL4, ...LEVEL5, ...LEVEL6, ...LEVEL7, ...LEVEL8, ...LEVEL9, ...XGE_TCE };
 
 const byLevel = (a: string, b: string) => ALL_SPELLS[a].lvl - ALL_SPELLS[b].lvl || a.localeCompare(b);
 

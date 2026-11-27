@@ -33,9 +33,10 @@ export function humanoidOk(ctx: Ctx, x: Character) {
   return x.kind === 'pc' || !t || /humanoid/.test(t) || !/aberration|beast|celestial|construct|dragon|elemental|fey|fiend|giant|monstrosity|ooze|plant|undead/.test(t);
 }
 
-/** Creatures this spell can't affect at all (Tasha's: INT 4 or less; Crown of Madness, Calm Emotions: humanoids only). */
+/** Creatures this spell can't affect at all (Tasha's: INT 4 or less; Crown of Madness, Calm Emotions: humanoids only;
+ *  Power Words: more HP than the limit). */
 export function unaffected(ctx: Ctx, sp: SpellDef, x: Character) {
-  return (!!sp.minInt && x.sheet.abilities.int < sp.minInt) || (!!sp.humanoid && !humanoidOk(ctx, x)) || (!!sp.notUndead && /undead/.test(typeOf(ctx.state, x))) || (sp.control === 'polymorph' && x.sheet.features.some(f => /shapechanger/i.test(f)));
+  return (!!sp.hpMax && x.sheet.hp.cur > sp.hpMax) || (!!sp.minInt && x.sheet.abilities.int < sp.minInt) || (!!sp.humanoid && !humanoidOk(ctx, x)) || (!!sp.notUndead && /undead/.test(typeOf(ctx.state, x))) || (sp.control === 'polymorph' && x.sheet.features.some(f => /shapechanger/i.test(f)));
 }
 
 /** Sleep passes over undead, creatures immune to being charmed and those magic can't put to sleep (Fey Ancestry:

@@ -161,7 +161,7 @@ function SpellPicker({ known, onAdd, where }: { known: Set<string>; onAdd: (k: s
         <input className="field grow" value={q} placeholder={t('ce.sc.search')} onChange={e => setQ(e.target.value)} aria-label={t('ce.sc.search')} />
         <select className="field" value={lvl} onChange={e => setLvl(e.target.value)} aria-label={t('ce.sc.anyLevel')}>
           <option value="">{t('ce.sc.anyLevel')}</option>
-          {[0, 1, 2, 3].map(l => <option key={l} value={l}>{lvlName(l)}</option>)}
+          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(l => <option key={l} value={l}>{lvlName(l)}</option>)}
         </select>
         <select className="field" value={cls} onChange={e => setCls(e.target.value)} aria-label={t('ce.sc.anyClass')}>
           <option value="">{t('ce.sc.anyClass')}</option>

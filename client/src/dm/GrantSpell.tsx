@@ -1,4 +1,4 @@
-// The DM's "Grant spell…" picker (token menu and character card): every spell of levels 0-6 as square slots,
+// The DM's "Grant spell…" picker (token menu and character card): every spell of levels 0-9 as square slots,
 // searchable and filtered by level and class, the pixel tooltip on hover, and how the PC casts it: with its
 // spell slots (always prepared, kept on level-ups) or innate, N per long rest / at will. Sends the engine's
 // grantSpell {char, spell, per?}; ungrantSpell takes one away (the card's "Granted spells").
@@ -17,7 +17,7 @@ import { Segmented } from '../toggle.tsx';
 import { send } from '../ui.tsx';
 import './grant-spell.css';
 
-const MAX_LVL = 6;
+const MAX_LVL = 9;
 const LEVELS = Array.from({ length: MAX_LVL + 1 }, (_, i) => i);
 const CLASSES: CasterClass[] = ['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'warlock', 'wizard'];
 const PER = [0, 1, 2, 3]; // innate uses per long rest (0 = at will)
