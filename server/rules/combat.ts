@@ -5,9 +5,9 @@ import type { Attack, Character, Combatant, Id, Token } from '../../shared/types
 import { actingChar, buildEntries, castTag, entrySpell, spellBlock, FEATURES, holderOf, humanPlays, isUndead, playerTurn, pickThrowable, turnBlock, turnInfo, useUpItem, weaponsOf } from '../../shared/hotbar.ts';
 import { SPELLS, checkBonus, crawlCost, moveSpeed, ridersOf, skillKey, skillLabel, splitDmg, statsOf, title, weaponInfo } from '../../shared/spells.ts';
 import { cleanNote, NOTE_ENTRIES, noteAsk } from '../../shared/spells/notes.ts';
-import { reachBlock, touchBlock } from './control.ts';
+import { dismissFamiliar, reachBlock, touchBlock } from './control.ts';
 import { shellBlocks } from './zones.ts';
-import { castSpell, concOf, endConcentration, escapeSpell, reapply, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
+import { castSpell, concOf, declineAsks, endConcentration, escapeSpell, reapply, spellFightOver, spellRested, spellTurnEnd, spellTurnStart } from './spells.ts';
 import { itemsFightOver, useItem } from './items.ts';
 import { msg } from '../../shared/i18n/index.ts';
 import { MODULES, hooks, type UseOpts } from './classes.ts';
@@ -23,7 +23,7 @@ import { CONDITIONS } from '../../shared/statblock.ts';
 import { surfaceFightOver, surfaceRound, surfaceThrow } from './surfaces.ts';
 import { backMsg, charOfToken, controls, isDmSide, markDown, newId, refuse, scene, tokenOf, tokenOfChar, type Ctx, type Handler, type Result } from '../table.ts';
 import { moveFeet, reachable, segmentClear, type Sq } from '../../shared/collision.ts';
-import { boxesSee } from '../../shared/vision.ts';
+import { boxesSee, seesCreature } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
 import {
   addCond, adjFt, asOneHit, attackRoll, bodies, checkRoll, damage, dropConds, freeAt, freshEconomy, ftPer, gap, has, hostile, initRoll, isFightCond, isOut,
@@ -188,8 +188,11 @@ export function weaponAttack(ctx: Ctx, c: Character, me: Token, w0: Attack, t: T
   // shortcut: a hit held for a reaction (Shield) carries its riders as the main type, keep them apart if it matters
   if (hit.held && tc.ask?.hit) (tc.ask.hit as Hit).damage += riders.reduce((n, r) => n + r.damage, 0);
   settle(ctx, `${name(c)}: ${w.name} -> ${name(tc)}`, hit.held ? [hit] : [hit, ...riders]);
-  return { data: { target: name(tc), hit: !hit.miss, crit: !!hit.crit, damage: hit.damage + riders.reduce((n, r) => n + r.damage, 0) } };
+  return { data: { target: name(tc), hit: !hit.miss, crit: !!hit.crit, damage: hitTotal(hit) + riders.reduce((n, r) => n + hitTotal(r), 0) } };
 }
+
+/** A hit's whole damage: its own type plus the extra dice of other types (Hex necrotic, a smite's radiant). */
+const hitTotal = (h: Hit) => h.damage + (h.parts || []).reduce((n, p) => n + p.damage, 0);
 
 /** A weapon attack at a breakable map object (Token.prop with hp): an object doesn't dodge, so it always hits; the
  *  weapon's damage comes off its HP. At 0 HP it breaks: the token goes, a broken door stays open. Objects have no AC,
@@ -232,7 +235,7 @@ function throwIt(ctx: Ctx, c: Character, me: Token, o: Throwable, targets: Token
   // shortcut: a thrown weapon stays in hand (no pick-up tracking), track it when inventory has quantities
   settle(ctx, `${name(c)}: ${o.name} -> ${name(r.c)}`, [hit]);
   if (o.consumed) surfaceThrow(ctx, c, o.name, r.t); // alchemist's fire burns, oil and acid spill (optional rule)
-  return { data: { target: name(r.c), item: o.name, hit: !hit.miss, crit: !!hit.crit, damage: hit.damage } };
+  return { data: { target: name(r.c), item: o.name, hit: !hit.miss, crit: !!hit.crit, damage: hitTotal(hit) } };
 }
 
 /* ------------------------------------------------- common actions, features */
@@ -563,6 +566,7 @@ export const combatHandlers: Record<string, Handler> = {
     if (!s.combat) return 'No fight';
     // battle extras go back to their own player or the AI DM; each player keeps their own PC
     for (const [id, pid] of Object.entries(s.combat.extra || {})) if (s.characters[id]) ctx.log('sys', backMsg(s, s.characters[id], pid));
+    declineAsks(ctx); // a hit waiting on a reaction answer (Shield) lands as if declined, it isn't dropped
     s.combat = null;
     for (const c of Object.values(s.characters)) dropConds(c, x => isFightCond(x) || x === 'prone'); // after the fight everyone gets up
     for (const t of Object.values(scene(s)?.tokens || {})) delete t.seenAt; // squares given away by attacking
@@ -596,6 +600,11 @@ export const combatHandlers: Record<string, Handler> = {
       if (e) ctx.log('act', msg('log.concDrop', { name: name(c), _sp: e.spell.startsWith('item:') ? `item.${e.spell.slice(5)}` : `sp.${e.spell}` }), { who: name(c) });
       endConcentration(ctx, c);
       return { data: { done: 'drop-conc' } };
+    }
+    if (a.action === 'act:dismiss-familiar') { // free, any time (BG3)
+      const gone = dismissFamiliar(ctx, c);
+      if (gone.length) ctx.log('act', msg('log.familiarDismissed', { name: name(c), names: gone.join(', ') }), { who: name(c) });
+      return { data: { done: 'dismiss-familiar', gone } };
     }
     hooks.entry(ctx, c, entry, a); // class hooks may change it for this use (Metamagic: Quickened cost, Distant range)
     const spellKey = entry.kind === 'spell' ? entrySpell(a.action) : '';
@@ -637,6 +646,12 @@ export const combatHandlers: Record<string, Handler> = {
     const aimed = kindOf(a.action) === 'w' || kindOf(a.action) === 'spell' || !!thrown || (kindOf(a.action) === 'item' && (a.action.includes('|') || entry.hit !== undefined || !!entry.save)); // item spells and powers too
     const unseen = aimed && entry.target === 'token' ? tl.find(x => x.id !== me.id && !boxesSee(scene(s), me, x)) : undefined;
     if (unseen) return refuse('err.noSight', { name: nameOfTok(ctx, unseen) });
+    // "a creature you can see" (Hold Person, Magic Missile, Healing Word...): not in darkness or magical darkness the
+    // caster can't see through, not invisible unless it sees the invisible (players and the AI; the human DM may overrule)
+    if (spellKey && SPELLS[spellKey]?.sight && (player || ctx.actor.role === 'ai')) {
+      const hid = tl.find(x => !seesCreature(s, c, me, x));
+      if (hid) return refuse('err.cantSeeTarget', { name: nameOfTok(ctx, hid), _sp: `sp.${spellKey}` });
+    }
     const [kind, id] = [a.action.slice(0, a.action.indexOf(':')), a.action.slice(a.action.indexOf(':') + 1)];
     let r: Result;
     if (kind === 'w') {
@@ -755,7 +770,7 @@ export const combatHandlers: Record<string, Handler> = {
       if (eco) eco.creative--;
     }
     const id = newId('q');
-    s.queue.push({ id, kind: 'creative', text: `${name(c)}: ${text}`, from: ctx.actor.role === 'player' ? ctx.actor.id : undefined, data: { char: c.id, spent: !!eco } });
+    s.queue.push({ id, kind: 'creative', text: `${name(c)}: ${text}`, from: ctx.actor.role === 'player' ? ctx.actor.id : undefined, data: { char: c.id, spent: !!eco, ...(eco ? { at: stamp(s) } : {}) } }); // at: the turn it was tried in
     ctx.log('act', msg('log.tries', { text }), { who: name(c) });
     return { data: { queue: id, left: eco?.creative } };
   },
@@ -778,15 +793,16 @@ export const combatHandlers: Record<string, Handler> = {
       ctx.log('act', text || msg(a.allow ? 'log.rulingStands' : 'log.rulingNone', { text: q.text }));
       return { data: { applied: !!a.allow } };
     }
-    const d = q.data as { char: Id; spent: boolean };
+    const d = q.data as { char: Id; spent: boolean; at?: number };
     const c = s.characters[d.char];
     if (!c) return 'That character is gone';
     addRuling(s, gambitRuling(q.text, a), true); // kept so later gambits get ruled the same way (server/dmtools.ts)
     // every line of the ruling is marked, so the player's screen can show the verdict (client/src/player/gambit.tsx)
     const ruling = { queue: q.id, char: c.id, allowed: !!a.allow };
+    const sameTurn = !d.at || (!!s.combat && stamp(s) === d.at); // still the turn it was tried in
     if (!a.allow) {
       const eco = s.combat?.economy[c.id];
-      if (eco && d.spent) eco.creative++; // a refused idea costs nothing
+      if (eco && d.spent && sameTurn) eco.creative++; // a refused idea costs nothing (its turn's charge comes back)
       ctx.log('act', text || msg('log.ideaFails', { name: name(c) }), { ruling });
       return { data: { allowed: false } };
     }
@@ -794,8 +810,9 @@ export const combatHandlers: Record<string, Handler> = {
     if (bad) return `Unknown condition "${bad}" (one of: ${CONDITIONS.join(', ')})`;
     if (a.conds?.length && !a.targets?.length) return 'Give the targets (tokens) for the conditions';
     if (a.cost && !['action', 'bonus', 'reaction', 'free'].includes(a.cost)) return 'cost: action, bonus, reaction or free';
-    // the attempt itself uses the turn's action (or what the DM says), whether it works or not
-    const eco = q.kind === 'creative' && d.spent ? s.combat?.economy[c.id] : undefined;
+    // the attempt itself uses the turn's action (or what the DM says), whether it works or not: the action of the turn
+    // it was tried in; ruled after that turn is over, it costs nothing (not the new turn's action)
+    const eco = q.kind === 'creative' && d.spent && sameTurn ? s.combat?.economy[c.id] : undefined;
     const cost = a.cost || 'action';
     if (eco && cost !== 'free') eco[cost] = false;
     let success = true, total: number | undefined;

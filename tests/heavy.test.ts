@@ -59,8 +59,9 @@ test('heavy: the board lock holds during the DM side\'s turn and while a live tu
   assert.equal(lockRefusal(s, 'dispatch', 'sfx', {}, 0), null); // not a map change
   assert.equal(lockRefusal(s, 'live', 'move_token', {}, 0), null); // the live DM holds the lock
   assert.equal(lockRefusal(s, 'main', 'move_token', {}, 0), null);
-  s.combat!.turn = 1; // Wen, played by Chris: the board is free
+  s.combat!.turn = 1; // Wen, played by Chris (online): the board is free
   s.characters.wen.player = 'p1';
+  s.players.p1.online = true;
   assert.equal(lockRefusal(s, 'dispatch', 'place_token', {}, 0), null);
   s.settings.aiMode = 'light';
   assert.equal(lockRefusal(s, 'dispatch', 'place_token', {}, 1), null); // only in heavy mode

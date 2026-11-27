@@ -91,6 +91,7 @@ test('classes: features route to the class module; sheet-only features stay off 
   const bar = hotbarOf(table.state, 'hero').entries.map(e => e.id);
   assert.ok(bar.includes('feat:second-wind') && bar.includes('feat:action-surge'));
   assert.ok(!bar.includes('feat:fighting-style'));
+  hero().sheet.hp.cur = 1; // Second Wind needs something to heal
   q.push(5);
   const r = use('feat:second-wind');
   assert.equal(r.ok, true);
@@ -131,6 +132,7 @@ test('classes: the moved features still work (Action Surge, Cunning Action, Lay 
 test('classes: a class reaction goes through Character.ask and the react answer', () => {
   const { table, hero, foe, ch } = fight('fighter', 1, { noFight: true });
   const ctx = { state: table.state } as Parameters<typeof offerReaction>[0];
+  hero().sheet.hp.cur = 1; // Second Wind needs something to heal
   assert.equal(offerReaction(ctx, hero(), 'second-wind', ch(foe.char)), true);
   assert.equal(offerReaction(ctx, hero(), 'second-wind', ch(foe.char)), false); // one ask at a time
   assert.equal(hero().ask?.feature, 'second-wind');

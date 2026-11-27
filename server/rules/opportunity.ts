@@ -18,6 +18,7 @@ import { bodies, ftPer, gap, has, hostile, isOut, name, spellHooks, walk } from 
 import { isRefusal, weaponAttack } from './combat.ts';
 import { rulesHandlers } from './index.ts';
 import { mobileSafe, polearmReach, sentinelIgnoresDisengage } from './feats.ts';
+import { tacticsOf } from './tactic-hint.ts';
 
 const INCAP = ['asleep', 'paralyzed', 'stunned', 'incapacitated', 'unconscious', 'petrified']; // core.ts STUCK
 /** Can't keep walking after the attack (or at all). */
@@ -41,7 +42,7 @@ const asksPlayer = (ctx: Ctx, c: Character) => humanPlays(ctx.state, c);
 /** Tactics may tell monsters to let people go ("no opportunity attacks"). */
 function holdsBack(ctx: Ctx, c: Character) {
   if (c.kind === 'pc') return false;
-  const tac = [ctx.state.combat?.tactics, c.libraryId && ctx.state.library[c.libraryId]?.tactics].filter(Boolean).join(' ');
+  const tac = tacticsOf(ctx.state, c); // the fight's tactics are the enemies'
   return /\b(no|never|without|ignore)\s+opportunity/i.test(tac);
 }
 

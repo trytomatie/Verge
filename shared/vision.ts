@@ -308,6 +308,30 @@ export function sees(s: GameState, c: Character, from: Box, to: Box) {
   });
 }
 
+/** Does creature `c` see invisible creatures `d` ft away? See Invisibility, True Seeing, the wizard's Third Eye
+ *  (10 ft), truesight or blindsight in its senses (within their range). */
+export function seesInvisible(s: GameState, c: Character, d: number) {
+  if (c.conditions.includes('true seeing') || c.conditions.includes('see invisibility')) return true;
+  if (c.conditions.includes('third-eye:see-invisibility') && d <= 10) return true;
+  const txt = [c.libraryId && s.library[c.libraryId]?.senses, ...c.sheet.features].filter(Boolean).join('\n');
+  const n = (re: RegExp) => { const m = re.exec(txt); return m ? Number(m[1]) || 60 : 0; };
+  return Math.max(n(/blindsight\s*(\d+)?/i), n(/truesight\s*(\d+)?/i)) >= d;
+}
+
+/** "A creature you can see" (spells with SpellDef.sight): `c` on `from` sees the creature on token `to`: line of
+ *  sight, light or darkvision, no magical darkness or fog it can't see through (sees), blindsight within range
+ *  in plain darkness, and an invisible target only when it sees the invisible. Itself: always. */
+export function seesCreature(s: GameState, c: Character, from: Box & { id?: string }, to: Box & { id?: string; charId?: string }) {
+  if (to.id && to.id === from.id) return true;
+  const sc = s.scenes[s.activeScene];
+  if (!sc) return false;
+  const d = boxFeet(from, to, ft(sc));
+  const blindsight = seeRange(s, c).fog; // blindsight only
+  if (!sees(s, c, from, to) && !(blindsight >= d && boxesSee(sc, from, to))) return false;
+  const t = to.charId ? s.characters[to.charId] : undefined;
+  return !t?.conditions.includes('invisible') || seesInvisible(s, c, d);
+}
+
 /** Does vision matter on this scene (walls or less than bright light)? Otherwise everyone sees everything. */
 export const visionMatters = (sc?: Scene) => !!sc && (wallsOf(sc).size > 0 || (sc.light || 'bright') !== 'bright' || !!obscureOf(sc));
 

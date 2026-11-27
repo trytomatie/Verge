@@ -41,7 +41,8 @@ const settingsPatch = z.strictObject({
 export const coreActions = [
   act('undo', {}),
   act('redo', {}),
-  act('move', { token: id(), x: num(), y: num(), free: bool().optional(), run: bool().optional() }),
+  // force + reason: the AI DM moves a fighter past its movement (server/table.ts move)
+  act('move', { token: id(), x: num(), y: num(), free: bool().optional(), run: bool().optional(), force: bool().optional(), reason: str(TEXT).optional() }),
   act('say', { text: line(TEXT), token: id().optional(), as: str(NAME).optional(), to: id().optional() }),
   act('narrate', { text: str(LONG), banner: bool().optional() }),
   act('roll', { expr: str(NAME).optional(), label: str(NAME).optional(), secret: bool().optional(), adv: num().optional(), as: str(NAME).optional() }),

@@ -21,7 +21,14 @@ export const armored = (c: Character) => {
 /** Ki points left: the pool is the monk level, spent points are counted in resources.ki. */
 export const kiLeft = (c: Character, level: number) => Math.max(0, level - (c.resources?.ki || 0));
 /** Uses of a feature that costs `n` ki: how often the pool still pays for it (the bar blocks it at 0). */
-const ki = (n: number) => (L: number, c: Character) => Math.floor(kiLeft(c, L) / n);
+const KI_COSTS = new Set<unknown>();
+const ki = (n: number) => {
+  const f = (L: number, c: Character) => Math.floor(kiLeft(c, L) / n);
+  KI_COSTS.add(f);
+  return f;
+};
+/** What the bar shows on a ki feature: the ki pool (3/5), not the uses it still pays for (0/0 when it's out). */
+const kiPool = (L: number, c: Character) => ({ left: kiLeft(c, L), max: L });
 
 /** The Way of the Four Elements disciplines open at level 3 (besides Elemental Attunement, always known),
  *  and the ones that open at 6 and 11. A new one is picked at 3, 6 and 11 (the features below). */
@@ -474,3 +481,4 @@ export const monk: ClassDef = {
     'extra.fire-snake': 'Fänge der Feuerschlange',
   },
 };
+for (const f of [...monk.features, ...monk.subclasses.flatMap(x => x.features)]) if (KI_COSTS.has(f.max)) f.pool = kiPool;

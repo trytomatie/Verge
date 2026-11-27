@@ -29,7 +29,7 @@ import { hooks } from './classes.ts';
 import { bark, bodies, freeAt, adjFt, ftPer, gap, has, hostile, isOut, name, route, standUp, stuckBy } from './core.ts';
 import { boxesSee, sees } from '../../shared/vision.ts';
 import { interrupted, provokingWalk, type WalkOpts } from './opportunity.ts';
-import { foeScore, reachOf } from './tactic-hint.ts';
+import { foeScore, reachOf, tacticsOf } from './tactic-hint.ts';
 
 type Pos = { x: number; y: number; size: number };
 
@@ -179,7 +179,7 @@ export const monsterHandlers: Record<string, Handler> = {
       return { data: { name: name(c), down: true, next: advance(ctx) } };
     }
     const eco = cb?.economy[c.id];
-    const tac = parseTactics([cb?.tactics, c.libraryId && s.library[c.libraryId]?.tactics].filter(Boolean).join('; ')); // the fight's + its own
+    const tac = parseTactics(tacticsOf(s, c)); // the fight's (enemies only) + its own
     const out: Record<string, unknown> = { name: name(c) };
     // a player still deciding on a reaction (Shield) keeps the turn open: ending it now would decline for them
     const finish = (r: Record<string, unknown>) =>
