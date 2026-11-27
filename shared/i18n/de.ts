@@ -626,6 +626,7 @@ export const de: Record<string, string> = {
   'track.moonlit-waltz': 'Mondscheinwalzer',
   'track.sweethearts': 'Liebesglück',
   'track.lone-guardian': 'Einsamer Wächter',
+  'track.breakneck': 'Halsbrecher',
   'track.shenanigans': 'Unfug',
   'track.battle-march': 'Schlachtmarsch',
   'track.violin-rush': 'Geigensturm',
