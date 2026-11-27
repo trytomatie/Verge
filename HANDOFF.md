@@ -59,7 +59,13 @@ other PCs and runs the table).
   enabled feature entry of every class / subclass at 1, 3, 5, 12. Class resistances halve through `resist(x)` (they
   don't stack with each other or the sheet's); out-of-fight features carry `peace` (greyed on the bar in a fight).
   Racial traits in `server/rules/races.ts`: Gnome Cunning, Fey Ancestry, Brave, Dwarven / Stout Resilience, Lucky,
-  Relentless Endurance, Savage Attacks (Breath Weapon has no bar entry yet).
+  Relentless Endurance, Savage Attacks, Breath Weapon (bar entry `feat:race-breath`, short rest), Lucky also on checks and
+  initiative (`RollInfo.reroll1`), Halfling Nimbleness (`crowd` nimble walker).
+  Every class goes to level 20 (tests/classes/<id>-20.test.ts, 1 -> 20 level-ups per subclass; the checklist in
+  docs/classes.md lists what is DM-ruled); spells to 9th level (shared/spells/level7-9.ts, tests/spells-789.test.ts).
+  Multiclassing (docs/classes.md "Multiclassing"): `Sheet.classes`, class levels via `classLevel` / `clsLevel`, the
+  multiclass slot table, per-class level-up (`LevelInput.cls`), prepare tabs, hit dice per die size. XP rewards add to
+  `Sheet.xp` and grant levels at the PHB thresholds. The "done to level 12" notes below are the 1-12 details.
   Rogue is done to level 12 (Uncanny Dodge, Evasion through hook `saveDamage`, Reliable Talent through
   `RollInfo.min`, Supreme Sneak, Magical Ambush); Infiltration Expertise is text + a DM log line.
   Monk is done to level 12 (Extra Attack, Stunning Strike as a free toggle, Evasion, Stillness of Mind, Purity of

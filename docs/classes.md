@@ -1,6 +1,6 @@
 # Classes
 
-The 12 PHB classes, levels 1-3 first. Each class lives in its own files, so one person (or agent) per
+The 12 PHB classes and the artificer, levels 1-20, with multiclassing. Each class lives in its own files, so one person (or agent) per
 class can work without touching anyone else's lines.
 
 ## Who owns what
@@ -73,6 +73,33 @@ Skill and save totals stay stored in `skills` / `saves` (whoever builds or level
 `maxHpAt(cls, level, conMod)`: max HP with the fixed average. Old sheets (only the `cls` text, like the
 ported campaign PCs) get `classId`, `subclass`, `choices`, `profs` from `migrateSheet` when a campaign
 loads (`server/store.ts migrate`).
+
+## Multiclassing
+
+- **Data:** `Sheet.classes` = every class with its level and subclass, only when there are two or more; `classId` /
+  `subclass` mirror the first, `level` is the total, `cls` reads "Fighter 5 (Champion) / Wizard 3"
+  (`setClasses` / `classText` in shared/classes/index.ts keep them in step; `migrateSheet` reads old multiclass texts
+  and fixes a `classes` list out of step). Single-class sheets are unchanged.
+- **Reading levels:** `classLevels(sh)`, `levelIn(sh, cls)` (0 = not that class), `classLevel(sh, cls)` (the class level, else
+  the character level: a feature named on an NPC sheet or brought by a feat), `hasSubclass(sh, sub)` (common.ts); in
+  server modules `clsLevel(c, cls)` and `levelOf(c, cls)` (shared/hotbar.ts, NPC cls text included). `statsOf(c).level`
+  is the character level (proficiency, cantrip tiers); never use it for a class feature. `featuresOf` checks each
+  class at its own level; feature `max(level)` / `text(level)` get the class level.
+- **Slots:** `multiSlots` / `sheetSlots` (common.ts, PHB p. 164): full + half paladin/ranger (down) + a third of Eldritch
+  Knight / Arcane Trickster (down) + half artificer (up) on the full table; one spellcasting class alone keeps its own
+  table. shortcut: Pact Magic slots join the pool at their level; the warlock short rest gives back up to that many
+  slots of that level.
+- **Casting ability:** `statsOf(c, spell)`: the class whose list (or subclass spells) has the spell, else the best of the
+  character's casting abilities (`castsAs`). Known / prepared counts are per class (`spellPlan` at the class level).
+- **Hooks of every class:** `acOf` (Unarmored Defense: each takes the better AC, they don't stack), `speedOf` (Fast and
+  Unarmored Movement add up), `rangeOf`, `innate`, the Martial Arts die. `attacks` already takes the highest (Extra
+  Attack doesn't stack).
+- **Level-up:** `LevelInput.cls` (+ `multiSkills`, `multiTools`); `levelClasses(sh)` lists own classes and the others
+  with the missing prerequisites (`MULTI_REQ`, 13s); a new class brings `MULTI_PROFS` (no saves), the average of its hit
+  die. `pickedBefore` looks at every class (a Fighting Style isn't picked twice). Hit dice: one pool per die size
+  (`hitDiceOf(...).pools`, biggest spent first). Prepare window: `prepOffer(sh, cls)`, `prepClasses`, one tab per class.
+- **Channel Divinity** (cleric + paladin): one pool, the higher count.
+- MCP: `grant_level cls=`, `prepare_spells cls=`; AI players `level_up cls=`. Tests: tests/classes/multiclass.test.ts.
 
 ## Behaviour: hooks (server/rules/classes.ts)
 
@@ -156,10 +183,11 @@ use('w:0', [foe.token]);                // attack the kobold next to the hero
 1,2 and a kobold (30 HP, AC 12) at 2,1, and starts the fight with the hero's turn (`noFight` to skip).
 `heroSheet(cls, level, opts)` builds just the sheet. Run `npm test` and `npm run typecheck`.
 
-## Checklist (PHB levels 1-3)
+## Checklist (levels 1-20)
 
 Status: `-` listed only, `impl` implemented, `tested` implemented and tested. Shared limits for now: no
-equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet), no multiclassing.
+equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet). Levels 13-20 are tested in
+`tests/classes/<id>-20.test.ts` (with a 1 -> 20 level-up per subclass); spells of levels 7-9: tests/spells-789.test.ts.
 
 ### Barbarian
 - [tested] Rage (bonus damage on STR melee, B/P/S resistance, STR advantage, 1 minute, fades without
@@ -181,6 +209,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   saved = immune until a long rest, ends past 60 ft; no line-of-sight check). Totem Warrior: [tested] Aspect of
   the Beast (pick; bear: advantage on plain STR checks; eagle / wolf narrated), [tested] Spirit Walker
   (Commune with Nature ritual entry, out of combat, DM answers)
+- Levels 13-20 (`tests/classes/barbarian-20.test.ts`): [tested] Brutal Critical 2 / 3 dice (13 / 17) - rage +4 (16), 6 rages (17), unlimited (20) - [tested] Persistent Rage (15; no fading, ends only when knocked out or ended) - [tested] Indomitable Might (18; `RollInfo.min`: a STR check totals at least the score) - [tested] Primal Champion (20; +4 STR / CON up to 24 on the sheet through `ClassFeature.gain`, max HP raised for every level). Berserker: [tested] Retaliation (14; reaction on a hit from within 5 ft, online players asked, others strike at once). Totem Warrior: [tested] Totemic Attunement (14, pick `attunement`; bear: foes next to the raging barbarian get disadvantage against others, not creatures that can't be frightened; wolf: Wolf Knockdown bonus action after a raging melee hit, Large or smaller prone; eagle flight DM-ruled)
 
 ### Bard
 - [tested] Bardic Inspiration (60 ft; BG3-style: added by itself to an attack that misses by no more than the
@@ -199,6 +228,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   [tested] Magical Secrets (2 picks of any class's spells up to 5th level or cantrips, key `sp`; they come on top,
   so the spells-known table leaves out its +2 at 10). Lore: [tested] Additional Magical Secrets (2 picks up to 3rd
   level, on top). Valor: [tested] Extra Attack (`attacks` hook, engine-wide: `Economy.attacks`)
+- Levels 13-20 (`tests/classes/bard-20.test.ts`): [tested] Song of Rest d10 / d12, Bardic Inspiration d12 - [tested] Magical Secrets 14 / 18 (`magical-secrets-14` / `-18`, any class up to 7th / 9th level, on top of the spells known) - [tested] Superior Inspiration (20: initiative with no inspiration left gives one back). Lore: [tested] Peerless Skill (14: free toggle, the next ability check gets the die and spends the use). Valor: [tested] Battle Magic (14: bonus-action weapon attack after a spell cast with the action this turn)
 
 ### Cleric
 - [tested] Channel Divinity (one pool, short rest; every option counts it) - [tested] Turn Undead (WIS save,
@@ -229,6 +259,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   Trickery: [tested] Cloak of Shadows (id `cloak-of-shadows-trickery`; invisible to the end of the next turn, an attack
   or a spell). War: [tested] War God's Blessing (players ready it from the bar, a free toggle; NPC / AI clerics use it
   by themselves; +10 when an ally's attack within 30 ft misses by 10 or less: reaction + Channel Divinity)
+- Levels 13-20 (`tests/classes/cleric-20.test.ts`): [tested] Destroy Undead CR 3 / 4 (14 / 17) - [tested] Divine Strike 2d8 (14) - [tested] 3 Channel Divinity uses (18) - [tested] Divine Intervention Improvement (20: always succeeds, d100 still logged) - [tested] one Channel Divinity pool with a paladin (multiclassing). Knowledge: Visions of the Past (sheet, DM-ruled). Life: [tested] Supreme Healing (`casting`: healing dice and upcast dice at their max; not item casts). Light: [tested] Corona of Light (action, 1 minute or until used again; foes within 60 ft: disadvantage on saves against fire / radiant spells). Nature: Master of Nature (sheet, DM-ruled). Tempest: Stormborn (sheet: fly speed outdoors, DM-ruled). Trickery: [tested] Improved Duplicity (4 doubles around the aimed square, moved together, any one gives advantage). War: [tested] Avatar of Battle (B/P/S resistance against damage that isn't from a spell, `resist()`; magic weapons not told apart)
 
 ### Druid
 - [tested] Druidic (narrated) - [tested] prepared spells, rituals - [tested] Wild Shape (`BEASTS`, 13 SRD forms; CR / swim / fly
@@ -246,6 +277,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   ankylosaurus, elephant; `rider` attacks), Primal Strike (description only: the engine doesn't tell magical attacks
   apart), [tested] Elemental Wild Shape (`ELEMENTALS`, two uses, bonus action; the form's resist / immune / vulnerable
   on the sheet, counted in the 0-HP check; Whirlwind, Earth Glide, Fire Form, Whelm are for the DM)
+- Levels 13-20 (`tests/classes/druid-20.test.ts`): Timeless Body (sheet) - [tested] Beast Spells (18: spells kept in Wild Shape, spells with M refused; before 18 innate spells are refused in beast shape too) - [tested] Archdruid (20: no Wild Shape / Elemental uses spent; V and S dropped so Silence can't stop the spell, M allowed in beast shape; costly components not told apart). Land: [tested] Nature's Sanctuary (14: a beast or plant whose attack would hit saves WIS or misses; a success makes it immune until a long rest; a natural 20 still hits). Moon: [tested] Thousand Forms (14: Alter Self at will through `innate`)
 
 ### Fighter
 - [tested] Fighting Style (pick): Archery, Defense (armour guessed from the inventory; "included" on the
@@ -268,6 +300,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   range; the bar range follows the longest weapon), [tested] Eldritch Strike (10; a weapon hit marks `eldritch-struck`
   to the end of the knight's next turn: disadvantage on the next save against its spell, as cast or as a repeat save
   of a spell it holds), [tested] slots 4 / 3 and 8 spells known at 12
+- Levels 13-20 (`tests/classes/fighter-20.test.ts`): [tested] Indomitable 2 / 3 uses (13 / 17) - [tested] Action Surge 2 uses (17), once a turn - [tested] Extra Attack (3) (20; four attacks). Champion: [tested] Superior Critical (15; 18-20), [tested] Survivor (18; turn start at half HP or less and above 0: 5 + CON). Battle Master: [tested] two more maneuvers (15, `maneuvers-15`), [tested] Relentless (15, `relentless-bm`; initiative with no dice: one back), [tested] Improved Combat Superiority d12 (18). Eldritch Knight: [tested] Arcane Charge (15; free entry right after Action Surge, teleport up to 30 ft to a free visible square, once per surge), [tested] Improved War Magic (18; War Magic after any action spell)
 
 ### Monk
 - [tested] Unarmored Defense - [tested] Martial Arts (bonus unarmed strike after attacking, die, DEX for
@@ -294,6 +327,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   the Phoenix, Mist Stance, Ride the Wind; [tested] extra ki: the bar's ki menu (`picks`, sent as `item`) up to
   `kiCap` (3 at 5, 4 at 9) raises the spell level, or +1d10 per ki for Fist of Unbroken Air / Water Whip.
   `ClassFeature.picks` may return undefined (no menu while only the base cost fits)
+- Levels 13-20 (`tests/classes/monk-20.test.ts`): Martial Arts d10 (17), Unarmored Movement +25 / +30 (14 / 18) - Tongue of the Sun and Moon (13, sheet) - [tested] Diamond Soul (14; all saves on the sheet through `gain`; a failed save with a known DC rerolled for 1 ki via `saved`, a bar switch turns it off) - Timeless Body (15, sheet) - [tested] Empty Body (18; 4 ki, invisible + resistance to all but force for 10 rounds; Astral Projection 8 ki out of a fight, DM-ruled) - [tested] Perfect Self (20; 4 ki back at initiative with none). Open Hand: [tested] Quivering Palm (17; free toggle, 3 ki on the next unarmed hit; End action: CON save or 0 HP, else 10d10 necrotic; the mark is lost on a long rest). Shadow: [tested] Opportunist (17; reaction when a creature within 5 ft is hit by someone else). Four Elements: [tested] discipline pick at 17, Breath of Winter (cone of cold 6 ki), Eternal Mountain Defense (stoneskin 5 ki, self), River of Hungry Flame (wall of fire 5 ki), Wave of Rolling Earth (wall of stone 6 ki; the wall's shape is DM-ruled)
 
 ### Paladin
 - [tested] Divine Sense (counts in the log, names for the DM only) - [tested] Lay on Hands (`item`: HP to spend
@@ -313,6 +347,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   `DamageInfo.spell`, incl. lasting effects at turn start (Spirit Guardians) and hits held for a reaction) - [tested] Relentless Avenger (Vengeance 7:
   logged after an opportunity hit, the DM moves the token) - [tested] oath spells at 5 and 9, slots up to 3rd level
   (4th-level paladin spells come at 13)
+- Levels 13-20 (`tests/classes/paladin-20.test.ts`): [tested] Cleansing Touch (14) - [tested] Aura Improvements (18, auras 30 ft) - [tested] oath spells 13 / 17 - [tested] Channel Divinity pool shared with cleric levels. Devotion: [tested] Purity of Spirit (15), [tested] Holy Nimbus (20; bright light narrated). Ancients: [tested] Undying Sentinel (15; no aging is text), [tested] Elder Champion (20). Vengeance: [tested] Soul of Vengeance (15), [tested] Avenging Angel (20)
 
 ### Ranger
 - [tested] Favored Enemy (pick; advantage on Survival/INT checks while one is on the scene) - [tested] Natural Explorer
@@ -334,6 +369,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   Beast Master: [tested] Exceptional Training (7: Training: Dash/Disengage/Dodge/Help as bonus actions, refused after
   the companion attacked this turn and blocking its attack after; "magical attacks" text only), [tested] Bestial Fury
   (11: Command: Attack makes two attacks, the second at the same creature if it still stands)
+- Levels 13-20 (`tests/classes/ranger-20.test.ts`, also with Favored Foe): [tested] Favored Foe (TCE, a Favored Enemy option at 1; free toggle, the next hit marks with concentration for 1 minute, first hit each turn +1d4 / 1d6 at 6 / 1d8 at 14, proficiency uses per long rest; the AI marks by itself; no favored enemies at 6 / 14 then) - [tested] Vanish (14, Hide as a bonus action; untrackable is text) - [tested] Favored Enemy (3rd) (14) - [tested] Feral Senses (18, no disadvantage for unseen targets; sensing the invisible is text) - [tested] Foe Slayer (20, +WIS once a turn to the roll or the damage against favored enemies / the Favored Foe mark). Hunter: [tested] Superior Hunter's Defense (15, pick: Evasion / Uncanny Dodge reuse the rogue's, Stand Against the Tide by itself). Beast Master: Share Spells (15, logged, DM-ruled)
 
 ### Rogue
 - [tested] Expertise (pick of 2 incl. thieves' tools; totals live in the sheet, `toolsBonus` for tools) -
@@ -355,6 +391,7 @@ equipped-armor tracking (Unarmored Defense / Movement must guess from the sheet)
   entry that logs it for the DM). Arcane Trickster: [tested] Magical Ambush (9; casting while `hidden`: saves of
   that cast at disadvantage), [tested] slots/known/cantrips by the third-caster tables (2nd-level spells at 12).
   Limits: "hidden" is one condition, not per creature; Evasion doesn't cover monster abilities outside spells
+- Levels 13-20 (`tests/classes/rogue-20.test.ts`): [tested] Sneak Attack 10d6 (19) - Blindsense (sheet, the DM tells) - [tested] Slippery Mind (15, `roll` hook adds proficiency to WIS saves) - [tested] Elusive (18, `AttackInfo.noAdv`: only disadvantage counts while not incapacitated) - [tested] Stroke of Luck (20, free toggle, short rest: the next miss hits / the next check counts as 20; the AI by itself on a miss). Thief: [tested] Use Magic Device (13, `ignoresItemLimits`: attunement and scrolls), [tested] Thief's Reflexes (17, a second order entry at initiative - 10 in round 1). Assassin: Impostor (13, DM-ruled), [tested] Death Strike (17, CON save or double damage on a surprised creature). Arcane Trickster: [tested] Versatile Trickster (13, bonus action, needs Mage Hand, advantage this turn), Spell Thief (17, DM-ruled)
 
 ### Sorcerer
 - [tested] Spellcasting (CHA, spells known) - [tested] Font of Magic (sorcery points = level; bar: make a slot,
