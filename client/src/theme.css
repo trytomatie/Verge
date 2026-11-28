@@ -383,6 +383,8 @@ button.gambit { cursor: pointer; }
 /* the conversation window (client/src/player/talk.tsx): above the action bar, not modal, so the map stays live */
 .talkwin { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); width: min(560px, calc(100vw - 16px)); z-index: 6; gap: 8px; animation: toast-in .18s ease-out; }
 .talkwin textarea { resize: none; width: 100%; font: inherit; }
+.talkwin-head { cursor: grab; user-select: none; touch-action: none; }
+.talkwin-head:active { cursor: grabbing; }
 .talklines { gap: 4px; max-height: 220px; overflow-y: auto; font-size: 16px; }
 .talkline.me { color: var(--gold, #e8c45a); }
 /* stage directions in speech (client/src/speech.tsx): grey italics, apart from the spoken words */

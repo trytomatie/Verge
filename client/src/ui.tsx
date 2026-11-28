@@ -278,6 +278,7 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
   const as = s.name;
   const rollD20 = (label: string, bonus: number) => !readOnly && send({ type: 'roll', expr: `1d20${sign(bonus)}`, label: `${label}`, as, secret: dm && secret });
   const isNpcView = !dm && c.kind === 'npc'; // players see NPCs as name + rough HP only
+  const pctHp = isNpcView && state.settings.enemyHp !== 'full'; // table rule Full: the real numbers
   const tok = tokenOfChar(state, c.id);
   const holder = holderOf(state, c), player = holder ? state.players[holder]?.name : undefined; // a battle extra: who plays it this fight
 
@@ -307,9 +308,9 @@ export function CharCard({ state, c, dm, secret, readOnly }: { state: GameState;
           <span className="sh-name" title={s.name}>{s.name}</span>
           {!isNpcView && <span className="sh-sub">{[s.race, s.cls].filter(Boolean).join(' ') || s.role}</span>}
           {dm && <span className="sh-tag">{c.kind === 'pc' ? (player ? t('card.playedBy', { name: player }) : c.ai ? t('card.aiPlays') : t('card.unclaimed')) : t(`side.${c.side}`)}</span>}
-          <div className="sh-hp" aria-label={t('sh.hp.t')} {...statTip('hp', isNpcView ? (s.hp.max ? `${s.hp.cur}%` : '?') : `${s.hp.cur}/${s.hp.max}`)}>
+          <div className="sh-hp" aria-label={t('sh.hp.t')} {...statTip('hp', pctHp ? (s.hp.max ? `${s.hp.cur}%` : '?') : `${s.hp.cur}/${s.hp.max}`)}>
             <Ico id="icon_stat_hp" alt={t('card.hp')} fallback={<span className="ttl">{t('card.hp')}</span>} />
-            <span>{isNpcView ? (s.hp.max ? `${s.hp.cur}%` : '?') : `${s.hp.cur}/${s.hp.max}${s.hp.temp ? ` +${s.hp.temp}` : ''}`}</span>
+            <span>{pctHp ? (s.hp.max ? `${s.hp.cur}%` : '?') : `${s.hp.cur}/${s.hp.max}${s.hp.temp ? ` +${s.hp.temp}` : ''}`}</span>
             <HpBar c={c} width="100%" />
           </div>
           {pool && (

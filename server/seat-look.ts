@@ -80,7 +80,7 @@ function creatureLines(v: GameState, me: Character, tok: Token): string[] {
     const pc = c.kind === 'pc';
     const side = pc ? 'ally PC' : c.side === 'party' ? 'ally' : c.side === 'enemy' ? 'enemy' : 'neutral';
     const holder = pc && c.player ? v.players[c.player] : undefined;
-    const hp = pc ? `HP ${c.sheet.hp.cur}/${c.sheet.hp.max}` : c.sheet.hp.max ? `HP ${c.sheet.hp.cur}%` : '';
+    const hp = pc || (v.settings.enemyHp === 'full' && c.sheet.hp.max) ? `HP ${c.sheet.hp.cur}/${c.sheet.hp.max}` : c.sheet.hp.max ? `HP ${c.sheet.hp.cur}%` : '';
     const bits = [`${c.sheet.name} (${side}${holder ? `, played by ${holder.name}` : ''})`, `at (${t.x},${t.y})`, `${d} ft away`];
     if (d <= near) bits.push('next to you');
     else if (d <= reach) bits.push('in your reach');

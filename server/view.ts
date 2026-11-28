@@ -67,9 +67,11 @@ export function eventFor(s: GameState, e: GameEvent, who?: Who): GameEvent | nul
   return ids.every(id => !id || tokenVisible(s, id, who, vis)) ? e : null;
 }
 
-/** NPC HP for players (table rule enemyHp): a percentage, a coarse bar (quarters) or nothing (max 0). */
-function publicHp(hp: { cur: number; max: number }, mode: GameState['settings']['enemyHp']): Sheet['hp'] {
+/** NPC HP for players (table rule enemyHp): a percentage, a coarse bar (quarters), the real numbers (full) or
+ *  nothing (max 0). */
+function publicHp(hp: { cur: number; max: number; temp?: number }, mode: GameState['settings']['enemyHp']): Sheet['hp'] {
   if (mode === 'hidden' || !hp.max) return { cur: 0, max: 0, temp: 0 };
+  if (mode === 'full') return { cur: hp.cur, max: hp.max, temp: hp.temp || 0 };
   const pct = Math.ceil((100 * hp.cur) / hp.max);
   return { cur: mode === 'bar' ? Math.ceil(pct / 25) * 25 : pct, max: 100, temp: 0 };
 }

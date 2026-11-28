@@ -5,6 +5,7 @@
 // through an engine action; the views pass callbacks for things that only change the screen.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { hotbarOf } from '../../shared/hotbar.ts';
+import { parseLine } from '../../shared/items.ts';
 import { boxFeet, cellsToSquares, isFine } from '../../shared/grid.ts';
 import { freeSpot } from '../../shared/scenes.ts';
 import { blockingWalls } from '../../shared/collision.ts';
@@ -363,6 +364,30 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
   }
   const c = charOfToken(state, tk.id);
   const out: MenuItem[] = [];
+  // a pile on the ground (a thrown dagger, loot): pick each thing up; from further away the PC walks onto it first
+  if (tk.loot && !tk.prop) {
+    if (!me) return out;
+    const close = gapFt(state, me, tk) <= 5;
+    // onto the pile, or (a thrown dagger lies under the enemy it hit) the nearest free square next to it
+    const sc = state.scenes[state.activeScene];
+    const spot = sc && freeSpot(sc, tk.x, tk.y, me.size || 1, 0, tk.id);
+    const reach = async () => close || (!!spot && (await send({ type: 'move', token: me.id, x: spot.x, y: spot.y })).ok);
+    const items = tk.loot.items || [];
+    items.forEach((l, i) => {
+      const { name, n } = parseLine(l);
+      out.push({ id: `take:${i}`, label: t('loot.pickUp', { item: n > 1 ? `${name} ×${n}` : name }), icon: uiIcon('icon_item_backpack'), hint: close ? undefined : t('loot.walk'),
+        on: () => void reach().then(ok => { if (ok) void send({ type: 'takeItem', from: tk.id, to: mine.id, item: name, qty: n }); }) });
+    });
+    if (tk.loot.gold) out.push({ id: 'takeGold', label: t('loot.pickUpGold', { gp: tk.loot.gold }), icon: uiIcon('icon_stat_gold'), hint: close ? undefined : t('loot.walk'),
+      on: () => void reach().then(ok => { if (ok) void send({ type: 'takeGold', from: tk.id, to: mine.id }); }) });
+    if (items.length + (tk.loot.gold ? 1 : 0) > 1) out.push({ id: 'takeAll', label: t('loot.takeAll'), icon: uiIcon('icon_item_backpack'), sep: true,
+      on: () => void reach().then(async ok => {
+        if (!ok) return;
+        if (tk.loot!.gold) await send({ type: 'takeGold', from: tk.id, to: mine.id });
+        for (const l of items) if (!(await send({ type: 'takeItem', from: tk.id, to: mine.id, item: parseLine(l).name, qty: parseLine(l).n })).ok) break;
+      }) });
+    return out;
+  }
   // a map object: push or pull it (the server checks that you stand next to it and the squares are free)
   if (tk.prop) {
     if (!me) return out;
@@ -375,9 +400,14 @@ export function playerTokenItems(state: GameState, tokenId: Id, mine: Character,
     }
     // a seat (a bench): sit on it
     if (tk.prop.seat) out.push({ id: 'sit', label: t('obj.sit'), icon: uiIcon('icon_skill_acrobatics'), disabled: ft > 5 ? t('err.notNextTo') : undefined, on: () => void send({ type: 'sit', token: me.id, object: tk.id }) });
-    // an event marker (a ladder, a hatch): using it goes to the DM like a gambit
-    if (tk.prop.use) out.push({ id: 'use', label: t('obj.use'), icon: uiIcon('icon_skill_investigation'), hint: tk.prop.use, disabled: ft > 5 ? t('err.notNextTo') : undefined,
-      on: () => void send({ type: 'creative', char: mine.id, text: t('obj.useText', { obj: tk.name || '', what: tk.prop!.use! }) }) });
+    // Examine (any object, from where you stand) and the DM's choices for it ("|" between them: a ladder, a dying
+    // tree); each goes to the DM like a gambit
+    const obj = tk.name || t('obj.thing');
+    out.push({ id: 'examine', label: t('obj.examine'), icon: uiIcon('icon_skill_perception'), sep: out.length > 0,
+      on: () => void send({ type: 'creative', char: mine.id, text: t('obj.examineText', { obj }) }) });
+    (tk.prop.use || '').split('|').map(x => x.trim()).filter(Boolean).forEach((what, i) =>
+      out.push({ id: `use:${i}`, label: what, icon: uiIcon('icon_skill_investigation'), disabled: ft > 5 ? t('err.notNextTo') : undefined,
+        on: () => void send({ type: 'creative', char: mine.id, text: t('obj.useText', { obj, what }) }) }));
     // breakable: the weapon attacks (the server walks into reach like for a creature)
     if (tk.prop.hp) hb.entries.filter(e => e.kind === 'weapon' && e.target === 'token').forEach((e, i) =>
       out.push(item(e, { sep: i === 0, on: fire(e, [tk.id]), hint: `${tk.prop!.hp!.cur}/${tk.prop!.hp!.max} HP`, disabled: e.disabled ? tm(e.disabled) : undefined })));

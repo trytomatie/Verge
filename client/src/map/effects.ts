@@ -27,7 +27,7 @@ interface Ping { x: number; y: number; t0: number; color: number; g: Graphics; l
 // one row of a speech bubble: spoken words, or a stage direction (act) drawn apart
 interface Row { line: string; act: boolean; txt?: Text }
 interface Bubble { t0: number; ms: number; c: Container; lines: Row[]; shown: number; head: () => P | null; onLetter?: (ch: string) => void }
-const MAX_ROWS = 5;
+const MAX_ROWS = 9; // long lines were cut off at 5 rows of 190 px
 const SAY_FILL = 0x231c2b, ACT_FILL = 0x6e6478; // ink for speech, a muted grey-violet for actions
 interface EmoteIcon { t0: number; c: Graphics; head: () => P | null }
 const EMOTE_MS = 2600;
@@ -323,7 +323,7 @@ export class Effects {
 
   private showBubble({ id, text, ms, head, onLetter }: { id: string; text: string; ms: number; head: () => P | null; onLetter?: (ch: string) => void }, now: number) {
     this.bubbles.get(id)?.c.destroy({ children: true });
-    const fs = 13, lh = Math.round(fs * 1.3), maxW = 190, padX = 9, padY = 6, r = 7, tail = 9, bw = 2.5;
+    const fs = 13, lh = Math.round(fs * 1.3), maxW = 260, padX = 9, padY = 6, r = 7, tail = 9, bw = 2.5;
     // stage directions (*nods*, shared/speech.ts) get their own rows in small grey italics; the speech stays bold
     const look = (act: boolean) => (act ? { fontStyle: 'italic' as const, fontWeight: '400' as const, fontSize: fs - 1, lineHeight: lh - 1, fill: ACT_FILL } : { fontWeight: '700' as const, fontSize: fs, lineHeight: lh, fill: SAY_FILL });
     const parts = speechParts(text);

@@ -678,7 +678,7 @@ export interface Settings {
   // table rules; unset = the default behaviour named here
   showDamage?: boolean; // false: players see no damage numbers (default: they do)
   playerEndTurn?: boolean; // false: only the DM side ends turns (default: players end their own)
-  enemyHp?: 'pct' | 'bar' | 'hidden'; // what players see of NPC HP (default 'pct')
+  enemyHp?: 'pct' | 'bar' | 'hidden' | 'full'; // what players see of NPC HP (default 'pct'; full = the real numbers)
   hitChance?: boolean; // false: no hit chance while aiming (default: shown)
   critRule?: 'double' | 'max'; // crit damage: dice doubled (default) or max dice + a roll
   flanking?: boolean; // optional rule: melee with an ally on the opposite side has advantage (default off)

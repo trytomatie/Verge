@@ -48,6 +48,7 @@ export function TableRules({ state }: { state: GameState }) {
           <option value="pct">{t('rules.enemyHp.pct')}</option>
           <option value="bar">{t('rules.enemyHp.bar')}</option>
           <option value="hidden">{t('rules.enemyHp.hidden')}</option>
+          <option value="full">{t('rules.enemyHp.full')}</option>
         </select>
       </label>
       <label className="row" title={t('rules.critRule.tip')}>

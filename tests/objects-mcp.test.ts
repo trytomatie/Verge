@@ -1,5 +1,5 @@
-// The AI DM's object tools over MCP: list_objects (the catalog, filtered) and place_object (a catalog object on the
-// map with its picture and rules). server/mcp.ts, shared/objects.ts.
+// The AI DM's object tools over MCP: list_objects (the catalog, filtered), place_object (a catalog object on the
+// map with its picture and rules) and object_use (what players can do with it). server/mcp.ts, shared/objects.ts.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -49,4 +49,16 @@ test('place_object puts a catalog object on the map with its picture and rules',
   const tok = Object.values(table.state.scenes.s1.tokens).find(t => t.prop?.obj === 'crate')!;
   assert.deepEqual([tok.x, tok.y, tok.name, tok.prop!.url, tok.prop!.block, tok.prop!.hp], [5, 2, 'crate', '/assets/objects/crate.png', 'low', { cur: 10, max: 10 }]);
   assert.match(await call('place_object', { object: 'throne', x: 1, y: 1 }), /throne/i);
+});
+
+test('object_use / place_object use=: the choices players get on an object (right-click), cleared by an empty one', async () => {
+  assert.doesNotMatch(await call('place_object', { object: 'well', x: 7, y: 4, use: 'Draw water | Look down the shaft|' }), /Refused/);
+  const well = Object.values(table.state.scenes.s1.tokens).find(t => t.prop?.obj === 'well')!;
+  assert.equal(well.prop!.use, 'Draw water|Look down the shaft', 'trimmed, empty choices dropped');
+  assert.match(await call('object_use', { token: well.id, use: 'Inspect the falling leaves|Touch the bark' }), /offers: Inspect the falling leaves \/ Touch the bark/);
+  assert.equal(well.prop!.use, 'Inspect the falling leaves|Touch the bark');
+  assert.match(await call('object_use', { token: well.id, use: '' }), /choices cleared/);
+  assert.equal(well.prop!.use, undefined);
+  const creature = Object.values(table.state.scenes.s1.tokens).find(t => t.charId)!;
+  assert.match(await call('object_use', { token: creature.id, use: 'Pet' }), /not a map object/);
 });

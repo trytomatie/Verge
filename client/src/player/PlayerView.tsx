@@ -245,7 +245,7 @@ function StatusBar({ state, c, onClick }: { state: GameState; c: Character; onCl
     <button className="win row statusbar" onClick={onClick} title={t('pl.sheetTip')}>
       <b>{c.sheet.name}</b>
       {hp.max > 0 && <HpBar c={c} width={110} />}
-      {(!enemy || (hp.max > 0 && state.settings.enemyHp !== 'bar')) && <span className="dim">{enemy ? `${hp.cur}%` : `${hp.cur}/${hp.max}`}</span>}
+      {(!enemy || (hp.max > 0 && state.settings.enemyHp !== 'bar')) && <span className="dim">{enemy && state.settings.enemyHp !== 'full' ? `${hp.cur}%` : `${hp.cur}/${hp.max}`}</span>}
       {c.conditions.map(x => {
         const id = condIcon(x); // 'concentrating:Hex' -> icon_cond_concentrating
         return uiHave.has(id)

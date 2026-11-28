@@ -504,7 +504,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     }
   },
 
-  updateToken(ctx, a: { token: Id; hidden?: boolean; size?: number; name?: string; facing?: Token['facing'] }) {
+  updateToken(ctx, a: { token: Id; hidden?: boolean; size?: number; name?: string; facing?: Token['facing']; use?: string }) {
     if (!isDmSide(ctx.actor)) return 'Only the DM edits tokens';
     const t = tokenOf(ctx.state, a.token);
     if (!t) return 'No such token';
@@ -515,6 +515,12 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     if (a.size) t.size = sizeCells(Math.max(0.5, Math.min(6, a.size)), scene(ctx.state).grid); // size in 5 ft squares (1 = medium)
     if (a.name !== undefined) t.name = String(a.name);
     if (a.facing) t.facing = a.facing; // a map object with a side picture turns (DM menu: Turn)
+    // what players can do with a map object, "|" between choices (their right-click menu); '' clears it
+    if (a.use !== undefined && t.prop) {
+      const use = String(a.use).split('|').map(x => x.trim()).filter(Boolean).join('|').slice(0, 200);
+      if (use) t.prop.use = use;
+      else delete t.prop.use;
+    }
   },
 
   /** Switch everyone to a scene; `party` (default on) brings the PCs along (switchScene). With players online it

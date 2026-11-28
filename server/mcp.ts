@@ -683,6 +683,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
   const charArg = z.string().describe('Character id or name, or its token');
   const REMEMBER_ARG = z.string().optional().describe("One short fact the speaker will remember, saved like remember in the same call: only what changes how they treat the party (a promise, a debt, a gift, an insult, a secret told), not what was said. A promise or a debt (\"promised\", \"owes\") is pinned by itself. Leave it out when nothing changed or their memory already has it");
   const ABOUT_ARG = z.array(z.string()).optional().describe('Who the remembered fact is about (PC names), when not the one spoken to');
+  const USE_ARG = z.string().optional().describe('What players can do with it, "|" between choices ("Inspect the falling leaves|Touch the bark"): shown in their right-click menu, a pick comes to you as a try-something');
   const TAGS_ARG = z.array(z.string()).optional().describe('Topic words for the remembered fact ("wagon", "mines"), to find it by later; promise / debt / kept are added by themselves');
   /** Resolves a list of token names/ids; the first unknown one is the error. */
   const tokenIds = (qs: string[] | undefined): string[] | string | undefined => {
@@ -730,7 +731,7 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     },
     {
       name: 'say',
-      description: 'Speech bubble: an NPC/monster (or a PC you play) talks. token = who speaks; as = a speaker name without a token. A hidden token that speaks is revealed on the map (players see who talks): keep a character hidden by not letting it speak yet, or narrate a voice from the dark instead. Keep it short (one or two sentences). An action goes between asterisks, a few words ("*nods* Fine."): shown apart from the speech.',
+      description: 'Speech bubble: an NPC/monster (or a PC you play) talks. token = who speaks; as = a speaker name without a token. A hidden token that speaks is revealed on the map (players see who talks): keep a character hidden by not letting it speak yet, or narrate a voice from the dark instead. Keep it short (one or two sentences). An action goes between asterisks, a few words ("*nods* Fine."): shown apart from the speech. No quote marks around the words: the bubble shows them as speech.',
       shape: { token: tokArg.optional(), as: z.string().optional(), text: z.string(), to: tokArg.optional().describe('Who it is said to (a PC\'s token or name): their player is woken to answer, and remember= is about them. Leave it out for the whole group'), remember: REMEMBER_ARG, about: ABOUT_ARG, tags: TAGS_ARG },
       fn: a => {
         if (placeholder(a.text)) return placeholder(a.text);
@@ -864,11 +865,27 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
     {
       name: 'place_object',
       description: 'Put a catalog object (see list_objects; id or name) on the map at x,y: furniture, clutter, a door in a doorway (then set_doors that square so it opens and closes). One square each; remove_token takes it away.',
-      shape: { object: z.string().describe('Catalog id or name'), x: z.number().int(), y: z.number().int(), hidden: z.boolean().optional() },
+      shape: { object: z.string().describe('Catalog id or name'), x: z.number().int(), y: z.number().int(), hidden: z.boolean().optional(), use: USE_ARG },
       fn: a => {
         const o = pick(objectCatalog(), a.object, x => x.id, x => x.name, 'object');
         if (err(o)) return o;
-        return run('placeToken', { name: o.name, x: a.x, y: a.y, hidden: a.hidden, prop: objectProp(o) });
+        const before = new Set(Object.keys(st().scenes[st().activeScene]?.tokens || {}));
+        const r = run('placeToken', { name: o.name, x: a.x, y: a.y, hidden: a.hidden, prop: objectProp(o) });
+        const id = Object.keys(st().scenes[st().activeScene]?.tokens || {}).find(k => !before.has(k));
+        if (a.use && id && !r.startsWith('Refused')) run('updateToken', { token: id, use: a.use });
+        return r;
+      },
+    },
+    {
+      name: 'object_use',
+      description: 'What players can do with a map object (a tree to inspect, a lever, a well): each choice shows in their right-click menu on it, and picking one comes to you as a try-something to rule. Set it on anything the story wants them to interact with. Every object also offers Examine by itself.',
+      shape: { token: tokArg.describe('The object\'s token id or name'), use: z.string().describe('Choices, "|" between them: "Inspect the falling leaves|Touch the bark". Empty clears them') },
+      fn: a => {
+        const t = findToken(a.token);
+        if (err(t)) return t;
+        if (!t.prop) return `${t.name || t.id} is not a map object`;
+        const r = run('updateToken', { token: t.id, use: a.use });
+        return r.startsWith('Refused') ? r : a.use.trim() ? `${t.name || t.id} (${t.id}) offers: ${String(a.use).split('|').map((x: string) => x.trim()).filter(Boolean).join(' / ')}` : `${t.name || t.id}: choices cleared`;
       },
     },
     {

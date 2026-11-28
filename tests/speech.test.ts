@@ -19,6 +19,15 @@ test('speech: an action then speech, as the AI writes it', () => {
   ]);
 });
 
+test('speech: quote marks around a whole spoken part go (the bubble shows speech already); quotes inside stay', () => {
+  assert.deepEqual(speechParts('*coughs* "Kind. Wasted, but kind."'), [{ text: 'coughs', act: true }, { text: 'Kind. Wasted, but kind.', act: false }]);
+  assert.deepEqual(speechParts('"What did he steal?"'), [{ text: 'What did he steal?', act: false }]);
+  assert.deepEqual(speechParts('„Halt.“'), [{ text: 'Halt.', act: false }]);
+  assert.deepEqual(speechParts('*steps in* "Token." I heard that.'), [{ text: 'steps in', act: true }, { text: '"Token." I heard that.', act: false }]);
+  assert.deepEqual(speechParts('He said "no" and "yes"'), [{ text: 'He said "no" and "yes"', act: false }]);
+  assert.deepEqual(speechParts('*shrugs* ""'), [{ text: 'shrugs', act: true }], 'only quotes: nothing spoken');
+});
+
 test('speech: several actions mixed in, in order; whitespace tidied', () => {
   assert.deepEqual(speechParts('Fine. *shrugs*  Whatever you say. *walks   off*'), [
     { text: 'Fine.', act: false },

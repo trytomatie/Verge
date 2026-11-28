@@ -103,6 +103,11 @@ test('party view: what any PC sees, never the DM-only state, hidden tokens or wh
   assert.equal(v.characters.wen.sheet.name, 'Wen', 'PCs in full');
   s.settings.enemyHp = 'hidden';
   assert.equal(partyView(s).characters.seen.sheet.hp.max, 0, 'enemyHp hidden: no HP at all');
+  s.settings.enemyHp = 'full';
+  const real = s.characters.seen.sheet.hp;
+  assert.deepEqual(partyView(s).characters.seen.sheet.hp, { cur: real.cur, max: real.max, temp: real.temp || 0 }, 'enemyHp full: the real numbers');
+  assert.notEqual(real.max, 100, 'the fixture tells full from percent');
+  s.settings.enemyHp = 'hidden';
   // the fight: seen creatures only, the turn of an unseen one is -1, no tactics, no economy of unseen ones
   assert.deepEqual(v.combat!.order.map(o => o.tokenId), ['tw', 'ts', 'tz']);
   assert.equal(v.combat!.turn, -1, 'a hidden creature has its turn');

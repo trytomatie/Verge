@@ -10,6 +10,7 @@ import { charOfToken, Portrait, send } from '../ui.tsx';
 import { Speech } from '../speech.tsx';
 
 const SHOWN = 8; // lines of the exchange kept in view
+const OFF_KEY = 'verge.talkwin'; // where the window was dragged to (px from its usual spot)
 
 export function Conversation({ state, mine, talkTo, onClose }: { state: GameState; mine: Character; talkTo: { id: Id; name: string } | null; onClose: () => void }) {
   const tk = state.talk;
@@ -33,6 +34,35 @@ export function Conversation({ state, mine, talkTo, onClose }: { state: GameStat
     if (was.current && !tk) onClose();
     was.current = tk?.id;
   }, [tk, onClose]);
+  // dragged by its top row to anywhere on screen; the spot is kept for the next conversation
+  const [off, setOff] = useState<{ x: number; y: number }>(() => {
+    try {
+      const o = JSON.parse(localStorage.getItem(OFF_KEY) || '');
+      return typeof o?.x === 'number' && typeof o?.y === 'number' ? o : { x: 0, y: 0 };
+    } catch {
+      return { x: 0, y: 0 };
+    }
+  });
+  const drag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
+    const box = e.currentTarget.parentElement!.getBoundingClientRect();
+    const start = { px: e.clientX, py: e.clientY, ...off };
+    let last = off;
+    const move = (ev: PointerEvent) => {
+      // keep at least the top row on screen
+      const dx = Math.max(-box.left - box.width + 80, Math.min(innerWidth - box.right + box.width - 80, ev.clientX - start.px));
+      const dy = Math.max(-box.top, Math.min(innerHeight - box.top - 40, ev.clientY - start.py));
+      setOff((last = { x: start.x + dx, y: start.y + dy }));
+    };
+    const up = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      localStorage.setItem(OFF_KEY, JSON.stringify(last));
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+    e.preventDefault();
+  };
   if (!open) return null;
 
   const npcName = tk?.npc || talkTo?.name || '';
@@ -52,8 +82,9 @@ export function Conversation({ state, mine, talkTo, onClose }: { state: GameStat
     setText('');
   };
   return (
-    <form className="win col talkwin" role="dialog" aria-label={t('pl.talkTitle', { name: npcName })} onSubmit={e => (e.preventDefault(), submit())}>
-      <div className="row" style={{ gap: 10, alignItems: 'center' }}>
+    <form className="win col talkwin" role="dialog" aria-label={t('pl.talkTitle', { name: npcName })} onSubmit={e => (e.preventDefault(), submit())}
+      style={off.x || off.y ? { transform: `translate(calc(-50% + ${off.x}px), ${off.y}px)` } : undefined}>
+      <div className="row talkwin-head" style={{ gap: 10, alignItems: 'center' }} onPointerDown={drag} onDoubleClick={() => (setOff({ x: 0, y: 0 }), localStorage.removeItem(OFF_KEY))} title={t('pl.talkMove')}>
         {npc && <Portrait c={npc} size={48} />}
         <span className="ttl grow">{npcName}</span>
         <button type="button" className="icon-btn" onClick={close} aria-label={t('ui.close')}>✕</button>

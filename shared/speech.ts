@@ -9,6 +9,13 @@ export interface SpeechPart {
   act: boolean; // a stage direction (between asterisks), not spoken
 }
 
+/** Speech already shows as speech: quote marks the AI wraps around a whole spoken part ('*nods* "Fine."')
+ *  would show twice, so they go. A quote inside the words ('"Token." I heard that.') stays. */
+function unquote(t: string): string {
+  const m = t.match(/^["“„«]([^"“”„«»]*)["”“»]$/);
+  return m ? m[1].trim() : t;
+}
+
 /** Splits a line at its asterisks: odd stretches are actions. An unclosed `*` makes the rest of the line an
  *  action ("*nods slowly"); markdown **bold** is just text, other runs of asterisks count as one; empty parts are dropped and
  *  whitespace is tidied, so the parts never carry a raw asterisk. Plain text = one spoken part. */
@@ -16,9 +23,10 @@ export function speechParts(text: string): SpeechPart[] {
   const out: SpeechPart[] = [];
   const plain = String(text ?? '').replace(/\*\*([^*]+)\*\*/g, '$1'); // markdown **bold**: just the words
   plain.split(/\*+/).forEach((raw, i) => {
-    const t = raw.replace(/\s+/g, ' ').trim();
-    if (!t) return;
     const act = i % 2 === 1;
+    let t = raw.replace(/\s+/g, ' ').trim();
+    if (!act) t = unquote(t);
+    if (!t) return;
     const prev = out.at(-1);
     if (prev && prev.act === act) prev.text += ' ' + t; // "*a**b*" or an empty part in between
     else out.push({ text: t, act });
