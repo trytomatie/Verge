@@ -187,6 +187,8 @@ export function render({ out, stepSec, steps, instruments, events, echo = {}, so
     return;
   }
   events = applyEdits(id, events);
+  // a note humanized to start a hair before the loop start belongs at the end of the loop (else it clicks)
+  events = events.map(e => e.at < 0 ? { ...e, at: e.at + steps } : e);
   sf ??= loadSf2(soundfont || path.join(HERE, 'sf', 'GeneralUser-GS.sf2'));
   if (process.env.STEMS) return stems({ stepSec, steps, instruments, events });
   const songSec = steps * stepSec;
