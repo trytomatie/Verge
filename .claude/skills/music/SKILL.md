@@ -48,9 +48,12 @@ while the user works: it exits printing open feedback. Then `wait.mjs set <id> w
 - "Inspired by X" works when X is a genre or a sound (FFX ballad, To Zanarkand). A song known for one riff
   (Megalovania) doesn't: style-only sounded "nothing like it", closer sounded like "a budget copy"; it was dropped.
   Say so up front and offer a song with the same job (a smug trickster boss) in its own style instead.
-- Main Theme is the leitmotif, but only Final Boss uses it. Every other song gets its own hook: don't start
-  tunes with the theme's low climb (5-1-2-3, a held note, rising) or they all sound alike (user: "we don't need
-  the leitmotif everywhere").
+- Main Theme is the leitmotif. Songs that use it: Final Boss, Distant Home (its sibling, in F# minor) and After
+  Hours (the theme as funk). Use it only where the user asks; then use the REAL melody note for note (copy the
+  strings from main-theme.mjs), never a near copy: "it seems to use the leit motif but not quite... but like
+  actually". When Main Theme changes, change those songs too. Every other song gets its own hook: don't start
+  tunes with the theme's low climb (5-1-2-3, a held note, rising) or they all sound alike (user: "we don't
+  need the leitmotif everywhere").
 - Melodies simple and hummable: one short hook with a fixed rhythm, repeated and moved a step, mostly
   stepwise, long held notes in a chorus. Busy melodies (constant jumps, changing rhythms, arpeggio runs in
   every bar) sound like "trying too hard to be unique" (user, on Rising Storm's first melody).
