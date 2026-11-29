@@ -104,7 +104,7 @@ Automate every chore; never ask players to roll initiative or change HP.
   `violin-rush` for a real one (vary them), `rising-storm` against a rival or elite foes, `breakneck` for a chase or a desperate fight, `whiplash` for an unhinged foe or a fight that keeps changing, `after-hours` for a stylish fight with swagger, `radiant-edge` when the party turns the tide, `cathedral-boss` for a boss, `final-boss` for the campaign's last fight
   (the main theme as a battle), `bagpipe-brawl` when it turns silly.
   After `end_combat` the place's music comes back. Places: `village` (town by day), `tavern-jig` (inn,
-  festival), `forest-path` (travel, the wilds), `dungeon-depths` (dungeon, cave, crypt), `sunken-temple` (ancient temple, trial, sunken ruin), `sea-breeze` (sunny seaside town, a carefree day), `desert-sands` (desert, caravan, bazaar town), `crystal-woods` (enchanted or frozen forest), `campfire` (camp,
+  festival), `forest-path` (travel, the wilds), `dungeon-depths` (dungeon, cave, crypt), `sunken-temple` (ancient temple, trial, sunken ruin), `sea-breeze` (sunny seaside town, a carefree day), `desert-sands` (desert, caravan, bazaar town), `crystal-woods` (enchanted or frozen forest), `pilgrims-hymn` (temple, shrine, solemn rite), `campfire` (camp,
   a sad or tender moment). `main-theme` opens and closes a session and carries the big emotional moments;
   `distant-home` (solo piano) for the deepest ones: a death, a farewell, a memory.
   `shenanigans` for sneaking about, pranks, a heist going wrong, comic chaos outside a fight.

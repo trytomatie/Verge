@@ -634,6 +634,7 @@ export const de: Record<string, string> = {
   'track.after-hours': 'Nach Mitternacht',
   'track.desert-sands': 'Safranstraße',
   'track.crystal-woods': 'Frostlichthain',
+  'track.pilgrims-hymn': 'Pilgerwacht',
   'track.radiant-edge': 'Strahlende Klinge',
   'track.shenanigans': 'Unfug',
   'track.battle-march': 'Schlachtmarsch',

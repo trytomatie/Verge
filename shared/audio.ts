@@ -28,6 +28,7 @@ export const TRACKS = [
   { id: 'crystal-woods', icon: 'forest', use: 'an enchanted, glowing or frozen forest, a still and magical place (music box, flute, harp, glass pad)' },
   { id: 'dungeon-depths', icon: 'dungeon', use: 'a dungeon, cave, crypt or anywhere dark and uneasy (celesta, low drone)' },
   { id: 'sunken-temple', icon: 'dungeon', use: 'an ancient, mysterious dungeon: a temple, a trial of old stones, a sunken ruin, glowing glyphs (ambient: pulsing synth, pad, celesta, soft choir)' },
+  { id: 'pilgrims-hymn', icon: 'night', use: 'a temple, shrine or holy place: pilgrims at prayer, a solemn rite, the old faith (chanting choir, church organ drone, bells)' },
   { id: 'campfire', icon: 'night', use: 'a quiet, sad or tender moment, resting at camp, a farewell (piano, oboe)' },
   { id: 'eve-of-battle', icon: 'night', use: 'the night before a big battle: quiet, tense waiting, last words, gathering courage (solo horn, distant drum, strings)' },
   { id: 'moonlit-waltz', icon: 'night', use: 'a romantic moment: a dance, a confession, a kiss, two people alone under the stars (waltz: piano, solo violin, strings)' },
