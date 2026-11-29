@@ -59,6 +59,11 @@ while the user works: it exits printing open feedback. Then `wait.mjs set <id> w
   note anymore"). No pickup note after the long note that jumps to a tension tone (9th, 7th,
   #11), no borrowed or out-of-key chord (D major in A minor) under a phrase end. The user: an unexpected last
   note makes their brain go "THAT IS AI" (Radiant Edge, 2026-11-27). Colour belongs inside phrases, not at ends.
+- **Shapes the user reaches for in the editor (2026-11-29):** room to breathe (one held note, then silence) in
+  a piano melody, but strings hold through instead of resting; lines that ladder up to end on a high note;
+  stepwise staircases down onto one held low chord tone; a leap and fill (peak, drop, settle back into the
+  gap on a tone of the new chord). Lines that keep falling, stacked arpeggio runs as a melody, and a melody
+  with no held notes at all ("sounds like shit") all failed in Whiplash's chorus.
 - One steady rhythm, kept: Breakneck's tune is four even notes a bar with a long note every 4th bar, in verse and
   chorus alike. A short "da da daaa" pickup with a gap, or a rhythm that changes every bar (6-2-4-4, then 8-4-4),
   "sounds very AI like". Quick pickups at fast tempos read as triplets. The user wants more chorus than verse.
