@@ -99,7 +99,10 @@ select.small { padding: .25rem .4rem; background: var(--surface); border: 1px so
 .thead h2 { font: 800 1.15rem var(--display); margin: 0; }
 .tintro { color: var(--muted); font-size: .84rem; margin: .7rem 0 0; }
 .trick { padding-block: .9rem; border-bottom: 1px solid var(--line); display: grid; gap: .3rem; }
-.trick h3 { margin: 0; font: 600 .98rem var(--body); }
+.trick h4 { margin: 0; font: 600 .98rem var(--body); }
+.tcath { margin: 1.2rem 0 0; font: 500 .72rem var(--mono); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+#trickSearch { width: 100%; box-sizing: border-box; margin-top: .6rem; padding: .4rem .6rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; font-size: .85rem; }
+#trickCount { font: .75rem var(--mono); }
 .trick p { margin: 0; font-size: .86rem; }
 .trick .why { color: var(--muted); }
 .trick .where { font: .76rem var(--mono); color: var(--accent); }
@@ -179,7 +182,8 @@ select.small { padding: .25rem .4rem; background: var(--surface); border: 1px so
 </div>
 <aside class="tricks" id="tricks" hidden aria-label="Composer tricks">
   <div class="thead"><h2>Composer tricks</h2><button class="btn" id="tricksClose">Close</button></div>
-  <p class="tintro">The moves behind the melodies. Press a button to hear a short example (piano over strings).</p>
+  <p class="tintro">The moves behind the music. Press a button to hear a short example (piano over strings). <span id="trickCount"></span></p>
+  <input id="trickSearch" type="search" placeholder="Search tricks (e.g. chord, ending, drums)" aria-label="Search tricks">
   <div id="trickList"></div>
 </aside>
 <audio id="orig" preload="none"></audio>
@@ -901,60 +905,167 @@ new MutationObserver(draw).observe(document.documentElement, { attributes: true,
 /* ---------------- composer tricks (cheat sheet) ---------------- */
 // each example: chords (name, 8ths) under a melody line ("D6:2" = D6 for two 8ths), played with piano + strings
 const CH = {
-  D: ['D3', 'A3', 'D4', 'F#4'], G: ['G2', 'D3', 'G3', 'B3'], Cm: ['C3', 'G3', 'C4', 'Eb4'], C: ['C3', 'G3', 'C4', 'E4'],
-  Em: ['E2', 'B2', 'E3', 'G3'], 'Em/D': ['D2', 'B2', 'E3', 'G3'], Cmaj7: ['C3', 'G3', 'B3', 'E4'],
-  B7: ['B2', 'F#3', 'A3', 'D#4'], B7sus4: ['B2', 'F#3', 'A3', 'E4'], Am: ['A2', 'E3', 'A3', 'C4'],
+  C: ['C3', 'G3', 'C4', 'E4'], Cm: ['C3', 'G3', 'C4', 'Eb4'], Cmaj7: ['C3', 'G3', 'B3', 'E4'], 'C/E': ['E2', 'C3', 'G3', 'C4'],
+  D: ['D3', 'A3', 'D4', 'F#4'], 'D/C': ['C3', 'A3', 'D4', 'F#4'], 'D/E': ['E2', 'D3', 'F#3', 'A3'],
+  E: ['E2', 'B2', 'E3', 'G#3'], Em: ['E2', 'B2', 'E3', 'G3'], 'Em/D': ['D2', 'B2', 'E3', 'G3'],
+  F: ['F2', 'C3', 'F3', 'A3'], G: ['G2', 'D3', 'G3', 'B3'], A: ['A2', 'E3', 'A3', 'C#4'], Am: ['A2', 'E3', 'A3', 'C4'],
+  Ab: ['Ab2', 'Eb3', 'Ab3', 'C4'], Bm: ['B2', 'F#3', 'B3', 'D4'], B7: ['B2', 'F#3', 'A3', 'D#4'], B7sus4: ['B2', 'F#3', 'A3', 'E4'],
 };
+const CATS = ['Melody', 'Harmony', 'Rhythm', 'Arrangement', 'Mix'];
 const TRICKS = [
-  { name: 'Leap and fill', what: 'Jump to a peak, drop down, then step back up into the gap and settle there on a held note.',
+  // ---- melody
+  { cat: 'Melody', name: 'Leap and fill', what: 'Jump to a peak, drop down, then step back up into the gap and settle there on a held note.',
     why: 'The drop leaves a hole the ear wants filled; settling into it is the release.', where: 'Main Theme: high D, down to A, settle on B.',
     ex: [['Hear it', [['D', 8], ['G', 8]], 'F#5:2 A5:2 D6:2 A5:2 B5:8']] },
-  { name: 'Keep the note, change the chord', what: 'If a melody note you love sounds wrong, don\'t move the note: put a chord under it that contains it.',
-    why: 'Your ear picked the melody; a note only sounds wrong against a chord it doesn\'t belong to. A half step away from a chord note (B against C) grinds.',
-    where: 'Main Theme: your B rubbed against C minor; over G major it sang.',
-    ex: [['Over C minor (rubs)', [['D', 8], ['Cm', 8]], 'F#5:2 A5:2 D6:2 A5:2 B5:8'], ['Over G (sings)', [['D', 8], ['G', 8]], 'F#5:2 A5:2 D6:2 A5:2 B5:8']] },
-  { name: 'End on a chord note, and stop', what: 'A phrase ends on the chord\'s root, 3rd or 5th and holds it. No quick extra note after the long one.',
+  { cat: 'Melody', name: 'End on a chord note, and stop', what: 'A phrase ends on the chord\'s root, 3rd or 5th and holds it. No quick extra note after the long one.',
     why: 'The ear expects to arrive. A surprise last note sounds unfinished, or "like AI".', where: 'Every song after Radiant Edge.',
     ex: [['With an extra note (bad)', [['Em', 8], ['C', 8]], 'B5:2 A5:2 G5:2 A5:2 G5:6 F#5:2'], ['Landed and held (good)', [['Em', 8], ['C', 8]], 'B5:2 A5:2 G5:2 A5:2 G5:8']] },
-  { name: 'Staircase onto a held note', what: 'Walk down (or up) the scale one note at a time and land on a long note that belongs to the chord.',
+  { cat: 'Melody', name: 'Staircase onto a held note', what: 'Walk down (or up) the scale one note at a time and land on a long note that belongs to the chord.',
     why: 'Each step points at the next one, so the landing feels certain.', where: 'Whiplash chorus: A, G, F#, E, D, then the held note.',
     ex: [['Hear it', [['Cmaj7', 8], ['Em', 8]], 'B5:2 A5:2 G5:2 F#5:2 E5:8']] },
-  { name: 'Ladder up to the end', what: 'At the end of a section, climb to a high note and hold it, right before the next part starts.',
+  { cat: 'Melody', name: 'Ladder up to the end', what: 'At the end of a section, climb to a high note and hold it, right before the next part starts.',
     why: 'Rising pitch builds energy and pushes into what comes next.', where: 'Main Theme: A, B, then the high D# before the piano returns.',
     ex: [['Hear it', [['G', 8], ['B7', 8]], 'B5:6 G5:2 A5:2 B5:2 D#6:4']] },
-  { name: 'Sequence', what: 'Play a short figure, then the same figure one step higher, and again.',
-    why: 'Repetition makes it catchy; moving it up makes it climb without new material.', where: 'Breakneck and Whiplash choruses (step down, back up, jump).',
+  { cat: 'Melody', name: 'Sequence', what: 'Play a short figure, then the same figure one step higher, and again.',
+    why: 'Repetition makes it catchy; moving it up makes it climb without new material.', where: 'Breakneck and Whiplash choruses.',
     ex: [['Hear it', [['C', 8], ['D', 8]], 'E5:2 D5:2 E5:2 G5:2 F#5:2 E5:2 F#5:2 A5:2']] },
-  { name: 'Call and answer', what: 'A short phrase asks, the next one answers, like a question and a reply.',
+  { cat: 'Melody', name: 'Call and answer', what: 'A short phrase asks, the next one answers, like a question and a reply.',
     why: 'It gives a tune a shape people can follow and remember.', where: 'Main Theme opening; Lone Guardian guitar call and muted answer.',
     ex: [['Hear it', [['Em', 8], ['Em/D', 8]], 'B4:3 E5:1 F#5:2 G5:2 E5:3 G5:1 B5:4']] },
-  { name: 'Breathing room', what: 'After a phrase, hold one note and let it go quiet while the accompaniment keeps moving.',
-    why: 'Silence makes the next phrase land. Instruments that sustain (strings, brass, choir) hold through instead of going silent.',
-    where: 'Main Theme piano; Final Boss brass hold there instead.',
-    ex: [['Hear it', [['Em', 8], ['Em/D', 8]], 'B4:3 E5:1 F#5:2 G5:2 E5:3 r:5']] },
-  { name: 'Coming home (5 to 1)', what: 'The chord on the 5th note of the key pulls back to the home chord: B7 to E minor, D to G.',
-    why: 'Its leading note (D# in B7) sits a half step under home (E) and wants to rise into it.', where: 'Main Theme every phrase end; your D to G.',
-    ex: [['Hear it', [['B7', 8], ['Em', 8]], 'F#5:4 D#5:4 E5:8']] },
-  { name: 'Sus chord, then resolve', what: 'Hold a suspended chord (the 3rd replaced by the 4th), then let that note fall a step into the real chord.',
-    why: 'The 4th is unstable; the half step down to the 3rd is a tiny release.', where: 'Main Theme: B7sus4 to B7.',
-    ex: [['Hear it', [['B7sus4', 8], ['B7', 8]], 'E5:8 D#5:8']] },
-  { name: 'A borrowed chord for heartbreak', what: 'Borrow a chord from the other mode (C minor in a song that uses C major) for a sudden ache.',
-    why: 'One changed note (E to Eb) darkens the colour without leaving the key. Use it inside a phrase, never under its last note.',
-    where: 'The old Main Theme (C minor); Moonlit Waltz (G minor).',
-    ex: [['Hear it', [['C', 8], ['Cm', 8], ['B7', 8]], 'G5:4 E5:4 G5:4 Eb5:4 F#5:8']] },
-  { name: 'One steady rhythm', what: 'Pick one rhythm for the melody and keep it; don\'t change it every bar, and avoid the "da da daaa" pickup.',
-    why: 'Steady rhythm sounds confident; a new rhythm every bar sounds like trying too hard.', where: 'Breakneck (four even notes a bar).',
-    ex: [['Changing every bar (bad)', [['Em', 8], ['C', 8]], 'E5:1 E5:1 G5:6 A5:3 B5:1 C6:2 B5:2'], ['Steady (good)', [['Em', 8], ['C', 8]], 'E5:2 G5:2 A5:2 B5:2 C6:2 B5:2 A5:2 G5:2']] },
-  { name: 'One peak per section', what: 'Save the highest note for one moment in a section and build toward it.',
-    why: 'If every phrase hits the top, none of them feels like a climax.', where: 'Main Theme: the high D over D, once.' },
-  { name: 'Drop a bar before the chorus', what: 'Take out the bass and kick for the bar before the chorus (a drum fill or a run can stay).',
-    why: 'The gap makes the chorus hit harder when everything comes back.', where: 'Breakneck, Radiant Edge, Sea Breeze.' },
-  { name: 'Colour inside, plain at the ends', what: 'Spicy notes (7ths, 9ths, outside notes) go in the middle of a phrase; the ends stay plain.',
-    why: 'Colour keeps the middle interesting; plain ends keep it feeling resolved.', where: 'Radiant Edge chords (add9, maj7) with plain phrase ends.' },
-  { name: 'Play it like a person', what: 'Slur notes together, let the loudness swell toward the long note, slide into long notes from a step below.',
+  { cat: 'Melody', name: 'Twice the same, the third time different', what: 'Play an idea, repeat it, and on the third go break the pattern and take it somewhere.',
+    why: 'Two repeats set up an expectation; the third breaks it just when it would get boring.', where: 'Most good hooks.',
+    ex: [['Hear it', [['C', 8], ['Am', 8]], 'E5:1 G5:1 E5:2 E5:1 G5:1 E5:2 E5:1 G5:1 A5:1 B5:1 C6:4']] },
+  { cat: 'Melody', name: 'Neighbour note', what: 'Step away from a note and straight back (E, F, E).',
+    why: 'Decorates a note without leaving it; the tune feels alive instead of static.', where: 'Breakneck and Whiplash chorus figures.',
+    ex: [['Hear it', [['C', 16]], 'E5:2 F5:2 E5:4 G5:2 A5:2 G5:4']] },
+  { cat: 'Melody', name: 'Passing notes', what: 'Fill the space between two chord notes with the scale notes in between, on the weak beats.',
+    why: 'The line moves smoothly instead of jumping; the in-between notes don\'t need to fit the chord.', where: 'Radiant Edge verse.',
+    ex: [['Hear it', [['C', 8], ['G', 8]], 'C5:2 D5:2 E5:2 F5:2 G5:8']] },
+  { cat: 'Melody', name: 'The sigh (appoggiatura)', what: 'Lean on a note that clashes, on the strong beat, then let it fall one step into the chord.',
+    why: 'The clash then the release sounds like a sigh: the most emotional two-note move there is.', where: 'Ballads everywhere; try it in Distant Home.',
+    ex: [['Hear it', [['Am', 8], ['F', 8]], 'B5:4 A5:4 G5:4 F5:4']] },
+  { cat: 'Melody', name: 'Hold across the chord change (suspension)', what: 'Keep the melody note while the chord changes under it, then step down into the new chord.',
+    why: 'For a moment the old note rubs against the new chord; the step down resolves it.', where: 'Classical and film string parts.',
+    ex: [['Hear it', [['C', 8], ['G', 8]], 'G5:4 E5:4 C6:12 B5:4']] },
+  { cat: 'Melody', name: 'Octave leap', what: 'Jump a whole octave up, then come down by steps.',
+    why: 'A big leap is a burst of feeling; stepping back down calms it.', where: 'Big moments in ballads.',
+    ex: [['Hear it', [['Em', 8], ['C', 8]], 'B4:4 B5:4 A5:2 G5:2 G5:8']] },
+  { cat: 'Melody', name: 'Pentatonic for an instant tune', what: 'Use only five notes (in E minor: E G A B D). Almost anything you play sounds right.',
+    why: 'It leaves out the two notes that clash most, so there are no wrong notes.', where: 'Folk tunes and rock solos.',
+    ex: [['Hear it', [['Em', 8], ['G', 8]], 'E5:2 G5:2 A5:2 B5:2 D6:4 B5:4']] },
+  { cat: 'Melody', name: 'One peak per section', what: 'Save the highest note for one moment in a section and build toward it.',
+    why: 'If every phrase hits the top, none of them feels like a climax.', where: 'Main Theme: the high D, once.' },
+  { cat: 'Melody', name: 'Arch shape', what: 'A phrase rises to its high point around the middle or two thirds in, then comes back down.',
+    why: 'It feels like a breath in and out; lines that only fall sound tired, lines that only rise never rest.', where: 'Main Theme middle part.' },
+  { cat: 'Melody', name: 'Same tune an octave higher', what: 'Bring the melody back for the last time an octave up, or doubled.',
+    why: 'Same notes, more brightness and power: the finale without writing anything new.', where: 'Final Boss: the violin takes the theme high.' },
+  { cat: 'Melody', name: 'Leitmotif', what: 'Give a character or place its own short tune and bring it back in other songs, changed to fit.',
+    why: 'Players start to recognise it, so hearing it later (sad, triumphant, twisted) tells a story.', where: 'Main Theme inside Final Boss and Distant Home.' },
+  { cat: 'Melody', name: 'Countermelody', what: 'A second tune that moves while the main one holds, and holds while it moves.',
+    why: 'Two lines taking turns fill the space without fighting.', where: 'Orchestral themes (a cello under a violin tune).' },
+  { cat: 'Melody', name: 'Play it like a person', what: 'Slur notes together, swell toward the long note, slide into long notes from a step below.',
     why: 'A grid of identical notes sounds robotic.', where: 'Radiant Edge, Sea Breeze, Whiplash (the engine\'s "expr" mode).' },
-  { name: 'Melody on top of the mix', what: 'The melody sits a few decibels louder than the chords; the drums a little under.',
+  // ---- harmony
+  { cat: 'Harmony', name: 'Keep the note, change the chord', what: 'If a melody note you love sounds wrong, don\'t move the note: put a chord under it that contains it.',
+    why: 'A note only sounds wrong against a chord it doesn\'t belong to. Half a step from a chord note (B against C) grinds.',
+    where: 'Main Theme: your B rubbed against C minor; over G major it sang.',
+    ex: [['Over C minor (rubs)', [['D', 8], ['Cm', 8]], 'F#5:2 A5:2 D6:2 A5:2 B5:8'], ['Over G (sings)', [['D', 8], ['G', 8]], 'F#5:2 A5:2 D6:2 A5:2 B5:8']] },
+  { cat: 'Harmony', name: 'Coming home (5 to 1)', what: 'The chord built on the 5th note of the key pulls back to the home chord: B7 to E minor, D to G.',
+    why: 'Its leading note (D# in B7) sits half a step under home (E) and wants to rise into it.', where: 'Main Theme phrase ends; D to G.',
+    ex: [['Hear it', [['B7', 8], ['Em', 8]], 'F#5:4 D#5:4 E5:8']] },
+  { cat: 'Harmony', name: 'Sus chord, then resolve', what: 'Hold a suspended chord (the 3rd swapped for the 4th), then let that note fall a step into the real chord.',
+    why: 'The 4th is unstable; the half step down is a tiny release.', where: 'Main Theme: B7sus4 to B7.',
+    ex: [['Hear it', [['B7sus4', 8], ['B7', 8]], 'E5:8 D#5:8']] },
+  { cat: 'Harmony', name: 'A borrowed chord for heartbreak', what: 'Borrow a chord from the other mode (C minor in a song that uses C major) for a sudden ache.',
+    why: 'One changed note (E to Eb) darkens the colour without leaving the key. Use it inside a phrase, not under its last note.',
+    where: 'Moonlit Waltz (G minor); the old Main Theme.', ex: [['Hear it', [['C', 8], ['Cm', 8], ['B7', 8]], 'G5:4 E5:4 G5:4 Eb5:4 F#5:8']] },
+  { cat: 'Harmony', name: 'The royal road (4-5-3-6)', what: 'IV, V, iii, vi (in G: C, D, Bm, Em). The go-to progression of anime and JRPG choruses.',
+    why: 'It keeps rising toward home and then dodges into the sad chord, so it feels hopeful and bittersweet at once.',
+    where: 'Main Theme and Distant Home middle parts.', ex: [['Hear it', [['C', 8], ['D', 8], ['Bm', 8], ['Em', 8]], 'E5:4 G5:4 F#5:4 A5:4 F#5:4 D5:4 E5:8']] },
+  { cat: 'Harmony', name: 'Lament bass', what: 'The bass walks down step by step (E, D, C, B) while the chords change above it.',
+    why: 'A slowly sinking bass is the sound of sadness and fate; it\'s been used for 400 years.', where: 'Main Theme and Distant Home openings.',
+    ex: [['Hear it', [['Em', 8], ['Em/D', 8], ['C', 8], ['B7', 8]], 'G5:8 G5:4 F#5:4 E5:4 G5:4 F#5:8']] },
+  { cat: 'Harmony', name: 'Lift to the relative major', what: 'A minor song moves to the major key that shares its notes (E minor to G major) for the chorus or middle.',
+    why: 'Same notes, brighter home: it sounds like the sun coming out without changing key.', where: 'Main Theme middle part.',
+    ex: [['Hear it', [['Em', 8], ['G', 8]], 'E5:2 B4:2 E5:4 G5:2 B5:2 D6:4']] },
+  { cat: 'Harmony', name: 'Key change up a step', what: 'For the last chorus, move everything up one whole step.',
+    why: 'An instant lift of energy (use it once; it\'s a famous cliché).', where: 'Pop finales.',
+    ex: [['Hear it', [['C', 8], ['G', 8], ['D', 8], ['A', 8]], 'E5:2 G5:2 C6:4 B5:8 F#5:2 A5:2 D6:4 C#6:8']] },
+  { cat: 'Harmony', name: 'Picardy third', what: 'End a minor piece on the major version of the home chord.',
+    why: 'After all the sadness, one bright chord feels like hope at the very end.', where: 'Old church music; good for a hopeful farewell.',
+    ex: [['Hear it', [['B7', 8], ['E', 8]], 'F#5:4 A5:4 G#5:8']] },
+  { cat: 'Harmony', name: 'Fake-out ending (deceptive cadence)', what: 'Set up the home chord with the 5 chord, then land somewhere else (B7 to C instead of E minor).',
+    why: 'The ear expected home; the surprise keeps the music going and can feel bittersweet.', where: 'Use it to extend a phrase.',
+    ex: [['Hear it', [['B7', 8], ['C', 8]], 'F#5:4 D#5:4 E5:8']] },
+  { cat: 'Harmony', name: '"Amen" ending (4 to 1)', what: 'Go from the 4 chord to home (A minor to E minor, C to G).',
+    why: 'A softer, warmer arrival than 5 to 1; it sounds like a church "amen".', where: 'Calm endings.',
+    ex: [['Hear it', [['Am', 8], ['Em', 8]], 'C6:8 B5:8']] },
+  { cat: 'Harmony', name: 'Spanish descent (Andalusian)', what: 'Am, G, F, E: four chords walking down to a major E.',
+    why: 'Instant drama and flamenco fire.', where: 'Good for a duel or a desert town.',
+    ex: [['Hear it', [['Am', 4], ['G', 4], ['F', 4], ['E', 4]], 'E5:4 D5:4 C5:4 B4:4']] },
+  { cat: 'Harmony', name: 'Epic film shift (chromatic mediant)', what: 'Jump between two major chords a third apart (C to Ab), keeping one shared note.',
+    why: 'It sounds huge and magical, the classic movie "wonder" or "heroes arrive" moment.', where: 'Trailer and fantasy scores.',
+    ex: [['Hear it', [['C', 8], ['Ab', 8]], 'E5:4 G5:4 C6:8']] },
+  { cat: 'Harmony', name: 'Pedal point', what: 'The bass holds one note while the chords change above it.',
+    why: 'It builds tension and a sense of waiting; letting the bass finally move is a release.', where: 'Intros and tense build-ups.',
+    ex: [['Hear it', [['Em', 8], ['C/E', 8], ['D/E', 8], ['Em', 8]], 'B4:8 C5:8 D5:8 E5:8']] },
+  { cat: 'Harmony', name: 'Heroic minor (dorian)', what: 'In a minor key, raise the 6th note (C to C# in E minor), or play the major 4 chord (A instead of Am).',
+    why: 'It stays minor but brighter and braver: the sound of a hero facing danger.', where: 'Celtic and heroic themes.',
+    ex: [['Hear it', [['Em', 8], ['A', 8]], 'G5:4 E5:4 C#5:8']] },
+  { cat: 'Harmony', name: 'Magic and wonder (lydian)', what: 'In a major key, raise the 4th note (F to F# in C), often as D over a C bass.',
+    why: 'That raised note floats; it\'s the sound of flying, magic and wide skies.', where: 'Fantasy film scores.',
+    ex: [['Hear it', [['C', 8], ['D/C', 8]], 'E5:4 G5:4 F#5:8']] },
+  { cat: 'Harmony', name: 'Voice leading', what: 'When the chord changes, move each note to the nearest note of the next chord; keep shared notes.',
+    why: 'Chords flow into each other instead of jumping around, which sounds expensive.', where: 'Every song (the engine\'s voice() helper).' },
+  { cat: 'Harmony', name: 'Colour inside, plain at the ends', what: 'Spicy notes (7ths, 9ths, outside notes) go in the middle of a phrase; the ends stay plain.',
+    why: 'Colour keeps the middle interesting; plain ends keep it feeling resolved.', where: 'Radiant Edge chords (add9, maj7).' },
+  { cat: 'Harmony', name: 'Power chords for rock', what: 'Play just the root and 5th (no 3rd) on distorted guitar.',
+    why: 'With distortion, full chords turn to mush; root and 5th stay clear and heavy.', where: 'Final Boss, Rising Storm.' },
+  // ---- rhythm
+  { cat: 'Rhythm', name: 'One steady rhythm', what: 'Pick one rhythm for the melody and keep it; avoid changing every bar and the "da da daaa" pickup.',
+    why: 'Steady sounds confident; a new rhythm every bar sounds like trying too hard.', where: 'Breakneck (four even notes a bar).',
+    ex: [['Changing every bar (bad)', [['Em', 8], ['C', 8]], 'E5:1 E5:1 G5:6 A5:3 B5:1 C6:2 B5:2'], ['Steady (good)', [['Em', 8], ['C', 8]], 'E5:2 G5:2 A5:2 B5:2 C6:2 B5:2 A5:2 G5:2']] },
+  { cat: 'Rhythm', name: 'Breathing room', what: 'After a phrase, hold one note and let it go quiet while the accompaniment keeps moving.',
+    why: 'Silence makes the next phrase land. Sustaining instruments (strings, brass, choir) hold through instead.',
+    where: 'Main Theme piano; Final Boss brass hold there instead.', ex: [['Hear it', [['Em', 8], ['Em/D', 8]], 'B4:3 E5:1 F#5:2 G5:2 E5:3 r:5']] },
+  { cat: 'Rhythm', name: 'Syncopation', what: 'Put accents between the beats (on the "and") instead of on them.',
+    why: 'Off-beat hits make people want to move; they push the groove forward.', where: 'Radiant Edge synth bass, Lone Guardian break.' },
+  { cat: 'Rhythm', name: 'Gallop', what: 'A repeating da-da-DUM figure (short, short, long) in the strings or bass.',
+    why: 'It sounds like horses charging: instant battle urgency.', where: 'Final Boss, Battle March, Rising Storm.' },
+  { cat: 'Rhythm', name: 'Half time for weight', what: 'Keep the tempo but put the snare on beat 3 only, so it feels half as fast.',
+    why: 'It sounds heavier and bigger without slowing down.', where: 'Whiplash\'s stomp.' },
+  { cat: 'Rhythm', name: 'Tempo swings', what: 'Speed up or slow down on purpose between sections (or ramp inside a bar).',
+    why: 'A sudden change of speed feels unhinged and keeps players on edge.', where: 'Whiplash.' },
+  { cat: 'Rhythm', name: 'Swing', what: 'Play pairs of 8th notes long-short instead of even.',
+    why: 'It loosens the groove: jazzy, cool, laid back.', where: 'Lone Guardian break beat.' },
+  // ---- arrangement
+  { cat: 'Arrangement', name: 'Drop a bar before the chorus', what: 'Take out the bass and kick for the bar before the chorus (a fill or a run can stay).',
+    why: 'The gap makes the chorus hit harder when everything comes back.', where: 'Breakneck, Radiant Edge, Sea Breeze.' },
+  { cat: 'Arrangement', name: 'Build by layers', what: 'Start with one or two instruments and add one more every section.',
+    why: 'The song grows; the listener always has something new to notice.', where: 'Sea Breeze, Moonlit Waltz.' },
+  { cat: 'Arrangement', name: 'Breakdown', what: 'Strip back to almost nothing (piano and a pad), then bring everything back.',
+    why: 'Contrast: the return feels massive because of the quiet before it.', where: 'Radiant Edge.' },
+  { cat: 'Arrangement', name: 'Wind-up into a section', what: 'A snare roll, rising run or crescendo in the last bar before a big section.',
+    why: 'It tells the listener something is coming and makes the arrival hit.', where: 'Whiplash, Breakneck dropped bar.' },
+  { cat: 'Arrangement', name: 'Crash on the one', what: 'A cymbal crash on the first beat of a new section.',
+    why: 'It marks "new part starts now" so clearly that the ear relaxes into the structure.', where: 'Every battle track.' },
+  { cat: 'Arrangement', name: 'Octave doubling', what: 'Double the melody an octave below (or above) with another instrument.',
+    why: 'Bigger and stronger, without changing the tune.', where: 'Breakneck brass under the violins; Moonlit Waltz cello two octaves under.' },
+  { cat: 'Arrangement', name: 'Ostinato', what: 'A short figure that repeats over and over under changing chords.',
+    why: 'It drives the music and ties it together; the melody can float above.', where: 'Breakneck racing strings.' },
+  { cat: 'Arrangement', name: 'Seamless loop', what: 'The end leads straight back into the start (same tempo, same chord pull, tails carried over).',
+    why: 'Game music repeats; a loop you can\'t hear keeps players in the world.', where: 'Every Verge track (build.mjs refuses a click).' },
+  // ---- mix
+  { cat: 'Mix', name: 'Melody on top', what: 'The melody sits a few decibels louder than the chords; the drums a little under.',
     why: 'If the tune gets buried, people hear mush instead of a song.', where: 'Every track (checked with STEMS=1).' },
+  { cat: 'Mix', name: 'Give each part its own range', what: 'Bass low, chords in the middle, melody high; don\'t stack two busy parts in the same octave.',
+    why: 'Parts in the same range mask each other; spread out, each is clear.', where: 'Radiant Edge (violin moved down an octave when it got shrill).' },
+  { cat: 'Mix', name: 'Spread across left and right', what: 'Pan instruments a little to different sides; keep bass, kick and melody near the middle.',
+    why: 'Width makes room, so the mix sounds big and clear.', where: 'Every track\'s pan settings.' },
+  { cat: 'Mix', name: 'Echo for space', what: 'A little echo or reverb on the whole mix, more on slow songs, less on fast ones.',
+    why: 'Dry sounds feel boxed in; space makes it sound like a real room.', where: 'Distant Home (lots), battle tracks (little).' },
+  { cat: 'Mix', name: 'Not too shrill', what: 'If a high line hurts, move it down an octave rather than turning it down.',
+    why: 'Very high notes on bright instruments pierce; an octave lower keeps the tune and loses the pain.', where: 'Radiant Edge violin.' },
 ];
 
 const NOTE = n => { const m = n.match(/^([A-G])(#|b)?(-?\d)$/); return { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12 * (+m[3] + 1); };
@@ -991,22 +1102,39 @@ async function playExample(chords, line, btn) {
 }
 function buildTricks() {
   const box = $('trickList');
-  for (const tr of TRICKS) {
-    const el = document.createElement('article');
-    el.className = 'trick';
-    el.innerHTML = '<h3></h3><p class="what"></p><p class="why"></p><p class="where"></p><div class="exs"></div>';
-    el.querySelector('h3').textContent = tr.name;
-    el.querySelector('.what').textContent = tr.what;
-    el.querySelector('.why').textContent = 'Why: ' + tr.why;
-    el.querySelector('.where').textContent = 'In our songs: ' + tr.where;
-    for (const [label, chords, line] of tr.ex || []) {
-      const b = document.createElement('button'); b.className = 'btn ex'; b.textContent = '▶ ' + label;
-      b.title = chords.map(c => c[0]).join(' → ');
-      b.onclick = () => playExample(chords, line, b);
-      el.querySelector('.exs').append(b);
+  for (const cat of CATS) {
+    const list = TRICKS.filter(t => t.cat === cat);
+    const sec = document.createElement('section'); sec.className = 'tcat';
+    const h = document.createElement('h3'); h.className = 'tcath'; h.textContent = `${cat} · ${list.length}`;
+    sec.append(h);
+    for (const tr of list) {
+      const el = document.createElement('article');
+      el.className = 'trick';
+      el.innerHTML = '<h4></h4><p class="what"></p><p class="why"></p><p class="where"></p><div class="exs"></div>';
+      el.querySelector('h4').textContent = tr.name;
+      el.querySelector('.what').textContent = tr.what;
+      el.querySelector('.why').textContent = 'Why: ' + tr.why;
+      el.querySelector('.where').textContent = 'Where: ' + tr.where;
+      for (const [label, chords, line] of tr.ex || []) {
+        const bt = document.createElement('button'); bt.className = 'btn ex'; bt.textContent = '▶ ' + label;
+        bt.title = chords.map(c => c[0]).join(' → ');
+        bt.onclick = () => playExample(chords, line, bt);
+        el.querySelector('.exs').append(bt);
+      }
+      el.dataset.text = (tr.name + ' ' + tr.what + ' ' + tr.why + ' ' + tr.where).toLowerCase();
+      sec.append(el);
     }
-    box.append(el);
+    box.append(sec);
   }
+  $('trickCount').textContent = `${TRICKS.length} tricks, ${TRICKS.filter(t => t.ex).length} with examples`;
+  $('trickSearch').oninput = () => {
+    const q = $('trickSearch').value.trim().toLowerCase();
+    document.querySelectorAll('.tcat').forEach(sec => {
+      let any = false;
+      sec.querySelectorAll('.trick').forEach(el => { el.hidden = !!q && !el.dataset.text.includes(q); any ||= !el.hidden; });
+      sec.hidden = !any;
+    });
+  };
 }
 $('tricksBtn').onclick = () => { const d = $('tricks'); d.hidden = !d.hidden; $('tricksBtn').setAttribute('aria-pressed', String(!d.hidden)); };
 $('tricksClose').onclick = () => { $('tricks').hidden = true; $('tricksBtn').setAttribute('aria-pressed', 'false'); };
