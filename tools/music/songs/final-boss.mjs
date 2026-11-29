@@ -59,14 +59,15 @@ if (CRAZY) Object.assign(instruments, {
   laser:    { bank: 2, prog: 127, gain: 0.4, pan: 0.4 },
 });
 
-// the Main Theme's phrases (written as there, one unit = an 8th of a theme bar); phrases end high
+// the Main Theme's phrases (written as there, one unit = an 8th of a theme bar); phrases end high. Where the
+// theme's piano rests after bars 2 and 4, the brass and choir hold instead
 // one chord per bar here (the theme's half-bar sus/passing chords merged), fine under rock power chords
 const THEME_A = { ch: ['Em', 'Em/D', 'C', 'B7', 'Em', 'Am', 'C', 'B7'], mel: [
-  'B4:3 E5:1 F#5:2 G5:2', 'E5:3 G5:1 B5:4', 'E5:3 A5:1 B5:2 C6:2', 'B5:4 A5:2 B5:2',
-  'B4:3 E5:1 F#5:2 G5:2', 'C6:3 B5:1 A5:2 G5:2', 'G5:2 B5:2 A5:2 D6:2', 'B5:6 A5:1 B5:1'] };
-const THEME_B = { ch: ['C', 'D', 'Bm', 'Em', 'C', 'D', 'Cm', 'B7'], mel: [
-  'E5:2 G5:2 B5:4', 'A5:3 F#5:1 D5:2 A5:2', 'F#5:3 A5:1 B5:4', 'G5:2 E5:2 B5:4',
-  'C6:3 B5:1 G5:2 B5:2', 'F#5:2 A5:2 D6:4', 'C6:3 G5:1 Eb5:2 G5:2', 'E5:2 F#5:2 A5:2 B5:2'] };
+  'B4:3 E5:1 F#5:2 G5:2', 'E5:8', 'E5:3 A5:1 B5:2 C6:2', 'B5:8',
+  'B4:3 E5:1 F#5:2 G5:2', 'C6:1.5 B5:1.5 A5:3 G5:2', 'E5:2 B5:2 A5:2 D6:2', 'B5:6 A5:1 B5:1'] };
+const THEME_B = { ch: ['C', 'D', 'Bm', 'Em', 'C', 'D', 'G', 'B7'], mel: [
+  'E5:2 G5:2 B5:4', 'A5:8', 'F#5:3 A5:1 B5:4', 'G5:8',
+  'C6:3 B5:1 G5:2 B5:2', 'F#5:2 A5:2 D6:2 A5:2', 'B5:6 G5:2', 'A5:2 B5:2 D#6:4'] };
 
 // each section: bars (chord names), the melody (theme bars), how many boss bars one theme bar takes
 const twice = a => a.flatMap(x => [x, x]);
