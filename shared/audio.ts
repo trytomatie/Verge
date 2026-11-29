@@ -35,6 +35,7 @@ export const TRACKS = [
   { id: 'skirmish', icon: 'battle', use: 'a quick, small fight (SNES-style rock)' },
   { id: 'rising-storm', icon: 'battle', use: 'a fast, tense fight against a rival or elite foes (electric guitar lead, galloping strings, choir)' },
   { id: 'breakneck', icon: 'battle', use: 'a fast, desperate fight: a chase, a charge, the party on the back foot (orchestral drum and bass: brass, soaring violins, choir)' },
+  { id: 'whiplash', icon: 'battle', use: 'an unhinged fight that keeps lurching between frenzy and crushing weight: a crazed foe, a collapsing arena, a battle that keeps changing (tempo swings, strummed rock guitar, a guitar solo, orchestra)' },
   { id: 'radiant-edge', icon: 'battle', use: 'a fast, heroic fight with hope in it: the party pushing back, a turning point (violin over rock drums, piano, orchestra)' },
   { id: 'cathedral-boss', icon: 'battle', use: 'a boss fight or the big villain (organ, choir)' },
   { id: 'final-boss', icon: 'battle', use: 'the final boss, the last fight of the campaign (the main theme as a battle: brass, choir, violin, rock drums)' },
