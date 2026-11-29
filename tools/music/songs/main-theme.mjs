@@ -9,8 +9,9 @@
 // - A: the bass walks down E D C B (i - i/b7 - VImaj7 - V7sus4 - V7), then i - iv7 - VI - VII - V: each
 //   half ends on B7, which pulls back to E minor.
 // - B: the relative major G on the "royal road" (IV - V - iii - vi, here Cmaj7 D Bm7 Em), twice; the
-//   second time reaches the one highest note (bar 6, over D), then the borrowed C minor (the heartbreak
-//   E flat) and B7sus4 - B7 turn back to E minor, the melody laddering up over both to a held high D#.
+//   second time reaches the one highest note (bar 6, over D), drops to A and settles back up on a held B
+//   over G (a leap, then the gap filled: the user's shape; D leads to G), then B7sus4 - B7 turn back to
+//   E minor, the melody laddering up to a held high D#.
 // - Chords are voice-led (each moves to the nearest notes), the left hand stays under the melody.
 // Final Boss copies A and B: change them there too.
 import { render, chord, melody, voice } from '../engine.mjs';
@@ -35,9 +36,9 @@ const instruments = {
 const A = { ch: ['Emadd9', 'Em/D', 'Cmaj7', 'B7sus4|B7', 'Em', 'Am7', 'Cmaj7|D', 'B7sus4|B7'], mel: [
   'B4:3 E5:1 F#5:2 G5:2', 'E5:3 r:5', 'E5:3 A5:1 B5:2 C6:2', 'B5:4 r:4',
   'B4:3 E5:1 F#5:2 G5:2', 'C6:1.5 B5:1.5 A5:3 G5:2', 'E5:2 B5:2 A5:2 D6:2', 'B5:6 A5:1 B5:1'] };
-const B = { ch: ['Cmaj7', 'D', 'Bm7', 'Em', 'Cmaj7', 'D', 'Cm', 'B7sus4|B7'], mel: [
+const B = { ch: ['Cmaj7', 'D', 'Bm7', 'Em', 'Cmaj7', 'D', 'G', 'B7sus4|B7'], mel: [
   'E5:2 G5:2 B5:4', 'A5:8', 'F#5:3 A5:1 B5:4', 'G5:8',
-  'C6:3 B5:1 G5:2 B5:2', 'F#5:2 A5:2 D6:2 A5:2', 'C6:6 G5:2', 'A5:2 B5:2 D#6:4'],
+  'C6:3 B5:1 G5:2 B5:2', 'F#5:2 A5:2 D6:2 A5:2', 'B5:6 G5:2', 'A5:2 B5:2 D#6:4'],
   swell: [0.8, 0.82, 0.84, 0.86, 0.88, 0.95, 0.85, 0.8] };
 
 const SECTIONS = [
