@@ -1,12 +1,15 @@
 // "Distant Home": a deeply emotional solo piano piece (a death, a farewell, a memory, the end of a journey).
 // F# minor, 58 BPM in 12/8. Style inspired by solo-piano JRPG ballads; original melody.
 // How it is built:
+// Shaped like the Main Theme (its sibling): a held note and silence after the motif, held notes in B, the peak
+// dropping and settling on the 3rd of the major chord (E7 to A, like D to G there), a ladder up into the return.
 // - A: a lament bass falling by half steps (F# E# E D# D C#) under i - V6 - i/7 - IV6 (the raised, hopeful
 //   B major) - iv6 (back to the sad B minor) - i64 - sus4 - V7. The melody is one rising motif (C# F# G# A),
 //   moved up by sequence, each phrase ending high.
 // - A' ends on E (the dominant of A major) to lead into B.
 // - B: the relative major A, on the "royal road" (IV - V - iii - vi), twice; the second time climbs to the
-//   one highest note (bar 6, over E7), then the borrowed Bm7 and C#7sus4 - C#7 turn back to F# minor.
+//   one highest note (bar 6, over E7), drops to B and settles on C# over A, then C#7sus4 - C#7 turn back to
+//   F# minor, the melody laddering up to a held high E#.
 // - Chords are voice-led (each chord moves to the nearest notes); the left hand rolls triplets up from the bass.
 // - Piano alone, strings come in on A', octaves and cello in the swell, then piano alone again into the loop.
 import { render, chord, melody, voice } from '../engine.mjs';
@@ -25,12 +28,12 @@ const instruments = {
 
 // one unit = a triplet 8th, 3 = a beat, 12 = a bar; "X|Y" = two chords in a bar
 const A = { ch: ['F#madd9', 'C#/E#', 'F#m/E', 'B/D#', 'Bm/D', 'F#m/C#', 'Dmaj7|C#7sus4', 'C#7'], mel: [
-  'C#5:3 F#5:3 G#5:2 A5:4', 'G#5:6 E#5:3 G#5:3', 'A5:3 C#6:3 B5:2 A5:4', 'F#5:3 B5:3 C#6:2 D#6:4',
+  'C#5:3 F#5:3 G#5:2 A5:4', 'G#5:6 r:6', 'A5:3 C#6:3 B5:2 A5:4', 'F#5:3 B5:3 C#6:2 D#6:4',
   'D6:6 C#6:3 B5:3', 'A5:3 C#6:3 F#6:6', 'F#6:3 E6:3 F#6:6', 'E#6:3 G#6:3 B6:4 r:2'] };
 const A2 = { ch: [...A.ch.slice(0, 6), 'Dmaj7|E', 'Esus4|E7'], mel: [...A.mel.slice(0, 6), 'F#6:3 E6:3 G#6:6', 'A6:6 G#6:3 B6:3'] };
-const B = { ch: ['Dmaj7', 'E', 'C#m7', 'F#m', 'Dmaj7', 'E7', 'Bm7', 'C#7sus4|C#7'], mel: [
-  'A6:6 F#6:3 E6:3', 'G#6:6 E6:3 B6:3', 'B6:6 G#6:3 E6:3', 'F#6:3 A6:3 C#7:6',
-  'A6:3 F#6:3 A6:3 C#7:3', 'E7:6 D7:3 B6:3', 'A6:6 F#6:3 D6:3', 'F#6:6 E#6:3 G#6:3'],
+const B = { ch: ['Dmaj7', 'E', 'C#m7', 'F#m', 'Dmaj7', 'E7', 'A', 'C#7sus4|C#7'], mel: [
+  'A6:6 F#6:3 E6:3', 'G#6:12', 'B6:6 G#6:3 E6:3', 'F#6:12',
+  'A6:3 F#6:3 A6:3 C#7:3', 'E7:6 B6:6', 'C#7:9 A6:3', 'B6:3 C#7:3 E#7:6'],
   swell: [0.8, 0.82, 0.85, 0.88, 0.92, 1.0, 0.88, 0.8] };
 
 const SECTIONS = [
