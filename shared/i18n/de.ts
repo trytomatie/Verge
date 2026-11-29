@@ -633,6 +633,7 @@ export const de: Record<string, string> = {
   'track.whiplash': 'Peitschenhieb',
   'track.after-hours': 'Nach Mitternacht',
   'track.desert-sands': 'Safranstraße',
+  'track.crystal-woods': 'Frostlichthain',
   'track.radiant-edge': 'Strahlende Klinge',
   'track.shenanigans': 'Unfug',
   'track.battle-march': 'Schlachtmarsch',

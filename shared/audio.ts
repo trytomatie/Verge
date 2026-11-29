@@ -25,6 +25,7 @@ export const TRACKS = [
   { id: 'desert-sands', icon: 'tavern', use: 'a desert, a caravan on the trade road, a bazaar town in the heat (oboe, shanai, sitar, hand drums with a bongo solo)' },
   { id: 'tavern-jig', icon: 'tavern', use: 'a lively tavern or inn, a festival, dancing (fiddle, tin whistle, accordion)' },
   { id: 'forest-path', icon: 'forest', use: 'travel, exploring the wilds or a road by day (pan flute, kalimba)' },
+  { id: 'crystal-woods', icon: 'forest', use: 'an enchanted, glowing or frozen forest, a still and magical place (music box, flute, harp, glass pad)' },
   { id: 'dungeon-depths', icon: 'dungeon', use: 'a dungeon, cave, crypt or anywhere dark and uneasy (celesta, low drone)' },
   { id: 'sunken-temple', icon: 'dungeon', use: 'an ancient, mysterious dungeon: a temple, a trial of old stones, a sunken ruin, glowing glyphs (ambient: pulsing synth, pad, celesta, soft choir)' },
   { id: 'campfire', icon: 'night', use: 'a quiet, sad or tender moment, resting at camp, a farewell (piano, oboe)' },

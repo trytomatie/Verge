@@ -634,6 +634,7 @@ export const en: Record<string, string> = {
   'track.whiplash': 'Whiplash',
   'track.after-hours': 'After Hours',
   'track.desert-sands': 'Saffron Road',
+  'track.crystal-woods': 'Frostlight Grove',
   'track.radiant-edge': 'Radiant Edge',
   'track.shenanigans': 'Shenanigans',
   'track.battle-march': 'Battle March',
