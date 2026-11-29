@@ -1271,6 +1271,7 @@ export const de: Record<string, string> = {
   'err.onlyPlayersClaim': 'Nur Spieler wählen Charaktere',
   'err.noChar': 'Diesen Charakter gibt es nicht',
   'err.taken': '{name} ist schon vergeben',
+  'err.kept': '{name} gehört {player} (vom DM zugeteilt)',
   'err.battleOnly': 'Nur im Kampf',
   'err.notExtra': '{name} ist für diesen Kampf nicht vergeben',
   'err.noPlayer': 'Diesen Spieler gibt es nicht',

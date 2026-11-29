@@ -970,7 +970,13 @@ Open `/dm?key=<dmKey>` once; the browser remembers it.
   is kept as an automatic save state ("Before loading ..."; the newest five are kept), so a load can be undone.
   A campaign from a folder lists **Start** (it as it first was); a copy, a campaign made from a template and an
   imported one keep their first game as the **Start** save state. Up to 50 of your own per campaign; they hold
-  the game only (maps and pictures stay in the save) and go when the campaign is deleted. The folder name (id)
+  the game only (maps and pictures stay in the save) and go when the campaign is deleted. **Add new** (the open
+  campaign) brings what a campaign folder has and the game does not (a later act written after the game started):
+  pick the campaign, see the scenes, characters, library entries, quests, handouts, shops and files that would come,
+  then **Add to this game**. Nothing already in the game changes (same id or same name counts as there); a seed PC the
+  game lacks loses its tokens, a seed companion who is a PC in the game under another id is mapped to that PC; newer
+  maps, art and the campaign notes (bible, dm-notes, outline, art-list) are copied (the old copies go to
+  `saves/.backups/<id>/pull-<time>/`). The game before it is kept as a save state. The folder name (id)
   shows on hover over the name. **New campaign** (empty or a copy of another; **Create** opens it right
   away and players at the table move along, as on a switch; new PCs stand at the scene's party entry), **Import a campaign
   file**. The list has two groups: **Built-in** (ship with Verge, in `campaigns/`) and **Custom** (your own:
@@ -1194,7 +1200,9 @@ left on the player screen, in the DM screen's top bar (hover it for more). It re
 With the AI switched off there is no badge. A watcher script marks its requests with the header
 `X-Verge-Watcher: 1` (or `?watcher=1` in the MCP link) and loops on `wait_for_events` until it gets events.
 
-PCs nobody has claimed are played by the AI. In a fight the DM or the AI can hand a PC to a player for that
+PCs nobody has claimed are played by the AI. A PC the DM gives a player in the party list stays theirs for good:
+nobody else can claim it, even while they are offline, until the DM picks someone else (or nobody), kicks them, or
+they let it go themselves. A PC a player claimed on their own can be taken over while they are offline. In a fight the DM or the AI can hand a PC to a player for that
 fight only (MCP `assign_battle {char, player}`, no `player` takes it back); `look_at_table` lists such a PC as
 "<player> (this fight)", and while that player is offline the AI plays it. The same goes for a player's own PC: when its
 player is offline on its turn in a fight, the AI plays that turn (so a fight never stalls); out of a fight it stays theirs.

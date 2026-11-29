@@ -54,7 +54,7 @@ const MEMORY_TEXT =
 
 /** DM notes by topic (server/dmtools.ts). */
 const NOTES_TEXT =
-  'Notes: give each secret or plot thread its own topic (note topic="The mayor\'s secret" text=...); look_at_table lists every open topic with its newest line, read_topic shows one in full, close_topic when resolved. Plain note for the rest. The "Pacing" line in look_at_table says how long ago the last fight, NPC talk and discovery were: steer toward whichever is long overdue. "Player hints" (one line per player) say what each enjoys: give them more of it, never mention it.';
+  'Notes: give each secret or plot thread its own topic (note topic="The mayor\'s secret" text=...); look_at_table lists every open topic with its newest line, read_topic shows one in full, close_topic when resolved. Plain note for the rest. The "Pacing" line in look_at_table says how long ago the last fight, NPC talk and discovery were: steer toward whichever is long overdue. "Player hints" (one line per player) say what each enjoys: give them more of it, never mention it. Story order: the campaign sessions and quest steps (hidden quests too) come in order. When the party heads for something meant for later (a place, a job, a climax) with earlier steps still open, steer them back inside the world (a shut gate, a missing pass, an NPC who sends them to what comes first, trouble on the road), never by refusing outright. If a player really insists (asks again, turns down every lead), let them go: their game, their choice; then fold the skipped beats in later where they fit and write in your notes what was skipped.';
 
 /** Streaming on Twitch (server/stream.ts): the chat as part of the game, never as a boss. */
 const STREAM_TEXT =

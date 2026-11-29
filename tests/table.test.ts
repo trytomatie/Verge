@@ -132,6 +132,13 @@ test('claims: switch characters, take over an offline claim, never an online one
   table.act(DM, { type: 'assign', player: 'p2', char: 'zib' });
   table.act(DM, { type: 'assign', player: 'p1', char: 'zib' });
   assert.deepEqual([s().characters.zib.player, s().players.p2.charId, s().players.p1.charId], ['p1', undefined, 'zib']);
+  // the DM's assignment lasts: nobody else takes it while its player is offline
+  s().players.p1.online = false;
+  assert.equal(table.act(P2, { type: 'claim', char: 'zib' }).error, 'Zib belongs to Chris (the DM gave it to them)');
+  assert.equal(s().characters.zib.player, 'p1');
+  table.act(DM, { type: 'assign', player: 'p1' }); // the DM lets it go: free again
+  assert.equal(s().characters.zib.kept, undefined);
+  assert.equal(table.act(P2, { type: 'claim', char: 'zib' }).ok, true);
 });
 
 test('players roll only as their own character', () => {

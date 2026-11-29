@@ -134,7 +134,7 @@ export const lobbyHandlers: Record<string, Handler> = {
     if (!isDmSide(ctx.actor) || !mayDecide(ctx.state, ctx.actor.role)) return 'Only the DM kicks players';
     const s = ctx.state, p = s.players[a.player];
     if (!p) return 'No such player';
-    for (const c of Object.values(s.characters)) if (c.player === p.id) delete c.player;
+    for (const c of Object.values(s.characters)) if (c.player === p.id) (delete c.player, delete c.kept);
     for (const [id, pid] of Object.entries(s.combat?.extra || {})) if (pid === p.id) delete s.combat!.extra![id]; // battle extras go back too
     p.charId = undefined;
     p.lobby = 'denied';

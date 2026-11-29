@@ -404,6 +404,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     // your own PC is always yours to take back (also from someone playing it as a battle extra)
     const holder = holderOf(s, c);
     if (c.player !== ctx.actor.id && holder && holder !== ctx.actor.id && s.players[holder]?.online) return refuse('err.taken', { name: c.sheet.name });
+    if (c.kept && c.player && c.player !== ctx.actor.id) return refuse('err.kept', { name: c.sheet.name, player: String(s.players[c.player]?.name) });
     bind(s, ctx.actor.id, c.id);
     ctx.log('sys', msg('log.plays', { player: s.players[ctx.actor.id].name, name: c.sheet.name }));
   },
@@ -420,6 +421,7 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
     if (!ctx.state.players[a.player]) return 'No such player';
     if (a.char && ctx.state.characters[a.char]?.kind !== 'pc') return 'No such character';
     bind(ctx.state, a.player, a.char);
+    if (a.char) ctx.state.characters[a.char].kept = true; // the DM's pick lasts: offline or not, it stays theirs until the DM changes it
   },
 
   /** DM side, during a fight: a player plays this PC too until the fight ends (a battle extra, Combat.extra);
@@ -691,7 +693,8 @@ export const core: Record<string, Handler> = { // also run by prepared fights (s
 /** Player <-> PC, both directions kept consistent: the player's old PC and the PC's old player are let go. */
 function bind(s: GameState, playerId: Id, charId: Id | undefined) {
   if (charId && s.combat?.extra?.[charId]) delete s.combat.extra[charId]; // claimed for good: no longer an extra
-  for (const c of Object.values(s.characters)) if (c.player === playerId) delete c.player;
+  for (const c of Object.values(s.characters)) if (c.player === playerId) (delete c.player, delete c.kept);
+  if (charId) delete s.characters[charId]?.kept;
   const prev = charId ? s.characters[charId]?.player : undefined;
   if (prev && s.players[prev]) s.players[prev].charId = undefined;
   s.players[playerId].charId = charId;

@@ -322,10 +322,10 @@ function Claim({ state, me }: { state: GameState; me?: Id }) {
           </div>
         )}
         {pcs.map(c => (
-          <button key={c.id} className="row chip" disabled={!!c.player && !!state.players[c.player]?.online} onClick={() => send({ type: 'claim', char: c.id })} style={{ textAlign: 'left', padding: 6 }}>
+          <button key={c.id} className="row chip" disabled={!!c.player && (c.kept || !!state.players[c.player]?.online)} onClick={() => send({ type: 'claim', char: c.id })} style={{ textAlign: 'left', padding: 6 }}>
             <Portrait c={c} size={40} />
             <div className="col grow" style={{ gap: 1 }}><b>{c.sheet.name}</b><span className="dim">{[c.sheet.race, c.sheet.cls].filter(Boolean).join(' ')}</span></div>
-            {c.player && <span className="dim">{state.players[c.player]?.online ? t('pl.playedBy', { name: String(state.players[c.player]?.name) }) : t('pl.takeOver', { name: String(state.players[c.player]?.name) })}</span>}
+            {c.player && <span className="dim">{state.players[c.player]?.online || c.kept ? t('pl.playedBy', { name: String(state.players[c.player]?.name) }) : t('pl.takeOver', { name: String(state.players[c.player]?.name) })}</span>}
             {!c.player && <span className="dim">{c.ai ? t('pl.aiPlays') : t('pl.free')}</span>}
           </button>
         ))}

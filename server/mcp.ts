@@ -1313,6 +1313,8 @@ export function createMcp({ table, hub, auth, storeMap, mapFile, campaigns, onLi
         if (a.to) {
           const c = findChar(a.to);
           if (err(c)) return c;
+          // the one answering is a PC: a line "to" the speaker itself left a window nobody could answer
+          if (c.kind !== 'pc') return `Refused: to = the PC who answers, not ${c.sheet.name} (PCs: ${Object.values(st().characters).filter(x => x.kind === 'pc').map(x => `${x.sheet.name} (${x.id})`).join(', ')})`;
           to = c.id;
         }
         const r = run('talk', { npc: a.npc, token, line: a.line, to, options: a.options, end: a.end });

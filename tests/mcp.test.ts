@@ -285,6 +285,9 @@ test('set_surface: refused while the rule is off; places, sets off and clears; l
 });
 
 test('talk end:true and farewell options; the news says when a conversation is over', async () => {
+  // the one answering must be a PC: a line to an NPC (the speaker itself) left a window nobody could answer
+  assert.match(await call('talk', { npc: 'Kobold', line: 'Rest, or go?', to: 'kob', options: [{ text: 'Rest.' }] }), /^Refused: to = the PC who answers, not Kobold \(PCs: .*Wen \(wen\)/);
+  assert.equal(table.state.talk ?? null, null);
   const since = sinceOf(await call('wait_for_events'));
   assert.match(await call('talk', { npc: 'Grik', line: 'Anything else?', to: 'wen', options: [{ text: 'More.' }, { text: 'Goodbye.', end: true }] }), /"options":2/);
   assert.equal(table.state.talk?.options[1].end, true);

@@ -12,6 +12,8 @@ import './setup.css';
 type Info = { id: string; name: string; seed: boolean; builtIn: boolean; saved: boolean; backup?: number; states?: number };
 type List = { active: string; list: Info[]; states?: SaveState[] };
 type SaveState = { id: string; name: string; t: number; auto?: boolean; start?: boolean };
+type Added = { scenes: string[]; characters: string[]; library: string[]; quests: string[]; handouts: string[]; shops: string[] };
+type Pulled = { added: Added; files: string[] };
 
 async function call(body?: object): Promise<List | null> {
   const r = await fetch('/api/campaigns', body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -90,6 +92,49 @@ function States({ id, active, onList }: { id: string; active: boolean; onList: (
   );
 }
 
+/** Add what's new from a campaign into the open game (server/pull.ts): pick the campaign, see what comes
+ *  (scenes, characters, library, quests, handouts, shops, files; nothing already in the game changes), then Add.
+ *  The game before it is kept as a save state. */
+function Pull({ list, active, onList }: { list: Info[]; active: string; onList: (l: List) => void }) {
+  const seeds = list.filter(c => c.seed);
+  const me = list.find(c => c.id === active);
+  // the open campaign's own seed, else the one whose name it starts with (a copy: "Cradle (copy)")
+  const guess = seeds.find(c => c.id === active) || seeds.filter(c => me?.name.startsWith(c.name)).sort((a, b) => b.name.length - a.name.length)[0] || seeds[0];
+  const [from, setFrom] = useState(guess?.id || '');
+  const [plan, setPlan] = useState<Pulled | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setPlan(null);
+    if (from) void call({ op: 'pullPreview', from }).then(r => setPlan(r as unknown as Pulled | null));
+  }, [from]);
+  const add = async () => {
+    setBusy(true);
+    const r = await call({ op: 'pull', from });
+    setBusy(false);
+    if (!r) return;
+    onList(r);
+    toast(t('setup.camp.pullDone'));
+    setPlan({ added: { scenes: [], characters: [], library: [], quests: [], handouts: [], shops: [] }, files: [] });
+  };
+  const groups = plan ? (Object.entries(plan.added) as [keyof Added, string[]][]).filter(([, l]) => l.length) : [];
+  const empty = plan && !groups.length && !plan.files.length;
+  return (
+    <div className="col camp-states camp-pull">
+      <span className="dim">{t('setup.camp.pullHint')}</span>
+      <select className="field" value={from} onChange={e => setFrom(e.target.value)} aria-label={t('setup.camp.pullFrom')}>
+        {seeds.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select>
+      {!plan ? <span className="dim">{t('app.loading')}</span> : empty ? <span className="dim">{t('setup.camp.pullNothing')}</span> : (
+        <div className="col" style={{ gap: 2 }}>
+          {groups.map(([k, l]) => <span key={k}><b>{t(`setup.camp.pull.${k}`, { n: l.length })}</b> <span className="dim">{l.slice(0, 12).join(', ')}{l.length > 12 ? ' …' : ''}</span></span>)}
+          {!!plan.files.length && <span><b>{t('setup.camp.pull.files', { n: plan.files.length })}</b></span>}
+          <button className="btn gold" disabled={busy} onClick={() => void add()}>{t('setup.camp.pullDo')}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** online: players at the table now (a new campaign opens at once and they move along). */
 export function Campaigns({ online = 0 }: { online?: number }) {
   const [data, setData] = useState<List | null>(null);
@@ -98,6 +143,7 @@ export function Campaigns({ online = 0 }: { online?: number }) {
   const [armed, setArmed] = useState(''); // the campaign whose delete was clicked once
   const [busy, setBusy] = useState(false);
   const [statesOf, setStatesOf] = useState(''); // the campaign whose save states are shown
+  const [pulling, setPulling] = useState(false); // the open campaign's Add-new panel
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => void call().then(setData), []);
 
@@ -153,6 +199,9 @@ export function Campaigns({ online = 0 }: { online?: number }) {
                 onClick={() => setStatesOf(statesOf === c.id ? '' : c.id)}>
                 {c.states ? t('setup.camp.statesN', { n: c.states }) : t('setup.camp.states')}
               </button>
+              {active && (
+                <button className={`chip ${pulling ? 'on' : ''}`} aria-expanded={pulling} title={t('setup.camp.pullTip')} onClick={() => setPulling(!pulling)}>{t('setup.camp.pull')}</button>
+              )}
               {!active && c.saved && (
                 <button className={`chip ${armed === c.id ? 'on' : ''}`} disabled={busy} aria-expanded={armed === c.id}
                   onClick={() => setArmed(armed === c.id ? '' : c.id)} title={c.seed ? t('camp.resetTip') : t('camp.deleteTip')}>
@@ -172,6 +221,7 @@ export function Campaigns({ online = 0 }: { online?: number }) {
                 </div>
               </div>
             )}
+            {active && pulling && <Pull list={data.list} active={data.active} onList={setData} />}
             {statesOf === c.id && <States id={c.id} active={active} onList={setData} />}
             {c.backup && (
               <div className="row camp-backup">

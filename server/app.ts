@@ -11,6 +11,7 @@ import type { ClientMsg, ServerMsg } from '../shared/protocol.ts';
 import type { Actor, GameState } from '../shared/types.ts';
 import { clientIp, COOKIE, loadConfig, loginBlocked, makeAuth, newStreamKey, originOk, recordFailure, writeConfig, type Who } from './auth.ts';
 import { campaignStore } from './campaigns.ts';
+import { pullCount, pullNew } from './pull.ts';
 import { admitted, joinPlayer, leaveLobby, loginPlayer, requestJoin } from './lobby.ts';
 import { createHub } from './events.ts';
 import { createMcp } from './mcp.ts';
@@ -304,6 +305,25 @@ export async function startServer(opts: ServerOptions = {}) {
     if (b.op === 'delete') return b.confirm === true ? campaigns.remove(id, cfg.campaign) : 'Confirm the delete';
     if (b.op === 'restore') return campaigns.restore(id, cfg.campaign); // a reset campaign's old save back
     if (b.op === 'import') return campaigns.importFrom(b.data, b.name);
+    // "add what's new" from a campaign's seed into the open game (server/pull.ts): preview, then do it
+    if (b.op === 'pullPreview' || b.op === 'pull') {
+      const from = String(b.from || '');
+      const seed = campaigns.seedGame(from);
+      if (typeof seed === 'string') return seed;
+      const files = campaigns.pullFiles(from, cfg.campaign, true);
+      const added = pullNew(structuredClone(table.state), seed);
+      if (b.op === 'pullPreview') return { added, files };
+      if (!pullCount(added) && !files.length) return 'Nothing new in that campaign';
+      saver.flush();
+      const kept = campaigns.saveState(cfg.campaign, `Before adding from ${seed.campaign.name}`, table.state); // one click back
+      if (typeof kept === 'string') return kept;
+      campaigns.pullFiles(from, cfg.campaign);
+      const s = structuredClone(table.state);
+      pullNew(s, seed);
+      table.replace(s); // saves and broadcasts
+      hub.push('action', { who: 'DM', role: 'dm', action: { type: 'pullCampaign', from } });
+      return { added, files };
+    }
     // save states (server/campaigns.ts): every answer carries the campaign's list
     const withStates = (r: object | string) => {
       if (typeof r === 'string') return r;

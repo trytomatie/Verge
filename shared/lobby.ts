@@ -5,7 +5,7 @@ import type { Character, GameState, Player } from './types.ts';
 
 /** PCs the pick screen lets a player take: not played by someone who is online. */
 export const pickablePcs = (s: GameState): Character[] =>
-  Object.values(s.characters).filter(c => c.kind === 'pc' && !(c.player && s.players[c.player]?.online));
+  Object.values(s.characters).filter(c => c.kind === 'pc' && !(c.player && (c.kept || s.players[c.player]?.online)));
 
 /** Players at the table (let in, page open, not an AI seat) without a PC, with nothing to pick and no permission to create one. */
 export function stuckPlayers(s: GameState): Player[] {

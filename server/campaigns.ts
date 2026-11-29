@@ -82,7 +82,7 @@ function fresh(s: GameState) {
   s.pace = undefined; // the pacing meter counts this game's log (server/dmtools.ts)
   s.hints = undefined; // player hints belong to the players, who are gone too
   s.settings.allowNames = undefined;
-  for (const c of Object.values(s.characters)) delete c.player;
+  for (const c of Object.values(s.characters)) (delete c.player, delete c.kept);
 }
 
 /** Every file under dir (relative, forward slashes), skipping the state files and history. */
@@ -296,6 +296,43 @@ export function campaignStore(savesDir: string, seedsDir = path.join(ROOT, 'camp
         fs.writeFileSync(file, Buffer.from(String(b64), 'base64'));
       }
       return withStart(write(id, name, migrate(s), []));
+    },
+
+    /** A seed campaign's own game (campaign.json, never its save): what "add what's new" (server/pull.ts) reads. */
+    seedGame(id: string): GameState | string {
+      if (!ID.test(id) || !hasSeed(id)) return `No campaign "${id}" with a seed`;
+      return migrate(JSON.parse(fs.readFileSync(path.join(seedOf(id), 'campaign.json'), 'utf8')));
+    },
+    /** The seed files of `from` the save of `to` lacks, or holds an older copy of (the seed was changed after the
+     *  copy was made). From a campaign's own seed nothing is copied: /c/ serves the seed first anyway. dryRun
+     *  only lists them. A replaced file goes to saves/.backups/<to>/pull-<ms>/ first; the sprite list is merged
+     *  (the save's own sprites stay). */
+    pullFiles(from: string, to: string, dryRun = false): string[] {
+      if (from === to || !hasSeed(from)) return [];
+      const src = seedOf(from), dst = saveOf(to), stamp = Date.now(), out: string[] = [];
+      for (const f of filesIn(src)) {
+        if (f.endsWith('.md') && !['bible.md', 'dm-notes.md', 'outline.md', 'art-list.md'].includes(f)) continue; // the DM's own notes stay
+        const a = path.join(src, f), b = path.join(dst, f);
+        const has = fs.existsSync(b);
+        if (has && fs.statSync(b).mtimeMs >= fs.statSync(a).mtimeMs) continue;
+        out.push(f);
+        if (dryRun) continue;
+        fs.mkdirSync(path.dirname(b), { recursive: true });
+        if (has && f === 'sprites/index.json') {
+          try {
+            const mine = JSON.parse(fs.readFileSync(b, 'utf8')) as { id: string }[], theirs = JSON.parse(fs.readFileSync(a, 'utf8')) as { id: string }[];
+            fs.writeFileSync(b, JSON.stringify([...theirs, ...mine.filter(m => !theirs.some(t => t.id === m.id))], null, 1));
+            continue;
+          } catch {} // not a list: copied over like any file
+        }
+        if (has) {
+          const bak = path.join(backupsOf(to), `pull-${stamp}`, f);
+          fs.mkdirSync(path.dirname(bak), { recursive: true });
+          fs.copyFileSync(b, bak);
+        }
+        fs.copyFileSync(a, b);
+      }
+      return out;
     },
 
     /** Its save states, newest first; a seed campaign's Start (the seed as a fresh game) last. */

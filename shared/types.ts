@@ -100,6 +100,7 @@ export interface Character {
   sheet: Sheet;
   libraryId?: Id; // NPC copies remember their template
   player?: Id; // the player who controls this PC
+  kept?: boolean; // the DM gave it to that player for good: nobody else can claim it, even while they are offline (table.ts assign)
   ai?: boolean; // played by the AI when no player controls it
   conditions: string[]; // "prone", "hidden", "concentrating:Hex"
   deathSaves?: { ok: number; fail: number };

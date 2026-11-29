@@ -1272,6 +1272,7 @@ export const en: Record<string, string> = {
   'err.onlyPlayersClaim': 'Only players claim characters',
   'err.noChar': 'No such character',
   'err.taken': '{name} is taken',
+  'err.kept': '{name} belongs to {player} (the DM gave it to them)',
   'err.battleOnly': 'Only during a fight',
   'err.notExtra': '{name} is not handed out for this fight',
   'err.noPlayer': 'No such player',
