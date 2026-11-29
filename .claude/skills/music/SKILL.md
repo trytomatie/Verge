@@ -23,13 +23,17 @@ samples (pitch-shifted), renders twice and keeps the second pass so the loop is 
 
 ## The user's song editor (piano roll)
 
-The user reviews and edits songs note by note on the artifact page https://claude.ai/artifact/KBtJyYGynr6MyWABvyD5e6
-(its db collection `songs/<track id>`: `ops`, `verdict` keep/tweak/drop, `note`). To refresh the page after
-changing songs: `node tools/music/editor-export.mjs <dir>` writes songs/*.json, samples/*.ogg, songs.json and
-samples.json; republish them with the page (`music/<id>.ogg` there are the finished renders). To take the
-user's edits: read the doc with ArtifactData, write its `ops` array to `tools/music/edits/<id>.json`, rebuild;
-the engine applies them to the generated notes (and says when some no longer match because the song code
-changed). Read their `note` too: it's feedback for the song code.
+`node tools/music/editor/server.mjs` (run it in the background), page at http://localhost:18300 (not an
+artifact: the user doesn't want one). It shows every note of a song, plays it with the soundfont samples, and
+saves the user's note edits straight to `tools/music/edits/<id>.json`, which the engine applies on every render
+(it says when some no longer match because the song code changed). Verdict and note per song:
+`tools/music/editor/reviews.json`. The page reloads a song live when its code or edits change, flashing the
+changed notes, so the user watches Claude's edits land.
+
+Live feedback: the user marks a section and sends text; it lands in `tools/music/editor/feedback.json`
+(song, from/to in steps, instruments, text). Keep `node tools/music/editor/wait.mjs` running in the background
+while the user works: it exits printing open feedback. Then `wait.mjs set <id> working`, change the song code
+(or write edits), `wait.mjs set <id> done "what changed"`, and start the watcher again.
 
 ## What the user likes
 
