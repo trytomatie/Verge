@@ -32,6 +32,7 @@ export const TRACKS = [
   { id: 'campfire', icon: 'night', use: 'a quiet, sad or tender moment, resting at camp, a farewell (piano, oboe)' },
   { id: 'eve-of-battle', icon: 'night', use: 'the night before a big battle: quiet, tense waiting, last words, gathering courage (solo horn, distant drum, strings)' },
   { id: 'moonlit-waltz', icon: 'night', use: 'a romantic moment: a dance, a confession, a kiss, two people alone under the stars (waltz: piano, solo violin, strings)' },
+  { id: 'good-company', icon: 'tavern', use: 'a friendly moment: old friends catching up, banter over a meal, a warm, easygoing break with good people (swing band: alto sax, trumpets, walking bass)' },
   { id: 'sweethearts', icon: 'tavern', use: 'gleeful, giddy romance: falling in love, a happy reunion, a wedding, a dance at the fair (skipping flute, ukulele, violin)' },
   { id: 'lone-guardian', icon: 'night', use: 'a cool, stoic warrior: a legendary fighter appears, a veteran walks calmly into danger, a duel of honour (dark and cool: shakuhachi, a chanting choir of men, a deep bass riff and heavy beat)' },
   { id: 'shenanigans', icon: 'tavern', use: 'silly mischief outside a fight: sneaking about, a prank, a heist going wrong, comic chaos (bassoon, pizzicato, xylophone)' },

@@ -637,6 +637,7 @@ export const en: Record<string, string> = {
   'track.crystal-woods': 'Frostlight Grove',
   'track.pilgrims-hymn': "Pilgrim's Vigil",
   'track.primal-wrath': 'Wrath of the Summoned',
+  'track.good-company': 'Good Company',
   'track.radiant-edge': 'Radiant Edge',
   'track.shenanigans': 'Shenanigans',
   'track.battle-march': 'Battle March',
