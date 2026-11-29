@@ -631,6 +631,7 @@ export const de: Record<string, string> = {
   'track.lone-guardian': 'Einsamer Wächter',
   'track.breakneck': 'Halsbrecher',
   'track.whiplash': 'Peitschenhieb',
+  'track.after-hours': 'Nach Mitternacht',
   'track.radiant-edge': 'Strahlende Klinge',
   'track.shenanigans': 'Unfug',
   'track.battle-march': 'Schlachtmarsch',
