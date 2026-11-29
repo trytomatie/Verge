@@ -44,6 +44,7 @@ export const TRACKS = [
   { id: 'after-hours', icon: 'battle', use: 'a stylish fight with swagger: a heist gone loud, a cocky rival, the party showing off (the main theme as acid-jazz funk: slap bass, bright piano, brass, strings)' },
   { id: 'radiant-edge', icon: 'battle', use: 'a fast, heroic fight with hope in it: the party pushing back, a turning point (violin over rock drums, piano, orchestra)' },
   { id: 'cathedral-boss', icon: 'battle', use: 'a boss fight or the big villain (organ, choir)' },
+  { id: 'primal-wrath', icon: 'battle', use: 'a fight against a god-like foe: a summoned titan, an angry deity, a world-ending boss (huge choir, heavy guitars, orchestra, taiko, a guitar solo)' },
   { id: 'final-boss', icon: 'battle', use: 'the final boss, the last fight of the campaign (the main theme as a battle: brass, choir, violin, rock drums)' },
   { id: 'bagpipe-brawl', icon: 'battle', use: 'a silly or chaotic fight (bagpipes, shamisen, explosions)' },
   { id: 'steel-drum-showdown', icon: 'battle', use: 'a silly or absurd final boss (the final boss faster: steel drums, gunshots, a helicopter, screams, explosions)' },
