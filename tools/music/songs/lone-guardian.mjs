@@ -1,6 +1,6 @@
 // "Lone Guardian": a stoic, battle-worn warrior: cool, calm, unhurried. Built like a sample-based beat: a swung
 // drum break with ghost notes alone at first, a syncopated octave bassline, a strummed electric-piano loop in
-// m7/maj7 colours; an overdriven guitar plays a short stoic call (with grace notes) and a muted guitar answers
+// m7/maj7 colours; a choir sings a short stoic call (like the chanting in a JRPG swordsman's theme) and a muted guitar answers
 // in the gap; a shaker joins the second pass; before the chorus the bass and kick drop out and one note echoes
 // alone; the chorus moves to the ride with brass stabs, muted-guitar ghosts and strings. D minor, 92 BPM.
 // Original melody and patterns.
@@ -14,7 +14,8 @@ const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;  // -
 const hum = (s, amt = 0.1) => s + rnd() * amt;  // humanize: up to +-0.05 step
 
 const instruments = {
-  lead:    { prog: 29, gain: 0.75, pan: 0.1, vib: [5.5, 0.008, 0.25] },  // overdrive guitar
+  lead:    { prog: 52, gain: 1.0, pan: 0.05 },                          // choir sings the call (an octave down)
+  choirlo: { prog: 52, gain: 0.9, pan: -0.05 },                         // and men's voices two octaves down
   mute:    { prog: 28, gain: 0.8, pan: -0.35, release: 0.04 },          // muted guitar: answers and ghosts
   keys:    { prog: 4, gain: 0.7, pan: -0.15, release: 0.1 },            // electric piano
   bass:    { prog: 33, gain: 0.35, release: 0.05 },
@@ -33,7 +34,7 @@ const instruments = {
 
 // a short stoic call (two quick notes, one held), moved up each time; the muted guitar answers in the gap
 const A = { ch: ['Dm7', 'Dm7', 'Bbmaj7', 'C', 'Dm7', 'Dm7', 'Gm7', 'A7'], mel: [
-  'A5:2 C6:2 D6:8 r:4', 'A5:2 C6:2 F6:8 r:4', 'F6:2 E6:2 F6:8 r:4', 'C6:2 E6:2 G6:8 r:4',
+  'A5:2 C6:2 D6:8 r:4', 'A5:2 C6:2 F6:8 r:4', 'Bb6:2 A6:2 Bb6:8 r:4', 'C6:2 E6:2 G6:8 r:4',
   'A5:2 C6:2 D6:8 r:4', 'A5:2 C6:2 F6:8 r:4', 'G6:2 F6:2 G6:8 r:4', 'C#6:2 E6:2 A6:8 r:4'] };
 const B = { ch: ['Bbmaj7', 'C', 'Am7', 'Dm7', 'Bbmaj7', 'C', 'Gm7|A7', 'A7'], mel: [
   'F6:8 D6:4 F6:4', 'G6:8 E6:4 G6:4', 'A6:6 G6:2 E6:4 C6:4', 'D6:4 F6:4 A6:8',
@@ -98,17 +99,12 @@ for (const sec of SECTIONS) {
     // before the 4-bar loop restarts: the next chord a half step low, very short (a jazzy slide in)
     if (has('keys') && bi % 4 === 3 && !dropped) kv.forEach(m => ev('keys', b + 15.5, 0.5, m - 1, 0.45));
     if (sec.mel) {
-      melody(events, 'lead', b, sec.mel[bi], 0.9, { gap: 0.1 });
-      // grace notes: a quiet note a step below (or an octave below in the chorus) just before each held note
-      let at = 0;
-      for (const tok of sec.mel[bi].split(' ')) {
-        const [n, l] = tok.split(':');
-        if (n !== 'r' && +l >= 6) ev('lead', b + at - 0.5, 0.45, midiOf(n) - (sec.grace === 'octave' ? 12 : 2), 0.4);
-        at += +l;
-      }
+      // the choir sings the melody (written high): an octave down, men two octaves down
+      melody(events, 'lead', b, sec.mel[bi], 0.85, { gap: 0.1, shift: -12 });
+      melody(events, 'choirlo', b, sec.mel[bi], 0.9, { gap: 0.1, shift: -24 });
       // the answer: a muted-guitar lick in the call's gap; in the dropped bar, the held note echoes instead
       const r = chord(halves[0]).r, low = 50 + ((r - 50) % 12 + 12) % 12;
-      if (dropped) [[12, 0.5], [15, 0.28]].forEach(([s, x]) => ev('lead', b + s, 0.9, midiOf('A6'), x));
+      if (dropped) [[12, 0.5], [15, 0.28]].forEach(([s, x]) => ev('lead', b + s, 0.9, midiOf('A6') - 12, x));
       else if (has('answer')) [[12, 0], [13, 3], [14, 5], [15, 7]].forEach(([s, iv]) => ev('mute', b + hum(sw(s)), 0.8, low + iv, v(0.75)));
     }
   });
