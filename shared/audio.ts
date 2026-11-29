@@ -22,6 +22,7 @@ export const TRACKS = [
   { id: 'distant-home', icon: 'night', use: 'a deeply emotional moment: a death, a farewell, a memory, the end of a long journey (solo piano, strings in the swell)' },
   { id: 'village', icon: 'tavern', use: 'a calm town or village by day (flute, harp)' },
   { id: 'sea-breeze', icon: 'tavern', use: 'a carefree, sunny moment: a seaside town, a bright morning, the young hero before the journey turns serious (acoustic guitar, piano, clean electric guitar, flute)' },
+  { id: 'desert-sands', icon: 'tavern', use: 'a desert, a caravan on the trade road, a bazaar town in the heat (oboe, shanai, sitar, hand drums with a bongo solo)' },
   { id: 'tavern-jig', icon: 'tavern', use: 'a lively tavern or inn, a festival, dancing (fiddle, tin whistle, accordion)' },
   { id: 'forest-path', icon: 'forest', use: 'travel, exploring the wilds or a road by day (pan flute, kalimba)' },
   { id: 'dungeon-depths', icon: 'dungeon', use: 'a dungeon, cave, crypt or anywhere dark and uneasy (celesta, low drone)' },

@@ -633,6 +633,7 @@ export const en: Record<string, string> = {
   'track.breakneck': 'Breakneck',
   'track.whiplash': 'Whiplash',
   'track.after-hours': 'After Hours',
+  'track.desert-sands': 'Saffron Road',
   'track.radiant-edge': 'Radiant Edge',
   'track.shenanigans': 'Shenanigans',
   'track.battle-march': 'Battle March',

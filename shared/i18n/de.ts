@@ -632,6 +632,7 @@ export const de: Record<string, string> = {
   'track.breakneck': 'Halsbrecher',
   'track.whiplash': 'Peitschenhieb',
   'track.after-hours': 'Nach Mitternacht',
+  'track.desert-sands': 'Safranstraße',
   'track.radiant-edge': 'Strahlende Klinge',
   'track.shenanigans': 'Unfug',
   'track.battle-march': 'Schlachtmarsch',
