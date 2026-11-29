@@ -15,7 +15,8 @@ function lowpass(fc) {  // RBJ biquad, Q 0.707
   return { b0: (1 - cw) / 2 / a0, b1: (1 - cw) / a0, b2: (1 - cw) / 2 / a0, a1: -2 * cw / a0, a2: (1 - al) / a0 };
 }
 
-function play(L, R, inst, t0, dur, key, vel) {
+export function play(L, R, inst, t0, dur, key, vel) {
+  sf ??= loadSf2(path.join(HERE, 'sf', 'GeneralUser-GS.sf2'));
   const v127 = Math.max(1, Math.min(127, Math.round(vel * 127)));
   for (const r of sf.regions(inst.bank ?? 0, inst.prog, inst.key ?? key, v127)) {
     const e = r.env, d = r.data;
@@ -157,7 +158,35 @@ function stems({ stepSec, steps, instruments, events }) {
 }
 
 // ---------- render ----------
+// Note edits made in the song editor page: edits/<track id>.json (the id is the output file's name), a list of
+//   {op: 'del', inst, at, midi} | {op: 'set', inst, at, midi, to: {at, len, midi, vel}} | {op: 'add', inst, at, len, midi, vel}
+// matching the generated notes by instrument, start step and pitch.
+function applyEdits(id, events) {
+  const file = path.join(HERE, 'edits', `${id}.json`);
+  if (!fs.existsSync(file)) return events;
+  const ops = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const out = events.slice(), find = o => out.findIndex(e => e.inst === o.inst && e.midi === o.midi && Math.abs(e.at - o.at) < 1e-3);
+  let missed = 0;
+  for (const o of ops) {
+    if (o.op === 'add') { out.push({ inst: o.inst, at: o.at, len: o.len, midi: o.midi, vel: o.vel }); continue; }
+    const i = find(o);
+    if (i < 0) { missed++; continue; }
+    if (o.op === 'del') out.splice(i, 1); else out[i] = { ...out[i], ...o.to };
+  }
+  console.log(`${id}: ${ops.length} note edits from edits/${id}.json${missed ? `, ${missed} no longer match (the song changed)` : ''}`);
+  return out;
+}
+
 export function render({ out, stepSec, steps, instruments, events, echo = {}, soundfont }) {
+  const id = path.basename(out, path.extname(out));
+  // DUMP=<dir>: write the song's notes for the song editor page instead of rendering (no edits applied)
+  if (process.env.DUMP) {
+    const round = x => Math.round(x * 1e4) / 1e4;
+    fs.writeFileSync(path.join(process.env.DUMP, `${id}.json`), JSON.stringify({ id, stepSec, steps, echo, instruments,
+      events: events.map(e => ({ inst: e.inst, at: round(e.at), len: round(e.len), midi: e.midi, vel: round(e.vel) })) }));
+    return;
+  }
+  events = applyEdits(id, events);
   sf ??= loadSf2(soundfont || path.join(HERE, 'sf', 'GeneralUser-GS.sf2'));
   if (process.env.STEMS) return stems({ stepSec, steps, instruments, events });
   const songSec = steps * stepSec;
