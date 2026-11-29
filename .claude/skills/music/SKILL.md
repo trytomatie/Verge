@@ -64,6 +64,9 @@ while the user works: it exits printing open feedback. Then `wait.mjs set <id> w
   stepwise staircases down onto one held low chord tone; a leap and fill (peak, drop, settle back into the
   gap on a tone of the new chord). Lines that keep falling, stacked arpeggio runs as a melody, and a melody
   with no held notes at all ("sounds like shit") all failed in Whiplash's chorus.
+- **When the user's note "won't sound right", keep their note and change the chord under it** to one that
+  contains it. Main Theme: their held B fought a C minor; G major under it (D leads to G) was "THIS IS IT OMG!",
+  where swapping their B for C (fitting the old chord) was "not quite". Their ear picks the melody; fix harmony.
 - One steady rhythm, kept: Breakneck's tune is four even notes a bar with a long note every 4th bar, in verse and
   chorus alike. A short "da da daaa" pickup with a gap, or a rhythm that changes every bar (6-2-4-4, then 8-4-4),
   "sounds very AI like". Quick pickups at fast tempos read as triplets. The user wants more chorus than verse.
