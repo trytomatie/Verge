@@ -21,6 +21,16 @@ samples (pitch-shifted), renders twice and keeps the second pass so the loop is 
    user, commit only the music files.
 5. Name new place or battle songs in the AI rules: `shared/connect.ts` (rule 5) and `.claude/skills/dm/SKILL.md`.
 
+## The user's song editor (piano roll)
+
+The user reviews and edits songs note by note on the artifact page https://claude.ai/artifact/KBtJyYGynr6MyWABvyD5e6
+(its db collection `songs/<track id>`: `ops`, `verdict` keep/tweak/drop, `note`). To refresh the page after
+changing songs: `node tools/music/editor-export.mjs <dir>` writes songs/*.json, samples/*.ogg, songs.json and
+samples.json; republish them with the page (`music/<id>.ogg` there are the finished renders). To take the
+user's edits: read the doc with ArtifactData, write its `ops` array to `tools/music/edits/<id>.json`, rebuild;
+the engine applies them to the generated notes (and says when some no longer match because the song code
+changed). Read their `note` too: it's feedback for the song code.
+
 ## What the user likes
 
 - Real soundfont instruments, never synthesized tones. Phrases that end HIGH (on a rising note), not dropping
