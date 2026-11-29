@@ -94,10 +94,24 @@ select.small { padding: .25rem .4rem; background: var(--surface); border: 1px so
   .help { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.tricks { position: fixed; top: 0; right: 0; bottom: 0; width: min(30rem, 100vw); overflow-y: auto; z-index: 20; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0, 0, 0, .12); padding: 0 max(16px, env(safe-area-inset-right, 0px)) 2rem 1.2rem; box-sizing: border-box; }
+.thead { position: sticky; top: 0; background: var(--surface); display: flex; justify-content: space-between; align-items: center; padding-block: .9rem .5rem; border-bottom: 1px solid var(--line); }
+.thead h2 { font: 800 1.15rem var(--display); margin: 0; }
+.tintro { color: var(--muted); font-size: .84rem; margin: .7rem 0 0; }
+.trick { padding-block: .9rem; border-bottom: 1px solid var(--line); display: grid; gap: .3rem; }
+.trick h3 { margin: 0; font: 600 .98rem var(--body); }
+.trick p { margin: 0; font-size: .86rem; }
+.trick .why { color: var(--muted); }
+.trick .where { font: .76rem var(--mono); color: var(--accent); }
+.exs { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .2rem; }
+.exs:empty { display: none; }
+.btn.ex.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+#tricksBtn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 </style>
 
 <header class="pad">
   <h1>Song Editor</h1>
+  <button class="chip" id="tricksBtn" aria-pressed="false" title="A cheat sheet of composer tricks, with examples to hear">Tricks</button>
   <div class="song">
     <label class="label" for="songSel">Song</label>
     <select id="songSel"></select>
@@ -163,6 +177,11 @@ select.small { padding: .25rem .4rem; background: var(--surface); border: 1px so
     <div class="inspector pad" id="insp"></div>
   </div>
 </div>
+<aside class="tricks" id="tricks" hidden aria-label="Composer tricks">
+  <div class="thead"><h2>Composer tricks</h2><button class="btn" id="tricksClose">Close</button></div>
+  <p class="tintro">The moves behind the melodies. Press a button to hear a short example (piano over strings).</p>
+  <div id="trickList"></div>
+</aside>
 <audio id="orig" preload="none"></audio>
 
 <script>
@@ -878,6 +897,120 @@ roll.addEventListener('scroll', draw);
 window.addEventListener('resize', () => song && layout());
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', draw);
 new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+/* ---------------- composer tricks (cheat sheet) ---------------- */
+// each example: chords (name, 8ths) under a melody line ("D6:2" = D6 for two 8ths), played with piano + strings
+const CH = {
+  D: ['D3', 'A3', 'D4', 'F#4'], G: ['G2', 'D3', 'G3', 'B3'], Cm: ['C3', 'G3', 'C4', 'Eb4'], C: ['C3', 'G3', 'C4', 'E4'],
+  Em: ['E2', 'B2', 'E3', 'G3'], 'Em/D': ['D2', 'B2', 'E3', 'G3'], Cmaj7: ['C3', 'G3', 'B3', 'E4'],
+  B7: ['B2', 'F#3', 'A3', 'D#4'], B7sus4: ['B2', 'F#3', 'A3', 'E4'], Am: ['A2', 'E3', 'A3', 'C4'],
+};
+const TRICKS = [
+  { name: 'Leap and fill', what: 'Jump to a peak, drop down, then step back up into the gap and settle there on a held note.',
+    why: 'The drop leaves a hole the ear wants filled; settling into it is the release.', where: 'Main Theme: high D, down to A, settle on B.',
+    ex: [['Hear it', [['D', 8], ['G', 8]], 'F#5:2 A5:2 D6:2 A5:2 B5:8']] },
+  { name: 'Keep the note, change the chord', what: 'If a melody note you love sounds wrong, don\'t move the note: put a chord under it that contains it.',
+    why: 'Your ear picked the melody; a note only sounds wrong against a chord it doesn\'t belong to. A half step away from a chord note (B against C) grinds.',
+    where: 'Main Theme: your B rubbed against C minor; over G major it sang.',
+    ex: [['Over C minor (rubs)', [['D', 8], ['Cm', 8]], 'F#5:2 A5:2 D6:2 A5:2 B5:8'], ['Over G (sings)', [['D', 8], ['G', 8]], 'F#5:2 A5:2 D6:2 A5:2 B5:8']] },
+  { name: 'End on a chord note, and stop', what: 'A phrase ends on the chord\'s root, 3rd or 5th and holds it. No quick extra note after the long one.',
+    why: 'The ear expects to arrive. A surprise last note sounds unfinished, or "like AI".', where: 'Every song after Radiant Edge.',
+    ex: [['With an extra note (bad)', [['Em', 8], ['C', 8]], 'B5:2 A5:2 G5:2 A5:2 G5:6 F#5:2'], ['Landed and held (good)', [['Em', 8], ['C', 8]], 'B5:2 A5:2 G5:2 A5:2 G5:8']] },
+  { name: 'Staircase onto a held note', what: 'Walk down (or up) the scale one note at a time and land on a long note that belongs to the chord.',
+    why: 'Each step points at the next one, so the landing feels certain.', where: 'Whiplash chorus: A, G, F#, E, D, then the held note.',
+    ex: [['Hear it', [['Cmaj7', 8], ['Em', 8]], 'B5:2 A5:2 G5:2 F#5:2 E5:8']] },
+  { name: 'Ladder up to the end', what: 'At the end of a section, climb to a high note and hold it, right before the next part starts.',
+    why: 'Rising pitch builds energy and pushes into what comes next.', where: 'Main Theme: A, B, then the high D# before the piano returns.',
+    ex: [['Hear it', [['G', 8], ['B7', 8]], 'B5:6 G5:2 A5:2 B5:2 D#6:4']] },
+  { name: 'Sequence', what: 'Play a short figure, then the same figure one step higher, and again.',
+    why: 'Repetition makes it catchy; moving it up makes it climb without new material.', where: 'Breakneck and Whiplash choruses (step down, back up, jump).',
+    ex: [['Hear it', [['C', 8], ['D', 8]], 'E5:2 D5:2 E5:2 G5:2 F#5:2 E5:2 F#5:2 A5:2']] },
+  { name: 'Call and answer', what: 'A short phrase asks, the next one answers, like a question and a reply.',
+    why: 'It gives a tune a shape people can follow and remember.', where: 'Main Theme opening; Lone Guardian guitar call and muted answer.',
+    ex: [['Hear it', [['Em', 8], ['Em/D', 8]], 'B4:3 E5:1 F#5:2 G5:2 E5:3 G5:1 B5:4']] },
+  { name: 'Breathing room', what: 'After a phrase, hold one note and let it go quiet while the accompaniment keeps moving.',
+    why: 'Silence makes the next phrase land. Instruments that sustain (strings, brass, choir) hold through instead of going silent.',
+    where: 'Main Theme piano; Final Boss brass hold there instead.',
+    ex: [['Hear it', [['Em', 8], ['Em/D', 8]], 'B4:3 E5:1 F#5:2 G5:2 E5:3 r:5']] },
+  { name: 'Coming home (5 to 1)', what: 'The chord on the 5th note of the key pulls back to the home chord: B7 to E minor, D to G.',
+    why: 'Its leading note (D# in B7) sits a half step under home (E) and wants to rise into it.', where: 'Main Theme every phrase end; your D to G.',
+    ex: [['Hear it', [['B7', 8], ['Em', 8]], 'F#5:4 D#5:4 E5:8']] },
+  { name: 'Sus chord, then resolve', what: 'Hold a suspended chord (the 3rd replaced by the 4th), then let that note fall a step into the real chord.',
+    why: 'The 4th is unstable; the half step down to the 3rd is a tiny release.', where: 'Main Theme: B7sus4 to B7.',
+    ex: [['Hear it', [['B7sus4', 8], ['B7', 8]], 'E5:8 D#5:8']] },
+  { name: 'A borrowed chord for heartbreak', what: 'Borrow a chord from the other mode (C minor in a song that uses C major) for a sudden ache.',
+    why: 'One changed note (E to Eb) darkens the colour without leaving the key. Use it inside a phrase, never under its last note.',
+    where: 'The old Main Theme (C minor); Moonlit Waltz (G minor).',
+    ex: [['Hear it', [['C', 8], ['Cm', 8], ['B7', 8]], 'G5:4 E5:4 G5:4 Eb5:4 F#5:8']] },
+  { name: 'One steady rhythm', what: 'Pick one rhythm for the melody and keep it; don\'t change it every bar, and avoid the "da da daaa" pickup.',
+    why: 'Steady rhythm sounds confident; a new rhythm every bar sounds like trying too hard.', where: 'Breakneck (four even notes a bar).',
+    ex: [['Changing every bar (bad)', [['Em', 8], ['C', 8]], 'E5:1 E5:1 G5:6 A5:3 B5:1 C6:2 B5:2'], ['Steady (good)', [['Em', 8], ['C', 8]], 'E5:2 G5:2 A5:2 B5:2 C6:2 B5:2 A5:2 G5:2']] },
+  { name: 'One peak per section', what: 'Save the highest note for one moment in a section and build toward it.',
+    why: 'If every phrase hits the top, none of them feels like a climax.', where: 'Main Theme: the high D over D, once.' },
+  { name: 'Drop a bar before the chorus', what: 'Take out the bass and kick for the bar before the chorus (a drum fill or a run can stay).',
+    why: 'The gap makes the chorus hit harder when everything comes back.', where: 'Breakneck, Radiant Edge, Sea Breeze.' },
+  { name: 'Colour inside, plain at the ends', what: 'Spicy notes (7ths, 9ths, outside notes) go in the middle of a phrase; the ends stay plain.',
+    why: 'Colour keeps the middle interesting; plain ends keep it feeling resolved.', where: 'Radiant Edge chords (add9, maj7) with plain phrase ends.' },
+  { name: 'Play it like a person', what: 'Slur notes together, let the loudness swell toward the long note, slide into long notes from a step below.',
+    why: 'A grid of identical notes sounds robotic.', where: 'Radiant Edge, Sea Breeze, Whiplash (the engine\'s "expr" mode).' },
+  { name: 'Melody on top of the mix', what: 'The melody sits a few decibels louder than the chords; the drums a little under.',
+    why: 'If the tune gets buried, people hear mush instead of a song.', where: 'Every track (checked with STEMS=1).' },
+];
+
+const NOTE = n => { const m = n.match(/^([A-G])(#|b)?(-?\d)$/); return { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12 * (+m[3] + 1); };
+const EX_SAMPLES = { piano: { sample: 'b0p0', gain: 1.4 }, pad: { sample: 'b0p48', gain: 0.35 } };
+const MEL_STRIP = { keys: Array.from({ length: 19 }, (_, i) => 28 + i * 4), slot: 2.6, hold: 2.2 };
+let exVoices = [];
+function exNote(kind, midi, when, dur, vel) {
+  const sm = EX_SAMPLES[kind], buf = buffers[sm.sample]; if (!buf) return;
+  let k = 0; MEL_STRIP.keys.forEach((key, j) => { if (Math.abs(key - midi) < Math.abs(MEL_STRIP.keys[k] - midi)) k = j; });
+  const s = ac.createBufferSource(), g = ac.createGain(), off = k * MEL_STRIP.slot;
+  s.buffer = buf; s.playbackRate.value = 2 ** ((midi - MEL_STRIP.keys[k]) / 12);
+  if (dur > MEL_STRIP.hold - 0.1) { s.loop = true; s.loopStart = off + MEL_STRIP.hold * 0.55; s.loopEnd = off + MEL_STRIP.hold - 0.05; }
+  g.gain.setValueAtTime(sm.gain * (vel / 0.8) ** 2, when); g.gain.setTargetAtTime(0, when + dur, 0.08);
+  s.connect(g); g.connect(mix);
+  s.start(when, off, s.loop ? undefined : MEL_STRIP.slot - 0.02); s.stop(when + dur + 0.6);
+  exVoices.push(s);
+}
+async function playExample(chords, line, btn) {
+  ensureAudio(); if (ac.state === 'suspended') await ac.resume();
+  if (playing) pause();
+  exVoices.forEach(v => { try { v.stop(); } catch {} }); exVoices = [];
+  for (const sm of Object.values(EX_SAMPLES)) if (!buffers[sm.sample]) buffers[sm.sample] = await ac.decodeAudioData(await fetch(`/samples/${sm.sample}.ogg`).then(r => r.arrayBuffer()));
+  const unit = 60 / 84 / 2, t0 = ac.currentTime + 0.08;
+  let t = t0;
+  for (const [name, len] of chords) { CH[name].forEach(n => exNote('pad', NOTE(n) + 12, t, len * unit - 0.05, 0.7)); exNote('piano', NOTE(CH[name][0]), t, len * unit - 0.05, 0.55); t += len * unit; }
+  t = t0;
+  for (const tok of line.split(/\s+/)) {
+    const [n, l] = tok.split(':'), d = +l * unit;
+    if (n !== 'r') exNote('piano', NOTE(n), t, d * 0.97, 0.85);
+    t += d;
+  }
+  document.querySelectorAll('.ex.on').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on'); setTimeout(() => btn.classList.remove('on'), (t - t0) * 1000);
+}
+function buildTricks() {
+  const box = $('trickList');
+  for (const tr of TRICKS) {
+    const el = document.createElement('article');
+    el.className = 'trick';
+    el.innerHTML = '<h3></h3><p class="what"></p><p class="why"></p><p class="where"></p><div class="exs"></div>';
+    el.querySelector('h3').textContent = tr.name;
+    el.querySelector('.what').textContent = tr.what;
+    el.querySelector('.why').textContent = 'Why: ' + tr.why;
+    el.querySelector('.where').textContent = 'In our songs: ' + tr.where;
+    for (const [label, chords, line] of tr.ex || []) {
+      const b = document.createElement('button'); b.className = 'btn ex'; b.textContent = '▶ ' + label;
+      b.title = chords.map(c => c[0]).join(' → ');
+      b.onclick = () => playExample(chords, line, b);
+      el.querySelector('.exs').append(b);
+    }
+    box.append(el);
+  }
+}
+$('tricksBtn').onclick = () => { const d = $('tricks'); d.hidden = !d.hidden; $('tricksBtn').setAttribute('aria-pressed', String(!d.hidden)); };
+$('tricksClose').onclick = () => { $('tricks').hidden = true; $('tricksBtn').setAttribute('aria-pressed', 'false'); };
+buildTricks();
 
 init().catch(e => { console.error(e); $('loading').textContent = 'The songs could not be loaded. Is the editor server running?'; setStatus('Could not load'); });
 </script>
