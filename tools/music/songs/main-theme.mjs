@@ -3,7 +3,8 @@
 // middle part over strings, harp and flute, and it falls back to the piano. E minor, 72 BPM. Style inspired
 // by JRPG piano themes; original melody.
 // How it is built:
-// - One motif: B E F# G (a fourth up, then steps). A states it, moves it up a fourth by sequence (E A B C
+// - One motif: B E F# G (a fourth up, then steps), answered by one held note and silence (the user's edits:
+//   room to breathe after bars 2 and 4). A states it, moves it up a fourth by sequence (E A B C
 //   over Cmaj7) and brings it back to start the second phrase. Phrases end high.
 // - A: the bass walks down E D C B (i - i/b7 - VImaj7 - V7sus4 - V7), then i - iv7 - VI - VII - V: each
 //   half ends on B7, which pulls back to E minor.
@@ -32,10 +33,10 @@ const instruments = {
 
 // melodies are written an octave under where they sound (one unit = an 8th, 8 per bar); "X|Y" = two chords
 const A = { ch: ['Emadd9', 'Em/D', 'Cmaj7', 'B7sus4|B7', 'Em', 'Am7', 'Cmaj7|D', 'B7sus4|B7'], mel: [
-  'B4:3 E5:1 F#5:2 G5:2', 'E5:3 G5:1 B5:4', 'E5:3 A5:1 B5:2 C6:2', 'B5:4 A5:2 B5:2',
-  'B4:3 E5:1 F#5:2 G5:2', 'C6:3 B5:1 A5:2 G5:2', 'G5:2 B5:2 A5:2 D6:2', 'B5:6 A5:1 B5:1'] };
+  'B4:3 E5:1 F#5:2 G5:2', 'E5:3 r:5', 'E5:3 A5:1 B5:2 C6:2', 'B5:4 r:4',
+  'B4:3 E5:1 F#5:2 G5:2', 'C6:1.5 B5:1.5 A5:3 G5:2', 'E5:2 B5:2 A5:2 D6:2', 'B5:6 A5:1 B5:1'] };
 const B = { ch: ['Cmaj7', 'D', 'Bm7', 'Em', 'Cmaj7', 'D', 'Cm', 'B7sus4|B7'], mel: [
-  'E5:2 G5:2 B5:4', 'A5:3 F#5:1 D5:2 A5:2', 'F#5:3 A5:1 B5:4', 'G5:2 E5:2 B5:4',
+  'E5:2 G5:2 B5:4', 'A5:3 r:5', 'F#5:3 A5:1 B5:4', 'G5:4 r:4',
   'C6:3 B5:1 G5:2 B5:2', 'F#5:2 A5:2 D6:4', 'C6:3 G5:1 Eb5:2 G5:2', 'E5:2 F#5:2 A5:2 B5:2'],
   swell: [0.8, 0.82, 0.84, 0.86, 0.88, 0.95, 0.85, 0.8] };
 
